@@ -669,6 +669,47 @@ let steps_walked = 0;
   if (!(await core.xml()).endsWith('stands beZ<b>wo</b></p></letter>')) fail(`typing over three paragraphs leaves ${(await core.xml()).slice(-60)}`);
   await editor.undo();
   await pristine('typing over three paragraphs taken back');
+
+  // the clipboard, as text: what is selected, a line for every paragraph
+  // and every line break
+  if (await editor.copy() !== '') fail('something is copied with nothing selected');
+  w = find('second');
+  g = editor.geometry;
+  box = g.box(g.left(w.element, w.own).line);
+  await editor.select_word(box.page, g.left(w.element, w.own + 2).x + 10, box.top + 1);
+  if (await editor.copy() !== 'second') fail(`a word selected is copied as "${await editor.copy()}"`);
+  await put(find('reader'), 3);
+  await editor.click(box.page, g.left(w.element, w.own + 3).x + 10, box.top + 1, true);
+  if (await editor.copy() !== 'der!\nA sec') fail(`a selection over a line break is copied as ${JSON.stringify(await editor.copy())}`);
+  await put(find('behind'), 2);
+  w = find('Grüße');
+  g = editor.geometry;
+  await editor.click(0, g.left(w.element, w.own + 2).x + 10, g.box(g.left(w.element, w.own).line).top + 1, true);
+  if (await editor.copy() !== 'hind it.\nGr') fail(`a selection over two paragraphs is copied as ${JSON.stringify(await editor.copy())}`);
+  await editor.select_all();
+  const everything = await editor.copy();
+  if (!everything.startsWith('Greetings\nHello, dear reader!\nA second line & an <end>.') || !everything.endsWith('behind it.\nGrüße – ä ö ü ß €\none\ntwo') || everything.split('\n').length !== 6)
+    fail(`everything is copied as ${JSON.stringify(everything)}`);
+  // cut: it goes, and is the answer
+  await editor.select_word(box.page, editor.geometry.left(find('second').element, find('second').own + 2).x + 10, box.top + 1);
+  if (await editor.cut() !== 'second' || !(await core.xml()).includes('<br/>A  line') || await editor.selected()) fail('a word is not cut');
+  // ... and put in again where it was: the same document
+  if (!await editor.paste('second') || await core.xml() !== original) fail('what was cut and put in again is not the document it was');
+  await editor.undo();
+  await editor.undo();
+  await pristine('cut and paste taken back');
+  if (await editor.cut() !== '' || await core.can_undo()) fail('something is cut with nothing selected');
+  // lines put in are paragraphs; in a head, which takes no second, words
+  await put(find('second'), 3);
+  if (!await editor.paste('X\r\nY') || !(await core.xml()).includes('<br/>A secX</p><p>Yond line')) fail('two lines put in are not two paragraphs');
+  w = find('Yond');
+  if (await see() !== where(editor.geometry.right(w.element, w.own))) fail(`after two lines were put in the caret is at ${await see()}, not behind the last character put in`);
+  if (!await editor.undo() || await editor.undo()) fail('lines put in are not one group');
+  await pristine('two lines put in, taken back');
+  await put(find('Greetings'), 3);
+  if (!await editor.paste('X\nY') || !(await core.xml()).includes('<head>GreX Yetings</head>')) fail('two lines put into a head are not two words');
+  await editor.undo();
+  await pristine('two lines put into a head, taken back');
 }
 
 if (failures.length > 0) {

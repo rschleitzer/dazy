@@ -552,6 +552,22 @@ procedure dazy_place_element(name: pointer[u8], length: i32) returns i32 mutable
     session.place_element(given(name, length))
 }
 
+; the text between the places in slots 0 and 1, with a line feed where a
+; paragraph ends and where an element of this name stands
+procedure dazy_selected(breaker: pointer[u8], length: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.selected(given(breaker, length)))
+}
+
+; text put in at the caret in the place of what is selected, every line of
+; it in a paragraph of its own
+procedure dazy_paste(text: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.paste(given(text, length))
+}
+
 ; the Enter key: the paragraph of the caret becomes two there
 procedure dazy_break() returns i32 mutable session extern {
     if session = null

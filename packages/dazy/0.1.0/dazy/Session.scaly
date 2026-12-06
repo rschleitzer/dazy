@@ -1307,9 +1307,143 @@ define Session
         let mark document.done_count()
         if erase() = 0
             return 0
+        ; the caret goes behind what comes in, whatever it was kept as
+        let flag kept_behind[1]
+        kept_behind.put(1, true)
         let h kept_node[1]
         let at kept_offset[1]
-        if replace_text(false, h, at, at, text) = 0
+        let done replace_text(false, h, at, at, text)
+        kept_behind.put(1, flag)
+        if done = 0
+            return give_up(mark, n0, o0, n1, o1)
+        kept_node.put(0, kept_node[1])
+        kept_offset.put(0, kept_offset[1])
+        1
+    }
+
+    ; The text between the places in slots 0 and 1, as a hand copies it:
+    ; its characters, and a line feed where a paragraph ends and where an
+    ; element named `breaker` stands (the one that breaks a line; "": none).
+    procedure selected(this: ref[Session], breaker: String) returns String
+    {
+        var out StringBuilder()
+        let n0 kept_node[0]
+        let n1 kept_node[1]
+        if (n0 = NONE) || (n1 = NONE)
+            return out.to_string()
+        let c common(n0, n1)
+        var h n0
+        var at kept_offset[0]
+        var h2 n1
+        var a2 kept_offset[1]
+        if rank(c, n0, kept_offset[0]) > rank(c, n1, kept_offset[1])
+        {
+            h := n1
+            at := kept_offset[1]
+            h2 := n0
+            a2 := kept_offset[0]
+        }
+        var more true
+        while more
+        {
+            var nh h
+            var nat at
+            let crossed advance(&nh, &nat, true)
+            if crossed = NONE
+                more := false
+            else
+            {
+                ; what was crossed is selected if the step ends in the range
+                let cc common(nh, h2)
+                if rank(cc, nh, nat) > rank(cc, h2, a2)
+                    more := false
+                else
+                {
+                    if crossed = 0x0A
+                        out.append(0x0A as char)
+                    else if crossed = 0xFFFC
+                    {
+                        var e: u32 NONE
+                        if nat > 0
+                            unit(nh, nat - 1, &e)
+                        if tree.is_element(e) && (breaker.get_length() > 0)
+                        {
+                            if tree.name_of(e).equals(breaker)
+                                out.append(0x0A as char)
+                        }
+                    }
+                    else
+                        Tree.write_character(&out, crossed)
+                    h := nh
+                    at := nat
+                }
+            }
+        }
+        out.to_string()
+    }
+
+    ; the bytes from..to of a text
+    procedure part(text: String, from: size_t, to: size_t) returns String
+    {
+        var out StringBuilder()
+        var i from
+        while i < to
+        {
+            out.append((text.get(i) as u32) as char)
+            i := i + 1
+        }
+        out.to_string()
+    }
+
+    ; Text put in at the caret (slot 1) in the place of what is selected:
+    ; every line of it goes on in a paragraph of its own -- or, where the
+    ; document takes no second paragraph, behind a space. 1 taken, 0
+    ; refused and nothing has changed.
+    procedure paste(mutable this: ref[Session], text: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        let mark document.done_count()
+        if erase() = 0
+            return 0
+        let n text.get_length()
+        var from: size_t 0
+        var i: size_t 0
+        var done: i32 1
+        while (i <= n) && (done = 1)
+        {
+            var ends i = n
+            var feed false
+            if ends = false
+            {
+                if (text.get(i) as u32) = 0x0A
+                {
+                    ends := true
+                    feed := true
+                }
+            }
+            if ends
+            {
+                var to i
+                if to > from
+                {
+                    if (text.get(to - 1) as u32) = 0x0D
+                        to := to - 1
+                }
+                if to > from
+                    done := type(part(text, from, to))
+                if feed && (done = 1)
+                {
+                    if break_block() = 0
+                        done := type(" ")
+                }
+                from := i + 1
+            }
+            i := i + 1
+        }
+        if done = 0
             return give_up(mark, n0, o0, n1, o1)
         1
     }
@@ -1326,8 +1460,14 @@ define Session
         let mark document.done_count()
         if erase() = 0
             return 0
-        if insert_element(false, kept_node[1], kept_offset[1], name) = 0
+        let flag kept_behind[1]
+        kept_behind.put(1, true)
+        let done insert_element(false, kept_node[1], kept_offset[1], name)
+        kept_behind.put(1, flag)
+        if done = 0
             return give_up(mark, n0, o0, n1, o1)
+        kept_node.put(0, kept_node[1])
+        kept_offset.put(0, kept_offset[1])
         1
     }
 

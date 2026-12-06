@@ -222,6 +222,14 @@ export class Core {
   // an element without content, by name, at the caret in the place of
   // what is selected (a line break within a paragraph)
   async place_element(name) { return await this.#ask('dazy_place_element', [], [name]) === 1; }
+  // the text between the places in slots 0 and 1, as a hand copies it:
+  // with a line feed where a paragraph ends and where an element named
+  // `line_break` stands
+  selected_text(line_break = '') { return this.#said('dazy_selected', [], [line_break]); }
+  // text put in at the caret in the place of what is selected: every line
+  // of it in a paragraph of its own (behind a space where the document
+  // takes no second paragraph)
+  async paste(text) { return await this.#ask('dazy_paste', [], [text]) === 1; }
   // the Enter key: what is selected goes, the paragraph of the caret
   // becomes two there
   async break_paragraph() { return await this.#ask('dazy_break') === 1; }

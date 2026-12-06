@@ -47,7 +47,8 @@ The document an editor works on, in `packages/dazy/<version>/dazy/`:
   it are a selection. And the commands of a hand, each taken as a whole or
   not at all: what is selected goes -- out of the elements it reaches into,
   and two paragraphs it reaches into become one --, text is typed in its
-  place, the Enter key makes two paragraphs of one.
+  place, the Enter key makes two paragraphs of one, lines of text put in
+  become paragraphs.
 
 The same as a library for a web page, in `web/`: `core.scaly` exports a
 session in numbers (`scaly build --target wasm32-wasip1 --library`),
@@ -77,7 +78,8 @@ pages, to the ends of a line and of the document; the selection, which every
 one of these movements extends when asked to, and the word, the paragraph
 and everything selected at once; typing in the place of what is selected,
 backspace and delete over a character, a word, a line break or the boundary
-of two paragraphs, the Enter key, a line break within a paragraph); `view.mjs` and `app/` put it on a screen: the pages on
+of two paragraphs, the Enter key, a line break within a paragraph; copy, cut
+and paste as text, a line for every paragraph); `view.mjs` and `app/` put it on a screen: the pages on
 canvases (dazzle's `pages.mjs`), the caret and the selection over them, the
 mouse (a click, dragging, the second and third click), keys through a text
 area nobody sees, so that dead keys and input methods compose as they do
@@ -101,7 +103,11 @@ A command the document may not take is not taken: the DTD decides after
 every step, so the backspace key does not join a paragraph with bold text
 to a heading that takes none, and the Enter key makes no second heading.
 
-Not here yet: the clipboard.
+The clipboard is text: what is copied has a line for every paragraph and
+every line break of the selection; of what is put in, every line goes on in
+a paragraph of its own, or behind a space where the document takes no second
+paragraph. Not here yet: markup in the clipboard, and everything that changes
+markup (bold, lists, tables, attributes).
 
 Until the next release of Scaly this branch needs a Scaly built from its
 branch `prelude-and-narrowed-methods`: the tests of the package call

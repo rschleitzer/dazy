@@ -2135,6 +2135,59 @@ define Check
         if (s.undo() < 1) || (s.undo() < 1) || (back_to(s, begin) = false) || s.can_undo()
             return 76
 
+        ; the text of a selection, as a hand copies it: through the elements,
+        ; a line for every paragraph it ends, whichever end comes first
+        s.keep(0, pa, 2, true)
+        s.keep(1, italic, 2, true)
+        if s.selected("br").equals("e two th") = false
+            return 80
+        s.keep(0, seven, 2, true)
+        s.keep(1, pa, 8, true)
+        if s.selected("br").equals("ur\nfive\nsix\nse") = false
+            return 81
+        s.keep(0, head, 0, true)
+        s.keep(1, eight_bold, 5, true)
+        if s.selected("").equals("Head\none two three four\nfive\nsix\nseven\neight") = false
+            return 82
+        s.keep(1, head, 0, true)
+        if s.selected("").get_length() <> 0
+            return 83
+
+        ; text put in: a line, in the place of what is selected
+        ; (the caret is behind it and nothing is selected, however the two places were kept)
+        s.group()
+        s.keep(0, five, 1, false)
+        s.keep(1, five, 3, false)
+        if (s.paste("XY") <> 1) || (s.xml(five).equals("<p>fXYe</p>") = false) || (stands(s, five, 3) = false) || (s.kept_at(0) <> 3)
+            return 84
+        if back_to(s, begin) = false
+            return 85
+        ; three lines: three paragraphs, the last goes on with what stood behind
+        s.group()
+        s.keep(0, five, 2, true)
+        s.keep(1, five, 2, true)
+        if (s.paste("A\r\nB\nC") <> 1) || (s.xml(five).equals("<p>fiA</p>") = false)
+            return 86
+        if s.xml(letter).equals("<letter><head>Head</head><p id=\"a\">one <b>two <i>three</i></b> four</p><p>fiA</p><p>B</p><p>Cve</p><p role=\"r\">six</p><list><item mark=\"1\">seven</item><item mark=\"2\"><b>eight</b></item></list></letter>") = false
+            return 87
+        if (s.xml(s.kept_holder(1) as u32).equals("<p>Cve</p>") = false) || (s.kept_at(1) <> 1)
+            return 88
+        if back_to(s, begin) = false
+            return 89
+        ; where the document takes no second paragraph, a space
+        s.group()
+        s.keep(0, head, 2, true)
+        s.keep(1, head, 2, true)
+        if (s.paste("A\nB\n") <> 1) || (s.xml(head).equals("<head>HeA B ad</head>") = false) || (stands(s, head, 6) = false)
+            return 90
+        if back_to(s, begin) = false
+            return 91
+        ; into what the user is kept out of: nothing, and nothing of it
+        s.keep(0, five, 2, true)
+        s.keep(1, six, 1, true)
+        if (s.paste("A\nB") <> 0) || (s.xml(0).equals(begin) = false) || s.can_undo() || (stands(s, six, 1) = false)
+            return 92
+
         ; what comes and goes only as a whole goes as a whole, where the
         ; range covers it from its beginning or to its end -- and not at
         ; all where the range ends inside it

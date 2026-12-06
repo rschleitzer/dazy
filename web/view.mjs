@@ -48,6 +48,25 @@ export class View {
       if (!this.composing) this.#typed(this.input.value);
     });
     this.input.addEventListener('keydown', event => this.#key(event));
+    // The clipboard, as text. A copy event wants its answer at once, and
+    // the document answers later: what is selected is read whenever the
+    // selection changes (`refresh`), and is at hand here.
+    this.selected_text = '';
+    this.input.addEventListener('copy', event => {
+      event.preventDefault();
+      if (this.selected_text) event.clipboardData.setData('text/plain', this.selected_text);
+    });
+    this.input.addEventListener('cut', event => {
+      event.preventDefault();
+      if (!this.selected_text) return;
+      event.clipboardData.setData('text/plain', this.selected_text);
+      this.run(() => this.editor.cut());
+    });
+    this.input.addEventListener('paste', event => {
+      event.preventDefault();
+      const text = event.clipboardData.getData('text/plain');
+      if (text) this.run(() => this.editor.paste(text));
+    });
     this.input.addEventListener('focus', () => this.container.classList.add('dazy-focused'));
     this.input.addEventListener('blur', () => this.container.classList.remove('dazy-focused'));
   }
@@ -171,6 +190,7 @@ export class View {
       frame.frame.appendChild(mark);
       this.marked.push(mark);
     }
+    this.selected_text = await this.editor.copy();
     const caret = await this.editor.caret();
     if (!caret || !this.frames[caret.page]) {
       this.caret.remove();

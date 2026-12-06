@@ -430,6 +430,37 @@ export class Editor {
     return true;
   }
 
+  // ---- the clipboard, as text ----
+
+  // what is selected, as text: a line for every paragraph and every line
+  // break in it ('' with nothing selected)
+  async copy() {
+    return await this.selected() ? this.core.selected_text(this.line_break) : '';
+  }
+
+  // what is selected goes, and is the answer; null where it may not go
+  async cut() {
+    this.column = null;
+    this.typing = false;
+    const text = await this.copy();
+    if (text === '' && !await this.selected()) return '';
+    await this.core.group();
+    if (!await this.core.erase()) return null;
+    await this.#changed();
+    return text;
+  }
+
+  // text put in at the caret, in the place of what is selected: every
+  // line of it a paragraph
+  async paste(text) {
+    this.column = null;
+    this.typing = false;
+    if (text.length === 0 || !await this.core.kept(FOCUS)) return false;
+    await this.core.group();
+    if (!await this.core.paste(text)) return false;
+    return this.#changed();
+  }
+
   // after a command that changed the document: no selection, the caret
   // held to what stands before it, the page set anew
   async #changed() {
