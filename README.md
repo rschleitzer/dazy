@@ -41,7 +41,10 @@ The document an editor works on, in `packages/dazy/<version>/dazy/`:
   ends of a selection) carried through every step, taken, taken back or
   taken again; and the origins dazzle names for the text of a page (an
   element by its index in the order of the document, an offset in its own
-  characters) turned into a node and a place, and back.
+  characters) turned into a node and a place, and back. A place moves by
+  the steps of a caret: a character, a word, a paragraph, through the
+  elements that begin and end on the way; the word and the paragraph around
+  it are a selection.
 
 The same as a library for a web page, in `web/`: `core.scaly` exports a
 session in numbers (`scaly build --target wasm32-wasip1 --library`),
@@ -66,20 +69,33 @@ from the engine's page description where every character of the document
 stands and which character stands at a point; `editor.mjs` is the editor
 without a screen — the document, its page, a caret, and what a hand does as
 commands by name (so far: a click, typing, backspace and delete within a
-text, undo and redo); `view.mjs` and `app/` put it on a screen: the pages on
-canvases (dazzle's `pages.mjs`), the caret over them, keys through a text
+text, undo and redo; the caret by characters, words, lines, paragraphs and
+pages, to the ends of a line and of the document; the selection, which every
+one of these movements extends when asked to, and the word, the paragraph
+and everything selected at once); `view.mjs` and `app/` put it on a screen: the pages on
+canvases (dazzle's `pages.mjs`), the caret and the selection over them, the
+mouse (a click, dragging, the second and third click), keys through a text
 area nobody sees, so that dead keys and input methods compose as they do
-everywhere. `web/app/build.sh <dir>` builds the page with a sample document.
+everywhere. The Shift key is said once: it makes any movement extend the
+selection. `web/app/build.sh <dir>` builds the page with a sample document.
 `tests/web.sh` drives geometry and editor under node: every character that
 is set has two edges, each edge is a place of the document, and the core
-shows that place by that edge again.
+shows that place by that edge again; the caret walks the whole document a
+step at a time, every place showing on the page in reading order, and the
+same way back.
 
-Not here yet: moving the caret with the keys, the selection, paragraphs
-(Enter, joining), the clipboard.
+What makes a paragraph is the stylesheet's to say, not the editor's: the
+engine names for every line the element its paragraph was made for, and
+marks the elements that made one.
+
+Not here yet: paragraphs (Enter, joining), deleting and replacing a
+selection, the clipboard.
 
 Until the next release of Scaly this branch needs a Scaly built from its
 branch `prelude-and-narrowed-methods`: the tests of the package call
-`print`, and the session has a method named `unwrap`.
+`print`, and the session has a method named `unwrap`. And until the next
+release of dazzle, an engine built from its branch `paragraph-origins`
+(without it the editor knows no paragraphs).
 
 ```sh
 tests/run.sh        # needs an installed Scaly, and dazzle's package opensp

@@ -24,7 +24,11 @@ export class View {
     this.images = [];
     this.stale = true;
     this.composing = false;
+    this.dragging = -1;
+    this.drag_waiting = false;
+    this.marked = [];
     this.busy = Promise.resolve();
+    globalThis.addEventListener?.('mouseup', () => { this.dragging = -1; });
     editor.on_set = () => { this.stale = true; };
 
     this.caret = document.createElement('div');
@@ -62,17 +66,38 @@ export class View {
     if (text) this.run(() => this.editor.insert(text));
   }
 
+  // The keys. A movement is named once: the Shift key makes any of them
+  // extend the selection (`extend`), and nothing else is said about it here.
   #key(event) {
     if (this.composing) return;
+    const editor = this.editor, key = event.key, lower = key.toLowerCase();
     const command = event.ctrlKey || event.metaKey;
+    // a word at a time: Ctrl, and the Option key of a Mac
+    const word = event.ctrlKey || event.altKey;
+    const extend = event.shiftKey;
     let run = null;
-    if (event.key === 'Backspace') run = () => this.editor.erase(-1);
-    else if (event.key === 'Delete') run = () => this.editor.erase(1);
-    else if (command && !event.shiftKey && event.key.toLowerCase() === 'z') run = () => this.editor.undo();
-    else if (command && (event.key.toLowerCase() === 'y' || (event.shiftKey && event.key.toLowerCase() === 'z'))) run = () => this.editor.redo();
+    if (key === 'ArrowLeft') run = () => editor.step(-1, { word, extend });
+    else if (key === 'ArrowRight') run = () => editor.step(1, { word, extend });
+    else if (key === 'ArrowUp') run = () => command ? editor.paragraph(-1, { extend }) : editor.line(-1, { extend });
+    else if (key === 'ArrowDown') run = () => command ? editor.paragraph(1, { extend }) : editor.line(1, { extend });
+    else if (key === 'Home') run = () => command ? editor.document_edge(false, { extend }) : editor.line_edge(false, { extend });
+    else if (key === 'End') run = () => command ? editor.document_edge(true, { extend }) : editor.line_edge(true, { extend });
+    else if (key === 'PageUp') run = () => editor.line(-1, { extend, lines: this.#lines_a_page() });
+    else if (key === 'PageDown') run = () => editor.line(1, { extend, lines: this.#lines_a_page() });
+    else if (key === 'Backspace') run = () => editor.erase(-1);
+    else if (key === 'Delete') run = () => editor.erase(1);
+    else if (command && lower === 'a') run = () => editor.select_all();
+    else if (command && !event.shiftKey && lower === 'z') run = () => editor.undo();
+    else if (command && (lower === 'y' || (event.shiftKey && lower === 'z'))) run = () => editor.redo();
     if (!run) return;
     event.preventDefault();
     this.run(run);
+  }
+
+  // how many lines a page up or down goes: those a page of the document has
+  #lines_a_page() {
+    const lines = this.editor.geometry.lines.filter(l => l.page === 0 && l.runs.length > 0).length;
+    return Math.max(1, lines - 1);
   }
 
   #frame(index) {
@@ -82,12 +107,30 @@ export class View {
       const canvas = document.createElement('canvas');
       frame.appendChild(canvas);
       const page = this.frames.length;
-      frame.addEventListener('pointerdown', event => {
-        event.preventDefault();
+      const point = event => {
         const box = canvas.getBoundingClientRect();
-        const x = (event.clientX - box.left) / this.#k, y = (event.clientY - box.top) / this.#k;
+        return [(event.clientX - box.left) / this.#k, (event.clientY - box.top) / this.#k];
+      };
+      // a click puts the caret, a second one takes the word, a third the
+      // paragraph; with the Shift key, and while the button is held, the
+      // selection reaches to the pointer
+      frame.addEventListener('mousedown', event => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        const [x, y] = point(event);
         this.input.focus({ preventScroll: true });
-        this.run(() => this.editor.click(page, x, y, event.shiftKey));
+        this.dragging = page;
+        if (event.detail === 2) this.run(() => this.editor.select_word(page, x, y));
+        else if (event.detail >= 3) this.run(() => this.editor.select_paragraph(page, x, y));
+        else this.run(() => this.editor.click(page, x, y, event.shiftKey));
+      });
+      frame.addEventListener('mousemove', event => {
+        if (this.dragging !== page || (event.buttons & 1) === 0) return;
+        const [x, y] = point(event);
+        // one movement waits at most: what the pointer passed is not caught up
+        if (this.drag_waiting) return;
+        this.drag_waiting = true;
+        this.run(() => { this.drag_waiting = false; return this.editor.click(page, x, y, true); });
       });
       this.container.appendChild(frame);
       this.frames.push({ frame, canvas });
@@ -111,6 +154,21 @@ export class View {
         draw_page(this.#frame(index).canvas, description, index, { faces: this.faces, images: this.images, scale: this.scale });
       });
       while (this.frames.length > description.pages.length) this.frames.pop().frame.remove();
+    }
+    // what is selected, under the caret
+    for (const old of this.marked) old.remove();
+    this.marked = [];
+    for (const box of await this.editor.selection_boxes()) {
+      const frame = this.frames[box.page];
+      if (!frame) continue;
+      const mark = document.createElement('div');
+      mark.className = 'dazy-selection';
+      mark.style.left = box.x * this.#k + 'px';
+      mark.style.top = box.top * this.#k + 'px';
+      mark.style.width = box.width * this.#k + 'px';
+      mark.style.height = box.height * this.#k + 'px';
+      frame.frame.appendChild(mark);
+      this.marked.push(mark);
     }
     const caret = await this.editor.caret();
     if (!caret || !this.frames[caret.page]) {

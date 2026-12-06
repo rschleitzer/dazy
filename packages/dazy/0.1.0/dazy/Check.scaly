@@ -1757,6 +1757,136 @@ define Check
         0
     }
 
+    ; the place kept in slot 1 is (holder, at)
+    function stands(s: ref[Session], holder: u32, at: i32) returns bool
+        (s.kept_holder(1) = (holder as i32)) && (s.kept_at(1) = at)
+
+    ; A caret's steps: a character, a word, a paragraph, forward and back,
+    ; through the elements that begin and end on the way.
+    procedure test_moves() returns int io
+    {
+        let anchor String("x")
+        let home Page.get(anchor.get_buffer() as pointer[void])
+        var all StringBuilder()
+        all.append(prolog())
+        all.append(letter())
+        File.write_from_string("/tmp/dazy-test-moves.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-moves.xml", &status)
+        var s opened
+        if s = null
+            return 1
+        s.block("head")
+        s.block("p")
+        s.block("item")
+        let head s.element_node(1) as u32
+        let p s.element_node(2) as u32
+        let bold s.element_node(3) as u32
+        let italic s.element_node(4) as u32
+        let one s.element_node(8) as u32
+        let two_bold s.element_node(10) as u32
+        var crossed: u32 0
+
+        ; from the end of the head to the beginning of the paragraph and back: a boundary, no character
+        s.keep(1, head, 9, true)
+        if (s.move(1, true, false, &crossed) = false) || (crossed <> 0x0A) || (stands(s, p, 0) = false)
+            return 10
+        if (s.move(1, false, false, &crossed) = false) || (crossed <> 0x0A) || (stands(s, head, 9) = false)
+            return 11
+        ; at the very beginning there is no step back
+        s.keep(1, head, 0, true)
+        if s.move(1, false, false, &crossed) || (stands(s, head, 0) = false)
+            return 12
+
+        ; "Hello," | " " | <b> "d" : the space, then into the b over its first character
+        s.keep(1, p, 6, true)
+        if (s.move(1, true, false, &crossed) = false) || (crossed <> 0x20) || (stands(s, p, 7) = false)
+            return 20
+        if (s.move(1, true, false, &crossed) = false) || (crossed <> 0x64) || (stands(s, bold, 1) = false)
+            return 21
+        ; from the end of the i, two elements up, over the "!" -- and over the line break
+        s.keep(1, italic, 6, true)
+        if (s.move(1, true, false, &crossed) = false) || (crossed <> 0x21) || (stands(s, p, 9) = false)
+            return 22
+        if (s.move(1, true, false, &crossed) = false) || (crossed <> 0xFFFC) || (stands(s, p, 10) = false)
+            return 23
+        ; and back: the break, the "!", and into the i over its last character
+        if (s.move(1, false, false, &crossed) = false) || (crossed <> 0xFFFC) || (stands(s, p, 9) = false)
+            return 24
+        if (s.move(1, false, false, &crossed) = false) || (crossed <> 0x21) || (stands(s, p, 8) = false)
+            return 25
+        if (s.move(1, false, false, &crossed) = false) || (crossed <> 0x72) || (stands(s, italic, 5) = false)
+            return 26
+
+        ; words: "Hello, " | "dear " | "reader!" | (the break) | "A " ...
+        s.keep(1, p, 0, true)
+        if (s.move(1, true, true, &crossed) = false) || (stands(s, p, 7) = false)
+            return 30
+        if (s.move(1, true, true, &crossed) = false) || (stands(s, bold, 5) = false)
+            return 31
+        if (s.move(1, true, true, &crossed) = false) || (stands(s, p, 10) = false)
+            return 32
+        if (s.move(1, true, true, &crossed) = false) || (stands(s, p, 12) = false)
+            return 33
+        ; ... and back to the beginning of each
+        if (s.move(1, false, true, &crossed) = false) || (stands(s, p, 10) = false)
+            return 34
+        if (s.move(1, false, true, &crossed) = false) || (stands(s, italic, 0) = false)
+            return 35
+        if (s.move(1, false, true, &crossed) = false) || (stands(s, bold, 0) = false)
+            return 36
+        if (s.move(1, false, true, &crossed) = false) || (stands(s, p, 0) = false)
+            return 37
+        ; a word step does not go on over a boundary: from the beginning of the paragraph it is the boundary
+        if (s.move(1, false, true, &crossed) = false) || (crossed <> 0x0A) || (stands(s, head, 9) = false)
+            return 38
+
+        ; from one item into the next: through the list, to before the first character two elements down
+        s.keep(1, one, 3, true)
+        if (s.move(1, true, false, &crossed) = false) || (crossed <> 0x0A) || (stands(s, two_bold, 0) = false)
+            return 40
+        if (s.move(1, false, false, &crossed) = false) || (crossed <> 0x0A) || (stands(s, one, 3) = false)
+            return 41
+        ; the document ends behind "two"
+        s.keep(1, two_bold, 3, true)
+        if s.move(1, true, false, &crossed) || s.move(1, true, true, &crossed)
+            return 42
+
+        ; the word and the paragraph around a place
+        s.keep(1, italic, 3, true)
+        if (s.select(1) = false) || (s.kept_holder(0) <> (italic as i32)) || (s.kept_at(0) <> 0) || (stands(s, p, 9) = false)
+            return 50
+        s.keep(1, italic, 3, true)
+        if (s.select(2) = false) || (s.kept_holder(0) <> (p as i32)) || (s.kept_at(0) <> 0) || (stands(s, p, s.units(p)) = false)
+            return 51
+
+        ; paragraphs: to the beginning of this one, of the one before, and forward to the next
+        s.keep(1, italic, 3, true)
+        if (s.move_block(1, false) = false) || (stands(s, p, 0) = false)
+            return 60
+        if (s.move_block(1, false) = false) || (stands(s, head, 0) = false)
+            return 61
+        if s.move_block(1, false)
+            return 62
+        if (s.move_block(1, true) = false) || (stands(s, p, 0) = false)
+            return 63
+
+        ; a place at the beginning or the end of a paragraph is shown by a
+        ; character of that paragraph: none of the one beside it
+        if (s.edge(p, 0, false) <> 0) || (s.edge(head, 9, true) <> 0)
+            return 70
+        if (s.edge(p, 0, true) <> 1) || (s.edge_element() <> 2) || (s.edge_character() <> 0) || (s.edge_right() <> 0)
+            return 71
+        if (s.edge(head, 9, false) <> 1) || (s.edge_element() <> 1) || (s.edge_character() <> 8) || (s.edge_right() <> 1)
+            return 72
+        ; (a place between two paragraphs is in neither: both show it)
+        let letter s.element_node(0) as u32
+        if (s.edge(letter, 1, false) <> 1) || (s.edge_element() <> 1) || (s.edge(letter, 1, true) <> 1) || (s.edge_element() <> 2)
+            return 73
+        s.close()
+        0
+    }
+
     ; A session opened, used and closed leaves nothing behind: the bytes
     ; alive after the third are those after the second.
     procedure test_session() returns int io

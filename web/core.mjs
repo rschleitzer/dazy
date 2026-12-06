@@ -187,6 +187,27 @@ export class Core {
     return { kind, element: await this.#ask('dazy_edge_element'), own: await this.#ask('dazy_edge_own'), side: await this.#ask('dazy_edge_side') };
   }
 
+  // ---- moving a place ----
+  // elements of this name make paragraphs (the engine's page description
+  // says for which elements one was made)
+  async block(name) { await this.#ask('dazy_block', [], [name]); }
+  // The place kept in a slot one step on: over a character, or with `word`
+  // to the beginning of the next word (back: of the word before).
+  // { moved, crossed } -- crossed the code of the character the first step
+  // crossed, 0xFFFC for an element without content, 0x0A for the boundary
+  // between two paragraphs.
+  async move(slot, forward, word = false) {
+    const moved = await this.#ask('dazy_move', [slot, forward ? 1 : 0, word ? 1 : 0]) === 1;
+    return { moved, crossed: moved ? await this.#ask('dazy_crossed') : -1 };
+  }
+  // the place kept in a slot to the beginning of its paragraph (from there:
+  // of the one before), or forward to the beginning of the next
+  async move_block(slot, forward) { return await this.#ask('dazy_move_block', [slot, forward ? 1 : 0]) === 1; }
+  // the selection (slots 0 and 1) around the place in slot 1: the word, or
+  // the paragraph
+  async select_word() { return await this.#ask('dazy_select', [1]) === 1; }
+  async select_paragraph() { return await this.#ask('dazy_select', [2]) === 1; }
+
   // ---- memory ----
   // the document on a fresh page, with the last `keep` groups that can be
   // taken back; what a long session left behind goes

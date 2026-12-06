@@ -31,6 +31,8 @@ mutable out: pointer[Page] null
 mutable said: ref[Said]? null
 ; the node of the unit last asked for
 mutable unit_node: i32 0 - 1
+; what the step last asked for crossed
+mutable step_crossed: i32 0 - 1
 
 ; the host's bytes as a text of this call
 function given(text: pointer[u8], length: i32) returns String
@@ -461,6 +463,61 @@ procedure dazy_edge_side() returns i32 mutable session extern {
     if session = null
         return 0 - 2
     session.edge_right()
+}
+
+; ---- moving a place ----
+
+; Elements of this name make paragraphs: between two of them a caret takes a
+; step of its own, and a word ends there. (The stylesheet decides what makes
+; a paragraph; the engine's page description says for which elements one was
+; made, and the host says it here.)
+procedure dazy_block(name: pointer[u8], length: i32) mutable session extern {
+    if session = null
+        return
+    session.block(given(name, length))
+}
+
+; The place kept in a slot one step on (`forward` 0: back): over a character,
+; or with `word` to the beginning of the next word (back: of the word
+; before). 1 where it moved, 0 where the document ends. `dazy_crossed` is
+; what its first step crossed: the code of a character, 0xFFFC for an
+; element without content, 0x0A for the boundary between two paragraphs.
+procedure dazy_move(slot: i32, forward: i32, word: i32) returns i32 mutable session, step_crossed extern {
+    if session = null
+        return 0 - 2
+    var crossed: u32 0
+    let moved session.move(slot as u32, forward <> 0, word <> 0, &crossed)
+    step_crossed := 0 - 1
+    if moved
+    {
+        step_crossed := crossed as i32
+        return 1
+    }
+    0
+}
+
+procedure dazy_crossed() returns i32 mutable step_crossed extern {
+    step_crossed
+}
+
+; the place kept in a slot to the beginning of its paragraph (from there: of
+; the one before), or forward to the beginning of the next
+procedure dazy_move_block(slot: i32, forward: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.move_block(slot as u32, forward <> 0)
+        return 1
+    0
+}
+
+; the selection (slots 0 and 1) around the place in slot 1: kind 1 the word
+; it is in or beside, 2 its paragraph
+procedure dazy_select(kind: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.select(kind)
+        return 1
+    0
 }
 
 ; ---- memory ----

@@ -7,6 +7,8 @@
 //   await editor.click(0, x, y);          // the caret goes where the page was clicked
 //   await editor.insert('a');             // typing
 //   await editor.erase(-1);               // the backspace key
+//   await editor.step(1, { word: true }); // Ctrl+Right
+//   await editor.line(-1, { extend: true });   // Shift+Up
 //   await editor.undo();
 //   editor.description                    // the pages as they are now (pages.mjs draws them)
 //   await editor.caret()                  // { page, x, top, height }: where to draw the caret
@@ -28,6 +30,12 @@
 // the two the caret is held to ('before': the character before it, as after
 // typing; 'after': the one behind it, as after a click on a character's
 // left half).
+//
+// THE SELECTION is two places: the anchor and the caret. Every movement is
+// a map from a place to a place, and takes `extend`: without it the anchor
+// goes where the caret goes, with it (the Shift key) the anchor stays. No
+// movement is written twice for that, and none can exist without its
+// selecting form.
 import { Geometry } from './geometry.mjs';
 
 const ANCHOR = 0, FOCUS = 1;
@@ -56,6 +64,10 @@ export class Editor {
     this.bound = 'after';
     // a run of typing is taken back as one
     this.typing = false;
+    // the x a run of steps up and down keeps to, null outside of one
+    this.column = null;
+    // the element names the core was told make paragraphs
+    this.blocks = new Set();
     // called after every setting with the editor
     this.on_set = null;
   }
@@ -66,6 +78,7 @@ export class Editor {
   async open(path) {
     const opened = await this.core.open(path, { declaration: this.declaration });
     if (opened.status !== 0) return opened;
+    this.blocks = new Set();
     await this.set();
     const first = this.geometry.line_beside(-1, 1);
     if (first >= 0) await this.#go(this.geometry.line_start(first), false);
@@ -83,6 +96,17 @@ export class Editor {
     if (status !== 0 || stderr) throw new Error(`the engine did not set the document: status ${status}\n${stderr}`);
     this.description = JSON.parse(this.engine.files.text(`${this.work}/dazy-document.json`));
     this.geometry = new Geometry(this.description);
+    // what makes a paragraph the stylesheet decides: the engine marks the
+    // elements one was made for, and the core is told their names
+    for (const page of this.description.pages)
+      for (const [element, , , paragraph] of page.marks || []) {
+        if (paragraph !== 1) continue;
+        const name = await this.core.name(await this.core.element_node(element));
+        if (name && !this.blocks.has(name)) {
+          this.blocks.add(name);
+          await this.core.block(name);
+        }
+      }
     if (this.on_set) this.on_set(this);
   }
 
@@ -105,6 +129,28 @@ export class Editor {
     this.bound = edge.side === 'right' ? 'before' : 'after';
     this.typing = false;
     return true;
+  }
+
+  // after a movement of the caret that the core made: the anchor follows
+  // unless the selection is extended
+  async #moved(extend, bound) {
+    this.bound = bound;
+    this.typing = false;
+    if (!extend) await this.#collapse();
+    return true;
+  }
+
+  // the caret as an edge of the page (see #shown), null where it shows nowhere
+  async #caret_edge() {
+    const focus = await this.core.kept(FOCUS);
+    return focus ? this.#shown(focus.holder, focus.at) : null;
+  }
+
+  // the line the caret is in (an index into the geometry's lines), -1 for none
+  async #caret_line() {
+    const edge = await this.#caret_edge();
+    if (!edge) return -1;
+    return edge.mark ? this.geometry.line_at(edge.page, edge.y) : edge.line;
   }
 
   // Where a place shows on the page: the edge of the character before it
@@ -148,16 +194,156 @@ export class Editor {
     return { anchor: await this.core.kept(ANCHOR), focus: await this.core.kept(FOCUS) };
   }
 
+  // whether something is selected: anchor and caret are two places
+  async selected() {
+    const { anchor, focus } = await this.selection();
+    return !!anchor && !!focus && (anchor.holder !== focus.holder || anchor.at !== focus.at);
+  }
+
+  // the two ends of the selection as edges of the page, the one that comes
+  // first on the page first: { first, last, forward } (forward: the caret is
+  // the last); null without a selection the page shows
+  async #ends() {
+    if (!await this.selected()) return null;
+    const { anchor, focus } = await this.selection();
+    // both by the character behind them (an end where a line was broken
+    // shows before the next line then, which adds nothing to the boxes)
+    const keep = this.bound;
+    this.bound = 'after';
+    const a = await this.#shown(anchor.holder, anchor.at), b = await this.#shown(focus.holder, focus.at);
+    this.bound = keep;
+    if (!a || !b || a.mark || b.mark) return null;
+    const forward = a.line < b.line || (a.line === b.line && a.x <= b.x);
+    return forward ? { first: a, last: b, forward } : { first: b, last: a, forward };
+  }
+
+  // the boxes that show the selection: { page, x, top, width, height } for
+  // every line it has a part in
+  async selection_boxes() {
+    const ends = await this.#ends();
+    if (!ends) return [];
+    const { first, last } = ends, g = this.geometry, boxes = [];
+    for (let line = first.line; line >= 0 && line <= last.line; line = line === last.line ? -1 : g.line_beside(line, 1)) {
+      const box = g.box(line);
+      const from = line === first.line ? first.x : g.line_start(line).x;
+      const to = line === last.line ? last.x : g.line_end(line).x;
+      if (to > from) boxes.push({ page: box.page, x: from, top: box.top, width: to - from, height: box.height });
+      if (line === last.line) break;
+    }
+    return boxes;
+  }
+
   // ---- commands ----
 
   // a click at a point of a page (the description's lengths): the caret goes
   // to the nearest character edge; with `extend` the anchor stays
   async click(page, x, y, extend = false) {
+    this.column = null;
     return this.#go(this.geometry.hit(page, x, y), extend);
+  }
+
+  // A step of the caret: a character forward (direction 1) or back (-1), or
+  // with `word` to the beginning of the next word, or of the word before.
+  // Without `extend`, on a selection, a plain step takes no step: the caret
+  // goes to the end of the selection that lies in its direction.
+  async step(direction, { word = false, extend = false } = {}) {
+    this.column = null;
+    if (!extend && !word) {
+      const ends = await this.#ends();
+      if (ends) {
+        if ((direction > 0) !== ends.forward) {
+          // the caret to where the anchor is
+          const anchor = await this.core.kept(ANCHOR);
+          await this.core.keep(FOCUS, anchor.holder, anchor.at, true);
+        }
+        return this.#moved(false, direction > 0 ? 'before' : 'after');
+      }
+    }
+    const { moved } = await this.core.move(FOCUS, direction > 0, word);
+    if (!moved) {
+      if (!extend) await this.#collapse();
+      return false;
+    }
+    // held to the character that was crossed; at the beginning of a word
+    // to the word. (Where a paragraph ends between the two, the core shows
+    // the place by the character it has in its own paragraph.)
+    return this.#moved(extend, !word && direction > 0 ? 'before' : 'after');
+  }
+
+  // to the beginning of the paragraph (from there: of the one before), or
+  // of the next one
+  async paragraph(direction, { extend = false } = {}) {
+    this.column = null;
+    if (!await this.core.move_block(FOCUS, direction > 0)) {
+      if (!extend) await this.#collapse();
+      return false;
+    }
+    return this.#moved(extend, 'after');
+  }
+
+  // A line up (-1) or down (1), to the character nearest to where the run
+  // of such steps began; `lines` at once for a page up or down.
+  async line(direction, { extend = false, lines = 1 } = {}) {
+    const edge = await this.#caret_edge();
+    let line = await this.#caret_line();
+    if (!edge || line < 0) return false;
+    // the x is kept for the steps up and down that follow (every other
+    // command forgets it)
+    if (this.column === null) this.column = edge.x;
+    const column = this.column;
+    let moved = false;
+    for (let i = 0; i < lines; i++) {
+      const next = this.geometry.line_beside(line, direction);
+      if (next < 0) break;
+      line = next;
+      moved = true;
+    }
+    if (!moved) {
+      if (!extend) await this.#collapse();
+      return false;
+    }
+    return this.#go(this.geometry.edge_at(line, column), extend);
+  }
+
+  // to the beginning (false) or the end (true) of the line the caret is in
+  async line_edge(end, { extend = false } = {}) {
+    this.column = null;
+    const line = await this.#caret_line();
+    if (line < 0) return false;
+    return this.#go(end ? this.geometry.line_end(line) : this.geometry.line_start(line), extend);
+  }
+
+  // to the beginning or the end of the document
+  async document_edge(end, { extend = false } = {}) {
+    this.column = null;
+    const g = this.geometry;
+    const line = end ? g.line_beside(g.lines.length, -1) : g.line_beside(-1, 1);
+    if (line < 0) return false;
+    return this.#go(end ? g.line_end(line) : g.line_start(line), extend);
+  }
+
+  // everything, from the first character on the pages to the last
+  async select_all() {
+    if (!await this.document_edge(false)) return false;
+    return this.document_edge(true, { extend: true });
+  }
+
+  // the word, or the paragraph, at a point of a page (a double and a
+  // triple click)
+  async select_word(page, x, y) {
+    if (!await this.click(page, x, y)) return false;
+    if (!await this.core.select_word()) return false;
+    return this.#moved(true, 'before');
+  }
+  async select_paragraph(page, x, y) {
+    if (!await this.click(page, x, y)) return false;
+    if (!await this.core.select_paragraph()) return false;
+    return this.#moved(true, 'before');
   }
 
   // text typed at the caret
   async insert(text) {
+    this.column = null;
     const focus = await this.core.kept(FOCUS);
     if (!focus || text.length === 0) return false;
     if (!this.typing) await this.core.group();
@@ -172,6 +358,7 @@ export class Editor {
   // the character before the caret (-1, the backspace key) or behind it (+1)
   // goes -- where that is a character of the text the caret is in
   async erase(direction) {
+    this.column = null;
     const focus = await this.core.kept(FOCUS);
     if (!focus) return false;
     const from = direction < 0 ? focus.at - 1 : focus.at;
@@ -195,6 +382,7 @@ export class Editor {
   async redo() { return this.#history(() => this.core.redo()); }
   async #history(take) {
     this.typing = false;
+    this.column = null;
     if (await take() < 1) return false;
     this.bound = 'before';
     await this.set();

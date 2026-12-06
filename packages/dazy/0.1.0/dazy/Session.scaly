@@ -71,6 +71,9 @@ define Session
     var edge_node: u32
     var edge_own: u32
     var edge_side: u32
+
+    ; the names of the elements that make paragraphs (`block`)
+    var blocks: ref[Array[u32]]
 )
 {
     ; The document at `path`, read as Load.parse reads it, as a session on
@@ -127,7 +130,7 @@ define Session
         }
         let index_page Page.allocate_page()
         status := 0
-        Session^home(page, d, t, 0, 0, NONE, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0)
+        Session^home(page, d, t, 0, 0, NONE, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home())
     }
 
     ; the pages of the session go back; the one it was opened on is its
@@ -379,7 +382,7 @@ define Session
     ; last edge in it (the first, with `after`); where the holder ends there,
     ; what stands beside the holder. 1: an edge (`edge_element`, `edge_own`,
     ; `edge_side`); 2: an element without content (`edge_element`); 0: the
-    ; document ends there.
+    ; document ends there, or the paragraph the place is in (`block`).
     procedure edge(mutable this: ref[Session], holder: u32, place: u32, after: bool) returns i32
     {
         edge_node := NONE
@@ -412,6 +415,10 @@ define Session
             if kind = (K_ELEMENT as i32)
                 return edge_in(beside, after)
             if tree.kind_of(h) <> K_ELEMENT
+                return 0
+            ; a paragraph ends here: what stands beside it does not show a
+            ; place in it
+            if is_block(h)
                 return 0
             at := tree.offset_of(h)
             if after
@@ -492,6 +499,324 @@ define Session
         if kept_node[slot as size_t] = NONE
             return 0 - 1
         kept_offset[slot as size_t] as i32
+    }
+
+    ; ---- moving a place ----
+
+    ; Elements of this name make paragraphs: between two of them a caret
+    ; takes a step, as over a character, and it does not leave one sideways.
+    ; (What makes a paragraph the stylesheet decides, so the host says it:
+    ; the engine names the elements its paragraphs were made for.)
+    procedure block(mutable this: ref[Session], name: String)
+    {
+        let n tree.intern(name)
+        var i: size_t 0
+        while i < blocks.get_length()
+        {
+            if blocks[i] = n
+                return
+            i := i + 1
+        }
+        blocks.add(n)
+    }
+
+    function is_block(this: Session, e: u32) returns bool
+    {
+        if tree.kind_of(e) <> K_ELEMENT
+            return false
+        let n tree.name_number(e)
+        var i: size_t 0
+        while i < blocks.get_length()
+        {
+            if blocks[i] = n
+                return true
+            i := i + 1
+        }
+        false
+    }
+
+    ; the own character of a holder at an index
+    function own_code(this: Session, h: u32, own: u32) returns u32
+    {
+        var seen: u32 0
+        var c tree.first_of(h)
+        while c <> NONE
+        {
+            if tree.kind_of(c) = K_TEXT
+            {
+                let l tree.length_of(c)
+                if own < (seen + l)
+                    return tree.character_at(c, own - seen)
+                seen := seen + l
+            }
+            c := tree.next_of(c)
+        }
+        NONE
+    }
+
+    ; what parts words: white space, and an element without content (a line
+    ; break is one)
+    function is_space(c: u32) returns bool
+        (c = 0x20) || (c = 0x09) || (c = 0x0A) || (c = 0x0D) || (c = 0xA0) || (c = 0xFFFC)
+
+    ; One step of a caret from a place, forward or back, through the
+    ; elements that begin and end on the way. The step crosses ONE thing,
+    ; which is the answer: a character (its code); an element without
+    ; content that makes no paragraph (0xFFFC); or the boundary between two
+    ; paragraphs (0x0A) -- then the place is the end of the paragraph before
+    ; or the beginning of the one behind, and no character is crossed.
+    ; NONE where the document ends: the place stays.
+    procedure advance(this: ref[Session], mutable holder: ref[u32], mutable place: ref[u32], forward: bool) returns u32
+    {
+        var h holder
+        var at place
+        var boundary false
+        while h <> NONE
+        {
+            var beside: u32 NONE
+            var kind: i32 0 - 1
+            if forward
+                kind := unit(h, at, &beside)
+            else if at > 0
+                kind := unit(h, at - 1, &beside)
+            if kind = (K_TEXT as i32)
+            {
+                if boundary
+                {
+                    holder := h
+                    place := at
+                    return 0x0A
+                }
+                var own own_before(h, at) as u32
+                if forward
+                    at := at + 1
+                else
+                {
+                    own := own - 1
+                    at := at - 1
+                }
+                holder := h
+                place := at
+                return own_code(h, own)
+            }
+            if kind = (K_ELEMENT as i32)
+            {
+                let makes is_block(beside)
+                if (tree.first_of(beside) = NONE) && (makes = false)
+                {
+                    if boundary = false
+                    {
+                        if forward
+                            at := at + 1
+                        else
+                            at := at - 1
+                    }
+                    holder := h
+                    place := at
+                    if boundary
+                        return 0x0A
+                    return 0xFFFC
+                }
+                if makes
+                    boundary := true
+                h := beside
+                at := 0
+                if forward = false
+                    at := tree.units(beside)
+                ; a paragraph without content: the caret stands in it
+                if makes && (tree.first_of(h) = NONE)
+                {
+                    holder := h
+                    place := 0
+                    return 0x0A
+                }
+            }
+            else
+            {
+                ; the holder ends here: on, beside it
+                if tree.kind_of(h) <> K_ELEMENT
+                    return NONE
+                if is_block(h)
+                    boundary := true
+                at := tree.offset_of(h)
+                if forward
+                    at := at + 1
+                h := tree.parent_of(h)
+            }
+        }
+        NONE
+    }
+
+    ; The place kept in a slot one step on: a character, or with `word` to
+    ; the beginning of the next word (back: of the word before). False where
+    ; the document ends. `crossed` is what the first step crossed (advance).
+    procedure move(mutable this: ref[Session], slot: u32, forward: bool, word: bool, mutable crossed: ref[u32]) returns bool
+    {
+        crossed := NONE
+        if slot >= PLACES
+            return false
+        var h kept_node[slot as size_t]
+        var at kept_offset[slot as size_t]
+        if h = NONE
+            return false
+        let first advance(&h, &at, forward)
+        if first = NONE
+            return false
+        crossed := first
+        if word && (first <> 0x0A)
+        {
+            ; forward: what is left of the word, then the space behind it;
+            ; back: the space, then the word
+            var in_space is_space(first)
+            var more true
+            while more
+            {
+                var nh h
+                var nat at
+                let next advance(&nh, &nat, forward)
+                if (next = NONE) || (next = 0x0A)
+                    more := false
+                else
+                {
+                    let space is_space(next)
+                    if forward && in_space && (space = false)
+                        more := false
+                    else if (forward = false) && (in_space = false) && space
+                        more := false
+                    else
+                    {
+                        in_space := space
+                        h := nh
+                        at := nat
+                    }
+                }
+            }
+        }
+        kept_node.put(slot as size_t, h)
+        kept_offset.put(slot as size_t, at)
+        true
+    }
+
+    ; the paragraph a node is or is in, NONE outside of one
+    function block_of(this: Session, n: u32) returns u32
+    {
+        var e n
+        while e <> NONE
+        {
+            if is_block(e)
+                return e
+            e := tree.parent_of(e)
+        }
+        NONE
+    }
+
+    ; The selection around the caret (slot 1), into slots 0 and 1: kind 1
+    ; the word it is in or beside, 2 the paragraph it is in. False where
+    ; there is none.
+    procedure select(mutable this: ref[Session], kind: i32) returns bool
+    {
+        var h kept_node[1]
+        var at kept_offset[1]
+        if h = NONE
+            return false
+        if kind = 2
+        {
+            let b block_of(h)
+            if b = NONE
+                return false
+            kept_node.put(0, b)
+            kept_offset.put(0, 0)
+            kept_node.put(1, b)
+            kept_offset.put(1, tree.units(b))
+            return true
+        }
+        if kind <> 1
+            return false
+        var bh h
+        var bat at
+        var more true
+        while more
+        {
+            var nh bh
+            var nat bat
+            let c advance(&nh, &nat, false)
+            if (c = NONE) || (c = 0x0A) || is_space(c)
+                more := false
+            else
+            {
+                bh := nh
+                bat := nat
+            }
+        }
+        more := true
+        while more
+        {
+            var nh h
+            var nat at
+            let c advance(&nh, &nat, true)
+            if (c = NONE) || (c = 0x0A) || is_space(c)
+                more := false
+            else
+            {
+                h := nh
+                at := nat
+            }
+        }
+        if (bh = h) && (bat = at)
+            return false
+        kept_node.put(0, bh)
+        kept_offset.put(0, bat)
+        kept_node.put(1, h)
+        kept_offset.put(1, at)
+        true
+    }
+
+    ; The place kept in a slot to the beginning of its paragraph -- from
+    ; there, to the beginning of the paragraph before --, or forward to the
+    ; beginning of the next one (the end of the last). False where it stays.
+    procedure move_block(mutable this: ref[Session], slot: u32, forward: bool) returns bool
+    {
+        if slot >= PLACES
+            return false
+        var h kept_node[slot as size_t]
+        var at kept_offset[slot as size_t]
+        if h = NONE
+            return false
+        let was_h h
+        let was_at at
+        if forward
+        {
+            let b block_of(h)
+            if b <> NONE
+            {
+                h := b
+                at := tree.units(b)
+            }
+            advance(&h, &at, true)
+        }
+        else
+        {
+            ; at the beginning already? then over the boundary first
+            var ph h
+            var pat at
+            let before advance(&ph, &pat, false)
+            if before = 0x0A
+            {
+                h := ph
+                at := pat
+            }
+            let b block_of(h)
+            if b <> NONE
+            {
+                h := b
+                at := 0
+            }
+        }
+        if (h = was_h) && (at = was_at)
+            return false
+        kept_node.put(slot as size_t, h)
+        kept_offset.put(slot as size_t, at)
+        true
     }
 
     ; ---- steps ----

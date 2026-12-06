@@ -333,10 +333,171 @@ if (editor.description.pages.length !== first.doc.pages.length || JSON.stringify
   if (!caret || caret.x !== lend.x || caret.top !== lbox.top) fail(`the caret after a click beside a line is at ${JSON.stringify(caret)}, not at the line's end ${lend.x}`);
 }
 
+// ---- the editor: the caret's steps, and the selection ----
+let steps_walked = 0;
+{
+  if (!await editor.undo() || JSON.stringify(editor.description) !== JSON.stringify(first.doc)) fail('the typing taken back, the editor\'s page is not the first page');
+  const g = editor.geometry, doc = editor.description;
+  const see = async () => { const c = await editor.caret(); return c ? `${c.page}:${c.top}:${c.x}` : 'nowhere'; };
+  const where = (edge) => { const box = g.box(edge.line); return `${box.page}:${box.top}:${edge.x}`; };
+  // the caret before the n-th character of a word on the page
+  const put = async (w, n = 0) => {
+    const l = g.left(w.element, w.own + n), r = g.right(w.element, w.own + n), box = g.box(l.line);
+    if (!await editor.click(box.page, l.x + (r.x - l.x) / 4, box.top + box.height / 2)) fail('a click on a character is not taken');
+  };
+  const same = (p, q) => !!p && !!q && p.holder === q.holder && p.at === q.at;
+  const boxes = async () => (await editor.selection_boxes()).map(b => `${b.page}:${b.top}:${b.x}+${b.width}`).join(' ');
+  const reader = click(doc, 'reader'), dear = click(doc, 'dear'), second = click(doc, 'second'), capital = click(doc, 'A');
+  const hello = click(doc, 'Hello,'), greetings = click(doc, 'Greetings'), umlauts = click(doc, 'Grüße'), euro = click(doc, '€');
+  const one = click(doc, 'one'), two = click(doc, 'two'), behind = click(doc, 'behind');
+  for (const [name, w] of Object.entries({ reader, dear, second, capital, hello, greetings, umlauts, euro, one, two, behind }))
+    if (!w) fail(`the word "${name}" is not on the page`);
+
+  // a character forward and back, through the elements that begin between
+  await put(reader);
+  if (!await editor.step(1) || await see() !== where(g.left(reader.element, reader.own + 1))) fail(`a step right from before "reader" goes to ${await see()}`);
+  if (!await editor.step(-1) || await see() !== where(g.left(reader.element, reader.own))) fail(`a step left goes to ${await see()}, not back before "reader"`);
+  if (!await editor.step(-1) || await see() !== where(g.right(dear.element, dear.own + 3))) fail(`a step left from before "reader" goes to ${await see()}, not before the space behind "dear"`);
+
+  // the whole document a step at a time: every place shows on the page, in
+  // reading order, and the way back passes the same points
+  let characters = 0;
+  for (let e = 0; e < await core.elements(); e++) characters += points(await core.own_text(await core.element_node(e))).length;
+  await editor.document_edge(false);
+  const begin_at = await see(), way = [begin_at];
+  let order = [0, -1, -1];
+  for (;;) {
+    const before = await core.kept(1);
+    if (!await editor.step(1)) break;
+    if (same(before, await core.kept(1))) { fail('a step that was taken left the caret where it was'); break; }
+    const c = await editor.caret();
+    if (!c) { fail(`after ${way.length} steps the caret shows nowhere`); break; }
+    const now = [c.page, c.top, c.x];
+    if (now[0] < order[0] || (now[0] === order[0] && (now[1] < order[1] || (now[1] === order[1] && now[2] < order[2])))) fail(`step ${way.length} goes back on the page: from ${order} to ${now}`);
+    order = now;
+    way.push(await see());
+    if (way.length > 2000) { fail('the steps through the document do not end'); break; }
+  }
+  // five paragraphs: four boundaries; one line break
+  steps_walked = way.length - 1;
+  if (steps_walked !== characters + 4 + 1) fail(`${steps_walked} steps through a document of ${characters} characters, four paragraph boundaries and a line break`);
+  if (await see() !== where(g.right(two.element, two.own + 2))) fail(`the last step ends at ${await see()}, not behind "two"`);
+  for (let i = way.length - 2; i >= 0; i--) {
+    if (!await editor.step(-1)) { fail(`the way back ends after ${way.length - 2 - i} steps`); break; }
+    const now = await see();
+    if (now !== way[i]) { fail(`${way.length - 1 - i} steps back the caret is at ${now}, where forward it was at ${way[i]}`); break; }
+  }
+  if (await editor.step(-1)) fail('a step is taken before the beginning of the document');
+
+  // a word at a time: to the beginning of the next word, over a line break
+  // and to the end of a paragraph; back to the beginning of the word
+  await put(reader, 3);
+  if (!await editor.step(1, { word: true }) || await see() !== where(g.left(capital.element, capital.own))) fail(`a word right from inside "reader" goes to ${await see()}, not before the "A" behind the line break`);
+  if (!await editor.step(-1, { word: true }) || await see() !== where(g.left(reader.element, reader.own))) fail(`a word left from there goes to ${await see()}, not before "reader"`);
+  if (!await editor.step(-1, { word: true }) || await see() !== where(g.left(dear.element, dear.own))) fail(`a word left from before "reader" goes to ${await see()}, not before "dear"`);
+  await put(euro);
+  if (!await editor.step(1, { word: true }) || await see() !== where(g.right(euro.element, euro.own))) fail(`a word right from the last word of a paragraph goes to ${await see()}, not to the paragraph's end`);
+  if (!await editor.step(1, { word: true }) || await see() !== where(g.left(one.element, one.own))) fail(`a word right from the end of a paragraph goes to ${await see()}, not to the beginning of the next`);
+  if (!await editor.step(-1, { word: true }) || await see() !== where(g.right(euro.element, euro.own))) fail(`a word left from the beginning of a paragraph goes to ${await see()}, not to the end of the one before`);
+
+  // a selection: the anchor stays, the caret goes
+  const s0 = g.left(second.element, second.own), s3 = g.left(second.element, second.own + 3), s6 = g.right(second.element, second.own + 5);
+  const s_box = g.box(s0.line), three = `${s_box.page}:${s_box.top}:${s0.x}+${s3.x - s0.x}`;
+  await put(second);
+  if (await editor.selected() || await boxes() !== '') fail('something is selected after a click');
+  for (let i = 0; i < 3; i++) await editor.step(1, { extend: true });
+  if (!await editor.selected() || await boxes() !== three) fail(`three characters selected forward show as "${await boxes()}", not "${three}"`);
+  // a step without the Shift key takes no step: to the end it points to
+  if (!await editor.step(1) || await editor.selected() || await see() !== where(s3)) fail(`a step right on a selection goes to ${await see()}, not to its end`);
+  for (let i = 0; i < 3; i++) await editor.step(-1, { extend: true });
+  if (await boxes() !== three) fail(`three characters selected back show as "${await boxes()}", not "${three}"`);
+  if (await see() !== where(s0)) fail('selected back, the caret is not at the beginning of the selection');
+  if (!await editor.step(1) || await editor.selected() || await see() !== where(s3)) fail(`a step right on a selection made back goes to ${await see()}, not to its end`);
+  for (let i = 0; i < 3; i++) await editor.step(-1, { extend: true });
+  if (!await editor.step(-1) || await editor.selected() || await see() !== where(s0)) fail(`a step left on a selection goes to ${await see()}, not to its beginning`);
+
+  // the rule of the Shift key, for every movement there is: with it the
+  // anchor stays where it was, without it the anchor is where the caret is
+  const movements = {
+    'a character right': o => editor.step(1, o), 'a character left': o => editor.step(-1, o),
+    'a word right': o => editor.step(1, { word: true, ...o }), 'a word left': o => editor.step(-1, { word: true, ...o }),
+    'a line down': o => editor.line(1, o), 'a line up': o => editor.line(-1, o),
+    'a page down': o => editor.line(1, { lines: 3, ...o }), 'a page up': o => editor.line(-1, { lines: 3, ...o }),
+    'the beginning of the line': o => editor.line_edge(false, o), 'the end of the line': o => editor.line_edge(true, o),
+    'the beginning of the document': o => editor.document_edge(false, o), 'the end of the document': o => editor.document_edge(true, o),
+    'the paragraph before': o => editor.paragraph(-1, o), 'the next paragraph': o => editor.paragraph(1, o),
+  };
+  for (const [name, move] of Object.entries(movements)) {
+    await put(second, 3);
+    const from = await core.kept(1);
+    if (!await move({ extend: true })) fail(`${name}, with the Shift key: not taken`);
+    let now = await editor.selection();
+    if (!same(now.anchor, from)) fail(`${name}, with the Shift key: the anchor went from ${JSON.stringify(from)} to ${JSON.stringify(now.anchor)}`);
+    if (same(now.focus, from) || await boxes() === '') fail(`${name}, with the Shift key: nothing is selected`);
+    await put(second, 3);
+    if (!await move({})) fail(`${name}: not taken`);
+    now = await editor.selection();
+    if (same(now.focus, from)) fail(`${name}: the caret stays`);
+    if (!same(now.anchor, now.focus) || await boxes() !== '') fail(`${name}: something is selected`);
+  }
+
+  // lines: down and up at the x the run began at, through a shorter line
+  const long_line = s0.line, long_end = g.line_end(long_line);
+  const short_line = g.left(umlauts.element, umlauts.own).line, short_end = g.line_end(short_line);
+  if (!(short_end.x < long_end.x)) fail('the probe needs the line of the second paragraph shorter than a line of the first');
+  await editor.click(s_box.page, long_end.x - 100, s_box.top + 1);
+  const far = await see();
+  let down = 0;
+  while (down < 10 && (await editor.caret()).top !== g.box(short_line).top) { if (!await editor.line(1)) break; down++; }
+  if (await see() !== where(short_end)) fail(`${down} lines down from the end of a long line the caret is at ${await see()}, not at the end of the shorter line`);
+  for (let i = 0; i < down; i++) await editor.line(-1);
+  if (await see() !== far) fail(`as many lines up again the caret is at ${await see()}, not where it began (${far})`);
+  // the ends of a line, of the document, a page
+  await put(second, 3);
+  if (!await editor.line_edge(false) || await see() !== where(g.line_start(long_line))) fail(`the beginning of the line is ${await see()}`);
+  if (!await editor.line_edge(true) || await see() !== where(long_end)) fail(`the end of the line is ${await see()}, not ${where(long_end)}`);
+  if (!await editor.step(1) || !await editor.step(1) || (await editor.caret()).top === s_box.top) fail('two steps right from the end of a line do not leave the line');
+  if (!await editor.document_edge(true) || await see() !== where(g.right(two.element, two.own + 2))) fail(`the end of the document is ${await see()}`);
+  if (!await editor.document_edge(false) || await see() !== begin_at) fail(`the beginning of the document is ${await see()}`);
+  await editor.line(1, { lines: 100 });
+  if ((await editor.caret()).top !== g.box(g.left(two.element, two.own).line).top) fail('a hundred lines down do not end in the last line');
+  if (await editor.line(1)) fail('a line down is taken in the last line');
+  await editor.line(-1, { lines: 100 });
+  if ((await editor.caret()).top !== g.box(g.left(greetings.element, greetings.own).line).top) fail('a hundred lines up do not end in the first line');
+  // paragraphs: to the beginning of this one, of the one before, of the next
+  await put(second, 3);
+  if (!await editor.paragraph(-1) || await see() !== where(g.left(hello.element, hello.own))) fail(`the beginning of the paragraph is ${await see()}`);
+  if (!await editor.paragraph(-1) || await see() !== where(g.left(greetings.element, greetings.own))) fail(`from there, the beginning of the paragraph before is ${await see()}`);
+  if (await editor.paragraph(-1)) fail('a paragraph before the first is gone to');
+  if (!await editor.paragraph(1) || await see() !== where(g.left(hello.element, hello.own))) fail(`the next paragraph begins at ${await see()}`);
+  if (!await editor.paragraph(1) || await see() !== where(g.left(umlauts.element, umlauts.own))) fail(`the paragraph behind it begins at ${await see()}`);
+  await put(two, 1);
+  if (!await editor.paragraph(1) || await see() !== where(g.right(two.element, two.own + 2))) fail(`from the last paragraph, the next is ${await see()}, not the end of the document`);
+  if (await editor.paragraph(1)) fail('a paragraph behind the last is gone to');
+
+  // everything; the word and the paragraph at a point
+  const set_lines = g.lines.map((l, i) => i).filter(i => g.lines[i].runs.length > 0);
+  if (!await editor.select_all()) fail('nothing is selected by "everything"');
+  const all = await editor.selection_boxes(), top_line = g.line_start(set_lines[0]), bottom_line = g.line_end(set_lines[set_lines.length - 1]);
+  if (all.length !== set_lines.length) fail(`everything selected shows in ${all.length} lines of ${set_lines.length}`);
+  else if (all[0].x !== top_line.x || all[all.length - 1].x + all[all.length - 1].width !== bottom_line.x) fail('everything selected does not reach from the first character to the last');
+  const s2 = g.left(second.element, second.own + 2);
+  if (!await editor.select_word(s_box.page, s2.x + 10, s_box.top + 1)) fail('a double click on a word selects nothing');
+  if (await boxes() !== `${s_box.page}:${s_box.top}:${s0.x}+${s6.x - s0.x}`) fail(`the word "second" selected shows as "${await boxes()}"`);
+  if (await see() !== where(s6)) fail('a word selected, the caret is not at its end');
+  if (!await editor.select_paragraph(s_box.page, s2.x + 10, s_box.top + 1)) fail('a triple click selects nothing');
+  const p_first = g.left(hello.element, hello.own).line, p_last = g.left(behind.element, behind.own).line;
+  const p_lines = set_lines.filter(i => i >= p_first && i <= p_last), paragraph = await editor.selection_boxes();
+  if (paragraph.length !== p_lines.length) fail(`a paragraph of ${p_lines.length} lines selected shows in ${paragraph.length}`);
+  else if (paragraph[0].x !== g.line_start(p_first).x || paragraph[0].top !== g.box(p_first).top
+    || paragraph[paragraph.length - 1].x + paragraph[paragraph.length - 1].width !== g.line_end(p_last).x) fail('a paragraph selected does not reach from its first character to its last');
+  if (JSON.stringify(editor.description) !== JSON.stringify(first.doc)) fail('moving and selecting changed the page');
+}
+
 if (failures.length > 0) {
   for (const f of failures) console.log('dazy-web: FAIL ' + f);
   process.exit(1);
 }
 console.log(`dazy-web: PASS (the page held against the document ${times_held} times: ${total_runs} runs, ${total_characters} characters at their place, ${total_edges} edges that are their places; ` +
-  `${KEYS} keystrokes, each ${median(core_ms).toFixed(2)} ms in the core and ${median(all_ms).toFixed(2)} ms with its page; ` +
+  `${steps_walked} steps of the caret through the document and back; ${KEYS} keystrokes, each ${median(core_ms).toFixed(2)} ms in the core and ${median(all_ms).toFixed(2)} ms with its page; ` +
   `the core's memory ${grown} bytes, the engine's ${engine.memory_bytes()})`);
