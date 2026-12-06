@@ -26,13 +26,23 @@ The document an editor works on, in `packages/dazy/<version>/dazy/`:
   the document is valid after it: the content of every element it touched is
   run through the parser's own automaton of the content model, attributes
   are held against their declarations, IDs are kept apart. A step that is
-  not valid changes nothing and says what was wrong and where.
+  not valid changes nothing and says what was wrong and where. A place in
+  the document (a holder and an offset) is carried through a step, so a
+  caret stays where it was in the text. Parts of a document can be closed to
+  the user by rule (an element by name, or by the value of an attribute):
+  locked, nothing in it changes; atomic, it goes or stays as a whole. The
+  host may still change them. What was done is kept in groups that are taken
+  back and taken again as one. For a long session the document is copied
+  onto a fresh page with the last groups of its history, and the old page
+  goes back; numbers of nodes that died are given out again.
 
 The tests (`Check.scaly`) draw thousands of steps by chance. After every
 step that was taken the whole document is valid, and every so often the XML
-it writes is handed to the parser, which must find nothing to say.
+it writes is handed to the parser, which must find nothing to say. A
+session of twelve thousand groups, copied every two hundred, must not grow.
 
-Not here yet: where the caret may go, undo as a log, the page.
+Not here yet: the caret and the selection, the library for WebAssembly, the
+page.
 
 ```sh
 tests/run.sh        # needs an installed Scaly, and dazzle's package opensp

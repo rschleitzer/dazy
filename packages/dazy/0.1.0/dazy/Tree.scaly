@@ -10,8 +10,9 @@
 ;
 ; THE TREE. A node is a number, and what is known of a node stands at that
 ; number in the arrays of the tree: its kind, its parent, its first and last
-; child, its neighbours. Numbers are never given out twice, so a node keeps
-; its number through every step and a step can name it. Four kinds:
+; child, its neighbours. A node keeps its number through every step, so a
+; step can name it; a number is given out again only when its node is gone
+; for good (MEMORY, below). Four kinds:
 ;
 ;   the document   the one holder of the document element (node 0)
 ;   an element     a name, attributes in their order, content
@@ -58,8 +59,12 @@
 ; refuses a holder that is in the document.
 ;
 ; MEMORY. Everything is on the page the tree was made on and stays there:
-; a page gives nothing back but itself. What a long session leaves behind is
-; the business of whoever keeps the tree.
+; a page gives nothing back but itself. What a long session leaves behind --
+; the buffers texts have outgrown, the values attributes had, nodes that
+; are in no document and in no step that could still be taken back -- goes
+; when the tree is copied to a new page (`copy_to`) and the old page is
+; given back. The copy keeps every node that is alive its number; the
+; numbers of the others are given out again.
 
 use scaly.memory.Page
 use scaly.containers.Array
@@ -70,6 +75,8 @@ define K_DOCUMENT: u8 0
 define K_ELEMENT: u8 1
 define K_TEXT: u8 2
 define K_FRAGMENT: u8 3
+; a number without a node: gone, and free to be given out again
+define K_FREE: u8 4
 
 define S_REFUSED: int 0
 define S_REPLACE: int 1
@@ -128,10 +135,13 @@ define Tree
     var attribute_name: ref[Array[u32]]
     var attribute_value: ref[Array[String]]
     var attribute_next: ref[Array[u32]]
+    ; the numbers free to be given out again, `free_count` of them
+    var free: ref[Array[u32]]
+    var free_count: size_t
 )
 {
-    ; A tree with its document, node 0, on `host`.
-    procedure make(host: ref[Page]) returns ref[Tree]
+    ; A tree without a node, on `host`.
+    procedure bare(host: ref[Page]) returns ref[Tree]
     {
         let t host.allocate(sizeof Tree, alignof Tree) as pointer[Tree]
         t.kind := Array[u8]^host()
@@ -148,9 +158,104 @@ define Tree
         t.attribute_name := Array[u32]^host()
         t.attribute_value := Array[String]^host()
         t.attribute_next := Array[u32]^host()
+        t.free := Array[u32]^host()
+        t.free_count := 0
+        t
+    }
+
+    ; A tree with its document, node 0, on `host`.
+    procedure make(host: ref[Page]) returns ref[Tree]
+    {
+        let t bare(host)
         t.node(K_DOCUMENT)
         t
     }
+
+    ; This tree on another page: every node `live` names with its number,
+    ; its place, its attributes and its characters, and nothing else -- the
+    ; numbers of the other nodes are free in the copy. What is live must be
+    ; closed: with a node its parent and everything in it.
+    procedure copy_to(this: ref[Tree], host: ref[Page], live: ref[Array[bool]]) returns ref[Tree]
+    {
+        let t bare(host)
+        var i: size_t 0
+        while i < names.get_length()
+        {
+            t.names.add(String^host(names[i]))
+            i := i + 1
+        }
+        let n kind.get_length()
+        i := 0
+        while i < n
+        {
+            var alive false
+            if kind[i] <> K_FREE
+                alive := live[i]
+            if alive
+            {
+                t.kind.add(kind[i])
+                t.parent.add(parent[i])
+                t.first.add(first[i])
+                t.last.add(last[i])
+                t.next.add(next[i])
+                t.prev.add(prev[i])
+                t.name.add(name[i])
+                t.attributes.add(NONE)
+                t.text.add(null)
+                t.length.add(0)
+                if kind[i] = K_TEXT
+                {
+                    let buffer Array[u32]^host()
+                    t.text.put(i, &buffer)
+                    let source text[i]
+                    let len length[i] as size_t
+                    var j: size_t 0
+                    while j < len
+                    {
+                        t.put_character(i as u32, source[j])
+                        j := j + 1
+                    }
+                }
+                ; the attributes in their order
+                var a attributes[i]
+                var before: u32 NONE
+                while a <> NONE
+                {
+                    let record t.attribute_name.get_length() as u32
+                    t.attribute_name.add(attribute_name[a as size_t])
+                    t.attribute_value.add(String^host(attribute_value[a as size_t]))
+                    t.attribute_next.add(NONE)
+                    if before = NONE
+                        t.attributes.put(i, record)
+                    else
+                        t.attribute_next.put(before as size_t, record)
+                    before := record
+                    a := attribute_next[a as size_t]
+                }
+            }
+            else
+            {
+                t.kind.add(K_FREE)
+                t.parent.add(NONE)
+                t.first.add(NONE)
+                t.last.add(NONE)
+                t.next.add(NONE)
+                t.prev.add(NONE)
+                t.name.add(NONE)
+                t.attributes.add(NONE)
+                t.text.add(null)
+                t.length.add(0)
+                t.free.add(i as u32)
+                t.free_count := t.free_count + 1
+            }
+            i := i + 1
+        }
+        t
+    }
+
+    ; how many numbers are free
+    function free_numbers(this: Tree) returns u32
+        free_count as u32
 
     ; ---- what is known of a node ----
 
@@ -158,7 +263,11 @@ define Tree
         kind.get_length() as u32
 
     function is_node(this: Tree, n: u32) returns bool
-        n < (kind.get_length() as u32)
+    {
+        if n >= (kind.get_length() as u32)
+            return false
+        kind[n as size_t] <> K_FREE
+    }
 
     function kind_of(this: Tree, n: u32) returns u8
         kind[n as size_t]
@@ -272,6 +381,13 @@ define Tree
 
     procedure node(mutable this: ref[Tree], k: u8) returns u32
     {
+        if free_count > 0
+        {
+            free_count := free_count - 1
+            let again free[free_count]
+            kind.put(again as size_t, k)
+            return again
+        }
         let n kind.get_length() as u32
         kind.add(k)
         parent.add(NONE)

@@ -49,6 +49,13 @@
 ; in groups the host draws the lines between (`next_group`: one stroke of
 ; a key, one command). `undo` takes the last group back, `redo` takes it
 ; again; a new step forgets what could be taken again.
+;
+; A LONG SESSION. `copy_to` is the document on a new page with the last
+; steps that can still be taken back, as many as asked for, and all that
+; can be taken again; what only older steps held is gone with the old
+; page. Whoever keeps the document does that now and then, between two
+; things its user does -- and holds no node of its own across it that is
+; in no document and in no step.
 
 use scaly.memory.Page
 use scaly.containers.Array
@@ -309,6 +316,7 @@ define Document
             if ContentToken.ms_is_finished(ms) = false
                 wrong := V_CONTENT
         }
+        scratch.deallocate_extensions()
         Page.release_page(scratch)
         wrong
     }
@@ -847,4 +855,97 @@ define Document
 
     function back_at(this: Document, i: size_t) returns Step
         back[i]
+
+    ; ---- a long session ----
+
+    procedure mark(this: ref[Document], n: u32, mutable live: ref[Array[bool]])
+    {
+        live.put(n as size_t, true)
+        var c tree.first_of(n)
+        while c <> NONE
+        {
+            mark(c, live)
+            c := tree.next_of(c)
+        }
+    }
+
+    ; a node a step names, with all it is in and all that is in it
+    procedure mark_named(this: ref[Document], n: u32, mutable live: ref[Array[bool]])
+    {
+        if tree.is_node(n) = false
+            return
+        let root tree.root_of(n)
+        if live[root as size_t] = false
+            mark(root, live)
+    }
+
+    function copied(host: ref[Page], s: Step) returns Step
+        Step(s.kind, s.node, s.from, s.to, s.other, s.name, s.index, s.has_value, String^host(s.value))
+
+    ; This document on another page, with the last `keep` steps that can be
+    ; taken back and all that can be taken again. The tree is a copy
+    ; (Tree.copy_to): the nodes of the document and of those steps keep
+    ; their numbers, all others are gone. The DTD is the same one.
+    procedure copy_to(this: ref[Document], host: ref[Page], keep: size_t) returns ref[Document]
+    {
+        var from: size_t 0
+        if done > keep
+            from := done - keep
+        ; whole groups only: a group cut in two would be taken back by half
+        while (from > 0) && (from < done)
+        {
+            if groups[from] <> groups[from - 1]
+                break
+            from := from + 1
+        }
+        ; which nodes are alive, on a page of its own (the copy is handed
+        ; the list, and the compiler will not see a list of this frame go
+        ; into a call whose answer is kept)
+        let scratch Page.allocate_page()
+        let live Array[bool]^scratch()
+        var i: size_t 0
+        while i < (tree.count() as size_t)
+        {
+            live.add(false)
+            i := i + 1
+        }
+        mark(0, live)
+        i := from
+        while i < top
+        {
+            mark_named(forth[i].node, live)
+            mark_named(forth[i].other, live)
+            mark_named(back[i].node, live)
+            mark_named(back[i].other, live)
+            i := i + 1
+        }
+        let copy tree.copy_to(host, live)
+        scratch.deallocate_extensions()
+        Page.release_page(scratch)
+        let d make(host, copy, dtd, syntax)
+        i := 0
+        while i < rule_kind.get_length()
+        {
+            d.rule_name.add(rule_name[i])
+            d.rule_attribute.add(rule_attribute[i])
+            d.rule_value.add(String^host(rule_value[i]))
+            d.rule_kind.add(rule_kind[i])
+            i := i + 1
+        }
+        i := from
+        while i < top
+        {
+            d.forth.add(copied(host, forth[i]))
+            d.back.add(copied(host, back[i]))
+            d.groups.add(groups[i])
+            i := i + 1
+        }
+        d.done := done - from
+        d.top := top - from
+        d.group := group
+        d
+    }
+
+    function tree_of(this: Document) returns ref[Tree]
+        tree
 }

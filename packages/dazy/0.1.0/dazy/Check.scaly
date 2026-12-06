@@ -510,6 +510,7 @@ define Check
             return 27
         let scratch Page.allocate_page()
         let errors parsed(scratch, "/tmp/dazy-test-valid.xml", t.xml(0)).get_n_errors()
+        scratch.deallocate_extensions()
         Page.release_page(scratch)
         if errors > 0
         {
@@ -683,6 +684,7 @@ define Check
                 {
                     let scratch Page.allocate_page()
                     let errors parsed(scratch, "/tmp/dazy-test-random.xml", t.xml(0)).get_n_errors()
+                    scratch.deallocate_extensions()
                     Page.release_page(scratch)
                     parses := parses + 1
                     if errors > 0
@@ -1302,6 +1304,189 @@ define Check
             }
             seed := seed + 1
         }
+        0
+    }
+
+    ; A stretch of a session: groups of steps, undo and redo drawn by chance,
+    ; and now and then the rest of some element's content taken out, so that
+    ; the document does not only grow.
+    procedure stretch(mutable d: ref[Document], mutable t: ref[Tree], mutable seed: ref[u64], groups: u32)
+    {
+        var g: u32 0
+        while g < groups
+        {
+            let what draw(seed, 10)
+            if what < 5
+                drawn_group(d, t, seed)
+            else if what < 7
+            {
+                d.next_group()
+                var all Array[u32]()
+                gather(t, 0, &all)
+                let e all[draw(seed, all.get_length() as u32) as size_t]
+                let u t.units(e)
+                if u > 0
+                    d.edit(Step(S_REPLACE, e, draw(seed, u), u, t.fragment(), NONE, 0, false, String()))
+            }
+            else if what < 9
+                d.undo()
+            else
+                d.redo()
+            g := g + 1
+        }
+    }
+
+    ; A document and its copy on another page are one document: the same XML,
+    ; whole and valid, and taken back and again they stay the same.
+    procedure same_after_copy(mutable d: ref[Document], mutable copy: ref[Document]) returns int io
+    {
+        let t d.tree_of()
+        let u copy.tree_of()
+        if u.xml(0).equals(t.xml(0)) = false
+        {
+            print "the copy is another document"
+            return 1
+        }
+        if u.check() <> 0
+        {
+            print "the copy is no tree: `u.check()`"
+            return 2
+        }
+        if copy.valid() <> 0
+            return 3
+        let n copy.undo()
+        if n > 0
+        {
+            if d.undo() <> n
+            {
+                print "the copy takes `n` steps back, the document another number"
+                return 4
+            }
+            if u.xml(0).equals(t.xml(0)) = false
+            {
+                print "taken back, the copy is another document"
+                return 5
+            }
+            if copy.redo() <> d.redo()
+                return 6
+            if u.xml(0).equals(t.xml(0)) = false
+                return 7
+        }
+        0
+    }
+
+    ; A long session: thousands of groups, the document copied to a new page
+    ; every two hundred. The copy is the document; and the memory the session
+    ; holds and the numbers it has given out stop growing.
+    procedure test_long_session() returns int io
+    {
+        Page.enable_statistics()
+        let anchor String("x")
+        let host Page.get(anchor.get_buffer() as pointer[void])
+        let ps parsed(host, "/tmp/dazy-test-session.xml", letter())
+        if ps.get_n_errors() > 0
+            return 1
+        let dtd ps.get_current_dtd()
+        let syntax ps.get_syntax()
+        if dtd = null
+            return 3
+        if syntax = null
+            return 3
+        var page Page.allocate_page()
+        var t Tree.make(page)
+        if Load.fill(t, ps) = false
+            return 2
+        var d Document.make(page, t, dtd, syntax)
+        d.protect("head", "", "", P_LOCKED)
+        var seed: u64 4711
+        var settled_bytes: i64 0
+        var settled_numbers: u32 0
+        var most_bytes: i64 0
+        var most_numbers: u32 0
+        var batch: u32 0
+        while batch < 60
+        {
+            stretch(d, t, &seed, 200)
+            let next Page.allocate_page()
+            let copy d.copy_to(next, 40)
+            let r same_after_copy(d, copy)
+            if r <> 0
+            {
+                print "batch `batch`"
+                return 10 + r
+            }
+            page.deallocate_extensions()
+            Page.release_page(page)
+            page := next
+            d := copy
+            t := copy.tree_of()
+            let bytes Page.live_bytes()
+            if batch = 9
+            {
+                settled_bytes := bytes
+                settled_numbers := t.count()
+            }
+            if batch > 9
+            {
+                if bytes > most_bytes
+                    most_bytes := bytes
+                if t.count() > most_numbers
+                    most_numbers := t.count()
+            }
+            batch := batch + 1
+        }
+        print "after 2000 groups `settled_bytes` bytes live and `settled_numbers` numbers; in the 10000 after at most `most_bytes` and `most_numbers` (`t.free_numbers()` free at the end)"
+        if most_bytes > (settled_bytes * 2)
+            return 20
+        if most_numbers > (settled_numbers * 2)
+            return 21
+        0
+    }
+
+    ; A document too large for one page of helpers is copied, and the copy
+    ; given back: the bytes alive are those from before, so the list of
+    ; living nodes went back with all the pages it had grown onto.
+    procedure test_large_copy() returns int io
+    {
+        Page.enable_statistics()
+        let anchor String("x")
+        let host Page.get(anchor.get_buffer() as pointer[void])
+        let ps parsed(host, "/tmp/dazy-test-large.xml", letter())
+        if ps.get_n_errors() > 0
+            return 1
+        let dtd ps.get_current_dtd()
+        let syntax ps.get_syntax()
+        if dtd = null
+            return 3
+        if syntax = null
+            return 3
+        let page Page.allocate_page()
+        var t Tree.make(page)
+        if Load.fill(t, ps) = false
+            return 2
+        let root t.first_of(0)
+        var i: u32 0
+        while i < 6000
+        {
+            t.link(root, t.element("br"), NONE)
+            i := i + 1
+        }
+        var d Document.make(page, t, dtd, syntax)
+        let before Page.live_bytes()
+        let next Page.allocate_page()
+        let copy d.copy_to(next, 40)
+        let numbers copy.tree_of().count()
+        next.deallocate_extensions()
+        Page.release_page(next)
+        let after Page.live_bytes()
+        let all t.count()
+        page.deallocate_extensions()
+        Page.release_page(page)
+        print "`numbers` numbers copied, `before` bytes alive before and `after` after"
+        if numbers <> all
+            return 4
+        if after <> before
+            return 5
         0
     }
 }
