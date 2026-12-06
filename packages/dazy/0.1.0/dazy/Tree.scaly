@@ -189,6 +189,13 @@ define Tree
     function name_of(this: Tree, n: u32) returns String
         names[name[n as size_t] as size_t]
 
+    ; a character of a text
+    function character_at(this: Tree, n: u32, i: u32) returns u32
+    {
+        let buffer text[n as size_t]
+        buffer[i as size_t]
+    }
+
     ; how many characters a text has
     function length_of(this: Tree, n: u32) returns u32
         length[n as size_t]
@@ -804,6 +811,144 @@ define Tree
         if s.kind = S_ATTRIBUTE
             return attribute(s.node, s.name, s.has_value, s.value, s.index)
         refusal(R_STEP)
+    }
+
+    ; ---- places ----
+
+    ; Where a place is after a step. `node` and `offset` are a place in the
+    ; document as it was before the step `s` was taken -- a holder and an
+    ; offset in its content --, and become the place it has now; `inverse`
+    ; is what the step answered. A place inside what a replace took out is
+    ; where that was taken out. `behind` decides the ties: a place exactly
+    ; where content came in, where an element was split or where a wrapper
+    ; without content was put stays before it, or goes behind it.
+    procedure map(this: ref[Tree], s: Step, inverse: Step, mutable node: ref[u32], mutable offset: ref[u32], behind: bool)
+    {
+        if s.kind = S_REPLACE
+        {
+            let from s.from
+            let to s.to
+            let coming inverse.to - inverse.from
+            var gone false
+            if node = s.node
+            {
+                if offset < from
+                    return
+                if offset >= to
+                {
+                    if (offset > from) || behind
+                        offset := (offset - (to - from)) + coming
+                    return
+                }
+                if offset > from
+                    gone := true
+                else if behind
+                    gone := true
+            }
+            else if root_of(node) = s.other
+                gone := true
+            if gone
+            {
+                node := s.node
+                offset := from
+                if behind
+                    offset := from + coming
+            }
+            return
+        }
+        if s.kind = S_SPLIT
+        {
+            let at s.from
+            if node = s.node
+            {
+                if offset > at
+                {
+                    node := s.other
+                    offset := offset - at
+                }
+                else if (offset = at) && behind
+                {
+                    node := s.other
+                    offset := 0
+                }
+                return
+            }
+            if node = parent[s.node as size_t]
+            {
+                if offset > offset_of(s.node)
+                    offset := offset + 1
+            }
+            return
+        }
+        if s.kind = S_JOIN
+        {
+            let at inverse.from
+            if node = inverse.other
+            {
+                node := s.node
+                offset := at + offset
+                return
+            }
+            if node = parent[s.node as size_t]
+            {
+                let seam offset_of(s.node) + 1
+                if offset > seam
+                    offset := offset - 1
+                else if offset = seam
+                {
+                    node := s.node
+                    offset := at
+                }
+            }
+            return
+        }
+        if s.kind = S_WRAP
+        {
+            let from s.from
+            let to s.to
+            if node <> s.node
+                return
+            if offset < from
+                return
+            if offset > to
+            {
+                offset := (offset - (to - from)) + 1
+                return
+            }
+            if from = to
+            {
+                if behind
+                    offset := from + 1
+                return
+            }
+            if offset = from
+                return
+            if offset = to
+            {
+                offset := from + 1
+                return
+            }
+            node := s.other
+            offset := offset - from
+            return
+        }
+        if s.kind = S_UNWRAP
+        {
+            let at inverse.from
+            let n inverse.to - inverse.from
+            if node = s.node
+            {
+                node := inverse.node
+                offset := at + offset
+                return
+            }
+            if node = inverse.node
+            {
+                if offset > at
+                    offset := (offset - 1) + n
+            }
+            return
+        }
     }
 
     ; ---- XML ----

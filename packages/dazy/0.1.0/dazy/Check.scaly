@@ -732,4 +732,227 @@ define Check
         }
         0
     }
+
+    ; The text of the document before a place, in document order. `found`
+    ; says whether the place was met.
+    procedure text_before(t: ref[Tree], n: u32, node: u32, offset: u32, mutable out: ref[StringBuilder], mutable found: ref[bool])
+    {
+        var u: u32 0
+        var c t.first_of(n)
+        while c <> NONE
+        {
+            if (n = node) && (u = offset)
+            {
+                found := true
+                return
+            }
+            if t.kind_of(c) = K_TEXT
+            {
+                let len t.length_of(c)
+                var i: u32 0
+                while i < len
+                {
+                    if (n = node) && ((u + i) = offset)
+                    {
+                        found := true
+                        return
+                    }
+                    Tree.write_character(out, t.character_at(c, i))
+                    i := i + 1
+                }
+                u := u + len
+            }
+            else
+            {
+                text_before(t, c, node, offset, out, found)
+                if found
+                    return
+                u := u + 1
+            }
+            c := t.next_of(c)
+        }
+        if (n = node) && (u = offset)
+            found := true
+    }
+
+    ; Places through steps drawn by chance. A place mapped through a step is
+    ; a place of the document; through a step that moves no text (split,
+    ; join, wrap, unwrap, attribute) it has the same text before it; and
+    ; mapped back through the inverse it is the place it was -- but for the
+    ; places a step folds into one, which are named where they are left out.
+    procedure random_places(first_seed: u64, rounds: u32) returns int io
+    {
+        let anchor String("x")
+        let host Page.get(anchor.get_buffer() as pointer[void])
+        let t Tree.make(host)
+        sample(t)
+        let names_id t.intern("id")
+        var seed first_seed
+        var taken: u32 0
+        var same_text: u32 0
+        var came_back: u32 0
+        var round: u32 0
+        while round < rounds
+        {
+            var all Array[u32]()
+            gather(t, 0, &all)
+            let e all[draw(&seed, all.get_length() as u32) as size_t]
+            let u t.units(e)
+            let from draw(&seed, u + 1)
+            var to from + draw(&seed, 4)
+            if to > u
+                to := u
+            ; the place: a holder of the document and an offset in it
+            let place_node all[draw(&seed, all.get_length() as u32) as size_t]
+            let place_offset draw(&seed, t.units(place_node) + 1)
+            let behind draw(&seed, 2) = 1
+            var text_was StringBuilder()
+            var met false
+            text_before(t, 0, place_node, place_offset, &text_was, &met)
+            if met = false
+                return 1
+            var s Tree.refusal(R_STEP)
+            let op draw(&seed, 6)
+            if op = 0
+            {
+                let f t.fragment()
+                let what draw(&seed, 3)
+                if what = 1
+                    t.add_text(f, "xy")
+                if what = 2
+                {
+                    let b t.element("b")
+                    t.add_text(b, "t")
+                    t.add_node(f, b)
+                    t.add_text(f, "z")
+                }
+                s := Step(S_REPLACE, e, from, to, f, NONE, 0, false, String())
+            }
+            if op = 1
+            {
+                if t.is_element(e)
+                    s := Step(S_SPLIT, e, from, 0, t.element_like(e), NONE, 0, false, String())
+            }
+            if op = 2
+                s := Step(S_JOIN, e, 0, 0, NONE, NONE, 0, false, String())
+            if op = 3
+                s := Step(S_WRAP, e, from, to, t.element("i"), NONE, 0, false, String())
+            if op = 4
+                s := Step(S_UNWRAP, e, 0, 0, NONE, NONE, 0, false, String())
+            if op = 5
+                s := Step(S_ATTRIBUTE, e, 0, 0, NONE, names_id, NONE, true, "v")
+            ; what the inverse test below needs of the tree as it is now
+            var folded false
+            if op = 0
+            {
+                if (place_node = e) && (place_offset > from) && (place_offset < to)
+                    folded := true
+                if (place_node = e) && (place_offset = from) && behind
+                    folded := true
+            }
+            if op = 2
+            {
+                if t.is_element(e)
+                {
+                    let second t.next_of(e)
+                    if (place_node = second) && (place_offset = 0)
+                        folded := true
+                    if (place_node = t.parent_of(e)) && (place_offset = (t.offset_of(e) + 1))
+                        folded := true
+                }
+            }
+            if op = 4
+            {
+                if (place_node = e) && ((place_offset = 0) || (place_offset = u))
+                    folded := true
+                ; before and behind an element without content
+                if t.is_element(e) && (u = 0)
+                {
+                    if (place_node = t.parent_of(e)) && (place_offset = (t.offset_of(e) + 1))
+                        folded := true
+                }
+            }
+            if (op = 1) || (op = 3)
+            {
+                if behind
+                    folded := true
+            }
+            let inverse t.apply(s)
+            if inverse.kind <> S_REFUSED
+            {
+                taken := taken + 1
+                var node place_node
+                var offset place_offset
+                t.map(s, inverse, &node, &offset, behind)
+                if op = 0
+                {
+                    ; a place in what was taken out is folded too
+                    if t.in_document(place_node) = false
+                        folded := true
+                }
+                if t.is_holder(node) = false
+                    return 2
+                if t.in_document(node) = false
+                {
+                    print "round `round`, step `op`: the place is in no document"
+                    return 3
+                }
+                if offset > t.units(node)
+                {
+                    print "round `round`, step `op`: offset `offset` of `t.units(node)`"
+                    return 4
+                }
+                if op <> 0
+                {
+                    var text_is StringBuilder()
+                    var met_now false
+                    text_before(t, 0, node, offset, &text_is, &met_now)
+                    if text_is.to_string().equals(text_was.to_string()) = false
+                    {
+                        print "round `round`, step `op`: the text before the place was"
+                        print(text_was.to_string())
+                        print(text_is.to_string())
+                        return 5
+                    }
+                    same_text := same_text + 1
+                }
+                if folded = false
+                {
+                    let again t.apply(inverse)
+                    if again.kind = S_REFUSED
+                        return 6
+                    t.map(inverse, again, &node, &offset, false)
+                    if (node <> place_node) || (offset <> place_offset)
+                    {
+                        print "round `round`, step `op`: (`place_node`, `place_offset`) came back as (`node`, `offset`)"
+                        return 7
+                    }
+                    if t.apply(again).kind = S_REFUSED
+                        return 8
+                    came_back := came_back + 1
+                }
+            }
+            round := round + 1
+        }
+        print "`taken` steps: `same_text` places with the same text before, `came_back` came back"
+        if came_back < (rounds / 4)
+            return 9
+        0
+    }
+
+    procedure test_random_places() returns int io
+    {
+        var seed: u64 1
+        while seed <= 20
+        {
+            let r random_places(seed * 31337, 400)
+            if r <> 0
+            {
+                print "seed `seed`"
+                return r
+            }
+            seed := seed + 1
+        }
+        0
+    }
 }
