@@ -37,6 +37,7 @@
 // movement is written twice for that, and none can exist without its
 // selecting form.
 import { Geometry } from './geometry.mjs';
+import { from_html, to_html } from './clipboard.mjs';
 
 // the places the editor keeps in the core: the two ends of the selection,
 // and one to look around with
@@ -761,6 +762,102 @@ export class Editor {
   async copy() {
     return await this.selected() ? this.core.selected_text(this.line_break) : '';
   }
+
+  // ---- the clipboard, with marks ----
+  //
+  // What is copied is said as HTML too, and what is put in is read from
+  // HTML (clipboard.mjs): paragraphs, the marks called bold, italic and
+  // underline, the lists called bullets and numbers, line breaks -- as far
+  // as the editor was given elements for them (`marks`, `lists`,
+  // `line_break`) and the document takes them where they come in.
+
+  // what is selected, as paragraphs of runs with their marks (see
+  // clipboard.mjs); [] with nothing selected
+  async copy_rich() {
+    const paragraphs = [];
+    if (!await this.selected()) return paragraphs;
+    const mark_of = new Map(Object.entries(this.marks).map(([handle, name]) => [name, handle]));
+    const open = [];
+    let current = null;
+    for (const token of await this.core.selected_tokens()) {
+      if (token.paragraph !== undefined) {
+        const list = Object.entries(this.lists).find(([, known]) => known.list === token.parent && known.item === token.paragraph);
+        current = { list: list ? list[0] : null, runs: [] };
+        paragraphs.push(current);
+      } else if (!current) continue;
+      else if (token.open !== undefined) {
+        open.push(token.open);
+        if (token.open === this.line_break) current.runs.push({ br: true });
+      } else if (token.close) open.pop();
+      else {
+        const marks = Array.from(new Set(open.map(name => mark_of.get(name)).filter(handle => handle)));
+        current.runs.push({ text: token.text, marks });
+      }
+    }
+    return paragraphs;
+  }
+
+  // ... and as HTML ('' with nothing selected)
+  async copy_html() {
+    const paragraphs = await this.copy_rich();
+    return paragraphs.length > 0 ? to_html(paragraphs) : '';
+  }
+
+  // the marks of the `count` characters just typed before the caret made
+  // what they are to be: every mark of the documents laid or taken
+  async #marks_typed(count, wanted) {
+    const focus = await this.core.kept(FOCUS);
+    await this.core.keep(ANCHOR, focus.holder, focus.at - count, false);
+    for (const [handle, name] of Object.entries(this.marks)) {
+      const has = await this.core.marked(name);
+      if (has === wanted.includes(handle)) continue;
+      if (has) await this.core.unmark(name);
+      else await this.core.mark(name);
+    }
+    await this.#collapse();
+  }
+
+  // Paragraphs put in at the caret, in the place of what is selected (see
+  // clipboard.mjs for their form): the first goes on in the paragraph of
+  // the caret, every other in a paragraph of its own -- behind a line
+  // break or a space where the document takes no second paragraph. Text
+  // has the marks it comes with and no others; a paragraph that is an
+  // item of a list becomes one where the editor was given such a list
+  // (the first only where the caret stood in a paragraph without
+  // content). All of it is taken back as one. False where nothing came in.
+  async paste_rich(paragraphs) {
+    this.column = null;
+    this.typing = false;
+    this.pending.clear();
+    if (paragraphs.length === 0 || !await this.core.kept(FOCUS)) return false;
+    await this.core.group();
+    if (await this.selected() && !await this.core.erase()) return false;
+    const breaks = async () => (this.line_break !== '' && await this.core.place_element(this.line_break)) || this.core.type(' ');
+    const begun = await this.core.block_of((await this.core.kept(FOCUS)).holder);
+    const bare = begun >= 0 && await this.core.units(begun) === 0;
+    let first = true, any = false, listed = false;
+    for (const paragraph of paragraphs) {
+      if (!first && !await this.core.break_paragraph()) await breaks();
+      if (!first) any = true;
+      for (const run of paragraph.runs) {
+        if (run.br) { if (await breaks()) any = true; continue; }
+        if (run.text === '' || !await this.core.type(run.text)) continue;
+        any = true;
+        await this.#marks_typed(Array.from(run.text).length, run.marks ?? []);
+      }
+      const known = paragraph.list ? this.lists[paragraph.list] : null;
+      if (known && (!first || bare)) await this.core.list_on(known.list, known.item, this.plain, this.list_names);
+      // (a paragraph behind an item this made is an item by the Enter key: it is none where it came as none)
+      else if (!known && !first && listed && await this.core.listed(this.list_names)) await this.core.list_off(this.plain, this.list_names);
+      listed = !!known;
+      first = false;
+    }
+    if (!any) return false;
+    return this.#changed();
+  }
+
+  // HTML put in at the caret: what of it this editor has elements for
+  async paste_html(html) { return this.paste_rich(from_html(html)); }
 
   // what is selected goes, and is the answer; null where it may not go
   async cut() {

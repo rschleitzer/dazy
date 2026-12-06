@@ -50,6 +50,7 @@ const core_wasi = await load(core_dir, 'wasi.mjs');
 const { Engine } = await load(engine_dir, 'engine.mjs');
 const { Geometry } = await load(core_dir, 'geometry.mjs');
 const { Editor, prolog_of } = await load(core_dir, 'editor.mjs');
+const { from_html, to_html } = await load(core_dir, 'clipboard.mjs');
 const engine_wasi = await load(engine_dir, 'wasi.mjs');
 
 const failures = [];
@@ -830,6 +831,12 @@ let steps_walked = 0;
   if (!await editor.erase(-1) || !await has('it.Grüße')) fail('the backspace key at the beginning of the paragraph that was an item did not join it to the one before');
   while (await editor.undo());
   await pristine('lists, all back');
+  // (a list taken back, the caret is in the paragraph again: what is typed next is typed there)
+  await put(find('Grüße'), 2);
+  await editor.line_edge(true);
+  if (!await editor.toggle_list('bullets') || !await editor.undo() || !await editor.insert('!') || !await has('€!</p><list>')) fail(`a list switched on at the end of a paragraph and taken back, what is typed makes ${(await core.xml()).match(/€.*<list>/)}`);
+  await editor.undo();
+  await pristine('a list taken back and typed behind');
   // switched twice it is the paragraph again (without the attributes it had)
   await put(find('Grüße'), 2);
   if (!await editor.toggle_list('bullets') || !await editor.toggle_list('bullets') || !await has('it.</p><p>Grüße – ä ö ü ß €</p><list>')) fail('a list switched on and off does not leave a paragraph');
@@ -942,6 +949,98 @@ let steps_walked = 0;
   await put(find('Grüße'), 2);
   written = await editor.source();
   if (written.xml.slice(written.from, written.to) !== '<p role="a &quot;b&quot;">Grüße – ä ö ü ß €</p>') fail(`the paragraph of the caret in the source is ${JSON.stringify(written.xml.slice(written.from, written.to))}`);
+
+  // the clipboard with marks. HTML read: marks from elements and from styles, paragraphs, lists,
+  // what a word processor makes of a list, an empty line, entities, a table as a paragraph a row
+  const read = (html) => from_html(html).map(p => (p.list ? p.list + ':' : '') + p.runs.map(r => (r.br ? '/' : (r.marks.length > 0 ? '[' + r.marks.map(m => m[0]).join('') + ']' : '') + r.text)).join('|')).join(' ## ');
+  const reads = [
+    ['<p>one <b>two <i>three</i></b> four</p>', 'one |[b]two |[bi]three| four'],
+    ['<strong>s</strong><em>e</em><u>u</u> plain', '[b]s|[i]e|[u]u| plain'],
+    ['<b style="font-weight:normal"><span style="font-weight:700">bold</span> plain <span style="font-style:italic;text-decoration:underline">iu</span></b>', '[b]bold| plain |[iu]iu'],
+    ['<ul><li>a</li><li><p>b</p></li></ul><ol><li>c</li></ol><p>d</p>', 'bullets:a ## bullets:b ## numbers:c ## d'],
+    ["<p style='mso-list:l0 level1 lfo1'><![if !supportLists]><span style='mso-list:Ignore'>1.<span>&nbsp;&nbsp;</span></span><![endif]>first</p><p style='mso-list:l1 level1 lfo2'><![if !supportLists]><span style='font-family:Symbol;mso-list:Ignore'>\u00b7<span>&nbsp;</span></span><![endif]>dot</p>", 'numbers:first ## bullets:dot'],
+    ['<p>a</p><p><o:p>&nbsp;</o:p></p><p>Gr&uuml;&szlig;e &amp; &#8364; &#x20AC;<br>zweite</p>', 'a ##  ## Grüße & € €|/|zweite'],
+    ['<html><head><title>t</title><style>p { color: red }</style></head><body><!--StartFragment-->in<!--EndFragment--> out</body></html>', 'in'],
+    ['<table><tr><td>a</td><td><b>b</b></td></tr><tr><td>c</td></tr></table>\n tail <span style="display:none">gone</span>', 'a |[b]b ## c ## tail'],
+    ['  just\n   text  ', 'just text'],
+    ['<script>x</script><!-- nothing -->', ''],
+  ];
+  for (const [html, expected] of reads) if (read(html) !== expected) fail(`HTML ${JSON.stringify(html.slice(0, 60))} is read as ${JSON.stringify(read(html))}, not ${JSON.stringify(expected)}`);
+  // ... and written: what was read is read again from what is written of it
+  const round = '<p>one <b>two </b><b><i>three</i></b> &lt;&amp;&gt;</p><ul><li>a</li><li>b</li></ul><ol><li>c<br>d</li></ol><p><u>e</u></p>';
+  if (to_html(from_html(round)) !== round) fail(`HTML written of what was read is ${to_html(from_html(round))}`);
+  // what is selected, as HTML: the marks the editor has names for, a paragraph for whatever makes one
+  w = find('Hello');
+  g = editor.geometry;
+  await editor.select_paragraph(0, g.left(w.element, w.own + 2).x + 10, g.box(g.left(w.element, w.own).line).top + 2000);
+  let copied = await editor.copy_html();
+  if (!copied.startsWith('<p>Hello, <b>dear </b><b><i>reader</i></b>!<br>A second line &amp; an &lt;end&gt;. It goes') || !copied.endsWith('behind it.</p>')) fail(`a paragraph is copied as ${copied.slice(0, 120)}`);
+  await editor.select_all();
+  copied = await editor.copy_html();
+  if (!copied.startsWith('<p>Greetings</p><p>Hello, <b>dear </b>') || !copied.endsWith('behind it.</p><p>Grüße – ä ö ü ß €</p><p>one</p><p><b>two</b></p>')) fail(`everything is copied as ${copied.slice(0, 60)} ... ${copied.slice(-90)}`);
+  await put(find('Grüße'), 2);
+  if (await editor.copy_html() !== '' || (await editor.copy_rich()).length !== 0) fail('with nothing selected there is HTML to copy');
+  // HTML put in: text with its marks, where the caret is; a mark the documents have no element for is left out
+  if (!await editor.paste_html('<b>fett</b> und <i>kursiv <u>x</u></i>') || !await has('>Gr<b>fett</b> und <i>kursiv x</i>üße – ')) fail(`HTML put into a paragraph makes ${(await core.xml()).match(/<p role.*?<\/p>/)}`);
+  if (await editor.selected() || !await editor.insert('!') || !await has('<i>kursiv x!</i>üße')) fail('behind what was put in, the caret is not at its end');
+  if (!await editor.undo() || !await editor.undo() || await editor.undo()) fail('HTML put in is not taken back as one');
+  await pristine('HTML put in, taken back');
+  // into the bold: what comes plain stays plain, what comes bold is one with it
+  await put(find('dear'), 2);
+  if (!await editor.paste_html('<span style="font-weight:normal">x</span><b>y</b>') || !await has('<b>de</b>x<b>yar <i>reader</i></b>')) fail(`HTML put into a mark makes ${(await core.xml()).match(/<p id.*?!/)}`);
+  await editor.undo();
+  await pristine('HTML put into a mark, taken back');
+  // paragraphs and lists: the first goes on in the paragraph of the caret, the items are items, what follows is a paragraph again
+  await put(find('Grüße'), 2);
+  await editor.line_edge(true);
+  if (!await editor.paste_html('<p>eins</p><ul><li>zwei</li><li><b>drei</b></li></ul><p>vier</p>')) fail('paragraphs and a list are not put in');
+  if (!await has('€eins</p><ul><li>zwei</li><li><b>drei</b></li></ul><p>vier</p><list>')) fail(`paragraphs and a list put in make ${(await core.xml()).match(/€.*<list>/)}`);
+  if ((await editor.lists_now()).bullets || !await editor.insert('!') || !await has('<p>vier!</p>')) fail('behind paragraphs put in, the caret is not at the end of the last');
+  await editor.undo();
+  if (!await editor.undo() || await editor.undo()) fail('paragraphs and a list put in are not taken back as one');
+  await pristine('paragraphs and a list put in, taken back');
+  // into a paragraph without content a list comes as a list, its first item too
+  await put(find('Grüße'), 2);
+  await editor.line_edge(true);
+  await editor.enter();
+  if (!await editor.paste_html('<ol><li>a</li><li>b</li></ol>') || !await has('€</p><ol><li>a</li><li>b</li></ol><list>')) fail(`a list put into a paragraph without content makes ${(await core.xml()).match(/€.*<list>/)}`);
+  // ... and what is selected of it is copied as the list it is
+  await editor.select_all();
+  if (!(await editor.copy_html()).includes('ß €</p><ol><li>a</li><li>b</li></ol><p>one</p>')) fail(`a list is copied as ${(await editor.copy_html()).slice(-80)}`);
+  while (await editor.undo());
+  await pristine('a list put into a paragraph without content, taken back');
+  // (into a paragraph with content the first item goes on in it; into one all of whose content is selected, it is an item)
+  await put(find('Grüße'), 2);
+  await editor.line_edge(true);
+  if (!await editor.paste_html('<ul><li>x</li><li>y</li></ul>') || !await has('€x</p><ul><li>y</li></ul><list>')) fail(`a list put in at the end of a paragraph makes ${(await core.xml()).match(/€.*<list>/)}`);
+  await editor.undo();
+  w = find('Grüße');
+  await editor.select_paragraph(0, editor.geometry.left(w.element, w.own + 2).x + 10, editor.geometry.box(editor.geometry.left(w.element, w.own).line).top + 2000);
+  if (!await editor.paste_html('<ul><li>x</li><li>y</li></ul>') || !await has('it.</p><ul><li>x</li><li>y</li></ul><list>')) fail(`a list put in over all of a paragraph makes ${(await core.xml()).match(/it\.<\/p>.*<list>/)}`);
+  await editor.undo();
+  await pristine('a list put in at the end of a paragraph and over one, taken back');
+  // (text with a backslash and a line feed in it is copied as it is)
+  const odd = await core.element_node(find('Grüße').element);
+  await core.group();
+  await core.replace_text(odd, 0, 0, 'q\\r\nz', true);
+  await editor.set();
+  w = find('Grüße');
+  await editor.select_paragraph(0, editor.geometry.left(w.element, w.own + 2).x + 10, editor.geometry.box(editor.geometry.left(w.element, w.own).line).top + 2000);
+  if ((await editor.copy_rich())[0]?.runs[0]?.text !== 'q\\r\nzGrüße – ä ö ü ß €') fail(`text with a backslash and a line feed is copied as ${JSON.stringify((await editor.copy_rich())[0]?.runs[0]?.text)}`);
+  await core.undo();
+  await editor.set();
+  await pristine('text with a backslash, taken back');
+  // where the document takes no second paragraph and no line break: a space
+  await put(find('Greetings'), 2);
+  if (!await editor.paste_html('<p>x</p><p>y</p>') || !await has('<head>Grx yeetings</head>')) fail(`two paragraphs put into the head make ${(await core.xml()).match(/<head>.*<\/head>/)}`);
+  await editor.undo();
+  // in the place of what is selected; and nothing where the HTML has nothing
+  w = find('second');
+  await editor.select_word(0, editor.geometry.left(w.element, w.own + 2).x + 10, editor.geometry.box(editor.geometry.left(w.element, w.own).line).top + 2000);
+  if (!await editor.paste_html('<i>2nd</i>') || !await has('<br/>A <i>2nd</i> line')) fail('HTML does not take the place of what is selected');
+  await editor.undo();
+  if (await editor.paste_html('<style>p {}</style>') || await editor.paste_html('') || await core.can_undo()) fail('HTML with nothing in it is put in');
+  await pristine('HTML in the place of a word, taken back');
 
   // an element that comes and goes as a whole (the i, from here on): a
   // click takes all of it, the caret crosses it in one step

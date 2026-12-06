@@ -469,6 +469,27 @@ define Session
                 var node kept_node[i]
                 var at kept_offset[i]
                 tree.map(s, inverse, &node, &at, kept_behind[i])
+                ; An end of the selection at the edge of what has just
+                ; become the content of a paragraph (a paragraph is made
+                ; again around what it held) is in that paragraph, not
+                ; beside it. (Said by the step alone: the tree may be
+                ; many steps further by now.)
+                if (i < 2) && (s.kind = S_WRAP) && (node = s.node)
+                {
+                    if is_block(s.other)
+                    {
+                        if at = s.from
+                        {
+                            node := s.other
+                            at := 0
+                        }
+                        else if at = (s.from + 1)
+                        {
+                            node := s.other
+                            at := s.to - s.from
+                        }
+                    }
+                }
                 kept_node.put(i, node)
                 kept_offset.put(i, at)
             }
@@ -2318,6 +2339,10 @@ define Session
         let p tree.parent_of(e)
         let at tree.offset_of(e)
         let made tree.element(name)
+        ; (what made a paragraph makes one under its new name: the page
+        ; that would say so is not set yet)
+        if is_block(e)
+            block(name)
         if take(Step(S_WRAP, p, at, at + 1, made, NONE, 0, false, String()), false) = 0
             return NONE
         if take(Step(S_UNWRAP, e, 0, 0, NONE, NONE, 0, false, String()), false) = 0
@@ -2527,6 +2552,170 @@ define Session
             b := next_block(b)
         }
         true
+    }
+
+    ; ---- what is selected, with what it is in ----
+    ;
+    ; For who copies more than text: the selection as a list of lines,
+    ;   P name parent   a paragraph begins: its element and what holds it
+    ;   S name          an element in a paragraph begins
+    ;   E               ... and ends
+    ;   T text          text (a line feed in it is written \n, a backslash \\)
+    ; Of an element the selection reaches into there is what is selected;
+    ; what holds paragraphs is not said but as the `parent` of each.
+
+    ; the part of a node between two places: from (sh, sa), or from its
+    ; beginning where sh is NONE; to (eh, ea), or to its end
+    procedure tokens_of(this: ref[Session], n: u32, sh: u32, sa: u32, eh: u32, ea: u32, in_block: bool, mutable out: ref[StringBuilder])
+    {
+        var lo: u32 0
+        var hi tree.units(n)
+        ; the children the two places are in
+        var first: u32 NONE
+        var last: u32 NONE
+        if sh <> NONE
+        {
+            if sh = n
+                lo := sa
+            else
+            {
+                first := sh
+                while tree.parent_of(first) <> n
+                    first := tree.parent_of(first)
+                lo := tree.offset_of(first)
+            }
+        }
+        if eh <> NONE
+        {
+            if eh = n
+                hi := ea
+            else
+            {
+                last := eh
+                while tree.parent_of(last) <> n
+                    last := tree.parent_of(last)
+                hi := tree.offset_of(last) + 1
+            }
+        }
+        let slash: u8 0x5C
+        var u: u32 0
+        var c tree.first_of(n)
+        while c <> NONE
+        {
+            if u >= hi
+                break
+            if tree.is_element(c)
+            {
+                if u >= lo
+                {
+                    var csh: u32 NONE
+                    var csa: u32 0
+                    if c = first
+                    {
+                        csh := sh
+                        csa := sa
+                    }
+                    var ceh: u32 NONE
+                    var cea: u32 0
+                    if c = last
+                    {
+                        ceh := eh
+                        cea := ea
+                    }
+                    let block is_block(c)
+                    if block
+                    {
+                        out.append "P "
+                        out.append(tree.name_of(c))
+                        out.append " "
+                        out.append(tree.name_of(n))
+                        out.append "\n"
+                    }
+                    else if in_block
+                    {
+                        out.append "S "
+                        out.append(tree.name_of(c))
+                        out.append "\n"
+                    }
+                    tokens_of(c, csh, csa, ceh, cea, in_block || block, out)
+                    if (block = false) && in_block
+                        out.append "E\n"
+                }
+                u := u + 1
+            }
+            else
+            {
+                let len tree.length_of(c)
+                if in_block
+                {
+                    var from u
+                    if lo > from
+                        from := lo
+                    var to u + len
+                    if hi < to
+                        to := hi
+                    if from < to
+                    {
+                        out.append "T "
+                        var i from - u
+                        while i < (to - u)
+                        {
+                            let ch tree.character_at(c, i)
+                            if ch = 0x0A
+                            {
+                                out.append(slash as char)
+                                out.append "n"
+                            }
+                            else if ch = 0x5C
+                            {
+                                out.append(slash as char)
+                                out.append(slash as char)
+                            }
+                            else
+                                Tree.write_character(out, ch)
+                            i := i + 1
+                        }
+                        out.append "\n"
+                    }
+                }
+                u := u + len
+            }
+            c := tree.next_of(c)
+        }
+    }
+
+    ; what is selected (slots 0 and 1), as such lines; "" with nothing
+    ; selected
+    procedure selected_tokens(mutable this: ref[Session]) returns String
+    {
+        var out StringBuilder()
+        if span() = false
+            return out.to_string()
+        let h1 kept_node[6]
+        let a1 kept_offset[6]
+        let h2 kept_node[7]
+        let a2 kept_offset[7]
+        kept_node.put(6, NONE)
+        kept_node.put(7, NONE)
+        if (h1 = h2) && (a1 = a2)
+            return out.to_string()
+        let c common(h1, h2)
+        let b block_of(c)
+        if b <> NONE
+        {
+            ; within one paragraph: that paragraph, and what of it is selected
+            out.append "P "
+            out.append(tree.name_of(b))
+            out.append " "
+            let above tree.parent_of(b)
+            if tree.is_element(above)
+                out.append(tree.name_of(above))
+            out.append "\n"
+            tokens_of(b, h1, a1, h2, a2, true, &out)
+        }
+        else
+            tokens_of(c, h1, a1, h2, a2, false, &out)
+        out.to_string()
     }
 
     ; ---- beside the page: the declaration of an element, the source ----
@@ -3102,8 +3291,72 @@ define Session
             k := k + 1
         }
         if n > 0
+        {
             stale := true
+            into_block(0)
+            into_block(1)
+        }
         n as i32
+    }
+
+    ; A place of the selection (slot 0 or 1) that has come to stand
+    ; between paragraphs -- what it stood in was taken back, or made
+    ; again under another name -- goes into the paragraph beside it: a
+    ; place that stays behind what comes in to the end of what stands
+    ; before it, another to the beginning of what follows; where there is
+    ; nothing on that side, to the other. A place in a paragraph stays,
+    ; and so does every place of a document no paragraphs were told of.
+    procedure into_block(mutable this: ref[Session], slot: size_t)
+    {
+        let h kept_node[slot]
+        if h = NONE
+            return
+        if block_of(h) <> NONE
+            return
+        var before: u32 NONE
+        var behind: u32 NONE
+        var u: u32 0
+        var c tree.first_of(h)
+        while c <> NONE
+        {
+            if tree.is_element(c)
+            {
+                if u >= kept_offset[slot]
+                {
+                    behind := c
+                    break
+                }
+                before := c
+                u := u + 1
+            }
+            else
+                u := u + tree.length_of(c)
+            c := tree.next_of(c)
+        }
+        var target: u32 NONE
+        var end false
+        if kept_behind[slot] && (before <> NONE)
+        {
+            target := last_block(before)
+            end := true
+        }
+        if (target = NONE) && (behind <> NONE)
+        {
+            target := first_block(behind)
+            end := false
+        }
+        if (target = NONE) && (before <> NONE)
+        {
+            target := last_block(before)
+            end := true
+        }
+        if target = NONE
+            return
+        kept_node.put(slot, target)
+        if end
+            kept_offset.put(slot, tree.units(target))
+        else
+            kept_offset.put(slot, 0)
     }
 
     ; the group last taken back, taken again
@@ -3118,7 +3371,11 @@ define Session
             k := k + 1
         }
         if n > 0
+        {
             stale := true
+            into_block(0)
+            into_block(1)
+        }
         n as i32
     }
 

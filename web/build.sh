@@ -60,5 +60,5 @@ esac
 if ! SCALY_CC="$WASI_CC" "$SCALY" build --target wasm32-wasip1 --library --release web/core.scaly -o "$OUT/core.wasm" > "$TMP/build.log" 2>&1; then
   echo "core (wasm): FAIL (build)"; tail -8 "$TMP/build.log"; exit 1
 fi
-cp "$web/library.mjs" "$web/wasi.mjs" "$HERE/core.mjs" "$HERE/geometry.mjs" "$HERE/editor.mjs" "$OUT/" || exit 1
+cp "$web/library.mjs" "$web/wasi.mjs" "$HERE/core.mjs" "$HERE/geometry.mjs" "$HERE/clipboard.mjs" "$HERE/editor.mjs" "$OUT/" || exit 1
 echo "core (wasm): built $OUT/core.wasm ($(wc -c < "$OUT/core.wasm" | tr -d ' ') bytes), host from $web"

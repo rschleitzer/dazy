@@ -63,21 +63,33 @@ export class View {
     // The clipboard, as text. A copy event wants its answer at once, and
     // the document answers later: what is selected is read whenever the
     // selection changes (`refresh`), and is at hand here.
+    // It is said twice, as text and as HTML (the marks and lists the
+    // editor has names for); what is put in is read from HTML where
+    // there is some -- unless the Shift key is held with the key (paste
+    // as text).
     this.selected_text = '';
+    this.selected_html = '';
+    this.plain_paste = false;
+    const give = event => {
+      event.clipboardData.setData('text/plain', this.selected_text);
+      if (this.selected_html) event.clipboardData.setData('text/html', this.selected_html);
+    };
     this.input.addEventListener('copy', event => {
       event.preventDefault();
-      if (this.selected_text) event.clipboardData.setData('text/plain', this.selected_text);
+      if (this.selected_text) give(event);
     });
     this.input.addEventListener('cut', event => {
       event.preventDefault();
       if (!this.selected_text) return;
-      event.clipboardData.setData('text/plain', this.selected_text);
+      give(event);
       this.run(() => this.editor.cut());
     });
     this.input.addEventListener('paste', event => {
       event.preventDefault();
-      const text = event.clipboardData.getData('text/plain');
-      if (text) this.run(() => this.editor.paste(text));
+      const text = event.clipboardData.getData('text/plain'), html = this.plain_paste ? '' : event.clipboardData.getData('text/html');
+      this.plain_paste = false;
+      if (html) this.run(async () => await this.editor.paste_html(html) || (text !== '' && this.editor.paste(text)));
+      else if (text) this.run(() => this.editor.paste(text));
     });
     // The text area has ONE place among the elements, in the container, and
     // is only moved about by its coordinates: an element that is put
@@ -113,6 +125,8 @@ export class View {
     if (this.composing) return;
     const editor = this.editor, key = event.key, lower = key.toLowerCase();
     const command = event.ctrlKey || event.metaKey;
+    // (what the paste that follows this key is to be: text only with the Shift key)
+    if (command && lower === 'v') this.plain_paste = event.shiftKey;
     const larger = MAC ? event.altKey : event.ctrlKey;
     const far = MAC && event.metaKey;
     const extend = event.shiftKey;
@@ -217,6 +231,7 @@ export class View {
       this.marked.push(mark);
     }
     this.selected_text = await this.editor.copy();
+    this.selected_html = this.selected_text ? await this.editor.copy_html() : '';
     this.in_table = await this.editor.in_table();
     const caret = await this.editor.caret();
     if (!caret || !this.frames[caret.page]) {

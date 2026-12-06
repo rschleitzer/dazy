@@ -2741,6 +2741,63 @@ define Check
         0
     }
 
+    ; A paragraph made an item is a paragraph to the core at once, and
+    ; taken back the selection is in the paragraph again, not beside it.
+    procedure test_list_names() returns int io
+    {
+        let anchor String("x")
+        let home Page.get(anchor.get_buffer() as pointer[void])
+        var all StringBuilder()
+        all.append(prolog())
+        all.append("<letter><head>H</head><p>zero</p><p>one</p><p>two</p></letter>\n")
+        File.write_from_string("/tmp/dazy-test-list-names.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-list-names.xml", &status)
+        var s opened
+        if s = null
+            return 1
+        ; (no word of li: the page that would tell of it is not set between two commands)
+        s.block("head")
+        s.block("p")
+        let one s.element_node(3) as u32
+        let two s.element_node(4) as u32
+        let begin s.xml(0)
+        s.group()
+        s.keep(0, two, 3, true)
+        s.keep(1, two, 3, true)
+        if (s.list_on("ul li p", "ul ol") <> 1) || (s.listed("ul") = false)
+            return 10
+        if (s.break_block() <> 1) || (s.xml(0).equals("<letter><head>H</head><p>zero</p><p>one</p><ul><li>two</li><li/></ul></letter>") = false)
+            return 11
+        ; taken back, the caret is at the end of the paragraph it was in ...
+        if (back_to(s, begin) = false) || (s.kept_holder(1) <> (two as i32)) || (s.kept_at(1) <> 3) || (s.kept_holder(0) <> (two as i32))
+            return 12
+        ; ... taken again, in the second item; and back once more
+        if (s.redo() < 1) || (s.kept_holder(1) <> s.element_node(6)) || (s.kept_at(1) <> 0) || (s.xml(s.element_node(6) as u32).equals("<li/>") = false)
+            return 13
+        if (back_to(s, begin) = false) || (s.kept_holder(1) <> (two as i32)) || (s.kept_at(1) <> 3)
+            return 14
+        ; (what is typed there is typed into the paragraph)
+        s.group()
+        if (s.type("!") <> 1) || (s.xml(two).equals("<p>two!</p>") = false) || (back_to(s, begin) = false)
+            return 15
+        ; from the beginning of a paragraph, and a selection over two
+        s.group()
+        s.keep(0, two, 0, true)
+        s.keep(1, two, 0, true)
+        if (s.list_on("ol li p", "ul ol") <> 1) || (back_to(s, begin) = false) || (s.kept_holder(1) <> (two as i32)) || (s.kept_at(1) <> 0)
+            return 16
+        s.group()
+        s.keep(0, one, 1, true)
+        s.keep(1, two, 3, true)
+        if (s.list_on("ol li p", "ul ol") <> 1) || (back_to(s, begin) = false)
+            return 17
+        if (s.kept_holder(0) <> (one as i32)) || (s.kept_at(0) <> 1) || (s.kept_holder(1) <> (two as i32)) || (s.kept_at(1) <> 3)
+            return 18
+        s.close()
+        0
+    }
+
     ; Tables: one comes in, rows and columns come in and go, the Tab key
     ; goes from cell to cell -- and a cell stays where it is.
     procedure test_tables() returns int io
@@ -2889,7 +2946,8 @@ define Check
             return 70
         if (s.kept_holder(1) <> s.element_node(5)) || (s.kept_at(1) <> 0) || (s.kept_holder(0) <> s.element_node(5))
             return 71
-        if back_to(s, begin) = false
+        ; (taken back, the caret is not left between the paragraphs: at the end of the one before)
+        if (back_to(s, begin) = false) || (s.kept_holder(1) <> (one as i32)) || (s.kept_at(1) <> 3) || (s.kept_holder(0) <> (one as i32))
             return 72
         ; where its holder takes none, behind that -- and with a paragraph behind it where nothing follows
         s.group()
@@ -3007,6 +3065,30 @@ define Check
         let four s.next(bold) as u32
         if (begins_at(whole, s.source_from(four), " four</p>") = false) || (s.source_from(four) <= s.source_from(italic))
             return 24
+        ; what is selected, with what it is in: within a paragraph, out of an element, over paragraphs into an item
+        s.block("head")
+        s.block("p")
+        s.block("item")
+        s.keep(0, pa, 4, true)
+        s.keep(1, pa, 4, true)
+        if s.selected_tokens().get_length() <> 0
+            return 30
+        s.keep(0, pa, 2, true)
+        s.keep(1, italic, 2, true)
+        if s.selected_tokens().equals("P p letter\nT e & \nS b\nT two \nS i\nT th\nE\nE\n") = false
+            return 31
+        s.keep(0, italic, 4, true)
+        s.keep(1, italic, 1, true)
+        if s.selected_tokens().equals("P p letter\nS b\nS i\nT h€e\nE\nE\n") = false
+            return 32
+        s.keep(0, bold, 4, true)
+        s.keep(1, item, 3, true)
+        if s.selected_tokens().equals("P p letter\nS b\nS i\nT th€ee\nE\nE\nT  four\nP p letter\nT five\nP item list\nT sev\n") = false
+            return 33
+        s.keep(0, head, 2, true)
+        s.keep(1, five, 0, true)
+        if s.selected_tokens().equals("P head letter\nT ad\nP p letter\nT one & \nS b\nT two \nS i\nT th€ee\nE\nE\nT  four\nP p letter\n") = false
+            return 34
         ; a node that is in no document any more
         s.keep(0, five, 0, true)
         s.keep(1, pa, 0, true)

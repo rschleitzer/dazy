@@ -247,6 +247,21 @@ export class Core {
   // these lists
   async listed(lists) { return await this.#ask('dazy_listed', [], [lists.join(' ')]) === 1; }
 
+  // What is selected with what it is in, for who copies more than text:
+  // [{ paragraph, parent }, { open }, { close }, { text }] -- a paragraph
+  // begins (its element and what holds it), an element in a paragraph
+  // begins and ends, text.
+  async selected_tokens() {
+    const said = await this.#said('dazy_selected_tokens');
+    return said.split('\n').filter(line => line).map(line => {
+      const kind = line[0], rest = line.slice(2);
+      if (kind === 'P') { const [paragraph, parent = ''] = rest.split(' '); return { paragraph, parent }; }
+      if (kind === 'S') return { open: rest };
+      if (kind === 'E') return { close: true };
+      return { text: rest.replace(/\\(.)/g, (_, c) => (c === 'n' ? '\n' : c)) };
+    });
+  }
+
   // ---- beside the page ----
   // The attributes an element is declared to have: [{ name, required,
   // fixed, id, tokens }] -- `tokens` the values of a group, null for an

@@ -658,6 +658,14 @@ procedure dazy_listed(lists: pointer[u8], lists_length: i32) returns i32 mutable
     0
 }
 
+; what is selected with what it is in, a line for each thing: "P name
+; parent" a paragraph, "S name" and "E" an element in one, "T text"
+procedure dazy_selected_tokens() returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.selected_tokens())
+}
+
 ; ---- beside the page ----
 
 ; the attributes an element is declared to have, a line for each: name,

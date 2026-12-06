@@ -173,10 +173,18 @@ to a heading that takes none, and the Enter key makes no second heading.
 a paragraph is no item before it is in a list -- says where it begins and
 where it has arrived: the DTD decides there, over the whole document.)
 
-The clipboard is text: what is copied has a line for every paragraph and
-every line break of the selection; of what is put in, every line goes on in
-a paragraph of its own, or behind a space where the document takes no second
-paragraph. Not here yet: markup in the clipboard.
+The clipboard is said twice, as text and as HTML. As text, what is copied
+has a line for every paragraph and every line break of the selection; of
+what is put in, every line goes on in a paragraph of its own, or behind a
+space where the document takes no second paragraph. As HTML
+(`clipboard.mjs`, which knows no document type and no browser) it carries
+what a hand calls bold, italic and underline, bullets and numbers,
+paragraphs and line breaks: what is copied is written with them, and what
+is put in is read for them -- from the elements and the style attributes of
+HTML, and from what a word processor makes of a list -- and comes into the
+document as far as the editor was given elements for them and the document
+takes them there; everything else of HTML is left out. With the Shift key
+held (Ctrl+Shift+V) what is put in is the text.
 
 Until the next release of Scaly this branch needs a Scaly built from its
 branch `prelude-and-narrowed-methods`: the tests of the package call
