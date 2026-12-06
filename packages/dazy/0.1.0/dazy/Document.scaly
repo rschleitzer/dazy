@@ -32,6 +32,23 @@
 ;
 ; A step on content that is in no document is taken as the tree takes it:
 ; what is being built need not be valid before it is put in.
+;
+; WHO ASKS. `step` is the host's: the DTD alone decides. `edit` is the
+; user's, and the user may be kept out of parts of a document by RULES the
+; host gives (`protect`): an element by its name, by an attribute it has
+; with a value, or by both is
+;   locked   nothing in it and nothing of it is changed by an edit, and it
+;            is not taken out: no edit has its holder in it or is a step
+;            on it, and no replace takes out a range it is in;
+;   atomic   one thing: nothing in it and nothing of it is changed by an
+;            edit, but it comes and goes as a whole.
+; What an edit may not do the host still may -- so a page puts a locked
+; piece into a document its user cannot touch.
+;
+; BACK AND AGAIN. Every step taken on the document is kept with its inverse,
+; in groups the host draws the lines between (`next_group`: one stroke of
+; a key, one command). `undo` takes the last group back, `redo` takes it
+; again; a new step forgets what could be taken again.
 
 use scaly.memory.Page
 use scaly.containers.Array
@@ -61,6 +78,14 @@ define V_VALUE: u32 5        ; a value its declaration does not take
 define V_REQUIRED: u32 6     ; a required attribute is missing
 define V_ID: u32 7           ; two elements with one ID
 
+; a refusal for protection: Step.from is R_PROTECTED, Step.node the element
+; that is locked or atomic
+define R_PROTECTED: u32 9
+
+define P_FREE: u8 0
+define P_LOCKED: u8 1
+define P_ATOMIC: u8 2
+
 ; opensp ElementType's declared content and Attribute's kinds, mirrored
 ; (constants of another package do not come with `use`)
 define DDC_MODEL_GROUP: int 0
@@ -81,6 +106,21 @@ define Document
     var types: ref[Array[ref[ElementType]?]]
     ; where the last thing found invalid was
     var where: u32
+    ; the rules of protection: the name of an element (NONE: any), the name
+    ; of an attribute (NONE: none asked) and its value, and the kind
+    var rule_name: ref[Array[u32]]
+    var rule_attribute: ref[Array[u32]]
+    var rule_value: ref[Array[String]]
+    var rule_kind: ref[Array[u8]]
+    ; the steps taken: `forth` as they were taken, `back` what takes them
+    ; back, `groups` the group of each. Those before `done` are done, those
+    ; from `done` up to `top` were taken back and can be taken again.
+    var forth: ref[Array[Step]]
+    var back: ref[Array[Step]]
+    var groups: ref[Array[u32]]
+    var done: size_t
+    var top: size_t
+    var group: u32
 )
 {
     procedure make(host: ref[Page], tree: ref[Tree], dtd: ref[Dtd], syntax: ref[Syntax]) returns ref[Document]
@@ -91,6 +131,16 @@ define Document
         d.syntax := syntax
         d.types := Array[ref[ElementType]?]^host()
         d.where := NONE
+        d.rule_name := Array[u32]^host()
+        d.rule_attribute := Array[u32]^host()
+        d.rule_value := Array[String]^host()
+        d.rule_kind := Array[u8]^host()
+        d.forth := Array[Step]^host()
+        d.back := Array[Step]^host()
+        d.groups := Array[u32]^host()
+        d.done := 0
+        d.top := 0
+        d.group := 0
         d
     }
 
@@ -568,8 +618,233 @@ define Document
             return inverse
         let wrong touched(s, inverse)
         if wrong = 0
+        {
+            record(s, inverse)
             return inverse
+        }
         tree.apply(inverse)
         Step(S_REFUSED, where, R_INVALID, wrong, NONE, NONE, 0, false, String())
     }
+
+    ; ---- protection ----
+
+    ; A rule: elements named `name` ("": any) that have the attribute
+    ; `attribute` with the value `value` ("": whatever attributes they have)
+    ; are locked or atomic. The first rule an element meets is its rule.
+    procedure protect(mutable this: ref[Document], name: String, attribute: String, value: String, kind: u8)
+    {
+        let host Page.get(this as pointer[void])
+        var n: u32 NONE
+        if name.get_length() > 0
+            n := tree.intern(name)
+        var a: u32 NONE
+        if attribute.get_length() > 0
+            a := tree.intern(attribute)
+        rule_name.add(n)
+        rule_attribute.add(a)
+        rule_value.add(String^host(value))
+        rule_kind.add(kind)
+    }
+
+    ; what an element is by the rules
+    function protection_of(this: Document, e: u32) returns u8
+    {
+        if tree.kind_of(e) <> K_ELEMENT
+            return P_FREE
+        var i: size_t 0
+        while i < rule_kind.get_length()
+        {
+            var meets true
+            if rule_name[i] <> NONE
+            {
+                if rule_name[i] <> tree.name_number(e)
+                    meets := false
+            }
+            if meets && (rule_attribute[i] <> NONE)
+            {
+                let at tree.attribute_index(e, rule_attribute[i])
+                if at = NONE
+                    meets := false
+                else if tree.attribute_value_of(tree.attribute_at(e, at)).equals(rule_value[i]) = false
+                    meets := false
+            }
+            if meets
+                return rule_kind[i]
+            i := i + 1
+        }
+        P_FREE
+    }
+
+    ; the locked or atomic element a node is, or is in; NONE for a node an
+    ; edit may change
+    function sealed(this: Document, n: u32) returns u32
+    {
+        var e n
+        while e <> NONE
+        {
+            if protection_of(e) <> P_FREE
+                return e
+            e := tree.parent_of(e)
+        }
+        NONE
+    }
+
+    ; the locked element an element is or has in it, NONE without one
+    function locked_in(this: Document, e: u32) returns u32
+    {
+        if protection_of(e) = P_LOCKED
+            return e
+        var c tree.first_of(e)
+        while c <> NONE
+        {
+            if tree.kind_of(c) = K_ELEMENT
+            {
+                let found locked_in(c)
+                if found <> NONE
+                    return found
+            }
+            c := tree.next_of(c)
+        }
+        NONE
+    }
+
+    ; the element that keeps an edit from being taken, NONE for none
+    function guard(this: Document, s: Step) returns u32
+    {
+        if tree.is_node(s.node) = false
+            return NONE
+        let kept sealed(s.node)
+        if kept <> NONE
+            return kept
+        if s.kind = S_REPLACE
+        {
+            ; nothing locked goes with what is taken out
+            var u: u32 0
+            var c tree.first_of(s.node)
+            while c <> NONE
+            {
+                if u >= s.to
+                    break
+                if tree.kind_of(c) = K_TEXT
+                    u := u + tree.length_of(c)
+                else
+                {
+                    if u >= s.from
+                    {
+                        let found locked_in(c)
+                        if found <> NONE
+                            return found
+                    }
+                    u := u + 1
+                }
+                c := tree.next_of(c)
+            }
+        }
+        if s.kind = S_JOIN
+        {
+            let second tree.next_of(s.node)
+            if second <> NONE
+            {
+                if protection_of(second) <> P_FREE
+                    return second
+            }
+        }
+        NONE
+    }
+
+    ; A step of the user: as `step`, but refused where the rules keep the
+    ; user out (from R_PROTECTED, node the element that does).
+    procedure edit(mutable this: ref[Document], s: Step) returns Step
+    {
+        var held s.node
+        if tree.is_node(held)
+        {
+            if tree.in_document(held)
+            {
+                let kept guard(s)
+                if kept <> NONE
+                    return Step(S_REFUSED, kept, R_PROTECTED, 0, NONE, NONE, 0, false, String())
+            }
+        }
+        step(s)
+    }
+
+    ; ---- back and again ----
+
+    procedure record(mutable this: ref[Document], s: Step, inverse: Step)
+    {
+        if done < forth.get_length()
+        {
+            forth.put(done, s)
+            back.put(done, inverse)
+            groups.put(done, group)
+        }
+        else
+        {
+            forth.add(s)
+            back.add(inverse)
+            groups.add(group)
+        }
+        done := done + 1
+        top := done
+    }
+
+    ; a line between what is taken back together and what comes next
+    procedure next_group(mutable this: ref[Document])
+        group := group + 1
+
+    function can_undo(this: Document) returns bool
+        done > 0
+
+    function can_redo(this: Document) returns bool
+        done < top
+
+    ; The last group of steps taken back; how many steps that were. The
+    ; steps are `back_at` of `done`... as they were taken back, and
+    ; `forth_at` their answers, for whoever maps a place through them.
+    procedure undo(mutable this: ref[Document]) returns u32
+    {
+        if done = 0
+            return 0
+        let g groups[done - 1]
+        var n: u32 0
+        while done > 0
+        {
+            if groups[done - 1] <> g
+                break
+            let again tree.apply(back[done - 1])
+            forth.put(done - 1, again)
+            done := done - 1
+            n := n + 1
+        }
+        n
+    }
+
+    ; The group of steps last taken back, taken again; how many steps.
+    procedure redo(mutable this: ref[Document]) returns u32
+    {
+        if done = top
+            return 0
+        let g groups[done]
+        var n: u32 0
+        while done < top
+        {
+            if groups[done] <> g
+                break
+            let inverse tree.apply(forth[done])
+            back.put(done, inverse)
+            done := done + 1
+            n := n + 1
+        }
+        n
+    }
+
+    function done_count(this: Document) returns size_t
+        done
+
+    function forth_at(this: Document, i: size_t) returns Step
+        forth[i]
+
+    function back_at(this: Document, i: size_t) returns Step
+        back[i]
 }

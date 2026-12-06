@@ -955,4 +955,353 @@ define Check
         }
         0
     }
+
+    ; a refusal for protection
+    function kept_out(s: Step) returns bool
+    {
+        if s.kind <> S_REFUSED
+            return false
+        s.from = R_PROTECTED
+    }
+
+    function typed(t: ref[Tree], h: u32, at: u32, f: u32) returns Step
+        Step(S_REPLACE, h, at, at, f, NONE, 0, false, String())
+
+    procedure some_text(mutable t: ref[Tree]) returns u32
+    {
+        let f t.fragment()
+        t.add_text(f, "+")
+        f
+    }
+
+    ; What is locked or atomic keeps the user out and lets the host in.
+    procedure test_protect() returns int io
+    {
+        let anchor String("x")
+        let host Page.get(anchor.get_buffer() as pointer[void])
+        let ps parsed(host, "/tmp/dazy-test-protect.xml", "<letter><head>Fixed head</head><p role=\"fixed\">A fixed <b>paragraph</b>.</p><p>Free text with a <i>field</i> in it.</p><p>More</p></letter>")
+        if ps.get_n_errors() > 0
+            return 1
+        let t Tree.make(host)
+        if Load.fill(t, ps) = false
+            return 2
+        let dtd ps.get_current_dtd()
+        let syntax ps.get_syntax()
+        if dtd = null
+            return 3
+        if syntax = null
+            return 3
+        let d Document.make(host, t, dtd, syntax)
+        d.protect("head", "", "", P_LOCKED)
+        d.protect("", "role", "fixed", P_LOCKED)
+        d.protect("i", "", "", P_ATOMIC)
+        let root t.first_of(0)
+        let head t.first_of(root)
+        let fixed t.next_of(head)
+        let free t.next_of(fixed)
+        let more t.next_of(free)
+        let b t.next_of(t.first_of(fixed))
+        let i t.next_of(t.first_of(free))
+        if (t.name_of(b).equals("b") = false) || (t.name_of(i).equals("i") = false)
+            return 4
+        if (d.protection_of(head) <> P_LOCKED) || (d.protection_of(fixed) <> P_LOCKED) || (d.protection_of(free) <> P_FREE) || (d.protection_of(i) <> P_ATOMIC)
+            return 5
+        let begin t.xml(0)
+
+        ; into what is locked, into what is in it, and its attributes: kept out
+        if kept_out(d.edit(typed(t, head, 0, some_text(t)))) = false
+            return 6
+        if kept_out(d.edit(typed(t, fixed, 2, some_text(t)))) = false
+            return 7
+        let into_b d.edit(typed(t, b, 1, some_text(t)))
+        if (kept_out(into_b) = false) || (into_b.node <> fixed)
+            return 8
+        if kept_out(d.edit(Step(S_ATTRIBUTE, fixed, 0, 0, NONE, t.intern("id"), NONE, true, "f1"))) = false
+            return 9
+        if kept_out(d.edit(Step(S_SPLIT, fixed, 2, 0, t.element_like(fixed), NONE, 0, false, String()))) = false
+            return 10
+        if kept_out(d.edit(Step(S_UNWRAP, b, 0, 0, NONE, NONE, 0, false, String()))) = false
+            return 11
+        ; what is locked is not taken out, alone or with its neighbours
+        if kept_out(d.edit(Step(S_REPLACE, root, 1, 2, t.fragment(), NONE, 0, false, String()))) = false
+            return 12
+        if kept_out(d.edit(Step(S_REPLACE, root, 1, 3, t.fragment(), NONE, 0, false, String()))) = false
+            return 13
+        ; ... nor joined away: the free paragraph before it has no say
+        if kept_out(d.edit(Step(S_JOIN, fixed, 0, 0, NONE, NONE, 0, false, String()))) = false
+            return 14
+        if t.xml(0).equals(begin) = false
+            return 15
+
+        ; what is free is the user's: text beside the atomic element, the last
+        ; paragraph out
+        if d.edit(typed(t, free, 0, some_text(t))).kind = S_REFUSED
+            return 16
+        if d.edit(Step(S_REPLACE, root, 3, 4, t.fragment(), NONE, 0, false, String())).kind = S_REFUSED
+            return 17
+        ; the atomic element: nothing in it, nothing of it ...
+        if kept_out(d.edit(typed(t, i, 1, some_text(t)))) = false
+            return 18
+        if kept_out(d.edit(Step(S_UNWRAP, i, 0, 0, NONE, NONE, 0, false, String()))) = false
+            return 19
+        ; ... but it goes as a whole, and comes back as one
+        let gone t.fragment()
+        let at t.offset_of(i)
+        let out d.edit(Step(S_REPLACE, free, at, at + 1, gone, NONE, 0, false, String()))
+        if out.kind = S_REFUSED
+            return 20
+        if t.xml(gone).equals("<i>field</i>") = false
+            return 21
+        if d.edit(out).kind = S_REFUSED
+            return 22
+        ; the host is let in where the user is kept out
+        if d.step(typed(t, head, 0, some_text(t))).kind = S_REFUSED
+            return 23
+        if d.step(typed(t, i, 0, some_text(t))).kind = S_REFUSED
+            return 24
+        if d.step(Step(S_REPLACE, root, 1, 2, t.fragment(), NONE, 0, false, String())).kind = S_REFUSED
+            return 25
+        if t.xml(0).equals("<letter><head>+Fixed head</head><p>+Free text with a <i>+field</i> in it.</p></letter>") = false
+        {
+            print(t.xml(0))
+            return 26
+        }
+        if d.valid() <> 0
+            return 27
+        0
+    }
+
+    ; Back and again, by groups.
+    procedure test_undo() returns int io
+    {
+        let anchor String("x")
+        let host Page.get(anchor.get_buffer() as pointer[void])
+        let ps parsed(host, "/tmp/dazy-test-undo.xml", "<letter><head>H</head><p>one</p></letter>")
+        if ps.get_n_errors() > 0
+            return 1
+        let t Tree.make(host)
+        if Load.fill(t, ps) = false
+            return 2
+        let dtd ps.get_current_dtd()
+        let syntax ps.get_syntax()
+        if dtd = null
+            return 3
+        if syntax = null
+            return 3
+        let d Document.make(host, t, dtd, syntax)
+        let p t.next_of(t.first_of(t.first_of(0)))
+        let begin t.xml(0)
+        if d.can_undo() || d.can_redo()
+            return 4
+        if d.undo() <> 0
+            return 5
+        ; a group of three steps, a group of two
+        d.next_group()
+        d.edit(typed(t, p, 3, some_text(t)))
+        d.edit(typed(t, p, 4, some_text(t)))
+        d.edit(Step(S_WRAP, p, 0, 3, t.element("b"), NONE, 0, false, String()))
+        let first t.xml(0)
+        if first.equals("<letter><head>H</head><p><b>one</b>++</p></letter>") = false
+        {
+            print first
+            return 6
+        }
+        d.next_group()
+        d.edit(Step(S_SPLIT, p, 1, 0, t.element_like(p), NONE, 0, false, String()))
+        ; (a step that is refused is in no group)
+        if d.edit(typed(t, t.first_of(0), 0, some_text(t))).kind <> S_REFUSED
+            return 7
+        d.edit(Step(S_ATTRIBUTE, p, 0, 0, NONE, t.intern("id"), NONE, true, "a"))
+        let second t.xml(0)
+        if second.equals("<letter><head>H</head><p id=\"a\"><b>one</b></p><p>++</p></letter>") = false
+        {
+            print second
+            return 8
+        }
+        if d.undo() <> 2
+            return 9
+        if t.xml(0).equals(first) = false
+            return 10
+        if d.undo() <> 3
+            return 11
+        if t.xml(0).equals(begin) = false
+            return 12
+        if d.can_undo()
+            return 13
+        if d.redo() <> 3
+            return 14
+        if t.xml(0).equals(first) = false
+            return 15
+        if d.redo() <> 2
+            return 16
+        if t.xml(0).equals(second) = false
+            return 17
+        if d.redo() <> 0
+            return 18
+        ; a new step forgets what could be taken again
+        d.undo()
+        d.next_group()
+        d.edit(typed(t, p, 0, some_text(t)))
+        if d.can_redo()
+            return 19
+        if d.undo() <> 1
+            return 20
+        if t.xml(0).equals(first) = false
+            return 21
+        if t.check() <> 0
+            return 22
+        0
+    }
+
+    ; One group of up to three steps drawn by chance; how many were taken.
+    procedure drawn_group(mutable d: ref[Document], mutable t: ref[Tree], mutable seed: ref[u64]) returns u32
+    {
+        d.next_group()
+        var taken: u32 0
+        var n draw(seed, 3) + 1
+        while n > 0
+        {
+            var all Array[u32]()
+            gather(t, 0, &all)
+            let e all[draw(seed, all.get_length() as u32) as size_t]
+            let u t.units(e)
+            let from draw(seed, u + 1)
+            var to from + draw(seed, 4)
+            if to > u
+                to := u
+            let op draw(seed, 6)
+            var s Tree.refusal(R_STEP)
+            if op = 0
+                s := d.edit(Step(S_REPLACE, e, from, to, drawn_fragment(t, seed), NONE, 0, false, String()))
+            if op = 1
+            {
+                if t.is_element(e)
+                    s := d.edit(Step(S_SPLIT, e, from, 0, t.element_like(e), NONE, 0, false, String()))
+            }
+            if op = 2
+                s := d.edit(Step(S_JOIN, e, 0, 0, NONE, NONE, 0, false, String()))
+            if op = 3
+                s := d.edit(Step(S_WRAP, e, from, to, t.element(drawn_name(draw(seed, 6))), NONE, 0, false, String()))
+            if op = 4
+                s := d.edit(Step(S_UNWRAP, e, 0, 0, NONE, NONE, 0, false, String()))
+            if op = 5
+                s := d.edit(Step(S_ATTRIBUTE, e, 0, 0, NONE, t.intern("role"), draw(seed, 3), draw(seed, 3) > 0, "r"))
+            if s.kind <> S_REFUSED
+                taken := taken + 1
+            n := n - 1
+        }
+        taken
+    }
+
+    ; Groups of steps, undo and redo drawn by chance, against the XML the
+    ; document had after every group: taken back it is the XML before the
+    ; group, taken again the XML after it.
+    procedure random_undo(first_seed: u64, rounds: u32) returns int io
+    {
+        let anchor String("x")
+        let host Page.get(anchor.get_buffer() as pointer[void])
+        let ps parsed(host, "/tmp/dazy-test-undo.xml", letter())
+        if ps.get_n_errors() > 0
+            return 1
+        let t Tree.make(host)
+        if Load.fill(t, ps) = false
+            return 2
+        let dtd ps.get_current_dtd()
+        let syntax ps.get_syntax()
+        if dtd = null
+            return 3
+        if syntax = null
+            return 3
+        let d Document.make(host, t, dtd, syntax)
+        d.protect("head", "", "", P_LOCKED)
+        var seed first_seed
+        ; states[k]: the XML with k groups done
+        var states Array[String]()
+        states.add(t.xml(0))
+        var at: size_t 0
+        var have: size_t 0
+        var undone: u32 0
+        var redone: u32 0
+        var round: u32 0
+        while round < rounds
+        {
+            let what draw(&seed, 10)
+            if what < 6
+            {
+                if drawn_group(d, t, &seed) > 0
+                {
+                    at := at + 1
+                    if at < states.get_length()
+                        states.put(at, t.xml(0))
+                    else
+                        states.add(t.xml(0))
+                    have := at
+                }
+            }
+            else if what < 8
+            {
+                let n d.undo()
+                if at = 0
+                {
+                    if n <> 0
+                        return 4
+                }
+                else
+                {
+                    if n = 0
+                        return 5
+                    at := at - 1
+                    undone := undone + 1
+                }
+            }
+            else
+            {
+                let n d.redo()
+                if at = have
+                {
+                    if n <> 0
+                        return 6
+                }
+                else
+                {
+                    if n = 0
+                        return 7
+                    at := at + 1
+                    redone := redone + 1
+                }
+            }
+            if t.xml(0).equals(states[at]) = false
+            {
+                print "round `round`: with `at` groups done the document is"
+                print(t.xml(0))
+                print(states[at])
+                return 8
+            }
+            if t.check() <> 0
+                return 9
+            if d.valid() <> 0
+                return 10
+            round := round + 1
+        }
+        print "`at` groups done at the end, `undone` taken back, `redone` taken again"
+        if (undone < (rounds / 20)) || (redone < (rounds / 40))
+            return 11
+        0
+    }
+
+    procedure test_random_undo() returns int io
+    {
+        var seed: u64 1
+        while seed <= 10
+        {
+            let r random_undo(seed * 65537, 500)
+            if r <> 0
+            {
+                print "seed `seed`"
+                return r
+            }
+            seed := seed + 1
+        }
+        0
+    }
 }
