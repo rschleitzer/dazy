@@ -338,7 +338,7 @@ define Check
 
     ; a DTD, as the prolog of an XML document
     function prolog() returns String
-        "<?xml version=\"1.0\"?>\n<!DOCTYPE letter [\n<!ELEMENT letter (head, p, (p|ul|ol)*, list?)>\n<!ATTLIST letter lang (de|en) \"de\" id ID #IMPLIED>\n<!ELEMENT head (#PCDATA)>\n<!ELEMENT p (#PCDATA|b|i|br)*>\n<!ATTLIST p id ID #IMPLIED role CDATA #IMPLIED align (left|center|right|justify) #IMPLIED indent (1|2|3) #IMPLIED>\n<!ELEMENT b (#PCDATA|i)*>\n<!ELEMENT i (#PCDATA|b)*>\n<!ELEMENT br EMPTY>\n<!ELEMENT ul (li+)>\n<!ELEMENT ol (li+)>\n<!ELEMENT li (#PCDATA|b|i|br)*>\n<!ATTLIST ol role CDATA #IMPLIED>\n<!ATTLIST li role CDATA #IMPLIED>\n<!ELEMENT list (item+)>\n<!ELEMENT item (#PCDATA|b|i)*>\n<!ATTLIST item mark CDATA #REQUIRED>\n]>\n"
+        "<?xml version=\"1.0\"?>\n<!DOCTYPE letter [\n<!ELEMENT letter (head, p, (p|ul|ol|table)*, list?)>\n<!ATTLIST letter lang (de|en) \"de\" id ID #IMPLIED>\n<!ELEMENT head (#PCDATA)>\n<!ELEMENT p (#PCDATA|b|i|br)*>\n<!ATTLIST p id ID #IMPLIED role CDATA #IMPLIED align (left|center|right|justify) #IMPLIED indent (1|2|3) #IMPLIED>\n<!ELEMENT b (#PCDATA|i)*>\n<!ELEMENT i (#PCDATA|b)*>\n<!ELEMENT br EMPTY>\n<!ELEMENT ul (li+)>\n<!ELEMENT ol (li+)>\n<!ELEMENT li (#PCDATA|b|i|br)*>\n<!ATTLIST ol role CDATA #IMPLIED>\n<!ATTLIST li role CDATA #IMPLIED>\n<!ELEMENT table (row+)>\n<!ATTLIST table border (yes|no) #IMPLIED>\n<!ELEMENT row (cell+)>\n<!ELEMENT cell (#PCDATA|b|i|br)*>\n<!ELEMENT list (item+)>\n<!ELEMENT item (#PCDATA|b|i)*>\n<!ATTLIST item mark CDATA #REQUIRED>\n]>\n"
 
     ; a document of that DTD
     function letter() returns String
@@ -2737,6 +2737,229 @@ define Check
         ; (nothing of the command is left to take back: the next thing taken back is the host's step)
         if back_to(s, begin) = false
             return 87
+        s.close()
+        0
+    }
+
+    ; Tables: one comes in, rows and columns come in and go, the Tab key
+    ; goes from cell to cell -- and a cell stays where it is.
+    procedure test_tables() returns int io
+    {
+        let anchor String("x")
+        let home Page.get(anchor.get_buffer() as pointer[void])
+        var all StringBuilder()
+        all.append(prolog())
+        all.append("<letter><head>Head</head><p>one</p><table><row><cell>a</cell><cell>b</cell></row><row><cell>c</cell><cell><b>d</b></cell></row></table><p>two</p><ul><li>three</li></ul></letter>\n")
+        File.write_from_string("/tmp/dazy-test-tables.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-tables.xml", &status)
+        var s opened
+        if s = null
+            return 1
+        s.block("head")
+        s.block("p")
+        s.block("li")
+        s.block("cell")
+        s.cell("cell")
+        let head s.element_node(1) as u32
+        let one s.element_node(2) as u32
+        let table s.element_node(3) as u32
+        let ca s.element_node(5) as u32
+        let cb s.element_node(6) as u32
+        let cc s.element_node(8) as u32
+        let cd s.element_node(9) as u32
+        let bold s.element_node(10) as u32
+        let two s.element_node(11) as u32
+        let three s.element_node(13) as u32
+        let begin s.xml(0)
+        if (s.xml(cd).equals("<cell><b>d</b></cell>") = false) || (s.xml(three).equals("<li>three</li>") = false)
+            return 2
+
+        ; where the caret is
+        s.keep(0, bold, 0, true)
+        s.keep(1, bold, 0, true)
+        if (s.above("cell") <> (cd as i32)) || (s.above("table") <> (table as i32)) || (s.above("row") <> s.element_node(7))
+            return 10
+        s.keep(1, one, 1, true)
+        if (s.above("cell") <> (0 - 1)) || (s.table_row("table row cell p", true) <> 0) || (s.table_column("table row cell p", true) <> 0) || (s.table_row_delete("table row cell p") <> 0) || (s.table_column_delete("table row cell p") <> 0) || (s.table_next("table row cell p", true) <> 0) || s.can_undo()
+            return 11
+
+        ; a row behind the row of the caret, and one before it; the caret stays
+        s.group()
+        s.keep(0, ca, 1, true)
+        s.keep(1, ca, 1, true)
+        if (s.table_row("table row cell p", true) <> 1) || (s.xml(table).equals("<table><row><cell>a</cell><cell>b</cell></row><row><cell/><cell/></row><row><cell>c</cell><cell><b>d</b></cell></row></table>") = false)
+            return 20
+        s.group()
+        if (s.table_row("table row cell p", false) <> 1) || (s.xml(table).equals("<table><row><cell/><cell/></row><row><cell>a</cell><cell>b</cell></row><row><cell/><cell/></row><row><cell>c</cell><cell><b>d</b></cell></row></table>") = false)
+            return 21
+        if (s.kept_holder(1) <> (ca as i32)) || (s.kept_at(1) <> 1)
+            return 22
+        if (s.undo() < 1) || (back_to(s, begin) = false) || s.can_undo()
+            return 23
+
+        ; a column behind the column of the caret: a cell in every row; and one before it
+        s.group()
+        if (s.table_column("table row cell p", true) <> 1) || (s.xml(table).equals("<table><row><cell>a</cell><cell/><cell>b</cell></row><row><cell>c</cell><cell/><cell><b>d</b></cell></row></table>") = false)
+            return 30
+        s.keep(0, cc, 0, true)
+        s.keep(1, cc, 0, true)
+        if (s.table_column("table row cell p", false) <> 1) || (s.xml(table).equals("<table><row><cell/><cell>a</cell><cell/><cell>b</cell></row><row><cell/><cell>c</cell><cell/><cell><b>d</b></cell></row></table>") = false)
+            return 31
+        if (s.kept_holder(1) <> (cc as i32)) || (back_to(s, begin) = false)
+            return 32
+
+        ; the row of the caret goes, the caret to the cell under it; the last row takes the table with it
+        s.group()
+        s.keep(0, cb, 1, true)
+        s.keep(1, cb, 1, true)
+        if (s.table_row_delete("table row cell p") <> 1) || (s.xml(table).equals("<table><row><cell>c</cell><cell><b>d</b></cell></row></table>") = false)
+            return 40
+        if (s.kept_holder(1) <> (cd as i32)) || (s.kept_at(1) <> 0) || (s.kept_holder(0) <> (cd as i32))
+            return 41
+        s.group()
+        if (s.table_row_delete("table row cell p") <> 1) || (s.xml(0).equals("<letter><head>Head</head><p>one</p><p>two</p><ul><li>three</li></ul></letter>") = false)
+            return 42
+        if (s.kept_holder(1) <> (two as i32)) || (s.kept_at(1) <> 0)
+            return 43
+        if (s.undo() < 1) || (back_to(s, begin) = false)
+            return 44
+        ; (the last row: the caret to the cell over it)
+        s.group()
+        s.keep(0, bold, 1, true)
+        s.keep(1, bold, 1, true)
+        if (s.table_row_delete("table row cell p") <> 1) || (s.kept_holder(1) <> (cb as i32)) || (s.kept_at(1) <> 0)
+            return 45
+        if back_to(s, begin) = false
+            return 46
+
+        ; the column of the caret goes, the caret to the cell behind it; the last column takes the table with it
+        s.group()
+        s.keep(0, ca, 1, true)
+        s.keep(1, ca, 1, true)
+        if (s.table_column_delete("table row cell p") <> 1) || (s.xml(table).equals("<table><row><cell>b</cell></row><row><cell><b>d</b></cell></row></table>") = false)
+            return 50
+        if (s.kept_holder(1) <> (cb as i32)) || (s.kept_at(1) <> 0)
+            return 51
+        s.group()
+        if (s.table_column_delete("table row cell p") <> 1) || (s.xml(0).equals("<letter><head>Head</head><p>one</p><p>two</p><ul><li>three</li></ul></letter>") = false) || (s.kept_holder(1) <> (two as i32))
+            return 52
+        if (s.undo() < 1) || (back_to(s, begin) = false)
+            return 53
+        ; (the last column: the caret to the cell before it)
+        s.group()
+        s.keep(0, bold, 1, true)
+        s.keep(1, bold, 1, true)
+        if (s.table_column_delete("table row cell p") <> 1) || (s.xml(table).equals("<table><row><cell>a</cell></row><row><cell>c</cell></row></table>") = false) || (s.kept_holder(1) <> (cc as i32))
+            return 54
+        if back_to(s, begin) = false
+            return 55
+
+        ; the Tab key: the next cell, its content selected; behind the last a row comes in
+        s.group()
+        s.keep(0, ca, 1, true)
+        s.keep(1, ca, 1, true)
+        if (s.table_next("table row cell p", true) <> 1) || (s.kept_holder(0) <> (cb as i32)) || (s.kept_at(0) <> 0) || (s.kept_holder(1) <> (cb as i32)) || (s.kept_at(1) <> 1)
+            return 60
+        if (s.table_next("table row cell p", true) <> 1) || (s.kept_holder(1) <> (cc as i32)) || (s.kept_at(1) <> 1) || (s.kept_at(0) <> 0)
+            return 61
+        if (s.table_next("table row cell p", true) <> 1) || (s.kept_holder(1) <> (cd as i32)) || (s.kept_at(1) <> 1) || s.can_undo()
+            return 62
+        if (s.table_next("table row cell p", true) <> 1) || (s.xml(table).equals("<table><row><cell>a</cell><cell>b</cell></row><row><cell>c</cell><cell><b>d</b></cell></row><row><cell/><cell/></row></table>") = false)
+            return 63
+        if (s.kept_holder(1) <> s.element_node(12)) || (s.kept_at(1) <> 0) || (s.kept_holder(0) <> s.element_node(12))
+            return 64
+        ; ... and back: the cell before, the last of the row before; before the first there is none
+        if (s.table_next("table row cell p", false) <> 1) || (s.kept_holder(1) <> (cd as i32)) || (s.kept_at(0) <> 0) || (s.kept_at(1) <> 1)
+            return 65
+        if (s.table_next("table row cell p", false) <> 1) || (s.kept_holder(1) <> (cc as i32))
+            return 66
+        s.keep(0, ca, 0, true)
+        s.keep(1, ca, 0, true)
+        if (s.table_next("table row cell p", false) <> 0) || (s.kept_holder(1) <> (ca as i32))
+            return 67
+        if back_to(s, begin) = false
+            return 68
+
+        ; a table comes in behind the paragraph of the caret, the caret into its first cell
+        s.group()
+        s.keep(0, one, 1, true)
+        s.keep(1, one, 1, true)
+        if (s.table_insert("table row cell p", 1, 2) <> 1) || (s.xml(0).equals("<letter><head>Head</head><p>one</p><table><row><cell/><cell/></row></table><table><row><cell>a</cell><cell>b</cell></row><row><cell>c</cell><cell><b>d</b></cell></row></table><p>two</p><ul><li>three</li></ul></letter>") = false)
+            return 70
+        if (s.kept_holder(1) <> s.element_node(5)) || (s.kept_at(1) <> 0) || (s.kept_holder(0) <> s.element_node(5))
+            return 71
+        if back_to(s, begin) = false
+            return 72
+        ; where its holder takes none, behind that -- and with a paragraph behind it where nothing follows
+        s.group()
+        s.keep(0, three, 2, true)
+        s.keep(1, three, 2, true)
+        if (s.table_insert("table row cell p", 2, 3) <> 1) || (s.xml(0).equals("<letter><head>Head</head><p>one</p><table><row><cell>a</cell><cell>b</cell></row><row><cell>c</cell><cell><b>d</b></cell></row></table><p>two</p><ul><li>three</li></ul><table><row><cell/><cell/><cell/></row><row><cell/><cell/><cell/></row></table><p/></letter>") = false)
+            return 73
+        if (s.kept_holder(1) <> s.element_node(16)) || (s.type("x") <> 1) || (s.xml(s.element_node(16) as u32).equals("<cell>x</cell>") = false)
+            return 74
+        if back_to(s, begin) = false
+            return 75
+        ; (without a name for the paragraph: the table alone)
+        s.group()
+        s.keep(0, three, 2, true)
+        s.keep(1, three, 2, true)
+        if (s.table_insert("table row cell", 1, 1) <> 1) || (s.xml(0).equals("<letter><head>Head</head><p>one</p><table><row><cell>a</cell><cell>b</cell></row><row><cell>c</cell><cell><b>d</b></cell></row></table><p>two</p><ul><li>three</li></ul><table><row><cell/></row></table></letter>") = false)
+            return 76
+        ; (that table goes: nothing follows it, the caret to the end of what is before it)
+        if (s.table_row_delete("table row cell") <> 1) || (s.xml(0).equals(begin) = false) || (s.kept_holder(1) <> (three as i32)) || (s.kept_at(1) <> 5)
+            return 77
+        if back_to(s, begin) = false
+            return 78
+        ; where the document takes no table there is none
+        s.keep(0, head, 1, true)
+        s.keep(1, head, 1, true)
+        if (s.table_insert("table row cell p", 2, 2) <> 0) || s.can_undo() || (s.xml(0).equals(begin) = false) || (s.table_insert("table row cell p", 0, 2) <> 0)
+            return 79
+
+        ; a cell stays: nothing goes that reaches from one into another, or from outside into one
+        s.keep(0, ca, 0, true)
+        s.keep(1, cb, 1, true)
+        if (s.erase() <> 0) || (s.refused_reason() <> (R_CELL as i32)) || (s.type("x") <> 0) || s.can_undo() || (s.xml(0).equals(begin) = false)
+            return 80
+        s.keep(0, cc, 0, true)
+        s.keep(1, cb, 1, true)
+        if (s.erase() <> 0) || s.can_undo()
+            return 81
+        s.keep(0, one, 1, true)
+        s.keep(1, ca, 1, true)
+        if (s.erase() <> 0) || s.can_undo()
+            return 82
+        s.keep(0, cd, 1, true)
+        s.keep(1, two, 1, true)
+        if (s.erase() <> 0) || s.can_undo() || (s.xml(0).equals(begin) = false)
+            return 83
+        ; (from inside an element in a cell too)
+        s.keep(0, bold, 1, true)
+        s.keep(1, two, 1, true)
+        if (s.erase() <> 0) || s.can_undo() || (s.xml(0).equals(begin) = false)
+            return 89
+        ; ... within one cell it goes as ever, and from before a table to behind it the table goes
+        s.group()
+        s.keep(0, cd, 0, true)
+        s.keep(1, cd, 1, true)
+        if (s.erase() <> 1) || (s.xml(cd).equals("<cell/>") = false)
+            return 84
+        if back_to(s, begin) = false
+            return 85
+        s.group()
+        s.keep(0, one, 3, true)
+        s.keep(1, two, 0, true)
+        if (s.erase() <> 1) || (s.xml(0).equals("<letter><head>Head</head><p>onetwo</p><ul><li>three</li></ul></letter>") = false)
+            return 86
+        if back_to(s, begin) = false
+            return 87
+        ; the Enter key makes no second cell
+        s.keep(0, ca, 1, true)
+        s.keep(1, ca, 1, true)
+        if (s.break_block() <> 0) || (s.refused_reason() <> (R_CELL as i32)) || s.can_undo() || (s.xml(0).equals(begin) = false)
+            return 88
         s.close()
         0
     }

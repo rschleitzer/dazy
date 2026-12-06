@@ -53,7 +53,7 @@ export function prolog_of(text) {
 }
 
 export class Editor {
-  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, attributes = {}, paragraph = '', lists = {} }) {
+  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, attributes = {}, paragraph = '', lists = {}, table = null }) {
     this.core = core;
     this.engine = engine;
     this.prolog = prolog;
@@ -79,6 +79,13 @@ export class Editor {
     this.lists = paragraph ? lists : {};
     this.plain = paragraph;
     this.list_names = Array.from(new Set(Object.values(this.lists).map(known => known.list)));
+    // The table of these documents: the elements that are the table, its
+    // row and its cell, and the attribute of the table a hand switches
+    // its borders with ({ table: 'table', row: 'row', cell: 'cell',
+    // border: { attribute: 'border', on: 'yes' } }); null for documents
+    // without tables.
+    this.table = table;
+    this.table_names = table ? [table.table, table.row, table.cell, paragraph].filter(name => name) : [];
     // marks switched with nothing selected: what is typed next has them
     // the other way than the text it is typed into
     this.pending = new Set();
@@ -99,6 +106,7 @@ export class Editor {
   async open(path) {
     const opened = await this.core.open(path, { declaration: this.declaration });
     if (opened.status !== 0) return opened;
+    if (this.table) await this.core.cell(this.table.cell);
     await this.set();
     const first = this.geometry.line_beside(-1, 1);
     if (first >= 0) await this.#go(this.geometry.line_start(first), false);
@@ -373,7 +381,7 @@ export class Editor {
     const column = this.column;
     let moved = false;
     for (let i = 0; i < lines; i++) {
-      const next = this.geometry.line_beside(line, direction);
+      const next = this.geometry.line_vertical(line, direction, column);
       if (next < 0) break;
       line = next;
       moved = true;
@@ -540,6 +548,61 @@ export class Editor {
     return this.#changed();
   }
 
+  // ---- tables (see `table`) ----
+
+  // whether the caret is in a cell of a table
+  async in_table() {
+    return !!this.table && !!await this.core.kept(FOCUS) && await this.core.above(this.table.cell) >= 0;
+  }
+
+  // one command of a table, taken as one group; the page set anew
+  async #table(command) {
+    if (!this.table || !await this.core.kept(FOCUS)) return false;
+    this.column = null;
+    this.typing = false;
+    this.pending.clear();
+    await this.core.group();
+    if (!await command()) return false;
+    await this.set();
+    return true;
+  }
+
+  // A table of so many rows and columns, its cells without content,
+  // behind the paragraph of the caret (behind what holds it, where the
+  // document takes no table there); the caret is then in its first cell.
+  insert_table(rows, columns) { return this.#table(() => this.core.table_insert(this.table_names, rows, columns)); }
+  // a row under (1) or over (-1) the row of the caret; a column right or
+  // left of its column; the caret stays
+  insert_row(direction) { return this.#table(() => this.core.table_row(this.table_names, direction > 0)); }
+  insert_column(direction) { return this.#table(() => this.core.table_column(this.table_names, direction > 0)); }
+  // the row of the caret goes, or its column: the last one with the table
+  delete_row() { return this.#table(() => this.core.table_row_delete(this.table_names)); }
+  delete_column() { return this.#table(() => this.core.table_column_delete(this.table_names)); }
+
+  // The Tab key in a table: to the next cell (1) or the one before (-1),
+  // what is in it selected; behind the last cell a row comes in. False
+  // outside of a table, and where there is no cell to go to.
+  tab(direction) { return this.#table(() => this.core.table_next(this.table_names, direction > 0)); }
+
+  // the borders of the table of the caret switched; whether it has them
+  async toggle_border() {
+    const border = this.table?.border;
+    if (!border) return false;
+    return this.#table(async () => {
+      const table = await this.core.above(this.table.table);
+      if (table < 0) return false;
+      return await this.core.attribute(table, border.attribute) === border.on
+        ? (border.off ? this.core.set_attribute(table, border.attribute, border.off) : this.core.remove_attribute(table, border.attribute))
+        : this.core.set_attribute(table, border.attribute, border.on);
+    });
+  }
+  async border_now() {
+    const border = this.table?.border;
+    if (!border || !await this.core.kept(FOCUS)) return false;
+    const table = await this.core.above(this.table.table);
+    return table >= 0 && await this.core.attribute(table, border.attribute) === border.on;
+  }
+
   // which marks the selection has, or what is typed next will have:
   // { bold: true, ... }
   async marks_now() {
@@ -580,13 +643,15 @@ export class Editor {
   // The Enter key: what is selected goes, and the paragraph becomes two at
   // the caret, which is then at the beginning of the second. In an item of
   // a list that has no content the list ends: the item becomes a plain
-  // paragraph.
+  // paragraph. In a cell of a table it is a line break.
   async enter() {
     this.column = null;
     this.typing = false;
     if (!await this.core.kept(FOCUS)) return false;
     const item = await this.#item();
     if (item >= 0 && await this.core.units(item) === 0) return this.#leave_list();
+    // (a cell of a table does not become two: a line break in it)
+    if (await this.in_table()) return this.break_line();
     await this.core.group();
     if (!await this.core.break_paragraph()) return false;
     await this.#changed();

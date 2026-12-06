@@ -32,6 +32,8 @@ export class View {
     this.composing = false;
     this.dragging = false;
     this.caret_at = '';
+    // whether the caret is in a table (the Tab key is the editor's there)
+    this.in_table = false;
     this.drag_waiting = false;
     this.marked = [];
     this.busy = Promise.resolve();
@@ -126,6 +128,7 @@ export class View {
     else if (key === 'Backspace') run = () => editor.erase(-1, { word: larger });
     else if (key === 'Delete') run = () => editor.erase(1, { word: larger });
     else if (key === 'Enter') run = () => event.shiftKey ? editor.break_line() : editor.enter();
+    else if (key === 'Tab' && this.in_table && !command && !event.altKey) run = () => editor.tab(event.shiftKey ? -1 : 1);
     else if (command && lower === 'a') run = () => editor.select_all();
     else if (command && MARKS[lower] && editor.marks[MARKS[lower]]) run = () => editor.toggle(MARKS[lower]);
     else if (command && !event.shiftKey && lower === 'z') run = () => editor.undo();
@@ -214,6 +217,7 @@ export class View {
       this.marked.push(mark);
     }
     this.selected_text = await this.editor.copy();
+    this.in_table = await this.editor.in_table();
     const caret = await this.editor.caret();
     if (!caret || !this.frames[caret.page]) {
       this.caret.remove();

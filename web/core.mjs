@@ -247,6 +247,32 @@ export class Core {
   // these lists
   async listed(lists) { return await this.#ask('dazy_listed', [], [lists.join(' ')]) === 1; }
 
+  // ---- tables ----
+  // Elements of this name are cells of a table. They stay where they are:
+  // what is selected from one cell into another, or from outside into
+  // one, is not taken out, and the Enter key makes no second cell.
+  async cell(name) { await this.#ask('dazy_cell', [], [name]); }
+  // the nearest element of a name the caret (slot 1) is in: its node, -1
+  above(name) { return this.#ask('dazy_above', [], [name]); }
+  // The commands of a table take `names`: the elements that are the
+  // table, its row and its cell, and (to put in a table) the plain
+  // paragraph: ['table', 'row', 'cell', 'p'].
+  // a table of so many rows and columns, its cells without content, behind
+  // the paragraph of the caret (or behind what holds it, where the
+  // document takes a table); the caret is then in its first cell
+  async table_insert(names, rows, columns) { return await this.#ask('dazy_table_insert', [rows, columns], [names.join(' ')]) === 1; }
+  // a row like the row of the caret behind it (`after` false: before it)
+  async table_row(names, after) { return await this.#ask('dazy_table_row', [after ? 1 : 0], [names.join(' ')]) === 1; }
+  // a column behind the column of the caret, or before it
+  async table_column(names, after) { return await this.#ask('dazy_table_column', [after ? 1 : 0], [names.join(' ')]) === 1; }
+  // the row of the caret goes (the last one with its table)
+  async table_row_delete(names) { return await this.#ask('dazy_table_row_delete', [], [names.join(' ')]) === 1; }
+  // the column of the caret goes (the last one with its table)
+  async table_column_delete(names) { return await this.#ask('dazy_table_column_delete', [], [names.join(' ')]) === 1; }
+  // the content of the next cell selected, or of the cell before; behind
+  // the last cell of the table a row comes in
+  async table_next(names, forward) { return await this.#ask('dazy_table_next', [forward ? 1 : 0], [names.join(' ')]) === 1; }
+
   // the outermost element a node is or is in that comes and goes as a
   // whole (an atomic one, see `protect`): its node, -1 for none
   atom(node) { return this.#ask('dazy_atom', [node]); }

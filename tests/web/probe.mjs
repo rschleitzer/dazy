@@ -840,6 +840,79 @@ let steps_walked = 0;
   if (await editor.toggle_list('numbers') || await core.can_undo() || await editor.toggle_list('letters')) fail('the first paragraph of a letter is made an item, or a list the documents do not have is switched');
   await pristine('a list the document does not take');
 
+  // tables: one comes in behind the paragraph of the caret, the caret in
+  // its first cell; the Tab key goes from cell to cell
+  await put(find('Grüße'), 2);
+  if (await editor.in_table() || await editor.insert_row(1) || await editor.delete_column() || await editor.tab(1) || await core.can_undo()) fail('outside of a table the commands of one are taken');
+  if (!await editor.insert_table(2, 3) || !await has('€</p><table><row><cell/><cell/><cell/></row><row><cell/><cell/><cell/></row></table><list>')) fail('a table is not put in behind the paragraph of the caret');
+  // (rows without content have the height of a line all the same: the stylesheet sees to it)
+  if (editor.geometry.rows.length !== 2 || editor.geometry.rows[0].top >= editor.geometry.rows[1].top || editor.geometry.rows[0].cells.length !== 3) fail(`a table of two rows and three columns without content is set as ${editor.geometry.rows.length} rows of paragraphs side by side`);
+  if (!await editor.in_table() || !await editor.insert('alpha') || !await editor.tab(1) || !await editor.insert('beta') || !await editor.tab(1) || !await editor.tab(1) || !await editor.insert('delta')) fail('typing and the Tab key in a new table are not taken');
+  if (!await has('<row><cell>alpha</cell><cell>beta</cell><cell/></row><row><cell>delta</cell><cell/><cell/></row>')) fail(`typed with the Tab key between, the table is ${(await core.xml()).match(/<table.*<\/table>/)}`);
+  // the cells of a row stand side by side, the rows under one another
+  let alpha = find('alpha'), beta = find('beta'), delta = find('delta');
+  g = editor.geometry;
+  const top_of = (t) => g.box(g.left(t.element, t.own).line).top, x_of = (t, n = 0) => g.left(t.element, t.own + n).x;
+  if (top_of(alpha) !== top_of(beta) || x_of(beta) <= g.right(alpha.element, alpha.own + 4).x || top_of(delta) <= top_of(alpha) || x_of(delta) !== x_of(alpha)) fail('the cells of a table do not stand in rows and columns');
+  const column = x_of(beta) - x_of(alpha);
+  // a click into a cell is in that cell: one with text, and one without
+  await put(beta, 1);
+  if (await see() !== where(g.left(beta.element, beta.own + 1))) fail(`a click into the second cell of a row puts the caret at ${await see()}`);
+  await editor.click(0, x_of(beta) + column + 3000, top_of(alpha) + 2000);
+  if (!await editor.insert('gamma') || !await has('<cell>beta</cell><cell>gamma</cell></row>')) fail('a click into a cell without content is not in that cell');
+  // a line down stays in the column, and a line up comes back
+  await put(find('beta'), 1);
+  if (!await editor.line(1) || !await editor.insert('epsi') || !await has('<row><cell>delta</cell><cell>epsi</cell><cell/></row>')) fail('a line down from a cell does not go to the cell under it');
+  if (!await editor.line(-1) || !await editor.insert('X') || !/<cell>alpha<\/cell><cell>[a-zX]*X[a-zX]*<\/cell><cell>gamma/.test(await core.xml())) fail('a line up from a cell does not go to the cell over it');
+  await editor.undo();
+  // (out of the table: from its first row up into the paragraph before it, from its last down into what follows)
+  await put(find('gamma'), 1);
+  if (!await editor.line(-1) || await editor.in_table() || !await editor.line(1) || !await editor.in_table() || !await editor.line(1) || !await editor.line(1) || await editor.in_table()) fail('lines up and down do not leave a table at its first and last row, or do not enter it');
+  // the Enter key in a cell breaks a line, and makes no cell; the cell
+  // beside it is still hit at the height of that second line
+  await put(find('alpha'), 2);
+  if (!await editor.enter() || !await has('<row><cell>al<br/>pha</cell><cell>beta</cell><cell>gamma</cell></row>')) fail('the Enter key in a cell did not break a line in it');
+  // (a line up in a cell of two lines stays in the cell)
+  if (!await editor.line(-1) || !await editor.insert('Q') || !await has('<cell>Qal<br/>pha</cell>')) fail('a line up from the second line of a cell does not go to its first');
+  await editor.undo();
+  g = editor.geometry;
+  const pha = find('pha');
+  beta = find('beta');
+  if (top_of(pha) <= top_of(beta)) fail('a line break in a cell made no second line');
+  await editor.click(0, x_of(beta, 2) + 10, top_of(pha) + 2000);
+  if (await see() !== where(g.left(beta.element, beta.own + 2))) fail(`a click beside the second line of a cell, in the column of its neighbour, puts the caret at ${await see()}`);
+  await editor.undo();
+  // a cell stays: the backspace key at its beginning and the delete key at its end take nothing
+  await put(find('beta'));
+  const kept_table = await core.xml();
+  if (await editor.erase(-1) || await core.xml() !== kept_table) fail('the backspace key at the beginning of a cell is taken');
+  await editor.line_edge(true);
+  if (await editor.erase(1) || await core.xml() !== kept_table) fail('the delete key at the end of a cell is taken');
+  // columns and rows come in and go
+  await put(find('alpha'), 2);
+  if (!await editor.insert_column(1) || !await has('<row><cell>alpha</cell><cell/><cell>beta</cell><cell>gamma</cell></row><row><cell>delta</cell><cell/><cell>epsi</cell><cell/></row>')) fail('a column is not put in behind the column of the caret');
+  if (!await editor.tab(1) || !await editor.delete_column() || await core.xml() !== kept_table || !await editor.in_table()) fail('a column put in and taken out does not leave the table it was');
+  if (!await editor.insert('Y') || !await has('<cell>Ybeta</cell>')) fail('a column taken out, the caret is not in the cell behind it');
+  await editor.undo();
+  if (!await editor.insert_row(1) || !await has('<cell>gamma</cell></row><row><cell/><cell/><cell/></row><row><cell>delta</cell>')) fail('a row is not put in under the row of the caret');
+  if (!await editor.insert_row(-1) || !await has('<table><row><cell/><cell/><cell/></row><row><cell>alpha</cell>')) fail('a row is not put in over the row of the caret');
+  if (!await editor.line(-1) || !await editor.delete_row() || !await editor.line(1) || !await editor.delete_row() || await core.xml() !== kept_table) fail('two rows put in and taken out do not leave the table it was');
+  if (!await editor.insert('Z') || !await has('<cell>delta</cell><cell>Zepsi</cell>')) fail('a row taken out, the caret is not in the cell under it');
+  await editor.undo();
+  // its borders, switched on and off: lines on the page
+  const ruled = () => editor.description.pages[0].ops.filter(op => op[0] === 'line').length;
+  if (await editor.border_now() || ruled() !== 0) fail('a table has borders before it is given them');
+  if (!await editor.toggle_border() || !await has('<table border="yes">') || !await editor.border_now() || ruled() === 0) fail('the borders of a table are not switched on, or not drawn');
+  if (!await editor.toggle_border() || await core.xml() !== kept_table || await editor.border_now() || ruled() !== 0) fail('the borders of a table are not switched off');
+  // the Tab key behind the last cell: a row comes in; Shift+Tab goes back
+  await put(find('epsi'), 1);
+  if (!await editor.tab(1) || !await editor.tab(1) || !await has('<cell>epsi</cell><cell/></row><row><cell/><cell/><cell/></row></table>')) fail('the Tab key behind the last cell of a table made no row');
+  if (!await editor.tab(-1) || !await editor.tab(-1) || await editor.copy() !== 'epsi') fail(`Shift+Tab twice from a new row selects "${await editor.copy()}", not the cell before the last of the row over it`);
+  // the rows go one by one, and the table with the last of them
+  if (!await editor.delete_row() || !await editor.delete_row() || !await editor.in_table() || !await editor.delete_row() || await editor.in_table() || !await has('€</p><list>')) fail('a table does not go with its last row');
+  while (await editor.undo());
+  await pristine('a table, all back');
+
   // an element that comes and goes as a whole (the i, from here on): a
   // click takes all of it, the caret crosses it in one step
   await core.protect(2, 'i');

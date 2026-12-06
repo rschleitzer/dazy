@@ -43,6 +43,11 @@ define PLACES: u32 8
 ; element that comes and goes as a whole
 define C_ATOM: u32 0xFFF9
 
+; why a command was refused that would take a cell of a table apart or
+; out of its row (the reason of a refusal, beside the tree's and the
+; document's)
+define R_CELL: u32 10
+
 ; why a document was not opened (`open`)
 define O_PARSER: i32 1      ; the parser had something to say (it said it on the standard error)
 define O_DTD: i32 2         ; a document without a DTD
@@ -78,6 +83,8 @@ define Session
 
     ; the names of the elements that make paragraphs (`block`)
     var blocks: ref[Array[u32]]
+    ; the names of the elements that are cells of a table (`cell`)
+    var cells: ref[Array[u32]]
 )
 {
     ; The document at `path`, read as Load.parse reads it, as a session on
@@ -134,7 +141,7 @@ define Session
         }
         let index_page Page.allocate_page()
         status := 0
-        Session^home(page, d, t, 0, 0, NONE, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home())
+        Session^home(page, d, t, 0, 0, NONE, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home())
     }
 
     ; the pages of the session go back; the one it was opened on is its
@@ -1350,6 +1357,13 @@ define Session
             return refuse(NONE, R_NODE, 0)
         if (n0 = n1) && (o0 = o1)
             return 1
+        ; a cell of a table stays: nothing goes that reaches out of one
+        if cell_of(n0) <> cell_of(n1)
+        {
+            if cell_of(n1) <> NONE
+                return refuse(cell_of(n1), R_CELL, 0)
+            return refuse(cell_of(n0), R_CELL, 0)
+        }
         let c common(n0, n1)
         var h1 n0
         var a1 o0
@@ -1663,6 +1677,12 @@ define Session
         if b = NONE
         {
             refuse(cur, R_NODE, 0)
+            return give_up(mark, n0, o0, n1, o1)
+        }
+        ; (a cell of a table does not become two)
+        if cell_of(b) = b
+        {
+            refuse(b, R_CELL, 0)
             return give_up(mark, n0, o0, n1, o1)
         }
         ; the caret goes behind every seam
@@ -2507,6 +2527,491 @@ define Session
             b := next_block(b)
         }
         true
+    }
+
+    ; ---- tables ----
+    ;
+    ; A table is rows of cells. Which elements are the table, its rows and
+    ; its cells the host says with every command (`names`: the three,
+    ; parted by spaces; a fourth, where given, is the plain paragraph).
+    ; The cells it says once (`cell`), for they stay where they are: what
+    ; is selected from one cell into another, or from outside into one, is
+    ; not taken out -- a row would lose a cell --, and the Enter key makes
+    ; no second cell of one.
+
+    ; elements of this name are cells of a table
+    procedure cell(mutable this: ref[Session], name: String)
+    {
+        let n tree.intern(name)
+        var i: size_t 0
+        while i < cells.get_length()
+        {
+            if cells[i] = n
+                return
+            i := i + 1
+        }
+        cells.add(n)
+    }
+
+    ; the cell a node is or is in, NONE outside of one
+    function cell_of(this: Session, n: u32) returns u32
+    {
+        var e n
+        while e <> NONE
+        {
+            if tree.is_element(e)
+            {
+                let name tree.name_number(e)
+                var i: size_t 0
+                while i < cells.get_length()
+                {
+                    if cells[i] = name
+                        return e
+                    i := i + 1
+                }
+            }
+            e := tree.parent_of(e)
+        }
+        NONE
+    }
+
+    ; the nearest element of a name the caret (slot 1) is in: its node,
+    ; -1 for none
+    procedure above(mutable this: ref[Session], name: String) returns i32
+    {
+        let cur kept_node[1]
+        if cur = NONE
+            return 0 - 1
+        number(named_above(cur, tree.intern(name)))
+    }
+
+    function next_element(this: Session, e: u32) returns u32
+    {
+        var n tree.next_of(e)
+        while n <> NONE
+        {
+            if tree.is_element(n)
+                return n
+            n := tree.next_of(n)
+        }
+        NONE
+    }
+
+    function prev_element(this: Session, e: u32) returns u32
+    {
+        var n tree.prev_of(e)
+        while n <> NONE
+        {
+            if tree.is_element(n)
+                return n
+            n := tree.prev_of(n)
+        }
+        NONE
+    }
+
+    ; which of the elements of its holder an element is: 0 the first
+    function index_in(this: Session, e: u32) returns u32
+    {
+        var k: u32 0
+        var n prev_element(e)
+        while n <> NONE
+        {
+            k := k + 1
+            n := prev_element(n)
+        }
+        k
+    }
+
+    ; the element of a holder at an index, or its last where it has fewer;
+    ; NONE for a holder without one
+    function child(this: Session, h: u32, k: u32) returns u32
+    {
+        var found: u32 NONE
+        var i: u32 0
+        var c tree.first_of(h)
+        while c <> NONE
+        {
+            if tree.is_element(c)
+            {
+                found := c
+                if i = k
+                    break
+                i := i + 1
+            }
+            c := tree.next_of(c)
+        }
+        found
+    }
+
+    ; the first paragraph an element is or has in it, NONE without one
+    function first_block(this: Session, e: u32) returns u32
+    {
+        if tree.is_element(e) = false
+            return NONE
+        if is_block(e)
+            return e
+        var c tree.first_of(e)
+        while c <> NONE
+        {
+            let found first_block(c)
+            if found <> NONE
+                return found
+            c := tree.next_of(c)
+        }
+        NONE
+    }
+
+    ; ... and the last
+    function last_block(this: Session, e: u32) returns u32
+    {
+        if tree.is_element(e) = false
+            return NONE
+        if is_block(e)
+            return e
+        var c tree.last_of(e)
+        while c <> NONE
+        {
+            let found last_block(c)
+            if found <> NONE
+                return found
+            c := tree.prev_of(c)
+        }
+        NONE
+    }
+
+    ; the caret, and the anchor with it, to the beginning of the first
+    ; paragraph of an element, or to the end of its last (the element
+    ; itself where it has none)
+    procedure caret_into(mutable this: ref[Session], e: u32, end: bool)
+    {
+        var b first_block(e)
+        if end
+            b := last_block(e)
+        if b = NONE
+            b := e
+        var at: u32 0
+        if end
+            at := tree.units(b)
+        kept_node.put(0, b)
+        kept_offset.put(0, at)
+        kept_node.put(1, b)
+        kept_offset.put(1, at)
+    }
+
+    ; the cell of a table the caret is in, with its row and its table;
+    ; NONE outside of one
+    procedure caret_cell(mutable this: ref[Session], names: String, mutable row: ref[u32], mutable table: ref[u32]) returns u32
+    {
+        let cur kept_node[1]
+        if cur = NONE
+            return NONE
+        let c named_above(cur, tree.intern(word_at(names, 2)))
+        if c = NONE
+            return NONE
+        let r tree.parent_of(c)
+        if named_in(r, word_at(names, 1)) = false
+            return NONE
+        let t named_above(r, tree.intern(word_at(names, 0)))
+        if t = NONE
+            return NONE
+        row := r
+        table := t
+        c
+    }
+
+    ; A table of so many rows and columns, its cells without content,
+    ; comes in behind the paragraph of the caret -- or behind what holds
+    ; that paragraph, at the first place the document takes a table at;
+    ; where nothing follows it there, with a plain paragraph behind it
+    ; (the fourth of `names`), if the document takes that. The caret is
+    ; then in its first cell. 1 taken, 0 refused and nothing has changed.
+    procedure table_insert(mutable this: ref[Session], names: String, rows: u32, columns: u32) returns i32
+    {
+        let cur kept_node[1]
+        if (cur = NONE) || (rows = 0) || (columns = 0)
+            return refuse(NONE, R_RANGE, 0)
+        let plain word_at(names, 3)
+        var e block_of(cur)
+        if e = NONE
+            return refuse(cur, R_NODE, 0)
+        while true
+        {
+            let holder tree.parent_of(e)
+            if tree.is_node(holder) = false
+                break
+            let at tree.offset_of(e) + 1
+            var tries: u32 1
+            if (plain.get_length() > 0) && (next_element(e) = NONE)
+                tries := 2
+            while tries > 0
+            {
+                let t tree.element(word_at(names, 0))
+                var r: u32 0
+                while r < rows
+                {
+                    let made tree.element(word_at(names, 1))
+                    var c: u32 0
+                    while c < columns
+                    {
+                        tree.add_node(made, tree.element(word_at(names, 2)))
+                        c := c + 1
+                    }
+                    tree.add_node(t, made)
+                    r := r + 1
+                }
+                let f tree.fragment()
+                tree.add_node(f, t)
+                if tries = 2
+                    tree.add_node(f, tree.element(plain))
+                if take(Step(S_REPLACE, holder, at, at, f, NONE, 0, false, String()), false) = 1
+                {
+                    caret_into(tree.first_of(tree.first_of(t)), false)
+                    return 1
+                }
+                tries := tries - 1
+            }
+            if tree.is_element(holder) = false
+                break
+            e := holder
+        }
+        0
+    }
+
+    ; A row like the row of the caret, its cells without content, comes in
+    ; behind that row, or before it. The caret stays. 1 taken, 0 refused.
+    procedure table_row(mutable this: ref[Session], names: String, after: bool) returns i32
+    {
+        var row: u32 NONE
+        var table: u32 NONE
+        if caret_cell(names, &row, &table) = NONE
+            return refuse(NONE, R_NODE, 0)
+        let made like(row)
+        var k tree.first_of(row)
+        while k <> NONE
+        {
+            if tree.is_element(k)
+                tree.add_node(made, like(k))
+            k := tree.next_of(k)
+        }
+        let f tree.fragment()
+        tree.add_node(f, made)
+        var at tree.offset_of(row)
+        if after
+            at := at + 1
+        take(Step(S_REPLACE, tree.parent_of(row), at, at, f, NONE, 0, false, String()), false)
+    }
+
+    ; in every row under an element a cell comes in at an index: like the
+    ; cell there, before it or behind it (behind the last of a shorter row)
+    procedure column_put(mutable this: ref[Session], e: u32, row: String, k: u32, after: bool) returns i32
+    {
+        var c tree.first_of(e)
+        while c <> NONE
+        {
+            let next tree.next_of(c)
+            if tree.is_element(c)
+            {
+                if named_in(c, row)
+                {
+                    let beside child(c, k)
+                    if beside <> NONE
+                    {
+                        var at tree.offset_of(beside)
+                        if after || (index_in(beside) < k)
+                            at := at + 1
+                        let f tree.fragment()
+                        tree.add_node(f, like(beside))
+                        if take(Step(S_REPLACE, c, at, at, f, NONE, 0, false, String()), false) = 0
+                            return 0
+                    }
+                }
+                else if column_put(c, row, k, after) = 0
+                    return 0
+            }
+            c := next
+        }
+        1
+    }
+
+    ; ... and the cell at an index goes from every row that has one
+    procedure column_cut(mutable this: ref[Session], e: u32, row: String, k: u32) returns i32
+    {
+        var c tree.first_of(e)
+        while c <> NONE
+        {
+            let next tree.next_of(c)
+            if tree.is_element(c)
+            {
+                if named_in(c, row)
+                {
+                    let victim child(c, k)
+                    if victim <> NONE
+                    {
+                        if index_in(victim) = k
+                        {
+                            let at tree.offset_of(victim)
+                            if cut_out(c, at, at + 1) = 0
+                                return 0
+                        }
+                    }
+                }
+                else if column_cut(c, row, k) = 0
+                    return 0
+            }
+            c := next
+        }
+        1
+    }
+
+    ; A column of cells without content comes in behind the column of the
+    ; caret, or before it: a cell in every row of the table. The caret
+    ; stays. 1 taken, 0 refused and nothing has changed.
+    procedure table_column(mutable this: ref[Session], names: String, after: bool) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        var row: u32 NONE
+        var table: u32 NONE
+        let c caret_cell(names, &row, &table)
+        if c = NONE
+            return refuse(NONE, R_NODE, 0)
+        let mark document.done_count()
+        if column_put(table, word_at(names, 1), index_in(c), after) = 0
+            return give_up(mark, n0, o0, n1, o1)
+        1
+    }
+
+    ; a table goes, and the caret to the paragraph behind it (before it,
+    ; where none follows)
+    procedure table_drop(mutable this: ref[Session], table: u32) returns i32
+    {
+        let behind next_element(table)
+        let before prev_element(table)
+        let at tree.offset_of(table)
+        if cut_out(tree.parent_of(table), at, at + 1) = 0
+            return 0
+        if behind <> NONE
+        {
+            if first_block(behind) <> NONE
+            {
+                caret_into(behind, false)
+                return 1
+            }
+        }
+        if before <> NONE
+        {
+            if last_block(before) <> NONE
+                caret_into(before, true)
+        }
+        1
+    }
+
+    ; The row of the caret goes, and the caret to the cell under it (over
+    ; it, where it was the last); the last row of a table takes the table
+    ; with it. 1 taken, 0 refused and nothing has changed.
+    procedure table_row_delete(mutable this: ref[Session], names: String) returns i32
+    {
+        var row: u32 NONE
+        var table: u32 NONE
+        let c caret_cell(names, &row, &table)
+        if c = NONE
+            return refuse(NONE, R_NODE, 0)
+        let k index_in(c)
+        var target next_element(row)
+        if target = NONE
+            target := prev_element(row)
+        if target = NONE
+            return table_drop(table)
+        let at tree.offset_of(row)
+        if cut_out(tree.parent_of(row), at, at + 1) = 0
+            return 0
+        let under child(target, k)
+        if under <> NONE
+            caret_into(under, false)
+        1
+    }
+
+    ; The column of the caret goes: its cell from every row of the table,
+    ; and the caret to the cell behind it (before it, where it was the
+    ; last); the last column takes the table with it. 1 taken, 0 refused
+    ; and nothing has changed.
+    procedure table_column_delete(mutable this: ref[Session], names: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        var row: u32 NONE
+        var table: u32 NONE
+        let c caret_cell(names, &row, &table)
+        if c = NONE
+            return refuse(NONE, R_NODE, 0)
+        var target next_element(c)
+        if target = NONE
+            target := prev_element(c)
+        if target = NONE
+            return table_drop(table)
+        let mark document.done_count()
+        if column_cut(table, word_at(names, 1), index_in(c)) = 0
+            return give_up(mark, n0, o0, n1, o1)
+        caret_into(target, false)
+        1
+    }
+
+    ; The Tab key in a table: the content of the next cell is selected, or
+    ; of the cell before; behind the last cell of the table a row comes in
+    ; and the caret goes there. 1 where it went, 0 where there is no cell
+    ; to go to.
+    procedure table_next(mutable this: ref[Session], names: String, forward: bool) returns i32
+    {
+        var row: u32 NONE
+        var table: u32 NONE
+        let c caret_cell(names, &row, &table)
+        if c = NONE
+            return refuse(NONE, R_NODE, 0)
+        var target: u32 NONE
+        if forward
+        {
+            target := next_element(c)
+            if target = NONE
+            {
+                if next_element(row) = NONE
+                {
+                    if table_row(names, true) = 0
+                        return 0
+                }
+                let r next_element(row)
+                if r <> NONE
+                    target := child(r, 0)
+            }
+        }
+        else
+        {
+            target := prev_element(c)
+            if target = NONE
+            {
+                let r prev_element(row)
+                if r <> NONE
+                    target := tree.last_of(r)
+            }
+        }
+        if target = NONE
+            return refuse(NONE, R_NODE, 0)
+        if tree.is_element(target) = false
+            return refuse(NONE, R_NODE, 0)
+        var first first_block(target)
+        if first = NONE
+            first := target
+        var last last_block(target)
+        if last = NONE
+            last := target
+        kept_node.put(0, first)
+        kept_offset.put(0, 0)
+        kept_node.put(1, last)
+        kept_offset.put(1, tree.units(last))
+        1
     }
 
     ; ---- rules ----

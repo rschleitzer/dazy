@@ -23,7 +23,7 @@ const also = (asked.get('also') ?? 'letter.dtd').split(',').filter(n => n);
 const handles_name = asked.get('handles') ?? 'letter.json';
 
 // A bar of buttons out of the handles: one for every mark and every list, one for every
-// value of an attribute, two for an attribute that goes in steps. A button
+// value of an attribute, those of a table, two for an attribute that goes in steps. A button
 // keeps the keys where they are (it takes no focus) and shows what the
 // selection has.
 function bar(element, editor, view, handles) {
@@ -52,7 +52,24 @@ function bar(element, editor, view, handles) {
       button(handle + ' +', () => editor.step_attribute(handle, 1));
     }
   }
-  view.on_change = async () => { for (const show of shown) await show(); };
+  // a table comes in by its size; its tools are there in a table only
+  const tools = [];
+  if (handles.table) {
+    button('table 2\u00d73', () => editor.insert_table(2, 3));
+    const tool = (label, command, pressed) => { button(label, command, pressed); tools.push(element.lastChild); };
+    tool('row \u2191', () => editor.insert_row(-1));
+    tool('row \u2193', () => editor.insert_row(1));
+    tool('column \u2190', () => editor.insert_column(-1));
+    tool('column \u2192', () => editor.insert_column(1));
+    tool('row \u00d7', () => editor.delete_row());
+    tool('column \u00d7', () => editor.delete_column());
+    if (handles.table.border) tool('borders', () => editor.toggle_border(), () => editor.border_now());
+  }
+  view.on_change = async () => {
+    for (const show of shown) await show();
+    const inside = tools.length > 0 && await editor.in_table();
+    for (const b of tools) b.hidden = !inside;
+  };
   view.on_change();
 }
 

@@ -33,6 +33,18 @@
   (make paragraph start-indent: 8mm space-after: 2pt
     (literal (string-append (number->string (child-number)) ". "))
     (process-children)))
+;; A table: its cells are paragraphs side by side, with borders where the
+;; table says so. A cell without content is set with a space that is not
+;; broken at, so that its row has the height of a line.
+(define (framed?) (equal? (attribute-string "border" (ancestor "table" (current-node))) "yes"))
+(element table (make table space-after: 5pt (process-children)))
+(element row (make table-row (process-children)))
+(element cell
+  (make table-cell
+    cell-before-row-border: (framed?) cell-after-row-border: (framed?)
+    cell-before-column-border: (framed?) cell-after-column-border: (framed?)
+    (make paragraph start-indent: 1mm end-indent: 1mm
+      (if (node-list-empty? (children (current-node))) (literal "\U-00A0;") (process-children)))))
 (element list (process-children))
 (element item
   (make paragraph start-indent: 8mm space-after: 2pt

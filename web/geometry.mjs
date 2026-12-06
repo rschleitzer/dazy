@@ -27,6 +27,13 @@
 // beside it. A line the engine did not make takes no room on the page: a
 // point is in it only where no line with text is nearer.
 //
+// PARAGRAPHS SIDE BY SIDE (the cells of a row of a table) begin at one
+// height and at different x: the marks say so. A point in the band of such
+// a row is in the paragraph whose column it is in, however many lines its
+// neighbours have; and a line up or down (`line_vertical`) stays in the
+// column: out of a row into the row over or under it, not into the cell
+// beside.
+//
 // Not every character has a place: the white space a line was broken at, a
 // soft hyphen and the white space the layout collapsed are set by no run.
 // `left` and `right` answer null for them; who asks goes to a neighbour.
@@ -56,7 +63,26 @@ export class Geometry {
     this.marks = new Map();
     // element -> the line (an index) of a paragraph without a character
     this.empties = new Map();
+    // element -> the lines (indexes) of the paragraph made for it
+    this.block_lines = new Map();
+    // the rows of paragraphs side by side: { page, top, cells: [{ element,
+    // x }] by x, first and last (indexes of lines), bottom }; and for the
+    // element of each such paragraph its row
+    this.rows = [];
+    this.row_of = new Map();
     description.pages.forEach((page, p) => {
+      const begun = new Map();
+      for (const [element, x, y, paragraph] of page.marks || []) {
+        if (paragraph !== 1 || this.row_of.has(element)) continue;
+        if (!begun.has(y)) begun.set(y, []);
+        if (!begun.get(y).some(c => c.element === element)) begun.get(y).push({ element, x });
+      }
+      for (const [top, cells] of begun) {
+        if (new Set(cells.map(c => c.x)).size < 2) continue;
+        const row = { page: p, top, cells: cells.sort((a, b) => a.x - b.x), first: -1, last: -1, bottom: top };
+        this.rows.push(row);
+        for (const c of cells) this.row_of.set(c.element, row);
+      }
       // the bare paragraphs of this page the engine made no line for, in
       // the order of the document
       const waiting = [];
@@ -69,12 +95,12 @@ export class Geometry {
       // that comes behind it in the document
       const put = (b, height) => {
         this.empties.set(b.element, this.lines.length);
-        this.lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: b.y + height, runs: [], empty: b.element, at: b.x, made: true });
+        this.lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: b.y + height, runs: [], paragraph: b.element, empty: b.element, at: b.x, made: true });
       };
       (page.lines || []).forEach((l, index) => {
         const [x, top, width, height, baseline, runs, paragraph] = l;
         while (waiting.length > 0 && paragraph >= 0 && waiting[0].element < paragraph) put(waiting.shift(), height);
-        const line = { page: p, line: index, x, top, width, height, baseline, runs: [] };
+        const line = { page: p, line: index, x, top, width, height, baseline, runs: [], paragraph };
         const at = this.lines.length;
         this.lines.push(line);
         // a bare paragraph with a line: the caret stands behind what the
@@ -103,6 +129,35 @@ export class Geometry {
       while (waiting.length > 0) put(waiting.shift(), beside);
     });
     for (const runs of this.runs.values()) runs.sort((a, b) => a.own - b.own);
+    this.lines.forEach((l, i) => {
+      if (!(l.paragraph >= 0) || !this.#has(l)) return;
+      if (!this.block_lines.has(l.paragraph)) this.block_lines.set(l.paragraph, []);
+      this.block_lines.get(l.paragraph).push(i);
+      const row = this.row_of.get(l.paragraph);
+      if (!row || row.page !== l.page) return;
+      if (row.first < 0) row.first = i;
+      row.last = i;
+      row.bottom = Math.max(row.bottom, l.top + l.height);
+    });
+  }
+
+  // the paragraph of a row whose column an x is in: the last that begins
+  // at or before it, the first for an x before them all
+  #cell(row, x) {
+    let found = row.cells[0];
+    for (const c of row.cells) if (c.x <= x) found = c;
+    return found;
+  }
+
+  // of the lines of a paragraph the one nearest to a height, -1 without one
+  #nearest(element, y) {
+    let best = -1, distance = Infinity;
+    for (const i of this.block_lines.get(element) ?? []) {
+      const l = this.lines[i];
+      const d = y < l.top ? l.top - y : y > l.top + l.height ? y - (l.top + l.height) : 0;
+      if (d < distance) { distance = d; best = i; }
+    }
+    return best;
   }
 
   // the run that sets a character, or null
@@ -207,6 +262,13 @@ export class Geometry {
   // the character edge nearest to a point of a page, null for a page
   // without text of the document
   hit(page, x, y) {
+    // (in the band of a row of paragraphs side by side: in the one whose
+    // column the point is in)
+    for (const row of this.rows) {
+      if (row.page !== page || y < row.top || y >= row.bottom) continue;
+      const line = this.#nearest(this.#cell(row, x).element, y);
+      if (line >= 0) return this.edge_at(line, x);
+    }
     const line = this.line_at(page, y);
     return line < 0 ? null : this.edge_at(line, x);
   }
@@ -233,5 +295,29 @@ export class Geometry {
     for (let i = line + direction; i >= 0 && i < this.lines.length; i += direction)
       if (this.#has(this.lines[i])) return i;
     return -1;
+  }
+
+  // The line over (-1) or under (+1) a line for a caret that keeps the
+  // column x: the next line in reading order, but among paragraphs side
+  // by side the next line of the same paragraph, then the line beyond
+  // their row -- and where that is in a row again, the line of the
+  // paragraph whose column x is in. -1 at the end.
+  line_vertical(line, direction, x) {
+    const from = this.lines[line];
+    if (!from) return -1;
+    const row = this.row_of.get(from.paragraph);
+    let next;
+    if (row && row.first >= 0) {
+      const own = this.block_lines.get(from.paragraph) ?? [], at = own.indexOf(line);
+      if (at >= 0 && own[at + direction] !== undefined) return own[at + direction];
+      next = this.line_beside(direction > 0 ? row.last : row.first, direction);
+    } else next = this.line_beside(line, direction);
+    if (next < 0) return -1;
+    const there = this.row_of.get(this.lines[next].paragraph);
+    if (there && there !== row) {
+      const own = this.block_lines.get(this.#cell(there, x).element) ?? [];
+      if (own.length > 0) return direction > 0 ? own[0] : own[own.length - 1];
+    }
+    return next;
   }
 }

@@ -658,6 +658,67 @@ procedure dazy_listed(lists: pointer[u8], lists_length: i32) returns i32 mutable
     0
 }
 
+; ---- tables ----
+
+; elements of this name are cells of a table: they stay where they are
+procedure dazy_cell(name: pointer[u8], length: i32) mutable session extern {
+    if session = null
+        return
+    session.cell(given(name, length))
+}
+
+; the nearest element of a name the caret is in: its node, -1 for none
+procedure dazy_above(name: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.above(given(name, length))
+}
+
+; a table of so many rows and columns behind the paragraph of the caret;
+; `names` the table, its row, its cell and the plain paragraph
+procedure dazy_table_insert(rows: i32, columns: i32, names: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if (rows < 1) || (columns < 1)
+        return 0
+    session.table_insert(given(names, length), rows as u32, columns as u32)
+}
+
+; a row behind the row of the caret (`after` 0: before it)
+procedure dazy_table_row(after: i32, names: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.table_row(given(names, length), after <> 0)
+}
+
+; a column behind the column of the caret (`after` 0: before it)
+procedure dazy_table_column(after: i32, names: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.table_column(given(names, length), after <> 0)
+}
+
+; the row of the caret goes
+procedure dazy_table_row_delete(names: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.table_row_delete(given(names, length))
+}
+
+; the column of the caret goes
+procedure dazy_table_column_delete(names: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.table_column_delete(given(names, length))
+}
+
+; the next cell (`forward` 0: the one before) selected
+procedure dazy_table_next(forward: i32, names: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.table_next(given(names, length), forward <> 0)
+}
+
 ; ---- memory ----
 
 ; the document on a fresh page, with the last `keep` groups that can be

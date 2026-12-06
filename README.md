@@ -140,6 +140,24 @@ again, in the place of its list, which is parted around it. Not here: a
 list in an item of a list, items that hold paragraphs, and the attributes
 of a paragraph that becomes an item (they go with its name).
 
+A table is rows of cells, and the editor is given the elements that are
+the three (`table: { table: 'table', row: 'row', cell: 'cell', border: {
+attribute: 'border', on: 'yes' } }`). One comes in behind the paragraph of
+the caret, so many rows and columns of cells without content -- behind what
+holds that paragraph where the document takes no table there, and with a
+plain paragraph behind it where nothing follows; a row comes in over or
+under the row of the caret, a column left or right of its column, and the
+row or the column of the caret goes, the last one with its table. The Tab
+key goes to the next cell and selects what is in it, behind the last cell
+into a row it makes; the Enter key in a cell breaks a line. A cell stays
+where it is: what is selected from one cell into another, or from outside
+into one, is not taken out and not typed over. On the page the cells of a
+row are paragraphs side by side, which the marks of the page description
+show: a click is in the cell whose column it is in, and a line up or down
+stays in the column. Not here: cells that span rows or columns, cells that
+hold paragraphs of their own, widths of columns, and what is selected
+across cells taken out of each.
+
 A command the document may not take is not taken: the DTD decides after
 every step, so the backspace key does not join a paragraph with bold text
 to a heading that takes none, and the Enter key makes no second heading.
@@ -150,7 +168,7 @@ where it has arrived: the DTD decides there, over the whole document.)
 The clipboard is text: what is copied has a line for every paragraph and
 every line break of the selection; of what is put in, every line goes on in
 a paragraph of its own, or behind a space where the document takes no second
-paragraph. Not here yet: markup in the clipboard, tables.
+paragraph. Not here yet: markup in the clipboard.
 
 Until the next release of Scaly this branch needs a Scaly built from its
 branch `prelude-and-narrowed-methods`: the tests of the package call
