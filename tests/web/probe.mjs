@@ -276,7 +276,7 @@ if (reopened.status !== 0 || await core.xml() !== begin) fail('the letter is not
 if (core.library.instances !== 1) fail(`the core took ${core.library.instances} instances`);
 
 // ---- the editor: a caret, a click, typing, the keys that take away ----
-const editor = new Editor({ core, engine, prolog, stylesheet: 'letter.dsl', declaration: 'xml.dcl' });
+const editor = new Editor({ core, engine, prolog, stylesheet: 'letter.dsl', declaration: 'xml.dcl', line_break: 'br' });
 const sets = [];
 editor.on_set = () => sets.push(1);
 if ((await editor.open('letter.xml')).status !== 0) fail('the editor does not open the letter');
@@ -308,10 +308,15 @@ if (editor.description.pages.length !== first.doc.pages.length || JSON.stringify
   caret = await editor.caret();
   const x_right = editor.geometry.right(word.element, word.own + 3);
   if (!caret || caret.x !== x_right.x) fail('the caret is not behind the X after backspace and delete');
-  // at the end of the i the delete key has no character of that text to take
+  // at the end of the i the delete key takes what stands behind it, two
+  // elements up: the "!"
   const i_node = await core.element_node(word.element);
+  await core.keep(0, i_node, await core.units(i_node), true);
   await core.keep(1, i_node, await core.units(i_node), true);
-  if (await editor.erase(1)) fail('the delete key took something behind the end of the i (that is a later step of the plan)');
+  if (!await editor.erase(1) || !(await core.xml()).includes('reaXer</i></b><br/>')) fail('the delete key at the end of the i did not take the "!" behind it');
+  const kept_i = await core.kept(1);
+  if (kept_i.holder !== i_node || kept_i.at !== await core.units(i_node)) fail('the caret left the end of the i when the "!" behind it went');
+  if (!await editor.undo() || !(await core.xml()).includes('reaXer</i></b>!<br/>')) fail('the "!" does not come back');
   // back: the delete, the backspace, the run of typing as one -- and again
   for (const want of ['reaXder', 'reaXYder', 'reader']) {
     if (!await editor.undo()) fail('nothing to take back');
@@ -492,6 +497,178 @@ let steps_walked = 0;
   else if (paragraph[0].x !== g.line_start(p_first).x || paragraph[0].top !== g.box(p_first).top
     || paragraph[paragraph.length - 1].x + paragraph[paragraph.length - 1].width !== g.line_end(p_last).x) fail('a paragraph selected does not reach from its first character to its last');
   if (JSON.stringify(editor.description) !== JSON.stringify(first.doc)) fail('moving and selecting changed the page');
+}
+
+// ---- the editor: what is selected goes, paragraphs become one and two ----
+{
+  const original = await core.xml();
+  const see = async () => { const c = await editor.caret(); return c ? `${c.page}:${c.top}:${c.x}` : 'nowhere'; };
+  const where = (edge) => { const box = editor.geometry.box(edge.line); return `${box.page}:${box.top}:${edge.x}`; };
+  const find = (text) => { const w = click(editor.description, text); if (!w) fail(`"${text}" is not on the page`); return w || { element: 0, own: 0 }; };
+  const put = async (w, n = 0) => {
+    const g = editor.geometry, l = g.left(w.element, w.own + n), r = g.right(w.element, w.own + n), box = g.box(l.line);
+    if (!await editor.click(box.page, l.x + (r.x - l.x) / 4, box.top + box.height / 2)) fail('a click on a character is not taken');
+  };
+  const pristine = async (what) => {
+    if (await core.xml() !== original) fail(`${what}: the document is not the one it was`);
+    else if (JSON.stringify(editor.description) !== JSON.stringify(first.doc)) fail(`${what}: the page is not the first page`);
+  };
+  // the history is empty here: everything above was taken back
+  while (await editor.undo());
+
+  // typing takes the place of what is selected, and both are taken back as one
+  let w = find('second'), g = editor.geometry, box = g.box(g.left(w.element, w.own).line);
+  await editor.select_word(box.page, g.left(w.element, w.own + 2).x + 10, box.top + 1);
+  if (!await editor.insert('X') || !await editor.insert('Y')) fail('typing over a selection is not taken');
+  if (!(await core.xml()).includes('<br/>A XY line') || await editor.selected()) fail('typing did not take the place of the word selected');
+  if (await see() !== where(editor.geometry.right(find('XY').element, find('XY').own + 1))) fail(`after typing over a selection the caret is at ${await see()}`);
+  if (!await editor.undo()) fail('typing over a selection is not taken back');
+  await pristine('typing over a selection taken back');
+  if (await editor.undo()) fail('typing over a selection was more than one group');
+
+  // a word before the caret
+  await put(find('second'), 3);
+  if (!await editor.erase(-1, { word: true }) || !(await core.xml()).includes('<br/>A ond line')) fail('the backspace key with a word does not take "sec"');
+  if (await see() !== where(editor.geometry.left(find('ond').element, find('ond').own))) fail(`a word taken, the caret is at ${await see()}`);
+  await editor.undo();
+  await pristine('a word taken and back');
+
+  // the backspace key at the beginning of a paragraph: one with the one
+  // before; the Enter key there: two again
+  await put(find('Grüße'));
+  const lines_before = editor.geometry.lines.length;
+  if (!await editor.erase(-1)) fail('the backspace key at the beginning of a paragraph is not taken');
+  let joined = find('it.Grüße');
+  if (await see() !== where(editor.geometry.left(joined.element, joined.own + 3))) fail(`two paragraphs made one, the caret is at ${await see()}, not at the seam`);
+  if ((await core.xml()).includes('role=')) fail('the second paragraph left its attributes to the first');
+  if (!await editor.enter()) fail('the Enter key is not taken');
+  w = find('Grüße');
+  g = editor.geometry;
+  if (await see() !== where(g.left(w.element, w.own)) || g.line_start(g.left(w.element, w.own).line).x !== g.left(w.element, w.own).x) fail(`after the Enter key the caret is at ${await see()}, not before "Grüße" at the beginning of a line`);
+  if (g.lines.length !== lines_before) fail('the Enter key did not make the lines there were before');
+  if (!await editor.undo() || !await editor.undo() || await editor.undo()) fail('a paragraph joined and split is not two groups');
+  await pristine('a paragraph joined and split, both back');
+
+  // what a document may not be is not done: a head takes no b
+  w = find('Greetings');
+  g = editor.geometry;
+  await editor.click(0, g.right(w.element, w.own + 8).x + 20000, g.box(g.left(w.element, w.own).line).top + 1);
+  const at_end = await see();
+  if (await editor.erase(1)) fail('the delete key at the end of the head joined a paragraph with a b to it');
+  if (await see() !== at_end || await editor.selected()) fail('a delete key that was refused moved the caret or left a selection');
+  if (await editor.enter()) fail('the Enter key made two heads');
+  if (await core.can_undo()) fail('a command that was refused left something to take back');
+  await pristine('two commands refused');
+  // ... nor everything at once (a letter has a paragraph)
+  await editor.select_all();
+  if (await editor.erase(-1) || !await editor.selected() || await core.can_undo()) fail('everything selected was deleted, or its selection is gone');
+  await pristine('everything selected and the backspace key');
+
+  // the Enter key inside an element inside an element, and the backspace
+  // key there: the same document again
+  await put(find('reader'), 3);
+  if (!await editor.enter()) fail('the Enter key inside the i is not taken');
+  if (!(await core.xml()).includes('<b>dear <i>rea</i></b></p><p><b><i>der</i></b>!<br/>')) fail('the Enter key inside the i did not make two of the i, the b and the paragraph');
+  w = find('der');
+  if (await see() !== where(editor.geometry.left(w.element, w.own))) fail(`after the Enter key inside the i the caret is at ${await see()}`);
+  if (!await editor.insert('n')) fail('typing behind the Enter key is not taken');
+  if (!(await core.xml()).includes('<p><b><i>nder</i></b>!')) fail('what is typed behind the Enter key is not in the second i');
+  await editor.undo();
+  if (!await editor.erase(-1) || await core.xml() !== original) fail('the backspace key behind the Enter key does not make the document it was');
+  await editor.undo();
+  await editor.undo();
+  await pristine('Enter and backspace inside the i, both back');
+
+  // the Enter key before a space: the layout drops the space the second
+  // paragraph begins with, and the caret shows before its first word
+  await put(find('second'), 5);
+  await editor.step(1);
+  if (!await editor.enter() || !(await core.xml()).includes('A second</p><p> line')) fail('the Enter key before a space is not taken');
+  w = find('line');
+  if (await see() !== where(editor.geometry.left(w.element, w.own))) fail(`behind the Enter key before a space the caret is at ${await see()}, not before the first word of the paragraph`);
+  await editor.undo();
+  await pristine('the Enter key before a space taken back');
+  // a space typed at the end of a paragraph moves the caret
+  w = find('€');
+  await editor.click(0, editor.geometry.right(w.element, w.own).x + 20000, editor.geometry.box(editor.geometry.left(w.element, w.own).line).top + 1);
+  const before_space = (await editor.caret()).x;
+  if (!await editor.insert(' ') || !((await editor.caret()).x > before_space)) fail('a space typed at the end of a paragraph does not move the caret');
+  await editor.undo();
+  await pristine('a space at the end of a paragraph taken back');
+
+  // a paragraph without content: the caret stands in it, the steps and the
+  // lines pass through it, typing fills it, the backspace key takes it
+  w = find('€');
+  g = editor.geometry;
+  await editor.click(0, g.right(w.element, w.own).x + 20000, g.box(g.left(w.element, w.own).line).top + 1);
+  const end_of_p = await see();
+  if (!await editor.enter()) fail('the Enter key at the end of a paragraph is not taken');
+  if (!(await core.xml()).includes('€</p><p role="a &quot;b&quot;"/><list>')) fail('the Enter key at the end of a paragraph did not make one like it behind it');
+  g = editor.geometry;
+  const item = find('one'), item_box = g.box(g.left(item.element, item.own).line);
+  let caret = await editor.caret();
+  if (!caret || caret.top !== item_box.top || caret.x !== g.line_start(g.left(find('Grüße').element, find('Grüße').own).line).x || caret.height <= 0)
+    fail(`in a paragraph without content the caret is at ${JSON.stringify(caret)}, not at the margin where the next paragraph begins (${item_box.top})`);
+  const in_bare = await see();
+  // (it takes no room: a click on the line that begins where it is, is a click on that line)
+  await editor.click(item_box.page, g.left(item.element, item.own + 1).x + 10, item_box.top + item_box.height / 2);
+  if (await see() !== where(g.left(item.element, item.own + 1))) fail(`a click on the line behind a paragraph without content goes to ${await see()}`);
+  await editor.step(-1);
+  if (!await editor.step(-1) || await see() !== in_bare) fail(`a step left from the paragraph behind goes to ${await see()}, not into the one without content`);
+  if (!await editor.step(-1) || await see() !== end_of_p) fail(`a step left from a paragraph without content goes to ${await see()}`);
+  if (!await editor.step(1) || await see() !== in_bare) fail(`a step right into a paragraph without content goes to ${await see()}`);
+  if (!await editor.step(1) || await see() !== where(g.left(item.element, item.own))) fail(`a step right out of a paragraph without content goes to ${await see()}`);
+  if (!await editor.line(-1) || await see() !== in_bare) fail(`a line up from the paragraph behind goes to ${await see()}, not into the one without content`);
+  if (!await editor.line(-1) || (await editor.caret()).top !== g.box(g.left(find('Grüße').element, find('Grüße').own).line).top) fail('a line up from a paragraph without content does not go to the paragraph before');
+  if (!await editor.line(1) || await see() !== in_bare) fail('a line down does not go into a paragraph without content');
+  if (!await editor.insert('n') || !await editor.insert('e') || !await editor.insert('w')) fail('typing into a paragraph without content is not taken');
+  w = find('new');
+  g = editor.geometry;
+  if (await see() !== where(g.right(w.element, w.own + 2)) || g.box(g.left(w.element, w.own).line).top !== item_box.top) fail(`typed into a paragraph without content, the caret is at ${await see()}`);
+  if (g.box(g.left(find('one').element, find('one').own).line).top <= item_box.top) fail('a paragraph that got content did not move what stands behind it');
+  await editor.undo();
+  if (await see() !== in_bare) fail('the typing taken back, the caret is not in the paragraph without content');
+  if (!await editor.erase(-1) || await see() !== end_of_p) fail(`the backspace key in a paragraph without content leaves the caret at ${await see()}`);
+  await pristine('a paragraph made and taken by the backspace key');
+  while (await editor.undo());
+  await pristine('and all of that back');
+
+  // an item without content has a line all the same -- its number --, and
+  // the caret stands behind that
+  w = find('one');
+  g = editor.geometry;
+  const one_box = g.box(g.left(w.element, w.own).line), one_x = g.left(w.element, w.own).x;
+  await editor.click(one_box.page, g.right(w.element, w.own + 2).x + 20000, one_box.top + 1);
+  if (!await editor.enter() || !(await core.xml()).includes('<item mark="1">one</item><item mark="1"/>')) fail('the Enter key at the end of an item did not make one like it');
+  caret = await editor.caret();
+  if (!caret || caret.x !== one_x || !(caret.top > one_box.top)) fail(`in an item without content the caret is at ${JSON.stringify(caret)}, not behind its number at ${one_x} in a line of its own`);
+  if (!await editor.erase(-1)) fail('the backspace key in an item without content is not taken');
+  await pristine('an item made and taken by the backspace key');
+  while (await editor.undo());
+
+  // a line break within the paragraph, where the document takes one
+  await put(find('second'), 3);
+  if (!await editor.break_line() || !(await core.xml()).includes('A sec<br/>ond line')) fail('a line break is not taken');
+  w = find('ond');
+  g = editor.geometry;
+  if (await see() !== where(g.left(w.element, w.own)) || g.line_start(g.left(w.element, w.own).line).x !== g.left(w.element, w.own).x) fail(`behind a line break the caret is at ${await see()}, not at the beginning of the next line`);
+  if (!await editor.erase(-1)) fail('the backspace key behind a line break is not taken');
+  await pristine('a line break made and taken');
+  await put(find('reader'), 3);
+  if (await editor.break_line()) fail('a line break is taken where the document has none (in an i)');
+  while (await editor.undo());
+
+  // a selection over three paragraphs, typed over
+  await put(find('behind'), 2);
+  w = find('two');
+  g = editor.geometry;
+  const two_box = g.box(g.left(w.element, w.own).line);
+  await editor.click(two_box.page, g.left(w.element, w.own + 1).x + 10, two_box.top + 1, true);
+  if (!await editor.selected()) fail('a click with the Shift key selects nothing');
+  if (!await editor.insert('Z')) fail('typing over three paragraphs is not taken');
+  if (!(await core.xml()).endsWith('stands beZ<b>wo</b></p></letter>')) fail(`typing over three paragraphs leaves ${(await core.xml()).slice(-60)}`);
+  await editor.undo();
+  await pristine('typing over three paragraphs taken back');
 }
 
 if (failures.length > 0) {

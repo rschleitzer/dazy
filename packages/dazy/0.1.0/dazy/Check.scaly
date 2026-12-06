@@ -1887,6 +1887,280 @@ define Check
         0
     }
 
+    ; the last group back: the document is `begin` again
+    procedure back_to(mutable s: ref[Session], begin: String) returns bool
+    {
+        if s.undo() < 1
+            return false
+        s.xml(0).equals(begin)
+    }
+
+    ; The commands: what is selected goes, from the elements it reaches
+    ; into and over the boundaries of paragraphs; typing; the Enter key --
+    ; each taken as a whole or not at all.
+    procedure test_commands() returns int io
+    {
+        let anchor String("x")
+        let home Page.get(anchor.get_buffer() as pointer[void])
+        var all StringBuilder()
+        all.append(prolog())
+        all.append("<letter><head>Head</head><p id=\"a\">one <b>two <i>three</i></b> four</p><p>five</p><p role=\"r\">six</p><list><item mark=\"1\">seven</item><item mark=\"2\"><b>eight</b></item></list></letter>\n")
+        File.write_from_string("/tmp/dazy-test-commands.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-commands.xml", &status)
+        var s opened
+        if s = null
+            return 1
+        s.block("head")
+        s.block("p")
+        s.block("item")
+        let letter s.element_node(0) as u32
+        let head s.element_node(1) as u32
+        let pa s.element_node(2) as u32
+        let bold s.element_node(3) as u32
+        let italic s.element_node(4) as u32
+        let five s.element_node(5) as u32
+        let six s.element_node(6) as u32
+        let list s.element_node(7) as u32
+        let seven s.element_node(8) as u32
+        let eight s.element_node(9) as u32
+        let eight_bold s.element_node(10) as u32
+        let begin s.xml(0)
+
+        ; nothing selected: nothing goes, and nothing can be taken back
+        s.keep(0, pa, 2, true)
+        s.keep(1, pa, 2, true)
+        if (s.erase() <> 1) || s.can_undo() || (s.xml(0).equals(begin) = false)
+            return 10
+
+        ; within one text
+        s.group()
+        s.keep(0, pa, 0, true)
+        s.keep(1, pa, 2, true)
+        if (s.erase() <> 1) || (s.xml(pa).equals("<p id=\"a\">e <b>two <i>three</i></b> four</p>") = false)
+            return 11
+        if (s.kept_holder(0) <> (pa as i32)) || (s.kept_at(0) <> 0) || (stands(s, pa, 0) = false)
+            return 12
+        if back_to(s, begin) = false
+            return 13
+
+        ; into two elements: each loses what is in the range
+        s.group()
+        s.keep(0, pa, 2, true)
+        s.keep(1, italic, 2, true)
+        if (s.erase() <> 1) || (s.xml(pa).equals("<p id=\"a\">on<b><i>ree</i></b> four</p>") = false) || (stands(s, pa, 2) = false)
+            return 20
+        if back_to(s, begin) = false
+            return 21
+        ; ... the same with the caret before the anchor
+        s.group()
+        s.keep(0, italic, 2, true)
+        s.keep(1, pa, 2, true)
+        if (s.erase() <> 1) || (s.xml(pa).equals("<p id=\"a\">on<b><i>ree</i></b> four</p>") = false) || (stands(s, pa, 2) = false)
+            return 22
+        if back_to(s, begin) = false
+            return 23
+        ; to the end of both: they go as a whole
+        s.group()
+        s.keep(0, pa, 2, true)
+        s.keep(1, italic, 5, true)
+        if (s.erase() <> 1) || (s.xml(pa).equals("<p id=\"a\">on four</p>") = false)
+            return 24
+        if back_to(s, begin) = false
+            return 25
+        ; from the beginning of the inner one to behind the outer one
+        s.group()
+        s.keep(0, italic, 0, true)
+        s.keep(1, pa, 6, true)
+        if (s.erase() <> 1) || (s.xml(pa).equals("<p id=\"a\">one <b>two </b>four</p>") = false) || (stands(s, bold, 4) = false)
+            return 26
+        if back_to(s, begin) = false
+            return 27
+        ; all that an element has: it goes with it, the caret is where it stood
+        s.group()
+        s.keep(0, italic, 0, true)
+        s.keep(1, italic, 5, true)
+        if (s.erase() <> 1) || (s.xml(pa).equals("<p id=\"a\">one <b>two </b> four</p>") = false) || (stands(s, bold, 4) = false)
+            return 28
+        if back_to(s, begin) = false
+            return 29
+
+        ; two paragraphs side by side, of one name: one step makes them one
+        s.group()
+        s.keep(0, five, 2, true)
+        s.keep(1, six, 1, true)
+        if (s.erase() <> 1) || (s.xml(five).equals("<p>fiix</p>") = false) || (stands(s, five, 2) = false) || (s.in_document(six) = true)
+            return 30
+        if (back_to(s, begin) = false) || (s.in_document(six) = false)
+            return 31
+        ; a paragraph and an item: the content moves, the item goes
+        s.group()
+        s.keep(0, six, 3, true)
+        s.keep(1, seven, 0, true)
+        if (s.erase() <> 1) || (s.xml(six).equals("<p role=\"r\">sixseven</p>") = false) || (s.xml(list).equals("<list><item mark=\"2\"><b>eight</b></item></list>") = false)
+            return 32
+        if stands(s, six, 3) = false
+            return 33
+        if back_to(s, begin) = false
+            return 34
+        ; into the last item: what stands between goes, and the list with its last item
+        s.group()
+        s.keep(0, six, 1, true)
+        s.keep(1, eight_bold, 2, true)
+        if (s.erase() <> 1) || (s.xml(six).equals("<p role=\"r\">s<b>ght</b></p>") = false) || s.in_document(list) || (stands(s, six, 1) = false)
+            return 35
+        if s.xml(letter).equals("<letter><head>Head</head><p id=\"a\">one <b>two <i>three</i></b> four</p><p>five</p><p role=\"r\">s<b>ght</b></p></letter>") = false
+            return 36
+        if back_to(s, begin) = false
+            return 37
+        ; over three paragraphs
+        s.group()
+        s.keep(0, pa, 3, true)
+        s.keep(1, six, 2, true)
+        if (s.erase() <> 1) || (s.xml(pa).equals("<p id=\"a\">onex</p>") = false) || s.in_document(five) || s.in_document(six)
+            return 38
+        if back_to(s, begin) = false
+            return 39
+
+        ; what the document may not be is not done, and nothing of it: a
+        ; head takes no b, so the paragraph behind it does not come to it
+        s.group()
+        s.keep(0, head, 4, true)
+        s.keep(1, pa, 0, true)
+        if (s.erase() <> 0) || (s.refused_reason() <> (R_INVALID as i32)) || (s.xml(0).equals(begin) = false)
+            return 40
+        if (s.kept_holder(0) <> (head as i32)) || (s.kept_at(0) <> 4) || (stands(s, pa, 0) = false) || s.can_undo() || s.can_redo()
+            return 41
+        ; nor into what the user is kept out of: the first paragraph had lost its end already
+        s.protect("p", "role", "r", 1)
+        s.keep(0, five, 2, true)
+        s.keep(1, six, 1, true)
+        if (s.erase() <> 0) || (s.refused_reason() <> (R_PROTECTED as i32)) || (s.xml(0).equals(begin) = false)
+            return 42
+        if (s.kept_holder(0) <> (five as i32)) || (s.kept_at(0) <> 2) || (stands(s, six, 1) = false) || s.can_undo() || s.can_redo()
+            return 43
+
+        ; typing takes the place of what is selected, as one
+        s.group()
+        s.keep(0, five, 1, true)
+        s.keep(1, five, 3, true)
+        if (s.type("X") <> 1) || (s.xml(five).equals("<p>fXe</p>") = false) || (stands(s, five, 2) = false)
+            return 50
+        if back_to(s, begin) = false
+            return 51
+
+        ; the Enter key inside an element inside an element: three become two each
+        s.group()
+        s.keep(0, italic, 2, true)
+        s.keep(1, italic, 2, true)
+        if s.break_block() <> 1
+            return 60
+        if s.xml(letter).equals("<letter><head>Head</head><p id=\"a\">one <b>two <i>th</i></b></p><p><b><i>ree</i></b> four</p><p>five</p><p role=\"r\">six</p><list><item mark=\"1\">seven</item><item mark=\"2\"><b>eight</b></item></list></letter>") = false
+            return 61
+        ; the caret is in the second i, before its first character
+        let second_i s.kept_holder(1)
+        if (second_i = (italic as i32)) || (s.name(second_i as u32).equals("i") = false) || (s.kept_at(1) <> 0) || (s.kept_holder(0) <> second_i) || (s.kept_at(0) <> 0)
+            return 62
+        ; ... and the Backspace key there makes one of each again
+        s.group()
+        var over: u32 0
+        if (s.move(1, false, false, &over) = false) || (over <> 0x0A)
+            return 160
+        if (s.erase() <> 1) || (s.xml(0).equals(begin) = false) || (stands(s, italic, 2) = false)
+            return 161
+        if s.undo() < 1
+            return 162
+        if back_to(s, begin) = false
+            return 63
+        ; at the beginning of the inner element nothing of it is split
+        s.group()
+        s.keep(0, italic, 0, true)
+        s.keep(1, italic, 0, true)
+        if (s.break_block() <> 1) || (s.xml(pa).equals("<p id=\"a\">one <b>two </b></p>") = false) || (stands(s, italic, 0) = false)
+            return 64
+        if back_to(s, begin) = false
+            return 65
+        ; at the end of the inner element nothing of it is split either,
+        ; and the caret is at the beginning of the second paragraph
+        s.group()
+        s.keep(0, italic, 5, true)
+        s.keep(1, italic, 5, true)
+        if (s.break_block() <> 1) || (s.xml(pa).equals("<p id=\"a\">one <b>two <i>three</i></b></p>") = false)
+            return 164
+        if (s.kept_at(1) <> 0) || (s.xml(s.kept_holder(1) as u32).equals("<p> four</p>") = false) || (s.kept_holder(0) <> s.kept_holder(1))
+            return 165
+        if back_to(s, begin) = false
+            return 166
+        ; what is selected goes first; an item is like the one it came from
+        s.group()
+        s.keep(0, seven, 1, true)
+        s.keep(1, seven, 3, true)
+        if (s.break_block() <> 1) || (s.xml(list).equals("<list><item mark=\"1\">s</item><item mark=\"1\">en</item><item mark=\"2\"><b>eight</b></item></list>") = false)
+            return 66
+        if back_to(s, begin) = false
+            return 67
+        ; a letter has one head
+        s.group()
+        s.keep(0, head, 2, true)
+        s.keep(1, head, 2, true)
+        if (s.break_block() <> 0) || (s.refused_reason() <> (R_INVALID as i32)) || (s.xml(0).equals(begin) = false) || (stands(s, head, 2) = false)
+            return 68
+
+        ; at the end of a paragraph: a paragraph without content, which shows
+        ; the caret itself; typed into; and one again with the one before
+        s.group()
+        s.keep(0, five, 4, true)
+        s.keep(1, five, 4, true)
+        if (s.break_block() <> 1) || (s.xml(five).equals("<p>five</p>") = false)
+            return 70
+        let fresh s.kept_holder(1) as u32
+        if (fresh = five) || (s.xml(fresh).equals("<p/>") = false) || (s.kept_at(1) <> 0)
+            return 71
+        if (s.edge(fresh, 0, true) <> 2) || (s.edge_element() <> 6) || (s.edge(fresh, 0, false) <> 2)
+            return 72
+        ; (a step right from the end of the paragraph before is the boundary, into it)
+        var crossed: u32 0
+        s.keep(1, five, 4, true)
+        if (s.move(1, true, false, &crossed) = false) || (crossed <> 0x0A) || (stands(s, fresh, 0) = false)
+            return 73
+        s.keep(0, fresh, 0, true)
+        s.group()
+        if (s.type("z") <> 1) || (s.xml(fresh).equals("<p>z</p>") = false) || (stands(s, fresh, 1) = false)
+            return 74
+        s.group()
+        s.keep(0, five, 4, true)
+        s.keep(1, fresh, 0, true)
+        if (s.erase() <> 1) || (s.xml(five).equals("<p>fivez</p>") = false) || (stands(s, five, 4) = false)
+            return 75
+        if (s.undo() < 1) || (s.undo() < 1) || (back_to(s, begin) = false) || s.can_undo()
+            return 76
+
+        ; what comes and goes only as a whole goes as a whole, where the
+        ; range covers it from its beginning or to its end -- and not at
+        ; all where the range ends inside it
+        s.protect("i", "", "", 2)
+        s.group()
+        s.keep(0, italic, 0, true)
+        s.keep(1, pa, 6, true)
+        if (s.erase() <> 1) || (s.xml(pa).equals("<p id=\"a\">one <b>two </b>four</p>") = false)
+            return 44
+        if back_to(s, begin) = false
+            return 45
+        s.group()
+        s.keep(0, pa, 2, true)
+        s.keep(1, italic, 5, true)
+        if (s.erase() <> 1) || (s.xml(pa).equals("<p id=\"a\">on four</p>") = false)
+            return 46
+        if back_to(s, begin) = false
+            return 47
+        s.keep(0, pa, 2, true)
+        s.keep(1, italic, 2, true)
+        if (s.erase() <> 0) || (s.refused_reason() <> (R_PROTECTED as i32)) || (s.xml(0).equals(begin) = false) || s.can_undo()
+            return 48
+        s.close()
+        0
+    }
+
     ; A session opened, used and closed leaves nothing behind: the bytes
     ; alive after the third are those after the second.
     procedure test_session() returns int io

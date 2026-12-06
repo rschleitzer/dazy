@@ -191,6 +191,9 @@ export class Core {
   // elements of this name make paragraphs (the engine's page description
   // says for which elements one was made)
   async block(name) { await this.#ask('dazy_block', [], [name]); }
+  // the element at an index of the order of the document makes a paragraph
+  // (the engine marks those it set one for); true if it has no content
+  async block_at(element) { return await this.#ask('dazy_block_at', [element]) === 1; }
   // The place kept in a slot one step on: over a character, or with `word`
   // to the beginning of the next word (back: of the word before).
   // { moved, crossed } -- crossed the code of the character the first step
@@ -207,6 +210,21 @@ export class Core {
   // the paragraph
   async select_word() { return await this.#ask('dazy_select', [1]) === 1; }
   async select_paragraph() { return await this.#ask('dazy_select', [2]) === 1; }
+
+  // ---- commands ----
+  // Each is the user's, is taken as a whole or refused (false: see
+  // `refused`), and a refused one has changed nothing.
+  // what stands between the places in slots 0 and 1 goes -- out of the
+  // elements it reaches into, and two paragraphs it reaches into become one
+  async erase() { return await this.#ask('dazy_erase') === 1; }
+  // text typed at the caret (slot 1), in the place of what is selected
+  async type(text) { return await this.#ask('dazy_type', [], [text]) === 1; }
+  // an element without content, by name, at the caret in the place of
+  // what is selected (a line break within a paragraph)
+  async place_element(name) { return await this.#ask('dazy_place_element', [], [name]) === 1; }
+  // the Enter key: what is selected goes, the paragraph of the caret
+  // becomes two there
+  async break_paragraph() { return await this.#ask('dazy_break') === 1; }
 
   // ---- memory ----
   // the document on a fresh page, with the last `keep` groups that can be

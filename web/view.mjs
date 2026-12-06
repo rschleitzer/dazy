@@ -84,8 +84,9 @@ export class View {
     else if (key === 'End') run = () => command ? editor.document_edge(true, { extend }) : editor.line_edge(true, { extend });
     else if (key === 'PageUp') run = () => editor.line(-1, { extend, lines: this.#lines_a_page() });
     else if (key === 'PageDown') run = () => editor.line(1, { extend, lines: this.#lines_a_page() });
-    else if (key === 'Backspace') run = () => editor.erase(-1);
-    else if (key === 'Delete') run = () => editor.erase(1);
+    else if (key === 'Backspace') run = () => editor.erase(-1, { word });
+    else if (key === 'Delete') run = () => editor.erase(1, { word });
+    else if (key === 'Enter') run = () => event.shiftKey ? editor.break_line() : editor.enter();
     else if (command && lower === 'a') run = () => editor.select_all();
     else if (command && !event.shiftKey && lower === 'z') run = () => editor.undo();
     else if (command && (lower === 'y' || (event.shiftKey && lower === 'z'))) run = () => editor.redo();

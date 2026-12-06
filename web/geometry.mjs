@@ -8,7 +8,7 @@
 // turns that into the two questions an editor asks, and nothing else -- it
 // knows no tree and draws nothing:
 //
-//   const g = new Geometry(description);
+//   const g = new Geometry(description);       // or (description, { bare }), see below
 //   g.left(element, own)     // the left edge of that character
 //   g.right(element, own)    // its right edge
 //   g.hit(page, x, y)        // the character edge nearest to a point
@@ -16,6 +16,16 @@
 // An EDGE is { page, line, x, element, own, side }: `own` the character,
 // `side` 'left' or 'right' of it. Lengths are the description's (thousandths
 // of a point from the top left corner of the page, y downwards).
+//
+// A PARAGRAPH WITHOUT CONTENT is a place too: a caret stands in it. Which
+// elements those are the document knows, not the page: `bare` is their set
+// (indexes in the order of the document). The engine marks the elements a
+// paragraph was made for; one of them that is bare is a line here all the
+// same, with one edge, { ..., element, empty: true } -- at the end of what
+// the stylesheet put into it (the number of a list item), or, where the
+// engine made no line for it at all, where it begins, as high as the line
+// beside it. A line the engine did not make takes no room on the page: a
+// point is in it only where no line with text is nearer.
 //
 // Not every character has a place: the white space a line was broken at, a
 // soft hyphen and the white space the layout collapsed are set by no run.
@@ -33,23 +43,47 @@ function advance(description, op, n) {
 }
 
 export class Geometry {
-  constructor(description) {
+  constructor(description, { bare = new Set() } = {}) {
     this.description = description;
     // the lines in reading order: { page, line, x, top, width, height, baseline, runs }
+    // (and of a paragraph without a character: empty its element, at the x
+    // of its one edge, made if the engine has no such line)
     this.lines = [];
     // element -> its runs, in the order of its own characters:
     // { own, count, line (index into this.lines), xs: the count + 1 edges }
     this.runs = new Map();
     // element -> where it begins: { page, x, y }
     this.marks = new Map();
+    // element -> the line (an index) of a paragraph without a character
+    this.empties = new Map();
     description.pages.forEach((page, p) => {
-      for (const [element, x, y] of page.marks || [])
+      // the bare paragraphs of this page the engine made no line for, in
+      // the order of the document
+      const waiting = [];
+      for (const [element, x, y, paragraph] of page.marks || []) {
         if (!this.marks.has(element)) this.marks.set(element, { page: p, x, y });
+        if (paragraph === 1 && bare.has(element) && !(page.lines || []).some(l => l[6] === element)
+          && !waiting.some(b => b.element === element)) waiting.push({ element, x, y });
+      }
+      // one of them becomes a line: before the first line of a paragraph
+      // that comes behind it in the document
+      const put = (b, height) => {
+        this.empties.set(b.element, this.lines.length);
+        this.lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: b.y + height, runs: [], empty: b.element, at: b.x, made: true });
+      };
       (page.lines || []).forEach((l, index) => {
-        const [x, top, width, height, baseline, runs] = l;
+        const [x, top, width, height, baseline, runs, paragraph] = l;
+        while (waiting.length > 0 && paragraph >= 0 && waiting[0].element < paragraph) put(waiting.shift(), height);
         const line = { page: p, line: index, x, top, width, height, baseline, runs: [] };
         const at = this.lines.length;
         this.lines.push(line);
+        // a bare paragraph with a line: the caret stands behind what the
+        // stylesheet set there
+        if (paragraph >= 0 && bare.has(paragraph) && !this.empties.has(paragraph)) {
+          line.empty = paragraph;
+          line.at = x + width;
+          this.empties.set(paragraph, at);
+        }
         for (const [rx, rwidth, op, char, count, element, offset, mode] of runs) {
           if (element < 0 || mode || count < 1) continue;
           const xs = [];
@@ -65,6 +99,8 @@ export class Geometry {
           this.runs.get(element).push(run);
         }
       });
+      const beside = this.lines.length > 0 ? this.lines[this.lines.length - 1].height : 12000;
+      while (waiting.length > 0) put(waiting.shift(), beside);
     });
     for (const runs of this.runs.values()) runs.sort((a, b) => a.own - b.own);
   }
@@ -107,6 +143,21 @@ export class Geometry {
   // where an element begins, for one that sets no character: { page, x, y }
   mark(element) { return this.marks.get(element) ?? null; }
 
+  // whether a line has a place of the document
+  #has(l) { return l.runs.length > 0 || l.empty !== undefined; }
+
+  // the one edge of a line without a character
+  #bare(line) {
+    const l = this.lines[line];
+    return { page: l.page, line, x: l.at, element: l.empty, empty: true };
+  }
+
+  // the edge of a paragraph without a character, null for another element
+  empty(element) {
+    const line = this.empties.get(element);
+    return line === undefined ? null : this.#bare(line);
+  }
+
   // the box of a line (an index into the lines in reading order)
   box(line) {
     const l = this.lines[line];
@@ -118,8 +169,9 @@ export class Geometry {
   line_at(page, y) {
     let best = -1, distance = Infinity;
     this.lines.forEach((l, i) => {
-      if (l.page !== page || l.runs.length === 0) return;
-      const d = y < l.top ? l.top - y : y > l.top + l.height ? y - (l.top + l.height) : 0;
+      if (l.page !== page || !this.#has(l)) return;
+      // (a line made for a paragraph the engine made none for takes no room)
+      const d = l.made ? Math.abs(y - l.top) + 1 : y < l.top ? l.top - y : y > l.top + l.height ? y - (l.top + l.height) : 0;
       if (d < distance) { distance = d; best = i; }
     });
     return best;
@@ -129,7 +181,8 @@ export class Geometry {
   // is in, of the first or last character for an x beside the text
   edge_at(line, x) {
     const l = this.lines[line];
-    if (!l || l.runs.length === 0) return null;
+    if (!l || !this.#has(l)) return null;
+    if (l.runs.length === 0) return this.#bare(line);
     let best = null, distance = Infinity, holds = false;
     for (const r of l.runs)
       for (let i = 0; i <= r.count; i++) {
@@ -161,22 +214,24 @@ export class Geometry {
   // the first and the last edge of a line
   line_start(line) {
     const l = this.lines[line];
-    if (!l || l.runs.length === 0) return null;
+    if (!l || !this.#has(l)) return null;
+    if (l.runs.length === 0) return this.#bare(line);
     const r = l.runs.reduce((a, b) => (b.xs[0] < a.xs[0] ? b : a));
     return { page: l.page, line, x: r.xs[0], element: r.element, own: r.own, side: 'left' };
   }
   line_end(line) {
     const l = this.lines[line];
-    if (!l || l.runs.length === 0) return null;
+    if (!l || !this.#has(l)) return null;
+    if (l.runs.length === 0) return this.#bare(line);
     const r = l.runs.reduce((a, b) => (b.xs[b.count] > a.xs[a.count] ? b : a));
     return { page: l.page, line, x: r.xs[r.count], element: r.element, own: r.own + r.count - 1, side: 'right' };
   }
 
-  // the next line with characters of the document in a direction (+1, -1),
+  // the next line with a place of the document in a direction (+1, -1),
   // -1 at the end
   line_beside(line, direction) {
     for (let i = line + direction; i >= 0 && i < this.lines.length; i += direction)
-      if (this.lines[i].runs.length > 0) return i;
+      if (this.#has(this.lines[i])) return i;
     return -1;
   }
 }

@@ -38,7 +38,9 @@
 // selecting form.
 import { Geometry } from './geometry.mjs';
 
-const ANCHOR = 0, FOCUS = 1;
+// the places the editor keeps in the core: the two ends of the selection,
+// and one to look around with
+const ANCHOR = 0, FOCUS = 1, SCOUT = 2;
 
 // What stands before the document element of an XML document: the XML
 // declaration, the document type declaration with its subset, comments.
@@ -51,7 +53,7 @@ export function prolog_of(text) {
 }
 
 export class Editor {
-  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [] }) {
+  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '' }) {
     this.core = core;
     this.engine = engine;
     this.prolog = prolog;
@@ -59,6 +61,9 @@ export class Editor {
     this.declaration = declaration;
     this.work = work;
     this.more = more;
+    // the name of an element that breaks a line within a paragraph ('':
+    // the documents have none); the stylesheet does not say it
+    this.line_break = line_break;
     this.description = null;
     this.geometry = null;
     this.bound = 'after';
@@ -66,8 +71,6 @@ export class Editor {
     this.typing = false;
     // the x a run of steps up and down keeps to, null outside of one
     this.column = null;
-    // the element names the core was told make paragraphs
-    this.blocks = new Set();
     // called after every setting with the editor
     this.on_set = null;
   }
@@ -78,7 +81,6 @@ export class Editor {
   async open(path) {
     const opened = await this.core.open(path, { declaration: this.declaration });
     if (opened.status !== 0) return opened;
-    this.blocks = new Set();
     await this.set();
     const first = this.geometry.line_beside(-1, 1);
     if (first >= 0) await this.#go(this.geometry.line_start(first), false);
@@ -95,18 +97,17 @@ export class Editor {
     const { status, stderr } = await this.engine.run(args);
     if (status !== 0 || stderr) throw new Error(`the engine did not set the document: status ${status}\n${stderr}`);
     this.description = JSON.parse(this.engine.files.text(`${this.work}/dazy-document.json`));
-    this.geometry = new Geometry(this.description);
     // what makes a paragraph the stylesheet decides: the engine marks the
-    // elements one was made for, and the core is told their names
+    // elements one was made for, and the core is told; those of them
+    // without content are lines of their own all the same (Geometry)
+    const seen = new Set(), bare = new Set();
     for (const page of this.description.pages)
       for (const [element, , , paragraph] of page.marks || []) {
-        if (paragraph !== 1) continue;
-        const name = await this.core.name(await this.core.element_node(element));
-        if (name && !this.blocks.has(name)) {
-          this.blocks.add(name);
-          await this.core.block(name);
-        }
+        if (paragraph !== 1 || seen.has(element)) continue;
+        seen.add(element);
+        if (await this.core.block_at(element)) bare.add(element);
       }
+    this.geometry = new Geometry(this.description, { bare });
     if (this.on_set) this.on_set(this);
   }
 
@@ -115,6 +116,7 @@ export class Editor {
   // the place an edge of the page is: { holder, at }
   async #place(edge) {
     const holder = await this.core.element_node(edge.element);
+    if (edge.empty) return { holder, at: 0 };
     const right = edge.side === 'right';
     return { holder, at: await this.core.own_place(holder, edge.own + (right ? 1 : 0), !right) };
   }
@@ -159,15 +161,42 @@ export class Editor {
   // the page does not show.
   async #shown(holder, at) {
     const order = this.bound === 'before' ? [false, true] : [true, false];
-    let mark = null;
-    for (const after of order) {
-      const e = await this.core.edge(holder, at, after);
+    let mark = null, unset = null;
+    const look = async (h, a, after) => {
+      const e = await this.core.edge(h, a, after);
       if (e.kind === 1) {
         const edge = e.side === 0 ? this.geometry.left(e.element, e.own) : this.geometry.right(e.element, e.own);
         if (edge) return edge;
-      } else if (e.kind === 2 && !mark) {
-        mark = this.geometry.mark(e.element);
+        if (unset === null) unset = e.element;
+      } else if (e.kind === 2) {
+        // a paragraph without content is a line of its own
+        const bare = this.geometry.empty(e.element);
+        if (bare) return bare;
+        if (!mark) mark = this.geometry.mark(e.element);
       }
+      return null;
+    };
+    for (const after of order) {
+      const edge = await look(holder, at, after);
+      if (edge) return edge;
+    }
+    // Neither character beside the place is set: white space the layout
+    // dropped, at the beginning of a paragraph or where a line was broken.
+    // The nearest one that is set, in the paragraph, shows the place.
+    if (unset !== null) {
+      for (const after of order) {
+        await this.core.keep(SCOUT, holder, at, true);
+        for (let i = 0; i < 64; i++) {
+          const { moved, crossed } = await this.core.move(SCOUT, after, false);
+          if (!moved || crossed === 0x0A || crossed === 0xFFFC) break;
+          const scout = await this.core.kept(SCOUT);
+          const edge = await look(scout.holder, scout.at, after);
+          if (edge) { await this.core.forget(SCOUT); return edge; }
+        }
+      }
+      await this.core.forget(SCOUT);
+      // nothing in the paragraph is set: where its element begins
+      if (!mark) mark = this.geometry.mark(unset);
     }
     return mark ? { ...mark, mark: true } : null;
   }
@@ -180,10 +209,10 @@ export class Editor {
     const edge = await this.#shown(focus.holder, focus.at);
     if (!edge) return null;
     if (edge.mark) {
-      // an element without a line: a caret as high as the page's first line
+      // an element without a line: a caret as high as the page's first
+      // line, from where the element begins
       const any = this.geometry.box(this.geometry.line_beside(-1, 1));
-      const height = any ? any.height : 12000;
-      return { page: edge.page, x: edge.x, top: edge.y - height, height };
+      return { page: edge.page, x: edge.x, top: edge.y, height: any ? any.height : 12000 };
     }
     const box = this.geometry.box(edge.line);
     return { page: box.page, x: edge.x, top: box.top, height: box.height };
@@ -341,32 +370,71 @@ export class Editor {
     return this.#moved(true, 'before');
   }
 
-  // text typed at the caret
+  // Text typed at the caret, in the place of what is selected. A run of
+  // typing is taken back as one.
   async insert(text) {
     this.column = null;
-    const focus = await this.core.kept(FOCUS);
-    if (!focus || text.length === 0) return false;
+    if (text.length === 0 || !await this.core.kept(FOCUS)) return false;
+    // (a selection is never made while a run of typing goes on: every
+    // movement ends the run)
     if (!this.typing) await this.core.group();
-    if (!await this.core.replace_text(focus.holder, focus.at, focus.at, text)) return false;
+    if (!await this.core.type(text)) return false;
     this.typing = true;
-    await this.#collapse();
-    this.bound = 'before';
-    await this.set();
+    return this.#changed();
+  }
+
+  // What is selected goes. With nothing selected, what one step of the
+  // caret back (-1, the backspace key) or forward (+1) crosses: a
+  // character, with `word` a word, a line break -- or the boundary of two
+  // paragraphs, which become one.
+  async erase(direction, { word = false } = {}) {
+    this.column = null;
+    this.typing = false;
+    const focus = await this.core.kept(FOCUS);
+    if (!focus) return false;
+    if (!await this.selected() && !(await this.core.move(FOCUS, direction > 0, word)).moved) return false;
+    await this.core.group();
+    if (!await this.core.erase()) {
+      // (what the document may not lose: the caret back where it was)
+      await this.core.keep(FOCUS, focus.holder, focus.at, true);
+      return false;
+    }
+    return this.#changed();
+  }
+
+  // The Enter key: what is selected goes, and the paragraph becomes two at
+  // the caret, which is then at the beginning of the second.
+  async enter() {
+    this.column = null;
+    this.typing = false;
+    if (!await this.core.kept(FOCUS)) return false;
+    await this.core.group();
+    if (!await this.core.break_paragraph()) return false;
+    await this.#changed();
+    this.bound = 'after';
     return true;
   }
 
-  // the character before the caret (-1, the backspace key) or behind it (+1)
-  // goes -- where that is a character of the text the caret is in
-  async erase(direction) {
+  // A line break within the paragraph (Shift+Enter): the element the
+  // editor was given for it comes in at the caret, in the place of what is
+  // selected. Nothing where there is no such element, or the document
+  // takes none there.
+  async break_line() {
     this.column = null;
-    const focus = await this.core.kept(FOCUS);
-    if (!focus) return false;
-    const from = direction < 0 ? focus.at - 1 : focus.at;
-    if (from < 0 || (await this.core.unit(focus.holder, from)).kind !== 2) return false;
-    await this.core.group();
     this.typing = false;
-    if (!await this.core.replace_text(focus.holder, from, from + 1, '')) return false;
+    if (!this.line_break || !await this.core.kept(FOCUS)) return false;
+    await this.core.group();
+    if (!await this.core.place_element(this.line_break)) return false;
+    await this.#changed();
+    this.bound = 'after';
+    return true;
+  }
+
+  // after a command that changed the document: no selection, the caret
+  // held to what stands before it, the page set anew
+  async #changed() {
     await this.#collapse();
+    this.bound = 'before';
     await this.set();
     return true;
   }

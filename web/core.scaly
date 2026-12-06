@@ -520,6 +520,45 @@ procedure dazy_select(kind: i32) returns i32 mutable session extern {
     0
 }
 
+; the element at an index of the order of the document makes a paragraph;
+; 1 if it has no content
+procedure dazy_block_at(element: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.block_at(element as u32)
+}
+
+; ---- commands: each taken as a whole, or refused and nothing has changed ----
+
+; what stands between the places in slots 0 and 1 goes; both are then the
+; place where it stood
+procedure dazy_erase() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.erase()
+}
+
+; text typed at the caret (slot 1), in the place of what is selected
+procedure dazy_type(text: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.type(given(text, length))
+}
+
+; an element without content at the caret, in the place of what is selected
+procedure dazy_place_element(name: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.place_element(given(name, length))
+}
+
+; the Enter key: the paragraph of the caret becomes two there
+procedure dazy_break() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.break_block()
+}
+
 ; ---- memory ----
 
 ; the document on a fresh page, with the last `keep` groups that can be

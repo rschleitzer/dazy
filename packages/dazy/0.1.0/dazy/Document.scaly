@@ -48,7 +48,8 @@
 ; BACK AND AGAIN. Every step taken on the document is kept with its inverse,
 ; in groups the host draws the lines between (`next_group`: one stroke of
 ; a key, one command). `undo` takes the last group back, `redo` takes it
-; again; a new step forgets what could be taken again.
+; again; a new step forgets what could be taken again. A command of several
+; steps the last of which is refused takes the others back (`abandon`).
 ;
 ; A LONG SESSION. `copy_to` is the document on a new page with the last
 ; steps that can still be taken back, as many as asked for, and all that
@@ -853,6 +854,41 @@ define Document
 
     function done_count(this: Document) returns size_t
         done
+
+    ; The steps taken since `mark` steps were done are taken back and
+    ; forgotten: a command of several steps that could not be finished.
+    ; (What could be taken again before the command began is forgotten
+    ; with them, as it is by every step that is taken.)
+    procedure abandon(mutable this: ref[Document], mark: size_t)
+    {
+        if done <= mark
+            return
+        while done > mark
+        {
+            tree.apply(back[done - 1])
+            done := done - 1
+        }
+        top := done
+    }
+
+    ; whether an attribute (a record of the tree) of an element is declared
+    ; an ID
+    procedure is_id(mutable this: ref[Document], e: u32, a: u32) returns bool
+    {
+        let type type_of(e)
+        if type = null
+            return false
+        let defs type.get_attribute_def()
+        if defs = null
+            return false
+        let i defs.attribute_index(characters(tree.name_at(tree.attribute_name_number(a))))
+        if i < 0
+            return false
+        let d defs.def(i as size_t)
+        if d = null
+            return false
+        d.is_id()
+    }
 
     function forth_at(this: Document, i: size_t) returns Step
         forth[i]

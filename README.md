@@ -44,7 +44,10 @@ The document an editor works on, in `packages/dazy/<version>/dazy/`:
   characters) turned into a node and a place, and back. A place moves by
   the steps of a caret: a character, a word, a paragraph, through the
   elements that begin and end on the way; the word and the paragraph around
-  it are a selection.
+  it are a selection. And the commands of a hand, each taken as a whole or
+  not at all: what is selected goes -- out of the elements it reaches into,
+  and two paragraphs it reaches into become one --, text is typed in its
+  place, the Enter key makes two paragraphs of one.
 
 The same as a library for a web page, in `web/`: `core.scaly` exports a
 session in numbers (`scaly build --target wasm32-wasip1 --library`),
@@ -72,7 +75,9 @@ commands by name (so far: a click, typing, backspace and delete within a
 text, undo and redo; the caret by characters, words, lines, paragraphs and
 pages, to the ends of a line and of the document; the selection, which every
 one of these movements extends when asked to, and the word, the paragraph
-and everything selected at once); `view.mjs` and `app/` put it on a screen: the pages on
+and everything selected at once; typing in the place of what is selected,
+backspace and delete over a character, a word, a line break or the boundary
+of two paragraphs, the Enter key, a line break within a paragraph); `view.mjs` and `app/` put it on a screen: the pages on
 canvases (dazzle's `pages.mjs`), the caret and the selection over them, the
 mouse (a click, dragging, the second and third click), keys through a text
 area nobody sees, so that dead keys and input methods compose as they do
@@ -86,10 +91,17 @@ same way back.
 
 What makes a paragraph is the stylesheet's to say, not the editor's: the
 engine names for every line the element its paragraph was made for, and
-marks the elements that made one.
+marks the elements that made one. (What breaks a line within a paragraph
+the stylesheet does not say: the editor is given the name of that element,
+or has no such key.) A paragraph without content is set as the engine sets
+it -- with this stylesheet, without a line of its own --, and the caret
+stands in it all the same.
 
-Not here yet: paragraphs (Enter, joining), deleting and replacing a
-selection, the clipboard.
+A command the document may not take is not taken: the DTD decides after
+every step, so the backspace key does not join a paragraph with bold text
+to a heading that takes none, and the Enter key makes no second heading.
+
+Not here yet: the clipboard.
 
 Until the next release of Scaly this branch needs a Scaly built from its
 branch `prelude-and-narrowed-methods`: the tests of the package call

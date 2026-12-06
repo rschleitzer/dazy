@@ -390,6 +390,12 @@ define Session
         edge_side := 0
         if tree.is_holder(holder) = false
             return 0
+        ; a place in an element without content shows where that element is
+        if tree.is_element(holder) && (tree.first_of(holder) = NONE)
+        {
+            edge_node := holder
+            return 2
+        }
         var h holder
         var at place
         while h <> NONE
@@ -518,6 +524,31 @@ define Session
             i := i + 1
         }
         blocks.add(n)
+    }
+
+    ; The element at an index of the order of the document makes a
+    ; paragraph -- the engine set one for it: its name is one of those that
+    ; do (`block`). 1 if it has no content, 0 if it has, -1 for no element.
+    procedure block_at(mutable this: ref[Session], at: u32) returns i32
+    {
+        let found element_node(at)
+        if found < 0
+            return 0 - 1
+        let e found as u32
+        let n tree.name_number(e)
+        var known false
+        var i: size_t 0
+        while i < blocks.get_length()
+        {
+            if blocks[i] = n
+                known := true
+            i := i + 1
+        }
+        if known = false
+            blocks.add(n)
+        if tree.first_of(e) = NONE
+            return 1
+        0
     }
 
     function is_block(this: Session, e: u32) returns bool
@@ -903,6 +934,464 @@ define Session
 
     procedure remove_attribute(mutable this: ref[Session], as_host: bool, element: u32, name: String) returns i32
         take(Step(S_ATTRIBUTE, element, 0, 0, NONE, tree.intern(name), NONE, false, String()), as_host)
+
+    ; ---- commands ----
+    ;
+    ; What a hand does to a text is mostly more than one step: what is
+    ; selected goes from the three elements it reaches into, two paragraphs
+    ; become one. A command takes its steps as the user's edits, each of
+    ; which leaves the document valid, and takes them all or none: where a
+    ; step is refused the others are taken back, and the document and the
+    ; places kept are as they were before.
+
+    function depth(this: Session, n: u32) returns u32
+    {
+        var d: u32 0
+        var e tree.parent_of(n)
+        while e <> NONE
+        {
+            d := d + 1
+            e := tree.parent_of(e)
+        }
+        d
+    }
+
+    ; the lowest holder two holders are both in or are
+    function common(this: Session, a: u32, b: u32) returns u32
+    {
+        var x a
+        var y b
+        var dx depth(x)
+        var dy depth(y)
+        while dx > dy
+        {
+            x := tree.parent_of(x)
+            dx := dx - 1
+        }
+        while dy > dx
+        {
+            y := tree.parent_of(y)
+            dy := dy - 1
+        }
+        while x <> y
+        {
+            x := tree.parent_of(x)
+            y := tree.parent_of(y)
+        }
+        x
+    }
+
+    ; Where a place lies in a holder `c` it is in or under, to compare two:
+    ; twice its offset for a place of `c` itself, and for one further down
+    ; one more than twice the offset of the child of `c` it is under.
+    function rank(this: Session, c: u32, h: u32, at: u32) returns u32
+    {
+        if h = c
+            return at * 2
+        var n h
+        while tree.parent_of(n) <> c
+            n := tree.parent_of(n)
+        (tree.offset_of(n) * 2) + 1
+    }
+
+    ; whether a node is under another
+    function under(this: Session, n: u32, above: u32) returns bool
+    {
+        var e tree.parent_of(n)
+        while e <> NONE
+        {
+            if e = above
+                return true
+            e := tree.parent_of(e)
+        }
+        false
+    }
+
+    ; the units from..to of a holder go (an edit); 1 also where there are none
+    procedure cut_out(mutable this: ref[Session], h: u32, from: u32, to: u32) returns i32
+    {
+        if from >= to
+            return 1
+        take(Step(S_REPLACE, h, from, to, tree.fragment(), NONE, 0, false, String()), false)
+    }
+
+    ; a detached element like another: its name and its attributes, but no
+    ; ID (two elements have no one)
+    procedure like(mutable this: ref[Session], e: u32) returns u32
+    {
+        let n tree.element_like(e)
+        var a tree.first_attribute(e)
+        var i: u32 0
+        while a <> NONE
+        {
+            if document.is_id(e, a) = false
+            {
+                tree.attribute(n, tree.attribute_name_number(a), true, tree.attribute_value_of(a), i)
+                i := i + 1
+            }
+            a := tree.next_attribute(a)
+        }
+        n
+    }
+
+    ; a command that could not be finished: its steps back, the two places
+    ; of the selection as they were
+    procedure give_up(mutable this: ref[Session], mark: size_t, n0: u32, o0: u32, n1: u32, o1: u32) returns i32
+    {
+        document.abandon(mark)
+        kept_node.put(0, n0)
+        kept_offset.put(0, o0)
+        kept_node.put(1, n1)
+        kept_offset.put(1, o1)
+        stale := true
+        0
+    }
+
+    ; The steps of `erase`: from the place (h1, a1) to the place (h2, a2)
+    ; behind it, `c` the lowest holder of both.
+    ;
+    ; An element the range reaches into loses what is in the range; one the
+    ; range covers to its beginning or its end goes as a whole -- unless it
+    ; makes a paragraph. Where the two places are in two paragraphs, what
+    ; is left of the second comes to the end of the first: the two become
+    ; one, the first, and what stood between them goes. (One step where
+    ; they are neighbours of one name; else its content moves and the
+    ; second is taken out -- with what held nothing but it.)
+    procedure erase_between(mutable this: ref[Session], h1: u32, a1: u32, h2: u32, a2: u32, c: u32) returns i32
+    {
+        let b1 block_of(h1)
+        let b2 block_of(h2)
+        var joining (b1 <> NONE) && (b2 <> NONE) && (b1 <> b2)
+        if joining
+        {
+            if under(b1, b2) || under(b2, b1)
+                joining := false
+        }
+        var stop1 c
+        var stop2 c
+        if joining
+        {
+            stop1 := b1
+            stop2 := b2
+        }
+        ; from the first place up
+        var h h1
+        var s a1
+        while h <> stop1
+        {
+            if (s = 0) && (is_block(h) = false)
+                s := tree.offset_of(h)
+            else
+            {
+                if cut_out(h, s, tree.units(h)) = 0
+                    return 0
+                s := tree.offset_of(h) + 1
+            }
+            h := tree.parent_of(h)
+        }
+        ; from the second place up
+        h := h2
+        var e a2
+        while h <> stop2
+        {
+            if (e = tree.units(h)) && (is_block(h) = false)
+                e := tree.offset_of(h) + 1
+            else
+            {
+                if cut_out(h, 0, e) = 0
+                    return 0
+                e := tree.offset_of(h)
+            }
+            h := tree.parent_of(h)
+        }
+        if joining = false
+            return cut_out(c, s, e)
+
+        ; the first paragraph ends at the place, the second begins at it
+        if cut_out(b1, s, tree.units(b1)) = 0
+            return 0
+        if cut_out(b2, 0, e) = 0
+            return 0
+        ; what stands between the two
+        var left b1
+        while tree.parent_of(left) <> c
+        {
+            let p tree.parent_of(left)
+            if cut_out(p, tree.offset_of(left) + 1, tree.units(p)) = 0
+                return 0
+            left := p
+        }
+        var right b2
+        while tree.parent_of(right) <> c
+        {
+            let p tree.parent_of(right)
+            if cut_out(p, 0, tree.offset_of(right)) = 0
+                return 0
+            right := p
+        }
+        if cut_out(c, tree.offset_of(left) + 1, tree.offset_of(right)) = 0
+            return 0
+        ; the two become one
+        if (tree.next_of(b1) = b2) && (tree.name_number(b1) = tree.name_number(b2))
+            return take(Step(S_JOIN, b1, 0, 0, NONE, NONE, 0, false, String()), false)
+        let n tree.units(b2)
+        if n > 0
+        {
+            let f tree.fragment()
+            if take(Step(S_REPLACE, b2, 0, n, f, NONE, 0, false, String()), false) = 0
+                return 0
+            let end tree.units(b1)
+            if take(Step(S_REPLACE, b1, end, end, f, NONE, 0, false, String()), false) = 0
+                return 0
+        }
+        var victim b2
+        while true
+        {
+            let p tree.parent_of(victim)
+            if tree.is_element(p) = false
+                return refuse(victim, R_NODE, 0)
+            let o tree.offset_of(victim)
+            if take(Step(S_REPLACE, p, o, o + 1, tree.fragment(), NONE, 0, false, String()), false) = 1
+                break
+            ; it may not go alone: then with what holds it and nothing else
+            if tree.units(p) <> 1
+                return 0
+            victim := p
+        }
+        1
+    }
+
+    ; An element that makes no paragraph and has lost all its content holds
+    ; the caret no more: it goes, where the document lets it go.
+    procedure tidy(mutable this: ref[Session])
+    {
+        var more true
+        while more
+        {
+            more := false
+            let h kept_node[1]
+            if tree.is_element(h)
+            {
+                if (tree.first_of(h) = NONE) && (is_block(h) = false)
+                {
+                    let p tree.parent_of(h)
+                    if tree.is_element(p)
+                    {
+                        let o tree.offset_of(h)
+                        if take(Step(S_REPLACE, p, o, o + 1, tree.fragment(), NONE, 0, false, String()), false) = 1
+                            more := true
+                    }
+                }
+            }
+        }
+    }
+
+    function same_attributes(this: Session, a: u32, b: u32) returns bool
+    {
+        var x tree.first_attribute(a)
+        var y tree.first_attribute(b)
+        while (x <> NONE) && (y <> NONE)
+        {
+            if tree.attribute_name_number(x) <> tree.attribute_name_number(y)
+                return false
+            if tree.attribute_value_of(x).equals(tree.attribute_value_of(y)) = false
+                return false
+            x := tree.next_attribute(x)
+            y := tree.next_attribute(y)
+        }
+        (x = NONE) && (y = NONE)
+    }
+
+    ; Two elements that have come to stand side by side where the caret
+    ; is -- of one name, with the same attributes, with content, making no
+    ; paragraphs -- are one again, and so are those in them that meet now.
+    ; (What the Enter key made two of, the Backspace key makes one of.)
+    procedure mend(mutable this: ref[Session])
+    {
+        var more true
+        while more
+        {
+            more := false
+            var h kept_node[1]
+            var at kept_offset[1]
+            ; the seam the caret is at, seen from outside the elements that
+            ; end or begin there
+            while tree.is_element(h) && (is_block(h) = false) && (at = tree.units(h)) && (at > 0)
+            {
+                at := tree.offset_of(h) + 1
+                h := tree.parent_of(h)
+            }
+            while tree.is_element(h) && (is_block(h) = false) && (at = 0)
+            {
+                at := tree.offset_of(h)
+                h := tree.parent_of(h)
+            }
+            if (at > 0) && tree.is_holder(h)
+            {
+                var left: u32 NONE
+                var right: u32 NONE
+                let kl unit(h, at - 1, &left)
+                let kr unit(h, at, &right)
+                if (kl = (K_ELEMENT as i32)) && (kr = (K_ELEMENT as i32))
+                {
+                    if (is_block(left) = false) && (tree.name_number(left) = tree.name_number(right)) && (tree.first_of(left) <> NONE) && (tree.first_of(right) <> NONE)
+                    {
+                        if same_attributes(left, right)
+                        {
+                            if take(Step(S_JOIN, left, 0, 0, NONE, NONE, 0, false, String()), false) = 1
+                                more := true
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    ; What stands between the places kept in slots 0 and 1 goes, whichever
+    ; of the two comes first; both are then the place where it stood. 1:
+    ; taken (also where the two are one place); 0: refused -- see
+    ; `refused_reason` --, and nothing has changed.
+    procedure erase(mutable this: ref[Session]) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        if (n0 = NONE) || (n1 = NONE)
+            return refuse(NONE, R_NODE, 0)
+        if (n0 = n1) && (o0 = o1)
+            return 1
+        let c common(n0, n1)
+        var h1 n0
+        var a1 o0
+        var h2 n1
+        var a2 o1
+        if rank(c, n0, o0) > rank(c, n1, o1)
+        {
+            h1 := n1
+            a1 := o1
+            h2 := n0
+            a2 := o0
+        }
+        let mark document.done_count()
+        ; both places at the beginning, and before what comes in there
+        let f0 kept_behind[0]
+        let f1 kept_behind[1]
+        kept_node.put(0, h1)
+        kept_offset.put(0, a1)
+        kept_behind.put(0, false)
+        kept_node.put(1, h1)
+        kept_offset.put(1, a1)
+        kept_behind.put(1, false)
+        let done erase_between(h1, a1, h2, a2, c)
+        if done = 1
+        {
+            tidy()
+            mend()
+        }
+        kept_behind.put(0, f0)
+        kept_behind.put(1, f1)
+        if done = 0
+            return give_up(mark, n0, o0, n1, o1)
+        1
+    }
+
+    ; Text typed: what is selected (slots 0 and 1) goes, the text comes in
+    ; at the caret (slot 1). 1 taken, 0 refused and nothing has changed.
+    procedure type(mutable this: ref[Session], text: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        let mark document.done_count()
+        if erase() = 0
+            return 0
+        let h kept_node[1]
+        let at kept_offset[1]
+        if replace_text(false, h, at, at, text) = 0
+            return give_up(mark, n0, o0, n1, o1)
+        1
+    }
+
+    ; An element without content, by name, at the caret (slot 1) in the
+    ; place of what is selected (a line break within a paragraph). 1 taken,
+    ; 0 refused and nothing has changed.
+    procedure place_element(mutable this: ref[Session], name: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        let mark document.done_count()
+        if erase() = 0
+            return 0
+        if insert_element(false, kept_node[1], kept_offset[1], name) = 0
+            return give_up(mark, n0, o0, n1, o1)
+        1
+    }
+
+    ; The Enter key: what is selected goes, and the paragraph the caret
+    ; (slot 1) is in becomes two at the caret -- with every element in it
+    ; that the caret is inside of. The second is like the first (`like`),
+    ; and the caret is at its beginning. 1 taken, 0 refused (no paragraph
+    ; there, or the document may not have two) and nothing has changed.
+    procedure break_block(mutable this: ref[Session]) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        let mark document.done_count()
+        if erase() = 0
+            return 0
+        var cur kept_node[1]
+        var at kept_offset[1]
+        let b block_of(cur)
+        if b = NONE
+        {
+            refuse(cur, R_NODE, 0)
+            return give_up(mark, n0, o0, n1, o1)
+        }
+        ; the caret goes behind every seam
+        let flag kept_behind[1]
+        kept_behind.put(1, true)
+        var done: i32 1
+        while (cur <> b) && (done = 1)
+        {
+            if at = 0
+                at := tree.offset_of(cur)
+            else if at = tree.units(cur)
+                at := tree.offset_of(cur) + 1
+            else
+            {
+                done := take(Step(S_SPLIT, cur, at, 0, like(cur), NONE, 0, false, String()), false)
+                at := tree.offset_of(cur) + 1
+            }
+            cur := tree.parent_of(cur)
+        }
+        var second: u32 NONE
+        if done = 1
+        {
+            second := like(b)
+            done := take(Step(S_SPLIT, b, at, 0, second, NONE, 0, false, String()), false)
+        }
+        kept_behind.put(1, flag)
+        if done = 0
+            return give_up(mark, n0, o0, n1, o1)
+        ; (a caret at the end of an element stayed in the first paragraph)
+        var inside kept_node[1] = second
+        if inside = false
+            inside := under(kept_node[1], second)
+        if inside = false
+        {
+            kept_node.put(1, second)
+            kept_offset.put(1, 0)
+        }
+        kept_node.put(0, kept_node[1])
+        kept_offset.put(0, kept_offset[1])
+        1
+    }
 
     ; ---- rules ----
 
