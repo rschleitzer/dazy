@@ -695,6 +695,25 @@ procedure dazy_replace_all(exact: i32, text: pointer[u8], length: i32, with: poi
     session.replace_all(given(text, length), given(with, with_length), exact <> 0)
 }
 
+; ---- islands ----
+
+; elements of this name are islands: parts of the document written as texts of their own
+procedure dazy_island(name: pointer[u8], length: i32) mutable session extern {
+    if session = null
+        return
+    session.island(given(name, length))
+}
+
+; the place in a slot to the beginning of the island it is in, or with `end`
+; to its end: 1, and 0 outside of an island
+procedure dazy_island_edge(slot: i32, end: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.island_edge(slot as u32, end <> 0)
+        return 1
+    0
+}
+
 ; ---- spelling ----
 
 ; Reads a dictionary: `rules` the path of its .aff file, `words` that of

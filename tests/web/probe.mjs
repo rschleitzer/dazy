@@ -1213,6 +1213,23 @@ let steps_walked = 0;
   // sent into it from the structure, it is selected as a whole
   const whole_i = (await editor.outline())[4].node;
   if (!await editor.go_to(whole_i) || await editor.copy() !== 'reader') fail(`sent into what goes as a whole, "${await editor.copy()}" is selected`);
+
+  // ISLANDS (the list and the head, from here on): in one, "everything" is the island, and the
+  // beginning and the end of the document are its own; outside of one they are the document's
+  await core.island('list');
+  await core.island('head');
+  await put(find('two'), 1);
+  if (!await editor.select_all() || await editor.copy() !== 'one\ntwo') fail(`everything in an island is ${JSON.stringify(await editor.copy())}`);
+  await put(find('two'), 1);
+  if (!await editor.document_edge(false) || await editor.selected() || await see() !== where(editor.geometry.left(find('one').element, find('one').own))) fail(`the beginning of an island is at ${await see()}`);
+  if (!await editor.document_edge(true, { extend: true }) || await editor.copy() !== 'one\ntwo') fail(`from the beginning of an island to its end is ${JSON.stringify(await editor.copy())}`);
+  await put(find('Greetings'), 3);
+  if (!await editor.select_all() || await editor.copy() !== 'Greetings') fail(`everything in an island that is a paragraph is ${JSON.stringify(await editor.copy())}`);
+  if (!await editor.insert('Hi') || !(await core.xml()).includes('<head>Hi</head>')) fail('typing does not take the place of everything in an island');
+  await editor.undo();
+  await put(find('Hello,'), 1);
+  if (!await editor.select_all() || !(await editor.copy()).startsWith('Greetings\nHello, dear reader') || !(await editor.copy()).endsWith('one\ntwo')) fail(`everything outside of an island is ${JSON.stringify(await editor.copy())}`);
+  await pristine('islands, all back');
 }
 
 if (failures.length > 0) {

@@ -1898,6 +1898,27 @@ define Check
         if (s.select(2) = false) || (s.kept_holder(0) <> (p as i32)) || (s.kept_at(0) <> 0) || (stands(s, p, s.units(p)) = false)
             return 51
 
+        ; islands: the beginning and the end of the part a place is in -- what holds paragraphs,
+        ; or a paragraph; outside of one the place stays; of two the inner one
+        s.island("list")
+        s.island("head")
+        let second_item s.element_node(9) as u32
+        s.keep(1, two_bold, 1, true)
+        if (s.island_edge(1, false) = false) || (stands(s, one, 0) = false)
+            return 70
+        if (s.island_edge(1, true) = false) || (stands(s, second_item, s.units(second_item)) = false)
+            return 71
+        s.keep(1, head, 4, true)
+        if (s.island_edge(1, true) = false) || (stands(s, head, 9) = false) || (s.island_edge(1, false) = false) || (stands(s, head, 0) = false)
+            return 72
+        s.keep(1, p, 3, true)
+        if s.island_edge(1, false) || s.island_edge(1, true) || (stands(s, p, 3) = false)
+            return 73
+        s.island("item")
+        s.keep(1, two_bold, 1, true)
+        if (s.island_edge(1, false) = false) || (stands(s, second_item, 0) = false)
+            return 74
+
         ; paragraphs: to the beginning of this one, of the one before, and forward to the next
         s.keep(1, italic, 3, true)
         if (s.move_block(1, false) = false) || (stands(s, p, 0) = false)

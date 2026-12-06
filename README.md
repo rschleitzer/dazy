@@ -177,6 +177,11 @@ group, the tokens it takes (`attributes_of`, `set_attribute_of` -- the DTD
 decides here too), and the document as it is written, with the element of
 the caret in it (`source`). The sample page shows the three in a panel.
 
+A document may have parts that are written as texts of their own: a host
+names the elements that are such islands (`islands`), and with the caret in
+one, the beginning and the end of the document (Ctrl+Home, Ctrl+End) and
+everything (Ctrl+A) are those of the island.
+
 Spelling (`packages/dazy/0.1.0/dazy/Spell.scaly`): a dictionary as the free
 spelling dictionaries are written -- words with the flags of their rules, and
 the rules: endings and beginnings with their conditions, what goes together

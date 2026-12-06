@@ -100,6 +100,14 @@ export class Core {
     return this.library.text(at, await this.#ask('dazy_length'));
   }
 
+  // ---- islands ----
+  // elements of this name are islands: parts of the document that are
+  // written as texts of their own
+  island(name) { return this.#ask('dazy_island', [], [name]); }
+  // the place in a slot to the beginning (or the end) of the island it is
+  // in; false outside of an island
+  async island_edge(slot, end) { return await this.#ask('dazy_island_edge', [slot, end ? 1 : 0]) === 1; }
+
   // ---- spelling ----
   // Reads a dictionary from two of `files`: the rules (.aff) and the words
   // (.dic), as the free spelling dictionaries are written. 0: read; 1 its

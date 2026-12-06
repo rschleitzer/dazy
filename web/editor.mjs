@@ -54,7 +54,7 @@ export function prolog_of(text) {
 }
 
 export class Editor {
-  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, attributes = {}, paragraph = '', lists = {}, table = null }) {
+  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [] }) {
     this.core = core;
     this.engine = engine;
     this.prolog = prolog;
@@ -87,6 +87,10 @@ export class Editor {
     // without tables.
     this.table = table;
     this.table_names = table ? [table.table, table.row, table.cell, paragraph].filter(name => name) : [];
+    // the elements that are islands: parts of the document written as
+    // texts of their own (what "the beginning", "the end" and "everything"
+    // are, where the caret is in one)
+    this.islands = islands;
     // marks switched with nothing selected: what is typed next has them
     // the other way than the text it is typed into
     this.pending = new Set();
@@ -108,6 +112,7 @@ export class Editor {
     const opened = await this.core.open(path, { declaration: this.declaration });
     if (opened.status !== 0) return opened;
     if (this.table) await this.core.cell(this.table.cell);
+    for (const name of this.islands) await this.core.island(name);
     await this.set();
     const first = this.geometry.line_beside(-1, 1);
     if (first >= 0) await this.#go(this.geometry.line_start(first), false);
@@ -464,19 +469,30 @@ export class Editor {
     return this.#go(end ? this.geometry.line_end(line) : this.geometry.line_start(line), extend);
   }
 
-  // to the beginning or the end of the document
-  async document_edge(end, { extend = false } = {}) {
+  // to the beginning or the end of the document -- in an island, of the island
+  document_edge(end, { extend = false } = {}) { return this.#edge(end, extend, true); }
+  async #edge(end, extend, island) {
     this.column = null;
+    if (island && await this.core.island_edge(FOCUS, end)) {
+      if (!extend) await this.#collapse();
+      this.bound = end ? 'before' : 'after';
+      this.typing = false;
+      this.pending.clear();
+      return true;
+    }
     const g = this.geometry;
     const line = end ? g.line_beside(g.lines.length, -1) : g.line_beside(-1, 1);
     if (line < 0) return false;
     return this.#go(end ? g.line_end(line) : g.line_start(line), extend);
   }
 
-  // everything, from the first character on the pages to the last
+  // everything, from the first character on the pages to the last -- in an
+  // island, everything of the island (and outside of one the document, also
+  // where that begins with an island)
   async select_all() {
-    if (!await this.document_edge(false)) return false;
-    return this.document_edge(true, { extend: true });
+    const island = await this.core.island_edge(FOCUS, false);
+    if (!await this.#edge(false, false, island)) return false;
+    return this.#edge(true, true, island);
   }
 
   // the word, or the paragraph, at a point of a page (a double and a
