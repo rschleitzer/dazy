@@ -1443,6 +1443,78 @@ define Check
         0
     }
 
+    ; a value made where it is used, in a routine that ends
+    procedure role_set(mutable d: ref[Document], mutable t: ref[Tree], p: u32, n: int) returns bool
+    {
+        let made "role number `n`, made on a page that goes when this routine ends"
+        d.edit(Step(S_ATTRIBUTE, p, 0, 0, NONE, t.intern("role"), NONE, true, made)).kind <> S_REFUSED
+    }
+
+    ; other text, written where that page was
+    function churned(rounds: int) returns int
+    {
+        var sum: int 0
+        var i: int 0
+        while i < rounds
+        {
+            let text "XXXX XXXX XXXX XXXX XXXX XXXX XXXX XXXX XXXX XXXX XXXX XXXX XXXX XXXX XXXX `i`"
+            sum := sum + (text.get_length() as int)
+            i := i + 1
+        }
+        sum
+    }
+
+    ; The value of a step is the document's from the step on: after the
+    ; routine that made it has ended it is still the value it was, in the
+    ; history as it is copied and in the document when the step is taken
+    ; back and again.
+    procedure test_value_kept() returns int io
+    {
+        ; what a page held is overwritten when it goes back
+        Page.enable_poison()
+        let anchor String("x")
+        let host Page.get(anchor.get_buffer() as pointer[void])
+        let ps parsed(host, "/tmp/dazy-test-value.xml", "<letter><head>H</head><p>one</p></letter>")
+        if ps.get_n_errors() > 0
+            return 1
+        var t Tree.make(host)
+        if Load.fill(t, ps) = false
+            return 2
+        let dtd ps.get_current_dtd()
+        let syntax ps.get_syntax()
+        if dtd = null
+            return 3
+        if syntax = null
+            return 3
+        var d Document.make(host, t, dtd, syntax)
+        let p t.next_of(t.first_of(t.first_of(0)))
+        if role_set(d, t, p, 7) = false
+            return 4
+        let with_role t.xml(0)
+        if churned(50) = 0
+            return 5
+        ; ... also where the history is copied before the step is taken back
+        let next Page.allocate_page()
+        let copy d.copy_to(next, 40)
+        let kept copy.forth_at(0).value.equals("role number 7, made on a page that goes when this routine ends")
+        next.deallocate_extensions()
+        Page.release_page(next)
+        if kept = false
+            return 9
+        if d.undo() <> 1
+            return 6
+        if churned(50) = 0
+            return 5
+        if d.redo() <> 1
+            return 7
+        if t.xml(0).equals(with_role) = false
+        {
+            print(t.xml(0))
+            return 8
+        }
+        0
+    }
+
     ; A document too large for one page of helpers is copied, and the copy
     ; given back: the bytes alive are those from before, so the list of
     ; living nodes went back with all the pages it had grown onto.

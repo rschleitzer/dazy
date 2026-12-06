@@ -779,17 +779,21 @@ define Document
 
     ; ---- back and again ----
 
+    ; (the step is kept with a value of the document's own: the one it came
+    ; with is its caller's, and may be gone before the history is read)
     procedure record(mutable this: ref[Document], s: Step, inverse: Step)
     {
+        let host Page.get(this as pointer[void])
+        let kept copied(host, s)
         if done < forth.get_length()
         {
-            forth.put(done, s)
+            forth.put(done, kept)
             back.put(done, inverse)
             groups.put(done, group)
         }
         else
         {
-            forth.add(s)
+            forth.add(kept)
             back.add(inverse)
             groups.add(group)
         }
