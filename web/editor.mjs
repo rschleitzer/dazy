@@ -548,6 +548,86 @@ export class Editor {
     return this.#changed();
   }
 
+  // ---- beside the page: the structure, the attributes, the source ----
+
+  // the elements of the document in its order: [{ node, name, depth }]
+  async outline() {
+    const count = await this.core.elements(), out = [], depths = new Map();
+    for (let i = 0; i < count; i++) {
+      const node = await this.core.element_node(i), parent = await this.core.parent(node);
+      const depth = depths.has(parent) ? depths.get(parent) + 1 : 0;
+      depths.set(node, depth);
+      out.push({ node, name: await this.core.name(node), depth });
+    }
+    return out;
+  }
+
+  // the elements the caret is in, from the document element down to the
+  // one that holds it: [{ node, name }]
+  async path() {
+    const focus = await this.core.kept(FOCUS), out = [];
+    if (!focus) return out;
+    for (let node = focus.holder; await this.core.kind(node) === 1; node = await this.core.parent(node))
+      out.unshift({ node, name: await this.core.name(node) });
+    return out;
+  }
+
+  // The caret into an element: to its beginning -- of one that holds
+  // paragraphs, to the beginning of the first of them; one that comes and
+  // goes as a whole is selected.
+  async go_to(node) {
+    if (await this.core.kind(node) !== 1 || !await this.core.in_document(node)) return false;
+    this.column = null;
+    this.typing = false;
+    this.pending.clear();
+    const atom = await this.core.atom(node);
+    if (atom >= 0) {
+      const parent = await this.core.parent(atom), offset = await this.core.offset(atom);
+      await this.core.keep(ANCHOR, parent, offset, true);
+      await this.core.keep(FOCUS, parent, offset + 1, true);
+      this.bound = 'before';
+      return true;
+    }
+    if (!await this.core.keep(FOCUS, node, 0, true)) return false;
+    if (await this.core.block_of(node) < 0) await this.core.move(FOCUS, true);
+    await this.#collapse();
+    this.bound = 'after';
+    return true;
+  }
+
+  // The attributes an element is declared to have, with the value it has
+  // for each (null: none): [{ name, value, required, fixed, id, tokens }]
+  // -- `tokens` the values a group takes, null for one that takes text.
+  async attributes_of(node) {
+    const out = [];
+    for (const declared of await this.core.declared(node)) out.push({ ...declared, value: await this.core.attribute(node, declared.name) });
+    return out;
+  }
+
+  // An attribute of an element set to a value, or with null taken from
+  // it. False where the document does not take it (a value its
+  // declaration has not, a required attribute taken away), where the
+  // element is closed to the user, and where nothing would change.
+  async set_attribute_of(node, name, value) {
+    if (await this.core.kind(node) !== 1 || await this.core.attribute(node, name) === value) return false;
+    this.typing = false;
+    await this.core.group();
+    if (!await (value === null ? this.core.remove_attribute(node, name) : this.core.set_attribute(node, name, value))) return false;
+    await this.set();
+    return true;
+  }
+
+  // The document as it is written, and in it the element the caret is
+  // in: { xml, from, to } -- from = to = 0 without a caret.
+  async source() {
+    const xml = await this.core.xml(), focus = await this.core.kept(FOCUS);
+    const before = focus ? await this.core.source_from(focus.holder) : -1;
+    if (before < 0) return { xml, from: 0, to: 0 };
+    // (the core counts bytes; a text here counts in units of UTF-16)
+    const from = new TextDecoder().decode(new TextEncoder().encode(xml).subarray(0, before)).length;
+    return { xml, from, to: from + (await this.core.xml(focus.holder)).length };
+  }
+
   // ---- tables (see `table`) ----
 
   // whether the caret is in a cell of a table

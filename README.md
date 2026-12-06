@@ -158,6 +158,14 @@ stays in the column. Not here: cells that span rows or columns, cells that
 hold paragraphs of their own, widths of columns, and what is selected
 across cells taken out of each.
 
+Beside the page the editor answers three things a structured document is
+asked: its structure (`outline`, the elements in their order and depth;
+`path`, those the caret is in; `go_to`, the caret into one of them), the
+attributes an element is declared to have, with their values and, for a
+group, the tokens it takes (`attributes_of`, `set_attribute_of` -- the DTD
+decides here too), and the document as it is written, with the element of
+the caret in it (`source`). The sample page shows the three in a panel.
+
 A command the document may not take is not taken: the DTD decides after
 every step, so the backspace key does not join a paragraph with bold text
 to a heading that takes none, and the Enter key makes no second heading.

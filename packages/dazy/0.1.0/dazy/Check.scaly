@@ -2964,6 +2964,79 @@ define Check
         0
     }
 
+    ; Beside the page: what an element is declared to have, and where it
+    ; stands in the document as it is written.
+    procedure test_beside() returns int io
+    {
+        let anchor String("x")
+        let home Page.get(anchor.get_buffer() as pointer[void])
+        var all StringBuilder()
+        all.append(prolog())
+        all.append("<letter id=\"l\"><head>Head</head><p id=\"a\" align=\"right\">one &amp; <b>two <i>th€ee</i></b> four</p><p>five</p><list><item mark=\"1\">seven</item></list></letter>\n")
+        File.write_from_string("/tmp/dazy-test-beside.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-beside.xml", &status)
+        var s opened
+        if s = null
+            return 1
+        let letter s.element_node(0) as u32
+        let head s.element_node(1) as u32
+        let pa s.element_node(2) as u32
+        let bold s.element_node(3) as u32
+        let italic s.element_node(4) as u32
+        let five s.element_node(5) as u32
+        let item s.element_node(7) as u32
+        ; what is declared: names in the order of the declaration, what each is, the tokens of a group
+        if s.declared(pa).equals("id\tI\t\nrole\t\t\nalign\t\tleft center right justify\nindent\t\t1 2 3\n") = false
+            return 10
+        if (s.declared(item).equals("mark\tR\t\n") = false) || (s.declared(head).get_length() <> 0) || (s.declared(0).get_length() <> 0)
+            return 11
+        if s.declared(letter).equals("lang\t\tde en\nid\tI\t\n") = false
+            return 12
+        ; where a node stands in what is written: what is written from there on begins with it
+        let whole s.xml(0)
+        if (s.source_from(letter) <> 0) || (s.source_from(NONE) <> (0 - 1))
+            return 20
+        if (begins_at(whole, s.source_from(head), s.xml(head)) = false) || (begins_at(whole, s.source_from(pa), s.xml(pa)) = false)
+            return 21
+        if (begins_at(whole, s.source_from(bold), s.xml(bold)) = false) || (begins_at(whole, s.source_from(italic), s.xml(italic)) = false)
+            return 22
+        if (begins_at(whole, s.source_from(five), s.xml(five)) = false) || (begins_at(whole, s.source_from(item), s.xml(item)) = false)
+            return 23
+        ; (the text behind an element with characters of more than one byte: counted in bytes)
+        let four s.next(bold) as u32
+        if (begins_at(whole, s.source_from(four), " four</p>") = false) || (s.source_from(four) <= s.source_from(italic))
+            return 24
+        ; a node that is in no document any more
+        s.keep(0, five, 0, true)
+        s.keep(1, pa, 0, true)
+        s.group()
+        s.keep(0, pa, 4, true)
+        s.keep(1, five, 2, true)
+        if (s.erase() <> 1) || (s.source_from(bold) <> (0 - 1))
+            return 25
+        s.close()
+        0
+    }
+
+    ; whether a text stands in another at a place (in bytes)
+    function begins_at(whole: String, at: i32, part: String) returns bool
+    {
+        if at < 0
+            return false
+        let from at as size_t
+        if (from + part.get_length()) > whole.get_length()
+            return false
+        var i: size_t 0
+        while i < part.get_length()
+        {
+            if (whole.get(from + i) as u32) <> (part.get(i) as u32)
+                return false
+            i := i + 1
+        }
+        true
+    }
+
     ; A session opened, used and closed leaves nothing behind: the bytes
     ; alive after the third are those after the second.
     procedure test_session() returns int io

@@ -658,6 +658,23 @@ procedure dazy_listed(lists: pointer[u8], lists_length: i32) returns i32 mutable
     0
 }
 
+; ---- beside the page ----
+
+; the attributes an element is declared to have, a line for each: name,
+; tab, R F I for required, fixed, an ID, tab, the tokens of a group
+procedure dazy_declared(node: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.declared(node as u32))
+}
+
+; how many bytes of the document as written stand before a node, -1 for none
+procedure dazy_source_from(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.source_from(node as u32)
+}
+
 ; ---- tables ----
 
 ; elements of this name are cells of a table: they stay where they are

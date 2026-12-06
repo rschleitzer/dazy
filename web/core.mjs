@@ -247,6 +247,21 @@ export class Core {
   // these lists
   async listed(lists) { return await this.#ask('dazy_listed', [], [lists.join(' ')]) === 1; }
 
+  // ---- beside the page ----
+  // The attributes an element is declared to have: [{ name, required,
+  // fixed, id, tokens }] -- `tokens` the values of a group, null for an
+  // attribute that takes text.
+  async declared(node) {
+    const said = await this.#said('dazy_declared', [node]);
+    return said.split('\n').filter(line => line).map(line => {
+      const [name, flags, tokens] = line.split('\t');
+      return { name, required: flags.includes('R'), fixed: flags.includes('F'), id: flags.includes('I'), tokens: tokens ? tokens.split(' ') : null };
+    });
+  }
+  // how many bytes (UTF-8) of the document as it is written (`xml()`)
+  // stand before a node of it, -1 for a node that is not in it
+  source_from(node) { return this.#ask('dazy_source_from', [node]); }
+
   // ---- tables ----
   // Elements of this name are cells of a table. They stay where they are:
   // what is selected from one cell into another, or from outside into

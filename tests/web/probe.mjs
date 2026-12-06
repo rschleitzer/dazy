@@ -913,6 +913,36 @@ let steps_walked = 0;
   while (await editor.undo());
   await pristine('a table, all back');
 
+  // beside the page: the structure of the document and where the caret is in it
+  await put(find('reader'), 2);
+  const outline = await editor.outline(), path = await editor.path();
+  if (outline.map(e => e.name).join(' ') !== 'letter head p b i br p list item item b' || outline.map(e => e.depth).join('') !== '01123211223') fail(`the outline is ${outline.map(e => e.name + e.depth).join(' ')}`);
+  if (path.map(p => p.name).join(' ') !== 'letter p b i' || path[3].node !== outline[4].node) fail(`the caret in "reader" is in ${path.map(p => p.name).join(' ')}`);
+  // ... the attributes an element is declared to have, set as far as the DTD takes them
+  const p1 = path[1].node, declared = await editor.attributes_of(p1);
+  if (declared.map(a => a.name).join(' ') !== 'id role align indent' || declared[0].value !== 'p1' || !declared[0].id || declared[2].value !== null
+    || declared[2].tokens.join(' ') !== 'left center right justify' || declared[1].tokens !== null || declared[1].required) fail(`a paragraph is said to have ${JSON.stringify(declared)}`);
+  if (!await editor.set_attribute_of(p1, 'align', 'right') || !await has('<p id="p1" align="right">') || Math.abs(ends('behind') - RIGHT) > 2) fail('an attribute set beside the page is not set, or the page does not show it');
+  if (await editor.set_attribute_of(p1, 'align', 'middle') || await editor.set_attribute_of(p1, 'align', 'right') || await editor.set_attribute_of(p1, 'colour', 'red') || await editor.set_attribute_of(0, 'align', 'left')) fail('a value the declaration has not, a value that is there already, an attribute it has not or of no element is set');
+  if (!await editor.set_attribute_of(p1, 'align', null) || await core.xml() !== original) fail('an attribute taken away beside the page does not leave the document it was');
+  const first_item = outline[8].node;
+  if (!(await editor.attributes_of(first_item))[0].required || await editor.set_attribute_of(first_item, 'mark', null) || !await editor.set_attribute_of(first_item, 'mark', 'a') || !await has('<item mark="a">one</item>')) fail('a required attribute is taken away, or not set to another value');
+  while (await editor.undo());
+  await pristine('attributes set beside the page, all back');
+  // ... a click on an element of the structure: the caret goes into it
+  w = find('Greetings');
+  if (!await editor.go_to(outline[1].node) || await see() !== where(editor.geometry.left(w.element, w.own)) || (await editor.path()).map(p => p.name).join(' ') !== 'letter head') fail(`the caret sent into the head is at ${await see()}`);
+  w = find('one');
+  if (!await editor.go_to(outline[7].node) || await see() !== where(editor.geometry.left(w.element, w.own)) || (await editor.path()).map(p => p.name).join(' ') !== 'letter list item') fail(`the caret sent into the list is at ${await see()}, in ${(await editor.path()).map(p => p.name).join(' ')}`);
+  if (await editor.go_to(0) || await editor.go_to(-1)) fail('the caret is sent into what is no element');
+  // ... and the document as it is written, with the element of the caret in it
+  await put(find('two'), 1);
+  let written = await editor.source();
+  if (written.xml !== original || written.xml.slice(written.from, written.to) !== '<b>two</b>' || written.from !== original.indexOf('<b>two</b>')) fail(`the element of the caret in the source is ${JSON.stringify(written.xml.slice(written.from, written.to))} at ${written.from}`);
+  await put(find('Grüße'), 2);
+  written = await editor.source();
+  if (written.xml.slice(written.from, written.to) !== '<p role="a &quot;b&quot;">Grüße – ä ö ü ß €</p>') fail(`the paragraph of the caret in the source is ${JSON.stringify(written.xml.slice(written.from, written.to))}`);
+
   // an element that comes and goes as a whole (the i, from here on): a
   // click takes all of it, the caret crosses it in one step
   await core.protect(2, 'i');
@@ -952,6 +982,9 @@ let steps_walked = 0;
   if (!await editor.erase(-1) || !(await core.xml()).includes('<b>dear </b>!') || await see() !== where(editor.geometry.right(find('dear').element, find('dear').own + 4))) fail('the backspace key behind what goes as a whole does not take it');
   await editor.undo();
   await pristine('what goes as a whole taken by the backspace key, and back');
+  // sent into it from the structure, it is selected as a whole
+  const whole_i = (await editor.outline())[4].node;
+  if (!await editor.go_to(whole_i) || await editor.copy() !== 'reader') fail(`sent into what goes as a whole, "${await editor.copy()}" is selected`);
 }
 
 if (failures.length > 0) {

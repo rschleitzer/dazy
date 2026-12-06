@@ -402,6 +402,52 @@ define Document
         0
     }
 
+    ; The attributes an element is declared to have, a line for each: its
+    ; name, a tab, a letter for each thing it is (R required, F fixed, I
+    ; an ID), a tab, and the tokens of a group, parted by spaces.
+    procedure declared(mutable this: ref[Document], e: u32) returns String
+    {
+        var out StringBuilder()
+        let type type_of(e)
+        if type = null
+            return out.to_string()
+        let defs type.get_attribute_def()
+        if defs = null
+            return out.to_string()
+        var i: size_t 0
+        while i < defs.size()
+        {
+            let d defs.def(i)
+            if d <> null
+            {
+                out.append(Load.utf8(d.get_name()))
+                out.append "\t"
+                if d.get_ad_kind() = DADK_REQUIRED
+                    out.append "R"
+                if d.is_fixed()
+                    out.append "F"
+                if d.is_id()
+                    out.append "I"
+                out.append "\t"
+                let tokens d.get_tokens()
+                if tokens <> null
+                {
+                    var j: size_t 0
+                    while j < tokens.get_length()
+                    {
+                        if j > 0
+                            out.append " "
+                        out.append(Load.utf8(tokens[j]))
+                        j := j + 1
+                    }
+                }
+                out.append "\n"
+            }
+            i := i + 1
+        }
+        out.to_string()
+    }
+
     ; 0 for an element that is valid with everything in it
     procedure under(mutable this: ref[Document], e: u32) returns u32
     {

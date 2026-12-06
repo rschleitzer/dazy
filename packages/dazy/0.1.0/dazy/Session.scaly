@@ -2529,6 +2529,50 @@ define Session
         true
     }
 
+    ; ---- beside the page: the declaration of an element, the source ----
+
+    ; the attributes an element is declared to have (see Document
+    ; `declared`); "" for what is no element of the document
+    procedure declared(mutable this: ref[Session], n: u32) returns String
+    {
+        if tree.is_element(n) = false
+            return String()
+        document.declared(n)
+    }
+
+    ; How many bytes of the document as it is written (`xml` of node 0)
+    ; stand before a node of it; -1 for a node that is not in it. (For
+    ; who shows the source beside the page, and in it where the caret is.)
+    procedure source_from(this: ref[Session], n: u32) returns i32
+    {
+        if tree.is_node(n) = false
+            return 0 - 1
+        if tree.in_document(n) = false
+            return 0 - 1
+        var before: size_t 0
+        var e n
+        while true
+        {
+            let p tree.parent_of(e)
+            if p = NONE
+                break
+            ; what p writes before e: all of it, less its end tag, less e
+            ; and what follows e
+            var total tree.xml(p).get_length()
+            if tree.is_element(p)
+                total := total - (tree.name_of(p).get_length() + 3)
+            var s e
+            while s <> NONE
+            {
+                total := total - tree.xml(s).get_length()
+                s := tree.next_of(s)
+            }
+            before := before + total
+            e := p
+        }
+        before as i32
+    }
+
     ; ---- tables ----
     ;
     ; A table is rows of cells. Which elements are the table, its rows and

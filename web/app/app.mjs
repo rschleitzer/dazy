@@ -26,7 +26,7 @@ const handles_name = asked.get('handles') ?? 'letter.json';
 // value of an attribute, those of a table, two for an attribute that goes in steps. A button
 // keeps the keys where they are (it takes no focus) and shows what the
 // selection has.
-function bar(element, editor, view, handles) {
+function bar(element, editor, view, handles, told) {
   const shown = [];
   const button = (label, command, pressed) => {
     const b = document.createElement('button');
@@ -65,12 +65,86 @@ function bar(element, editor, view, handles) {
     tool('column \u00d7', () => editor.delete_column());
     if (handles.table.border) tool('borders', () => editor.toggle_border(), () => editor.border_now());
   }
-  view.on_change = async () => {
+  told.push(async () => {
     for (const show of shown) await show();
     const inside = tools.length > 0 && await editor.in_table();
     for (const b of tools) b.hidden = !inside;
+  });
+}
+
+// Beside the pages: the structure of the document (a click goes to the
+// element), the attributes of the element the caret is in, or of one it is
+// in further up (set here, as far as the DTD takes them), and the document
+// as it is written, with the element of the caret marked. Each is kept up
+// to date while it is open.
+function beside(element, editor, view, told) {
+  const section = (title, open) => {
+    const details = document.createElement('details'), summary = document.createElement('summary'), body = document.createElement('div');
+    details.open = open;
+    summary.textContent = title;
+    details.append(summary, body);
+    details.addEventListener('toggle', () => view.on_change());
+    element.appendChild(details);
+    return { details, body };
   };
-  view.on_change();
+  const structure = section('structure', true), attributes = section('attributes', true), source = section('source', false);
+  // which element of the path the attributes are shown of: so many up from the innermost
+  let up = 0, last = '';
+  told.push(async () => {
+    const path = await editor.path(), here = new Set(path.map(p => p.node));
+    if (path.map(p => p.node).join() !== last) { up = 0; last = path.map(p => p.node).join(); }
+    if (structure.details.open) {
+      structure.body.replaceChildren();
+      for (const { node, name, depth } of await editor.outline()) {
+        const line = document.createElement('div');
+        line.className = 'element' + (here.has(node) ? ' here' : '');
+        line.style.paddingLeft = depth * 14 + 'px';
+        line.textContent = name;
+        line.addEventListener('mousedown', event => event.preventDefault());
+        line.addEventListener('click', () => { view.run(() => editor.go_to(node)); view.input.focus({ preventScroll: true }); });
+        structure.body.appendChild(line);
+      }
+    }
+    if (attributes.details.open) {
+      attributes.body.replaceChildren();
+      const crumbs = document.createElement('div');
+      crumbs.className = 'crumbs';
+      path.forEach((p, i) => {
+        const crumb = document.createElement('button');
+        crumb.type = 'button';
+        crumb.textContent = p.name;
+        crumb.setAttribute('aria-pressed', String(i === path.length - 1 - up));
+        crumb.addEventListener('mousedown', event => event.preventDefault());
+        crumb.addEventListener('click', () => { up = path.length - 1 - i; view.on_change(); });
+        crumbs.appendChild(crumb);
+      });
+      attributes.body.appendChild(crumbs);
+      const shown = path[path.length - 1 - up];
+      for (const a of shown ? await editor.attributes_of(shown.node) : []) {
+        const row = document.createElement('label'), name = document.createElement('span');
+        name.textContent = a.name + (a.required ? ' *' : '');
+        let field;
+        if (a.tokens) {
+          field = document.createElement('select');
+          for (const token of a.required ? a.tokens : ['', ...a.tokens]) field.add(new Option(token === '' ? '\u2013' : token, token));
+        } else field = document.createElement('input');
+        field.value = a.value ?? '';
+        field.disabled = a.fixed;
+        field.addEventListener('change', async () => {
+          await view.run(() => editor.set_attribute_of(shown.node, a.name, field.value === '' && !a.required ? null : field.value));
+          // (what the document did not take is not shown as if it had)
+          view.on_change();
+        });
+        row.append(name, field);
+        attributes.body.appendChild(row);
+      }
+    }
+    if (source.details.open) {
+      const { xml, from, to } = await editor.source(), mark = document.createElement('mark');
+      mark.textContent = xml.slice(from, to);
+      source.body.replaceChildren(xml.slice(0, from), mark, xml.slice(to));
+    }
+  });
 }
 
 async function bytes(path) {
@@ -93,7 +167,12 @@ try {
   if (opened.status !== 0) throw new Error(`${name} is not opened (${opened.status})\n${opened.messages}`);
   const view = new View(editor, document.getElementById('pages'));
   await view.refresh();
-  bar(document.getElementById('bar'), editor, view, handles);
+  // (who shows what the selection has is told after every command)
+  const told = [];
+  view.on_change = async () => { for (const tell of told) await tell(); };
+  bar(document.getElementById('bar'), editor, view, handles, told);
+  beside(document.getElementById('beside'), editor, view, told);
+  await view.on_change();
   said.textContent = `${name}, set by ${stylesheet}: click into the text and type`;
   // for a look from the console
   globalThis.dazy = { editor, view, core, engine };
