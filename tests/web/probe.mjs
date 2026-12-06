@@ -800,6 +800,46 @@ let steps_walked = 0;
   await put(find('Greetings'), 2);
   if (await editor.set_attribute('align', 'center') || await core.can_undo() || await editor.set_attribute('colour', 'red')) fail('a head is given an alignment, or an attribute the documents do not have is set');
 
+  // lists: the paragraph of the caret becomes an item of a list, of one
+  // kind and of the other, and the page shows it
+  const has = async (piece) => (await core.xml()).includes(piece);
+  await put(find('Grüße'), 2);
+  if ((await editor.lists_now()).bullets || !await editor.toggle_list('bullets') || !await has('</p><ul><li>Grüße – ä ö ü ß €</li></ul><list>')) fail('a paragraph is not made the item of a list');
+  w = find('Grüße');
+  g = editor.geometry;
+  if (!(await editor.lists_now()).bullets || (await editor.lists_now()).numbers) fail('the item of a list of bullets is not said to be one, or one of numbers');
+  // (further in, and behind its mark, which is no text of the document)
+  if (g.left(w.element, w.own).x <= MARGIN + STEP) fail(`an item is not set as one: its text begins at ${g.left(w.element, w.own).x}, not behind a mark at ${MARGIN + STEP}`);
+  if (await see() !== where(g.left(w.element, w.own + 2))) fail(`a paragraph made an item, the caret is at ${await see()}, not where it was in the text`);
+  const bullet_x = g.left(w.element, w.own).x;
+  if (!await editor.toggle_list('numbers') || !await has('</p><ol><li>Grüße – ä ö ü ß €</li></ol><list>') || !(await editor.lists_now()).numbers || (await editor.lists_now()).bullets) fail('an item of bullets is not made one of numbers');
+  w = find('Grüße');
+  if (editor.geometry.left(w.element, w.own).x === bullet_x) fail('a number is as wide as a bullet: the page did not change with the kind of the list');
+  // the Enter key at its end: a second item; in that, which has no content: the list ends, and what is typed is a paragraph
+  await editor.line_edge(true);
+  if (!await editor.enter() || !await has('€</li><li/></ol>')) fail('the Enter key at the end of an item did not make a second');
+  // (the backspace key behind a character in an item takes the character, and the item stays one)
+  if (!await editor.insert('y') || !await editor.erase(-1) || !await has('€</li><li/></ol>')) fail('a character typed into an item and taken by the backspace key does not leave the item');
+  if (!await editor.enter() || !await has('€</li></ol><p/><list>') || (await editor.lists_now()).numbers) fail('the Enter key in an item without content did not end the list');
+  if (!await editor.insert('x') || !await has('</ol><p>x</p><list>')) fail('behind a list that was ended no paragraph is typed');
+  // the backspace key at the beginning of an item: a paragraph first, then one with the paragraph before
+  await put(find('Grüße'));
+  if (!await editor.erase(-1) || !await has('it.</p><p>Grüße – ä ö ü ß €</p><p>x</p>')) fail('the backspace key at the beginning of an item did not make it a paragraph');
+  w = find('Grüße');
+  if (await see() !== where(editor.geometry.left(w.element, w.own))) fail(`an item made a paragraph by the backspace key, the caret is at ${await see()}`);
+  if (!await editor.erase(-1) || !await has('it.Grüße')) fail('the backspace key at the beginning of the paragraph that was an item did not join it to the one before');
+  while (await editor.undo());
+  await pristine('lists, all back');
+  // switched twice it is the paragraph again (without the attributes it had)
+  await put(find('Grüße'), 2);
+  if (!await editor.toggle_list('bullets') || !await editor.toggle_list('bullets') || !await has('it.</p><p>Grüße – ä ö ü ß €</p><list>')) fail('a list switched on and off does not leave a paragraph');
+  if (!await editor.undo() || !await editor.undo() || await editor.undo()) fail('a list switched on and off is not two groups');
+  await pristine('a list on and off, taken back');
+  // what the document does not take is not done: the first paragraph of a letter is no item
+  await put(find('second'), 2);
+  if (await editor.toggle_list('numbers') || await core.can_undo() || await editor.toggle_list('letters')) fail('the first paragraph of a letter is made an item, or a list the documents do not have is switched');
+  await pristine('a list the document does not take');
+
   // an element that comes and goes as a whole (the i, from here on): a
   // click takes all of it, the caret crosses it in one step
   await core.protect(2, 'i');

@@ -338,7 +338,7 @@ define Check
 
     ; a DTD, as the prolog of an XML document
     function prolog() returns String
-        "<?xml version=\"1.0\"?>\n<!DOCTYPE letter [\n<!ELEMENT letter (head, p+, list?)>\n<!ATTLIST letter lang (de|en) \"de\" id ID #IMPLIED>\n<!ELEMENT head (#PCDATA)>\n<!ELEMENT p (#PCDATA|b|i|br)*>\n<!ATTLIST p id ID #IMPLIED role CDATA #IMPLIED align (left|center|right|justify) #IMPLIED indent (1|2|3) #IMPLIED>\n<!ELEMENT b (#PCDATA|i)*>\n<!ELEMENT i (#PCDATA|b)*>\n<!ELEMENT br EMPTY>\n<!ELEMENT list (item+)>\n<!ELEMENT item (#PCDATA|b|i)*>\n<!ATTLIST item mark CDATA #REQUIRED>\n]>\n"
+        "<?xml version=\"1.0\"?>\n<!DOCTYPE letter [\n<!ELEMENT letter (head, p, (p|ul|ol)*, list?)>\n<!ATTLIST letter lang (de|en) \"de\" id ID #IMPLIED>\n<!ELEMENT head (#PCDATA)>\n<!ELEMENT p (#PCDATA|b|i|br)*>\n<!ATTLIST p id ID #IMPLIED role CDATA #IMPLIED align (left|center|right|justify) #IMPLIED indent (1|2|3) #IMPLIED>\n<!ELEMENT b (#PCDATA|i)*>\n<!ELEMENT i (#PCDATA|b)*>\n<!ELEMENT br EMPTY>\n<!ELEMENT ul (li+)>\n<!ELEMENT ol (li+)>\n<!ELEMENT li (#PCDATA|b|i|br)*>\n<!ATTLIST ol role CDATA #IMPLIED>\n<!ATTLIST li role CDATA #IMPLIED>\n<!ELEMENT list (item+)>\n<!ELEMENT item (#PCDATA|b|i)*>\n<!ATTLIST item mark CDATA #REQUIRED>\n]>\n"
 
     ; a document of that DTD
     function letter() returns String
@@ -2536,6 +2536,207 @@ define Check
             return 36
         if back_to(s, begin) = false
             return 37
+        s.close()
+        0
+    }
+
+    ; Lists: paragraphs become the items of one and paragraphs again, an
+    ; item of one kind an item of another, and lists that come to stand
+    ; side by side are one -- through states the DTD does not take, and not
+    ; at all where what it arrives at is none.
+    procedure test_lists() returns int io
+    {
+        let anchor String("x")
+        let home Page.get(anchor.get_buffer() as pointer[void])
+        var all StringBuilder()
+        all.append(prolog())
+        all.append("<letter><head>Head</head><p id=\"a\">one <b>two</b></p><p>five</p><p role=\"r\">six</p><ol><li>seven</li><li>eight</li><li>nine</li></ol><p>ten</p><list><item mark=\"1\">last</item></list></letter>\n")
+        File.write_from_string("/tmp/dazy-test-lists.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-lists.xml", &status)
+        var s opened
+        if s = null
+            return 1
+        s.block("head")
+        s.block("p")
+        s.block("li")
+        s.block("item")
+        let head s.element_node(1) as u32
+        let pa s.element_node(2) as u32
+        let five s.element_node(4) as u32
+        let six s.element_node(5) as u32
+        let seven s.element_node(7) as u32
+        let ten s.element_node(10) as u32
+        let begin s.xml(0)
+        if (s.xml(five).equals("<p>five</p>") = false) || (s.xml(ten).equals("<p>ten</p>") = false) || (s.xml(seven).equals("<li>seven</li>") = false)
+            return 2
+
+        ; the paragraph of the caret becomes the one item of a list, the caret stays in its text
+        s.group()
+        s.keep(0, five, 1, true)
+        s.keep(1, five, 1, true)
+        if s.listed("ul ol") || (s.list_on("ul li p", "ul ol") <> 1)
+            return 10
+        if s.xml(0).equals("<letter><head>Head</head><p id=\"a\">one <b>two</b></p><ul><li>five</li></ul><p role=\"r\">six</p><ol><li>seven</li><li>eight</li><li>nine</li></ol><p>ten</p><list><item mark=\"1\">last</item></list></letter>") = false
+            return 11
+        if (s.listed("ul") = false) || s.listed("ol") || (s.listed("ol ul") = false)
+            return 12
+        if (s.kept_holder(1) <> s.element_node(5)) || (s.kept_at(1) <> 1) || (s.kept_holder(0) <> s.element_node(5)) || (s.kept_at(0) <> 1)
+            return 13
+        ; (it is one already: nothing to do)
+        if s.list_on("ul li p", "ul ol") <> 0
+            return 14
+        ; ... and a paragraph again, in the place of its list
+        s.group()
+        if (s.list_off("p", "ul ol") <> 1) || (s.xml(0).equals(begin) = false) || s.listed("ul ol")
+            return 15
+        if (s.kept_holder(1) <> s.element_node(4)) || (s.kept_at(1) <> 1)
+            return 16
+        if (s.undo() < 1) || (s.undo() < 1) || (s.xml(0).equals(begin) = false) || s.can_undo()
+            return 17
+
+        ; what the document does not take is not taken, and nothing has changed:
+        ; the first paragraph of a letter is no item
+        s.keep(0, pa, 1, true)
+        s.keep(1, six, 1, true)
+        if (s.list_on("ol li p", "ul ol") <> 0) || (s.refused_reason() <> (R_INVALID as i32)) || (s.xml(0).equals(begin) = false) || s.can_undo()
+            return 20
+        if (s.kept_holder(0) <> (pa as i32)) || (s.kept_holder(1) <> (six as i32)) || (s.kept_at(1) <> 1)
+            return 21
+        ; (and the document is held to its DTD again)
+        if (s.set_attribute(false, six, "align", "middle") <> 0) || (s.refused_reason() <> (R_INVALID as i32)) || s.can_undo()
+            return 22
+
+        ; two paragraphs before a list of the kind: one list with it
+        s.group()
+        s.keep(0, five, 2, true)
+        s.keep(1, six, 1, true)
+        if s.list_on("ol li p", "ul ol") <> 1
+            return 30
+        if s.xml(0).equals("<letter><head>Head</head><p id=\"a\">one <b>two</b></p><ol><li>five</li><li>six</li><li>seven</li><li>eight</li><li>nine</li></ol><p>ten</p><list><item mark=\"1\">last</item></list></letter>") = false
+            return 31
+        if back_to(s, begin) = false
+            return 32
+
+        ; from a paragraph over the items of another kind to the paragraph behind them: one list of this kind
+        s.group()
+        s.keep(0, six, 1, true)
+        s.keep(1, ten, 1, true)
+        if s.listed("ul ol") || (s.list_on("ul li p", "ul ol") <> 1)
+            return 40
+        if s.xml(0).equals("<letter><head>Head</head><p id=\"a\">one <b>two</b></p><p>five</p><ul><li>six</li><li>seven</li><li>eight</li><li>nine</li><li>ten</li></ul><list><item mark=\"1\">last</item></list></letter>") = false
+            return 41
+        ; an item in the middle becomes one of another kind: its list is parted around it
+        let eight s.element_node(8) as u32
+        if s.xml(eight).equals("<li>eight</li>") = false
+            return 42
+        s.keep(0, eight, 1, true)
+        s.keep(1, eight, 1, true)
+        if s.list_on("ol li p", "ul ol") <> 1
+            return 43
+        if s.xml(0).equals("<letter><head>Head</head><p id=\"a\">one <b>two</b></p><p>five</p><ul><li>six</li><li>seven</li></ul><ol><li>eight</li></ol><ul><li>nine</li><li>ten</li></ul><list><item mark=\"1\">last</item></list></letter>") = false
+            return 44
+        ; ... and a paragraph
+        if (s.list_off("p", "ul ol") <> 1) || (s.listed("ul ol"))
+            return 45
+        if s.xml(0).equals("<letter><head>Head</head><p id=\"a\">one <b>two</b></p><p>five</p><ul><li>six</li><li>seven</li></ul><p>eight</p><ul><li>nine</li><li>ten</li></ul><list><item mark=\"1\">last</item></list></letter>") = false
+            return 46
+        ; from the item before it to the item behind it: it is an item between them, and the three lists are one
+        s.keep(0, s.element_node(7) as u32, 1, true)
+        s.keep(1, s.element_node(10) as u32, 1, true)
+        if (s.xml(s.element_node(7) as u32).equals("<li>seven</li>") = false) || (s.xml(s.element_node(10) as u32).equals("<li>nine</li>") = false)
+            return 47
+        if s.listed("ul ol") || (s.list_on("ul li p", "ul ol") <> 1) || (s.listed("ul") = false)
+            return 48
+        if s.xml(0).equals("<letter><head>Head</head><p id=\"a\">one <b>two</b></p><p>five</p><ul><li>six</li><li>seven</li><li>eight</li><li>nine</li><li>ten</li></ul><list><item mark=\"1\">last</item></list></letter>") = false
+            return 49
+        ; the first and the last item become paragraphs: the list stays between them
+        s.keep(0, s.element_node(6) as u32, 0, true)
+        s.keep(1, s.element_node(6) as u32, 0, true)
+        if s.list_off("p", "ul ol") <> 1
+            return 50
+        s.keep(0, s.element_node(10) as u32, 3, true)
+        s.keep(1, s.element_node(10) as u32, 3, true)
+        if s.list_off("p", "ul ol") <> 1
+            return 51
+        if s.xml(0).equals("<letter><head>Head</head><p id=\"a\">one <b>two</b></p><p>five</p><p>six</p><ul><li>seven</li><li>eight</li><li>nine</li></ul><p>ten</p><list><item mark=\"1\">last</item></list></letter>") = false
+            return 52
+        if (s.kept_holder(1) <> s.element_node(10)) || (s.kept_at(1) <> 3)
+            return 53
+        if back_to(s, begin) = false
+            return 54
+
+        ; what is no plain paragraph is left: alone it is nothing to do
+        s.keep(0, head, 1, true)
+        s.keep(1, head, 1, true)
+        if (s.list_on("ul li p", "ul ol") <> 0) || s.can_undo() || (s.list_off("p", "ul ol") <> 0) || s.can_undo()
+            return 60
+        s.group()
+        s.keep(1, five, 1, true)
+        if (s.list_on("ul li p", "ul ol") <> 0) || s.can_undo()
+            return 61
+        ; from paragraphs into a list, the items become paragraphs and the paragraphs stay
+        s.keep(0, five, 1, true)
+        s.keep(1, seven, 1, true)
+        if s.listed("ul ol") || (s.list_off("p", "ul ol") <> 1)
+            return 62
+        if s.xml(0).equals("<letter><head>Head</head><p id=\"a\">one <b>two</b></p><p>five</p><p role=\"r\">six</p><p>seven</p><ol><li>eight</li><li>nine</li></ol><p>ten</p><list><item mark=\"1\">last</item></list></letter>") = false
+            return 63
+        if back_to(s, begin) = false
+            return 64
+
+        ; from a paragraph into what is no plain paragraph and no item of these lists: that is left
+        s.group()
+        s.keep(0, ten, 1, true)
+        s.keep(1, s.element_node(12) as u32, 1, true)
+        if (s.xml(s.element_node(12) as u32).equals("<item mark=\"1\">last</item>") = false) || (s.list_on("ul li p", "ul ol") <> 1)
+            return 65
+        if s.xml(0).equals("<letter><head>Head</head><p id=\"a\">one <b>two</b></p><p>five</p><p role=\"r\">six</p><ol><li>seven</li><li>eight</li><li>nine</li></ol><ul><li>ten</li></ul><list><item mark=\"1\">last</item></list></letter>") = false
+            return 66
+        if back_to(s, begin) = false
+            return 67
+
+        ; what is closed to the user is left as it is
+        s.protect("p", "role", "r", 1)
+        s.group()
+        s.keep(0, five, 1, true)
+        s.keep(1, ten, 1, true)
+        if s.list_on("ol li p", "ul ol") <> 1
+            return 70
+        if s.xml(0).equals("<letter><head>Head</head><p id=\"a\">one <b>two</b></p><ol><li>five</li></ol><p role=\"r\">six</p><ol><li>seven</li><li>eight</li><li>nine</li><li>ten</li></ol><list><item mark=\"1\">last</item></list></letter>") = false
+            return 71
+        if back_to(s, begin) = false
+            return 72
+        ; ... an item too, with its list parted around it
+        let ol s.element_node(6) as u32
+        let eight s.element_node(8) as u32
+        s.group()
+        if s.set_attribute(true, eight, "role", "r") <> 1
+            return 80
+        s.protect("li", "role", "r", 1)
+        s.keep(0, seven, 1, true)
+        s.keep(1, s.element_node(9) as u32, 1, true)
+        if s.list_off("p", "ul ol") <> 1
+            return 81
+        if s.xml(0).equals("<letter><head>Head</head><p id=\"a\">one <b>two</b></p><p>five</p><p role=\"r\">six</p><p>seven</p><ol><li role=\"r\">eight</li></ol><p>nine</p><p>ten</p><list><item mark=\"1\">last</item></list></letter>") = false
+            return 82
+        if back_to(s, begin) = false
+            return 83
+        ; a list that is closed takes no item more: the command is refused, and nothing has changed
+        s.group()
+        if s.set_attribute(true, ol, "role", "r") <> 1
+            return 84
+        s.protect("ol", "role", "r", 1)
+        let closed s.xml(0)
+        s.keep(0, ten, 1, true)
+        s.keep(1, ten, 1, true)
+        if (s.list_on("ol li p", "ul ol") <> 0) || (s.refused_reason() <> (R_PROTECTED as i32)) || (s.xml(0).equals(closed) = false)
+            return 85
+        if (s.kept_holder(1) <> (ten as i32)) || (s.kept_at(1) <> 1)
+            return 86
+        ; (nothing of the command is left to take back: the next thing taken back is the host's step)
+        if back_to(s, begin) = false
+            return 87
         s.close()
         0
     }

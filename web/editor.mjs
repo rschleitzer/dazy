@@ -53,7 +53,7 @@ export function prolog_of(text) {
 }
 
 export class Editor {
-  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, attributes = {} }) {
+  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, attributes = {}, paragraph = '', lists = {} }) {
     this.core = core;
     this.engine = engine;
     this.prolog = prolog;
@@ -71,6 +71,14 @@ export class Editor {
     // { align: { attribute: 'align' }, indent: { attribute: 'indent',
     // steps: ['1', '2', '3'] } } -- `steps` for one that goes on and back.
     this.attributes = attributes;
+    // The lists, by what a hand calls them: the element that is the list
+    // and the element that is its item ({ bullets: { list: 'ul', item:
+    // 'li' }, numbers: { list: 'ol', item: 'li' } }), and `paragraph`,
+    // the element an item becomes that is no item any more. Without the
+    // two there are no lists to make.
+    this.lists = paragraph ? lists : {};
+    this.plain = paragraph;
+    this.list_names = Array.from(new Set(Object.values(this.lists).map(known => known.list)));
     // marks switched with nothing selected: what is typed next has them
     // the other way than the text it is typed into
     this.pending = new Set();
@@ -493,6 +501,45 @@ export class Editor {
     return block < 0 ? null : this.core.attribute(block, known.attribute);
   }
 
+  // A list, by what a hand calls it (see `lists`), switched: every
+  // paragraph the selection touches becomes an item of one -- one list
+  // with those of its kind beside it --, or, where all of them are items
+  // of one already, a plain paragraph again. The selection stays.
+  async toggle_list(handle) {
+    const known = this.lists[handle];
+    if (!known || !await this.core.kept(FOCUS)) return false;
+    this.typing = false;
+    await this.core.group();
+    if (!(await this.core.listed([known.list])
+      ? await this.core.list_off(this.plain, this.list_names)
+      : await this.core.list_on(known.list, known.item, this.plain, this.list_names))) return false;
+    await this.set();
+    return true;
+  }
+
+  // which list all the paragraphs the selection touches are items of:
+  // { bullets: false, numbers: true }
+  async lists_now() {
+    const now = {};
+    for (const [handle, known] of Object.entries(this.lists)) now[handle] = await this.core.listed([known.list]);
+    return now;
+  }
+
+  // The caret, with nothing selected, in an item of a list: the item's
+  // node, -1 elsewhere.
+  async #item() {
+    if (this.list_names.length === 0 || await this.selected() || !await this.core.listed(this.list_names)) return -1;
+    return this.core.block_of((await this.core.kept(FOCUS)).holder);
+  }
+
+  // the item of the caret is a plain paragraph again (the Enter key in an
+  // item without content, the backspace key at the beginning of one)
+  async #leave_list() {
+    await this.core.group();
+    if (!await this.core.list_off(this.plain, this.list_names)) return false;
+    return this.#changed();
+  }
+
   // which marks the selection has, or what is typed next will have:
   // { bold: true, ... }
   async marks_now() {
@@ -505,13 +552,22 @@ export class Editor {
   // What is selected goes. With nothing selected, what one step of the
   // caret back (-1, the backspace key) or forward (+1) crosses: a
   // character, with `word` a word, a line break -- or the boundary of two
-  // paragraphs, which become one.
+  // paragraphs, which become one. The backspace key at the beginning of an
+  // item of a list makes it a plain paragraph first.
   async erase(direction, { word = false } = {}) {
     this.column = null;
     this.typing = false;
     const focus = await this.core.kept(FOCUS);
     if (!focus) return false;
-    if (!await this.selected() && !(await this.core.move(FOCUS, direction > 0, word)).moved) return false;
+    if (!await this.selected()) {
+      const item = direction < 0 ? await this.#item() : -1;
+      const { moved, crossed } = await this.core.move(FOCUS, direction > 0, word);
+      if (item >= 0 && (!moved || crossed === 0x0A)) {
+        await this.core.keep(FOCUS, focus.holder, focus.at, true);
+        return this.#leave_list();
+      }
+      if (!moved) return false;
+    }
     await this.core.group();
     if (!await this.core.erase()) {
       // (what the document may not lose: the caret back where it was)
@@ -522,11 +578,15 @@ export class Editor {
   }
 
   // The Enter key: what is selected goes, and the paragraph becomes two at
-  // the caret, which is then at the beginning of the second.
+  // the caret, which is then at the beginning of the second. In an item of
+  // a list that has no content the list ends: the item becomes a plain
+  // paragraph.
   async enter() {
     this.column = null;
     this.typing = false;
     if (!await this.core.kept(FOCUS)) return false;
+    const item = await this.#item();
+    if (item >= 0 && await this.core.units(item) === 0) return this.#leave_list();
     await this.core.group();
     if (!await this.core.break_paragraph()) return false;
     await this.#changed();

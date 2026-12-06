@@ -235,6 +235,18 @@ export class Core {
   // comes, back from the first the attribute goes
   async block_step(name, values, direction) { return await this.#ask('dazy_block_step', [direction > 0 ? 1 : 0], [name, values.join(' ')]) === 1; }
 
+  // ---- lists ----
+  // Every paragraph the selection touches becomes an item of a list: the
+  // element `list` around the element `item`, which a plain paragraph
+  // (`plain`) and the item of a list of another kind (`lists`: the names of
+  // all the elements that are lists) become. False if none did.
+  async list_on(list, item, plain, lists) { return await this.#ask('dazy_list_on', [], [`${list} ${item} ${plain}`, lists.join(' ')]) === 1; }
+  // ... and every item of a list it touches a plain paragraph again
+  async list_off(plain, lists) { return await this.#ask('dazy_list_off', [], [plain, lists.join(' ')]) === 1; }
+  // whether every paragraph the selection touches is an item of one of
+  // these lists
+  async listed(lists) { return await this.#ask('dazy_listed', [], [lists.join(' ')]) === 1; }
+
   // the outermost element a node is or is in that comes and goes as a
   // whole (an atomic one, see `protect`): its node, -1 for none
   atom(node) { return this.#ask('dazy_atom', [node]); }

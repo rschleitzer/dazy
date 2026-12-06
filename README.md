@@ -127,14 +127,30 @@ attribute is taken away). What the attribute does to the page is the
 stylesheet's; what it may be is the DTD's, and a paragraph that does not
 take it stays as it is.
 
+A list is an element that holds items, and an item is a paragraph with
+another name. The editor is given the lists of these documents, each the
+element that is the list and the element that is its item, and the element
+a plain paragraph is (`paragraph: 'p', lists: { bullets: { list: 'ul',
+item: 'li' }, numbers: { list: 'ol', item: 'li' } }`). Switching a list on
+makes every paragraph the selection touches an item of one -- one list with
+the lists of its kind before and behind --, an item of another kind an item
+of this; switching it off, the Enter key in an item without content and the
+backspace key at the beginning of an item make the item a plain paragraph
+again, in the place of its list, which is parted around it. Not here: a
+list in an item of a list, items that hold paragraphs, and the attributes
+of a paragraph that becomes an item (they go with its name).
+
 A command the document may not take is not taken: the DTD decides after
 every step, so the backspace key does not join a paragraph with bold text
 to a heading that takes none, and the Enter key makes no second heading.
+(A command that cannot go in steps each of which leaves a valid document --
+a paragraph is no item before it is in a list -- says where it begins and
+where it has arrived: the DTD decides there, over the whole document.)
 
 The clipboard is text: what is copied has a line for every paragraph and
 every line break of the selection; of what is put in, every line goes on in
 a paragraph of its own, or behind a space where the document takes no second
-paragraph. Not here yet: markup in the clipboard, lists, tables.
+paragraph. Not here yet: markup in the clipboard, tables.
 
 Until the next release of Scaly this branch needs a Scaly built from its
 branch `prelude-and-narrowed-methods`: the tests of the package call

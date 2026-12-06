@@ -22,7 +22,7 @@ const stylesheet = asked.get('stylesheet') ?? 'letter.dsl';
 const also = (asked.get('also') ?? 'letter.dtd').split(',').filter(n => n);
 const handles_name = asked.get('handles') ?? 'letter.json';
 
-// A bar of buttons out of the handles: one for every mark, one for every
+// A bar of buttons out of the handles: one for every mark and every list, one for every
 // value of an attribute, two for an attribute that goes in steps. A button
 // keeps the keys where they are (it takes no focus) and shows what the
 // selection has.
@@ -41,6 +41,8 @@ function bar(element, editor, view, handles) {
   button('redo', () => editor.redo());
   for (const handle of Object.keys(handles.marks ?? {}))
     button(handle, () => editor.toggle(handle), async () => (await editor.marks_now())[handle]);
+  for (const handle of Object.keys(handles.lists ?? {}))
+    button(handle, () => editor.toggle_list(handle), async () => (await editor.lists_now())[handle]);
   for (const [handle, known] of Object.entries(handles.attributes ?? {})) {
     for (const value of known.values ?? [])
       button(value, async () => editor.set_attribute(handle, await editor.attribute_now(handle) === value ? null : value),

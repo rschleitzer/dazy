@@ -4,7 +4,7 @@
 <style-specification-body>
 ;; A page for tests/data/letter.xml: every element of the DTD sets its
 ;; text once, and the mark of an item is text the document has only as an
-;; attribute.
+;; attribute -- or has not at all: the items of ul and ol get theirs here.
 (element letter
   (make simple-page-sequence
     page-width: 120mm page-height: 90mm
@@ -23,6 +23,16 @@
 (element b (make sequence font-weight: 'bold (process-children)))
 (element i (make sequence font-posture: 'italic (process-children)))
 (element br (make paragraph-break))
+(element ul (process-children))
+(element ol (process-children))
+(element (ul li)
+  (make paragraph start-indent: 8mm space-after: 2pt
+    (literal "\U-2022; ")
+    (process-children)))
+(element (ol li)
+  (make paragraph start-indent: 8mm space-after: 2pt
+    (literal (string-append (number->string (child-number)) ". "))
+    (process-children)))
 (element list (process-children))
 (element item
   (make paragraph start-indent: 8mm space-after: 2pt

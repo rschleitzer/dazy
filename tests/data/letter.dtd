@@ -1,4 +1,4 @@
-<!ELEMENT letter (head, p+, list?)>
+<!ELEMENT letter (head, p, (p|ul|ol)*, list?)>
 <!ATTLIST letter lang (de|en) "de" id ID #IMPLIED>
 <!ELEMENT head (#PCDATA)>
 <!ELEMENT p (#PCDATA|b|i|br)*>
@@ -6,6 +6,11 @@
 <!ELEMENT b (#PCDATA|i)*>
 <!ELEMENT i (#PCDATA|b)*>
 <!ELEMENT br EMPTY>
+<!ELEMENT ul (li+)>
+<!ELEMENT ol (li+)>
+<!ELEMENT li (#PCDATA|b|i|br)*>
+<!ATTLIST ol role CDATA #IMPLIED>
+<!ATTLIST li role CDATA #IMPLIED>
 <!ELEMENT list (item+)>
 <!ELEMENT item (#PCDATA|b|i)*>
 <!ATTLIST item mark CDATA #REQUIRED>

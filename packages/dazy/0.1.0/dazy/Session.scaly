@@ -2256,6 +2256,259 @@ define Session
         taken
     }
 
+    ; ---- lists ----
+    ;
+    ; A list is an element that holds items, and an item is a paragraph
+    ; with another name. Which elements are lists, which the items of one
+    ; and which the plain paragraph, the host says. To make a paragraph an
+    ; item is to give it the name of the item and a list around it -- one
+    ; list with the lists of its kind before and behind it; to make an
+    ; item a paragraph again is to part its list around it and to give it
+    ; the name of the paragraph in the place of that list. Neither goes
+    ; in steps each of which leaves a valid document: the command goes
+    ; through what is not valid (Document `loosen`) and is taken or not as
+    ; a whole by what it arrives at.
+
+    ; whether the name of an element is one of a list of names parted by
+    ; spaces
+    procedure named_in(this: ref[Session], e: u32, names: String) returns bool
+    {
+        if tree.is_element(e) = false
+            return false
+        let name tree.name_of(e)
+        var i: u32 0
+        while true
+        {
+            let w word_at(names, i)
+            if w.get_length() = 0
+                break
+            if w.equals(name)
+                return true
+            i := i + 1
+        }
+        false
+    }
+
+    ; An element gets another name: a new element of that name around it,
+    ; and it goes itself (its attributes with it). What stood in it stands
+    ; in the new one, which is the answer; NONE where a step is refused.
+    ; (Between the two steps the document is not valid.)
+    procedure rename(mutable this: ref[Session], e: u32, name: String) returns u32
+    {
+        let p tree.parent_of(e)
+        let at tree.offset_of(e)
+        let made tree.element(name)
+        if take(Step(S_WRAP, p, at, at + 1, made, NONE, 0, false, String()), false) = 0
+            return NONE
+        if take(Step(S_UNWRAP, e, 0, 0, NONE, NONE, 0, false, String()), false) = 0
+            return NONE
+        made
+    }
+
+    ; An item comes to be the only one of its list: the list is parted
+    ; before it and behind it. 1, or 0 where a step is refused.
+    procedure alone(mutable this: ref[Session], b: u32) returns i32
+    {
+        let at tree.offset_of(b)
+        if at > 0
+        {
+            let l tree.parent_of(b)
+            if take(Step(S_SPLIT, l, at, 0, like(l), NONE, 0, false, String()), false) = 0
+                return 0
+        }
+        if tree.next_of(b) <> NONE
+        {
+            let l tree.parent_of(b)
+            if take(Step(S_SPLIT, l, 1, 0, like(l), NONE, 0, false, String()), false) = 0
+                return 0
+        }
+        1
+    }
+
+    ; a command that went through what is not valid has arrived: 1 if it
+    ; took all its steps (`done`) and the document is valid; else its steps
+    ; are taken back, and 0
+    procedure arrive(mutable this: ref[Session], done: i32, mark: size_t, n0: u32, o0: u32, n1: u32, o1: u32) returns i32
+    {
+        let wrong document.tighten()
+        if done = 0
+            return give_up(mark, n0, o0, n1, o1)
+        if wrong <> 0
+        {
+            refuse(document.wrong_at(), R_INVALID, wrong)
+            return give_up(mark, n0, o0, n1, o1)
+        }
+        1
+    }
+
+    ; Every paragraph the selection touches becomes an item of a list.
+    ; `names` are three, parted by spaces: the element that is the list,
+    ; the element that is its item, the element that is a plain paragraph;
+    ; `lists` the names of all the elements that are lists. A plain
+    ; paragraph gets the name of the item and a list around it; an item of
+    ; a list of another kind leaves that list for one of this; what is
+    ; neither, or closed to the user, is left. Lists of the kind that come
+    ; to stand side by side are one. 1 if a paragraph became an item; 0 if
+    ; none did or the document does not take it, and nothing has changed.
+    procedure list_on(mutable this: ref[Session], names: String, lists: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        let list word_at(names, 0)
+        let item word_at(names, 1)
+        let plain word_at(names, 2)
+        var b: u32 NONE
+        var last: u32 NONE
+        if touched(&b, &last) = false
+            return refuse(NONE, R_NODE, 0)
+        if plain.get_length() = 0
+            return refuse(NONE, R_NAME, 0)
+        let mark document.done_count()
+        document.loosen()
+        var done: i32 1
+        var changed: i32 0
+        ; the last paragraph that became an item
+        var tail: u32 NONE
+        while (b <> NONE) && (done = 1)
+        {
+            var next: u32 NONE
+            if b <> last
+                next := next_block(b)
+            ; the item it is in the end, NONE if it is left as it is
+            var e: u32 NONE
+            if document.sealed(b) = NONE
+            {
+                let l tree.parent_of(b)
+                if named_in(l, lists)
+                {
+                    if tree.name_of(l).equals(list) = false
+                    {
+                        done := alone(b)
+                        if done = 1
+                        {
+                            if rename(tree.parent_of(b), list) = NONE
+                                done := 0
+                        }
+                        e := b
+                        if (done = 1) && (tree.name_of(b).equals(item) = false)
+                        {
+                            e := rename(b, item)
+                            if e = NONE
+                                done := 0
+                        }
+                    }
+                }
+                else if tree.name_of(b).equals(plain)
+                {
+                    e := rename(b, item)
+                    if e = NONE
+                        done := 0
+                    else
+                    {
+                        let at tree.offset_of(e)
+                        done := wrap(false, tree.parent_of(e), at, at + 1, list)
+                    }
+                }
+            }
+            if (done = 1) && (e <> NONE)
+            {
+                ; one list with the list of the kind before it
+                let before tree.prev_of(tree.parent_of(e))
+                if before <> NONE
+                {
+                    if named_in(before, list)
+                        done := join(false, before)
+                }
+                tail := e
+                changed := 1
+            }
+            b := next
+        }
+        if (done = 1) && (tail <> NONE)
+        {
+            ; ... and with the one behind the last
+            let own tree.parent_of(tail)
+            let behind tree.next_of(own)
+            if behind <> NONE
+            {
+                if named_in(behind, list)
+                    done := join(false, own)
+            }
+        }
+        if arrive(done, mark, n0, o0, n1, o1) = 0
+            return 0
+        if changed = 0
+            return refuse(NONE, R_NODE, 0)
+        1
+    }
+
+    ; Every item of a list the selection touches becomes a plain paragraph
+    ; (`plain` its name) in the place of its list, which is parted around
+    ; it; `lists` are the names of the elements that are lists. 1 if an
+    ; item became a paragraph; 0 if none did or the document does not take
+    ; it, and nothing has changed.
+    procedure list_off(mutable this: ref[Session], plain: String, lists: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        var b: u32 NONE
+        var last: u32 NONE
+        if touched(&b, &last) = false
+            return refuse(NONE, R_NODE, 0)
+        let mark document.done_count()
+        document.loosen()
+        var done: i32 1
+        var changed: i32 0
+        while (b <> NONE) && (done = 1)
+        {
+            var next: u32 NONE
+            if b <> last
+                next := next_block(b)
+            if (document.sealed(b) = NONE) && named_in(tree.parent_of(b), lists)
+            {
+                done := alone(b)
+                if done = 1
+                {
+                    let own tree.parent_of(b)
+                    if rename(b, plain) = NONE
+                        done := 0
+                    else
+                        done := unwrap(false, own)
+                }
+                changed := 1
+            }
+            b := next
+        }
+        if arrive(done, mark, n0, o0, n1, o1) = 0
+            return 0
+        if changed = 0
+            return refuse(NONE, R_NODE, 0)
+        1
+    }
+
+    ; whether every paragraph the selection touches is an item of a list
+    ; whose name is one of `lists`
+    procedure listed(mutable this: ref[Session], lists: String) returns bool
+    {
+        var b: u32 NONE
+        var last: u32 NONE
+        if touched(&b, &last) = false
+            return false
+        while b <> NONE
+        {
+            if named_in(tree.parent_of(b), lists) = false
+                return false
+            if b = last
+                break
+            b := next_block(b)
+        }
+        true
+    }
+
     ; ---- rules ----
 
     ; Elements named `name` ("": any) that have the attribute `attribute`

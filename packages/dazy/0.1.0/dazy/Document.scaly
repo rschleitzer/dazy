@@ -51,6 +51,15 @@
 ; again; a new step forgets what could be taken again. A command of several
 ; steps the last of which is refused takes the others back (`abandon`).
 ;
+; THROUGH WHAT IS NOT VALID. A paragraph does not become an item of a list
+; in steps each of which leaves a document: the item is in no list yet, or
+; the list holds a paragraph. A command says where it begins to go through
+; such states (`loosen`) and where it has arrived (`tighten`); the steps
+; between are taken as the tree takes them -- the rules of protection
+; still hold for the user's --, and at the end the document is looked at,
+; all of it. A command that has not arrived at a document is taken back by
+; who began it (`abandon`).
+;
 ; A LONG SESSION. `copy_to` is the document on a new page with the last
 ; steps that can still be taken back, as many as asked for, and all that
 ; can be taken again; what only older steps held is gone with the old
@@ -129,6 +138,8 @@ define Document
     var done: size_t
     var top: size_t
     var group: u32
+    ; a command is on its way through what need not be valid
+    var loose: bool
 )
 {
     procedure make(host: ref[Page], tree: ref[Tree], dtd: ref[Dtd], syntax: ref[Syntax]) returns ref[Document]
@@ -149,6 +160,7 @@ define Document
         d.done := 0
         d.top := 0
         d.group := 0
+        d.loose := false
         d
     }
 
@@ -625,6 +637,11 @@ define Document
             return inverse
         if in_document = false
             return inverse
+        if loose
+        {
+            record(s, inverse)
+            return inverse
+        }
         let wrong touched(s, inverse)
         if wrong = 0
         {
@@ -634,6 +651,23 @@ define Document
         tree.apply(inverse)
         Step(S_REFUSED, where, R_INVALID, wrong, NONE, NONE, 0, false, String())
     }
+
+    ; from here on steps are taken without the document being looked at
+    procedure loosen(mutable this: ref[Document])
+        loose := true
+
+    ; ... and here it is looked at again, all of it: 0 for a valid one, else
+    ; what is wrong (V_...; `wrong_at` says where). The steps taken since
+    ; `loosen` are still taken.
+    procedure tighten(mutable this: ref[Document]) returns u32
+    {
+        loose := false
+        valid()
+    }
+
+    ; where the last thing found invalid was
+    function wrong_at(this: Document) returns u32
+        where
 
     ; ---- protection ----
 
