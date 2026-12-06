@@ -61,7 +61,25 @@ opened, after typing where the page was "clicked", after a paragraph was
 split, and after three hundred keystrokes; everything taken back, the page
 is byte for byte the first page.
 
-Not here yet: the page drawn, the caret and the selection on it, the keys.
+The beginning of the editor itself is in `web/` too: `geometry.mjs` reads
+from the engine's page description where every character of the document
+stands and which character stands at a point; `editor.mjs` is the editor
+without a screen — the document, its page, a caret, and what a hand does as
+commands by name (so far: a click, typing, backspace and delete within a
+text, undo and redo); `view.mjs` and `app/` put it on a screen: the pages on
+canvases (dazzle's `pages.mjs`), the caret over them, keys through a text
+area nobody sees, so that dead keys and input methods compose as they do
+everywhere. `web/app/build.sh <dir>` builds the page with a sample document.
+`tests/web.sh` drives geometry and editor under node: every character that
+is set has two edges, each edge is a place of the document, and the core
+shows that place by that edge again.
+
+Not here yet: moving the caret with the keys, the selection, paragraphs
+(Enter, joining), the clipboard.
+
+Until the next release of Scaly this branch needs a Scaly built from its
+branch `prelude-and-narrowed-methods`: the tests of the package call
+`print`, and the session has a method named `unwrap`.
 
 ```sh
 tests/run.sh        # needs an installed Scaly, and dazzle's package opensp

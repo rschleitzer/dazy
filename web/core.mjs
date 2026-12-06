@@ -168,6 +168,25 @@ export class Core {
   // how many own characters an element has before a place in its content
   own_before(element, at) { return this.#ask('dazy_own_before', [element, at]); }
 
+  // ---- what shows a place ----
+  // The unit of a holder's content that begins at an offset: { kind, node }
+  // -- kind 2 a character (node: the text it is in), 1 a child element, -1
+  // where the content ends.
+  async unit(holder, at) {
+    const kind = await this.#ask('dazy_unit', [holder, at]);
+    return { kind, node: kind < 0 ? -1 : await this.#ask('dazy_unit_node') };
+  }
+  // The character edge that shows a place: of the character before it, or
+  // with `after` of the one behind it. { kind, element, own, side } -- kind
+  // 1: the edge of a character (element: its index in the order of the
+  // document, own: the character among its own, side: 0 left, 1 right);
+  // kind 2: an element without content; kind 0: the document ends there.
+  async edge(holder, at, after) {
+    const kind = await this.#ask('dazy_edge', [holder, at, after ? 1 : 0]);
+    if (kind < 1) return { kind, element: -1, own: 0, side: 0 };
+    return { kind, element: await this.#ask('dazy_edge_element'), own: await this.#ask('dazy_edge_own'), side: await this.#ask('dazy_edge_side') };
+  }
+
   // ---- memory ----
   // the document on a fresh page, with the last `keep` groups that can be
   // taken back; what a long session left behind goes

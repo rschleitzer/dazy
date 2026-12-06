@@ -48,6 +48,8 @@ const load = (dir, name) => import(pathToFileURL(join(dir, name)).href);
 const { Core, REFUSED, INVALID, KIND, LOCKED } = await load(core_dir, 'core.mjs');
 const core_wasi = await load(core_dir, 'wasi.mjs');
 const { Engine } = await load(engine_dir, 'engine.mjs');
+const { Geometry } = await load(core_dir, 'geometry.mjs');
+const { Editor, prolog_of } = await load(core_dir, 'editor.mjs');
 const engine_wasi = await load(engine_dir, 'wasi.mjs');
 
 const failures = [];
@@ -61,7 +63,8 @@ const stylesheet = readFileSync(join(data, 'letter.dsl'));
 const letter = readFileSync(join(data, 'letter.xml'), 'utf8');
 // what stands before the document element is not the core's: the host
 // keeps it and puts it before the XML the core writes
-const prolog = letter.slice(0, letter.indexOf('<letter'));
+const prolog = prolog_of(letter);
+if (prolog !== letter.slice(0, letter.indexOf('<letter'))) fail('the prolog of the letter is not what stands before its document element');
 
 const core_files = new core_wasi.MemoryFiles({ '/work/xml.dcl': declaration, '/work/letter.dtd': dtd, '/work/letter.xml': letter });
 const core = new Core(await WebAssembly.compile(readFileSync(join(core_dir, 'core.wasm'))), { cwd: '/work', files: core_files });
@@ -80,7 +83,7 @@ async function set() {
 }
 
 // the page held against the document in the core
-let total_runs = 0, total_characters = 0, times_held = 0;
+let total_runs = 0, total_characters = 0, times_held = 0, total_edges = 0;
 async function held(doc, label) {
   const n = await core.elements();
   const own = [];
@@ -114,6 +117,29 @@ async function held(doc, label) {
     const t = times.get(element + ':' + at) || 0;
     if (SPACE.has(c) ? t > 1 : t !== 1) fail(`${label}: character ${at} of element ${element} (U+${c.toString(16)}) is set ${t} times`);
   }));
+  // A character that is set has two edges. A point in its left quarter is
+  // its left edge; and each edge is a place of the document, which the core
+  // shows by that very edge again: place -> point -> place is the identity.
+  const g = new Geometry(doc);
+  for (const key of times.keys()) {
+    const [element, at] = key.split(':').map(Number);
+    const left = g.left(element, at), right = g.right(element, at);
+    if (!left || !right || right.x < left.x || left.line !== right.line) { fail(`${label}: character ${at} of element ${element} has the edges ${JSON.stringify([left, right])}`); continue; }
+    const box = g.box(left.line);
+    if (right.x > left.x) {
+      const struck = g.hit(box.page, left.x + (right.x - left.x) / 4, box.top + box.height / 2);
+      if (!struck || struck.element !== element || struck.own !== at || struck.side !== 'left')
+        fail(`${label}: a point in character ${at} of element ${element} is ${JSON.stringify(struck)}`);
+    }
+    const node = await core.element_node(element);
+    for (const [side, after] of [[0, true], [1, false]]) {
+      const place = await core.own_place(node, at + side, after);
+      const shown = await core.edge(node, place, after);
+      if (shown.kind !== 1 || shown.element !== element || shown.own !== at || shown.side !== side)
+        fail(`${label}: the place at the ${side ? 'right' : 'left'} edge of character ${at} of element ${element} shows as ${JSON.stringify(shown)}`);
+      total_edges++;
+    }
+  }
   times_held++;
 }
 
@@ -249,10 +275,68 @@ const reopened = await core.open('letter.xml', { declaration: 'xml.dcl' });
 if (reopened.status !== 0 || await core.xml() !== begin) fail('the letter is not opened again after a document was refused');
 if (core.library.instances !== 1) fail(`the core took ${core.library.instances} instances`);
 
+// ---- the editor: a caret, a click, typing, the keys that take away ----
+const editor = new Editor({ core, engine, prolog, stylesheet: 'letter.dsl', declaration: 'xml.dcl' });
+const sets = [];
+editor.on_set = () => sets.push(1);
+if ((await editor.open('letter.xml')).status !== 0) fail('the editor does not open the letter');
+if (editor.description.pages.length !== first.doc.pages.length || JSON.stringify(editor.description) !== JSON.stringify(first.doc)) fail('the editor sets another page than the probe did');
+{
+  const g = editor.geometry;
+  // before the first character of the document: the G of the head
+  let caret = await editor.caret();
+  const head_start = g.left(1, 0), head_box = g.box(head_start.line);
+  if (!caret || caret.page !== 0 || caret.x !== head_start.x || caret.top !== head_box.top || caret.height !== head_box.height)
+    fail(`the caret of a letter just opened is at ${JSON.stringify(caret)}`);
+  // a click into the left half of the d of "reader", and typing there
+  const word = click(editor.description, 'reader');
+  const d_left = g.left(word.element, word.own + 3), d_right = g.right(word.element, word.own + 3), d_box = g.box(d_left.line);
+  if (!await editor.click(d_box.page, d_left.x + (d_right.x - d_left.x) / 4, d_box.top + d_box.height / 2)) fail('a click on a character is not taken');
+  caret = await editor.caret();
+  if (!caret || caret.x !== d_left.x || caret.top !== d_box.top) fail(`the caret after a click on the d is at ${JSON.stringify(caret)}, not at ${d_left.x}`);
+  const before = sets.length;
+  if (!await editor.insert('X') || !await editor.insert('Y')) fail('the editor does not type');
+  if (sets.length !== before + 2) fail(`typing two characters set the page ${sets.length - before} times`);
+  if (!click(editor.description, 'reaXYder')) fail('what the editor typed is not on its page');
+  caret = await editor.caret();
+  const y_right = editor.geometry.right(word.element, word.own + 4);
+  if (!caret || !y_right || caret.x !== y_right.x) fail(`the caret after typing is at ${JSON.stringify(caret)}, not behind the Y at ${y_right && y_right.x}`);
+  // the backspace key takes the Y, the delete key the d behind the caret
+  if (!await editor.erase(-1)) fail('the backspace key takes nothing');
+  if (!await editor.erase(1)) fail('the delete key takes nothing');
+  if (!click(editor.description, 'reaXer')) fail('backspace and delete did not leave "reaXer"');
+  caret = await editor.caret();
+  const x_right = editor.geometry.right(word.element, word.own + 3);
+  if (!caret || caret.x !== x_right.x) fail('the caret is not behind the X after backspace and delete');
+  // at the end of the i the delete key has no character of that text to take
+  const i_node = await core.element_node(word.element);
+  await core.keep(1, i_node, await core.units(i_node), true);
+  if (await editor.erase(1)) fail('the delete key took something behind the end of the i (that is a later step of the plan)');
+  // back: the delete, the backspace, the run of typing as one -- and again
+  for (const want of ['reaXder', 'reaXYder', 'reader']) {
+    if (!await editor.undo()) fail('nothing to take back');
+    if (!click(editor.description, want)) fail(`taken back, "${want}" is not on the page`);
+  }
+  if (await editor.undo()) fail('more is taken back than was done');
+  if (JSON.stringify(editor.description) !== JSON.stringify(first.doc)) fail('everything taken back, the editor\'s page is not the first page');
+  // (the caret was put at the end of the i above, and has stayed there
+  // through everything that was taken back)
+  caret = await editor.caret();
+  const r_right = editor.geometry.right(word.element, word.own + 5);
+  if (!caret || caret.x !== r_right.x) fail(`everything taken back, the caret is at ${JSON.stringify(caret)}, not behind "reader" at ${r_right.x}`);
+  if (!await editor.redo() || !click(editor.description, 'reaXYder')) fail('the typing is not taken again as one');
+  // a click beside a line is the end of that line; typing there goes on in it
+  const para = click(editor.description, 'Hello,');
+  const line = editor.geometry.left(para.element, para.own).line, lbox = editor.geometry.box(line), lend = editor.geometry.line_end(line);
+  if (!await editor.click(lbox.page, lbox.x + lbox.width + 20000, lbox.top + 1)) fail('a click beside a line is not taken');
+  caret = await editor.caret();
+  if (!caret || caret.x !== lend.x || caret.top !== lbox.top) fail(`the caret after a click beside a line is at ${JSON.stringify(caret)}, not at the line's end ${lend.x}`);
+}
+
 if (failures.length > 0) {
   for (const f of failures) console.log('dazy-web: FAIL ' + f);
   process.exit(1);
 }
-console.log(`dazy-web: PASS (the page held against the document ${times_held} times: ${total_runs} runs, ${total_characters} characters at their place; ` +
+console.log(`dazy-web: PASS (the page held against the document ${times_held} times: ${total_runs} runs, ${total_characters} characters at their place, ${total_edges} edges that are their places; ` +
   `${KEYS} keystrokes, each ${median(core_ms).toFixed(2)} ms in the core and ${median(all_ms).toFixed(2)} ms with its page; ` +
   `the core's memory ${grown} bytes, the engine's ${engine.memory_bytes()})`);

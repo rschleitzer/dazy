@@ -65,6 +65,12 @@ define Session
     var elements: ref[Array[u32]]
     var indexes: ref[Array[u32]]
     var stale: bool
+
+    ; the edge last asked for (`edge`): the element, its own character, and
+    ; the side of it (0 left, 1 right)
+    var edge_node: u32
+    var edge_own: u32
+    var edge_side: u32
 )
 {
     ; The document at `path`, read as Load.parse reads it, as a session on
@@ -121,7 +127,7 @@ define Session
         }
         let index_page Page.allocate_page()
         status := 0
-        Session^home(page, d, t, 0, 0, NONE, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true)
+        Session^home(page, d, t, 0, 0, NONE, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0)
     }
 
     ; the pages of the session go back; the one it was opened on is its
@@ -301,6 +307,131 @@ define Session
         tree.attribute_value_of(tree.attribute_at(e, at))
     }
 
+    ; ---- what shows a place ----
+
+    ; The unit of a holder's content that begins at an offset: 2 a character
+    ; (`node` the text it is in), 1 a child element (`node`), -1 where the
+    ; content ends.
+    procedure unit(this: ref[Session], h: u32, at: u32, mutable node: ref[u32]) returns i32
+    {
+        node := NONE
+        if tree.is_holder(h) = false
+            return 0 - 1
+        var u: u32 0
+        var c tree.first_of(h)
+        while c <> NONE
+        {
+            if tree.kind_of(c) = K_TEXT
+            {
+                let l tree.length_of(c)
+                if at < (u + l)
+                {
+                    node := c
+                    return K_TEXT as i32
+                }
+                u := u + l
+            }
+            else
+            {
+                if at = u
+                {
+                    node := c
+                    return K_ELEMENT as i32
+                }
+                u := u + 1
+            }
+            c := tree.next_of(c)
+        }
+        0 - 1
+    }
+
+    ; the first (or last) character edge in an element: 1 and the edge; 2 for
+    ; an element without content, which shows only where it begins
+    procedure edge_in(mutable this: ref[Session], e: u32, first: bool) returns i32
+    {
+        var c e
+        while c <> NONE
+        {
+            var child tree.last_of(c)
+            if first
+                child := tree.first_of(c)
+            edge_node := c
+            edge_own := 0
+            edge_side := 0
+            if child = NONE
+                return 2
+            if tree.kind_of(child) = K_TEXT
+            {
+                if first = false
+                {
+                    edge_own := (own_before(c, tree.units(c)) as u32) - 1
+                    edge_side := 1
+                }
+                return 1
+            }
+            c := child
+        }
+        0
+    }
+
+    ; The character edge that shows a place: of the character before it, or
+    ; with `after` of the one behind it. Where an element stands there, the
+    ; last edge in it (the first, with `after`); where the holder ends there,
+    ; what stands beside the holder. 1: an edge (`edge_element`, `edge_own`,
+    ; `edge_side`); 2: an element without content (`edge_element`); 0: the
+    ; document ends there.
+    procedure edge(mutable this: ref[Session], holder: u32, place: u32, after: bool) returns i32
+    {
+        edge_node := NONE
+        edge_own := 0
+        edge_side := 0
+        if tree.is_holder(holder) = false
+            return 0
+        var h holder
+        var at place
+        while h <> NONE
+        {
+            var beside: u32 NONE
+            var kind: i32 0 - 1
+            if after
+                kind := unit(h, at, &beside)
+            else if at > 0
+                kind := unit(h, at - 1, &beside)
+            if kind = (K_TEXT as i32)
+            {
+                edge_node := h
+                if after
+                    edge_own := own_before(h, at) as u32
+                else
+                {
+                    edge_own := (own_before(h, at) as u32) - 1
+                    edge_side := 1
+                }
+                return 1
+            }
+            if kind = (K_ELEMENT as i32)
+                return edge_in(beside, after)
+            if tree.kind_of(h) <> K_ELEMENT
+                return 0
+            at := tree.offset_of(h)
+            if after
+                at := at + 1
+            h := tree.parent_of(h)
+        }
+        0
+    }
+
+    ; the element of the edge last asked for as its index in the order of
+    ; the document, its own character, and the side of that (0 left, 1 right)
+    procedure edge_element(mutable this: ref[Session]) returns i32
+        element_index(edge_node)
+
+    function edge_character(this: Session) returns i32
+        edge_own as i32
+
+    function edge_right(this: Session) returns i32
+        edge_side as i32
+
     ; ---- places ----
 
     ; every place kept, through a step that was taken
@@ -439,9 +570,7 @@ define Session
         take(Step(S_WRAP, holder, from, to, tree.element(name), NONE, 0, false, String()), as_host)
 
     ; the content of an element takes its place
-    ; (not named `unwrap`: asked of a session that may be none, that name is
-    ; the option's own)
-    procedure unwrap_element(mutable this: ref[Session], as_host: bool, element: u32) returns i32
+    procedure unwrap(mutable this: ref[Session], as_host: bool, element: u32) returns i32
         take(Step(S_UNWRAP, element, 0, 0, NONE, NONE, 0, false, String()), as_host)
 
     procedure set_attribute(mutable this: ref[Session], as_host: bool, element: u32, name: String, value: String) returns i32

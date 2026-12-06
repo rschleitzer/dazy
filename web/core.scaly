@@ -29,6 +29,8 @@ mutable home: pointer[Page] null
 mutable session: ref[Session]? null
 mutable out: pointer[Page] null
 mutable said: ref[Said]? null
+; the node of the unit last asked for
+mutable unit_node: i32 0 - 1
 
 ; the host's bytes as a text of this call
 function given(text: pointer[u8], length: i32) returns String
@@ -243,10 +245,13 @@ procedure dazy_wrap(who: i32, holder: i32, from: i32, to: i32, name: pointer[u8]
 }
 
 ; the content of an element takes its place
+; (the session under a name of this routine: `unwrap` is the session's own
+; only behind a null test of a name, and a global is none a test proves)
 procedure dazy_unwrap(who: i32, element: i32) returns i32 mutable session extern {
-    if session = null
+    var s session
+    if s = null
         return 0 - 2
-    session.unwrap_element(who <> 0, element as u32)
+    s.unwrap(who <> 0, element as u32)
 }
 
 procedure dazy_set_attribute(who: i32, element: i32, name: pointer[u8], name_length: i32, value: pointer[u8], value_length: i32) returns i32 mutable session extern {
@@ -405,6 +410,57 @@ procedure dazy_own_before(element: i32, at: i32) returns i32 mutable session ext
     if session = null
         return 0 - 2
     session.own_before(element as u32, at as u32)
+}
+
+; ---- what shows a place ----
+
+; The unit of a holder's content that begins at an offset: 2 a character, 1 a
+; child element, -1 where the content ends; `dazy_unit_node` is the text or
+; the element then.
+procedure dazy_unit(holder: i32, at: i32) returns i32 mutable session, unit_node extern {
+    if session = null
+        return 0 - 2
+    var node: u32 0
+    let kind session.unit(holder as u32, at as u32, &node)
+    unit_node := node as i32
+    kind
+}
+
+procedure dazy_unit_node() returns i32 mutable unit_node extern {
+    if unit_node < 0
+        return 0 - 1
+    unit_node
+}
+
+; The character edge that shows a place: of the character before it, or with
+; `after` of the one behind it (through the elements that begin or end
+; there). 1: an edge -- `dazy_edge_element` (an index in the order of the
+; document), `dazy_edge_own` (the character among the element's own),
+; `dazy_edge_side` (0 its left edge, 1 its right); 2: an element without
+; content, which shows where it begins (`dazy_edge_element`); 0: the document
+; ends there.
+procedure dazy_edge(holder: i32, at: i32, after: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.edge(holder as u32, at as u32, after <> 0)
+}
+
+procedure dazy_edge_element() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.edge_element()
+}
+
+procedure dazy_edge_own() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.edge_character()
+}
+
+procedure dazy_edge_side() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.edge_right()
 }
 
 ; ---- memory ----
