@@ -1,0 +1,674 @@
+; dazy/Session.scaly -- a document held open for a host.
+;
+; Tree, Load and Document are what an editor is made of; a host -- the page
+; an editor is drawn on, a test, a program -- does not hold their pieces. It
+; opens a document and has a SESSION: the document on a page of its own, and
+; what is asked of it in numbers and text.
+;
+; STEPS are asked with what a host has at hand: a holder, offsets, a text or
+; a name. The session builds what the step needs (a fragment, an element)
+; and takes it as the user (`Document.edit`) or as the host
+; (`Document.step`). A step that is not taken answers 0, and the session
+; says why (`refused_reason`, `refused_detail`, `refused_node`). Steps are
+; taken only where the document is: a holder outside it is refused.
+;
+; PLACES. A session keeps a handful of places -- a caret, the two ends of a
+; selection -- and carries them through everything that changes the
+; document: a step, a group taken back, a group taken again. The host asks
+; where they are now.
+;
+; ORIGINS. The engine that sets the document says for every run of text
+; which characters of the document it is: the element, as its index among
+; the elements in the order of the document, and an offset in that
+; element's OWN characters (those of its texts, not of its child elements).
+; The session turns that into a node and a place in it, and back.
+;
+; MEMORY. The session itself and what the parser read (the DTD the steps
+; are held against) are on the page the session was opened on, and stay
+; there; that page is its opener's to give back after `close`. The document
+; is on a page of its own, which `compact` replaces by a fresh one.
+
+use scaly.memory.Page
+use scaly.containers.Array
+use opensp.ParserState.ParserState
+use dazy.Tree.Tree
+use dazy.Tree.Step
+use dazy.Load.Load
+use dazy.Document.Document
+
+; how many places a session keeps
+define PLACES: u32 8
+
+; why a document was not opened (`open`)
+define O_PARSER: i32 1      ; the parser had something to say (it said it on the standard error)
+define O_DTD: i32 2         ; a document without a DTD
+define O_EMPTY: i32 3       ; no document element
+define O_INVALID: i32 4     ; not valid as the steps understand it
+
+define Session
+(
+    var page: ref[Page]
+    var document: ref[Document]
+    var tree: ref[Tree]
+
+    var reason: u32
+    var detail: u32
+    var culprit: u32
+
+    var kept_node: ref[Array[u32]]
+    var kept_offset: ref[Array[u32]]
+    var kept_behind: ref[Array[bool]]
+
+    ; the elements in the order of the document, and for every node its
+    ; index among them; made anew when asked after a change
+    var index_page: ref[Page]
+    var elements: ref[Array[u32]]
+    var indexes: ref[Array[u32]]
+    var stale: bool
+)
+{
+    ; The document at `path`, read as Load.parse reads it, as a session on
+    ; `home`. Null for a document that is not opened, with the reason in
+    ; `status`; nothing but the parser's state is left on `home` then.
+    procedure open(home: ref[Page], declaration: String, encoding: String, path: String, mutable status: ref[i32]) returns ref[Session]?
+    {
+        let ps Load.parse(home, declaration, encoding, path)
+        if ps.get_n_errors() > 0
+        {
+            status := O_PARSER
+            return null
+        }
+        let dtd ps.get_current_dtd()
+        let syntax ps.get_syntax()
+        if dtd = null
+        {
+            status := O_DTD
+            return null
+        }
+        if syntax = null
+        {
+            status := O_DTD
+            return null
+        }
+        let page Page.allocate_page()
+        var t Tree.make(page)
+        var wrong: i32 0
+        if Load.fill(t, ps) = false
+            wrong := O_EMPTY
+        var d Document.make(page, t, dtd, syntax)
+        if wrong = 0
+        {
+            if d.valid() <> 0
+                wrong := O_INVALID
+        }
+        if wrong <> 0
+        {
+            page.deallocate_extensions()
+            Page.release_page(page)
+            status := wrong
+            return null
+        }
+        let kept_node Array[u32]^home()
+        let kept_offset Array[u32]^home()
+        let kept_behind Array[bool]^home()
+        var i: u32 0
+        while i < PLACES
+        {
+            kept_node.add(NONE)
+            kept_offset.add(0)
+            kept_behind.add(false)
+            i := i + 1
+        }
+        let index_page Page.allocate_page()
+        status := 0
+        Session^home(page, d, t, 0, 0, NONE, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true)
+    }
+
+    ; the pages of the session go back; the one it was opened on is its
+    ; opener's
+    procedure close(mutable this: ref[Session])
+    {
+        page.deallocate_extensions()
+        Page.release_page(page)
+        index_page.deallocate_extensions()
+        Page.release_page(index_page)
+    }
+
+    ; ---- the document, read ----
+
+    ; a number of a node for a host: -1 for none
+    function number(n: u32) returns i32
+    {
+        if n = NONE
+            return 0 - 1
+        n as i32
+    }
+
+    ; how many numbers there are (some may be of no node)
+    function count(this: Session) returns i32
+        tree.count() as i32
+
+    ; 0 the document, 1 an element, 2 a text, 3 a fragment; -1 for no node
+    function kind(this: Session, n: u32) returns i32
+    {
+        if tree.is_node(n) = false
+            return 0 - 1
+        tree.kind_of(n) as i32
+    }
+
+    function parent(this: Session, n: u32) returns i32
+    {
+        if tree.is_node(n) = false
+            return 0 - 1
+        number(tree.parent_of(n))
+    }
+
+    function first(this: Session, n: u32) returns i32
+    {
+        if tree.is_node(n) = false
+            return 0 - 1
+        number(tree.first_of(n))
+    }
+
+    function next(this: Session, n: u32) returns i32
+    {
+        if tree.is_node(n) = false
+            return 0 - 1
+        number(tree.next_of(n))
+    }
+
+    ; the units of a holder's content: a character of its own texts one, a
+    ; child element one
+    function units(this: Session, n: u32) returns i32
+    {
+        if tree.is_holder(n) = false
+            return 0 - 1
+        tree.units(n) as i32
+    }
+
+    ; the characters of a text
+    function length(this: Session, n: u32) returns i32
+    {
+        if tree.is_node(n) = false
+            return 0 - 1
+        if tree.kind_of(n) <> K_TEXT
+            return 0 - 1
+        tree.length_of(n) as i32
+    }
+
+    ; where a node begins in the content of its parent
+    function offset(this: Session, n: u32) returns i32
+    {
+        if tree.is_node(n) = false
+            return 0 - 1
+        if tree.parent_of(n) = NONE
+            return 0 - 1
+        tree.offset_of(n) as i32
+    }
+
+    function in_document(this: Session, n: u32) returns bool
+    {
+        if tree.is_node(n) = false
+            return false
+        tree.in_document(n)
+    }
+
+    ; the name of an element, "" for anything else
+    procedure name(this: ref[Session], n: u32) returns String
+    {
+        if tree.is_element(n) = false
+            return String()
+        tree.name_of(n)
+    }
+
+    ; the characters of a text node
+    procedure text(this: ref[Session], n: u32) returns String
+    {
+        var out StringBuilder()
+        if tree.is_node(n)
+        {
+            if tree.kind_of(n) = K_TEXT
+            {
+                var i: u32 0
+                while i < tree.length_of(n)
+                {
+                    Tree.write_character(&out, tree.character_at(n, i))
+                    i := i + 1
+                }
+            }
+        }
+        out.to_string()
+    }
+
+    ; an element's own characters: those of its texts, one behind the other
+    procedure own_text(this: ref[Session], e: u32) returns String
+    {
+        var out StringBuilder()
+        if tree.is_holder(e)
+        {
+            var c tree.first_of(e)
+            while c <> NONE
+            {
+                if tree.kind_of(c) = K_TEXT
+                {
+                    var i: u32 0
+                    while i < tree.length_of(c)
+                    {
+                        Tree.write_character(&out, tree.character_at(c, i))
+                        i := i + 1
+                    }
+                }
+                c := tree.next_of(c)
+            }
+        }
+        out.to_string()
+    }
+
+    ; a node as the XML it is; node 0 is the document
+    procedure xml(this: ref[Session], n: u32) returns String
+    {
+        if tree.is_node(n) = false
+            return String()
+        tree.xml(n)
+    }
+
+    ; the number of a name the tree knows, NONE for one it does not
+    function name_known(this: Session, name: String) returns u32
+    {
+        var i: u32 0
+        while i < tree.name_count()
+        {
+            if tree.name_at(i).equals(name)
+                return i
+            i := i + 1
+        }
+        NONE
+    }
+
+    ; whether an element has the attribute, and its value
+    procedure attribute(this: ref[Session], e: u32, name: String, mutable has: ref[bool]) returns String
+    {
+        has := false
+        if tree.is_element(e) = false
+            return String()
+        let known name_known(name)
+        if known = NONE
+            return String()
+        let at tree.attribute_index(e, known)
+        if at = NONE
+            return String()
+        has := true
+        tree.attribute_value_of(tree.attribute_at(e, at))
+    }
+
+    ; ---- places ----
+
+    ; every place kept, through a step that was taken
+    procedure carry(mutable this: ref[Session], s: Step, inverse: Step)
+    {
+        var i: size_t 0
+        while i < (PLACES as size_t)
+        {
+            if kept_node[i] <> NONE
+            {
+                var node kept_node[i]
+                var at kept_offset[i]
+                tree.map(s, inverse, &node, &at, kept_behind[i])
+                kept_node.put(i, node)
+                kept_offset.put(i, at)
+            }
+            i := i + 1
+        }
+    }
+
+    ; Keeps a place of the document in `slot`. Where content comes in
+    ; exactly at the place, it stays before it, or goes behind it with
+    ; `behind`. False for a place the document does not have.
+    procedure keep(mutable this: ref[Session], slot: u32, node: u32, at: u32, behind: bool) returns bool
+    {
+        if slot >= PLACES
+            return false
+        if tree.is_holder(node) = false
+            return false
+        if tree.in_document(node) = false
+            return false
+        if at > tree.units(node)
+            return false
+        kept_node.put(slot as size_t, node)
+        kept_offset.put(slot as size_t, at)
+        kept_behind.put(slot as size_t, behind)
+        true
+    }
+
+    procedure forget(mutable this: ref[Session], slot: u32)
+    {
+        if slot < PLACES
+            kept_node.put(slot as size_t, NONE)
+    }
+
+    ; the holder of the place kept in a slot, -1 for none
+    function kept_holder(this: Session, slot: u32) returns i32
+    {
+        if slot >= PLACES
+            return 0 - 1
+        number(kept_node[slot as size_t])
+    }
+
+    function kept_at(this: Session, slot: u32) returns i32
+    {
+        if slot >= PLACES
+            return 0 - 1
+        if kept_node[slot as size_t] = NONE
+            return 0 - 1
+        kept_offset[slot as size_t] as i32
+    }
+
+    ; ---- steps ----
+
+    procedure refuse(mutable this: ref[Session], node: u32, why: u32, what: u32) returns i32
+    {
+        culprit := node
+        reason := why
+        detail := what
+        0
+    }
+
+    ; a step, as the host or as the user: 1 taken, 0 refused
+    procedure take(mutable this: ref[Session], s: Step, as_host: bool) returns i32
+    {
+        if tree.is_node(s.node) = false
+            return refuse(NONE, R_NODE, 0)
+        if tree.in_document(s.node) = false
+            return refuse(s.node, R_NODE, 0)
+        var inverse Step(S_REFUSED, NONE, R_STEP, 0, NONE, NONE, 0, false, String())
+        if as_host
+            inverse := document.step(s)
+        else
+            inverse := document.edit(s)
+        if inverse.kind = S_REFUSED
+            return refuse(inverse.node, inverse.from, inverse.to)
+        carry(s, inverse)
+        stale := true
+        1
+    }
+
+    ; why the last step asked was not taken: a reason of the tree (R_NODE
+    ; ... R_STEP), R_INVALID with the detail V_ROOT ... V_ID, or R_PROTECTED;
+    ; and the node that was in the way, -1 without one
+    function refused_reason(this: Session) returns i32
+        reason as i32
+
+    function refused_detail(this: Session) returns i32
+        detail as i32
+
+    function refused_node(this: Session) returns i32
+        number(culprit)
+
+    ; the units from..to of a holder become the text (typing: from = to;
+    ; deleting: no text)
+    procedure replace_text(mutable this: ref[Session], as_host: bool, holder: u32, from: u32, to: u32, text: String) returns i32
+    {
+        let f tree.fragment()
+        tree.add_text(f, text)
+        take(Step(S_REPLACE, holder, from, to, f, NONE, 0, false, String()), as_host)
+    }
+
+    ; an element without content and attributes, by name, comes in
+    procedure insert_element(mutable this: ref[Session], as_host: bool, holder: u32, at: u32, name: String) returns i32
+    {
+        let f tree.fragment()
+        tree.add_node(f, tree.element(name))
+        take(Step(S_REPLACE, holder, at, at, f, NONE, 0, false, String()), as_host)
+    }
+
+    ; the content of an element from `at` on becomes that of a new element
+    ; of its name behind it
+    procedure split(mutable this: ref[Session], as_host: bool, element: u32, at: u32) returns i32
+    {
+        if tree.is_element(element) = false
+            return refuse(NONE, R_NODE, 0)
+        take(Step(S_SPLIT, element, at, 0, tree.element_like(element), NONE, 0, false, String()), as_host)
+    }
+
+    ; an element and the next one, of its name, become one
+    procedure join(mutable this: ref[Session], as_host: bool, element: u32) returns i32
+        take(Step(S_JOIN, element, 0, 0, NONE, NONE, 0, false, String()), as_host)
+
+    ; the units from..to of a holder go into a new element of that name
+    procedure wrap(mutable this: ref[Session], as_host: bool, holder: u32, from: u32, to: u32, name: String) returns i32
+        take(Step(S_WRAP, holder, from, to, tree.element(name), NONE, 0, false, String()), as_host)
+
+    ; the content of an element takes its place
+    ; (not named `unwrap`: asked of a session that may be none, that name is
+    ; the option's own)
+    procedure unwrap_element(mutable this: ref[Session], as_host: bool, element: u32) returns i32
+        take(Step(S_UNWRAP, element, 0, 0, NONE, NONE, 0, false, String()), as_host)
+
+    procedure set_attribute(mutable this: ref[Session], as_host: bool, element: u32, name: String, value: String) returns i32
+        take(Step(S_ATTRIBUTE, element, 0, 0, NONE, tree.intern(name), NONE, true, value), as_host)
+
+    procedure remove_attribute(mutable this: ref[Session], as_host: bool, element: u32, name: String) returns i32
+        take(Step(S_ATTRIBUTE, element, 0, 0, NONE, tree.intern(name), NONE, false, String()), as_host)
+
+    ; ---- rules ----
+
+    ; Elements named `name` ("": any) that have the attribute `attribute`
+    ; with the value `value` ("": whatever attributes they have) are closed
+    ; to the user: kind 1 locked, 2 atomic. False for another kind.
+    procedure protect(mutable this: ref[Session], name: String, attribute: String, value: String, kind: i32) returns bool
+    {
+        if kind = 1
+        {
+            document.protect(name, attribute, value, P_LOCKED)
+            return true
+        }
+        if kind = 2
+        {
+            document.protect(name, attribute, value, P_ATOMIC)
+            return true
+        }
+        false
+    }
+
+    ; ---- back and again ----
+
+    ; what was taken so far and what comes now are two groups
+    procedure group(mutable this: ref[Session])
+        document.next_group()
+
+    function can_undo(this: Session) returns bool
+        document.can_undo()
+
+    function can_redo(this: Session) returns bool
+        document.can_redo()
+
+    ; the last group taken back; how many steps that were
+    procedure undo(mutable this: ref[Session]) returns i32
+    {
+        let n document.undo()
+        var k: size_t 0
+        while k < (n as size_t)
+        {
+            let i ((document.done_count() + (n as size_t)) - 1) - k
+            carry(document.back_at(i), document.forth_at(i))
+            k := k + 1
+        }
+        if n > 0
+            stale := true
+        n as i32
+    }
+
+    ; the group last taken back, taken again
+    procedure redo(mutable this: ref[Session]) returns i32
+    {
+        let n document.redo()
+        var k: size_t 0
+        while k < (n as size_t)
+        {
+            let i (document.done_count() - (n as size_t)) + k
+            carry(document.forth_at(i), document.back_at(i))
+            k := k + 1
+        }
+        if n > 0
+            stale := true
+        n as i32
+    }
+
+    ; ---- memory ----
+
+    ; The document on a fresh page, with the last `keep` groups that can be
+    ; taken back; the page it was on goes back. Nodes keep their numbers.
+    procedure compact(mutable this: ref[Session], keep: u32)
+    {
+        let fresh Page.allocate_page()
+        let copy document.copy_to(fresh, keep as size_t)
+        page.deallocate_extensions()
+        Page.release_page(page)
+        page := fresh
+        document := copy
+        tree := copy.tree_of()
+        stale := true
+    }
+
+    ; ---- origins ----
+
+    ; the elements in the order of the document, counted anew if the
+    ; document changed
+    procedure index(mutable this: ref[Session])
+    {
+        if stale = false
+            return
+        index_page.deallocate_extensions()
+        Page.release_page(index_page)
+        let fresh Page.allocate_page()
+        index_page := fresh
+        elements := Array[u32]^fresh()
+        indexes := Array[u32]^fresh()
+        var i: u32 0
+        while i < tree.count()
+        {
+            indexes.add(NONE)
+            i := i + 1
+        }
+        var n tree.first_of(0)
+        while n <> NONE
+        {
+            var down: u32 NONE
+            if tree.kind_of(n) = K_ELEMENT
+            {
+                indexes.put(n as size_t, elements.get_length() as u32)
+                elements.add(n)
+                down := tree.first_of(n)
+            }
+            if down <> NONE
+                n := down
+            else
+            {
+                ; the next sibling, or that of the nearest ancestor with one
+                while n <> NONE
+                {
+                    let sibling tree.next_of(n)
+                    if sibling <> NONE
+                    {
+                        n := sibling
+                        break
+                    }
+                    n := tree.parent_of(n)
+                    if n = 0
+                        n := NONE
+                }
+            }
+        }
+        stale := false
+    }
+
+    ; how many elements the document has
+    procedure element_count(mutable this: ref[Session]) returns i32
+    {
+        index()
+        elements.get_length() as i32
+    }
+
+    ; the node of the element with that index in the order of the document
+    procedure element_node(mutable this: ref[Session], at: u32) returns i32
+    {
+        index()
+        if (at as size_t) >= elements.get_length()
+            return 0 - 1
+        elements[at as size_t] as i32
+    }
+
+    ; the index of an element of the document, -1 for anything else
+    procedure element_index(mutable this: ref[Session], n: u32) returns i32
+    {
+        index()
+        if (n as size_t) >= indexes.get_length()
+            return 0 - 1
+        number(indexes[n as size_t])
+    }
+
+    ; The place in an element before its own character `own`, as an offset
+    ; in its content. A child element that stands exactly there is behind
+    ; the place, or before it with `behind`. -1 for an offset beyond the
+    ; element's own characters.
+    function own_place(this: Session, e: u32, own: u32, behind: bool) returns i32
+    {
+        if tree.is_holder(e) = false
+            return 0 - 1
+        var at: u32 0
+        var seen: u32 0
+        var c tree.first_of(e)
+        while c <> NONE
+        {
+            if tree.kind_of(c) = K_TEXT
+            {
+                let l tree.length_of(c)
+                if own < (seen + l)
+                    return (at + (own - seen)) as i32
+                if (own = (seen + l)) && (behind = false)
+                    return (at + l) as i32
+                seen := seen + l
+                at := at + l
+            }
+            else
+            {
+                if (own = seen) && (behind = false)
+                    return at as i32
+                at := at + 1
+            }
+            c := tree.next_of(c)
+        }
+        if own = seen
+            return at as i32
+        0 - 1
+    }
+
+    ; how many own characters an element has before a place in its content
+    function own_before(this: Session, e: u32, place: u32) returns i32
+    {
+        if tree.is_holder(e) = false
+            return 0 - 1
+        var at: u32 0
+        var seen: u32 0
+        var c tree.first_of(e)
+        while c <> NONE
+        {
+            if at >= place
+                return seen as i32
+            if tree.kind_of(c) = K_TEXT
+            {
+                let l tree.length_of(c)
+                if place < (at + l)
+                    return (seen + (place - at)) as i32
+                seen := seen + l
+                at := at + l
+            }
+            else
+                at := at + 1
+            c := tree.next_of(c)
+        }
+        if place > at
+            return 0 - 1
+        seen as i32
+    }
+}

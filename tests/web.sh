@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# tests/web.sh -- the document of an editor as a page holds it, and the page
+# the engine sets from it.
+#
+#   tests/web.sh [scaly-binary]   (default: SCALY, else the `scaly` on the PATH)
+#
+# Builds web/core.scaly as a library (web/build.sh) and runs
+# tests/web/probe.mjs under node: a document is opened in the library, set
+# by dazzle's engine (also a library, in an instance of its own), and what
+# the engine says of the page -- which characters of which element every
+# run of text is -- is held against the document in the library; then the
+# document is changed where the page was "clicked", set again, and taken
+# back.
+#
+# The engine: DAZZLE_WEB names a directory with engine.wasm, engine.mjs,
+# library.mjs and wasi.mjs (what dazzle's web/build.sh dazzle <dir> writes);
+# without it the engine is built from the dazzle the package opensp under
+# packages/ belongs to.
+#
+# Needs node and a wasi-sdk; SKIPPED by name without one of them.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+cd "$HERE/.." || exit 2
+SCALY="${1:-${SCALY:-$(command -v scaly 2>/dev/null)}}"
+if [ -z "$SCALY" ]; then
+  echo "no scaly on the PATH: install Scaly (https://scaly.io) or set SCALY" >&2
+  exit 2
+fi
+NODE="${NODE:-$(command -v node 2>/dev/null)}"
+if [ -z "$NODE" ] || ! "$NODE" -e 0 2>/dev/null; then
+  echo "dazy-web: SKIP (no node that starts)"; exit 0
+fi
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+web/build.sh "$WORK/core" "$SCALY" > "$WORK/core.log" 2>&1
+rc=$?
+if [ "$rc" -eq 3 ]; then echo "dazy-web: SKIP (no wasi-sdk: set WASI_SDK)"; exit 0; fi
+if [ "$rc" -ne 0 ]; then echo "dazy-web: FAIL (build of the library)"; tail -8 "$WORK/core.log"; exit 1; fi
+
+engine="${DAZZLE_WEB:-}"
+if [ -z "$engine" ]; then
+  dazzle="$(cd -P packages/opensp 2>/dev/null && cd ../.. && pwd)"
+  if [ -z "$dazzle" ] || [ ! -x "$dazzle/web/build.sh" ]; then
+    echo "dazy-web: FAIL -- no dazzle to build the engine from (packages/opensp is not in a dazzle checkout; or set DAZZLE_WEB)"; exit 1
+  fi
+  engine="$WORK/engine"
+  scalyc="$(dirname "$SCALY")/$(basename "$SCALY" | sed 's/^scaly/scalyc/')"
+  if ! (cd "$dazzle" && web/build.sh dazzle "$engine" "$scalyc") > "$WORK/engine.log" 2>&1; then
+    echo "dazy-web: FAIL (build of the engine)"; tail -8 "$WORK/engine.log"; exit 1
+  fi
+fi
+for f in engine.wasm engine.mjs library.mjs wasi.mjs; do
+  if [ ! -f "$engine/$f" ]; then echo "dazy-web: FAIL -- no $f in $engine"; exit 1; fi
+done
+
+"$NODE" --no-warnings tests/web/probe.mjs "$WORK/core" "$engine" tests/data

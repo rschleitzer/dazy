@@ -1,0 +1,418 @@
+; web/core.scaly -- the document of an editor as a library.
+;
+; Built with `scaly build --target wasm32-wasip1 --library` (web/build.sh)
+; this is a module without a program: a page instantiates it once (the
+; standard library's web/library.mjs) and calls the routines here, which are
+; a session of the package (dazy/Session.scaly) asked in numbers.
+;
+; ONE document is open at a time. Nodes are numbers; -1 is "none", -2 "no
+; document is open". Text crosses as an address and a length:
+;  - the host's (a name, a text, a path) is read during the call;
+;  - the library's is what the last routine that answers text left: its
+;    address is the routine's answer, its length `dazy_length`. It stands
+;    until the next such routine is called.
+; A step answers 1 when it was taken and 0 when it was refused; why, the
+; `dazy_refused_*` say. Its first argument is who asks: 0 the user, who is
+; kept out of what the rules protect, anything else the host.
+
+package scaly 0.2.0
+package opensp 0.2.0 "github.com/rschleitzer/dazzle"
+package dazy 0.1.0
+
+use scaly.memory.Page
+use dazy.Session.Session
+
+; what the library last said
+define Said (var text: String)
+
+mutable home: pointer[Page] null
+mutable session: ref[Session]? null
+mutable out: pointer[Page] null
+mutable said: ref[Said]? null
+
+; the host's bytes as a text of this call
+function given(text: pointer[u8], length: i32) returns String
+    String(text as pointer[const_char], length as size_t)
+
+; a text becomes what the library last said, on a page of its own
+procedure say(text: String) returns pointer[u8] mutable out, said {
+    if out <> null
+    {
+        let old out
+        old.deallocate_extensions()
+        Page.release_page(old)
+    }
+    let page Page.allocate_page() as pointer[Page]
+    out := page
+    said := Said^page(String^page(text))
+    said.text.c_data() as pointer[u8]
+}
+
+procedure shut() mutable home, session {
+    if session = null
+        return
+    session.close()
+    session := null
+    let old home
+    old.deallocate_extensions()
+    Page.release_page(old)
+    home := null
+}
+
+; ---- a document ----
+
+; Opens the document at `path`: `declaration` the SGML declaration read
+; before it (no length: none), `encoding` how its bytes are read ("XML":
+; as its XML declaration says). 0 when it is open; 1 the parser had
+; something to say (on the standard error of this call), 2 no DTD, 3 no
+; document element, 4 not valid. A document that was open is closed.
+procedure dazy_open(declaration: pointer[u8], declaration_length: i32, encoding: pointer[u8], encoding_length: i32, path: pointer[u8], path_length: i32) returns i32 mutable home, session extern {
+    shut()
+    let page Page.allocate_page() as pointer[Page]
+    var status: i32 0
+    let opened Session.open(page, given(declaration, declaration_length), given(encoding, encoding_length), given(path, path_length), &status)
+    if opened = null
+    {
+        page.deallocate_extensions()
+        Page.release_page(page)
+        return status
+    }
+    home := page
+    session := opened
+    0
+}
+
+procedure dazy_close() mutable home, session extern {
+    shut()
+}
+
+; the length of the text the library last said
+procedure dazy_length() returns i32 mutable said extern {
+    if said = null
+        return 0
+    said.text.get_length() as i32
+}
+
+; where it stands (the answer of the routine that said it)
+procedure dazy_said() returns pointer[u8] mutable said extern {
+    if said = null
+        return null
+    said.text.c_data() as pointer[u8]
+}
+
+; ---- the document, read ----
+
+procedure dazy_count() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.count()
+}
+
+; 0 the document, 1 an element, 2 a text, 3 a fragment
+procedure dazy_kind(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.kind(node as u32)
+}
+
+procedure dazy_parent(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.parent(node as u32)
+}
+
+procedure dazy_first(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.first(node as u32)
+}
+
+procedure dazy_next(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.next(node as u32)
+}
+
+; the units of a holder's content: a character of its own texts counts one,
+; a child element one
+procedure dazy_units(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.units(node as u32)
+}
+
+; the characters of a text node
+procedure dazy_characters(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.length(node as u32)
+}
+
+; where a node begins in the content of its parent
+procedure dazy_offset(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.offset(node as u32)
+}
+
+procedure dazy_in_document(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.in_document(node as u32)
+        return 1
+    0
+}
+
+; the name of an element
+procedure dazy_name(node: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.name(node as u32))
+}
+
+; the characters of a text node
+procedure dazy_text(node: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.text(node as u32))
+}
+
+; an element's own characters: those of its texts, not of its child elements
+procedure dazy_own_text(node: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.own_text(node as u32))
+}
+
+; a node as XML; node 0 is the document
+procedure dazy_xml(node: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.xml(node as u32))
+}
+
+; 1 and the value said if the element has the attribute, else 0
+procedure dazy_attribute(node: i32, name: pointer[u8], name_length: i32) returns i32 mutable session, out, said extern {
+    if session = null
+        return 0 - 2
+    var has false
+    let value session.attribute(node as u32, given(name, name_length), &has)
+    say(value)
+    if has
+        return 1
+    0
+}
+
+; ---- steps ----
+
+; the units from..to of a holder become the text: typing (from = to),
+; deleting (no text), typing over
+procedure dazy_replace_text(who: i32, holder: i32, from: i32, to: i32, text: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.replace_text(who <> 0, holder as u32, from as u32, to as u32, given(text, length))
+}
+
+; an element without content and attributes comes in
+procedure dazy_insert_element(who: i32, holder: i32, at: i32, name: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.insert_element(who <> 0, holder as u32, at as u32, given(name, length))
+}
+
+; the content of an element from `at` on becomes that of a new element of
+; its name behind it
+procedure dazy_split(who: i32, element: i32, at: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.split(who <> 0, element as u32, at as u32)
+}
+
+; an element and the next one, of its name, become one
+procedure dazy_join(who: i32, element: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.join(who <> 0, element as u32)
+}
+
+; the units from..to of a holder go into a new element of that name
+procedure dazy_wrap(who: i32, holder: i32, from: i32, to: i32, name: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.wrap(who <> 0, holder as u32, from as u32, to as u32, given(name, length))
+}
+
+; the content of an element takes its place
+procedure dazy_unwrap(who: i32, element: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.unwrap_element(who <> 0, element as u32)
+}
+
+procedure dazy_set_attribute(who: i32, element: i32, name: pointer[u8], name_length: i32, value: pointer[u8], value_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.set_attribute(who <> 0, element as u32, given(name, name_length), given(value, value_length))
+}
+
+procedure dazy_remove_attribute(who: i32, element: i32, name: pointer[u8], name_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.remove_attribute(who <> 0, element as u32, given(name, name_length))
+}
+
+; Why the last step asked was refused: 1 no such node, 2 an offset beyond
+; the content, 3 to 7 a step that cannot be written so, 8 the document
+; would not be valid (detail: 1 the root, 2 an element not declared, 3
+; content, 4 an attribute not declared, 5 a value, 6 a required attribute
+; missing, 7 an ID twice), 9 protected by a rule.
+procedure dazy_refused_reason() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.refused_reason()
+}
+
+procedure dazy_refused_detail() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.refused_detail()
+}
+
+; the node that was in the way
+procedure dazy_refused_node() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.refused_node()
+}
+
+; ---- rules ----
+
+; Elements of that name (no length: any) with that attribute of that value
+; (no length: whatever attributes they have) are closed to the user: kind 1
+; locked, nothing in them changes; 2 atomic, they come and go as a whole.
+procedure dazy_protect(kind: i32, name: pointer[u8], name_length: i32, attribute: pointer[u8], attribute_length: i32, value: pointer[u8], value_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.protect(given(name, name_length), given(attribute, attribute_length), given(value, value_length), kind)
+        return 1
+    0
+}
+
+; ---- back and again ----
+
+; what was taken so far and what comes now are taken back apart
+procedure dazy_group() mutable session extern {
+    if session = null
+        return
+    session.group()
+}
+
+procedure dazy_can_undo() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.can_undo()
+        return 1
+    0
+}
+
+procedure dazy_can_redo() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.can_redo()
+        return 1
+    0
+}
+
+; the last group taken back; how many steps that were
+procedure dazy_undo() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.undo()
+}
+
+procedure dazy_redo() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.redo()
+}
+
+; ---- places ----
+
+; Keeps a place of the document in a slot (0 to 7) and carries it through
+; every step, taken, taken back or taken again. Where content comes in
+; exactly at the place it stays before it, or goes behind it with `behind`.
+procedure dazy_keep(slot: i32, holder: i32, at: i32, behind: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.keep(slot as u32, holder as u32, at as u32, behind <> 0)
+        return 1
+    0
+}
+
+procedure dazy_forget(slot: i32) mutable session extern {
+    if session = null
+        return
+    session.forget(slot as u32)
+}
+
+; where the place kept in a slot is now
+procedure dazy_kept_holder(slot: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.kept_holder(slot as u32)
+}
+
+procedure dazy_kept_at(slot: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.kept_at(slot as u32)
+}
+
+; ---- origins ----
+
+; how many elements the document has
+procedure dazy_elements() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.element_count()
+}
+
+; the node of the element with that index in the order of the document
+procedure dazy_element_node(index: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.element_node(index as u32)
+}
+
+; the index of an element of the document
+procedure dazy_element_index(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.element_index(node as u32)
+}
+
+; the place in an element before its own character `own`, as an offset in
+; its content; a child element exactly there is behind the place, or before
+; it with `behind`
+procedure dazy_own_place(element: i32, own: i32, behind: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.own_place(element as u32, own as u32, behind <> 0)
+}
+
+; how many own characters an element has before a place in its content
+procedure dazy_own_before(element: i32, at: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.own_before(element as u32, at as u32)
+}
+
+; ---- memory ----
+
+; the document on a fresh page, with the last `keep` groups that can be
+; taken back; what a long session left behind goes
+procedure dazy_compact(keep: i32) mutable session extern {
+    if session = null
+        return
+    session.compact(keep as u32)
+}

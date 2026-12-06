@@ -6,7 +6,9 @@ use dazy.Tree.Tree
 use dazy.Tree.Step
 use dazy.Load.Load
 use dazy.Document.Document
+use dazy.Session.Session
 use scaly.os.File
+use scaly.os.Console
 use opensp.ParserState.ParserState
 
 define Check
@@ -50,7 +52,7 @@ define Check
         let begin t.xml(0)
         if begin.equals("<doc><p>Hello, <b>world</b>!</p><p>second</p><list><item>one</item><item>two</item></list></doc>") = false
         {
-            print(begin)
+            Console.println(begin)
             return 1
         }
         if t.check() <> 0
@@ -65,7 +67,7 @@ define Check
         let untype t.replace(p1, 7, 7, typed)
         if t.xml(p1).equals("<p>Hello, dear <b>world</b>!</p>") = false
         {
-            print(t.xml(p1))
+            Console.println(t.xml(p1))
             return 4
         }
         ; deleting across the element: "o, dear <b>world</b>" (units 4..13) out
@@ -73,12 +75,12 @@ define Check
         let refill t.replace(p1, 4, 13, hole)
         if t.xml(p1).equals("<p>Hell!</p>") = false
         {
-            print(t.xml(p1))
+            Console.println(t.xml(p1))
             return 5
         }
         if t.xml(hole).equals("o, dear <b>world</b>") = false
         {
-            print(t.xml(hole))
+            Console.println(t.xml(hole))
             return 6
         }
         if t.check() <> 0
@@ -87,7 +89,7 @@ define Check
         t.apply(untype)
         if t.xml(0).equals(begin) = false
         {
-            print(t.xml(0))
+            Console.println(t.xml(0))
             return 8
         }
 
@@ -96,7 +98,7 @@ define Check
         let rejoin t.split(p1, 3, second)
         if t.xml(doc).equals("<doc><p>Hel</p><p>lo, <b>world</b>!</p><p>second</p><list><item>one</item><item>two</item></list></doc>") = false
         {
-            print(t.xml(doc))
+            Console.println(t.xml(doc))
             return 9
         }
         let resplit t.apply(rejoin)
@@ -112,7 +114,7 @@ define Check
         let off t.wrap(p1, 3, 8, i)
         if t.xml(p1).equals("<p>Hel<i>lo, <b>world</b></i>!</p>") = false
         {
-            print(t.xml(p1))
+            Console.println(t.xml(p1))
             return 13
         }
         let on t.apply(off)
@@ -133,7 +135,7 @@ define Check
         let a3 t.attribute(p1, lang, true, "a<b&\"c\"", 0)
         if t.xml(p1).equals("<p id=\"p1\" lang=\"a&lt;b&amp;&quot;c&quot;\">Hello, <b>world</b>!</p>") = false
         {
-            print(t.xml(p1))
+            Console.println(t.xml(p1))
             return 17
         }
         let a4 t.attribute(p1, id, false, "", 0)
@@ -142,7 +144,7 @@ define Check
         t.apply(a4)
         if t.xml(p1).equals("<p id=\"p1\" lang=\"a&lt;b&amp;&quot;c&quot;\">Hello, <b>world</b>!</p>") = false
         {
-            print(t.xml(p1))
+            Console.println(t.xml(p1))
             return 19
         }
         t.apply(a3)
@@ -264,7 +266,7 @@ define Check
                 let c t.check()
                 if c <> 0
                 {
-                    print "round `round`, step `op`: check `c`"
+                    Console.println "round `round`, step `op`: check `c`"
                     return 1
                 }
                 ; back and forth once more: the same XML
@@ -272,20 +274,20 @@ define Check
                 let again t.apply(s)
                 if again.kind = S_REFUSED
                 {
-                    print "round `round`, step `op`: its inverse is refused"
+                    Console.println "round `round`, step `op`: its inverse is refused"
                     return 2
                 }
                 let back t.apply(again)
                 if back.kind = S_REFUSED
                 {
-                    print "round `round`, step `op`: the inverse of its inverse is refused"
+                    Console.println "round `round`, step `op`: the inverse of its inverse is refused"
                     return 3
                 }
                 if t.xml(0).equals(after) = false
                 {
-                    print "round `round`, step `op`: back and forth is not the same"
-                    print after
-                    print(t.xml(0))
+                    Console.println "round `round`, step `op`: back and forth is not the same"
+                    Console.println after
+                    Console.println(t.xml(0))
                     return 4
                 }
                 log.add(back)
@@ -301,7 +303,7 @@ define Check
             i := i - 1
             if t.apply(log[i]).kind = S_REFUSED
             {
-                print "the inverse of step `i` is refused"
+                Console.println "the inverse of step `i` is refused"
                 return 6
             }
         }
@@ -309,11 +311,11 @@ define Check
             return 7
         if t.xml(0).equals(begin) = false
         {
-            print "all steps taken back, and not the document it began with:"
-            print(t.xml(0))
+            Console.println "all steps taken back, and not the document it began with:"
+            Console.println(t.xml(0))
             return 8
         }
-        print "`taken` of `rounds` steps taken, `t.count()` nodes"
+        Console.println "`taken` of `rounds` steps taken, `t.count()` nodes"
         if taken < (rounds / 4)
             return 9
         0
@@ -327,7 +329,7 @@ define Check
             let r random_steps(seed * 7919, 400)
             if r <> 0
             {
-                print "seed `seed`"
+                Console.println "seed `seed`"
                 return r
             }
             seed := seed + 1
@@ -369,7 +371,7 @@ define Check
         let got t.xml(0)
         if got.equals("<letter id=\"l1\"><head>Greetings</head><p id=\"p1\">Hello, <b>dear <i>reader</i></b>!<br/>A second line &amp; an &lt;end&gt;.</p><p role=\"a &quot;b&quot;\">Grüße – ä ö ü ß €</p><list><item mark=\"1\">one</item><item mark=\"2\"><b>two</b></item></list></letter>") = false
         {
-            print got
+            Console.println got
             return 5
         }
         0
@@ -406,7 +408,7 @@ define Check
         let d Document.make(host, t, dtd, syntax)
         if d.valid() <> 0
         {
-            print "the document as read is not valid: `d.valid()`"
+            Console.println "the document as read is not valid: `d.valid()`"
             return 4
         }
         let begin t.xml(0)
@@ -514,7 +516,7 @@ define Check
         Page.release_page(scratch)
         if errors > 0
         {
-            print(t.xml(0))
+            Console.println(t.xml(0))
             return 28
         }
         if t.xml(0).equals(begin)
@@ -663,7 +665,7 @@ define Check
                 refused := refused + 1
                 if t.xml(0).equals(before) = false
                 {
-                    print "round `round`, step `op`: refused, and the document is another"
+                    Console.println "round `round`, step `op`: refused, and the document is another"
                     return 4
                 }
             }
@@ -674,8 +676,8 @@ define Check
                 let whole d.valid()
                 if whole <> 0
                 {
-                    print "round `round`, step `op`: taken, and the document is not valid (`whole`)"
-                    print(t.xml(0))
+                    Console.println "round `round`, step `op`: taken, and the document is not valid (`whole`)"
+                    Console.println(t.xml(0))
                     return 6
                 }
                 log.add(s)
@@ -689,8 +691,8 @@ define Check
                     parses := parses + 1
                     if errors > 0
                     {
-                        print "round `round`: the parser finds `errors` errors in"
-                        print(t.xml(0))
+                        Console.println "round `round`: the parser finds `errors` errors in"
+                        Console.println(t.xml(0))
                         return 7
                     }
                 }
@@ -703,17 +705,17 @@ define Check
             i := i - 1
             if d.step(log[i]).kind = S_REFUSED
             {
-                print "the inverse of step `i` is refused"
+                Console.println "the inverse of step `i` is refused"
                 return 8
             }
         }
         if t.xml(0).equals(begin) = false
         {
-            print "all steps taken back, and not the document it began with:"
-            print(t.xml(0))
+            Console.println "all steps taken back, and not the document it began with:"
+            Console.println(t.xml(0))
             return 9
         }
-        print "`taken` steps taken, `refused` refused, `parses` times parsed"
+        Console.println "`taken` steps taken, `refused` refused, `parses` times parsed"
         if taken < (rounds / 20)
             return 10
         0
@@ -727,7 +729,7 @@ define Check
             let r random_valid(seed * 104729, 600)
             if r <> 0
             {
-                print "seed `seed`"
+                Console.println "seed `seed`"
                 return r
             }
             seed := seed + 1
@@ -896,12 +898,12 @@ define Check
                     return 2
                 if t.in_document(node) = false
                 {
-                    print "round `round`, step `op`: the place is in no document"
+                    Console.println "round `round`, step `op`: the place is in no document"
                     return 3
                 }
                 if offset > t.units(node)
                 {
-                    print "round `round`, step `op`: offset `offset` of `t.units(node)`"
+                    Console.println "round `round`, step `op`: offset `offset` of `t.units(node)`"
                     return 4
                 }
                 if op <> 0
@@ -911,9 +913,9 @@ define Check
                     text_before(t, 0, node, offset, &text_is, &met_now)
                     if text_is.to_string().equals(text_was.to_string()) = false
                     {
-                        print "round `round`, step `op`: the text before the place was"
-                        print(text_was.to_string())
-                        print(text_is.to_string())
+                        Console.println "round `round`, step `op`: the text before the place was"
+                        Console.println(text_was.to_string())
+                        Console.println(text_is.to_string())
                         return 5
                     }
                     same_text := same_text + 1
@@ -926,7 +928,7 @@ define Check
                     t.map(inverse, again, &node, &offset, false)
                     if (node <> place_node) || (offset <> place_offset)
                     {
-                        print "round `round`, step `op`: (`place_node`, `place_offset`) came back as (`node`, `offset`)"
+                        Console.println "round `round`, step `op`: (`place_node`, `place_offset`) came back as (`node`, `offset`)"
                         return 7
                     }
                     if t.apply(again).kind = S_REFUSED
@@ -936,7 +938,7 @@ define Check
             }
             round := round + 1
         }
-        print "`taken` steps: `same_text` places with the same text before, `came_back` came back"
+        Console.println "`taken` steps: `same_text` places with the same text before, `came_back` came back"
         if came_back < (rounds / 4)
             return 9
         0
@@ -950,7 +952,7 @@ define Check
             let r random_places(seed * 31337, 400)
             if r <> 0
             {
-                print "seed `seed`"
+                Console.println "seed `seed`"
                 return r
             }
             seed := seed + 1
@@ -1065,7 +1067,7 @@ define Check
             return 25
         if t.xml(0).equals("<letter><head>+Fixed head</head><p>+Free text with a <i>+field</i> in it.</p></letter>") = false
         {
-            print(t.xml(0))
+            Console.println(t.xml(0))
             return 26
         }
         if d.valid() <> 0
@@ -1105,7 +1107,7 @@ define Check
         let first t.xml(0)
         if first.equals("<letter><head>H</head><p><b>one</b>++</p></letter>") = false
         {
-            print first
+            Console.println first
             return 6
         }
         d.next_group()
@@ -1117,7 +1119,7 @@ define Check
         let second t.xml(0)
         if second.equals("<letter><head>H</head><p id=\"a\"><b>one</b></p><p>++</p></letter>") = false
         {
-            print second
+            Console.println second
             return 8
         }
         if d.undo() <> 2
@@ -1274,9 +1276,9 @@ define Check
             }
             if t.xml(0).equals(states[at]) = false
             {
-                print "round `round`: with `at` groups done the document is"
-                print(t.xml(0))
-                print(states[at])
+                Console.println "round `round`: with `at` groups done the document is"
+                Console.println(t.xml(0))
+                Console.println(states[at])
                 return 8
             }
             if t.check() <> 0
@@ -1285,7 +1287,7 @@ define Check
                 return 10
             round := round + 1
         }
-        print "`at` groups done at the end, `undone` taken back, `redone` taken again"
+        Console.println "`at` groups done at the end, `undone` taken back, `redone` taken again"
         if (undone < (rounds / 20)) || (redone < (rounds / 40))
             return 11
         0
@@ -1299,7 +1301,7 @@ define Check
             let r random_undo(seed * 65537, 500)
             if r <> 0
             {
-                print "seed `seed`"
+                Console.println "seed `seed`"
                 return r
             }
             seed := seed + 1
@@ -1344,12 +1346,12 @@ define Check
         let u copy.tree_of()
         if u.xml(0).equals(t.xml(0)) = false
         {
-            print "the copy is another document"
+            Console.println "the copy is another document"
             return 1
         }
         if u.check() <> 0
         {
-            print "the copy is no tree: `u.check()`"
+            Console.println "the copy is no tree: `u.check()`"
             return 2
         }
         if copy.valid() <> 0
@@ -1359,12 +1361,12 @@ define Check
         {
             if d.undo() <> n
             {
-                print "the copy takes `n` steps back, the document another number"
+                Console.println "the copy takes `n` steps back, the document another number"
                 return 4
             }
             if u.xml(0).equals(t.xml(0)) = false
             {
-                print "taken back, the copy is another document"
+                Console.println "taken back, the copy is another document"
                 return 5
             }
             if copy.redo() <> d.redo()
@@ -1412,7 +1414,7 @@ define Check
             let r same_after_copy(d, copy)
             if r <> 0
             {
-                print "batch `batch`"
+                Console.println "batch `batch`"
                 return 10 + r
             }
             page.deallocate_extensions()
@@ -1435,7 +1437,7 @@ define Check
             }
             batch := batch + 1
         }
-        print "after 2000 groups `settled_bytes` bytes live and `settled_numbers` numbers; in the 10000 after at most `most_bytes` and `most_numbers` (`t.free_numbers()` free at the end)"
+        Console.println "after 2000 groups `settled_bytes` bytes live and `settled_numbers` numbers; in the 10000 after at most `most_bytes` and `most_numbers` (`t.free_numbers()` free at the end)"
         if most_bytes > (settled_bytes * 2)
             return 20
         if most_numbers > (settled_numbers * 2)
@@ -1509,7 +1511,7 @@ define Check
             return 7
         if t.xml(0).equals(with_role) = false
         {
-            print(t.xml(0))
+            Console.println(t.xml(0))
             return 8
         }
         0
@@ -1554,11 +1556,205 @@ define Check
         let all t.count()
         page.deallocate_extensions()
         Page.release_page(page)
-        print "`numbers` numbers copied, `before` bytes alive before and `after` after"
+        Console.println "`numbers` numbers copied, `before` bytes alive before and `after` after"
         if numbers <> all
             return 4
         if after <> before
             return 5
+        0
+    }
+
+    ; what a host does with a session, once; 0 or the number of what failed
+    procedure session_round(home: ref[Page]) returns int io
+    {
+        var all StringBuilder()
+        all.append(prolog())
+        all.append(letter())
+        File.write_from_string("/tmp/dazy-test-session-open.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-session-open.xml", &status)
+        if opened = null
+            return 1
+        var s opened
+        if status <> 0
+            return 2
+        let begin s.xml(0)
+
+        ; the elements in the order of the document
+        if s.element_count() <> 11
+            return 10
+        var k: i32 0
+        while k < 11
+        {
+            if s.element_index(s.element_node(k as u32) as u32) <> k
+                return 11
+            k := k + 1
+        }
+        if s.element_node(11) <> (0 - 1)
+            return 12
+        let p s.element_node(2) as u32
+        if s.name(p).equals("p") = false
+            return 13
+        if s.name(s.element_node(5) as u32).equals("br") = false
+            return 14
+        var has false
+        if s.attribute(p, "id", &has).equals("p1") = false
+            return 15
+        if s.attribute(p, "role", &has).get_length() <> 0
+            return 16
+        if has
+            return 16
+
+        ; own characters and places: "Hello, " <b> "!" <br> "A second ..."
+        if s.own_text(p).equals("Hello, !A second line & an <end>.") = false
+            return 20
+        if s.own_place(p, 7, false) <> 7
+            return 21
+        if s.own_place(p, 7, true) <> 8
+            return 22
+        if s.own_place(p, 8, false) <> 9
+            return 23
+        if s.own_place(p, 8, true) <> 10
+            return 24
+        if s.own_place(p, 33, false) <> 35
+            return 25
+        if s.own_place(p, 34, false) <> (0 - 1)
+            return 26
+        if (s.own_before(p, 8) <> 7) || (s.own_before(p, 9) <> 8) || (s.own_before(p, 10) <> 8) || (s.own_before(p, 35) <> 33)
+            return 27
+        if s.own_before(p, 36) <> (0 - 1)
+            return 28
+        ; an element that begins with a child element: <item><b>two</b></item>
+        let item s.element_node(9) as u32
+        if (s.own_place(item, 0, false) <> 0) || (s.own_place(item, 0, true) <> 1)
+            return 29
+
+        ; two places where a character is typed: one stays, one goes behind
+        if (s.keep(0, p, 9, false) = false) || (s.keep(1, p, 9, true) = false)
+            return 30
+        if s.keep(2, p, 36, false)
+            return 31
+        s.group()
+        if s.replace_text(false, p, 9, 9, "?") <> 1
+            return 32
+        if (s.kept_at(0) <> 9) || (s.kept_at(1) <> 10)
+            return 33
+        if s.own_text(p).equals("Hello, !?A second line & an <end>.") = false
+            return 34
+
+        ; a step that would leave the document invalid, and why
+        let letter_node s.element_node(0) as u32
+        if s.replace_text(false, letter_node, 0, 0, "x") <> 0
+            return 40
+        if (s.refused_reason() <> (R_INVALID as i32)) || (s.refused_detail() <> (V_CONTENT as i32))
+            return 41
+        ; a node that is not there
+        if s.replace_text(false, 4000, 0, 0, "x") <> 0
+            return 42
+        if s.refused_reason() <> (R_NODE as i32)
+            return 43
+
+        ; a rule: the head is the host's
+        let head s.element_node(1) as u32
+        if s.protect("head", "", "", 1) = false
+            return 50
+        if s.replace_text(false, head, 0, 0, "x") <> 0
+            return 51
+        if (s.refused_reason() <> (R_PROTECTED as i32)) || (s.refused_node() <> (head as i32))
+            return 52
+        s.group()
+        if s.replace_text(true, head, 0, 9, "Welcome") <> 1
+            return 53
+
+        ; the paragraph split where the places are, and marked
+        s.group()
+        if s.split(false, p, 9) <> 1
+            return 60
+        if s.element_count() <> 12
+            return 61
+        let second s.next(p) as u32
+        if s.kept_holder(0) <> (p as i32)
+            return 62
+        if (s.kept_holder(1) <> (second as i32)) || (s.kept_at(1) <> 1)
+            return 63
+        if s.set_attribute(false, second, "role", "made here") <> 1
+            return 64
+        if s.wrap(false, second, 0, 1, "b") <> 1
+            return 65
+        if s.insert_element(false, second, 1, "br") <> 1
+            return 66
+        if s.xml(second).equals("<p role=\"made here\"><b>?</b><br/><br/>A second line &amp; an &lt;end&gt;.</p>") = false
+        {
+            Console.println(s.xml(second))
+            return 67
+        }
+        let changed s.xml(0)
+
+        ; the document on a fresh page: the same document, the same places
+        s.compact(40)
+        if s.xml(0).equals(changed) = false
+            return 70
+        if (s.kept_holder(0) <> (p as i32)) || (s.kept_at(0) <> 9)
+            return 71
+        ; (letter, head, p, b, i, and then the second paragraph)
+        if s.element_index(second) <> 5
+            return 72
+        if s.element_count() <> 14
+            return 73
+
+        ; back, group by group, and the places with it
+        if s.undo() <> 4
+            return 80
+        if (s.kept_holder(1) <> (p as i32)) || (s.kept_at(1) <> 10) || (s.kept_at(0) <> 9)
+            return 81
+        if s.undo() <> 1
+            return 82
+        if s.undo() <> 1
+            return 83
+        if s.can_undo()
+            return 84
+        if s.xml(0).equals(begin) = false
+            return 85
+        if (s.kept_at(0) <> 9) || (s.kept_at(1) <> 9)
+            return 86
+        if (s.redo() <> 1) || (s.redo() <> 1) || (s.redo() <> 4)
+            return 87
+        if s.xml(0).equals(changed) = false
+            return 88
+        if s.can_redo()
+            return 89
+        s.close()
+        0
+    }
+
+    ; A session opened, used and closed leaves nothing behind: the bytes
+    ; alive after the third are those after the second.
+    procedure test_session() returns int io
+    {
+        Page.enable_statistics()
+        var settled: i64 0
+        var round: int 0
+        while round < 3
+        {
+            let home Page.allocate_page()
+            let r session_round(home)
+            home.deallocate_extensions()
+            Page.release_page(home)
+            if r <> 0
+                return r
+            let bytes Page.live_bytes()
+            if round = 1
+                settled := bytes
+            if round = 2
+            {
+                if bytes <> settled
+                {
+                    Console.println "`settled` bytes alive after the second session, `bytes` after the third"
+                    return 100
+                }
+            }
+            round := round + 1
+        }
         0
     }
 }

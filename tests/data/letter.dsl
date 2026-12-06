@@ -1,0 +1,28 @@
+<!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN">
+<style-sheet>
+<style-specification>
+<style-specification-body>
+;; A page for tests/data/letter.xml: every element of the DTD sets its
+;; text once, and the mark of an item is text the document has only as an
+;; attribute.
+(element letter
+  (make simple-page-sequence
+    page-width: 120mm page-height: 90mm
+    left-margin: 12mm right-margin: 12mm top-margin: 12mm bottom-margin: 12mm
+    font-family-name: "Helvetica" font-size: 10pt line-spacing: 13pt
+    (process-children)))
+(element head
+  (make paragraph font-size: 14pt line-spacing: 18pt font-weight: 'bold space-after: 6pt
+    (process-children)))
+(element p (make paragraph space-after: 5pt (process-children)))
+(element b (make sequence font-weight: 'bold (process-children)))
+(element i (make sequence font-posture: 'italic (process-children)))
+(element br (make paragraph-break))
+(element list (process-children))
+(element item
+  (make paragraph start-indent: 8mm space-after: 2pt
+    (literal (string-append (attribute-string "mark") ". "))
+    (process-children)))
+</style-specification-body>
+</style-specification>
+</style-sheet>

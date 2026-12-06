@@ -36,17 +36,40 @@ The document an editor works on, in `packages/dazy/<version>/dazy/`:
   onto a fresh page with the last groups of its history, and the old page
   goes back; numbers of nodes that died are given out again.
 
+- `Session.scaly` — a document held open for a host: steps asked with a
+  holder, offsets and a text or a name; a handful of places (a caret, the
+  ends of a selection) carried through every step, taken, taken back or
+  taken again; and the origins dazzle names for the text of a page (an
+  element by its index in the order of the document, an offset in its own
+  characters) turned into a node and a place, and back.
+
+The same as a library for a web page, in `web/`: `core.scaly` exports a
+session in numbers (`scaly build --target wasm32-wasip1 --library`),
+`core.mjs` is what a page holds it with, `build.sh` builds both into a
+directory. The page itself is set by dazzle's engine, a library in an
+instance of its own; what crosses between the two is the XML the core
+writes.
+
 The tests (`Check.scaly`) draw thousands of steps by chance. After every
 step that was taken the whole document is valid, and every so often the XML
 it writes is handed to the parser, which must find nothing to say. A
 session of twelve thousand groups, copied every two hundred, must not grow.
 
-Not here yet: the caret and the selection, the library for WebAssembly, the
-page.
+`tests/web.sh` opens a document in the library under node, has the engine
+set it and holds every run of text on the page against the document — as
+opened, after typing where the page was "clicked", after a paragraph was
+split, and after three hundred keystrokes; everything taken back, the page
+is byte for byte the first page.
+
+Not here yet: the page drawn, the caret and the selection on it, the keys.
 
 ```sh
 tests/run.sh        # needs an installed Scaly, and dazzle's package opensp
+tests/web.sh        # also node and a wasi-sdk, and a dazzle to build the engine from
 ```
+
+The package `opensp` is dazzle's: `packages/opensp` is a link to
+`packages/opensp` of a dazzle checkout beside this repository.
 
 ## License
 

@@ -1,0 +1,175 @@
+// The document of an editor, kept by a page: web/core.scaly built as a
+// library (web/build.sh writes core.wasm) and held in one instance by the
+// standard library's library.mjs.
+//
+//   import { MemoryFiles } from './wasi.mjs';
+//   import { Core } from './core.mjs';
+//   const files = new MemoryFiles({ '/work/xml.dcl': declaration, '/work/letter.xml': text });
+//   const core = new Core(module, { cwd: '/work', files });
+//   const { status, messages } = await core.open('letter.xml', { declaration: 'xml.dcl' });
+//   await core.replace_text(holder, at, at, 'a')      // true: taken
+//   await core.xml()                                   // the document as it stands
+//
+// One document is open at a time. Nodes are numbers; -1 is "none". A place
+// is a holder (the document, an element) and an offset in the units of its
+// content: a character of its own texts counts one, a child element one.
+//
+// A step answers true when it was taken and false when it was refused;
+// `refusal()` says why. Its last argument is who asks: the user (the
+// default), who is kept out of what the rules protect, or the host
+// (`true`).
+//
+// A call that ends the library -- a trap, a panic -- throws: the instance is
+// gone and the document with it.
+import { MemoryFiles } from './wasi.mjs';
+import { Library } from './library.mjs';
+
+// why a step was refused (`refusal().reason`), and what was not valid
+// (`refusal().detail` of INVALID)
+export const REFUSED = { NODE: 1, RANGE: 2, ATTACHED: 3, INSIDE: 4, NAME: 5, SIBLING: 6, STEP: 7, INVALID: 8, PROTECTED: 9 };
+export const INVALID = { ROOT: 1, UNDECLARED: 2, CONTENT: 3, ATTRIBUTE: 4, VALUE: 5, REQUIRED: 6, ID: 7 };
+// the kinds of node
+export const KIND = { DOCUMENT: 0, ELEMENT: 1, TEXT: 2, FRAGMENT: 3 };
+// what a rule makes of an element
+export const LOCKED = 1, ATOMIC = 2;
+
+export class Core {
+  constructor(module, { env = {}, cwd = '/', files = new MemoryFiles() } = {}) {
+    this.files = files;
+    this.library = new Library(module, { name: 'dazy', env, cwd, files });
+  }
+
+  // the bytes of the library's memory in use, 0 without an instance
+  memory_bytes() {
+    return this.library.memory_bytes();
+  }
+
+  // a routine that answers a number; `texts` are laid into the library's
+  // memory for the call, each as its address and its length behind `numbers`
+  async #ask(routine, numbers = [], texts = []) {
+    await this.library.ready();
+    const laid = texts.flatMap(t => { const p = this.library.put(t); return [p.at, p.length]; });
+    const { value, status, stderr } = await this.library.call(routine, ...numbers, ...laid);
+    if (status !== 0) throw new Error(`${routine} ended the library: ${status}${stderr ? '\n' + stderr : ''}`);
+    return value;
+  }
+
+  // a routine that answers text
+  async #said(routine, numbers = [], texts = []) {
+    const at = await this.#ask(routine, numbers, texts);
+    const length = await this.#ask('dazy_length');
+    return this.library.text(at, length);
+  }
+
+  // Opens the document at `path` (a file of `files`): `declaration` the SGML
+  // declaration read before it ('' for none; for XML the file xml.dcl),
+  // `encoding` how its bytes are read ('XML': as its XML declaration says).
+  // status 0: open. 1: the parser had something to say (`messages`), 2: no
+  // DTD, 3: no document element, 4: not valid. A document that was open is
+  // closed either way.
+  async open(path, { declaration = '', encoding = 'XML' } = {}) {
+    await this.library.ready();
+    const d = this.library.put(declaration), e = this.library.put(encoding), p = this.library.put(path);
+    const { value, status, stderr } = await this.library.call('dazy_open', d.at, d.length, e.at, e.length, p.at, p.length);
+    if (status !== 0) throw new Error(`dazy_open ended the library: ${status}${stderr ? '\n' + stderr : ''}`);
+    return { status: value, messages: stderr };
+  }
+  async close() { await this.#ask('dazy_close'); }
+
+  // ---- the document, read ----
+  count() { return this.#ask('dazy_count'); }
+  kind(node) { return this.#ask('dazy_kind', [node]); }
+  parent(node) { return this.#ask('dazy_parent', [node]); }
+  first(node) { return this.#ask('dazy_first', [node]); }
+  next(node) { return this.#ask('dazy_next', [node]); }
+  units(node) { return this.#ask('dazy_units', [node]); }
+  characters(node) { return this.#ask('dazy_characters', [node]); }
+  offset(node) { return this.#ask('dazy_offset', [node]); }
+  async in_document(node) { return await this.#ask('dazy_in_document', [node]) === 1; }
+  name(node) { return this.#said('dazy_name', [node]); }
+  text(node) { return this.#said('dazy_text', [node]); }
+  // an element's own characters: those of its texts, not of its child elements
+  own_text(node) { return this.#said('dazy_own_text', [node]); }
+  // a node as XML; without one, the document
+  xml(node = 0) { return this.#said('dazy_xml', [node]); }
+  // the value of an attribute, null for an element without it
+  async attribute(node, name) {
+    if (await this.#ask('dazy_attribute', [node], [name]) !== 1) return null;
+    // the value is what that call said
+    const at = await this.#ask('dazy_said');
+    return this.library.text(at, await this.#ask('dazy_length'));
+  }
+
+  // ---- steps ----
+  async #step(routine, host, numbers, texts = []) {
+    return await this.#ask(routine, [host ? 1 : 0, ...numbers], texts) === 1;
+  }
+  // the units from..to of a holder become the text: typing (from = to),
+  // deleting (''), typing over
+  replace_text(holder, from, to, text, host = false) { return this.#step('dazy_replace_text', host, [holder, from, to], [text]); }
+  // an element without content and attributes comes in
+  insert_element(holder, at, name, host = false) { return this.#step('dazy_insert_element', host, [holder, at], [name]); }
+  // the content of an element from `at` on becomes that of a new element of
+  // its name behind it
+  split(element, at, host = false) { return this.#step('dazy_split', host, [element, at]); }
+  // an element and the next one, of its name, become one
+  join(element, host = false) { return this.#step('dazy_join', host, [element]); }
+  // the units from..to of a holder go into a new element of that name
+  wrap(holder, from, to, name, host = false) { return this.#step('dazy_wrap', host, [holder, from, to], [name]); }
+  // the content of an element takes its place
+  unwrap(element, host = false) { return this.#step('dazy_unwrap', host, [element]); }
+  set_attribute(element, name, value, host = false) { return this.#step('dazy_set_attribute', host, [element], [name, value]); }
+  remove_attribute(element, name, host = false) { return this.#step('dazy_remove_attribute', host, [element], [name]); }
+  // why the last step asked was refused, and the node that was in the way
+  async refusal() {
+    return { reason: await this.#ask('dazy_refused_reason'), detail: await this.#ask('dazy_refused_detail'), node: await this.#ask('dazy_refused_node') };
+  }
+
+  // ---- rules ----
+  // Elements of that name ('' for any) with that attribute of that value
+  // ('' for whatever attributes they have) are closed to the user: LOCKED,
+  // nothing in them changes; ATOMIC, they come and go as a whole.
+  async protect(kind, name, attribute = '', value = '') {
+    return await this.#ask('dazy_protect', [kind], [name, attribute, value]) === 1;
+  }
+
+  // ---- back and again ----
+  // what was taken so far and what comes now are taken back apart
+  async group() { await this.#ask('dazy_group'); }
+  async can_undo() { return await this.#ask('dazy_can_undo') === 1; }
+  async can_redo() { return await this.#ask('dazy_can_redo') === 1; }
+  // the last group taken back, or taken again; how many steps that were
+  undo() { return this.#ask('dazy_undo'); }
+  redo() { return this.#ask('dazy_redo'); }
+
+  // ---- places ----
+  // Keeps a place of the document in a slot (0 to 7) and carries it through
+  // every step, taken, taken back or taken again. Where content comes in
+  // exactly at the place it stays before it, or goes behind it with `behind`.
+  async keep(slot, holder, at, behind = false) { return await this.#ask('dazy_keep', [slot, holder, at, behind ? 1 : 0]) === 1; }
+  async forget(slot) { await this.#ask('dazy_forget', [slot]); }
+  // where the place kept in a slot is now, null for none
+  async kept(slot) {
+    const holder = await this.#ask('dazy_kept_holder', [slot]);
+    return holder < 0 ? null : { holder, at: await this.#ask('dazy_kept_at', [slot]) };
+  }
+
+  // ---- origins ----
+  // how many elements the document has
+  elements() { return this.#ask('dazy_elements'); }
+  // the node of the element with that index in the order of the document
+  // (the engine's `--origins` name elements so), and the index of a node
+  element_node(index) { return this.#ask('dazy_element_node', [index]); }
+  element_index(node) { return this.#ask('dazy_element_index', [node]); }
+  // the place in an element before its own character `own`, as an offset in
+  // its content; a child element exactly there is behind the place, or
+  // before it with `behind`
+  own_place(element, own, behind = false) { return this.#ask('dazy_own_place', [element, own, behind ? 1 : 0]); }
+  // how many own characters an element has before a place in its content
+  own_before(element, at) { return this.#ask('dazy_own_before', [element, at]); }
+
+  // ---- memory ----
+  // the document on a fresh page, with the last `keep` groups that can be
+  // taken back; what a long session left behind goes
+  async compact(keep = 100) { await this.#ask('dazy_compact', [keep]); }
+}
