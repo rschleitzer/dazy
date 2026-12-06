@@ -1819,12 +1819,16 @@ define Check
         if (s.move(1, false, false, &crossed) = false) || (crossed <> 0x72) || (stands(s, italic, 5) = false)
             return 26
 
-        ; words: "Hello, " | "dear " | "reader!" | (the break) | "A " ...
+        ; words: "Hello" | ", " | "dear " | "reader" | "!" (the break) | "A " ... -- a sign is a word of its own
         s.keep(1, p, 0, true)
+        if (s.move(1, true, true, &crossed) = false) || (stands(s, p, 5) = false)
+            return 30
         if (s.move(1, true, true, &crossed) = false) || (stands(s, p, 7) = false)
             return 30
         if (s.move(1, true, true, &crossed) = false) || (stands(s, bold, 5) = false)
             return 31
+        if (s.move(1, true, true, &crossed) = false) || (stands(s, italic, 6) = false)
+            return 32
         if (s.move(1, true, true, &crossed) = false) || (stands(s, p, 10) = false)
             return 32
         if (s.move(1, true, true, &crossed) = false) || (stands(s, p, 12) = false)
@@ -1832,10 +1836,14 @@ define Check
         ; ... and back to the beginning of each
         if (s.move(1, false, true, &crossed) = false) || (stands(s, p, 10) = false)
             return 34
+        if (s.move(1, false, true, &crossed) = false) || (stands(s, p, 8) = false)
+            return 34
         if (s.move(1, false, true, &crossed) = false) || (stands(s, italic, 0) = false)
             return 35
         if (s.move(1, false, true, &crossed) = false) || (stands(s, bold, 0) = false)
             return 36
+        if (s.move(1, false, true, &crossed) = false) || (stands(s, p, 5) = false)
+            return 37
         if (s.move(1, false, true, &crossed) = false) || (stands(s, p, 0) = false)
             return 37
         ; a word step does not go on over a boundary: from the beginning of the paragraph it is the boundary

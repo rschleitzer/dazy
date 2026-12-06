@@ -803,8 +803,10 @@ define Session
         {
             ; forward: what is left of the word, then the space behind it;
             ; back: the space, then the word. What is crossed as a whole
-            ; is a word of its own.
+            ; is a word of its own, and so is a run of signs: a word is
+            ; letters and digits (`sort_of`).
             var in_space is_space(first)
+            var kind sort_of(first)
             var more true
             if first = C_ATOM
             {
@@ -833,14 +835,16 @@ define Session
                 }
                 else
                 {
-                    let space is_space(next)
-                    if forward && in_space && (space = false)
+                    let sort sort_of(next)
+                    if forward && in_space && (sort <> 0)
                         more := false
-                    else if (forward = false) && (in_space = false) && space
+                    else if (in_space = false) && (sort <> kind) && ((sort <> 0) || (forward = false))
                         more := false
                     else
                     {
-                        in_space := space
+                        if in_space && (sort <> 0)
+                            kind := sort
+                        in_space := sort = 0
                         h := nh
                         at := nat
                     }

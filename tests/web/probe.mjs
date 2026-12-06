@@ -397,11 +397,14 @@ let steps_walked = 0;
   }
   if (await editor.step(-1)) fail('a step is taken before the beginning of the document');
 
-  // a word at a time: to the beginning of the next word, over a line break
-  // and to the end of a paragraph; back to the beginning of the word
+  // a word at a time: to the beginning of the next word -- a sign is a word
+  // of its own --, over a line break and to the end of a paragraph; back to
+  // the beginning of the word
   await put(reader, 3);
-  if (!await editor.step(1, { word: true }) || await see() !== where(g.left(capital.element, capital.own))) fail(`a word right from inside "reader" goes to ${await see()}, not before the "A" behind the line break`);
-  if (!await editor.step(-1, { word: true }) || await see() !== where(g.left(reader.element, reader.own))) fail(`a word left from there goes to ${await see()}, not before "reader"`);
+  if (!await editor.step(1, { word: true }) || await see() !== where(g.right(reader.element, reader.own + 5))) fail(`a word right from inside "reader" goes to ${await see()}, not before the "!" behind it`);
+  if (!await editor.step(1, { word: true }) || await see() !== where(g.left(capital.element, capital.own))) fail(`a word right from before the "!" goes to ${await see()}, not before the "A" behind the line break`);
+  if (!await editor.step(-1, { word: true }) || await see() !== where(g.right(reader.element, reader.own + 5))) fail(`a word left from there goes to ${await see()}, not before the "!"`);
+  if (!await editor.step(-1, { word: true }) || await see() !== where(g.left(reader.element, reader.own))) fail(`a word left from before the "!" goes to ${await see()}, not before "reader"`);
   if (!await editor.step(-1, { word: true }) || await see() !== where(g.left(dear.element, dear.own))) fail(`a word left from before "reader" goes to ${await see()}, not before "dear"`);
   await put(euro);
   if (!await editor.step(1, { word: true }) || await see() !== where(g.right(euro.element, euro.own))) fail(`a word right from the last word of a paragraph goes to ${await see()}, not to the paragraph's end`);
