@@ -44,7 +44,8 @@ The document an editor works on, in `packages/dazy/<version>/dazy/`:
   characters) turned into a node and a place, and back. A place moves by
   the steps of a caret: a character, a word, a paragraph, through the
   elements that begin and end on the way; the word and the paragraph around
-  it are a selection. And the commands of a hand, each taken as a whole or
+  it are a selection (a word is its letters and digits: the comma behind it
+  is none of it). And the commands of a hand, each taken as a whole or
   not at all: what is selected goes -- out of the elements it reaches into,
   and two paragraphs it reaches into become one --, text is typed in its
   place, the Enter key makes two paragraphs of one, lines of text put in
@@ -175,6 +176,12 @@ attributes an element is declared to have, with their values and, for a
 group, the tokens it takes (`attributes_of`, `set_attribute_of` -- the DTD
 decides here too), and the document as it is written, with the element of
 the caret in it (`source`). The sample page shows the three in a panel.
+
+What is written is read again as the same document: a new attribute takes
+the place its declaration gives it among those the element has, as a parser
+delivers them, and the probe works a letter over with every command, writes
+it, opens it in a second core and holds the two against each other, the
+pages they set included.
 
 A command the document may not take is not taken: the DTD decides after
 every step, so the backspace key does not join a paragraph with bold text

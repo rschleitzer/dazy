@@ -678,24 +678,61 @@ define Document
         var in_document false
         if tree.is_node(held)
             in_document := tree.in_document(held)
-        let inverse tree.apply(s)
+        ; A new attribute that is given no place among those the element
+        ; has takes the place its declaration gives it: as a parser reads
+        ; the element again from what is written.
+        var taken s
+        if (s.kind = S_ATTRIBUTE) && s.has_value && (s.index = NONE) && in_document
+        {
+            ; (one that is there stays where it is, whatever place is named)
+            if tree.is_element(s.node) && (s.name < tree.name_count())
+                taken := Step(S_ATTRIBUTE, s.node, 0, 0, NONE, s.name, declared_place(s.node, s.name), true, s.value)
+        }
+        let inverse tree.apply(taken)
         if inverse.kind = S_REFUSED
             return inverse
         if in_document = false
             return inverse
         if loose
         {
-            record(s, inverse)
+            record(taken, inverse)
             return inverse
         }
-        let wrong touched(s, inverse)
+        let wrong touched(taken, inverse)
         if wrong = 0
         {
-            record(s, inverse)
+            record(taken, inverse)
             return inverse
         }
         tree.apply(inverse)
         Step(S_REFUSED, where, R_INVALID, wrong, NONE, NONE, 0, false, String())
+    }
+
+    ; Where a new attribute of an element stands among those it has, by
+    ; the order of its declaration: before the first one that is declared
+    ; behind it. NONE (behind the last) where none is, and for an
+    ; attribute that is not declared.
+    procedure declared_place(mutable this: ref[Document], e: u32, name: u32) returns u32
+    {
+        let type type_of(e)
+        if type = null
+            return NONE
+        let defs type.get_attribute_def()
+        if defs = null
+            return NONE
+        let mine defs.attribute_index(characters(tree.name_at(name)))
+        if mine < 0
+            return NONE
+        var index: u32 0
+        var a tree.first_attribute(e)
+        while a <> NONE
+        {
+            if defs.attribute_index(characters(tree.name_at(tree.attribute_name_number(a)))) > mine
+                return index
+            index := index + 1
+            a := tree.next_attribute(a)
+        }
+        NONE
     }
 
     ; from here on steps are taken without the document being looked at

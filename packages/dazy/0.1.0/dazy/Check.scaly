@@ -1854,8 +1854,37 @@ define Check
 
         ; the word and the paragraph around a place
         s.keep(1, italic, 3, true)
-        if (s.select(1) = false) || (s.kept_holder(0) <> (italic as i32)) || (s.kept_at(0) <> 0) || (stands(s, p, 9) = false)
+        if (s.select(1) = false) || (s.kept_holder(0) <> (italic as i32)) || (s.kept_at(0) <> 0) || (stands(s, italic, 6) = false)
             return 50
+        ; the sign behind a word is none of it ("Hello," without the comma) ...
+        s.keep(1, p, 2, true)
+        if (s.select(1) = false) || (s.kept_holder(0) <> (p as i32)) || (s.kept_at(0) <> 0) || (stands(s, p, 5) = false)
+            return 52
+        ; ... also from behind the word, between it and the sign
+        s.keep(1, p, 5, true)
+        if (s.select(1) = false) || (s.kept_holder(0) <> (p as i32)) || (s.kept_at(0) <> 0) || (stands(s, p, 5) = false)
+            return 53
+        ; where no word is, the signs are taken: the "!" before the line break
+        s.keep(1, p, 9, true)
+        if (s.select(1) = false) || (s.kept_holder(0) <> (p as i32)) || (s.kept_at(0) <> 8) || (stands(s, p, 9) = false)
+            return 54
+        ; letters beyond ASCII are letters, a dash at a word is none of it
+        let greeting s.element_node(6) as u32
+        s.group()
+        if s.replace_text(false, greeting, 5, 6, "") <> 1
+            return 56
+        s.keep(1, greeting, 2, true)
+        if (s.select(1) = false) || (s.kept_holder(0) <> (greeting as i32)) || (s.kept_at(0) <> 0) || (stands(s, greeting, 5) = false)
+            return 57
+        s.keep(1, greeting, 6, true)
+        if (s.select(1) = false) || (s.kept_holder(0) <> (greeting as i32)) || (s.kept_at(0) <> 5) || (stands(s, greeting, 6) = false)
+            return 58
+        if s.undo() < 1
+            return 59
+        ; behind white space the word ahead is taken
+        s.keep(1, p, 7, true)
+        if (s.select(1) = false) || (s.kept_holder(0) <> (p as i32)) || (s.kept_at(0) <> 7) || (stands(s, bold, 4) = false)
+            return 55
         s.keep(1, italic, 3, true)
         if (s.select(2) = false) || (s.kept_holder(0) <> (p as i32)) || (s.kept_at(0) <> 0) || (stands(s, p, s.units(p)) = false)
             return 51
@@ -2490,11 +2519,29 @@ define Check
         s.keep(1, italic, 2, true)
         if s.block_attribute("align", true, "right") <> 1
             return 20
-        if s.xml(0).equals("<letter><head>Head</head><p id=\"a\" align=\"right\">one <b>two <i>three</i></b> four</p><p align=\"right\">five</p><p align=\"right\" role=\"r\">six</p><list><item mark=\"1\">seven</item><item mark=\"2\"><b>eight</b></item></list></letter>") = false
-        {
-            if s.xml(0).equals("<letter><head>Head</head><p id=\"a\" align=\"right\">one <b>two <i>three</i></b> four</p><p align=\"right\">five</p><p role=\"r\" align=\"right\">six</p><list><item mark=\"1\">seven</item><item mark=\"2\"><b>eight</b></item></list></letter>") = false
-                return 21
-        }
+        ; (the new attribute stands where its declaration has it: behind the role)
+        if s.xml(0).equals("<letter><head>Head</head><p id=\"a\" align=\"right\">one <b>two <i>three</i></b> four</p><p align=\"right\">five</p><p role=\"r\" align=\"right\">six</p><list><item mark=\"1\">seven</item><item mark=\"2\"><b>eight</b></item></list></letter>") = false
+            return 21
+        ; ... and one declared before those that are there goes before them, and back
+        s.group()
+        if (s.set_attribute(false, six, "id", "s6") <> 1) || (s.xml(six).equals("<p id=\"s6\" role=\"r\" align=\"right\">six</p>") = false)
+            return 23
+        if (s.undo() < 1) || (s.xml(six).equals("<p role=\"r\" align=\"right\">six</p>") = false)
+            return 24
+        if (s.redo() < 1) || (s.xml(six).equals("<p id=\"s6\" role=\"r\" align=\"right\">six</p>") = false)
+            return 25
+        if s.undo() < 1
+            return 26
+        ; ... and between two: the role behind the id and before the indent
+        s.group()
+        if (s.set_attribute(false, pa, "indent", "2") <> 1) || (s.set_attribute(false, pa, "role", "x") <> 1)
+            return 27
+        if s.xml(pa).equals("<p id=\"a\" align=\"right\" role=\"x\" indent=\"2\">one <b>two <i>three</i></b> four</p>")
+            return 28
+        if s.xml(pa).equals("<p id=\"a\" role=\"x\" align=\"right\" indent=\"2\">one <b>two <i>three</i></b> four</p>") = false
+            return 29
+        if s.undo() < 1
+            return 19
         if back_to(s, begin) = false
             return 22
         ; one that takes no such attribute is left; alone it is a refusal

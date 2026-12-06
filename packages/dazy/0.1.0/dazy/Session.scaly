@@ -619,6 +619,22 @@ define Session
 
     ; what parts words: white space, and an element without content (a line
     ; break is one)
+    ; what a step crossed, for who takes a word: 0 nothing of a word (the
+    ; end of a paragraph or of the document, white space, an element that
+    ; goes as a whole), 1 a letter or a digit, 2 any other sign
+    function sort_of(c: u32) returns i32
+    {
+        if (c = NONE) || (c = 0x0A) || (c = C_ATOM) || is_space(c)
+            return 0
+        if ((c >= 0x30) && (c <= 0x39)) || ((c >= 0x41) && (c <= 0x5A)) || ((c >= 0x61) && (c <= 0x7A)) || (c = 0x5F) || (c = 0x27) || (c = 0x2019)
+            return 1
+        if (c < 0xC0) || (c = 0xD7) || (c = 0xF7)
+            return 2
+        if ((c >= 0x2000) && (c <= 0x206F)) || ((c >= 0x20A0) && (c <= 0x20CF)) || ((c >= 0x2190) && (c <= 0x2BFF)) || ((c >= 0x3000) && (c <= 0x303F))
+            return 2
+        1
+    }
+
     function is_space(c: u32) returns bool
         (c = 0x20) || (c = 0x09) || (c = 0x0A) || (c = 0x0D) || (c = 0xA0) || (c = 0xFFFC)
 
@@ -870,15 +886,27 @@ define Session
         }
         if kind <> 1
             return false
+        ; a word is letters and digits; where the caret is at none, the
+        ; signs it is at are taken (a comma is no part of the word before it)
+        var fh h
+        var fat at
+        let ahead sort_of(advance(&fh, &fat, true))
         var bh h
         var bat at
+        let before sort_of(advance(&bh, &bat, false))
+        var sort ahead
+        if (before = 1) || (ahead = 0)
+            sort := before
+        if sort = 0
+            return false
+        bh := h
+        bat := at
         var more true
         while more
         {
             var nh bh
             var nat bat
-            let c advance(&nh, &nat, false)
-            if (c = NONE) || (c = 0x0A) || (c = C_ATOM) || is_space(c)
+            if sort_of(advance(&nh, &nat, false)) <> sort
                 more := false
             else
             {
@@ -891,8 +919,7 @@ define Session
         {
             var nh h
             var nat at
-            let c advance(&nh, &nat, true)
-            if (c = NONE) || (c = 0x0A) || (c = C_ATOM) || is_space(c)
+            if sort_of(advance(&nh, &nat, true)) <> sort
                 more := false
             else
             {

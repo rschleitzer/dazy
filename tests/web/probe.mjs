@@ -1080,6 +1080,45 @@ let steps_walked = 0;
   await pristine('all places replaced, taken back');
   if (await editor.replace_all('nowhere', 'x') !== 0 || await editor.replace_all('', 'x') !== 0 || await core.can_undo()) fail('a text that is nowhere is replaced');
 
+  // THE ROUND: a document worked on with everything there is -- an item of a list, a table, marks,
+  // attributes, HTML put in, text replaced -- is written, read again by another core, and is the
+  // same document there, which sets the same pages; and all of it taken back is the first document.
+  await put(find('Grüße'), 2);
+  await editor.line_edge(true);
+  const worked_on = [
+    () => editor.enter(), () => editor.insert('fresh & <new> "text"'), () => editor.toggle_list('numbers'), () => editor.enter(), () => editor.insert('zweiter'),
+    () => editor.insert_table(2, 2), () => editor.insert('a cell'), () => editor.tab(1), () => editor.insert('ü€'), () => editor.toggle_border(), () => editor.insert_row(1),
+    async () => { const t = find('while'); return editor.select_word(0, editor.geometry.left(t.element, t.own + 2).x + 10, editor.geometry.box(editor.geometry.left(t.element, t.own).line).top + 2000); },
+    () => editor.toggle('italic'), () => editor.set_attribute('align', 'justify'), () => editor.step_attribute('indent', 1),
+    async () => { await put(find('word'), 2); return editor.paste_html('<i>x</i>y<p>z <b>bold</b></p>'); },
+    async () => await editor.replace_all('it', 'IT') > 0,
+    async () => editor.set_attribute_of((await editor.path())[0].node, 'lang', 'en'),
+  ];
+  for (const [index, work] of worked_on.entries()) if (!await work()) fail(`the round: step ${index + 1} of the work is not taken`);
+  const worked = await core.xml();
+  for (const piece of ['<letter lang="en" id="l1">', 'align="justify" indent="1"', '<i>while</i>,', 'wo<i>x</i>y</p><p align="justify" indent="1">z <b>bold</b>rd', '<ol><li>fresh &amp; &lt;new&gt; "text"</li><li>zweITer</li></ol>',
+    '<table border="yes"><row><cell>a cell</cell><cell>ü€</cell></row><row><cell/><cell/></row><row><cell/><cell/></row></table>'])
+    if (!worked.includes(piece)) fail(`the round: the work did not leave ${piece} in ${worked}`);
+  const round_files = new core_wasi.MemoryFiles({ '/work/xml.dcl': declaration, '/work/letter.dtd': dtd, '/work/round.xml': prolog + worked + '\n', '/work/untouched.xml': prolog + begin + '\n' });
+  const second = new Core(await WebAssembly.compile(readFileSync(join(core_dir, 'core.wasm'))), { cwd: '/work', files: round_files });
+  // (the letter nobody touched is written as it was read -- but for the line ends between the
+  // elements of the letter, which are no part of it -- and what is written is read as the same)
+  if (begin !== letter.split('\n').slice(2).join('')) fail(`the round: the letter as opened is written as another than it was read: ${begin}`);
+  if ((await second.open('untouched.xml', { declaration: 'xml.dcl' })).status !== 0 || await second.xml() !== begin) fail('the round: the letter written untouched is read as another');
+  const again = new Editor({ core: second, engine, prolog, stylesheet: 'letter.dsl', declaration: 'xml.dcl', ...handles });
+  const reopened = await again.open('round.xml');
+  if (reopened.status !== 0) fail(`the round: the document written after the work is not read again (${reopened.status}) ${reopened.messages ?? ''}`);
+  else {
+    if (await second.xml() !== worked) fail('the round: read again, the document is another than the one written');
+    if (JSON.stringify(again.description) !== JSON.stringify(editor.description)) fail('the round: read again, the document sets other pages');
+    // (and it is worked on there as here: a row of its table goes, the list goes on)
+    await again.go_to((await again.outline()).find(e => e.name === 'cell').node);
+    if (!await again.delete_row() || !(await second.xml()).includes('<table border="yes"><row><cell/><cell/></row><row><cell/><cell/></row></table>')) fail('the round: the table read again is not worked on');
+  }
+  await second.close();
+  while (await editor.undo());
+  await pristine('the round, all back');
+
   // an element that comes and goes as a whole (the i, from here on): a
   // click takes all of it, the caret crosses it in one step
   await core.protect(2, 'i');
