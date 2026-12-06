@@ -211,6 +211,18 @@ export class Core {
   async select_word() { return await this.#ask('dazy_select', [1]) === 1; }
   async select_paragraph() { return await this.#ask('dazy_select', [2]) === 1; }
 
+  // ---- marks ----
+  // An element of this name laid over what is selected (slots 0 and 1), in
+  // as many pieces as the elements it reaches into make; false where no
+  // piece of it takes one. The selection stays.
+  async mark(name) { return await this.#ask('dazy_mark', [], [name]) === 1; }
+  // ... and taken from it: split where the selection ends in one,
+  // unwrapped where it covers one
+  async unmark(name) { return await this.#ask('dazy_unmark', [], [name]) === 1; }
+  // whether all the text selected is in elements of this name; with
+  // nothing selected, whether what is typed at the caret would be in one
+  async marked(name) { return await this.#ask('dazy_marked', [], [name]) === 1; }
+
   // the outermost element a node is or is in that comes and goes as a
   // whole (an atomic one, see `protect`): its node, -1 for none
   atom(node) { return this.#ask('dazy_atom', [node]); }
@@ -221,7 +233,9 @@ export class Core {
   // what stands between the places in slots 0 and 1 goes -- out of the
   // elements it reaches into, and two paragraphs it reaches into become one
   async erase() { return await this.#ask('dazy_erase') === 1; }
-  // text typed at the caret (slot 1), in the place of what is selected
+  // text typed at the caret (slot 1), in the place of what is selected; it
+  // goes on as the character before the caret is (in the element that ends
+  // there, not in the one that begins there)
   async type(text) { return await this.#ask('dazy_type', [], [text]) === 1; }
   // an element without content, by name, at the caret in the place of
   // what is selected (a line break within a paragraph)

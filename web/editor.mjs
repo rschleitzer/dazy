@@ -53,7 +53,7 @@ export function prolog_of(text) {
 }
 
 export class Editor {
-  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '' }) {
+  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {} }) {
     this.core = core;
     this.engine = engine;
     this.prolog = prolog;
@@ -64,6 +64,12 @@ export class Editor {
     // the name of an element that breaks a line within a paragraph ('':
     // the documents have none); the stylesheet does not say it
     this.line_break = line_break;
+    // The marks of these documents: what a hand calls one ('bold') and the
+    // element that is it ('b'). The editor knows no mark of its own.
+    this.marks = marks;
+    // marks switched with nothing selected: what is typed next has them
+    // the other way than the text it is typed into
+    this.pending = new Set();
     this.description = null;
     this.geometry = null;
     this.bound = 'after';
@@ -149,6 +155,7 @@ export class Editor {
     if (!extend) await this.core.keep(ANCHOR, holder, at, true);
     this.bound = bound;
     this.typing = false;
+    this.pending.clear();
     return true;
   }
 
@@ -168,6 +175,7 @@ export class Editor {
   async #moved(extend, bound) {
     this.bound = bound;
     this.typing = false;
+    this.pending.clear();
     if (!extend) await this.#collapse();
     return true;
   }
@@ -413,7 +421,49 @@ export class Editor {
     if (!this.typing) await this.core.group();
     if (!await this.core.type(text)) return false;
     this.typing = true;
+    if (this.pending.size > 0) await this.#mark_typed(Array.from(text).length);
     return this.#changed();
+  }
+
+  // The marks switched before typing, on what was just typed (the `count`
+  // characters before the caret): laid over it, or taken from it. (What is
+  // typed next goes on as that is: text goes on as the character before it.)
+  async #mark_typed(count) {
+    const focus = await this.core.kept(FOCUS);
+    await this.core.keep(ANCHOR, focus.holder, focus.at - count, false);
+    for (const name of this.pending) {
+      if (await this.core.marked(name)) await this.core.unmark(name);
+      else await this.core.mark(name);
+    }
+    await this.#collapse();
+  }
+
+  // A mark, by what a hand calls it (see `marks`), switched: laid over
+  // what is selected, or taken from it where all of it has it. With
+  // nothing selected the document does not change: what is typed next has
+  // the mark the other way.
+  async toggle(handle) {
+    const name = this.marks[handle];
+    if (!name || !await this.core.kept(FOCUS)) return false;
+    if (!await this.selected()) {
+      if (!this.pending.delete(name)) this.pending.add(name);
+      return true;
+    }
+    this.typing = false;
+    await this.core.group();
+    if (!(await this.core.marked(name) ? await this.core.unmark(name) : await this.core.mark(name))) return false;
+    // (the selection stays what it was)
+    await this.set();
+    return true;
+  }
+
+  // which marks the selection has, or what is typed next will have:
+  // { bold: true, ... }
+  async marks_now() {
+    const now = {};
+    for (const [handle, name] of Object.entries(this.marks))
+      now[handle] = await this.core.marked(name) !== (!await this.selected() && this.pending.has(name));
+    return now;
   }
 
   // What is selected goes. With nothing selected, what one step of the
@@ -497,6 +547,7 @@ export class Editor {
   // after a command that changed the document: no selection, the caret
   // held to what stands before it, the page set anew
   async #changed() {
+    this.pending.clear();
     await this.#collapse();
     this.bound = 'before';
     await this.set();

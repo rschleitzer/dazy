@@ -583,6 +583,30 @@ procedure dazy_break() returns i32 mutable session extern {
     session.break_block()
 }
 
+; ---- marks: an element laid over what is selected ----
+
+procedure dazy_mark(name: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.mark(given(name, length))
+}
+
+procedure dazy_unmark(name: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.unmark(given(name, length))
+}
+
+; whether all the text selected is in elements of this name; with nothing
+; selected, whether the caret is
+procedure dazy_marked(name: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.marked(given(name, length))
+        return 1
+    0
+}
+
 ; ---- memory ----
 
 ; the document on a fresh page, with the last `keep` groups that can be

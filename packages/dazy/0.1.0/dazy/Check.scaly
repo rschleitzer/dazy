@@ -2282,6 +2282,166 @@ define Check
         0
     }
 
+    ; Marks: an element laid over what is selected and taken from it, in
+    ; the elements the selection reaches into and around those it covers.
+    procedure test_marks() returns int io
+    {
+        let anchor String("x")
+        let home Page.get(anchor.get_buffer() as pointer[void])
+        var all StringBuilder()
+        all.append(prolog())
+        all.append("<letter><head>Head</head><p id=\"a\">one <b>two <i>three</i></b> four</p><p>five</p><p role=\"r\">six</p><list><item mark=\"1\">seven</item><item mark=\"2\"><b>eight</b></item></list></letter>\n")
+        File.write_from_string("/tmp/dazy-test-marks.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-marks.xml", &status)
+        var s opened
+        if s = null
+            return 1
+        s.block("head")
+        s.block("p")
+        s.block("item")
+        let head s.element_node(1) as u32
+        let pa s.element_node(2) as u32
+        let bold s.element_node(3) as u32
+        let italic s.element_node(4) as u32
+        let five s.element_node(5) as u32
+        let seven s.element_node(8) as u32
+        let begin s.xml(0)
+
+        ; over a stretch of text, and off again; the selection stays what it was
+        s.group()
+        s.keep(0, five, 1, true)
+        s.keep(1, five, 3, true)
+        if s.marked("b")
+            return 10
+        if (s.mark("b") <> 1) || (s.xml(five).equals("<p>f<b>iv</b>e</p>") = false)
+            return 11
+        if (s.marked("b") = false) || (s.selected("").equals("iv") = false)
+            return 12
+        s.group()
+        if (s.unmark("b") <> 1) || (s.xml(0).equals(begin) = false) || s.marked("b") || (s.selected("").equals("iv") = false)
+            return 15
+        if s.undo() < 1
+            return 16
+        ; Text typed goes on as the character before it is: behind the mark
+        ; it is in the mark, before the mark it is not -- whichever of the
+        ; names the place has in the tree
+        let five_bold s.element_node(6) as u32
+        s.keep(0, five, 2, true)
+        s.keep(1, five, 2, true)
+        s.group()
+        if (s.marked("b") = false) || (s.type("X") <> 1) || (s.xml(five).equals("<p>f<b>ivX</b>e</p>") = false) || (stands(s, five_bold, 3) = false)
+            return 13
+        s.keep(0, five_bold, 0, true)
+        s.keep(1, five_bold, 0, true)
+        if s.marked("b") || (s.type("Y") <> 1) || (s.xml(five).equals("<p>fY<b>ivX</b>e</p>") = false)
+            return 14
+        ; where the paragraph begins with the mark, it is in it
+        s.keep(0, five, 0, true)
+        s.keep(1, five, 2, true)
+        if (s.erase() <> 1) || (s.xml(five).equals("<p><b>ivX</b>e</p>") = false)
+            return 17
+        if (s.marked("b") = false) || (s.type("Z") <> 1) || (s.xml(five).equals("<p><b>ZivX</b>e</p>") = false)
+            return 18
+        if (s.undo() < 1) || (back_to(s, begin) = false)
+            return 19
+
+        ; into a mark that is there: one with it
+        s.group()
+        s.keep(0, pa, 1, true)
+        s.keep(1, bold, 2, true)
+        if (s.mark("b") <> 1) || (s.xml(pa).equals("<p id=\"a\">o<b>ne two <i>three</i></b> four</p>") = false) || (s.marked("b") = false)
+            return 20
+        if back_to(s, begin) = false
+            return 21
+        ; around a mark of another name; and a mark of its own name inside goes
+        s.group()
+        s.keep(0, pa, 0, true)
+        s.keep(1, pa, 10, true)
+        if (s.mark("i") <> 1) || (s.xml(pa).equals("<p id=\"a\"><i>one <b>two three</b> four</i></p>") = false)
+            return 22
+        if back_to(s, begin) = false
+            return 23
+        s.group()
+        s.keep(0, pa, 10, true)
+        s.keep(1, pa, 0, true)
+        if (s.mark("b") <> 1) || (s.xml(pa).equals("<p id=\"a\"><b>one two <i>three</i> four</b></p>") = false) || (s.selected("").equals("one two three four") = false)
+            return 24
+        if back_to(s, begin) = false
+            return 25
+
+        ; where the document takes no such element: nothing, and nothing of it
+        s.keep(0, head, 0, true)
+        s.keep(1, head, 4, true)
+        if (s.mark("b") <> 0) || (s.refused_reason() <> (R_INVALID as i32)) || (s.xml(0).equals(begin) = false) || s.can_undo()
+            return 30
+        ; over paragraphs: a piece in each, none around them; a head in it stays as it is
+        s.group()
+        s.keep(0, head, 2, true)
+        s.keep(1, seven, 2, true)
+        if s.mark("b") <> 1
+            return 31
+        if s.xml(0).equals("<letter><head>Head</head><p id=\"a\"><b>one two <i>three</i> four</b></p><p><b>five</b></p><p role=\"r\"><b>six</b></p><list><item mark=\"1\"><b>se</b>ven</item><item mark=\"2\"><b>eight</b></item></list></letter>") = false
+            return 32
+        ; (not all of it is marked: the head is not)
+        if s.marked("b")
+            return 33
+        s.keep(0, pa, 0, true)
+        if s.marked("b") = false
+            return 34
+        if back_to(s, begin) = false
+            return 35
+
+        ; taken from the middle of a mark, with the element in it that the
+        ; selection ends in; and laid over it again: the same document
+        s.group()
+        s.keep(0, bold, 2, true)
+        s.keep(1, italic, 2, true)
+        if (s.marked("b") = false) || (s.unmark("b") <> 1)
+            return 40
+        if s.xml(pa).equals("<p id=\"a\">one <b>tw</b>o <i>th</i><b><i>ree</i></b> four</p>") = false
+            return 41
+        if s.marked("b") || (s.selected("").equals("o th") = false)
+            return 42
+        ; (the two ends of the selection are outside the marks that were split)
+        if (s.kept_holder(0) <> (pa as i32)) || (s.kept_at(0) <> 5) || (stands(s, pa, 8) = false)
+            return 45
+        s.group()
+        if (s.mark("b") <> 1) || (s.xml(0).equals(begin) = false) || (s.selected("").equals("o th") = false)
+            return 43
+        if (s.undo() < 1) || (back_to(s, begin) = false)
+            return 44
+
+        ; with nothing selected: whether the caret is in one
+        s.keep(0, italic, 2, true)
+        s.keep(1, italic, 2, true)
+        if (s.marked("i") = false) || (s.marked("b") = false)
+            return 50
+        s.keep(0, five, 1, true)
+        s.keep(1, five, 1, true)
+        if s.marked("b") || s.marked("i") || s.marked("nothing")
+            return 51
+
+        ; what comes and goes as a whole is marked as a whole
+        s.protect("i", "", "", 2)
+        s.group()
+        s.keep(0, pa, 0, true)
+        s.keep(1, pa, 10, true)
+        if s.marked("b")
+            return 60
+        if (s.mark("b") <> 1) || (s.xml(pa).equals("<p id=\"a\"><b>one two <i>three</i> four</b></p>") = false) || (s.marked("b") = false)
+            return 61
+        if back_to(s, begin) = false
+            return 62
+        ; such an element selected alone: it is the mark it is, and in the one it is in
+        s.keep(0, bold, 4, true)
+        s.keep(1, bold, 5, true)
+        if (s.marked("i") = false) || (s.marked("b") = false)
+            return 63
+        s.close()
+        0
+    }
+
     ; A session opened, used and closed leaves nothing behind: the bytes
     ; alive after the third are those after the second.
     procedure test_session() returns int io

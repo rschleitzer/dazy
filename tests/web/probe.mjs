@@ -276,7 +276,7 @@ if (reopened.status !== 0 || await core.xml() !== begin) fail('the letter is not
 if (core.library.instances !== 1) fail(`the core took ${core.library.instances} instances`);
 
 // ---- the editor: a caret, a click, typing, the keys that take away ----
-const editor = new Editor({ core, engine, prolog, stylesheet: 'letter.dsl', declaration: 'xml.dcl', line_break: 'br' });
+const editor = new Editor({ core, engine, prolog, stylesheet: 'letter.dsl', declaration: 'xml.dcl', line_break: 'br', marks: { bold: 'b', italic: 'i' } });
 const sets = [];
 editor.on_set = () => sets.push(1);
 if ((await editor.open('letter.xml')).status !== 0) fail('the editor does not open the letter');
@@ -710,6 +710,60 @@ let steps_walked = 0;
   if (!await editor.paste('X\nY') || !(await core.xml()).includes('<head>GreX Yetings</head>')) fail('two lines put into a head are not two words');
   await editor.undo();
   await pristine('two lines put into a head, taken back');
+
+  // marks: laid over what is selected, taken from it, and switched for
+  // what is typed next
+  w = find('second');
+  g = editor.geometry;
+  box = g.box(g.left(w.element, w.own).line);
+  const second_at = [box.page, g.left(w.element, w.own + 2).x + 10, box.top + 1];
+  await editor.select_word(...second_at);
+  if ((await editor.marks_now()).bold) fail('"second" is bold before it is made bold');
+  if (!await editor.toggle('bold') || !(await core.xml()).includes('<br/>A <b>second</b> line')) fail('a word is not made bold');
+  if (await editor.copy() !== 'second' || !(await editor.marks_now()).bold || (await editor.marks_now()).italic) fail('a word made bold is not selected any more, or not said to be bold');
+  if (!await editor.toggle('bold') || await core.xml() !== original || await editor.copy() !== 'second') fail('bold taken from the word does not leave the document it was');
+  if (!await editor.undo() || !await editor.undo() || await editor.undo()) fail('bold laid on and taken off is not two groups');
+  await pristine('bold on and off, both back');
+  // over a line break, which the mark does not take: a piece before it and one behind
+  await put(find('Hello,'), 1);
+  await editor.click(...second_at, true);
+  if (!await editor.toggle('bold') || !(await core.xml()).includes('H<b>ello, dear <i>reader</i>!</b><br/><b>A se</b>cond line')) fail(`bold over a line break makes ${(await core.xml()).slice(36, 120)}`);
+  if (!(await editor.marks_now()).bold || await editor.copy() !== 'ello, dear reader!\nA se') fail('bold over a line break: not said to be bold, or the selection is another');
+  await editor.undo();
+  await pristine('bold over a line break taken back');
+  // from a part of what is bold
+  w = find('dear');
+  await editor.select_word(box.page, g.left(w.element, w.own + 1).x + 10, g.box(g.left(w.element, w.own).line).top + 1);
+  if (!(await editor.marks_now()).bold || !await editor.toggle('bold') || !(await core.xml()).includes('Hello, dear<b> <i>reader</i></b>!')) fail('bold is not taken from a word of what is bold');
+  await editor.undo();
+  await pristine('bold taken from a word, and back');
+  // a head takes none
+  w = find('Greetings');
+  await editor.select_word(0, g.left(w.element, w.own + 2).x + 10, g.box(g.left(w.element, w.own).line).top + 1);
+  if (await editor.toggle('bold') || await core.can_undo()) fail('a head is made bold');
+  await pristine('bold refused');
+  if (await editor.toggle('underline')) fail('a mark the documents do not have is switched');
+  // with nothing selected: the document stays, what is typed next is bold
+  await put(find('second'), 3);
+  if (!await editor.toggle('bold') || await core.can_undo() || !(await editor.marks_now()).bold) fail('bold switched with nothing selected changes the document, or is not said to be on');
+  if (!await editor.insert('X') || !await editor.insert('Y') || !(await core.xml()).includes('A sec<b>XY</b>ond')) fail(`what is typed behind Ctrl+B is not bold: ${(await core.xml()).slice(85, 125)}`);
+  w = find('XY');
+  if (await see() !== where(editor.geometry.right(w.element, w.own + 1)) || !(await editor.marks_now()).bold) fail('typed bold, the caret is not behind it in the bold');
+  if (!await editor.undo() || await editor.undo()) fail('bold typing is not one group');
+  await pristine('bold typing taken back');
+  // ... and in what is bold, not bold
+  await put(find('dear'), 2);
+  if (!(await editor.marks_now()).bold || !await editor.toggle('bold') || (await editor.marks_now()).bold) fail('bold is not switched off in what is bold');
+  if (!await editor.insert('Z') || !await editor.insert('W') || !(await core.xml()).includes('<b>de</b>ZW<b>ar <i>reader</i></b>')) fail(`what is typed behind Ctrl+B in bold is bold: ${(await core.xml()).slice(40, 100)}`);
+  await editor.undo();
+  await pristine('typing without bold taken back');
+  // a movement forgets the switch
+  await put(find('second'), 3);
+  await editor.toggle('bold');
+  await editor.step(1);
+  if ((await editor.marks_now()).bold || !await editor.insert('n') || (await core.xml()).includes('<b>n</b>')) fail('bold switched and the caret moved, what is typed is bold');
+  await editor.undo();
+  await pristine('typing behind a forgotten switch taken back');
 
   // an element that comes and goes as a whole (the i, from here on): a
   // click takes all of it, the caret crosses it in one step

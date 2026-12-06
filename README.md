@@ -106,6 +106,16 @@ one thing to the caret too: a step crosses it, a click selects it, it is a
 word of its own, the backspace key behind it takes it, and what is copied
 over it has its text.
 
+A mark is an element laid over text. The editor knows none of its own: it
+is given, for these documents, what a hand calls a mark and the element that
+is it (`marks: { bold: 'b' }`), and Ctrl+B lays that element over what is
+selected -- one mark over all of it, in as many pieces as the elements it
+reaches into make, around the elements it covers -- or takes it away, splitting
+the marks the selection ends in. With nothing selected the document stays,
+and what is typed next has the mark the other way. Text that is typed goes
+on as the character before it is: behind a mark it is in the mark, before
+it not.
+
 A command the document may not take is not taken: the DTD decides after
 every step, so the backspace key does not join a paragraph with bold text
 to a heading that takes none, and the Enter key makes no second heading.
@@ -113,8 +123,7 @@ to a heading that takes none, and the Enter key makes no second heading.
 The clipboard is text: what is copied has a line for every paragraph and
 every line break of the selection; of what is put in, every line goes on in
 a paragraph of its own, or behind a space where the document takes no second
-paragraph. Not here yet: markup in the clipboard, and everything that changes
-markup (bold, lists, tables, attributes).
+paragraph. Not here yet: markup in the clipboard, lists, tables, attributes.
 
 Until the next release of Scaly this branch needs a Scaly built from its
 branch `prelude-and-narrowed-methods`: the tests of the package call

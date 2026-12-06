@@ -30,7 +30,7 @@ try {
   const engine = new Engine(await WebAssembly.compileStreaming(fetch('engine.wasm')),
     { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: new MemoryFiles(files) });
   const text = new TextDecoder().decode(files['/work/' + name]);
-  const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration: 'xml.dcl', line_break: 'br' });
+  const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration: 'xml.dcl', line_break: 'br', marks: { bold: 'b', italic: 'i' } });
   const opened = await editor.open(name);
   if (opened.status !== 0) throw new Error(`${name} is not opened (${opened.status})\n${opened.messages}`);
   const view = new View(editor, document.getElementById('pages'));

@@ -15,6 +15,9 @@ import { load_fonts, load_images, draw_page } from './pages.mjs';
 // the keyboard of a Mac names its larger steps with other keys (see #key)
 const MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '');
 
+// the keys of the marks, by what the editor calls them
+const MARKS = { b: 'bold', i: 'italic', u: 'underline' };
+
 export class View {
   constructor(editor, container, { scale = 1.5, bytes_of = () => null } = {}) {
     this.editor = editor;
@@ -120,6 +123,7 @@ export class View {
     else if (key === 'Delete') run = () => editor.erase(1, { word: larger });
     else if (key === 'Enter') run = () => event.shiftKey ? editor.break_line() : editor.enter();
     else if (command && lower === 'a') run = () => editor.select_all();
+    else if (command && MARKS[lower] && editor.marks[MARKS[lower]]) run = () => editor.toggle(MARKS[lower]);
     else if (command && !event.shiftKey && lower === 'z') run = () => editor.undo();
     else if (command && (lower === 'y' || (event.shiftKey && lower === 'z'))) run = () => editor.redo();
     if (!run) return;
