@@ -84,7 +84,9 @@ canvases (dazzle's `pages.mjs`), the caret and the selection over them, the
 mouse (a click, dragging, the second and third click), keys through a text
 area nobody sees, so that dead keys and input methods compose as they do
 everywhere. The Shift key is said once: it makes any movement extend the
-selection. `web/app/build.sh <dir>` builds the page with a sample document.
+selection. The key beside an arrow that takes the larger step is the Ctrl
+key (a word, a paragraph, with Home and End the document), and on a Mac the
+Option key (a word, a paragraph) and the Command key (a line, the document). `web/app/build.sh <dir>` builds the page with a sample document.
 `tests/web.sh` drives geometry and editor under node: every character that
 is set has two edges, each edge is a place of the document, and the core
 shows that place by that edge again; the caret walks the whole document a
@@ -114,6 +116,12 @@ branch `prelude-and-narrowed-methods`: the tests of the package call
 `print`, and the session has a method named `unwrap`. And until the next
 release of dazzle, an engine built from its branch `paragraph-origins`
 (without it the editor knows no paragraphs).
+
+The page is set anew for every stroke of a key, all of it.
+`node tests/web/long.mjs <core-dir> <engine-dir> tests/data` prints what
+that costs in letters of ten to a thousand paragraphs, and where the time
+goes: about 4 ms a stroke for five small pages, 25 ms for a thousand lines,
+two thirds of it the engine.
 
 ```sh
 tests/run.sh        # needs an installed Scaly, and dazzle's package opensp

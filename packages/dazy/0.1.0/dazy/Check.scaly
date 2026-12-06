@@ -2153,6 +2153,22 @@ define Check
         if s.selected("").get_length() <> 0
             return 83
 
+        ; two places at the end of a paragraph, one of them inside its last
+        ; element: nothing is between them, and nothing of what comes behind
+        s.group()
+        if s.wrap(true, five, 2, 4, "b") <> 1
+            return 93
+        let five_bold s.element_node(6) as u32
+        s.keep(0, five_bold, 2, true)
+        s.keep(1, five, 3, true)
+        if (s.xml(five).equals("<p>fi<b>ve</b></p>") = false) || (s.selected("").get_length() <> 0)
+            return 94
+        s.keep(0, five, 1, true)
+        if s.selected("").equals("ive") = false
+            return 95
+        if back_to(s, begin) = false
+            return 96
+
         ; text put in: a line, in the place of what is selected
         ; (the caret is behind it and nothing is selected, however the two places were kept)
         s.group()

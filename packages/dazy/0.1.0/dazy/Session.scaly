@@ -1343,6 +1343,12 @@ define Session
             h2 := n0
             a2 := kept_offset[0]
         }
+        ; (Whether a step ends in the range is asked of the tree only in
+        ; the paragraph the range ends in: before it every step does, and
+        ; one that leaves it does not. To ask it for every character would
+        ; cost the number of paragraphs each time.)
+        let last_block block_of(h2)
+        var there (last_block <> NONE) && (block_of(h) = last_block)
         var more true
         while more
         {
@@ -1354,8 +1360,16 @@ define Session
             else
             {
                 ; what was crossed is selected if the step ends in the range
-                let cc common(nh, h2)
-                if rank(cc, nh, nat) > rank(cc, h2, a2)
+                var beyond false
+                if (last_block = NONE) || (block_of(nh) = last_block)
+                {
+                    there := true
+                    let cc common(nh, h2)
+                    beyond := rank(cc, nh, nat) > rank(cc, h2, a2)
+                }
+                else if there
+                    beyond := true
+                if beyond
                     more := false
                 else
                 {

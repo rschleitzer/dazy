@@ -12,6 +12,9 @@
 // being set waits for it).
 import { load_fonts, load_images, draw_page } from './pages.mjs';
 
+// the keyboard of a Mac names its larger steps with other keys (see #key)
+const MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '');
+
 export class View {
   constructor(editor, container, { scale = 1.5, bytes_of = () => null } = {}) {
     this.editor = editor;
@@ -87,24 +90,27 @@ export class View {
 
   // The keys. A movement is named once: the Shift key makes any of them
   // extend the selection (`extend`), and nothing else is said about it here.
+  // The key held beside an arrow takes the larger step: the Ctrl key a word
+  // or a paragraph, and with Home and End the document; on a Mac the Option
+  // key a word or a paragraph, the Command key a line or the document.
   #key(event) {
     if (this.composing) return;
     const editor = this.editor, key = event.key, lower = key.toLowerCase();
     const command = event.ctrlKey || event.metaKey;
-    // a word at a time: Ctrl, and the Option key of a Mac
-    const word = event.ctrlKey || event.altKey;
+    const larger = MAC ? event.altKey : event.ctrlKey;
+    const far = MAC && event.metaKey;
     const extend = event.shiftKey;
     let run = null;
-    if (key === 'ArrowLeft') run = () => editor.step(-1, { word, extend });
-    else if (key === 'ArrowRight') run = () => editor.step(1, { word, extend });
-    else if (key === 'ArrowUp') run = () => command ? editor.paragraph(-1, { extend }) : editor.line(-1, { extend });
-    else if (key === 'ArrowDown') run = () => command ? editor.paragraph(1, { extend }) : editor.line(1, { extend });
+    if (key === 'ArrowLeft') run = () => far ? editor.line_edge(false, { extend }) : editor.step(-1, { word: larger, extend });
+    else if (key === 'ArrowRight') run = () => far ? editor.line_edge(true, { extend }) : editor.step(1, { word: larger, extend });
+    else if (key === 'ArrowUp') run = () => far ? editor.document_edge(false, { extend }) : larger ? editor.paragraph(-1, { extend }) : editor.line(-1, { extend });
+    else if (key === 'ArrowDown') run = () => far ? editor.document_edge(true, { extend }) : larger ? editor.paragraph(1, { extend }) : editor.line(1, { extend });
     else if (key === 'Home') run = () => command ? editor.document_edge(false, { extend }) : editor.line_edge(false, { extend });
     else if (key === 'End') run = () => command ? editor.document_edge(true, { extend }) : editor.line_edge(true, { extend });
     else if (key === 'PageUp') run = () => editor.line(-1, { extend, lines: this.#lines_a_page() });
     else if (key === 'PageDown') run = () => editor.line(1, { extend, lines: this.#lines_a_page() });
-    else if (key === 'Backspace') run = () => editor.erase(-1, { word });
-    else if (key === 'Delete') run = () => editor.erase(1, { word });
+    else if (key === 'Backspace') run = () => editor.erase(-1, { word: larger });
+    else if (key === 'Delete') run = () => editor.erase(1, { word: larger });
     else if (key === 'Enter') run = () => event.shiftKey ? editor.break_line() : editor.enter();
     else if (command && lower === 'a') run = () => editor.select_all();
     else if (command && !event.shiftKey && lower === 'z') run = () => editor.undo();
