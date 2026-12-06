@@ -666,6 +666,30 @@ procedure dazy_selected_tokens() returns pointer[u8] mutable session, out, said 
     say(session.selected_tokens())
 }
 
+; ---- finding and replacing ----
+
+; the next place a text stands at (`forward` 0: the one before), selected:
+; 1 found, 2 found after going round the end of the document, 0 not found
+procedure dazy_find(forward: i32, exact: i32, round: i32, text: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.find(given(text, length), forward <> 0, exact <> 0, round <> 0)
+}
+
+; what is selected becomes another text, as its first character is
+procedure dazy_replace_found(text: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.replace_found(given(text, length))
+}
+
+; every place a text stands at becomes another text; how many
+procedure dazy_replace_all(exact: i32, text: pointer[u8], length: i32, with: pointer[u8], with_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.replace_all(given(text, length), given(with, with_length), exact <> 0)
+}
+
 ; ---- beside the page ----
 
 ; the attributes an element is declared to have, a line for each: name,

@@ -40,6 +40,10 @@ export class View {
     // called after every command, when the screen is up to date (a bar of
     // buttons shows there what the selection has)
     this.on_change = null;
+    // called for Ctrl+F with the text that is selected: whoever shows the
+    // editor shows what is asked for there (without it the key is the
+    // browser's)
+    this.on_find = null;
     globalThis.addEventListener?.('mouseup', () => { this.dragging = false; });
     editor.on_set = () => { this.stale = true; };
 
@@ -127,6 +131,11 @@ export class View {
     const command = event.ctrlKey || event.metaKey;
     // (what the paste that follows this key is to be: text only with the Shift key)
     if (command && lower === 'v') this.plain_paste = event.shiftKey;
+    if (command && lower === 'f' && this.on_find) {
+      event.preventDefault();
+      this.on_find(this.selected_text);
+      return;
+    }
     const larger = MAC ? event.altKey : event.ctrlKey;
     const far = MAC && event.metaKey;
     const extend = event.shiftKey;

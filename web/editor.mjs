@@ -549,6 +549,58 @@ export class Editor {
     return this.#changed();
   }
 
+  // ---- finding and replacing ----
+
+  // The next place a text stands at, from what is selected on (`backward`:
+  // the one before it), selected -- round the end of the document where
+  // the search comes to it. With `exact` a capital letter is no small
+  // one. 1 found, 2 found after going round, 0 not found.
+  async find(text, { backward = false, exact = false } = {}) {
+    if (!await this.core.kept(FOCUS)) return 0;
+    this.column = null;
+    this.typing = false;
+    this.pending.clear();
+    const found = await this.core.find(text, !backward, exact, true);
+    if (found > 0) this.bound = 'before';
+    return found > 0 ? found : 0;
+  }
+
+  // whether what is selected is that text
+  async #is(text, exact) {
+    const selected = await this.copy();
+    return selected !== '' && (exact ? selected === text : selected.toLowerCase() === text.toLowerCase());
+  }
+
+  // The place of the text that is selected becomes the replacement (as
+  // the first character found is: found bold, it is bold), and the next
+  // place is found; with no such place selected the next is found only.
+  // { replaced, found } -- found as `find` says it.
+  async replace(text, replacement, { exact = false } = {}) {
+    let replaced = false;
+    if (text !== '' && await this.#is(text, exact)) {
+      this.typing = false;
+      await this.core.group();
+      replaced = await this.core.replace_found(replacement);
+      if (replaced) await this.#changed();
+      // (what may not be changed stays: on behind it)
+      else await this.#collapse();
+    }
+    return { replaced, found: await this.find(text, { exact }) };
+  }
+
+  // Every place the text stands at becomes the replacement, but where
+  // the user may not change the document; how many. All of it is taken
+  // back as one.
+  async replace_all(text, replacement, { exact = false } = {}) {
+    if (text === '' || !await this.core.kept(FOCUS)) return 0;
+    this.column = null;
+    this.typing = false;
+    await this.core.group();
+    const count = await this.core.replace_all(text, replacement, exact);
+    if (count > 0) await this.#changed();
+    return count > 0 ? count : 0;
+  }
+
   // ---- beside the page: the structure, the attributes, the source ----
 
   // the elements of the document in its order: [{ node, name, depth }]

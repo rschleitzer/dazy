@@ -262,6 +262,21 @@ export class Core {
     });
   }
 
+  // ---- finding and replacing ----
+  // The next place a text stands at, from the end of what is selected on
+  // (`forward` false: the one before its beginning), selected: 1 found, 2
+  // found after going round the end of the document (`round`), 0 not
+  // found. With `exact` a capital letter is no small one. Text is found
+  // over the elements that begin and end in it, not over two paragraphs
+  // and not in an element that comes and goes as a whole.
+  find(text, forward = true, exact = false, round = true) { return this.#ask('dazy_find', [forward ? 1 : 0, exact ? 1 : 0, round ? 1 : 0], [text]); }
+  // what is selected becomes another text, which is in what its first
+  // character is in (found bold, it is bold); the caret is behind it
+  async replace_found(text) { return await this.#ask('dazy_replace_found', [], [text]) === 1; }
+  // every place a text stands at becomes another text (what the user may
+  // not change is left); how many
+  replace_all(text, replacement, exact = false) { return this.#ask('dazy_replace_all', [exact ? 1 : 0], [text, replacement]); }
+
   // ---- beside the page ----
   // The attributes an element is declared to have: [{ name, required,
   // fixed, id, tokens }] -- `tokens` the values of a group, null for an

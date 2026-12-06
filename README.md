@@ -158,6 +158,16 @@ stays in the column. Not here: cells that span rows or columns, cells that
 hold paragraphs of their own, widths of columns, and what is selected
 across cells taken out of each.
 
+Text is found as the caret would step through it (`find`, on and back,
+round the end of the document, with or without its capitals): over the
+elements that begin and end in it, not over two paragraphs, and not in an
+element that comes and goes as a whole. What is found is selected;
+`replace` puts another text in its place, which is in what the first
+character found was in (found bold, it is bold), and finds the next;
+`replace_all` does it for every place, but where the user may not change
+the document, and is taken back as one. Ctrl+F is given to whoever shows
+the editor (`on_find`); the sample page has a bar for it.
+
 Beside the page the editor answers three things a structured document is
 asked: its structure (`outline`, the elements in their order and depth;
 `path`, those the caret is in; `go_to`, the caret into one of them), the

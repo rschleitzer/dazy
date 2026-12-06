@@ -1042,6 +1042,44 @@ let steps_walked = 0;
   if (await editor.paste_html('<style>p {}</style>') || await editor.paste_html('') || await core.can_undo()) fail('HTML with nothing in it is put in');
   await pristine('HTML in the place of a word, taken back');
 
+  // finding: the next place and the one before, round the end, with and without capitals, over a mark
+  await put(find('Greetings'));
+  if (await editor.find('nowhere') !== 0 || await editor.find('') !== 0 || await editor.selected()) fail('a text that is nowhere is found, or the selection is another');
+  if (await editor.find('LINE') !== 1 || await editor.copy() !== 'line') fail(`"LINE" finds "${await editor.copy()}"`);
+  w = find('line');
+  g = editor.geometry;
+  let marked_boxes = await editor.selection_boxes();
+  if (marked_boxes.length !== 1 || marked_boxes[0].x !== g.left(w.element, w.own).x || marked_boxes[0].x + marked_boxes[0].width !== g.right(w.element, w.own + 3).x) fail('what is found is not what is shown selected');
+  if (await editor.find('LINE') !== 1 || await editor.copy() !== 'line' || (await editor.selection_boxes())[0].x === marked_boxes[0].x) fail('the next "line" (in "lines") is not found');
+  if (await editor.find('LINE') !== 2 || (await editor.selection_boxes())[0].x !== marked_boxes[0].x) fail('behind the last place the search does not go round to the first');
+  if (await editor.find('LINE', { backward: true }) !== 2 || (await editor.selection_boxes())[0].x === marked_boxes[0].x) fail('before the first place the search does not go round to the last');
+  if (await editor.find('LINE', { exact: true }) !== 0 || await editor.copy() !== 'line') fail('with its capitals "LINE" is found');
+  if (await editor.find('dear reader!') !== 2 || await editor.copy() !== 'dear reader!') fail(`a text over the end of a mark is found as "${await editor.copy()}"`);
+  if (await editor.find('behind it.Grüße') !== 0) fail('a text is found over two paragraphs');
+  // replacing: the place selected, then the next is found; found bold, it stays bold
+  // (what is selected and is not the text stays what it is)
+  w = find('second');
+  await editor.select_word(0, editor.geometry.left(w.element, w.own + 2).x + 10, editor.geometry.box(editor.geometry.left(w.element, w.own).line).top + 2000);
+  let step = await editor.replace('DEAR', 'kind');
+  if (step.replaced || step.found !== 2 || await editor.copy() !== 'dear' || await core.can_undo() || !await has('A second line')) fail('the first step of replacing does more than find');
+  step = await editor.replace('DEAR', 'kind');
+  if (!step.replaced || step.found !== 0 || !await has('Hello, <b>kind <i>reader</i></b>!')) fail(`"dear" replaced makes ${(await core.xml()).match(/Hello.*?!/)}`);
+  w = find('kind');
+  if (await see() !== where(editor.geometry.right(w.element, w.own + 3))) fail(`after a replacement with no further place the caret is at ${await see()}`);
+  if (!await editor.undo() || await editor.undo()) fail('a replacement is not taken back as one');
+  await pristine('a replacement, taken back');
+  // all of them, taken back as one; none where there is none
+  // (what was typed before is not taken back with them)
+  await put(find('Greetings'));
+  await editor.insert('q');
+  const many = await editor.replace_all('e', 'E', { exact: true });
+  if (many !== 21 || !await has('<head>qGrEEtings</head>') || !await has('<i>rEadEr</i>') || !await has('GrüßE') || !await has('<item mark="1">onE</item>')) fail(`all "e" replaced: ${many} of them, ${(await core.xml()).slice(0, 110)}`);
+  w = find('onE');
+  if (await see() !== where(editor.geometry.right(w.element, w.own + 2))) fail(`after all places were replaced the caret is at ${await see()}, not behind the last`);
+  if (!await editor.undo() || !await has('<head>qGreetings</head>') || !await editor.undo() || await editor.undo()) fail('all places replaced are not taken back as one, apart from what was typed before');
+  await pristine('all places replaced, taken back');
+  if (await editor.replace_all('nowhere', 'x') !== 0 || await editor.replace_all('', 'x') !== 0 || await core.can_undo()) fail('a text that is nowhere is replaced');
+
   // an element that comes and goes as a whole (the i, from here on): a
   // click takes all of it, the caret crosses it in one step
   await core.protect(2, 'i');

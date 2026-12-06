@@ -2554,6 +2554,266 @@ define Session
         true
     }
 
+    ; ---- finding and replacing ----
+    ;
+    ; Text is found as a caret steps through the document: over the
+    ; elements that begin and end on the way (a word half of which is
+    ; bold is one word), not over the boundary of two paragraphs, and not
+    ; in an element that comes and goes as a whole. What is found is
+    ; selected.
+
+    ; the characters of a text (UTF-8), as their codes
+    procedure code_points(s: String, mutable out: ref[Array[u32]])
+    {
+        let n s.get_length()
+        var i: size_t 0
+        while i < n
+        {
+            let b0 s.get(i) as u32
+            var c b0
+            var more: size_t 0
+            if (b0 & 0xE0) = 0xC0
+            {
+                c := b0 & 0x1F
+                more := 1
+            }
+            else if (b0 & 0xF0) = 0xE0
+            {
+                c := b0 & 0x0F
+                more := 2
+            }
+            else if (b0 & 0xF8) = 0xF0
+            {
+                c := b0 & 0x07
+                more := 3
+            }
+            i := i + 1
+            while (more > 0) && (i < n)
+            {
+                c := (c << (6 as u32)) | ((s.get(i) as u32) & 0x3F)
+                i := i + 1
+                more := more - 1
+            }
+            out.add(c)
+        }
+    }
+
+    ; a capital letter as its small one, where that is 32 further on
+    ; (Latin with its accents, Greek, Cyrillic); every other character as
+    ; it is
+    function folded(c: u32) returns u32
+    {
+        if (c >= 0x41) && (c <= 0x5A)
+            return c + 32
+        if (c >= 0xC0) && (c <= 0xDE) && (c <> 0xD7)
+            return c + 32
+        if (c >= 0x391) && (c <= 0x3A9) && (c <> 0x3A2)
+            return c + 32
+        if (c >= 0x410) && (c <= 0x42F)
+            return c + 32
+        c
+    }
+
+    ; Whether a text stands at a place. Then it is selected: from the
+    ; place before its first character, in what holds that character, to
+    ; the place behind its last.
+    procedure found_at(mutable this: ref[Session], h: u32, at: u32, needle: ref[Array[u32]], exact: bool) returns bool
+    {
+        var ch h
+        var ca at
+        var fh: u32 NONE
+        var fa: u32 0
+        var i: size_t 0
+        while i < needle.get_length()
+        {
+            var c advance(&ch, &ca, true)
+            if (c = NONE) || (c = C_ATOM)
+                return false
+            var wanted needle[i]
+            if exact = false
+            {
+                c := folded(c)
+                wanted := folded(wanted)
+            }
+            if c <> wanted
+                return false
+            if i = 0
+            {
+                fh := ch
+                fa := ca
+            }
+            i := i + 1
+        }
+        if (fh = NONE) || (fa = 0)
+            return false
+        kept_node.put(0, fh)
+        kept_offset.put(0, fa - 1)
+        kept_node.put(1, ch)
+        kept_offset.put(1, ca)
+        true
+    }
+
+    ; The next place the text stands at, from the end of what is selected
+    ; on -- or, back, the one before the beginning of what is selected. It
+    ; is selected then. With `exact` a capital letter is no small one; with
+    ; `round` the search goes on from the other end of the document where
+    ; it has come to one. 1 found, 2 found after going round, 0 not found
+    ; (and the selection is as it was).
+    procedure find(mutable this: ref[Session], text: String, forward: bool, exact: bool, round: bool) returns i32
+    {
+        var needle Array[u32]()
+        code_points(text, &needle)
+        if needle.get_length() = 0
+            return 0
+        var h: u32 0
+        var at: u32 0
+        if span()
+        {
+            if forward
+            {
+                h := kept_node[7]
+                at := kept_offset[7]
+            }
+            else
+            {
+                h := kept_node[6]
+                at := kept_offset[6]
+            }
+            kept_node.put(6, NONE)
+            kept_node.put(7, NONE)
+        }
+        else if forward = false
+            at := tree.units(0)
+        var pass: i32 1
+        while pass <= 2
+        {
+            while true
+            {
+                if forward
+                {
+                    if found_at(h, at, &needle, exact)
+                        return pass
+                    if advance(&h, &at, true) = NONE
+                        break
+                }
+                else
+                {
+                    if advance(&h, &at, false) = NONE
+                        break
+                    if found_at(h, at, &needle, exact)
+                        return pass
+                }
+            }
+            if round = false
+                break
+            h := 0
+            at := 0
+            if forward = false
+                at := tree.units(0)
+            pass := pass + 1
+        }
+        0
+    }
+
+    ; What is selected -- text that was found -- becomes another text,
+    ; which is in what the first character of the selection is in (found
+    ; bold, it is bold). The caret is behind it. 1 taken; 0 refused
+    ; (nothing selected, or the document or a rule does not take it), and
+    ; nothing has changed.
+    procedure replace_found(mutable this: ref[Session], text: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        if span() = false
+            return refuse(NONE, R_NODE, 0)
+        var h kept_node[6]
+        var at kept_offset[6]
+        let eh kept_node[7]
+        let ea kept_offset[7]
+        kept_node.put(6, NONE)
+        kept_node.put(7, NONE)
+        if (h = eh) && (at = ea)
+            return refuse(NONE, R_RANGE, 0)
+        let first advance(&h, &at, true)
+        ; (what begins with no character of its own: as typing over it)
+        if (first = NONE) || (first = 0x0A) || (first = C_ATOM) || (first = 0xFFFC) || (at = 0)
+            return type(text)
+        let mark document.done_count()
+        ; what stands behind the first character goes ...
+        kept_node.put(5, h)
+        kept_offset.put(5, at)
+        kept_behind.put(5, false)
+        kept_node.put(0, h)
+        kept_offset.put(0, at)
+        kept_node.put(1, eh)
+        kept_offset.put(1, ea)
+        var done erase()
+        let fh kept_node[5]
+        let fa kept_offset[5]
+        kept_node.put(5, NONE)
+        if done = 0
+        {
+            kept_node.put(0, n0)
+            kept_offset.put(0, o0)
+            kept_node.put(1, n1)
+            kept_offset.put(1, o1)
+            return 0
+        }
+        ; ... and the first character becomes the text
+        if (fh = NONE) || (fa = 0)
+            done := refuse(fh, R_NODE, 0)
+        else
+            done := replace_text(false, fh, fa - 1, fa, text)
+        if done = 0
+            return give_up(mark, n0, o0, n1, o1)
+        var codes Array[u32]()
+        code_points(text, &codes)
+        let behind (fa - 1) + (codes.get_length() as u32)
+        kept_node.put(0, fh)
+        kept_offset.put(0, behind)
+        kept_node.put(1, fh)
+        kept_offset.put(1, behind)
+        1
+    }
+
+    ; Every place a text stands at, from the beginning of the document
+    ; on, becomes another text; what the user may not change is left. How
+    ; many were replaced. The caret is where the search ended: behind the
+    ; last place; with none replaced the selection is as it was.
+    procedure replace_all(mutable this: ref[Session], text: String, with: String, exact: bool) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        kept_node.put(0, 0)
+        kept_offset.put(0, 0)
+        kept_node.put(1, 0)
+        kept_offset.put(1, 0)
+        var count: i32 0
+        while find(text, true, exact, false) <> 0
+        {
+            if replace_found(with) = 1
+                count := count + 1
+            else
+            {
+                ; on behind what stays
+                kept_node.put(0, kept_node[1])
+                kept_offset.put(0, kept_offset[1])
+            }
+        }
+        if count = 0
+        {
+            kept_node.put(0, n0)
+            kept_offset.put(0, o0)
+            kept_node.put(1, n1)
+            kept_offset.put(1, o1)
+        }
+        count
+    }
+
     ; ---- what is selected, with what it is in ----
     ;
     ; For who copies more than text: the selection as a list of lines,
