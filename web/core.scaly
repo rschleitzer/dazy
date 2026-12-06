@@ -20,7 +20,9 @@ package opensp 0.2.0 "github.com/rschleitzer/dazzle"
 package dazy 0.1.0
 
 use scaly.memory.Page
+use scaly.os.File
 use dazy.Session.Session
+use dazy.Spell.Spell
 
 ; what the library last said
 define Said (var text: String)
@@ -28,6 +30,9 @@ define Said (var text: String)
 mutable home: pointer[Page] null
 mutable session: ref[Session]? null
 mutable out: pointer[Page] null
+; the dictionary words are held against: it stays when a document is closed
+mutable spell_home: pointer[Page] null
+mutable speller: ref[Spell]? null
 mutable said: ref[Said]? null
 ; the node of the unit last asked for
 mutable unit_node: i32 0 - 1
@@ -688,6 +693,58 @@ procedure dazy_replace_all(exact: i32, text: pointer[u8], length: i32, with: poi
     if session = null
         return 0 - 2
     session.replace_all(given(text, length), given(with, with_length), exact <> 0)
+}
+
+; ---- spelling ----
+
+; Reads a dictionary: `rules` the path of its .aff file, `words` that of
+; its .dic file. 0 when it is read; 1 its encoding, 2 the way its flags are
+; written is not read here, 3 its flags are numbered sets, 4 no word in it.
+; A dictionary that was read is given up either way.
+procedure dazy_spell_load(rules: pointer[u8], rules_length: i32, words: pointer[u8], words_length: i32) returns i32 mutable spell_home, speller extern {
+    if spell_home <> null
+    {
+        let old spell_home
+        old.deallocate_extensions()
+        Page.release_page(old)
+        spell_home := null
+        speller := null
+    }
+    let page Page.allocate_page() as pointer[Page]
+    var status: i32 0
+    let loaded Spell.load(page, File.read_to_string(given(rules, rules_length)), File.read_to_string(given(words, words_length)), &status)
+    if loaded = null
+    {
+        page.deallocate_extensions()
+        Page.release_page(page)
+        return status
+    }
+    spell_home := page
+    speller := loaded
+    0
+}
+
+; how many words the dictionary has, -2 without one
+procedure dazy_spell_words() returns i32 mutable speller extern {
+    if speller = null
+        return 0 - 2
+    speller.words() as i32
+}
+
+; what the dictionary's rules ask that is not understood here: a name a line
+procedure dazy_spell_unknown() returns pointer[u8] mutable speller, out, said extern {
+    if speller = null
+        return say(String())
+    say(speller.not_understood_names())
+}
+
+; whether a word is spelled as the dictionary has it: 1, 0, -2 without a dictionary
+procedure dazy_spell_check(word: pointer[u8], length: i32) returns i32 mutable speller extern {
+    if speller = null
+        return 0 - 2
+    if speller.check_text(given(word, length))
+        return 1
+    0
 }
 
 ; ---- beside the page ----

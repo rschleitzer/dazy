@@ -100,6 +100,19 @@ export class Core {
     return this.library.text(at, await this.#ask('dazy_length'));
   }
 
+  // ---- spelling ----
+  // Reads a dictionary from two of `files`: the rules (.aff) and the words
+  // (.dic), as the free spelling dictionaries are written. 0: read; 1 its
+  // encoding, 2 the way its flags are written is not read here, 3 its flags
+  // are numbered sets, 4 no word in it. It stays when a document is closed.
+  spell_load(rules, words) { return this.#ask('dazy_spell_load', [], [rules, words]); }
+  // how many words it has (-2: no dictionary)
+  spell_words() { return this.#ask('dazy_spell_words'); }
+  // what its rules ask that is not understood here (the names of the lines)
+  async spell_unknown() { return (await this.#said('dazy_spell_unknown')).split('\n').filter(name => name !== ''); }
+  // whether a word is spelled as the dictionary has it
+  async spell_check(word) { return await this.#ask('dazy_spell_check', [], [word]) === 1; }
+
   // ---- steps ----
   async #step(routine, host, numbers, texts = []) {
     return await this.#ask(routine, [host ? 1 : 0, ...numbers], texts) === 1;

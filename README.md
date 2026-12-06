@@ -177,6 +177,16 @@ group, the tokens it takes (`attributes_of`, `set_attribute_of` -- the DTD
 decides here too), and the document as it is written, with the element of
 the caret in it (`source`). The sample page shows the three in a panel.
 
+Spelling (`packages/dazy/0.1.0/dazy/Spell.scaly`): a dictionary as the free
+spelling dictionaries are written -- words with the flags of their rules, and
+the rules: endings and beginnings with their conditions, what goes together
+into compounds, how capitals and the sharp s are read, where a word is parted
+-- is read from its two files, and a word is right or not. No dictionary is
+in this repository but the small one of the tests; what a file asks that is
+not understood is named, not passed over (`spell_unknown`).
+`tests/web/spell.mjs` holds words, or the word lists laid out as the tests of
+the file format are, against a dictionary of yours.
+
 What is written is read again as the same document: a new attribute takes
 the place its declaration gives it among those the element has, as a parser
 delivers them, and the probe works a letter over with every command, writes

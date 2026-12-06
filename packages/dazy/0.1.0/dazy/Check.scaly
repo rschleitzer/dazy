@@ -7,6 +7,7 @@ use dazy.Tree.Step
 use dazy.Load.Load
 use dazy.Document.Document
 use dazy.Session.Session
+use dazy.Spell.Spell
 use scaly.os.File
 use opensp.ParserState.ParserState
 
@@ -3321,6 +3322,167 @@ define Check
             }
             round := round + 1
         }
+        0
+    }
+
+    ; the rules of a small dictionary: endings, a beginning and an ending
+    ; that come together, words that go into compounds, what needs a rule,
+    ; what keeps its case, what is forbidden, the sharp s, a break
+    function spell_rules() returns String
+        "SET UTF-8\nTRY esianrtolcdugmphbyfvkwz\nCOMPOUNDBEGIN x\nCOMPOUNDMIDDLE y\nCOMPOUNDEND z\nCOMPOUNDPERMITFLAG c\nONLYINCOMPOUND o\nNEEDAFFIX h\nKEEPCASE w\nFORBIDDENWORD d\nCIRCUMFIX f\nCHECKSHARPS\nCOMPOUNDMIN 2\nQUUX 1\nBREAK 1\nBREAK -\n# endings of nouns\nSFX N Y 2\nSFX N 0 n e\nSFX N 0 en [^e]\nSFX E Y 2\nSFX E en e en\nSFX E en t [^t]en\nPFX G Y 1\nPFX G 0 ge/f .\nSFX T Y 1\nSFX T en t/f en\nSFX Q Y 1\nSFX Q 0 en .\nSFX j Y 1\nSFX j 0 0/xoc .\nSFX k Y 1\nSFX k 0 s/xyoc .\nSFX R Y 1\nSFX R 0 er/N .\nSFX Z Y 1\nSFX Z 0 chen .\nQUUX again\nZONK\n"
+
+    function spell_words() returns String
+        "22\nWort/xN\nQY/N\niPod\nmüßig/w\nmal/R\nHaus/j\nTür/Nj\ntür/Noz\nArbeit/Njk\narbeit/Nozk\ngehen/E\nmachen/EGT\nlachen/T\nkomm/hQ\nStraße/N\nkg/w\nHausarbeit/dN\nE-Mail\nAbs.\nund\nUS\nKind\tpo:noun\n"
+
+    ; A dictionary is read, and a word is right or not as its rules have it.
+    procedure test_spell() returns int io
+    {
+        let anchor String("x")
+        let home Page.get(anchor.get_buffer() as pointer[void])
+        var status: i32 0
+        let loaded Spell.load(home, spell_rules(), spell_words(), &status)
+        var s loaded
+        if s = null
+            return 1
+        if (status <> 0) || (s.words() <> 22)
+            return 2
+        ; what the file asked that is not understood is named, each once
+        if s.not_understood_names().equals("QUUX\nZONK\n") = false
+            return 3
+
+        ; a word of the list, as it is written; with a capital only where it has one
+        if (s.check_text("Haus") = false) || (s.check_text("und") = false) || s.check_text("haus") || s.check_text("Hausx") || s.check_text("Hau")
+            return 10
+        ; a small word where a sentence begins, and any word in capitals
+        if (s.check_text("Und") = false) || (s.check_text("UND") = false) || (s.check_text("HAUS") = false) || s.check_text("uND") || s.check_text("hAUS")
+            return 11
+        ; behind a tab is no part of the word
+        if (s.check_text("Kind") = false) || s.check_text("Kind\tpo:noun")
+            return 12
+
+        ; endings, each where its condition holds
+        if (s.check_text("Türen") = false) || s.check_text("Türn") || (s.check_text("Straßen") = false) || s.check_text("Straßeen") || s.check_text("Hausen")
+            return 20
+        ; an ending that takes something from the word first
+        if (s.check_text("gehe") = false) || (s.check_text("geht") = false) || (s.check_text("Gehe") = false) || s.check_text("gehst") || s.check_text("gehent")
+            return 21
+        ; a beginning and an ending that only come together
+        if (s.check_text("gemacht") = false) || s.check_text("gemachen") || s.check_text("lacht") || s.check_text("gelacht") || (s.check_text("macht") = false)
+            return 22
+        ; a word that needs a rule
+        if (s.check_text("kommen") = false) || s.check_text("komm")
+            return 23
+        ; a word that keeps its case
+        if (s.check_text("kg") = false) || s.check_text("Kg") || s.check_text("KG")
+            return 24
+
+        ; compounds: a first part and a last, the last with its ending
+        if (s.check_text("Haustür") = false) || (s.check_text("Haustüren") = false) || (s.check_text("Türarbeit") = false) || (s.check_text("HAUSTÜR") = false)
+            return 30
+        ; what is only for compounds is no word alone, and a capital inside is none
+        if s.check_text("tür") || s.check_text("arbeit") || s.check_text("HausTür") || s.check_text("haustür") || s.check_text("Hausarbei")
+            return 31
+        ; a joint with a letter of its own, at the first part and at a middle one
+        if (s.check_text("Arbeitstür") = false) || (s.check_text("Hausarbeitstür") = false) || s.check_text("Arbeits") || s.check_text("Haustürs")
+            return 32
+        ; an ending inside a compound, where none is permitted
+        if s.check_text("Türenarbeit") || (s.check_text("Worttür") = false) || (s.check_text("Worten") = false) || s.check_text("Wortentür")
+            return 33
+        ; (the head of a flag's rules is no rule)
+        if s.check_text("Q2")
+            return 35
+        ; a compound the dictionary forbids
+        if s.check_text("Hausarbeit") || s.check_text("Hausarbeiten") || (s.check_text("Türarbeiten") = false)
+            return 34
+
+        ; the sharp s of a word in capitals
+        if (s.check_text("STRASSE") = false) || (s.check_text("STRASSEN") = false) || s.check_text("Strasse") || s.check_text("STRASE") || (s.check_text("STRAßE") = false)
+            return 40
+        ; a word with a hyphen or a dot of its own, and words parted at a break
+        if (s.check_text("E-Mail") = false) || (s.check_text("Abs.") = false) || s.check_text("Abs")
+            return 41
+        if (s.check_text("Haus-Tür") = false) || (s.check_text("US-Haus") = false) || s.check_text("Haus-tür") || s.check_text("Haus-") || s.check_text("-Haus") || s.check_text("-")
+            return 42
+        if s.check_text("")
+            return 43
+
+        ; a word of the user's
+        var word Array[u32]()
+        word.add(0x42)
+        word.add(0x6C)
+        word.add(0x75)
+        word.add(0x62)
+        if s.check_text("Blub") || (s.add_word(&word, 0, 4) = false) || (s.check_text("Blub") = false) || (s.check_text("BLUB") = false) || s.check_text("blub") || (s.words() <> 23)
+            return 50
+
+        ; an ending on an ending, where the first has the flag of the second
+        if (s.check_text("maler") = false) || (s.check_text("maleren") = false) || s.check_text("malen") || s.check_text("malern") || s.check_text("mals") || s.check_text("malerchen")
+            return 51
+        ; a word with a capital inside: as it is written, or all in capitals
+        if (s.check_text("iPod") = false) || (s.check_text("IPOD") = false) || s.check_text("ipod") || s.check_text("Ipod")
+            return 52
+        ; a word that keeps its case and has a sharp s: in capitals with SS
+        if (s.check_text("müßig") = false) || (s.check_text("Müßig") = false) || (s.check_text("MÜSSIG") = false) || s.check_text("MÜßIG")
+            return 53
+        ; numbers, and what only looks like one
+        if (s.check_text("12") = false) || (s.check_text("1.5") = false) || (s.check_text("12.03.2024") = false) || (s.check_text("1-2") = false) || (s.check_text("3.") = false)
+            return 54
+        if s.check_text("1..2") || s.check_text("12a") || s.check_text(".") || s.check_text("-1") || s.check_text("...")
+            return 55
+        ; a dot at the end of a word is the end of a sentence
+        if (s.check_text("Haus.") = false) || (s.check_text("Haustür.") = false) || s.check_text("Hausx.") || s.check_text("tür.")
+            return 56
+
+        ; a word kept out of compounds, however it is made; a word behind an apostrophe in capitals
+        let made Spell.load(home, "COMPOUNDFLAG X\nCOMPOUNDPERMITFLAG Y\nCOMPOUNDFORBIDFLAG Z\nFORBIDDENWORD !\nSFX S Y 3\nSFX S 0 bar/YX .\nSFX S 0 baz/YX .\nSFX S 0 bux .\nPFX L Y 1\nPFX L 0 l' .\nPFX U N 1\nPFX U 0 un .\n", "foo/SU\nexample/X\nfoobaz/Z\nAfrique/L\nkg\nKg/!\nfoo/!\nfoobux/!\n", &status)
+        var third made
+        if third = null
+            return 57
+        if (third.check_text("foobarexample") = false) || (third.check_text("foobaz") = false) || third.check_text("foobazexample") || third.check_text("fooexample")
+            return 58
+        if (third.check_text("l'Afrique") = false) || (third.check_text("L'AFRIQUE") = false) || third.check_text("L'afrique") || third.check_text("l'afrique")
+            return 59
+        ; a beginning that goes with no ending
+        if (third.check_text("unfoo") = false) || (third.check_text("foobar") = false) || third.check_text("unfoobar")
+            return 66
+        ; forbidden as it is written is wrong in any case; listed a second time, unforbidden, it is right
+        if (third.check_text("kg") = false) || third.check_text("Kg") || (third.check_text("KG") = false) || (third.check_text("foo") = false) || third.check_text("foobux")
+            return 65
+
+        ; a dictionary in bytes that are no UTF-8, flags of two characters, flags in numbers
+        var latin StringBuilder()
+        latin.append "2\nT"
+        latin.append(0xFC as char)
+        latin.append "r/Aa\n"
+        latin.append(0xC3 as char)
+        latin.append(0xA4 as char)
+        latin.append "x\n"
+        let one Spell.load(home, "SET ISO8859-1\nFLAG long\nSFX Aa Y 1\nSFX Aa 0 en .\nSFX Ab Y 1\nSFX Ab 0 s .\n", latin.to_string(), &status)
+        var first one
+        if first = null
+            return 60
+        if (first.check_text("Tür") = false) || (first.check_text("Türen") = false) || first.check_text("Tur") || first.check_text("Türs")
+            return 61
+        ; (two bytes that would be one character of UTF-8 are two here)
+        if (first.check_text("Ã¤x") = false) || first.check_text("äx")
+            return 67
+        let two Spell.load(home, "FLAG num\nSFX 1001 Y 1\nSFX 1001 0 s/7 .\nONLYINCOMPOUND 7\nSFX 12 Y 1\nSFX 12 0 ed .\n", "word/1001,12\nother/12\nthird/21\n", &status)
+        var second two
+        if second = null
+            return 62
+        if (second.check_text("word") = false) || second.check_text("words") || second.check_text("others") || (second.check_text("othered") = false) || second.check_text("thirded")
+            return 63
+        ; a file without BREAK parts words at a hyphen, also one at an end
+        if (second.check_text("word-other") = false) || (second.check_text("word-") = false) || (second.check_text("-word") = false) || second.check_text("word-x")
+            return 64
+
+        ; what is not read says why
+        if (Spell.load(home, "SET KOI8-R\n", "a\n", &status) <> null) || (status <> (L_ENCODING as i32))
+            return 70
+        if (Spell.load(home, "AF 2\nAF ab\n", "a/1\n", &status) <> null) || (status <> (L_ALIAS as i32))
+            return 71
+        if (Spell.load(home, "SET UTF-8\n", "3\n", &status) <> null) || (status <> (L_EMPTY as i32))
+            return 72
         0
     }
 }

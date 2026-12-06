@@ -1,0 +1,1798 @@
+; dazy/Spell.scaly -- whether a word is spelled as a dictionary has it.
+;
+; A DICTIONARY is what the free spelling dictionaries are written as: a list
+; of words, each with the flags of the rules it takes (the .dic file), and
+; the rules (the .aff file) -- the endings and beginnings a flag stands for
+; (SFX, PFX), which words go together to one (the COMPOUND flags), and how
+; capitals are read. The format is that of Hunspell (hunspell(5)); what of
+; it is understood here is said below, and what a file asks beyond that is
+; not passed over in silence: `unknown` names it.
+;
+; A WORD is right when it is in the list, or a word of the list with an
+; ending or a beginning its flags allow, or made of such words as the
+; compound flags allow -- as it is written, or, when it begins with a
+; capital or is all capitals, as it would be written without them. What
+; is not right as a whole may be right in parts: at a BREAK (a hyphen).
+;
+; UNDERSTOOD: SET (UTF-8, ISO8859-1, ISO8859-15), FLAG (long, num, UTF-8),
+; SFX and PFX with conditions and with flags of their own, one beginning
+; and one ending to a word; NEEDAFFIX, CIRCUMFIX, FORBIDDENWORD, KEEPCASE,
+; FULLSTRIP; COMPOUNDFLAG, COMPOUNDBEGIN, COMPOUNDMIDDLE, COMPOUNDEND (or
+; COMPOUNDLAST), COMPOUNDPERMITFLAG, COMPOUNDFORBIDFLAG, ONLYINCOMPOUND,
+; COMPOUNDMIN, COMPOUNDWORDMAX, CHECKCOMPOUNDCASE; CHECKSHARPS; BREAK.
+; What only guides suggestions or names the file is read over. NOT
+; understood, and named by `unknown` when a file has it: an ending on an
+; ending, rules for whole compounds (COMPOUNDRULE), patterns at the joints
+; of compounds, conversions of what is typed (ICONV, IGNORE), and the rest.
+; A file whose flags are numbered sets (AF) is not loaded.
+
+use scaly.memory.Page
+use scaly.containers.Array
+
+; why a dictionary is not loaded (`load`)
+define L_ENCODING: i32 1    ; its bytes are in an encoding that is not read here
+define L_FLAGS: i32 2       ; its flags are written in a way that is not read here
+define L_ALIAS: i32 3       ; its flags are numbered sets (AF)
+define L_EMPTY: i32 4       ; no word in it
+
+; how the bytes of a dictionary are read
+define E_LATIN1: u32 0
+define E_UTF8: u32 1
+define E_LATIN9: u32 2
+
+; how its flags are written
+define F_CHAR: u32 0
+define F_LONG: u32 1
+define F_NUM: u32 2
+
+; the flag of a word that is in the dictionary only for its form all in
+; capitals: "OpenOffice" is listed, so "OPENOFFICE" is right -- by way of
+; "Openoffice", which is not
+define ONLY_CAPITALS: u32 0xFFFFFFFD
+
+; what a word is asked as: by itself, or as the first, a middle or the
+; last part of a compound
+define W_ALONE: u32 0
+define W_BEGIN: u32 1
+define W_MIDDLE: u32 2
+define W_END: u32 3
+
+define Spell
+(
+    ; every character of the dictionary: of its words, and of what its rules strip, add and ask
+    var chars: ref[Array[u32]]
+    ; every flag: of the words and of the rules
+    var flags: ref[Array[u32]]
+    ; the words: where their characters and their flags are
+    var word_at: ref[Array[u32]]
+    var word_length: ref[Array[u32]]
+    var word_flags: ref[Array[u32]]
+    var word_flag_count: ref[Array[u32]]
+    ; a word's number + 1 where its hash points, 0 where nothing is
+    var table: ref[Array[u32]]
+    var slots: size_t
+    ; the rules: an ending or a beginning
+    var affix_suffix: ref[Array[bool]]
+    var affix_flag: ref[Array[u32]]
+    var affix_cross: ref[Array[bool]]
+    var affix_strip: ref[Array[u32]]
+    var affix_strip_length: ref[Array[u32]]
+    var affix_add: ref[Array[u32]]
+    var affix_add_length: ref[Array[u32]]
+    var affix_condition: ref[Array[u32]]
+    var affix_condition_length: ref[Array[u32]]
+    ; how many characters of the word the condition asks
+    var affix_places: ref[Array[u32]]
+    var affix_flags: ref[Array[u32]]
+    var affix_flag_count: ref[Array[u32]]
+    ; the rules by the character their addition ends with (an ending) or
+    ; begins with (a beginning): 256 chains, and one of those that add nothing
+    var affix_next: ref[Array[u32]]
+    var suffix_head: ref[Array[u32]]
+    var prefix_head: ref[Array[u32]]
+    ; where a word may be parted
+    var break_at: ref[Array[u32]]
+    var break_length: ref[Array[u32]]
+    var breaks_given: bool
+    ; what a file asks that is not understood here
+    var unknown: ref[Array[String]]
+    ; the word a rule is asked about, without what the rule added
+    var stem: ref[Array[u32]]
+    var encoding: u32
+    var flag_mode: u32
+    var compound_flag: u32
+    var compound_begin: u32
+    var compound_middle: u32
+    var compound_end: u32
+    var compound_permit: u32
+    var compound_forbid: u32
+    var only_in_compound: u32
+    var need_affix: u32
+    var keep_case: u32
+    var forbidden: u32
+    var circumfix: u32
+    var compound_min: size_t
+    var compound_max: u32
+    var check_sharps: bool
+    var check_case: bool
+    var full_strip: bool
+    ; the head the rules being read stand under
+    var head_flag: u32
+    var head_suffix: bool
+    var head_cross: bool
+    var head_left: u32
+    ; the word last asked about is one the dictionary forbids, or such a word with its rules
+    var struck: bool
+    ; ... and it was written as the dictionary forbids it
+    var banned: bool
+    ; a word written all in capitals is being asked about, and it has a sharp s among them
+    var all_caps: bool
+    var sharp_written: bool
+    ; some ending has the flag of another ending among its own: endings go on endings
+    var two_fold: bool
+    ; the ending that stands on the ending being asked about (NONE: none)
+    var outer: u32
+    ; the word without its outer ending
+    var mid: ref[Array[u32]]
+    ; how many of the words are forms the dictionary does not list itself
+    var hidden: size_t
+)
+{
+    procedure bare(host: ref[Page]) returns ref[Spell]
+    {
+        let s host.allocate(sizeof Spell, alignof Spell) as pointer[Spell]
+        s.chars := Array[u32]^host()
+        s.flags := Array[u32]^host()
+        s.word_at := Array[u32]^host()
+        s.word_length := Array[u32]^host()
+        s.word_flags := Array[u32]^host()
+        s.word_flag_count := Array[u32]^host()
+        s.table := Array[u32]^host()
+        s.slots := 0
+        s.affix_suffix := Array[bool]^host()
+        s.affix_flag := Array[u32]^host()
+        s.affix_cross := Array[bool]^host()
+        s.affix_strip := Array[u32]^host()
+        s.affix_strip_length := Array[u32]^host()
+        s.affix_add := Array[u32]^host()
+        s.affix_add_length := Array[u32]^host()
+        s.affix_condition := Array[u32]^host()
+        s.affix_condition_length := Array[u32]^host()
+        s.affix_places := Array[u32]^host()
+        s.affix_flags := Array[u32]^host()
+        s.affix_flag_count := Array[u32]^host()
+        s.affix_next := Array[u32]^host()
+        s.suffix_head := Array[u32]^host()
+        s.prefix_head := Array[u32]^host()
+        var i: u32 0
+        while i < 257
+        {
+            s.suffix_head.add(NONE)
+            s.prefix_head.add(NONE)
+            i := i + 1
+        }
+        s.break_at := Array[u32]^host()
+        s.break_length := Array[u32]^host()
+        s.breaks_given := false
+        s.unknown := Array[String]^host()
+        s.stem := Array[u32]^host()
+        s.encoding := E_LATIN1
+        s.flag_mode := F_CHAR
+        s.compound_flag := 0
+        s.compound_begin := 0
+        s.compound_middle := 0
+        s.compound_end := 0
+        s.compound_permit := 0
+        s.compound_forbid := 0
+        s.only_in_compound := 0
+        s.need_affix := 0
+        s.keep_case := 0
+        s.forbidden := 0
+        s.circumfix := 0
+        s.compound_min := 3
+        s.compound_max := 0
+        s.check_sharps := false
+        s.check_case := false
+        s.full_strip := false
+        s.head_flag := 0
+        s.head_suffix := false
+        s.head_cross := false
+        s.head_left := 0
+        s.struck := false
+        s.banned := false
+        s.all_caps := false
+        s.sharp_written := false
+        s.two_fold := false
+        s.outer := NONE
+        s.mid := Array[u32]^host()
+        s.hidden := 0
+        s
+    }
+
+    ; A dictionary on `host`: `aff` its rules and `dic` its words, each the
+    ; bytes of the file. Null when it is not loaded, and `status` why.
+    procedure load(host: ref[Page], aff: String, dic: String, mutable status: ref[i32]) returns ref[Spell]?
+    {
+        var s bare(host)
+        let wrong s.read_rules(aff)
+        if wrong <> 0
+        {
+            status := wrong
+            return null
+        }
+        s.read_words(dic)
+        if s.word_at.get_length() = 0
+        {
+            status := L_EMPTY
+            return null
+        }
+        status := 0
+        s
+    }
+
+    ; ---- reading ----
+
+    ; the character at `i` of bytes read as `how`, and `i` behind it
+    procedure read(s: String, mutable i: ref[size_t], how: u32) returns u32
+    {
+        let b0 s.get(i) as u32
+        i := i + 1
+        if how = E_UTF8
+        {
+            var c b0
+            var more: size_t 0
+            if (b0 & 0xE0) = 0xC0
+            {
+                c := b0 & 0x1F
+                more := 1
+            }
+            else if (b0 & 0xF0) = 0xE0
+            {
+                c := b0 & 0x0F
+                more := 2
+            }
+            else if (b0 & 0xF8) = 0xF0
+            {
+                c := b0 & 0x07
+                more := 3
+            }
+            while (more > 0) && (i < s.get_length())
+            {
+                c := (c << (6 as u32)) | ((s.get(i) as u32) & 0x3F)
+                i := i + 1
+                more := more - 1
+            }
+            return c
+        }
+        if how = E_LATIN9
+        {
+            if b0 = 0xA4
+                return 0x20AC
+            if b0 = 0xA6
+                return 0x160
+            if b0 = 0xA8
+                return 0x161
+            if b0 = 0xB4
+                return 0x17D
+            if b0 = 0xB8
+                return 0x17E
+            if b0 = 0xBC
+                return 0x152
+            if b0 = 0xBD
+                return 0x153
+            if b0 = 0xBE
+                return 0x178
+        }
+        b0
+    }
+
+    ; the line at `i` (without its end), and `i` behind it
+    procedure line_of(s: String, mutable i: ref[size_t], how: u32, mutable out: ref[Array[u32]])
+    {
+        out.clear()
+        let n s.get_length()
+        while i < n
+        {
+            let c read(s, &i, how)
+            if c = 0x0A
+                return
+            if (c <> 0x0D) && (c <> 0xFEFF)
+                out.add(c)
+        }
+    }
+
+    ; where the fields of a line begin and how long they are
+    procedure fields(line: ref[Array[u32]], mutable at: ref[Array[size_t]], mutable len: ref[Array[size_t]])
+    {
+        at.clear()
+        len.clear()
+        let n line.get_length()
+        var i: size_t 0
+        while i < n
+        {
+            while (i < n) && ((line[i] = 0x20) || (line[i] = 0x09))
+                i := i + 1
+            if i < n
+            {
+                let from i
+                while (i < n) && (line[i] <> 0x20) && (line[i] <> 0x09)
+                    i := i + 1
+                at.add(from)
+                len.add(i - from)
+            }
+        }
+    }
+
+    function named(line: ref[Array[u32]], at: size_t, len: size_t, name: String) returns bool
+    {
+        if name.get_length() <> len
+            return false
+        var i: size_t 0
+        while i < len
+        {
+            if line[at + i] <> (name.get(i) as u32)
+                return false
+            i := i + 1
+        }
+        true
+    }
+
+    function digits(line: ref[Array[u32]], at: size_t, len: size_t) returns bool
+    {
+        if len = 0
+            return false
+        var i: size_t 0
+        while i < len
+        {
+            if (line[at + i] < 0x30) || (line[at + i] > 0x39)
+                return false
+            i := i + 1
+        }
+        true
+    }
+
+    function number(line: ref[Array[u32]], at: size_t, len: size_t) returns u32
+    {
+        var value: u32 0
+        var i: size_t 0
+        while (i < len) && (line[at + i] >= 0x30) && (line[at + i] <= 0x39)
+        {
+            value := (value * 10) + (line[at + i] - 0x30)
+            i := i + 1
+        }
+        value
+    }
+
+    ; the flags written in a stretch of a line, added to `out`; how many
+    procedure flags_of(this: ref[Spell], line: ref[Array[u32]], at: size_t, len: size_t, mutable out: ref[Array[u32]]) returns u32
+    {
+        var count: u32 0
+        var i at
+        let end at + len
+        if flag_mode = F_NUM
+        {
+            while i < end
+            {
+                var value: u32 0
+                var any false
+                while (i < end) && (line[i] >= 0x30) && (line[i] <= 0x39)
+                {
+                    value := (value * 10) + (line[i] - 0x30)
+                    any := true
+                    i := i + 1
+                }
+                if any
+                {
+                    out.add(value)
+                    count := count + 1
+                }
+                else
+                    i := i + 1
+            }
+            return count
+        }
+        if flag_mode = F_LONG
+        {
+            while (i + 1) < end
+            {
+                out.add((line[i] << (16 as u32)) | line[i + 1])
+                count := count + 1
+                i := i + 2
+            }
+            return count
+        }
+        while i < end
+        {
+            out.add(line[i])
+            count := count + 1
+            i := i + 1
+        }
+        count
+    }
+
+    ; the one flag a field names
+    procedure one_flag(this: ref[Spell], line: ref[Array[u32]], at: size_t, len: size_t) returns u32
+    {
+        var found Array[u32]()
+        if flags_of(line, at, len, &found) = 0
+            return 0
+        found[0]
+    }
+
+    ; the characters of a stretch of a line, kept; where
+    procedure keep(mutable this: ref[Spell], line: ref[Array[u32]], at: size_t, len: size_t) returns u32
+    {
+        let where chars.get_length() as u32
+        var i: size_t 0
+        while i < len
+        {
+            chars.add(line[at + i])
+            i := i + 1
+        }
+        where
+    }
+
+    procedure not_understood(mutable this: ref[Spell], line: ref[Array[u32]], at: size_t, len: size_t)
+    {
+        var name StringBuilder()
+        var i: size_t 0
+        while i < len
+        {
+            name.append(line[at + i] as char)
+            i := i + 1
+        }
+        let text name.to_string()
+        i := 0
+        while i < unknown.get_length()
+        {
+            if unknown[i].equals(text)
+                return
+            i := i + 1
+        }
+        let host Page.get(this as pointer[void])
+        unknown.add(String^host(text))
+    }
+
+    ; The rules. 0, or why the dictionary is not read.
+    procedure read_rules(mutable this: ref[Spell], aff: String) returns i32
+    {
+        let n aff.get_length()
+        var line Array[u32]()
+        var at Array[size_t]()
+        var len Array[size_t]()
+        ; how the bytes are read and how flags are written stands somewhere in the file, and holds for all of it
+        var i: size_t 0
+        if (n >= 3) && (aff.get(0) = 0xEF) && (aff.get(1) = 0xBB) && (aff.get(2) = 0xBF)
+            i := 3
+        while i < n
+        {
+            line_of(aff, &i, E_LATIN1, &line)
+            fields(&line, &at, &len)
+            if at.get_length() >= 2
+            {
+                if named(&line, at[0], len[0], "SET")
+                {
+                    if named(&line, at[1], len[1], "UTF-8")
+                        encoding := E_UTF8
+                    else if named(&line, at[1], len[1], "ISO8859-1")
+                        encoding := E_LATIN1
+                    else if named(&line, at[1], len[1], "ISO8859-15")
+                        encoding := E_LATIN9
+                    else
+                        return L_ENCODING
+                }
+                else if named(&line, at[0], len[0], "FLAG")
+                {
+                    if named(&line, at[1], len[1], "long")
+                        flag_mode := F_LONG
+                    else if named(&line, at[1], len[1], "num")
+                        flag_mode := F_NUM
+                    else if named(&line, at[1], len[1], "UTF-8")
+                        flag_mode := F_CHAR
+                    else
+                        return L_FLAGS
+                }
+                else if named(&line, at[0], len[0], "AF")
+                    return L_ALIAS
+            }
+        }
+        i := 0
+        while i < n
+        {
+            line_of(aff, &i, encoding, &line)
+            fields(&line, &at, &len)
+            let count at.get_length()
+            if count > 0
+            {
+                if line[at[0]] <> 0x23
+                    rule(&line, &at, &len)
+            }
+        }
+        ; do endings go on endings?
+        let rules affix_flag.get_length()
+        var a: size_t 0
+        while a < rules
+        {
+            if affix_suffix[a]
+            {
+                var f affix_flags[a] as size_t
+                let fend f + (affix_flag_count[a] as size_t)
+                while f < fend
+                {
+                    var b: size_t 0
+                    while b < rules
+                    {
+                        if affix_suffix[b] && (affix_flag[b] = flags[f])
+                            two_fold := true
+                        b := b + 1
+                    }
+                    f := f + 1
+                }
+            }
+            a := a + 1
+        }
+        0
+    }
+
+    ; one line of the rules
+    procedure rule(mutable this: ref[Spell], line: ref[Array[u32]], at: ref[Array[size_t]], len: ref[Array[size_t]])
+    {
+        let count at.get_length()
+        let a0 at[0]
+        let l0 len[0]
+        if named(line, a0, l0, "SFX")
+        {
+            affix(line, at, len, true)
+            return
+        }
+        if named(line, a0, l0, "PFX")
+        {
+            affix(line, at, len, false)
+            return
+        }
+        ; what stands alone
+        if named(line, a0, l0, "CHECKSHARPS")
+        {
+            check_sharps := true
+            return
+        }
+        if named(line, a0, l0, "CHECKCOMPOUNDCASE")
+        {
+            check_case := true
+            return
+        }
+        if named(line, a0, l0, "FULLSTRIP")
+        {
+            full_strip := true
+            return
+        }
+        ; what guides suggestions, the reading of a text into words, or names the file
+        if named(line, a0, l0, "SET") || named(line, a0, l0, "FLAG") || named(line, a0, l0, "TRY") || named(line, a0, l0, "KEY") || named(line, a0, l0, "MAP") || named(line, a0, l0, "REP") || named(line, a0, l0, "WORDCHARS") || named(line, a0, l0, "NOSUGGEST")
+            return
+        if named(line, a0, l0, "LANG") || named(line, a0, l0, "NAME") || named(line, a0, l0, "VERSION") || named(line, a0, l0, "HOME") || named(line, a0, l0, "MAXNGRAMSUGS") || named(line, a0, l0, "MAXCPDSUGS") || named(line, a0, l0, "MAXDIFF") || named(line, a0, l0, "ONLYMAXDIFF") || named(line, a0, l0, "NOSPLITSUGS") || named(line, a0, l0, "SUGSWITHDOTS")
+            return
+        if count < 2
+        {
+            not_understood(line, a0, l0)
+            return
+        }
+        let a1 at[1]
+        let l1 len[1]
+        if named(line, a0, l0, "COMPOUNDFLAG")
+            compound_flag := one_flag(line, a1, l1)
+        else if named(line, a0, l0, "COMPOUNDBEGIN")
+            compound_begin := one_flag(line, a1, l1)
+        else if named(line, a0, l0, "COMPOUNDMIDDLE")
+            compound_middle := one_flag(line, a1, l1)
+        else if named(line, a0, l0, "COMPOUNDEND") || named(line, a0, l0, "COMPOUNDLAST")
+            compound_end := one_flag(line, a1, l1)
+        else if named(line, a0, l0, "COMPOUNDPERMITFLAG")
+            compound_permit := one_flag(line, a1, l1)
+        else if named(line, a0, l0, "COMPOUNDFORBIDFLAG")
+            compound_forbid := one_flag(line, a1, l1)
+        else if named(line, a0, l0, "ONLYINCOMPOUND")
+            only_in_compound := one_flag(line, a1, l1)
+        else if named(line, a0, l0, "NEEDAFFIX") || named(line, a0, l0, "PSEUDOROOT")
+            need_affix := one_flag(line, a1, l1)
+        else if named(line, a0, l0, "KEEPCASE")
+            keep_case := one_flag(line, a1, l1)
+        else if named(line, a0, l0, "FORBIDDENWORD")
+            forbidden := one_flag(line, a1, l1)
+        else if named(line, a0, l0, "CIRCUMFIX")
+            circumfix := one_flag(line, a1, l1)
+        else if named(line, a0, l0, "COMPOUNDMIN")
+        {
+            compound_min := number(line, a1, l1) as size_t
+            if compound_min < 1
+                compound_min := 1
+        }
+        else if named(line, a0, l0, "COMPOUNDWORDMAX")
+            compound_max := number(line, a1, l1)
+        else if named(line, a0, l0, "BREAK")
+        {
+            ; the first says how many follow
+            if breaks_given = false
+                breaks_given := true
+            else
+            {
+                break_at.add(keep(line, a1, l1))
+                break_length.add(l1 as u32)
+            }
+        }
+        else
+            not_understood(line, a0, l0)
+    }
+
+    ; a line that begins with SFX or PFX: the head of a flag's rules, or one of them
+    procedure affix(mutable this: ref[Spell], line: ref[Array[u32]], at: ref[Array[size_t]], len: ref[Array[size_t]], suffix: bool)
+    {
+        let count at.get_length()
+        if count < 4
+            return
+        let flag one_flag(line, at[1], len[1])
+        ; the head: the flag, whether its rules go with those of the other kind, how many they are
+        if (count = 4) || (head_left = 0) || (flag <> head_flag) || (suffix <> head_suffix)
+        {
+            if (len[2] = 1) && ((line[at[2]] = 0x59) || (line[at[2]] = 0x4E)) && digits(line, at[3], len[3])
+            {
+                if (head_left = 0) || (flag <> head_flag) || (suffix <> head_suffix)
+                {
+                    head_flag := flag
+                    head_suffix := suffix
+                    head_cross := line[at[2]] = 0x59
+                    head_left := number(line, at[3], len[3])
+                    return
+                }
+            }
+        }
+        if head_left > 0
+            head_left := head_left - 1
+        let a affix_flag.get_length() as u32
+        affix_suffix.add(suffix)
+        affix_flag.add(flag)
+        affix_cross.add((flag = head_flag) && (suffix = head_suffix) && head_cross)
+        ; what is taken from the word before the addition (0: nothing)
+        if (len[2] = 1) && (line[at[2]] = 0x30)
+        {
+            affix_strip.add(0)
+            affix_strip_length.add(0)
+        }
+        else
+        {
+            affix_strip.add(keep(line, at[2], len[2]))
+            affix_strip_length.add(len[2] as u32)
+        }
+        ; the addition (0: nothing), and behind a slash the flags of the rule itself
+        var end at[3] + len[3]
+        var slash end
+        var j at[3]
+        while j < end
+        {
+            if (line[j] = 0x2F) && (slash = end)
+                slash := j
+            j := j + 1
+        }
+        let add_length slash - at[3]
+        if (add_length = 1) && (line[at[3]] = 0x30)
+        {
+            affix_add.add(0)
+            affix_add_length.add(0)
+        }
+        else
+        {
+            affix_add.add(keep(line, at[3], add_length))
+            affix_add_length.add(add_length as u32)
+        }
+        affix_flags.add(flags.get_length() as u32)
+        if slash < end
+            affix_flag_count.add(flags_of(line, slash + 1, end - (slash + 1), flags))
+        else
+            affix_flag_count.add(0)
+        ; what the word must be for the rule (a dot, or nothing: anything)
+        var places: u32 0
+        if (count > 4) && ((len[4] <> 1) || (line[at[4]] <> 0x2E))
+        {
+            affix_condition.add(keep(line, at[4], len[4]))
+            affix_condition_length.add(len[4] as u32)
+            var c at[4]
+            let cend at[4] + len[4]
+            while c < cend
+            {
+                if line[c] = 0x5B
+                {
+                    while (c < cend) && (line[c] <> 0x5D)
+                        c := c + 1
+                }
+                c := c + 1
+                places := places + 1
+            }
+        }
+        else
+        {
+            affix_condition.add(0)
+            affix_condition_length.add(0)
+        }
+        affix_places.add(places)
+        ; into the chain of the character its addition is found by
+        var bucket: size_t 256
+        let al affix_add_length[a as size_t] as size_t
+        if al > 0
+        {
+            let first affix_add[a as size_t] as size_t
+            if suffix
+                bucket := (chars[first + (al - 1)] & 0xFF) as size_t
+            else
+                bucket := (chars[first] & 0xFF) as size_t
+        }
+        if suffix
+        {
+            affix_next.add(suffix_head[bucket])
+            suffix_head.put(bucket, a)
+        }
+        else
+        {
+            affix_next.add(prefix_head[bucket])
+            prefix_head.put(bucket, a)
+        }
+    }
+
+    function hash_of(s: ref[Array[u32]]) returns size_t
+    {
+        var h: size_t 5381
+        let n s.get_length()
+        var i: size_t 0
+        while i < n
+        {
+            h := ((h * 33) + (s[i] as size_t)) % 4294967291
+            i := i + 1
+        }
+        h
+    }
+
+    ; The words: a line each, behind a slash its flags; what follows a tab
+    ; is not read. The first line may say how many they are.
+    procedure read_words(mutable this: ref[Spell], dic: String)
+    {
+        let n dic.get_length()
+        var lines: size_t 0
+        var i: size_t 0
+        while i < n
+        {
+            if dic.get(i) = 0x0A
+                lines := lines + 1
+            i := i + 1
+        }
+        ; room for them twice, and for the words a user adds
+        slots := (lines * 2) + 8209
+        table.clear()
+        i := 0
+        while i < slots
+        {
+            table.add(0)
+            i := i + 1
+        }
+        var line Array[u32]()
+        var first true
+        i := 0
+        while i < n
+        {
+            line_of(dic, &i, encoding, &line)
+            var end line.get_length()
+            ; up to a tab; no space or tab at the end
+            var j: size_t 0
+            while j < end
+            {
+                if line[j] = 0x09
+                    end := j
+                j := j + 1
+            }
+            while (end > 0) && (line[end - 1] = 0x20)
+                end := end - 1
+            var skip end = 0
+            if first
+            {
+                first := false
+                if digits(&line, 0, end)
+                    skip := true
+            }
+            if skip = false
+            {
+                if line[0] = 0x23
+                    skip := true
+            }
+            if skip = false
+            {
+                ; the word up to a slash (one behind a backslash is its own)
+                stem.clear()
+                var slash end
+                j := 0
+                while (j < end) && (slash = end)
+                {
+                    if (line[j] = 0x5C) && ((j + 1) < end) && (line[j + 1] = 0x2F)
+                    {
+                        stem.add(0x2F)
+                        j := j + 2
+                    }
+                    else if (line[j] = 0x2F) && (j > 0)
+                        slash := j
+                    else
+                    {
+                        stem.add(line[j])
+                        j := j + 1
+                    }
+                }
+                if stem.get_length() > 0
+                {
+                    let at flags.get_length() as u32
+                    var count: u32 0
+                    if slash < end
+                        count := flags_of(&line, slash + 1, end - (slash + 1), flags)
+                    enter(at, count)
+                    ; a word with a capital inside: its form with one capital, for when it is written all in capitals
+                    var inside false
+                    j := 1
+                    while j < stem.get_length()
+                    {
+                        if is_upper(stem[j])
+                            inside := true
+                        j := j + 1
+                    }
+                    if inside
+                    {
+                        stem.put(0, upper(stem[0]))
+                        j := 1
+                        while j < stem.get_length()
+                        {
+                            stem.put(j, lower(stem[j]))
+                            j := j + 1
+                        }
+                        let hidden_at flags.get_length() as u32
+                        var k: u32 0
+                        while k < count
+                        {
+                            flags.add(flags[(at + k) as size_t])
+                            k := k + 1
+                        }
+                        flags.add(ONLY_CAPITALS)
+                        enter(hidden_at, count + 1)
+                        hidden := hidden + 1
+                    }
+                }
+            }
+        }
+    }
+
+    ; the word in `stem` becomes one of the dictionary's, with these flags
+    procedure enter(mutable this: ref[Spell], flags_at: u32, flag_count: u32)
+    {
+        let e word_at.get_length() as u32
+        word_at.add(chars.get_length() as u32)
+        word_length.add(stem.get_length() as u32)
+        word_flags.add(flags_at)
+        word_flag_count.add(flag_count)
+        var i: size_t 0
+        while i < stem.get_length()
+        {
+            chars.add(stem[i])
+            i := i + 1
+        }
+        var slot hash_of(stem) % slots
+        while table[slot] <> 0
+        {
+            slot := slot + 1
+            if slot = slots
+                slot := 0
+        }
+        table.put(slot, e + 1)
+    }
+
+    ; A word of its user's: right from now on, as it is written (and with a
+    ; capital where a sentence begins). False when there is no room.
+    procedure add_word(mutable this: ref[Spell], w: ref[Array[u32]], from: size_t, to: size_t) returns bool
+    {
+        if to <= from
+            return false
+        if ((word_at.get_length() + 1) * 4) > (slots * 3)
+            return false
+        stem.clear()
+        var i from
+        while i < to
+        {
+            stem.add(w[i])
+            i := i + 1
+        }
+        enter(flags.get_length() as u32, 0)
+        true
+    }
+
+    ; how many words the dictionary has
+    function words(this: ref[Spell]) returns size_t
+        word_at.get_length() - hidden
+
+    ; what the file asked that is not understood: a name a line
+    procedure not_understood_names(this: ref[Spell]) returns String
+    {
+        var out StringBuilder()
+        var i: size_t 0
+        while i < unknown.get_length()
+        {
+            out.append(unknown[i])
+            out.append "\n"
+            i := i + 1
+        }
+        out.to_string()
+    }
+
+    ; ---- capitals ----
+
+    function lower(c: u32) returns u32
+    {
+        if (c >= 0x41) && (c <= 0x5A)
+            return c + 32
+        if c < 0xC0
+            return c
+        if (c >= 0xC0) && (c <= 0xDE) && (c <> 0xD7)
+            return c + 32
+        if ((c >= 0x100) && (c <= 0x137)) || ((c >= 0x14A) && (c <= 0x177))
+        {
+            if (c & 1) = 0
+                return c + 1
+            return c
+        }
+        if ((c >= 0x139) && (c <= 0x148)) || ((c >= 0x179) && (c <= 0x17E))
+        {
+            if (c & 1) = 1
+                return c + 1
+            return c
+        }
+        if c = 0x178
+            return 0xFF
+        if (c >= 0x391) && (c <= 0x3A9) && (c <> 0x3A2)
+            return c + 32
+        if (c >= 0x410) && (c <= 0x42F)
+            return c + 32
+        if (c >= 0x400) && (c <= 0x40F)
+            return c + 80
+        if c = 0x1E9E
+            return 0xDF
+        c
+    }
+
+    function upper(c: u32) returns u32
+    {
+        if (c >= 0x61) && (c <= 0x7A)
+            return c - 32
+        if c < 0xE0
+            return c
+        if (c >= 0xE0) && (c <= 0xFE) && (c <> 0xF7)
+            return c - 32
+        if c = 0xFF
+            return 0x178
+        if ((c >= 0x100) && (c <= 0x137)) || ((c >= 0x14A) && (c <= 0x177))
+        {
+            if (c & 1) = 1
+                return c - 1
+            return c
+        }
+        if ((c >= 0x139) && (c <= 0x148)) || ((c >= 0x179) && (c <= 0x17E))
+        {
+            if (c & 1) = 0
+                return c - 1
+            return c
+        }
+        if (c >= 0x3B1) && (c <= 0x3C9) && (c <> 0x3C2)
+            return c - 32
+        if (c >= 0x430) && (c <= 0x44F)
+            return c - 32
+        if (c >= 0x450) && (c <= 0x45F)
+            return c - 80
+        c
+    }
+
+    function is_upper(c: u32) returns bool
+        lower(c) <> c
+
+    function is_lower(c: u32) returns bool
+        (upper(c) <> c) || (c = 0xDF)
+
+    ; ---- one word ----
+
+    function has(this: ref[Spell], e: size_t, flag: u32) returns bool
+    {
+        if flag = 0
+            return false
+        var i word_flags[e] as size_t
+        let end i + (word_flag_count[e] as size_t)
+        while i < end
+        {
+            if flags[i] = flag
+                return true
+            i := i + 1
+        }
+        false
+    }
+
+    ; whether a rule (NONE: none) has a flag of its own
+    function rule_has(this: ref[Spell], a: u32, flag: u32) returns bool
+    {
+        if (flag = 0) || (a = NONE)
+            return false
+        var i affix_flags[a as size_t] as size_t
+        let end i + (affix_flag_count[a as size_t] as size_t)
+        while i < end
+        {
+            if flags[i] = flag
+                return true
+            i := i + 1
+        }
+        false
+    }
+
+    ; whether the word `e` is the one in `stem`
+    function same(this: ref[Spell], e: size_t) returns bool
+    {
+        let n stem.get_length()
+        if (word_length[e] as size_t) <> n
+            return false
+        let at word_at[e] as size_t
+        var i: size_t 0
+        while i < n
+        {
+            if chars[at + i] <> stem[i]
+                return false
+            i := i + 1
+        }
+        true
+    }
+
+    ; whether what the rule asks of the word holds for the one in `stem`
+    function holds(this: ref[Spell], a: u32) returns bool
+    {
+        let cl affix_condition_length[a as size_t] as size_t
+        if cl = 0
+            return true
+        let places affix_places[a as size_t] as size_t
+        let n stem.get_length()
+        if places > n
+            return false
+        var p: size_t 0
+        if affix_suffix[a as size_t]
+            p := n - places
+        var c affix_condition[a as size_t] as size_t
+        let end c + cl
+        while c < end
+        {
+            let have stem[p]
+            if chars[c] = 0x5B
+            {
+                c := c + 1
+                var negated false
+                if (c < end) && (chars[c] = 0x5E)
+                {
+                    negated := true
+                    c := c + 1
+                }
+                var found false
+                while (c < end) && (chars[c] <> 0x5D)
+                {
+                    if chars[c] = have
+                        found := true
+                    c := c + 1
+                }
+                c := c + 1
+                if found = negated
+                    return false
+            }
+            else
+            {
+                if (chars[c] <> 0x2E) && (chars[c] <> have)
+                    return false
+                c := c + 1
+            }
+            p := p + 1
+        }
+        true
+    }
+
+    ; whether the word ends (a rule for endings) or begins with what the rule adds
+    function fits(this: ref[Spell], a: u32, w: ref[Array[u32]], from: size_t, to: size_t) returns bool
+    {
+        let al affix_add_length[a as size_t] as size_t
+        if al > (to - from)
+            return false
+        let add affix_add[a as size_t] as size_t
+        var at from
+        if affix_suffix[a as size_t]
+            at := to - al
+        var i: size_t 0
+        while i < al
+        {
+            if chars[add + i] <> w[at + i]
+                return false
+            i := i + 1
+        }
+        true
+    }
+
+    ; The word w[from, to) without what the beginning `p` and the ending
+    ; `s` (NONE: none) added and with what they took, in `stem`. False when
+    ; nothing of the word would be left.
+    procedure strip(mutable this: ref[Spell], w: ref[Array[u32]], from: size_t, to: size_t, p: u32, s: u32) returns bool
+    {
+        stem.clear()
+        var b from
+        var e to
+        var added: size_t 0
+        if p <> NONE
+            added := affix_add_length[p as size_t] as size_t
+        if s <> NONE
+            added := added + (affix_add_length[s as size_t] as size_t)
+        if added > (to - from)
+            return false
+        if (added = (to - from)) && (added > 0) && (full_strip = false)
+            return false
+        if p <> NONE
+        {
+            b := from + (affix_add_length[p as size_t] as size_t)
+            var i affix_strip[p as size_t] as size_t
+            let end i + (affix_strip_length[p as size_t] as size_t)
+            while i < end
+            {
+                stem.add(chars[i])
+                i := i + 1
+            }
+        }
+        if s <> NONE
+            e := to - (affix_add_length[s as size_t] as size_t)
+        while b < e
+        {
+            stem.add(w[b])
+            b := b + 1
+        }
+        if s <> NONE
+        {
+            var i affix_strip[s as size_t] as size_t
+            let end i + (affix_strip_length[s as size_t] as size_t)
+            while i < end
+            {
+                stem.add(chars[i])
+                i := i + 1
+            }
+        }
+        stem.get_length() > 0
+    }
+
+    ; Whether the word `e` of the dictionary, with the beginning `p` and
+    ; the ending `s` (NONE: none), is a word as `role` asks it. `converted`:
+    ; its capitals are not those that were written.
+    procedure accepts(mutable this: ref[Spell], e: size_t, p: u32, s: u32, role: u32, converted: bool) returns bool
+    {
+        if has(e, ONLY_CAPITALS) && (all_caps = false)
+            return false
+        let t outer
+        ; a rule goes with a word that has its flag -- or with a rule on the other side that
+        ; has it; an ending on an ending with an ending that has it
+        if s <> NONE
+        {
+            if (has(e, affix_flag[s as size_t]) = false) && (rule_has(p, affix_flag[s as size_t]) = false)
+                return false
+        }
+        if t <> NONE
+        {
+            ; (an ending on an ending is asked only with an ending that has its flag: `inner`)
+            if role <> W_ALONE
+                return false
+        }
+        if p <> NONE
+        {
+            if (has(e, affix_flag[p as size_t]) = false) && (rule_has(s, affix_flag[p as size_t]) = false) && (rule_has(t, affix_flag[p as size_t]) = false)
+                return false
+        }
+        if (p <> NONE) && (s <> NONE)
+        {
+            if (affix_cross[p as size_t] = false) || (affix_cross[s as size_t] = false)
+                return false
+        }
+        ; (a forbidden word is forbidden with its endings and beginnings)
+        if has(e, forbidden)
+        {
+            struck := true
+            return false
+        }
+        ; what needs a rule has one that needs none itself
+        if has(e, need_affix) || rule_has(p, need_affix) || rule_has(s, need_affix) || rule_has(t, need_affix)
+        {
+            var enough false
+            if (p <> NONE) && (rule_has(p, need_affix) = false)
+                enough := true
+            if (s <> NONE) && (rule_has(s, need_affix) = false)
+                enough := true
+            if (t <> NONE) && (rule_has(t, need_affix) = false)
+                enough := true
+            if enough = false
+                return false
+        }
+        ; the two halves of what goes around a word come together
+        if rule_has(p, circumfix) <> (rule_has(s, circumfix) || rule_has(t, circumfix))
+            return false
+        if converted && has(e, keep_case)
+        {
+            ; (a word with a sharp s may be written in capitals all the same -- with SS)
+            var sharp false
+            if check_sharps && (sharp_written = false)
+            {
+                var i: size_t 0
+                while i < stem.get_length()
+                {
+                    if stem[i] = 0xDF
+                        sharp := true
+                    i := i + 1
+                }
+            }
+            if sharp = false
+                return false
+        }
+        if role = W_ALONE
+        {
+            if has(e, only_in_compound) || rule_has(p, only_in_compound) || rule_has(s, only_in_compound) || rule_has(t, only_in_compound)
+                return false
+            return true
+        }
+        if has(e, compound_forbid) || rule_has(p, compound_forbid) || rule_has(s, compound_forbid)
+            return false
+        let any has(e, compound_flag) || rule_has(p, compound_flag) || rule_has(s, compound_flag)
+        if role = W_BEGIN
+        {
+            if (any = false) && (has(e, compound_begin) = false) && (rule_has(p, compound_begin) = false) && (rule_has(s, compound_begin) = false)
+                return false
+            ; an ending inside a compound is one that is permitted there
+            if (s <> NONE) && (rule_has(s, compound_permit) = false)
+                return false
+            return true
+        }
+        if role = W_MIDDLE
+        {
+            if (any = false) && (has(e, compound_middle) = false) && (rule_has(p, compound_middle) = false) && (rule_has(s, compound_middle) = false)
+                return false
+            if (s <> NONE) && (rule_has(s, compound_permit) = false)
+                return false
+            if (p <> NONE) && (rule_has(p, compound_permit) = false)
+                return false
+            return true
+        }
+        if (any = false) && (has(e, compound_end) = false) && (rule_has(p, compound_end) = false) && (rule_has(s, compound_end) = false)
+            return false
+        if (p <> NONE) && (rule_has(p, compound_permit) = false)
+            return false
+        true
+    }
+
+    ; whether a word of the dictionary is the one in `stem` and, with these rules, a word as asked
+    procedure listed(mutable this: ref[Spell], p: u32, s: u32, role: u32, converted: bool) returns bool
+    {
+        if (p <> NONE) && (holds(p) = false)
+            return false
+        if (s <> NONE) && (holds(s) = false)
+            return false
+        var slot hash_of(stem) % slots
+        while table[slot] <> 0
+        {
+            let e (table[slot] - 1) as size_t
+            if same(e)
+            {
+                if accepts(e, p, s, role, converted)
+                    return true
+            }
+            slot := slot + 1
+            if slot = slots
+                slot := 0
+        }
+        false
+    }
+
+    ; the word with a beginning from the rules, and the ending `s` (NONE: none)
+    procedure with_beginning(mutable this: ref[Spell], w: ref[Array[u32]], from: size_t, to: size_t, s: u32, role: u32, converted: bool) returns bool
+    {
+        var pass: u32 0
+        while pass < 2
+        {
+            var p prefix_head[256]
+            if pass = 0
+                p := prefix_head[(w[from] & 0xFF) as size_t]
+            while p <> NONE
+            {
+                if fits(p, w, from, to)
+                {
+                    if strip(w, from, to, p, s)
+                    {
+                        if listed(p, s, role, converted)
+                            return true
+                    }
+                }
+                p := affix_next[p as size_t]
+            }
+            pass := pass + 1
+        }
+        false
+    }
+
+    ; Whether w[from, to) is a word as `role` asks it: one of the
+    ; dictionary, or one of them with an ending, a beginning, or both.
+    procedure form(mutable this: ref[Spell], w: ref[Array[u32]], from: size_t, to: size_t, role: u32, converted: bool) returns bool
+    {
+        if to <= from
+            return false
+        if strip(w, from, to, NONE, NONE)
+        {
+            if listed(NONE, NONE, role, converted)
+                return true
+        }
+        var pass: u32 0
+        while pass < 2
+        {
+            var s suffix_head[256]
+            if pass = 0
+                s := suffix_head[(w[to - 1] & 0xFF) as size_t]
+            while s <> NONE
+            {
+                if fits(s, w, from, to)
+                {
+                    if strip(w, from, to, NONE, s)
+                    {
+                        if listed(NONE, s, role, converted)
+                            return true
+                    }
+                    if affix_cross[s as size_t]
+                    {
+                        if with_beginning(w, from, to, s, role, converted)
+                            return true
+                    }
+                }
+                s := affix_next[s as size_t]
+            }
+            pass := pass + 1
+        }
+        if with_beginning(w, from, to, NONE, role, converted)
+            return true
+        if (two_fold = false) || (role <> W_ALONE)
+            return false
+        ; an ending on an ending: without the outer one the word is in `mid`
+        pass := 0
+        while pass < 2
+        {
+            var t suffix_head[256]
+            if pass = 0
+                t := suffix_head[(w[to - 1] & 0xFF) as size_t]
+            while t <> NONE
+            {
+                if fits(t, w, from, to)
+                {
+                    if strip(w, from, to, NONE, t)
+                    {
+                        if holds(t)
+                        {
+                            mid.clear()
+                            var i: size_t 0
+                            while i < stem.get_length()
+                            {
+                                mid.add(stem[i])
+                                i := i + 1
+                            }
+                            outer := t
+                            let found inner(converted)
+                            outer := NONE
+                            if found
+                                return true
+                        }
+                    }
+                }
+                t := affix_next[t as size_t]
+            }
+            pass := pass + 1
+        }
+        false
+    }
+
+    ; the word in `mid` with an ending that has the flag of the outer one, and a beginning or none
+    procedure inner(mutable this: ref[Spell], converted: bool) returns bool
+    {
+        let n mid.get_length()
+        if n = 0
+            return false
+        var pass: u32 0
+        while pass < 2
+        {
+            var s suffix_head[256]
+            if pass = 0
+                s := suffix_head[(mid[n - 1] & 0xFF) as size_t]
+            while s <> NONE
+            {
+                if rule_has(s, affix_flag[outer as size_t])
+                {
+                    if fits(s, mid, 0, n)
+                    {
+                        if strip(mid, 0, n, NONE, s)
+                        {
+                            if listed(NONE, s, W_ALONE, converted)
+                                return true
+                        }
+                        if affix_cross[s as size_t]
+                        {
+                            if with_beginning(mid, 0, n, s, W_ALONE, converted)
+                                return true
+                        }
+                    }
+                }
+                s := affix_next[s as size_t]
+            }
+            pass := pass + 1
+        }
+        false
+    }
+
+    ; whether w[from, to) as it stands is a word of the dictionary with a flag
+    procedure listed_with(mutable this: ref[Spell], w: ref[Array[u32]], from: size_t, to: size_t, flag: u32) returns bool
+    {
+        if flag = 0
+            return false
+        if strip(w, from, to, NONE, NONE) = false
+            return false
+        var slot hash_of(stem) % slots
+        while table[slot] <> 0
+        {
+            let e (table[slot] - 1) as size_t
+            if same(e) && has(e, flag)
+                return true
+            slot := slot + 1
+            if slot = slots
+                slot := 0
+        }
+        false
+    }
+
+    ; Whether w[from, to) is made of words as the compound flags allow:
+    ; `first` when it begins the compound, `parts` how many stand before it.
+    procedure compound(mutable this: ref[Spell], w: ref[Array[u32]], from: size_t, to: size_t, first: bool, parts: u32, converted: bool) returns bool
+    {
+        if (compound_max > 0) && ((parts + 2) > compound_max)
+            return false
+        var role W_MIDDLE
+        if first
+            role := W_BEGIN
+        var i from + compound_min
+        while (i + compound_min) <= to
+        {
+            var joint true
+            if check_case
+            {
+                ; no capital at a joint, but beside a hyphen
+                if (is_upper(w[i - 1]) || is_upper(w[i])) && (w[i - 1] <> 0x2D) && (w[i] <> 0x2D)
+                    joint := false
+            }
+            ; (a word the dictionary keeps out of compounds is no first or middle part, however it is made)
+            if joint && listed_with(w, from, i, compound_forbid)
+                joint := false
+            if joint
+            {
+                if form(w, from, i, role, converted)
+                {
+                    if form(w, i, to, W_END, converted)
+                        return true
+                    if compound(w, i, to, false, parts + 1, converted)
+                        return true
+                }
+            }
+            i := i + 1
+        }
+        false
+    }
+
+    ; a word as it stands, capitals and all
+    procedure plain(mutable this: ref[Spell], w: ref[Array[u32]], from: size_t, to: size_t, converted: bool) returns bool
+    {
+        struck := false
+        ; a word the dictionary forbids as it stands (and has not a second time, unforbidden)
+        ; is wrong, whatever else would make it
+        if strip(w, from, to, NONE, NONE)
+        {
+            if listed(NONE, NONE, W_ALONE, converted)
+                return true
+        }
+        if struck
+            return false
+        if form(w, from, to, W_ALONE, converted)
+            return true
+        ; what the dictionary forbids is no compound either
+        if struck
+            return false
+        if (compound_flag = 0) && (compound_begin = 0)
+            return false
+        compound(w, from, to, true, 0, converted)
+    }
+
+    ; `l`, all small, as it is and with a capital first
+    procedure either_case(mutable this: ref[Spell], mutable l: ref[Array[u32]]) returns bool
+    {
+        let n l.get_length()
+        if n = 0
+            return false
+        let small l[0]
+        l.put(0, upper(small))
+        let capital plain(l, 0, n, true)
+        l.put(0, small)
+        if capital
+            return true
+        plain(l, 0, n, true)
+    }
+
+    ; `l` with a sharp s in the place of an "ss" at or behind `at`, and of more of them
+    procedure sharps(mutable this: ref[Spell], l: ref[Array[u32]], at: size_t, depth: u32) returns bool
+    {
+        let n l.get_length()
+        var i at
+        while (i + 1) < n
+        {
+            if (l[i] = 0x73) && (l[i + 1] = 0x73)
+            {
+                var v Array[u32]()
+                var j: size_t 0
+                while j < n
+                {
+                    if j = i
+                    {
+                        v.add(0xDF)
+                        j := j + 2
+                    }
+                    else
+                    {
+                        v.add(l[j])
+                        j := j + 1
+                    }
+                }
+                if either_case(&v)
+                    return true
+                if depth < 4
+                {
+                    if sharps(&v, i + 1, depth + 1)
+                        return true
+                }
+            }
+            i := i + 1
+        }
+        false
+    }
+
+    ; a word with its capitals read as a writer means them
+    procedure cased(mutable this: ref[Spell], w: ref[Array[u32]], from: size_t, to: size_t) returns bool
+    {
+        banned := false
+        all_caps := false
+        if plain(w, from, to, false)
+            return true
+        ; what is forbidden as it is written is not right in another case either
+        if struck
+        {
+            banned := true
+            return false
+        }
+        var capitals: size_t 0
+        var smalls: size_t 0
+        var i from
+        while i < to
+        {
+            ; (the sharp s has no capital of its own: among capitals it is one)
+            if is_upper(w[i])
+                capitals := capitals + 1
+            else if is_lower(w[i]) && (w[i] <> 0xDF)
+                smalls := smalls + 1
+            i := i + 1
+        }
+        if capitals = 0
+            return false
+        var l Array[u32]()
+        if smalls = 0
+        {
+            ; all capitals: the word as it is written small, or with one capital
+            i := from
+            while i < to
+            {
+                l.add(lower(w[i]))
+                i := i + 1
+            }
+            all_caps := true
+            sharp_written := false
+            i := 0
+            while i < l.get_length()
+            {
+                if l[i] = 0xDF
+                    sharp_written := true
+                i := i + 1
+            }
+            var right either_case(&l)
+            if (right = false) && check_sharps
+                right := sharps(&l, 0, 0)
+            if right = false
+            {
+                ; behind an apostrophe a word of its own begins (L'AFRIQUE: l'Afrique, L'Afrique)
+                let n l.get_length()
+                i := 1
+                while (i + 1) < n
+                {
+                    if (l[i] = 0x27) && (right = false)
+                    {
+                        let small l[i + 1]
+                        l.put(i + 1, upper(small))
+                        right := either_case(&l)
+                        l.put(i + 1, small)
+                    }
+                    i := i + 1
+                }
+            }
+            all_caps := false
+            sharp_written := false
+            return right
+        }
+        if is_upper(w[from])
+        {
+            ; a capital first (where a sentence begins): the word with a small one
+            i := from
+            while i < to
+            {
+                l.add(w[i])
+                i := i + 1
+            }
+            l.put(0, lower(l[0]))
+            return plain(&l, 0, l.get_length(), true)
+        }
+        false
+    }
+
+    ; a word, and when it is none, its parts at the breaks
+    procedure parted(mutable this: ref[Spell], w: ref[Array[u32]], from: size_t, to: size_t, depth: u32) returns bool
+    {
+        if to <= from
+            return false
+        if cased(w, from, to)
+            return true
+        ; what the dictionary forbids is not right in parts either
+        if banned
+            return false
+        if depth >= 8
+            return false
+        let n to - from
+        var b: size_t 0
+        var count break_at.get_length()
+        if breaks_given = false
+            count := 3
+        while b < count
+        {
+            ; the break: a text, at the beginning of a word only (^) or at its end only ($);
+            ; a file that names none has the hyphen, in all three ways
+            var at: size_t 0
+            var len: size_t 1
+            var begins false
+            var ends false
+            var hyphen breaks_given = false
+            if hyphen
+            {
+                begins := b = 1
+                ends := b = 2
+            }
+            else
+            {
+                at := break_at[b] as size_t
+                len := break_length[b] as size_t
+                if (len > 1) && (chars[at] = 0x5E)
+                {
+                    begins := true
+                    at := at + 1
+                    len := len - 1
+                }
+                else if (len > 1) && (chars[at + (len - 1)] = 0x24)
+                {
+                    ends := true
+                    len := len - 1
+                }
+            }
+            if (len > 0) && (len < n)
+            {
+                var k from
+                var last to - len
+                if begins
+                    last := from
+                if ends
+                    k := to - len
+                while k <= last
+                {
+                    var here true
+                    var j: size_t 0
+                    while j < len
+                    {
+                        var c: u32 0x2D
+                        if hyphen = false
+                            c := chars[at + j]
+                        if w[k + j] <> c
+                            here := false
+                        j := j + 1
+                    }
+                    if here
+                    {
+                        if begins
+                        {
+                            if parted(w, k + len, to, depth + 1)
+                                return true
+                        }
+                        else if ends
+                        {
+                            if parted(w, from, k, depth + 1)
+                                return true
+                        }
+                        else if (k > from) && ((k + len) < to)
+                        {
+                            if parted(w, from, k, depth + 1)
+                            {
+                                if parted(w, k + len, to, depth + 1)
+                                    return true
+                            }
+                        }
+                    }
+                    k := k + 1
+                }
+            }
+            b := b + 1
+        }
+        false
+    }
+
+    ; Whether w[from, to) is spelled as the dictionary has it.
+    procedure check(mutable this: ref[Spell], w: ref[Array[u32]], from: size_t, to: size_t) returns bool
+    {
+        if to <= from
+            return false
+        if is_number(w, from, to)
+            return true
+        if parted(w, from, to, 0)
+            return true
+        ; with dots at its end: the word without them (the end of a sentence)
+        var end to
+        while (end > from) && (w[end - 1] = 0x2E)
+            end := end - 1
+        if (end = to) || (end = from)
+            return false
+        if is_number(w, from, end)
+            return true
+        parted(w, from, end, 0)
+    }
+
+    ; digits, with single dots, commas or hyphens between them
+    function is_number(w: ref[Array[u32]], from: size_t, to: size_t) returns bool
+    {
+        var i from
+        var digit false
+        while i < to
+        {
+            if (w[i] >= 0x30) && (w[i] <= 0x39)
+                digit := true
+            else if (w[i] = 0x2E) || (w[i] = 0x2C) || (w[i] = 0x2D)
+            {
+                if digit = false
+                    return false
+                digit := false
+            }
+            else
+                return false
+            i := i + 1
+        }
+        digit
+    }
+
+    ; the same for a text (UTF-8)
+    procedure check_text(mutable this: ref[Spell], word: String) returns bool
+    {
+        var w Array[u32]()
+        var i: size_t 0
+        while i < word.get_length()
+            w.add(read(word, &i, E_UTF8))
+        check(&w, 0, w.get_length())
+    }
+}
