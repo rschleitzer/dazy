@@ -12,18 +12,30 @@ The name is spoken like "daisy".
 
 ## What is here
 
-The document an editor works on, `packages/dazy/<version>/dazy/Tree.scaly`: a
-tree of elements and text that is changed through steps — replace, split,
-join, wrap, unwrap, attribute —, each of which answers the step that takes
-it back. A run of steps and the run of their inverses, last first, leave the
-document as it was, to the character of the XML it writes; that is what the
-tests draw thousands of steps by chance for.
+The document an editor works on, in `packages/dazy/<version>/dazy/`:
 
-Not here yet: reading a document and its DTD, steps held against the DTD, the
-page, the caret.
+- `Tree.scaly` — a tree of elements and text that is changed through steps:
+  replace, split, join, wrap, unwrap, attribute. Each step answers the step
+  that takes it back; a run of steps and the run of their inverses, last
+  first, leave the document as it was, to the character of the XML it
+  writes.
+- `Load.scaly` — a document read into the tree. The parser is dazzle's (the
+  port of OpenSP): it reads the document with its DTD, and what it says
+  becomes elements and text.
+- `Document.scaly` — the tree held against that DTD. A step is taken only if
+  the document is valid after it: the content of every element it touched is
+  run through the parser's own automaton of the content model, attributes
+  are held against their declarations, IDs are kept apart. A step that is
+  not valid changes nothing and says what was wrong and where.
+
+The tests (`Check.scaly`) draw thousands of steps by chance. After every
+step that was taken the whole document is valid, and every so often the XML
+it writes is handed to the parser, which must find nothing to say.
+
+Not here yet: where the caret may go, undo as a log, the page.
 
 ```sh
-tests/run.sh        # needs an installed Scaly
+tests/run.sh        # needs an installed Scaly, and dazzle's package opensp
 ```
 
 ## License

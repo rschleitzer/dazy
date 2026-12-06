@@ -1,0 +1,575 @@
+; dazy/Document.scaly -- a tree held against its DTD.
+;
+; The tree takes any step that leaves it a tree. A document is more: after
+; every step it is VALID, as the parser that read it would find it. `step`
+; takes a step on the tree, looks at what the step touched, and takes it
+; back if that is not valid any more -- the answer is then a refusal that
+; says what was wrong and where, and the tree is as it was.
+;
+; What a step touches is little: the holder whose content it changed, the
+; elements it brought in, the element whose attributes it set. Only that is
+; looked at. (The tests look at the whole document after every step, to see
+; that the little was enough.)
+;
+; Valid means here:
+;   - the document holds its document element and nothing else;
+;   - every element is declared, and its content is what its declaration
+;     allows: nothing for EMPTY, text for CDATA and RCDATA, declared
+;     elements and text for ANY, and for a content model what the model's
+;     automaton accepts -- the parser's own (opensp ContentToken), run over
+;     the children;
+;   - every attribute is declared for its element, has one of the tokens of
+;     a declared group, the value of a #FIXED one; every #REQUIRED one is
+;     there;
+;   - no two elements have one ID.
+; A tokenized value (ID, IDREF, NAME, NMTOKEN, NUMBER, NUTOKEN, ENTITY and
+; their lists) is its tokens with one space between them and none around
+; them, each of the characters its kind takes -- as the parser leaves a
+; value it has read, so that what is written is read back the same.
+; Not looked at: IDREFs and entity names against what they refer to, the
+; lengths the SGML declaration sets, and the inclusions and exclusions of
+; SGML (XML has none).
+;
+; A step on content that is in no document is taken as the tree takes it:
+; what is being built need not be valid before it is put in.
+
+use scaly.memory.Page
+use scaly.containers.Array
+use opensp.StringC.StringC
+use opensp.Dtd.Dtd
+use opensp.ElementType.ElementType
+use opensp.ElementType.ElementDefinition
+use opensp.ContentToken.ContentToken
+use opensp.ContentToken.MatchState
+use opensp.AttributeList.AttributeDefinitionList
+use opensp.Attribute.AttributeDefinition
+use opensp.Attribute.DeclaredValue
+use opensp.Syntax.Syntax
+use dazy.Tree.Tree
+use dazy.Tree.Step
+use dazy.Load.Load
+
+; a refusal for validity: Step.from is R_INVALID, Step.to says what
+; (V_...), Step.node where
+define R_INVALID: u32 8
+
+define V_ROOT: u32 1         ; the document is not its document element alone
+define V_UNDECLARED: u32 2   ; an element the DTD does not declare
+define V_CONTENT: u32 3      ; content its declaration does not allow
+define V_ATTRIBUTE: u32 4    ; an attribute not declared for the element
+define V_VALUE: u32 5        ; a value its declaration does not take
+define V_REQUIRED: u32 6     ; a required attribute is missing
+define V_ID: u32 7           ; two elements with one ID
+
+; opensp ElementType's declared content and Attribute's kinds, mirrored
+; (constants of another package do not come with `use`)
+define DDC_MODEL_GROUP: int 0
+define DDC_ANY: int 1
+define DDC_CDATA: int 2
+define DDC_RCDATA: int 3
+define DDC_EMPTY: int 4
+define DADK_REQUIRED: int 0
+
+define Document
+(
+    var tree: ref[Tree]
+    var dtd: ref[Dtd]
+    ; the concrete syntax of the document: which characters make a name
+    var syntax: ref[Syntax]
+    ; the element type of a name of the tree, by the name's number; null
+    ; for one not looked up yet or not declared
+    var types: ref[Array[ref[ElementType]?]]
+    ; where the last thing found invalid was
+    var where: u32
+)
+{
+    procedure make(host: ref[Page], tree: ref[Tree], dtd: ref[Dtd], syntax: ref[Syntax]) returns ref[Document]
+    {
+        let d host.allocate(sizeof Document, alignof Document) as pointer[Document]
+        d.tree := tree
+        d.dtd := dtd
+        d.syntax := syntax
+        d.types := Array[ref[ElementType]?]^host()
+        d.where := NONE
+        d
+    }
+
+    ; UTF-8 as the parser's characters
+    procedure characters(s: String) returns StringC
+    {
+        var out Array[u32]()
+        let n s.get_length()
+        var i: size_t 0
+        while i < n
+        {
+            let b0 s.get(i) as u32
+            var c b0
+            var more: size_t 0
+            if (b0 & 0xE0) = 0xC0
+            {
+                c := b0 & 0x1F
+                more := 1
+            }
+            else if (b0 & 0xF0) = 0xE0
+            {
+                c := b0 & 0x0F
+                more := 2
+            }
+            else if (b0 & 0xF8) = 0xF0
+            {
+                c := b0 & 0x07
+                more := 3
+            }
+            i := i + 1
+            while more > 0
+            {
+                if i < n
+                {
+                    c := (c << (6 as u32)) | ((s.get(i) as u32) & 0x3F)
+                    i := i + 1
+                }
+                more := more - 1
+            }
+            out.add(c)
+        }
+        StringC(out.get_buffer(), out.get_length())
+    }
+
+    ; the declared type of an element of the tree, null without one
+    procedure type_of(mutable this: ref[Document], e: u32) returns ref[ElementType]?
+    {
+        let number tree.name_number(e) as size_t
+        while types.get_length() <= number
+            types.add(null)
+        let known types[number]
+        if known <> null
+            return known
+        let found dtd.lookup_element_type(characters(tree.name_at(number as u32)))
+        if found = null
+            return null
+        if found.undefined()
+            return null
+        types.put(number, found)
+        found
+    }
+
+    ; whether a value is the tokens its declaration takes, as the parser
+    ; leaves them: one, or for a list one or more with one space between
+    function tokens(this: Document, dv: ref[DeclaredValue], value: StringC) returns bool
+    {
+        let initial dv.get_initial_categories()
+        let subsequent dv.get_subsequent_categories()
+        let n value.get_size()
+        if n = 0
+            return false
+        var count: size_t 0
+        var i: size_t 0
+        while i < n
+        {
+            if (syntax.category_of(value.get(i)) & initial) = 0
+                return false
+            i := i + 1
+            while i < n
+            {
+                if (syntax.category_of(value.get(i)) & subsequent) = 0
+                    break
+                i := i + 1
+            }
+            count := count + 1
+            if i < n
+            {
+                if value.get(i) <> 0x20
+                    return false
+                i := i + 1
+                if i = n
+                    return false
+            }
+        }
+        if count > 1
+            return dv.get_is_list()
+        true
+    }
+
+    ; ---- one element ----
+
+    ; 0 for an element whose content is what its declaration allows
+    procedure content(mutable this: ref[Document], e: u32) returns u32
+    {
+        where := e
+        let type type_of(e)
+        if type = null
+            return V_UNDECLARED
+        let def type.get_definition()
+        if def = null
+            return V_UNDECLARED
+        let declared def.get_declared_content()
+        var c tree.first_of(e)
+        if declared = DDC_EMPTY
+        {
+            if c <> NONE
+                return V_CONTENT
+            return 0
+        }
+        if declared <> DDC_MODEL_GROUP
+        {
+            while c <> NONE
+            {
+                if tree.kind_of(c) <> K_TEXT
+                {
+                    if declared <> DDC_ANY
+                        return V_CONTENT
+                    if type_of(c) = null
+                    {
+                        where := c
+                        return V_UNDECLARED
+                    }
+                }
+                c := tree.next_of(c)
+            }
+            return 0
+        }
+        ; the model's automaton over the children, on a page of its own
+        let scratch Page.allocate_page()
+        let ms ContentToken.make_match_state(scratch, def.compiled_model_group())
+        var wrong: u32 0
+        while c <> NONE
+        {
+            if tree.kind_of(c) = K_TEXT
+            {
+                if ContentToken.ms_try_transition_pcdata(ms) = false
+                    wrong := V_CONTENT
+            }
+            else
+            {
+                let child type_of(c)
+                if child = null
+                {
+                    where := c
+                    wrong := V_UNDECLARED
+                }
+                else if ContentToken.ms_try_transition(ms, child) = false
+                    wrong := V_CONTENT
+            }
+            if wrong <> 0
+                break
+            c := tree.next_of(c)
+        }
+        if wrong = 0
+        {
+            if ContentToken.ms_is_finished(ms) = false
+                wrong := V_CONTENT
+        }
+        Page.release_page(scratch)
+        wrong
+    }
+
+    ; 0 for an element whose attributes are what its declaration allows
+    procedure attributes(mutable this: ref[Document], e: u32) returns u32
+    {
+        where := e
+        let type type_of(e)
+        if type = null
+            return V_UNDECLARED
+        let defs type.get_attribute_def()
+        var a tree.first_attribute(e)
+        while a <> NONE
+        {
+            if defs = null
+                return V_ATTRIBUTE
+            let i defs.attribute_index(characters(tree.name_at(tree.attribute_name_number(a))))
+            if i < 0
+                return V_ATTRIBUTE
+            let d defs.def(i as size_t)
+            if d <> null
+            {
+                let value characters(tree.attribute_value_of(a))
+                if d.get_tokens() <> null
+                {
+                    if d.contains_token(value) = false
+                        return V_VALUE
+                }
+                else
+                {
+                    let dv d.get_declared_value()
+                    if dv <> null
+                    {
+                        if dv.tokenized()
+                        {
+                            if tokens(dv, value) = false
+                                return V_VALUE
+                        }
+                    }
+                }
+                if d.is_fixed()
+                {
+                    let fixed d.get_default_value()
+                    if fixed <> null
+                    {
+                        if fixed.get_string().equals(value) = false
+                            return V_VALUE
+                    }
+                }
+            }
+            a := tree.next_attribute(a)
+        }
+        if defs = null
+            return 0
+        var i: size_t 0
+        while i < defs.size()
+        {
+            let d defs.def(i)
+            if d <> null
+            {
+                if d.get_ad_kind() = DADK_REQUIRED
+                {
+                    if tree.attribute_index(e, tree.intern(Load.utf8(d.get_name()))) = NONE
+                        return V_REQUIRED
+                }
+            }
+            i := i + 1
+        }
+        0
+    }
+
+    ; 0 for an element that is valid with everything in it
+    procedure under(mutable this: ref[Document], e: u32) returns u32
+    {
+        var wrong content(e)
+        if wrong <> 0
+            return wrong
+        wrong := attributes(e)
+        if wrong <> 0
+            return wrong
+        var c tree.first_of(e)
+        while c <> NONE
+        {
+            if tree.kind_of(c) = K_ELEMENT
+            {
+                wrong := under(c)
+                if wrong <> 0
+                    return wrong
+            }
+            c := tree.next_of(c)
+        }
+        0
+    }
+
+    ; 0 for a holder whose own content is valid: the document with its
+    ; document element alone, an element by its declaration; a fragment
+    ; holds what it likes
+    procedure holder(mutable this: ref[Document], h: u32) returns u32
+    {
+        let k tree.kind_of(h)
+        if k = K_ELEMENT
+            return content(h)
+        if k <> K_DOCUMENT
+            return 0
+        where := h
+        let root tree.first_of(h)
+        if root = NONE
+            return V_ROOT
+        if tree.next_of(root) <> NONE
+            return V_ROOT
+        if tree.kind_of(root) <> K_ELEMENT
+            return V_ROOT
+        let type type_of(root)
+        if type = null
+            return V_UNDECLARED
+        let wanted dtd.get_document_element_type()
+        if wanted = null
+            return 0
+        if type.get_index() <> wanted.get_index()
+            return V_ROOT
+        0
+    }
+
+    ; ---- IDs ----
+
+    procedure gather_ids(mutable this: ref[Document], e: u32, mutable ids: ref[Array[String]], mutable owners: ref[Array[u32]])
+    {
+        let type type_of(e)
+        if type <> null
+        {
+            let defs type.get_attribute_def()
+            if defs <> null
+            {
+                var a tree.first_attribute(e)
+                while a <> NONE
+                {
+                    let i defs.attribute_index(characters(tree.name_at(tree.attribute_name_number(a))))
+                    if i >= 0
+                    {
+                        let d defs.def(i as size_t)
+                        if d <> null
+                        {
+                            if d.is_id()
+                            {
+                                ids.add(tree.attribute_value_of(a))
+                                owners.add(e)
+                            }
+                        }
+                    }
+                    a := tree.next_attribute(a)
+                }
+            }
+        }
+        var c tree.first_of(e)
+        while c <> NONE
+        {
+            if tree.kind_of(c) = K_ELEMENT
+                gather_ids(c, ids, owners)
+            c := tree.next_of(c)
+        }
+    }
+
+    ; 0 for a document no two elements of which have one ID
+    procedure ids(mutable this: ref[Document]) returns u32
+    {
+        var found Array[String]()
+        var owners Array[u32]()
+        var c tree.first_of(0)
+        while c <> NONE
+        {
+            if tree.kind_of(c) = K_ELEMENT
+                gather_ids(c, &found, &owners)
+            c := tree.next_of(c)
+        }
+        var i: size_t 1
+        while i < found.get_length()
+        {
+            var j: size_t 0
+            while j < i
+            {
+                if found[i].equals(found[j])
+                {
+                    where := owners[i]
+                    return V_ID
+                }
+                j := j + 1
+            }
+            i := i + 1
+        }
+        0
+    }
+
+    ; 0 for a document that is valid, all of it
+    procedure valid(mutable this: ref[Document]) returns u32
+    {
+        var wrong holder(0)
+        if wrong <> 0
+            return wrong
+        wrong := under(tree.first_of(0))
+        if wrong <> 0
+            return wrong
+        ids()
+    }
+
+    ; ---- steps ----
+
+    ; 0 if what the step `s`, taken with the inverse `inverse`, touched is
+    ; valid
+    procedure touched(mutable this: ref[Document], s: Step, inverse: Step) returns u32
+    {
+        var wrong: u32 0
+        if s.kind = S_REPLACE
+        {
+            wrong := holder(s.node)
+            if wrong <> 0
+                return wrong
+            ; what came in stands from s.from up to inverse.to
+            var u: u32 0
+            var c tree.first_of(s.node)
+            while c <> NONE
+            {
+                if u >= inverse.to
+                    break
+                if tree.kind_of(c) = K_TEXT
+                    u := u + tree.length_of(c)
+                else
+                {
+                    if u >= s.from
+                    {
+                        wrong := under(c)
+                        if wrong <> 0
+                            return wrong
+                    }
+                    u := u + 1
+                }
+                c := tree.next_of(c)
+            }
+            return ids()
+        }
+        if s.kind = S_SPLIT
+        {
+            wrong := holder(tree.parent_of(s.node))
+            if wrong <> 0
+                return wrong
+            wrong := content(s.node)
+            if wrong <> 0
+                return wrong
+            wrong := content(s.other)
+            if wrong <> 0
+                return wrong
+            wrong := attributes(s.other)
+            if wrong <> 0
+                return wrong
+            return ids()
+        }
+        if s.kind = S_JOIN
+        {
+            wrong := holder(tree.parent_of(s.node))
+            if wrong <> 0
+                return wrong
+            return content(s.node)
+        }
+        if s.kind = S_WRAP
+        {
+            wrong := holder(s.node)
+            if wrong <> 0
+                return wrong
+            wrong := content(s.other)
+            if wrong <> 0
+                return wrong
+            wrong := attributes(s.other)
+            if wrong <> 0
+                return wrong
+            return ids()
+        }
+        if s.kind = S_UNWRAP
+            return holder(inverse.node)
+        if s.kind = S_ATTRIBUTE
+        {
+            wrong := attributes(s.node)
+            if wrong <> 0
+                return wrong
+            return ids()
+        }
+        0
+    }
+
+    ; A step on the document: taken if the tree takes it and the document
+    ; is valid after it. Answers its inverse, or a refusal -- the tree's, or
+    ; one for validity (from R_INVALID, to what, node where).
+    procedure step(mutable this: ref[Document], s: Step) returns Step
+    {
+        var held s.node
+        if s.kind = S_UNWRAP
+        {
+            if tree.is_node(held)
+                held := tree.parent_of(held)
+        }
+        var in_document false
+        if tree.is_node(held)
+            in_document := tree.in_document(held)
+        let inverse tree.apply(s)
+        if inverse.kind = S_REFUSED
+            return inverse
+        if in_document = false
+            return inverse
+        let wrong touched(s, inverse)
+        if wrong = 0
+            return inverse
+        tree.apply(inverse)
+        Step(S_REFUSED, where, R_INVALID, wrong, NONE, NONE, 0, false, String())
+    }
+}

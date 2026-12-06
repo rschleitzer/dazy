@@ -5,6 +5,7 @@ use scaly.containers.Array
 use dazy.Tree.Tree
 use dazy.Tree.Step
 use dazy.Load.Load
+use dazy.Document.Document
 use scaly.os.File
 use opensp.ParserState.ParserState
 
@@ -334,19 +335,30 @@ define Check
         0
     }
 
-    ; a document with its DTD in it, as XML
+    ; a DTD, as the prolog of an XML document
+    function prolog() returns String
+        "<?xml version=\"1.0\"?>\n<!DOCTYPE letter [\n<!ELEMENT letter (head, p+, list?)>\n<!ATTLIST letter lang (de|en) \"de\" id ID #IMPLIED>\n<!ELEMENT head (#PCDATA)>\n<!ELEMENT p (#PCDATA|b|i|br)*>\n<!ATTLIST p id ID #IMPLIED role CDATA #IMPLIED>\n<!ELEMENT b (#PCDATA|i)*>\n<!ELEMENT i (#PCDATA|b)*>\n<!ELEMENT br EMPTY>\n<!ELEMENT list (item+)>\n<!ELEMENT item (#PCDATA|b|i)*>\n<!ATTLIST item mark CDATA #REQUIRED>\n]>\n"
+
+    ; a document of that DTD
     function letter() returns String
-        "<?xml version=\"1.0\"?>\n<!DOCTYPE letter [\n<!ELEMENT letter (head, p+, list?)>\n<!ATTLIST letter lang (de|en) \"de\" id ID #IMPLIED>\n<!ELEMENT head (#PCDATA)>\n<!ELEMENT p (#PCDATA|b|i|br)*>\n<!ATTLIST p id ID #IMPLIED role CDATA #IMPLIED>\n<!ELEMENT b (#PCDATA|i)*>\n<!ELEMENT i (#PCDATA|b)*>\n<!ELEMENT br EMPTY>\n<!ELEMENT list (item+)>\n<!ELEMENT item (#PCDATA|b|i)*>\n]>\n<letter id=\"l1\"><head>Greetings</head>\n<p id=\"p1\">Hello, <b>dear <i>reader</i></b>!<br/>A second line &amp; an &lt;end&gt;.</p>\n<p role=\"a &quot;b&quot;\">Grüße – ä ö ü ß €</p>\n<list><item>one</item><item><b>two</b></item></list></letter>\n"
+        "<letter id=\"l1\"><head>Greetings</head>\n<p id=\"p1\">Hello, <b>dear <i>reader</i></b>!<br/>A second line &amp; an &lt;end&gt;.</p>\n<p role=\"a &quot;b&quot;\">Grüße – ä ö ü ß €</p>\n<list><item mark=\"1\">one</item><item mark=\"2\"><b>two</b></item></list></letter>\n"
+
+    ; the prolog and a body written to a file and parsed on `host`
+    procedure parsed(host: ref[Page], path: String, body: String) returns ref[ParserState]
+    {
+        var all StringBuilder()
+        all.append(prolog())
+        all.append(body)
+        File.write_from_string(path, all.to_string())
+        Load.parse(host, "tests/data/xml.dcl", "XML", path)
+    }
 
     ; The parser reads a document, and the tree writes it as it stands.
     procedure test_load() returns int io
     {
         let anchor String("x")
         let host Page.get(anchor.get_buffer() as pointer[void])
-        let path "/tmp/dazy-test-letter.xml"
-        if File.write_from_string(path, letter()) = false
-            return 1
-        let ps Load.parse(host, "tests/data/xml.dcl", "XML", path)
+        let ps parsed(host, "/tmp/dazy-test-letter.xml", letter())
         if ps.get_n_errors() > 0
             return 2
         let t Tree.make(host)
@@ -355,10 +367,368 @@ define Check
         if t.check() <> 0
             return 4
         let got t.xml(0)
-        if got.equals("<letter id=\"l1\"><head>Greetings</head><p id=\"p1\">Hello, <b>dear <i>reader</i></b>!<br/>A second line &amp; an &lt;end&gt;.</p><p role=\"a &quot;b&quot;\">Grüße – ä ö ü ß €</p><list><item>one</item><item><b>two</b></item></list></letter>") = false
+        if got.equals("<letter id=\"l1\"><head>Greetings</head><p id=\"p1\">Hello, <b>dear <i>reader</i></b>!<br/>A second line &amp; an &lt;end&gt;.</p><p role=\"a &quot;b&quot;\">Grüße – ä ö ü ß €</p><list><item mark=\"1\">one</item><item mark=\"2\"><b>two</b></item></list></letter>") = false
         {
             print got
             return 5
+        }
+        0
+    }
+
+    ; a refusal for validity, of the kind `what`
+    function invalid(s: Step, what: u32) returns bool
+    {
+        if s.kind <> S_REFUSED
+            return false
+        if s.from <> R_INVALID
+            return false
+        s.to = what
+    }
+
+    ; Steps the DTD allows are taken, steps it does not allow are refused
+    ; with the reason, and a refused step leaves the document as it was.
+    procedure test_valid() returns int io
+    {
+        let anchor String("x")
+        let host Page.get(anchor.get_buffer() as pointer[void])
+        let ps parsed(host, "/tmp/dazy-test-valid.xml", letter())
+        if ps.get_n_errors() > 0
+            return 1
+        let t Tree.make(host)
+        if Load.fill(t, ps) = false
+            return 2
+        let dtd ps.get_current_dtd()
+        if dtd = null
+            return 3
+        let syntax ps.get_syntax()
+        if syntax = null
+            return 3
+        let d Document.make(host, t, dtd, syntax)
+        if d.valid() <> 0
+        {
+            print "the document as read is not valid: `d.valid()`"
+            return 4
+        }
+        let begin t.xml(0)
+        let root t.first_of(0)
+        let head t.first_of(root)
+        let p1 t.next_of(head)
+        let p2 t.next_of(p1)
+        let list t.next_of(p2)
+
+        ; text into element content: refused
+        let f1 t.fragment()
+        t.add_text(f1, "x")
+        if invalid(d.step(Step(S_REPLACE, root, 1, 1, f1, NONE, 0, false, String())), V_CONTENT) = false
+            return 5
+        ; text and a b into a paragraph: taken
+        let f2 t.fragment()
+        t.add_text(f2, "very ")
+        let b t.element("b")
+        t.add_text(b, "much")
+        t.add_node(f2, b)
+        let u2 d.step(Step(S_REPLACE, p2, 0, 0, f2, NONE, 0, false, String()))
+        if u2.kind = S_REFUSED
+            return 6
+        ; an item into a paragraph: refused, and where
+        let f3 t.fragment()
+        let item t.element("item")
+        t.attribute(item, t.intern("mark"), true, "x", NONE)
+        t.add_node(f3, item)
+        if invalid(d.step(Step(S_REPLACE, p2, 0, 0, f3, NONE, 0, false, String())), V_CONTENT) = false
+            return 7
+        ; an item without its required attribute into the list: refused
+        let f4 t.fragment()
+        t.add_node(f4, t.element("item"))
+        if invalid(d.step(Step(S_REPLACE, list, 0, 0, f4, NONE, 0, false, String())), V_REQUIRED) = false
+            return 8
+        ; ... and with it: taken (f3 still holds it)
+        let u3 d.step(Step(S_REPLACE, list, 2, 2, f3, NONE, 0, false, String()))
+        if u3.kind = S_REFUSED
+            return 9
+        ; an element the DTD does not know: refused
+        let f5 t.fragment()
+        t.add_node(f5, t.element("blink"))
+        if invalid(d.step(Step(S_REPLACE, p2, 0, 0, f5, NONE, 0, false, String())), V_UNDECLARED) = false
+            return 10
+        ; the head taken out: refused (the letter needs one)
+        if invalid(d.step(Step(S_REPLACE, root, 0, 1, t.fragment(), NONE, 0, false, String())), V_CONTENT) = false
+            return 11
+        ; the only item of a list cannot go, the third can
+        if d.step(Step(S_REPLACE, list, 2, 3, t.fragment(), NONE, 0, false, String())).kind = S_REFUSED
+            return 12
+        ; a paragraph split: taken; the head split: refused (one head)
+        let u4 d.step(Step(S_SPLIT, p1, 3, 0, t.element_like(p1), NONE, 0, false, String()))
+        if u4.kind = S_REFUSED
+            return 13
+        if invalid(d.step(Step(S_SPLIT, head, 3, 0, t.element_like(head), NONE, 0, false, String())), V_CONTENT) = false
+            return 14
+        ; a second paragraph with the first one's ID: refused
+        let twin t.element_like(p1)
+        t.attribute(twin, t.intern("id"), true, "p1", NONE)
+        if invalid(d.step(Step(S_SPLIT, p1, 1, 0, twin, NONE, 0, false, String())), V_ID) = false
+            return 15
+        ; wrap in a paragraph: taken; in the head: refused; a br around text: refused
+        let u5 d.step(Step(S_WRAP, p2, 0, 4, t.element("i"), NONE, 0, false, String()))
+        if u5.kind = S_REFUSED
+            return 16
+        if invalid(d.step(Step(S_WRAP, head, 0, 4, t.element("b"), NONE, 0, false, String())), V_CONTENT) = false
+            return 17
+        if invalid(d.step(Step(S_WRAP, p2, 5, 6, t.element("br"), NONE, 0, false, String())), V_CONTENT) = false
+            return 18
+        ; unwrap the b of a paragraph: taken; a paragraph itself: refused
+        if d.step(Step(S_UNWRAP, b, 0, 0, NONE, NONE, 0, false, String())).kind = S_REFUSED
+            return 19
+        if invalid(d.step(Step(S_UNWRAP, p2, 0, 0, NONE, NONE, 0, false, String())), V_CONTENT) = false
+            return 20
+        ; attributes: a token of the group, one that is none, one not declared,
+        ; an ID that is taken, a required one removed
+        let lang t.intern("lang")
+        if d.step(Step(S_ATTRIBUTE, root, 0, 0, NONE, lang, NONE, true, "en")).kind = S_REFUSED
+            return 21
+        if invalid(d.step(Step(S_ATTRIBUTE, root, 0, 0, NONE, lang, NONE, true, "fr")), V_VALUE) = false
+            return 22
+        if invalid(d.step(Step(S_ATTRIBUTE, p2, 0, 0, NONE, lang, NONE, true, "en")), V_ATTRIBUTE) = false
+            return 23
+        if invalid(d.step(Step(S_ATTRIBUTE, p2, 0, 0, NONE, t.intern("id"), NONE, true, "l1")), V_ID) = false
+            return 24
+        if invalid(d.step(Step(S_ATTRIBUTE, t.first_of(list), 0, 0, NONE, t.intern("mark"), NONE, false, String())), V_REQUIRED) = false
+            return 25
+        ; an ID that is no name, and one with a space around it: refused
+        if invalid(d.step(Step(S_ATTRIBUTE, p2, 0, 0, NONE, t.intern("id"), NONE, true, "a\"b")), V_VALUE) = false
+            return 30
+        if invalid(d.step(Step(S_ATTRIBUTE, p2, 0, 0, NONE, t.intern("id"), NONE, true, "two words")), V_VALUE) = false
+            return 31
+        if invalid(d.step(Step(S_ATTRIBUTE, p2, 0, 0, NONE, t.intern("id"), NONE, true, " p2")), V_VALUE) = false
+            return 32
+        if d.step(Step(S_ATTRIBUTE, p2, 0, 0, NONE, t.intern("id"), NONE, true, "p2")).kind = S_REFUSED
+            return 33
+        ; after all that the document is valid, and the parser agrees
+        if d.valid() <> 0
+            return 26
+        if t.check() <> 0
+            return 27
+        let scratch Page.allocate_page()
+        let errors parsed(scratch, "/tmp/dazy-test-valid.xml", t.xml(0)).get_n_errors()
+        Page.release_page(scratch)
+        if errors > 0
+        {
+            print(t.xml(0))
+            return 28
+        }
+        if t.xml(0).equals(begin)
+            return 29
+        0
+    }
+
+    ; a fragment drawn by chance from what the DTD of `prolog` names
+    procedure drawn_fragment(mutable t: ref[Tree], mutable seed: ref[u64]) returns u32
+    {
+        let f t.fragment()
+        let what draw(seed, 8)
+        if what = 1
+            t.add_text(f, "xy")
+        if what = 2
+        {
+            let b t.element("b")
+            t.add_text(b, "t")
+            t.add_node(f, b)
+        }
+        if what = 3
+        {
+            t.add_text(f, "ä")
+            t.add_node(f, t.element("br"))
+            t.add_text(f, "<&>")
+        }
+        if what = 4
+        {
+            let p t.element("p")
+            t.add_text(p, "new")
+            t.add_node(f, p)
+        }
+        if what = 5
+        {
+            let item t.element("item")
+            if draw(seed, 4) > 0
+                t.attribute(item, t.intern("mark"), true, "m", NONE)
+            t.add_node(f, item)
+        }
+        if what = 6
+        {
+            let i t.element("i")
+            t.add_node(i, t.element("b"))
+            t.add_node(f, i)
+        }
+        if what = 7
+            t.add_node(f, t.element("head"))
+        f
+    }
+
+    function drawn_name(n: u32) returns String
+    {
+        if n = 0
+            return "b"
+        if n = 1
+            return "i"
+        if n = 2
+            return "p"
+        if n = 3
+            return "br"
+        if n = 4
+            return "item"
+        "list"
+    }
+
+    ; Steps drawn by chance against a DTD: what is taken leaves the whole
+    ; document valid -- by the document's own word on all of it, and, every
+    ; so often, by the parser's on the XML written --, what is refused
+    ; leaves it as it was, and all taken back is the document it began with.
+    procedure random_valid(first_seed: u64, rounds: u32) returns int io
+    {
+        let anchor String("x")
+        let host Page.get(anchor.get_buffer() as pointer[void])
+        let ps parsed(host, "/tmp/dazy-test-random.xml", letter())
+        if ps.get_n_errors() > 0
+            return 1
+        let t Tree.make(host)
+        if Load.fill(t, ps) = false
+            return 2
+        let dtd ps.get_current_dtd()
+        if dtd = null
+            return 3
+        let syntax ps.get_syntax()
+        if syntax = null
+            return 3
+        let d Document.make(host, t, dtd, syntax)
+        let begin t.xml(0)
+        let names_id t.intern("id")
+        let names_lang t.intern("lang")
+        let names_role t.intern("role")
+        let names_mark t.intern("mark")
+        var seed first_seed
+        var log Array[Step]()
+        var taken: u32 0
+        var refused: u32 0
+        var parses: u32 0
+        var round: u32 0
+        while round < rounds
+        {
+            var all Array[u32]()
+            gather(t, 0, &all)
+            let e all[draw(&seed, all.get_length() as u32) as size_t]
+            let u t.units(e)
+            let from draw(&seed, u + 1)
+            var to from + draw(&seed, 4)
+            if to > u
+                to := u
+            let op draw(&seed, 6)
+            let before t.xml(0)
+            var s Tree.refusal(R_STEP)
+            if op = 0
+                s := d.step(Step(S_REPLACE, e, from, to, drawn_fragment(t, &seed), NONE, 0, false, String()))
+            if op = 1
+            {
+                if t.is_element(e)
+                    s := d.step(Step(S_SPLIT, e, from, 0, t.element_like(e), NONE, 0, false, String()))
+            }
+            if op = 2
+                s := d.step(Step(S_JOIN, e, 0, 0, NONE, NONE, 0, false, String()))
+            if op = 3
+                s := d.step(Step(S_WRAP, e, from, to, t.element(drawn_name(draw(&seed, 6))), NONE, 0, false, String()))
+            if op = 4
+                s := d.step(Step(S_UNWRAP, e, 0, 0, NONE, NONE, 0, false, String()))
+            if op = 5
+            {
+                var name names_id
+                let which draw(&seed, 4)
+                if which = 1
+                    name := names_lang
+                if which = 2
+                    name := names_role
+                if which = 3
+                    name := names_mark
+                var value "en"
+                let v draw(&seed, 4)
+                if v = 1
+                    value := "l1"
+                if v = 2
+                    value := "x\"<&"
+                if v = 3
+                    value := "q7"
+                s := d.step(Step(S_ATTRIBUTE, e, 0, 0, NONE, name, draw(&seed, 4), draw(&seed, 3) > 0, value))
+            }
+            if s.kind = S_REFUSED
+            {
+                refused := refused + 1
+                if t.xml(0).equals(before) = false
+                {
+                    print "round `round`, step `op`: refused, and the document is another"
+                    return 4
+                }
+            }
+            else
+            {
+                if t.check() <> 0
+                    return 5
+                let whole d.valid()
+                if whole <> 0
+                {
+                    print "round `round`, step `op`: taken, and the document is not valid (`whole`)"
+                    print(t.xml(0))
+                    return 6
+                }
+                log.add(s)
+                taken := taken + 1
+                if (taken % 20) = 0
+                {
+                    let scratch Page.allocate_page()
+                    let errors parsed(scratch, "/tmp/dazy-test-random.xml", t.xml(0)).get_n_errors()
+                    Page.release_page(scratch)
+                    parses := parses + 1
+                    if errors > 0
+                    {
+                        print "round `round`: the parser finds `errors` errors in"
+                        print(t.xml(0))
+                        return 7
+                    }
+                }
+            }
+            round := round + 1
+        }
+        var i log.get_length()
+        while i > 0
+        {
+            i := i - 1
+            if d.step(log[i]).kind = S_REFUSED
+            {
+                print "the inverse of step `i` is refused"
+                return 8
+            }
+        }
+        if t.xml(0).equals(begin) = false
+        {
+            print "all steps taken back, and not the document it began with:"
+            print(t.xml(0))
+            return 9
+        }
+        print "`taken` steps taken, `refused` refused, `parses` times parsed"
+        if taken < (rounds / 20)
+            return 10
+        0
+    }
+
+    procedure test_random_valid() returns int io
+    {
+        var seed: u64 1
+        while seed <= 10
+        {
+            let r random_valid(seed * 104729, 600)
+            if r <> 0
+            {
+                print "seed `seed`"
+                return r
+            }
+            seed := seed + 1
         }
         0
     }
