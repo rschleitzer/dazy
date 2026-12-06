@@ -211,6 +211,10 @@ export class Core {
   async select_word() { return await this.#ask('dazy_select', [1]) === 1; }
   async select_paragraph() { return await this.#ask('dazy_select', [2]) === 1; }
 
+  // the outermost element a node is or is in that comes and goes as a
+  // whole (an atomic one, see `protect`): its node, -1 for none
+  atom(node) { return this.#ask('dazy_atom', [node]); }
+
   // ---- commands ----
   // Each is the user's, is taken as a whole or refused (false: see
   // `refused`), and a refused one has changed nothing.

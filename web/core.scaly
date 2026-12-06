@@ -528,6 +528,14 @@ procedure dazy_block_at(element: i32) returns i32 mutable session extern {
     session.block_at(element as u32)
 }
 
+; the outermost element a node is or is in that comes and goes as a whole
+; (see dazy_protect), -1 for none
+procedure dazy_atom(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.atom(node as u32)
+}
+
 ; ---- commands: each taken as a whole, or refused and nothing has changed ----
 
 ; what stands between the places in slots 0 and 1 goes; both are then the

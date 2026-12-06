@@ -710,6 +710,46 @@ let steps_walked = 0;
   if (!await editor.paste('X\nY') || !(await core.xml()).includes('<head>GreX Yetings</head>')) fail('two lines put into a head are not two words');
   await editor.undo();
   await pristine('two lines put into a head, taken back');
+
+  // an element that comes and goes as a whole (the i, from here on): a
+  // click takes all of it, the caret crosses it in one step
+  await core.protect(2, 'i');
+  w = find('reader');
+  g = editor.geometry;
+  box = g.box(g.left(w.element, w.own).line);
+  const r_left = g.left(w.element, w.own), r_right = g.right(w.element, w.own + 5);
+  const dear = find('dear'), d_end = g.right(dear.element, dear.own + 3);
+  const reader = w, reader_box = box, on_g = g;
+  const on = (n) => [reader_box.page, on_g.left(reader.element, reader.own + n).x + 10, reader_box.top + reader_box.height / 2];
+  const whole = `${box.page}:${box.top}:${r_left.x}+${r_right.x - r_left.x}`;
+  const shown = async () => (await editor.selection_boxes()).map(b => `${b.page}:${b.top}:${b.x}+${b.width}`).join(' ');
+  if (!await editor.click(...on(1)) || await shown() !== whole || await editor.copy() !== 'reader') fail(`a click on what goes as a whole selects "${await shown()}", not all of it (${whole})`);
+  if (!await editor.step(1) || await editor.selected() || await see() !== where(r_right)) fail(`a step right from it selected goes to ${await see()}, not behind it`);
+  if (!await editor.step(-1) || await see() !== where(r_left)) fail(`a step left from behind it goes to ${await see()}, not before it`);
+  if (!await editor.step(-1) || await see() !== where(d_end)) fail(`a step left from before it goes to ${await see()}`);
+  if (!await editor.step(1) || !await editor.step(1) || await see() !== where(r_right)) fail(`two steps right from before the space before it end at ${await see()}, not behind it`);
+  if (!await editor.step(-1, { extend: true }) || await shown() !== whole) fail(`it selected with a step shows as "${await shown()}"`);
+  // a double click is the same; a line step that would end in it ends beside it
+  if (!await editor.select_word(...on(4)) || await shown() !== whole) fail(`a double click on it selects "${await shown()}"`);
+  w = find('second');
+  await editor.click(box.page, g.left(find('reader').element, find('reader').own + 1).x + 10, g.box(g.left(w.element, w.own).line).top + 1);
+  if (!await editor.line(-1) || await editor.selected() || (await see() !== where(r_left) && await see() !== where(r_right))) fail(`a line up into it ends at ${await see()}, neither before it nor behind it`);
+  // with the Shift key a click in it reaches to its nearer end
+  await put(find('Hello,'), 1);
+  await editor.click(...on(1), true);
+  if (await editor.copy() !== 'ello, dear ') fail(`a selection to its first half is ${JSON.stringify(await editor.copy())}`);
+  await editor.click(...on(4), true);
+  if (await editor.copy() !== 'ello, dear reader') fail(`a selection to its second half is ${JSON.stringify(await editor.copy())}`);
+  // typing takes its place; the backspace key behind it takes it
+  await editor.click(...on(2));
+  if (!await editor.insert('X') || !(await core.xml()).includes('<b>dear X</b>!')) fail('typing does not take the place of what goes as a whole');
+  await editor.undo();
+  await pristine('typed over what goes as a whole, taken back');
+  await editor.click(...on(2));
+  await editor.step(1);
+  if (!await editor.erase(-1) || !(await core.xml()).includes('<b>dear </b>!') || await see() !== where(editor.geometry.right(find('dear').element, find('dear').own + 4))) fail('the backspace key behind what goes as a whole does not take it');
+  await editor.undo();
+  await pristine('what goes as a whole taken by the backspace key, and back');
 }
 
 if (failures.length > 0) {

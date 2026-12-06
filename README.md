@@ -101,6 +101,11 @@ or has no such key.) A paragraph without content is set as the engine sets
 it -- with this stylesheet, without a line of its own --, and the caret
 stands in it all the same.
 
+An element the host has said comes and goes as a whole (a field, say) is
+one thing to the caret too: a step crosses it, a click selects it, it is a
+word of its own, the backspace key behind it takes it, and what is copied
+over it has its text.
+
 A command the document may not take is not taken: the DTD decides after
 every step, so the backspace key does not join a paragraph with bold text
 to a heading that takes none, and the Enter key makes no second heading.

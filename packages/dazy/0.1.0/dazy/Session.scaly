@@ -39,6 +39,10 @@ use dazy.Document.Document
 ; how many places a session keeps
 define PLACES: u32 8
 
+; what a step of a caret says it crossed (`advance`) when that was an
+; element that comes and goes as a whole
+define C_ATOM: u32 0xFFF9
+
 ; why a document was not opened (`open`)
 define O_PARSER: i32 1      ; the parser had something to say (it said it on the standard error)
 define O_DTD: i32 2         ; a document without a DTD
@@ -590,13 +594,57 @@ define Session
     function is_space(c: u32) returns bool
         (c = 0x20) || (c = 0x09) || (c = 0x0A) || (c = 0x0D) || (c = 0xA0) || (c = 0xFFFC)
 
+    ; the outermost element a node is or is in that comes and goes as a
+    ; whole (a rule of the host says so, `protect`), NONE for none
+    function atom_of(this: Session, n: u32) returns u32
+    {
+        var found: u32 NONE
+        var e n
+        while e <> NONE
+        {
+            if document.protection_of(e) = P_ATOMIC
+                found := e
+            e := tree.parent_of(e)
+        }
+        found
+    }
+
+    function atom(this: Session, n: u32) returns i32
+    {
+        if tree.is_node(n) = false
+            return 0 - 1
+        number(atom_of(n))
+    }
+
+    ; all the characters in a node, one behind the other
+    procedure all_text(this: ref[Session], n: u32, mutable out: ref[StringBuilder])
+    {
+        var c tree.first_of(n)
+        while c <> NONE
+        {
+            if tree.kind_of(c) = K_TEXT
+            {
+                var i: u32 0
+                while i < tree.length_of(c)
+                {
+                    Tree.write_character(out, tree.character_at(c, i))
+                    i := i + 1
+                }
+            }
+            else
+                all_text(c, out)
+            c := tree.next_of(c)
+        }
+    }
+
     ; One step of a caret from a place, forward or back, through the
     ; elements that begin and end on the way. The step crosses ONE thing,
     ; which is the answer: a character (its code); an element without
-    ; content that makes no paragraph (0xFFFC); or the boundary between two
-    ; paragraphs (0x0A) -- then the place is the end of the paragraph before
-    ; or the beginning of the one behind, and no character is crossed.
-    ; NONE where the document ends: the place stays.
+    ; content that makes no paragraph (0xFFFC); an element that comes and
+    ; goes as a whole, with all that is in it (C_ATOM); or the boundary
+    ; between two paragraphs (0x0A) -- then the place is the end of the
+    ; paragraph before or the beginning of the one behind, and no character
+    ; is crossed. NONE where the document ends: the place stays.
     procedure advance(this: ref[Session], mutable holder: ref[u32], mutable place: ref[u32], forward: bool) returns u32
     {
         var h holder
@@ -632,6 +680,18 @@ define Session
             }
             if kind = (K_ELEMENT as i32)
             {
+                if document.protection_of(beside) = P_ATOMIC
+                {
+                    holder := h
+                    place := at
+                    if boundary
+                        return 0x0A
+                    if forward
+                        place := at + 1
+                    else
+                        place := at - 1
+                    return C_ATOM
+                }
                 let makes is_block(beside)
                 if (tree.first_of(beside) = NONE) && (makes = false)
                 {
@@ -697,9 +757,17 @@ define Session
         if word && (first <> 0x0A)
         {
             ; forward: what is left of the word, then the space behind it;
-            ; back: the space, then the word
+            ; back: the space, then the word. What is crossed as a whole
+            ; is a word of its own.
             var in_space is_space(first)
             var more true
+            if first = C_ATOM
+            {
+                if forward
+                    in_space := true
+                else
+                    more := false
+            }
             while more
             {
                 var nh h
@@ -707,6 +775,17 @@ define Session
                 let next advance(&nh, &nat, forward)
                 if (next = NONE) || (next = 0x0A)
                     more := false
+                else if next = C_ATOM
+                {
+                    ; forward a word begins before it; back it is the
+                    ; word before, where only space was crossed so far
+                    if (forward = false) && in_space
+                    {
+                        h := nh
+                        at := nat
+                    }
+                    more := false
+                }
                 else
                 {
                     let space is_space(next)
@@ -771,7 +850,7 @@ define Session
             var nh bh
             var nat bat
             let c advance(&nh, &nat, false)
-            if (c = NONE) || (c = 0x0A) || is_space(c)
+            if (c = NONE) || (c = 0x0A) || (c = C_ATOM) || is_space(c)
                 more := false
             else
             {
@@ -785,7 +864,7 @@ define Session
             var nh h
             var nat at
             let c advance(&nh, &nat, true)
-            if (c = NONE) || (c = 0x0A) || is_space(c)
+            if (c = NONE) || (c = 0x0A) || (c = C_ATOM) || is_space(c)
                 more := false
             else
             {
@@ -1322,8 +1401,9 @@ define Session
     }
 
     ; The text between the places in slots 0 and 1, as a hand copies it:
-    ; its characters, and a line feed where a paragraph ends and where an
-    ; element named `breaker` stands (the one that breaks a line; "": none).
+    ; its characters -- also those of an element that is crossed as a
+    ; whole --, and a line feed where a paragraph ends and where an element
+    ; named `breaker` stands (the one that breaks a line; "": none).
     procedure selected(this: ref[Session], breaker: String) returns String
     {
         var out StringBuilder()
@@ -1385,6 +1465,15 @@ define Session
                             if tree.name_of(e).equals(breaker)
                                 out.append(0x0A as char)
                         }
+                    }
+                    else if crossed = C_ATOM
+                    {
+                        ; what was crossed as a whole: all its text
+                        var e: u32 NONE
+                        if nat > 0
+                            unit(nh, nat - 1, &e)
+                        if tree.is_element(e)
+                            all_text(e, &out)
                     }
                     else
                         Tree.write_character(&out, crossed)

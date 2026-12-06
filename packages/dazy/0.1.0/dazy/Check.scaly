@@ -1883,6 +1883,54 @@ define Check
         let letter s.element_node(0) as u32
         if (s.edge(letter, 1, false) <> 1) || (s.edge_element() <> 1) || (s.edge(letter, 1, true) <> 1) || (s.edge_element() <> 2)
             return 73
+
+        ; An element that comes and goes as a whole is crossed as a whole:
+        ; "dear " | <i>reader</i> | "!" with the i such a one
+        s.protect("i", "", "", 2)
+        if (s.atom(italic) <> (italic as i32)) || (s.atom(bold) <> (0 - 1)) || (s.atom(p) <> (0 - 1))
+            return 80
+        s.keep(1, bold, 5, true)
+        if (s.move(1, true, false, &crossed) = false) || (crossed <> C_ATOM) || (stands(s, bold, 6) = false)
+            return 81
+        if (s.move(1, false, false, &crossed) = false) || (crossed <> C_ATOM) || (stands(s, bold, 5) = false)
+            return 82
+        ; it is a word of its own: a word step stops before it and behind it
+        s.keep(1, bold, 4, true)
+        if (s.move(1, true, true, &crossed) = false) || (stands(s, bold, 5) = false)
+            return 83
+        if (s.move(1, true, true, &crossed) = false) || (stands(s, bold, 6) = false)
+            return 84
+        if (s.move(1, true, true, &crossed) = false) || (stands(s, p, 10) = false)
+            return 85
+        if (s.move(1, false, true, &crossed) = false) || (stands(s, p, 8) = false)
+            return 86
+        if (s.move(1, false, true, &crossed) = false) || (stands(s, bold, 5) = false)
+            return 87
+        if (s.move(1, false, true, &crossed) = false) || (stands(s, bold, 0) = false)
+            return 88
+        ; from behind a space behind it, the word before is it
+        s.keep(1, p, 9, true)
+        if (s.move(1, false, true, &crossed) = false) || (stands(s, p, 8) = false)
+            return 89
+        ; and the word beside it ends at it
+        s.keep(1, p, 9, true)
+        if (s.select(1) = false) || (s.kept_holder(0) <> (p as i32)) || (s.kept_at(0) <> 8) || (stands(s, p, 9) = false)
+            return 94
+        ; what is copied over it has its text
+        s.keep(0, bold, 0, true)
+        s.keep(1, p, 9, true)
+        if s.selected("br").equals("dear reader!") = false
+            return 90
+        ; the backspace key behind it takes it, and nothing is typed into it
+        s.group()
+        s.keep(0, bold, 6, true)
+        s.keep(1, bold, 6, true)
+        if (s.move(1, false, false, &crossed) = false) || (s.erase() <> 1) || (s.xml(bold).equals("<b>dear </b>") = false) || (stands(s, bold, 5) = false)
+            return 91
+        if (s.undo() < 1) || (s.xml(bold).equals("<b>dear <i>reader</i></b>") = false)
+            return 92
+        if s.replace_text(false, italic, 1, 1, "x") <> 0
+            return 93
         s.close()
         0
     }
@@ -2226,6 +2274,10 @@ define Check
         s.keep(1, italic, 2, true)
         if (s.erase() <> 0) || (s.refused_reason() <> (R_PROTECTED as i32)) || (s.xml(0).equals(begin) = false) || s.can_undo()
             return 48
+        ; a word back from behind the space behind it: it is that word
+        s.keep(1, pa, 6, true)
+        if (s.move(1, false, true, &crossed) = false) || (stands(s, bold, 4) = false)
+            return 49
         s.close()
         0
     }

@@ -121,16 +121,46 @@ export class Editor {
     return { holder, at: await this.core.own_place(holder, edge.own + (right ? 1 : 0), !right) };
   }
 
-  // the caret (and, unless the selection is extended, its anchor) to an edge
-  async #go(edge, extend) {
+  // The caret (and, unless the selection is extended, its anchor) to an
+  // edge. An edge inside an element that comes and goes as a whole is no
+  // place for a caret: it goes before that element or behind it, whichever
+  // is nearer -- or, with `whole` (a click), the element is selected.
+  async #go(edge, extend, whole = false) {
     if (!edge) return false;
-    const { holder, at } = await this.#place(edge);
+    let { holder, at } = await this.#place(edge);
     if (at < 0) return false;
+    let bound = edge.side === 'right' ? 'before' : 'after';
+    const atom = await this.core.atom(holder);
+    if (atom >= 0) {
+      const parent = await this.core.parent(atom), offset = await this.core.offset(atom);
+      this.typing = false;
+      if (whole && !extend) {
+        await this.core.keep(ANCHOR, parent, offset, true);
+        await this.core.keep(FOCUS, parent, offset + 1, true);
+        this.bound = 'before';
+        return true;
+      }
+      const behind = await this.#behind(parent, offset, edge);
+      holder = parent;
+      at = offset + (behind ? 1 : 0);
+      bound = behind ? 'before' : 'after';
+    }
     await this.core.keep(FOCUS, holder, at, true);
     if (!extend) await this.core.keep(ANCHOR, holder, at, true);
-    this.bound = edge.side === 'right' ? 'before' : 'after';
+    this.bound = bound;
     this.typing = false;
     return true;
+  }
+
+  // whether an edge in the element at an offset of a holder is nearer to
+  // the end of that element than to its beginning
+  async #behind(holder, offset, edge) {
+    const first = await this.core.edge(holder, offset, true), last = await this.core.edge(holder, offset + 1, false);
+    const begins = first.kind === 1 ? this.geometry.left(first.element, first.own) : null;
+    const ends = last.kind === 1 ? this.geometry.right(last.element, last.own) : null;
+    if (!begins || !ends || edge.line === undefined) return false;
+    if (begins.line !== ends.line) return edge.line !== begins.line;
+    return edge.x > (begins.x + ends.x) / 2;
   }
 
   // after a movement of the caret that the core made: the anchor follows
@@ -265,10 +295,11 @@ export class Editor {
   // ---- commands ----
 
   // a click at a point of a page (the description's lengths): the caret goes
-  // to the nearest character edge; with `extend` the anchor stays
+  // to the nearest character edge; with `extend` the anchor stays. A click
+  // on an element that comes and goes as a whole selects it.
   async click(page, x, y, extend = false) {
     this.column = null;
-    return this.#go(this.geometry.hit(page, x, y), extend);
+    return this.#go(this.geometry.hit(page, x, y), extend, true);
   }
 
   // A step of the caret: a character forward (direction 1) or back (-1), or
@@ -361,6 +392,8 @@ export class Editor {
   // triple click)
   async select_word(page, x, y) {
     if (!await this.click(page, x, y)) return false;
+    // (the click took an element that goes as a whole: that is the word)
+    if (await this.selected()) return true;
     if (!await this.core.select_word()) return false;
     return this.#moved(true, 'before');
   }
