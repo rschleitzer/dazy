@@ -86,7 +86,9 @@ area nobody sees, so that dead keys and input methods compose as they do
 everywhere. The Shift key is said once: it makes any movement extend the
 selection. The key beside an arrow that takes the larger step is the Ctrl
 key (a word, a paragraph, with Home and End the document), and on a Mac the
-Option key (a word, a paragraph) and the Command key (a line, the document). `web/app/build.sh <dir>` builds the page with a sample document.
+Option key (a word, a paragraph) and the Command key (a line, the document). `web/app/build.sh <dir>` builds the page with a sample document
+and a bar of buttons made from what the sample says a hand calls its
+elements and attributes (`tests/data/letter.json`, which the test takes too).
 `tests/web.sh` drives geometry and editor under node: every character that
 is set has two edges, each edge is a place of the document, and the core
 shows that place by that edge again; the caret walks the whole document a
@@ -116,6 +118,15 @@ and what is typed next has the mark the other way. Text that is typed goes
 on as the character before it is: behind a mark it is in the mark, before
 it not.
 
+An attribute of a paragraph is set the same way: the editor is given what a
+hand calls it and the attribute that is it (`attributes: { align: {
+attribute: 'align' }, indent: { attribute: 'indent', steps: ['1', '2', '3']
+} }`), and sets it at every paragraph the selection touches, to a value, or
+a step up or down the values it goes through (below the first of them the
+attribute is taken away). What the attribute does to the page is the
+stylesheet's; what it may be is the DTD's, and a paragraph that does not
+take it stays as it is.
+
 A command the document may not take is not taken: the DTD decides after
 every step, so the backspace key does not join a paragraph with bold text
 to a heading that takes none, and the Enter key makes no second heading.
@@ -123,7 +134,7 @@ to a heading that takes none, and the Enter key makes no second heading.
 The clipboard is text: what is copied has a line for every paragraph and
 every line break of the selection; of what is put in, every line goes on in
 a paragraph of its own, or behind a space where the document takes no second
-paragraph. Not here yet: markup in the clipboard, lists, tables, attributes.
+paragraph. Not here yet: markup in the clipboard, lists, tables.
 
 Until the next release of Scaly this branch needs a Scaly built from its
 branch `prelude-and-narrowed-methods`: the tests of the package call

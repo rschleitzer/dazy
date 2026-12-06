@@ -35,6 +35,9 @@ export class View {
     this.drag_waiting = false;
     this.marked = [];
     this.busy = Promise.resolve();
+    // called after every command, when the screen is up to date (a bar of
+    // buttons shows there what the selection has)
+    this.on_change = null;
     globalThis.addEventListener?.('mouseup', () => { this.dragging = false; });
     editor.on_set = () => { this.stale = true; };
 
@@ -89,7 +92,8 @@ export class View {
 
   // one command after the other, the screen brought up to date after each
   run(command) {
-    this.busy = this.busy.then(command).then(() => this.refresh()).catch(error => { console.error(error); });
+    this.busy = this.busy.then(command).then(() => this.refresh()).then(() => this.on_change?.(this))
+      .catch(error => { console.error(error); });
     return this.busy;
   }
 

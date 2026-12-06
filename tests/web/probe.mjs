@@ -276,8 +276,9 @@ if (reopened.status !== 0 || await core.xml() !== begin) fail('the letter is not
 if (core.library.instances !== 1) fail(`the core took ${core.library.instances} instances`);
 
 // ---- the editor: a caret, a click, typing, the keys that take away ----
-const editor = new Editor({ core, engine, prolog, stylesheet: 'letter.dsl', declaration: 'xml.dcl', line_break: 'br', marks: { bold: 'b', italic: 'i' },
-  attributes: { align: { attribute: 'align' }, indent: { attribute: 'indent', steps: ['1', '2', '3'] } } });
+// (what a hand calls the elements and attributes of a letter: the file the page takes too)
+const handles = JSON.parse(readFileSync(join(data, 'letter.json'), 'utf8'));
+const editor = new Editor({ core, engine, prolog, stylesheet: 'letter.dsl', declaration: 'xml.dcl', ...handles });
 const sets = [];
 editor.on_set = () => sets.push(1);
 if ((await editor.open('letter.xml')).status !== 0) fail('the editor does not open the letter');
@@ -781,6 +782,11 @@ let steps_walked = 0;
   if (!await editor.step_attribute('indent', -1) || !await editor.step_attribute('indent', -1) || await editor.step_attribute('indent', -1) || await core.xml() !== original) fail('two steps out again do not leave the document it was, or a third is taken');
   while (await editor.undo());
   await pristine('alignment and indent, all back');
+  // (the caret in an element inside the paragraph: it is the paragraph's)
+  await put(find('dear'), 2);
+  if (!await editor.set_attribute('align', 'center') || await editor.attribute_now('align') !== 'center' || !(await core.xml()).includes('<p id="p1" align="center">')) fail('a paragraph is not centred from inside an element in it, or not said to be');
+  await editor.undo();
+  await pristine('centred from inside an element, taken back');
   // two paragraphs at once; a head has no alignment; the selection stays
   await put(find('behind'), 2);
   w = find('Grüße');
