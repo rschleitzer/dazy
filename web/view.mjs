@@ -27,11 +27,12 @@ export class View {
     this.images = [];
     this.stale = true;
     this.composing = false;
-    this.dragging = -1;
+    this.dragging = false;
+    this.caret_at = '';
     this.drag_waiting = false;
     this.marked = [];
     this.busy = Promise.resolve();
-    globalThis.addEventListener?.('mouseup', () => { this.dragging = -1; });
+    globalThis.addEventListener?.('mouseup', () => { this.dragging = false; });
     editor.on_set = () => { this.stale = true; };
 
     this.caret = document.createElement('div');
@@ -70,6 +71,12 @@ export class View {
       const text = event.clipboardData.getData('text/plain');
       if (text) this.run(() => this.editor.paste(text));
     });
+    // The text area has ONE place among the elements, in the container, and
+    // is only moved about by its coordinates: an element that is put
+    // somewhere else in the document loses the focus, and with it the keys
+    // -- which a caret that goes to another page must not.
+    if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
+    container.appendChild(this.input);
     this.input.addEventListener('focus', () => this.container.classList.add('dazy-focused'));
     this.input.addEventListener('blur', () => this.container.classList.remove('dazy-focused'));
   }
@@ -145,13 +152,15 @@ export class View {
         event.preventDefault();
         const [x, y] = point(event);
         this.input.focus({ preventScroll: true });
-        this.dragging = page;
+        this.dragging = true;
         if (event.detail === 2) this.run(() => this.editor.select_word(page, x, y));
         else if (event.detail >= 3) this.run(() => this.editor.select_paragraph(page, x, y));
         else this.run(() => this.editor.click(page, x, y, event.shiftKey));
       });
       frame.addEventListener('mousemove', event => {
-        if (this.dragging !== page || (event.buttons & 1) === 0) return;
+        // (on whatever page the button went down: a selection is dragged
+        // over the pages)
+        if (!this.dragging || (event.buttons & 1) === 0) return;
         const [x, y] = point(event);
         // one movement waits at most: what the pointer passed is not caught up
         if (this.drag_waiting) return;
@@ -203,11 +212,20 @@ export class View {
       return;
     }
     const frame = this.frames[caret.page].frame, k = this.#k;
-    for (const piece of [this.caret, this.input]) {
-      if (piece.parentNode !== frame) frame.appendChild(piece);
-      piece.style.left = caret.x * k + 'px';
-      piece.style.top = caret.top * k + 'px';
-      piece.style.height = caret.height * k + 'px';
+    if (this.caret.parentNode !== frame) frame.appendChild(this.caret);
+    this.caret.style.left = caret.x * k + 'px';
+    this.caret.style.top = caret.top * k + 'px';
+    this.caret.style.height = caret.height * k + 'px';
+    // the text area at the caret (an input method opens its window there),
+    // in the coordinates of the container
+    this.input.style.left = frame.offsetLeft + caret.x * k + 'px';
+    this.input.style.top = frame.offsetTop + caret.top * k + 'px';
+    this.input.style.height = caret.height * k + 'px';
+    // a caret that has moved is brought into view
+    const at = `${caret.page}:${caret.x}:${caret.top}`;
+    if (at !== this.caret_at) {
+      this.caret_at = at;
+      this.caret.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     // the blinking begins anew with every move
     this.caret.style.animation = 'none';
