@@ -53,7 +53,7 @@ export function prolog_of(text) {
 }
 
 export class Editor {
-  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {} }) {
+  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, attributes = {} }) {
     this.core = core;
     this.engine = engine;
     this.prolog = prolog;
@@ -67,6 +67,10 @@ export class Editor {
     // The marks of these documents: what a hand calls one ('bold') and the
     // element that is it ('b'). The editor knows no mark of its own.
     this.marks = marks;
+    // The attributes of a paragraph a hand sets, by what it calls them:
+    // { align: { attribute: 'align' }, indent: { attribute: 'indent',
+    // steps: ['1', '2', '3'] } } -- `steps` for one that goes on and back.
+    this.attributes = attributes;
     // marks switched with nothing selected: what is typed next has them
     // the other way than the text it is typed into
     this.pending = new Set();
@@ -455,6 +459,38 @@ export class Editor {
     // (the selection stays what it was)
     await this.set();
     return true;
+  }
+
+  // An attribute of the paragraphs the selection touches (see
+  // `attributes`), set to a value, or with null taken from them. The
+  // selection stays.
+  async set_attribute(handle, value) {
+    const known = this.attributes[handle];
+    if (!known || !await this.core.kept(FOCUS)) return false;
+    this.typing = false;
+    await this.core.group();
+    if (!await this.core.block_attribute(known.attribute, value)) return false;
+    await this.set();
+    return true;
+  }
+
+  // ... one step on (1) or back (-1) in its steps: further in, further out
+  async step_attribute(handle, direction) {
+    const known = this.attributes[handle];
+    if (!known || !known.steps || !await this.core.kept(FOCUS)) return false;
+    this.typing = false;
+    await this.core.group();
+    if (!await this.core.block_step(known.attribute, known.steps, direction)) return false;
+    await this.set();
+    return true;
+  }
+
+  // the value the paragraph of the caret has for it, null without one
+  async attribute_now(handle) {
+    const known = this.attributes[handle], focus = await this.core.kept(FOCUS);
+    if (!known || !focus) return null;
+    const block = await this.core.block_of(focus.holder);
+    return block < 0 ? null : this.core.attribute(block, known.attribute);
   }
 
   // which marks the selection has, or what is typed next will have:

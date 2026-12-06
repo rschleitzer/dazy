@@ -14,7 +14,12 @@
 (element head
   (make paragraph font-size: 14pt line-spacing: 18pt font-weight: 'bold space-after: 6pt
     (process-children)))
-(element p (make paragraph space-after: 5pt (process-children)))
+(element p
+  (make paragraph space-after: 5pt
+    quadding: (let ((a (attribute-string "align")))
+                (cond ((equal? a "center") 'center) ((equal? a "right") 'end) ((equal? a "justify") 'justify) (else 'start)))
+    start-indent: (let ((i (attribute-string "indent"))) (if i (* (string->number i) 8mm) 0mm))
+    (process-children)))
 (element b (make sequence font-weight: 'bold (process-children)))
 (element i (make sequence font-posture: 'italic (process-children)))
 (element br (make paragraph-break))

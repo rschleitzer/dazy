@@ -2103,6 +2103,159 @@ define Session
         seen
     }
 
+    ; ---- attributes of paragraphs ----
+    ;
+    ; How a paragraph is set -- to the left, to the right, further in -- is
+    ; an attribute of its element in most documents. A command sets it on
+    ; every paragraph the selection touches; one whose declaration has no
+    ; such attribute, or not that value, is left as it is.
+
+    ; the paragraph a node is or is in (its number), -1 outside of one
+    function block_node(this: Session, n: u32) returns i32
+    {
+        if tree.is_node(n) = false
+            return 0 - 1
+        number(block_of(n))
+    }
+
+    ; the next paragraph behind one, NONE behind the last
+    procedure next_block(this: ref[Session], b: u32) returns u32
+    {
+        var h b
+        var at tree.units(b)
+        while true
+        {
+            if advance(&h, &at, true) = NONE
+                break
+            let found block_of(h)
+            if (found <> NONE) && (found <> b)
+                return found
+        }
+        NONE
+    }
+
+    ; the first and the last paragraph the selection touches; false
+    ; without a selection in paragraphs
+    procedure touched(mutable this: ref[Session], mutable first: ref[u32], mutable last: ref[u32]) returns bool
+    {
+        if span() = false
+            return false
+        first := block_of(kept_node[6])
+        last := block_of(kept_node[7])
+        kept_node.put(6, NONE)
+        kept_node.put(7, NONE)
+        (first <> NONE) && (last <> NONE)
+    }
+
+    ; The attribute is set on every paragraph the selection touches --
+    ; with `has` false, taken from it. 1 if one of them took it; 0 if none
+    ; did, and nothing has changed.
+    procedure block_attribute(mutable this: ref[Session], name: String, has: bool, value: String) returns i32
+    {
+        var b: u32 NONE
+        var last: u32 NONE
+        if touched(&b, &last) = false
+            return refuse(NONE, R_NODE, 0)
+        let n tree.intern(name)
+        var taken: i32 0
+        while b <> NONE
+        {
+            if take(Step(S_ATTRIBUTE, b, 0, 0, NONE, n, NONE, has, value), false) = 1
+                taken := 1
+            if b = last
+                break
+            b := next_block(b)
+        }
+        taken
+    }
+
+    ; the word of a list of words, parted by spaces, at an index; "" behind the last
+    procedure word_at(words: String, index: u32) returns String
+    {
+        let n words.get_length()
+        var i: size_t 0
+        var seen: u32 0
+        while i < n
+        {
+            var j i
+            while j < n
+            {
+                if (words.get(j) as u32) = 0x20
+                    break
+                j := j + 1
+            }
+            if j > i
+            {
+                if seen = index
+                    return part(words, i, j)
+                seen := seen + 1
+            }
+            i := j + 1
+        }
+        String()
+    }
+
+    ; The attribute goes one step on in a list of values (parted by
+    ; spaces), or back, on every paragraph the selection touches -- each
+    ; from the value it has: without the attribute the first value comes,
+    ; back from the first the attribute goes, on from the last it stays.
+    ; 1 if one of them changed; 0 if none did.
+    procedure block_step(mutable this: ref[Session], name: String, values: String, forward: bool) returns i32
+    {
+        var b: u32 NONE
+        var last: u32 NONE
+        if touched(&b, &last) = false
+            return refuse(NONE, R_NODE, 0)
+        let n tree.intern(name)
+        var taken: i32 0
+        while b <> NONE
+        {
+            var has false
+            let now attribute(b, name, &has)
+            ; where it is in the list: its index, and one more
+            var at: u32 0
+            if has
+            {
+                var i: u32 0
+                while true
+                {
+                    let w word_at(values, i)
+                    if w.get_length() = 0
+                        break
+                    if w.equals(now)
+                    {
+                        at := i + 1
+                        break
+                    }
+                    i := i + 1
+                }
+            }
+            if forward
+            {
+                let next word_at(values, at)
+                if next.get_length() > 0
+                {
+                    if take(Step(S_ATTRIBUTE, b, 0, 0, NONE, n, NONE, true, next), false) = 1
+                        taken := 1
+                }
+            }
+            else if at = 1
+            {
+                if take(Step(S_ATTRIBUTE, b, 0, 0, NONE, n, NONE, false, String()), false) = 1
+                    taken := 1
+            }
+            else if at > 1
+            {
+                if take(Step(S_ATTRIBUTE, b, 0, 0, NONE, n, NONE, true, word_at(values, at - 2)), false) = 1
+                    taken := 1
+            }
+            if b = last
+                break
+            b := next_block(b)
+        }
+        taken
+    }
+
     ; ---- rules ----
 
     ; Elements named `name` ("": any) that have the attribute `attribute`

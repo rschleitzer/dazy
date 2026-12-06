@@ -223,6 +223,18 @@ export class Core {
   // nothing selected, whether what is typed at the caret would be in one
   async marked(name) { return await this.#ask('dazy_marked', [], [name]) === 1; }
 
+  // ---- attributes of paragraphs ----
+  // the paragraph a node is or is in, -1 outside of one
+  block_of(node) { return this.#ask('dazy_block_of', [node]); }
+  // An attribute set on every paragraph the selection (slots 0 and 1)
+  // touches, or with a value of null taken from each. A paragraph that
+  // takes no such attribute or value is left; false if none took it.
+  async block_attribute(name, value) { return await this.#ask('dazy_block_attribute', [value === null ? 0 : 1], [name, value ?? '']) === 1; }
+  // ... one step on (direction 1) or back (-1) in a list of values, each
+  // paragraph from the value it has: without the attribute the first value
+  // comes, back from the first the attribute goes
+  async block_step(name, values, direction) { return await this.#ask('dazy_block_step', [direction > 0 ? 1 : 0], [name, values.join(' ')]) === 1; }
+
   // the outermost element a node is or is in that comes and goes as a
   // whole (an atomic one, see `protect`): its node, -1 for none
   atom(node) { return this.#ask('dazy_atom', [node]); }

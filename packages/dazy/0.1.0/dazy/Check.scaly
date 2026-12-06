@@ -338,7 +338,7 @@ define Check
 
     ; a DTD, as the prolog of an XML document
     function prolog() returns String
-        "<?xml version=\"1.0\"?>\n<!DOCTYPE letter [\n<!ELEMENT letter (head, p+, list?)>\n<!ATTLIST letter lang (de|en) \"de\" id ID #IMPLIED>\n<!ELEMENT head (#PCDATA)>\n<!ELEMENT p (#PCDATA|b|i|br)*>\n<!ATTLIST p id ID #IMPLIED role CDATA #IMPLIED>\n<!ELEMENT b (#PCDATA|i)*>\n<!ELEMENT i (#PCDATA|b)*>\n<!ELEMENT br EMPTY>\n<!ELEMENT list (item+)>\n<!ELEMENT item (#PCDATA|b|i)*>\n<!ATTLIST item mark CDATA #REQUIRED>\n]>\n"
+        "<?xml version=\"1.0\"?>\n<!DOCTYPE letter [\n<!ELEMENT letter (head, p+, list?)>\n<!ATTLIST letter lang (de|en) \"de\" id ID #IMPLIED>\n<!ELEMENT head (#PCDATA)>\n<!ELEMENT p (#PCDATA|b|i|br)*>\n<!ATTLIST p id ID #IMPLIED role CDATA #IMPLIED align (left|center|right|justify) #IMPLIED indent (1|2|3) #IMPLIED>\n<!ELEMENT b (#PCDATA|i)*>\n<!ELEMENT i (#PCDATA|b)*>\n<!ELEMENT br EMPTY>\n<!ELEMENT list (item+)>\n<!ELEMENT item (#PCDATA|b|i)*>\n<!ATTLIST item mark CDATA #REQUIRED>\n]>\n"
 
     ; a document of that DTD
     function letter() returns String
@@ -2438,6 +2438,104 @@ define Check
         s.keep(1, bold, 5, true)
         if (s.marked("i") = false) || (s.marked("b") = false)
             return 63
+        s.close()
+        0
+    }
+
+    ; Attributes of paragraphs: set on every paragraph the selection
+    ; touches that takes them, taken away, and stepped through a list.
+    procedure test_paragraph_attributes() returns int io
+    {
+        let anchor String("x")
+        let home Page.get(anchor.get_buffer() as pointer[void])
+        var all StringBuilder()
+        all.append(prolog())
+        all.append("<letter><head>Head</head><p id=\"a\">one <b>two <i>three</i></b> four</p><p>five</p><p role=\"r\">six</p><list><item mark=\"1\">seven</item><item mark=\"2\"><b>eight</b></item></list></letter>\n")
+        File.write_from_string("/tmp/dazy-test-attributes.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-attributes.xml", &status)
+        var s opened
+        if s = null
+            return 1
+        s.block("head")
+        s.block("p")
+        s.block("item")
+        let head s.element_node(1) as u32
+        let pa s.element_node(2) as u32
+        let italic s.element_node(4) as u32
+        let five s.element_node(5) as u32
+        let six s.element_node(6) as u32
+        let seven s.element_node(8) as u32
+        let begin s.xml(0)
+        if (s.block_node(italic) <> (pa as i32)) || (s.block_node(five) <> (five as i32)) || (s.block_node(0) <> (0 - 1))
+            return 2
+
+        ; the paragraph of the caret; a value its declaration has not; and away again
+        s.group()
+        s.keep(0, five, 1, true)
+        s.keep(1, five, 1, true)
+        if (s.block_attribute("align", true, "center") <> 1) || (s.xml(five).equals("<p align=\"center\">five</p>") = false)
+            return 10
+        if (s.block_attribute("align", true, "middle") <> 0) || (s.refused_reason() <> (R_INVALID as i32)) || (s.xml(five).equals("<p align=\"center\">five</p>") = false)
+            return 11
+        s.group()
+        if (s.block_attribute("align", false, "") <> 1) || (s.xml(0).equals(begin) = false)
+            return 12
+        if (s.undo() < 1) || (back_to(s, begin) = false)
+            return 13
+
+        ; every paragraph the selection touches, from inside an element to the next but one
+        s.group()
+        s.keep(0, six, 1, true)
+        s.keep(1, italic, 2, true)
+        if s.block_attribute("align", true, "right") <> 1
+            return 20
+        if s.xml(0).equals("<letter><head>Head</head><p id=\"a\" align=\"right\">one <b>two <i>three</i></b> four</p><p align=\"right\">five</p><p align=\"right\" role=\"r\">six</p><list><item mark=\"1\">seven</item><item mark=\"2\"><b>eight</b></item></list></letter>") = false
+        {
+            if s.xml(0).equals("<letter><head>Head</head><p id=\"a\" align=\"right\">one <b>two <i>three</i></b> four</p><p align=\"right\">five</p><p role=\"r\" align=\"right\">six</p><list><item mark=\"1\">seven</item><item mark=\"2\"><b>eight</b></item></list></letter>") = false
+                return 21
+        }
+        if back_to(s, begin) = false
+            return 22
+        ; one that takes no such attribute is left; alone it is a refusal
+        s.group()
+        s.keep(0, head, 1, true)
+        s.keep(1, five, 1, true)
+        if (s.block_attribute("align", true, "justify") <> 1) || (s.xml(head).equals("<head>Head</head>") = false) || (s.xml(five).equals("<p align=\"justify\">five</p>") = false)
+            return 23
+        if back_to(s, begin) = false
+            return 24
+        s.keep(0, head, 1, true)
+        s.keep(1, head, 1, true)
+        if (s.block_attribute("align", true, "center") <> 0) || s.can_undo()
+            return 25
+        s.keep(0, seven, 1, true)
+        s.keep(1, seven, 1, true)
+        if (s.block_attribute("align", true, "center") <> 0) || s.can_undo() || (s.xml(0).equals(begin) = false)
+            return 26
+
+        ; step by step through a list of values, and back out of it
+        s.group()
+        s.keep(0, five, 1, true)
+        s.keep(1, five, 1, true)
+        if (s.block_step("indent", "1 2 3", false) <> 0) || s.can_undo()
+            return 30
+        if (s.block_step("indent", "1 2 3", true) <> 1) || (s.xml(five).equals("<p indent=\"1\">five</p>") = false)
+            return 31
+        if (s.block_step("indent", "1 2 3", true) <> 1) || (s.block_step("indent", "1 2 3", true) <> 1) || (s.xml(five).equals("<p indent=\"3\">five</p>") = false)
+            return 32
+        if (s.block_step("indent", "1 2 3", true) <> 0) || (s.xml(five).equals("<p indent=\"3\">five</p>") = false)
+            return 33
+        if (s.block_step("indent", "1 2 3", false) <> 1) || (s.xml(five).equals("<p indent=\"2\">five</p>") = false)
+            return 34
+        ; each paragraph from the value it has
+        s.keep(0, pa, 1, true)
+        if (s.block_step("indent", "1 2 3", true) <> 1) || (s.xml(five).equals("<p indent=\"3\">five</p>") = false) || (s.xml(pa).equals("<p id=\"a\" indent=\"1\">one <b>two <i>three</i></b> four</p>") = false)
+            return 35
+        if (s.block_step("indent", "1 2 3", false) <> 1) || (s.xml(five).equals("<p indent=\"2\">five</p>") = false) || (s.xml(pa).equals("<p id=\"a\">one <b>two <i>three</i></b> four</p>") = false)
+            return 36
+        if back_to(s, begin) = false
+            return 37
         s.close()
         0
     }

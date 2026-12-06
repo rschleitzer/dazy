@@ -607,6 +607,30 @@ procedure dazy_marked(name: pointer[u8], length: i32) returns i32 mutable sessio
     0
 }
 
+; ---- attributes of the paragraphs the selection touches ----
+
+; the paragraph a node is or is in, -1 outside of one
+procedure dazy_block_of(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.block_node(node as u32)
+}
+
+; set on each of them (has 0: taken from each); 1 if one took it
+procedure dazy_block_attribute(has: i32, name: pointer[u8], name_length: i32, value: pointer[u8], value_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.block_attribute(given(name, name_length), has <> 0, given(value, value_length))
+}
+
+; one step on (or back) in a list of values parted by spaces, each from
+; the value it has; 1 if one changed
+procedure dazy_block_step(forward: i32, name: pointer[u8], name_length: i32, values: pointer[u8], values_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.block_step(given(name, name_length), given(values, values_length), forward <> 0)
+}
+
 ; ---- memory ----
 
 ; the document on a fresh page, with the last `keep` groups that can be

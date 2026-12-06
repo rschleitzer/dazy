@@ -276,7 +276,8 @@ if (reopened.status !== 0 || await core.xml() !== begin) fail('the letter is not
 if (core.library.instances !== 1) fail(`the core took ${core.library.instances} instances`);
 
 // ---- the editor: a caret, a click, typing, the keys that take away ----
-const editor = new Editor({ core, engine, prolog, stylesheet: 'letter.dsl', declaration: 'xml.dcl', line_break: 'br', marks: { bold: 'b', italic: 'i' } });
+const editor = new Editor({ core, engine, prolog, stylesheet: 'letter.dsl', declaration: 'xml.dcl', line_break: 'br', marks: { bold: 'b', italic: 'i' },
+  attributes: { align: { attribute: 'align' }, indent: { attribute: 'indent', steps: ['1', '2', '3'] } } });
 const sets = [];
 editor.on_set = () => sets.push(1);
 if ((await editor.open('letter.xml')).status !== 0) fail('the editor does not open the letter');
@@ -764,6 +765,34 @@ let steps_walked = 0;
   if ((await editor.marks_now()).bold || !await editor.insert('n') || (await core.xml()).includes('<b>n</b>')) fail('bold switched and the caret moved, what is typed is bold');
   await editor.undo();
   await pristine('typing behind a forgotten switch taken back');
+
+  // attributes of paragraphs: set on the paragraphs the selection touches,
+  // and the page shows it
+  const MARGIN = 34015, RIGHT = 340157 - 34015, STEP = 22677;
+  const begins = (text) => { const t = find(text), q = editor.geometry; return q.line_start(q.left(t.element, t.own).line).x; };
+  const ends = (text) => { const t = find(text), q = editor.geometry; return q.line_end(q.left(t.element, t.own).line).x; };
+  await put(find('Grüße'), 2);
+  if (await editor.attribute_now('align') !== null || begins('Grüße') !== MARGIN) fail('the paragraph has an alignment before it is given one');
+  if (!await editor.set_attribute('align', 'right') || await editor.attribute_now('align') !== 'right' || Math.abs(ends('€') - RIGHT) > 2) fail(`a paragraph set to the right ends at ${ends('€')}, not at ${RIGHT}`);
+  if (!await editor.set_attribute('align', 'center') || Math.abs((begins('Grüße') - MARGIN) - (RIGHT - ends('€'))) > 2 || begins('Grüße') === MARGIN) fail(`a paragraph centred begins at ${begins('Grüße')} and ends at ${ends('€')}`);
+  if (!await editor.set_attribute('align', null) || await core.xml() !== original) fail('the alignment taken away does not leave the document it was');
+  if (!await editor.step_attribute('indent', 1) || await editor.attribute_now('indent') !== '1' || begins('Grüße') !== MARGIN + STEP) fail(`a paragraph one step in begins at ${begins('Grüße')}, not at ${MARGIN + STEP}`);
+  if (!await editor.step_attribute('indent', 1) || begins('Grüße') !== MARGIN + 2 * STEP) fail(`a paragraph two steps in begins at ${begins('Grüße')}`);
+  if (!await editor.step_attribute('indent', -1) || !await editor.step_attribute('indent', -1) || await editor.step_attribute('indent', -1) || await core.xml() !== original) fail('two steps out again do not leave the document it was, or a third is taken');
+  while (await editor.undo());
+  await pristine('alignment and indent, all back');
+  // two paragraphs at once; a head has no alignment; the selection stays
+  await put(find('behind'), 2);
+  w = find('Grüße');
+  await editor.click(0, editor.geometry.left(w.element, w.own + 2).x + 10, editor.geometry.box(editor.geometry.left(w.element, w.own).line).top + 1, true);
+  if (!await editor.set_attribute('align', 'justify') || !(await core.xml()).includes('<p id="p1" align="justify">') || !(await core.xml()).includes('align="justify">Grüße')) fail('two paragraphs selected are not both justified');
+  // (to a fiftieth of a point: the spaces of a justified line are rounded)
+  if (Math.abs(ends('second') - RIGHT) > 20) fail(`a justified line ends at ${ends('second')}, not at ${RIGHT}`);
+  if (await editor.copy() !== 'hind it.\nGr') fail('the selection is another after an attribute was set');
+  await editor.undo();
+  await pristine('two paragraphs justified, taken back');
+  await put(find('Greetings'), 2);
+  if (await editor.set_attribute('align', 'center') || await core.can_undo() || await editor.set_attribute('colour', 'red')) fail('a head is given an alignment, or an attribute the documents do not have is set');
 
   // an element that comes and goes as a whole (the i, from here on): a
   // click takes all of it, the caret crosses it in one step
