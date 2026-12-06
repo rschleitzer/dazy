@@ -4,6 +4,9 @@ use scaly.memory.Page
 use scaly.containers.Array
 use dazy.Tree.Tree
 use dazy.Tree.Step
+use dazy.Load.Load
+use scaly.os.File
+use opensp.ParserState.ParserState
 
 define Check
 {
@@ -327,6 +330,35 @@ define Check
                 return r
             }
             seed := seed + 1
+        }
+        0
+    }
+
+    ; a document with its DTD in it, as XML
+    function letter() returns String
+        "<?xml version=\"1.0\"?>\n<!DOCTYPE letter [\n<!ELEMENT letter (head, p+, list?)>\n<!ATTLIST letter lang (de|en) \"de\" id ID #IMPLIED>\n<!ELEMENT head (#PCDATA)>\n<!ELEMENT p (#PCDATA|b|i|br)*>\n<!ATTLIST p id ID #IMPLIED role CDATA #IMPLIED>\n<!ELEMENT b (#PCDATA|i)*>\n<!ELEMENT i (#PCDATA|b)*>\n<!ELEMENT br EMPTY>\n<!ELEMENT list (item+)>\n<!ELEMENT item (#PCDATA|b|i)*>\n]>\n<letter id=\"l1\"><head>Greetings</head>\n<p id=\"p1\">Hello, <b>dear <i>reader</i></b>!<br/>A second line &amp; an &lt;end&gt;.</p>\n<p role=\"a &quot;b&quot;\">Grüße – ä ö ü ß €</p>\n<list><item>one</item><item><b>two</b></item></list></letter>\n"
+
+    ; The parser reads a document, and the tree writes it as it stands.
+    procedure test_load() returns int io
+    {
+        let anchor String("x")
+        let host Page.get(anchor.get_buffer() as pointer[void])
+        let path "/tmp/dazy-test-letter.xml"
+        if File.write_from_string(path, letter()) = false
+            return 1
+        let ps Load.parse(host, "tests/data/xml.dcl", "XML", path)
+        if ps.get_n_errors() > 0
+            return 2
+        let t Tree.make(host)
+        if Load.fill(t, ps) = false
+            return 3
+        if t.check() <> 0
+            return 4
+        let got t.xml(0)
+        if got.equals("<letter id=\"l1\"><head>Greetings</head><p id=\"p1\">Hello, <b>dear <i>reader</i></b>!<br/>A second line &amp; an &lt;end&gt;.</p><p role=\"a &quot;b&quot;\">Grüße – ä ö ü ß €</p><list><item>one</item><item><b>two</b></item></list></letter>") = false
+        {
+            print got
+            return 5
         }
         0
     }

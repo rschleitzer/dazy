@@ -1,0 +1,140 @@
+; dazy/Load.scaly -- a document read into the tree.
+;
+; The parser is dazzle's, the port of OpenSP: it reads the document with its
+; DTD and says what it found as a run of events. Here that run becomes the
+; tree an editor works on -- an element for every start tag with the
+; attributes the document specifies (not those the DTD only defaults), a
+; text for every run of data. The parser's own state stays with the page it
+; was made on: its DTD is what the steps of an editor are held against.
+;
+; What a document has beside elements and text -- comments, processing
+; instructions, the marked sections and entity references its text came
+; from -- is not in the tree.
+
+use scaly.memory.Page
+use scaly.containers.Array
+use opensp.Parser.Parser
+use opensp.ParserState.ParserState
+use opensp.StringC.StringC
+use opensp.EntityManager.EmConfig
+use opensp.CodingSystem.CodingSystem
+use opensp.CodingSystemKit.CodingSystemKit
+use opensp.Event.Event
+use opensp.AttributeList.AttributeList
+use dazy.Tree.Tree
+
+; the parser's kinds of event that become something here (opensp Event)
+define LEV_START_ELEMENT: int 0
+define LEV_END_ELEMENT: int 1
+define LEV_DATA: int 2
+define LEV_SDATA: int 9
+
+define Load
+{
+    ; a name or value of the parser as UTF-8
+    procedure utf8(s: StringC) returns String
+    {
+        var out StringBuilder()
+        var i: size_t 0
+        while i < s.get_size()
+        {
+            Tree.write_character(&out, s.get(i))
+            i := i + 1
+        }
+        out.to_string()
+    }
+
+    ; The document at `path`, parsed on `host`, with the SGML declaration at
+    ; `declaration` before it ("" for none: the reference concrete syntax),
+    ; its bytes read by the coding system `encoding` names as the parser's
+    ; SP_ENCODING does ("XML": what the XML declaration says, UTF-8 without
+    ; one; "": every byte a character).
+    ; Answers the parser's state; what it has to say of the document it has
+    ; said on the standard error, and `get_n_errors` counts it.
+    procedure parse(host: ref[Page], declaration: String, encoding: String, path: String) returns ref[ParserState]
+    {
+        let em &EmConfig^host()
+        var cs CodingSystem.identity()
+        if encoding.get_length() > 0
+            CodingSystemKit.select_app_input(host, encoding, &cs)
+        em.set_input_cs(cs)
+        let specs Array[String]^host()
+        if declaration.get_length() > 0
+            specs.add(String^host(declaration))
+        specs.add(String^host(path))
+        let doc_name StringC^host(path.to_c_string())
+        var conforming false
+        var early_empty false
+        Parser.parse_document_to_state(host, String(), String(), doc_name, String("dazy"), true, null, false, null, null, 0, 0, 0, 2, false, false, em, specs, &conforming, null, false, null, null, &early_empty, false, -1)
+    }
+
+    ; What the parser found becomes the document of `t`, which must be
+    ; empty. False for a parse without a document element.
+    procedure fill(mutable t: ref[Tree], ps: ref[ParserState]) returns bool
+    {
+        let events ps.get_events()
+        let n ps.n_events()
+        var open Array[u32]()
+        var depth: size_t 0
+        var root: u32 NONE
+        var i: size_t 0
+        while i < n
+        {
+            let ev events[i]
+            if ev <> null
+            {
+                if ev.event_type = LEV_START_ELEMENT
+                {
+                    let e t.element(utf8(ev.element_type.get_name()))
+                    let atts ev.attributes
+                    if atts <> null
+                    {
+                        var j: size_t 0
+                        while j < atts.size()
+                        {
+                            if atts.specified(j)
+                            {
+                                let v atts.value(j)
+                                if v <> null
+                                {
+                                    let text v.get_text()
+                                    if text <> null
+                                        t.attribute(e, t.intern(utf8(atts.name(j))), true, utf8(text.string()), NONE)
+                                }
+                            }
+                            j := j + 1
+                        }
+                    }
+                    if depth = 0
+                    {
+                        if root = NONE
+                            root := e
+                    }
+                    else
+                        t.add_node(open[depth - 1], e)
+                    if depth < open.get_length()
+                        open.put(depth, e)
+                    else
+                        open.add(e)
+                    depth := depth + 1
+                }
+                else if ev.event_type = LEV_END_ELEMENT
+                {
+                    if depth > 0
+                        depth := depth - 1
+                }
+                else if (ev.event_type = LEV_DATA) || (ev.event_type = LEV_SDATA)
+                {
+                    if depth > 0
+                        t.add_characters(open[depth - 1], ev.data.data_ptr(), ev.data.get_size())
+                }
+            }
+            i := i + 1
+        }
+        if root = NONE
+            return false
+        let f t.fragment()
+        t.add_node(f, root)
+        t.replace(0, 0, 0, f).kind <> S_REFUSED
+    }
+}

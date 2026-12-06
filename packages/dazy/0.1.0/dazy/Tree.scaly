@@ -498,6 +498,35 @@ define Tree
         true
     }
 
+    ; Characters, as code points, at the end of a detached holder.
+    procedure add_characters(mutable this: ref[Tree], h: u32, characters: pointer[u32], n: size_t) returns bool
+    {
+        if is_holder(h) = false
+            return false
+        if in_document(h)
+            return false
+        if n = 0
+            return true
+        var t last[h as size_t]
+        var fresh false
+        if t = NONE
+            fresh := true
+        else if kind[t as size_t] <> K_TEXT
+            fresh := true
+        if fresh
+        {
+            t := empty_text()
+            link(h, t, NONE)
+        }
+        var i: size_t 0
+        while i < n
+        {
+            put_character(t, *(characters + i))
+            i := i + 1
+        }
+        true
+    }
+
     ; A detached element at the end of a detached holder it is not above.
     procedure add_node(mutable this: ref[Tree], h: u32, n: u32) returns bool
     {
