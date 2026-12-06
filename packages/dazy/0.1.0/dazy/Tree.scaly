@@ -1,0 +1,926 @@
+; dazy/Tree.scaly -- the document an editor works on, and the steps that
+; change it.
+;
+; The engine that sets a document reads it and is done with it; an editor
+; keeps it and changes it, a thousand times and back again. This is that
+; document: a tree of elements and text that is written through STEPS, each
+; of which answers the step that takes it back. A run of steps and the run
+; of their inverses, last first, leave the document as it was -- to the
+; character of the XML it writes.
+;
+; THE TREE. A node is a number, and what is known of a node stands at that
+; number in the arrays of the tree: its kind, its parent, its first and last
+; child, its neighbours. Numbers are never given out twice, so a node keeps
+; its number through every step and a step can name it. Four kinds:
+;
+;   the document   the one holder of the document element (node 0)
+;   an element     a name, attributes in their order, content
+;   a text         characters (code points), in the content of a holder
+;   a fragment     a holder of content that is in no document
+;
+; Content is normalized: no text is empty, and no two texts stand side by
+; side.
+;
+; A PLACE in the content of a holder is an offset in UNITS: every character
+; of a text of its own counts one, every child element one. Offset 0 is
+; before everything, `units` behind everything, and between two child
+; elements that touch there is exactly one offset.
+;
+; THE STEPS. Each changes the tree and answers its inverse; a step that
+; cannot be taken answers a refusal and changes nothing.
+;
+;   replace(holder, from, to, fragment)   the units from..to of the holder
+;       and the content of the fragment change places: what was in the
+;       fragment stands in the holder, what stood there is in the fragment.
+;       Typing, deleting, pasting. Its inverse is a replace with the same
+;       fragment.
+;   split(element, at, second)   the content of the element from `at` on
+;       moves into `second`, a detached element of the same name without
+;       content, which becomes its next sibling.      Inverse: join.
+;   join(element)   the content of the next sibling, an element of the same
+;       name, moves to the end of the element; the sibling is detached,
+;       with its attributes.                           Inverse: split.
+;   wrap(holder, from, to, wrapper)   the units from..to of the holder move
+;       into `wrapper`, a detached element without content, which takes
+;       their place.                                   Inverse: unwrap.
+;   unwrap(element)   the content of the element takes its place; the
+;       element is detached, with its attributes.      Inverse: wrap.
+;   attribute(element, name, value or none, index)   sets, changes or
+;       removes an attribute; a new one is put at `index` among the
+;       element's attributes.       Inverse: attribute, with what was.
+;
+; split, join, wrap and unwrap say nothing a replace could not, but they
+; keep every node its number: what stood in a paragraph before it was split
+; is the same node after.
+;
+; Elements, fragments and their content are BUILT outside the document
+; (`element`, `fragment`, `add_text`, `add_node`); building is no step and
+; refuses a holder that is in the document.
+;
+; MEMORY. Everything is on the page the tree was made on and stays there:
+; a page gives nothing back but itself. What a long session leaves behind is
+; the business of whoever keeps the tree.
+
+use scaly.memory.Page
+use scaly.containers.Array
+
+define NONE: u32 0xFFFFFFFF
+
+define K_DOCUMENT: u8 0
+define K_ELEMENT: u8 1
+define K_TEXT: u8 2
+define K_FRAGMENT: u8 3
+
+define S_REFUSED: int 0
+define S_REPLACE: int 1
+define S_SPLIT: int 2
+define S_JOIN: int 3
+define S_WRAP: int 4
+define S_UNWRAP: int 5
+define S_ATTRIBUTE: int 6
+
+; why a step was refused (Step.from of a refusal)
+define R_NODE: u32 1        ; no such node, or not of the kind the step takes
+define R_RANGE: u32 2       ; an offset beyond the content
+define R_ATTACHED: u32 3    ; a node that must be detached is not, or has content
+define R_INSIDE: u32 4      ; a holder inside what is to go into it
+define R_NAME: u32 5        ; two elements that must have one name have two
+define R_SIBLING: u32 6     ; no next sibling to join, or no parent
+define R_STEP: u32 7        ; no such step
+
+; A step, as it is taken and as it is answered.
+;   replace    node holder, from, to, other fragment
+;   split      node element, from the offset, other the second element
+;   join       node element
+;   wrap       node holder, from, to, other the wrapper
+;   unwrap     node the element
+;   attribute  node element, name, index, has_value, value
+;   a refusal  from the reason
+define Step
+(
+    var kind: int
+    var node: u32
+    var from: u32
+    var to: u32
+    var other: u32
+    var name: u32
+    var index: u32
+    var has_value: bool
+    var value: String
+)
+
+define Tree
+(
+    var kind: ref[Array[u8]]
+    var parent: ref[Array[u32]]
+    var first: ref[Array[u32]]
+    var last: ref[Array[u32]]
+    var next: ref[Array[u32]]
+    var prev: ref[Array[u32]]
+    ; an element: its name, among `names`, and the first of its attributes
+    var name: ref[Array[u32]]
+    var attributes: ref[Array[u32]]
+    ; a text: its characters and how many of the buffer are its own
+    var text: ref[Array[ref[Array[u32]]?]]
+    var length: ref[Array[u32]]
+    var names: ref[Array[String]]
+    ; the attributes, each a name, a value and the next of its element
+    var attribute_name: ref[Array[u32]]
+    var attribute_value: ref[Array[String]]
+    var attribute_next: ref[Array[u32]]
+)
+{
+    ; A tree with its document, node 0, on `host`.
+    procedure make(host: ref[Page]) returns ref[Tree]
+    {
+        let t host.allocate(sizeof Tree, alignof Tree) as pointer[Tree]
+        t.kind := Array[u8]^host()
+        t.parent := Array[u32]^host()
+        t.first := Array[u32]^host()
+        t.last := Array[u32]^host()
+        t.next := Array[u32]^host()
+        t.prev := Array[u32]^host()
+        t.name := Array[u32]^host()
+        t.attributes := Array[u32]^host()
+        t.text := Array[ref[Array[u32]]?]^host()
+        t.length := Array[u32]^host()
+        t.names := Array[String]^host()
+        t.attribute_name := Array[u32]^host()
+        t.attribute_value := Array[String]^host()
+        t.attribute_next := Array[u32]^host()
+        t.node(K_DOCUMENT)
+        t
+    }
+
+    ; ---- what is known of a node ----
+
+    function count(this: Tree) returns u32
+        kind.get_length() as u32
+
+    function is_node(this: Tree, n: u32) returns bool
+        n < (kind.get_length() as u32)
+
+    function kind_of(this: Tree, n: u32) returns u8
+        kind[n as size_t]
+
+    function is_holder(this: Tree, n: u32) returns bool
+    {
+        if is_node(n) = false
+            return false
+        kind[n as size_t] <> K_TEXT
+    }
+
+    function is_element(this: Tree, n: u32) returns bool
+    {
+        if is_node(n) = false
+            return false
+        kind[n as size_t] = K_ELEMENT
+    }
+
+    function parent_of(this: Tree, n: u32) returns u32
+        parent[n as size_t]
+
+    function first_of(this: Tree, n: u32) returns u32
+        first[n as size_t]
+
+    function next_of(this: Tree, n: u32) returns u32
+        next[n as size_t]
+
+    function name_of(this: Tree, n: u32) returns String
+        names[name[n as size_t] as size_t]
+
+    ; the node nothing holds, above `n`
+    function root_of(this: Tree, n: u32) returns u32
+    {
+        var r n
+        while parent[r as size_t] <> NONE
+            r := parent[r as size_t]
+        r
+    }
+
+    function in_document(this: Tree, n: u32) returns bool
+        root_of(n) = 0
+
+    ; how many units the content of a holder has
+    function units(this: Tree, h: u32) returns u32
+    {
+        var n: u32 0
+        var c first[h as size_t]
+        while c <> NONE
+        {
+            if kind[c as size_t] = K_TEXT
+                n := n + length[c as size_t]
+            else
+                n := n + 1
+            c := next[c as size_t]
+        }
+        n
+    }
+
+    ; the offset of a child in its parent's content
+    function offset_of(this: Tree, n: u32) returns u32
+    {
+        var u: u32 0
+        var c prev[n as size_t]
+        while c <> NONE
+        {
+            if kind[c as size_t] = K_TEXT
+                u := u + length[c as size_t]
+            else
+                u := u + 1
+            c := prev[c as size_t]
+        }
+        u
+    }
+
+    ; ---- nodes and names ----
+
+    procedure node(mutable this: ref[Tree], k: u8) returns u32
+    {
+        let n kind.get_length() as u32
+        kind.add(k)
+        parent.add(NONE)
+        first.add(NONE)
+        last.add(NONE)
+        next.add(NONE)
+        prev.add(NONE)
+        name.add(NONE)
+        attributes.add(NONE)
+        text.add(null)
+        length.add(0)
+        n
+    }
+
+    ; the number of a name, which it gets when it is first met
+    procedure intern(mutable this: ref[Tree], s: String) returns u32
+    {
+        var i: size_t 0
+        while i < names.get_length()
+        {
+            if names[i].equals(s)
+                return i as u32
+            i := i + 1
+        }
+        let host Page.get(this as pointer[void])
+        names.add(String^host(s))
+        i as u32
+    }
+
+    ; a detached element without content
+    procedure element(mutable this: ref[Tree], s: String) returns u32
+    {
+        let n node(K_ELEMENT)
+        name.put(n as size_t, intern(s))
+        n
+    }
+
+    ; a detached element with the name of another
+    procedure element_like(mutable this: ref[Tree], e: u32) returns u32
+    {
+        let n node(K_ELEMENT)
+        name.put(n as size_t, name[e as size_t])
+        n
+    }
+
+    procedure fragment(mutable this: ref[Tree]) returns u32
+        node(K_FRAGMENT)
+
+    ; ---- the chain of children ----
+
+    ; `n`, which nothing holds, becomes the child of `h` before `before`
+    ; (NONE: the last)
+    procedure link(mutable this: ref[Tree], h: u32, n: u32, before: u32)
+    {
+        parent.put(n as size_t, h)
+        next.put(n as size_t, before)
+        if before = NONE
+        {
+            let l last[h as size_t]
+            prev.put(n as size_t, l)
+            if l = NONE
+                first.put(h as size_t, n)
+            else
+                next.put(l as size_t, n)
+            last.put(h as size_t, n)
+            return
+        }
+        let p prev[before as size_t]
+        prev.put(n as size_t, p)
+        prev.put(before as size_t, n)
+        if p = NONE
+            first.put(h as size_t, n)
+        else
+            next.put(p as size_t, n)
+    }
+
+    procedure unlink(mutable this: ref[Tree], n: u32)
+    {
+        let h parent[n as size_t]
+        let p prev[n as size_t]
+        let x next[n as size_t]
+        if p = NONE
+            first.put(h as size_t, x)
+        else
+            next.put(p as size_t, x)
+        if x = NONE
+            last.put(h as size_t, p)
+        else
+            prev.put(x as size_t, p)
+        parent.put(n as size_t, NONE)
+        prev.put(n as size_t, NONE)
+        next.put(n as size_t, NONE)
+    }
+
+    ; the children of `from` beginning at `a` up to `b` (NONE: to the last)
+    ; become children of `to` before `before`
+    procedure move(mutable this: ref[Tree], a: u32, b: u32, to: u32, before: u32)
+    {
+        var c a
+        while c <> b
+        {
+            let x next[c as size_t]
+            unlink(c)
+            link(to, c, before)
+            c := x
+        }
+    }
+
+    ; ---- text ----
+
+    procedure put_character(mutable this: ref[Tree], t: u32, c: u32)
+    {
+        let buffer text[t as size_t]
+        let at length[t as size_t] as size_t
+        if at < buffer.get_length()
+            buffer.put(at, c)
+        else
+            buffer.add(c)
+        length.put(t as size_t, (at + 1) as u32)
+    }
+
+    ; a text node with the characters a..b of `t`
+    procedure text_of(mutable this: ref[Tree], t: u32, a: u32, b: u32) returns u32
+    {
+        let n node(K_TEXT)
+        let host Page.get(this as pointer[void])
+        let buffer Array[u32]^host()
+        text.put(n as size_t, &buffer)
+        let source text[t as size_t]
+        var i a as size_t
+        while i < (b as size_t)
+        {
+            put_character(n, source[i])
+            i := i + 1
+        }
+        n
+    }
+
+    ; an empty text node, to be filled before it is linked
+    procedure empty_text(mutable this: ref[Tree]) returns u32
+    {
+        let n node(K_TEXT)
+        let host Page.get(this as pointer[void])
+        let buffer Array[u32]^host()
+        text.put(n as size_t, &buffer)
+        n
+    }
+
+    ; The child of `h` that begins at the offset `at`; a text the offset is
+    ; inside of is cut in two there. NONE at the end of the content.
+    procedure cut(mutable this: ref[Tree], h: u32, at: u32) returns u32
+    {
+        var c first[h as size_t]
+        var u: u32 0
+        while c <> NONE
+        {
+            if u = at
+                return c
+            if kind[c as size_t] = K_TEXT
+            {
+                let len length[c as size_t]
+                if at < (u + len)
+                {
+                    let tail text_of(c, at - u, len)
+                    length.put(c as size_t, at - u)
+                    link(h, tail, next[c as size_t])
+                    return tail
+                }
+                u := u + len
+            }
+            else
+                u := u + 1
+            c := next[c as size_t]
+        }
+        NONE
+    }
+
+    ; Two texts that have come to stand side by side become one: `c` goes
+    ; into the text before it.
+    procedure seam(mutable this: ref[Tree], c: u32)
+    {
+        if c = NONE
+            return
+        if kind[c as size_t] <> K_TEXT
+            return
+        let p prev[c as size_t]
+        if p = NONE
+            return
+        if kind[p as size_t] <> K_TEXT
+            return
+        let source text[c as size_t]
+        let n length[c as size_t] as size_t
+        var i: size_t 0
+        while i < n
+        {
+            put_character(p, source[i])
+            i := i + 1
+        }
+        unlink(c)
+    }
+
+    ; ---- building, outside the document ----
+
+    ; Text, as UTF-8, at the end of a detached holder. False for a holder
+    ; that is in the document or is none.
+    procedure add_text(mutable this: ref[Tree], h: u32, s: String) returns bool
+    {
+        if is_holder(h) = false
+            return false
+        if in_document(h)
+            return false
+        let n s.get_length()
+        if n = 0
+            return true
+        var t last[h as size_t]
+        var fresh false
+        if t = NONE
+            fresh := true
+        else if kind[t as size_t] <> K_TEXT
+            fresh := true
+        if fresh
+        {
+            t := empty_text()
+            link(h, t, NONE)
+        }
+        var i: size_t 0
+        while i < n
+        {
+            let b0 s.get(i) as u32
+            var c b0
+            var more: size_t 0
+            if (b0 & 0xE0) = 0xC0
+            {
+                c := b0 & 0x1F
+                more := 1
+            }
+            else if (b0 & 0xF0) = 0xE0
+            {
+                c := b0 & 0x0F
+                more := 2
+            }
+            else if (b0 & 0xF8) = 0xF0
+            {
+                c := b0 & 0x07
+                more := 3
+            }
+            i := i + 1
+            while more > 0
+            {
+                if i < n
+                {
+                    c := (c << (6 as u32)) | ((s.get(i) as u32) & 0x3F)
+                    i := i + 1
+                }
+                more := more - 1
+            }
+            put_character(t, c)
+        }
+        true
+    }
+
+    ; A detached element at the end of a detached holder it is not above.
+    procedure add_node(mutable this: ref[Tree], h: u32, n: u32) returns bool
+    {
+        if is_holder(h) = false
+            return false
+        if is_element(n) = false
+            return false
+        if in_document(h)
+            return false
+        if parent[n as size_t] <> NONE
+            return false
+        if root_of(h) = n
+            return false
+        link(h, n, NONE)
+        true
+    }
+
+    ; ---- the steps ----
+
+    function refusal(reason: u32) returns Step
+        Step(S_REFUSED, NONE, reason, 0, NONE, NONE, 0, false, String())
+
+    procedure replace(mutable this: ref[Tree], h: u32, from: u32, to: u32, f: u32) returns Step
+    {
+        if is_holder(h) = false
+            return refusal(R_NODE)
+        if is_node(f) = false
+            return refusal(R_NODE)
+        if kind[f as size_t] <> K_FRAGMENT
+            return refusal(R_NODE)
+        if parent[f as size_t] <> NONE
+            return refusal(R_ATTACHED)
+        if root_of(h) = f
+            return refusal(R_INSIDE)
+        if from > to
+            return refusal(R_RANGE)
+        if to > units(h)
+            return refusal(R_RANGE)
+        let coming units(f)
+        ; (either cut may come first: one leaves what the other answers alone)
+        let b cut(h, to)
+        let a cut(h, from)
+        ; the range goes behind what the fragment holds, and what it held
+        ; goes where the range was
+        let in_first first[f as size_t]
+        var in_end: u32 NONE
+        if a <> b
+            in_end := a
+        move(a, b, f, NONE)
+        if in_first <> NONE
+            move(in_first, in_end, h, b)
+        seam(b)
+        if in_first <> NONE
+            seam(in_first)
+        Step(S_REPLACE, h, from, from + coming, f, NONE, 0, false, String())
+    }
+
+    procedure split(mutable this: ref[Tree], e: u32, at: u32, second: u32) returns Step
+    {
+        if is_element(e) = false
+            return refusal(R_NODE)
+        if is_element(second) = false
+            return refusal(R_NODE)
+        if parent[e as size_t] = NONE
+            return refusal(R_SIBLING)
+        if e = second
+            return refusal(R_NODE)
+        if parent[second as size_t] <> NONE
+            return refusal(R_ATTACHED)
+        if first[second as size_t] <> NONE
+            return refusal(R_ATTACHED)
+        if name[e as size_t] <> name[second as size_t]
+            return refusal(R_NAME)
+        if at > units(e)
+            return refusal(R_RANGE)
+        let a cut(e, at)
+        move(a, NONE, second, NONE)
+        link(parent[e as size_t], second, next[e as size_t])
+        Step(S_JOIN, e, 0, 0, NONE, NONE, 0, false, String())
+    }
+
+    procedure join(mutable this: ref[Tree], e: u32) returns Step
+    {
+        if is_element(e) = false
+            return refusal(R_NODE)
+        let second next[e as size_t]
+        if second = NONE
+            return refusal(R_SIBLING)
+        if kind[second as size_t] <> K_ELEMENT
+            return refusal(R_SIBLING)
+        if name[e as size_t] <> name[second as size_t]
+            return refusal(R_NAME)
+        let at units(e)
+        let moved first[second as size_t]
+        move(moved, NONE, e, NONE)
+        unlink(second)
+        seam(moved)
+        Step(S_SPLIT, e, at, 0, second, NONE, 0, false, String())
+    }
+
+    procedure wrap(mutable this: ref[Tree], h: u32, from: u32, to: u32, w: u32) returns Step
+    {
+        if is_holder(h) = false
+            return refusal(R_NODE)
+        if is_element(w) = false
+            return refusal(R_NODE)
+        if h = w
+            return refusal(R_NODE)
+        if parent[w as size_t] <> NONE
+            return refusal(R_ATTACHED)
+        if first[w as size_t] <> NONE
+            return refusal(R_ATTACHED)
+        if root_of(h) = w
+            return refusal(R_INSIDE)
+        if from > to
+            return refusal(R_RANGE)
+        if to > units(h)
+            return refusal(R_RANGE)
+        let b cut(h, to)
+        let a cut(h, from)
+        move(a, b, w, NONE)
+        link(h, w, b)
+        Step(S_UNWRAP, w, 0, 0, NONE, NONE, 0, false, String())
+    }
+
+    procedure unwrap(mutable this: ref[Tree], w: u32) returns Step
+    {
+        if is_element(w) = false
+            return refusal(R_NODE)
+        let h parent[w as size_t]
+        if h = NONE
+            return refusal(R_SIBLING)
+        let from offset_of(w)
+        let n units(w)
+        let behind next[w as size_t]
+        let moved first[w as size_t]
+        move(moved, NONE, h, w)
+        unlink(w)
+        seam(behind)
+        seam(moved)
+        Step(S_WRAP, h, from, from + n, w, NONE, 0, false, String())
+    }
+
+    ; the attribute `name` of an element: its place among the element's
+    ; attributes, NONE without it
+    function attribute_index(this: Tree, e: u32, name: u32) returns u32
+    {
+        var a attributes[e as size_t]
+        var i: u32 0
+        while a <> NONE
+        {
+            if attribute_name[a as size_t] = name
+                return i
+            a := attribute_next[a as size_t]
+            i := i + 1
+        }
+        NONE
+    }
+
+    ; the record of the attribute at a place
+    function attribute_at(this: Tree, e: u32, index: u32) returns u32
+    {
+        var a attributes[e as size_t]
+        var i: u32 0
+        while a <> NONE
+        {
+            if i = index
+                return a
+            a := attribute_next[a as size_t]
+            i := i + 1
+        }
+        NONE
+    }
+
+    procedure attribute(mutable this: ref[Tree], e: u32, name: u32, has_value: bool, value: String, index: u32) returns Step
+    {
+        if is_element(e) = false
+            return refusal(R_NODE)
+        if name >= (names.get_length() as u32)
+            return refusal(R_NAME)
+        let host Page.get(this as pointer[void])
+        let at attribute_index(e, name)
+        if at = NONE
+        {
+            if has_value = false
+                return Step(S_ATTRIBUTE, e, 0, 0, NONE, name, 0, false, String())
+            ; a new one, at `index` or behind the last
+            let record attribute_name.get_length() as u32
+            attribute_name.add(name)
+            attribute_value.add(String^host(value))
+            attribute_next.add(NONE)
+            if index = 0
+            {
+                attribute_next.put(record as size_t, attributes[e as size_t])
+                attributes.put(e as size_t, record)
+            }
+            else
+            {
+                var before attributes[e as size_t]
+                if before = NONE
+                    attributes.put(e as size_t, record)
+                else
+                {
+                    var i: u32 1
+                    while (i < index) && (attribute_next[before as size_t] <> NONE)
+                    {
+                        before := attribute_next[before as size_t]
+                        i := i + 1
+                    }
+                    attribute_next.put(record as size_t, attribute_next[before as size_t])
+                    attribute_next.put(before as size_t, record)
+                }
+            }
+            return Step(S_ATTRIBUTE, e, 0, 0, NONE, name, 0, false, String())
+        }
+        let record attribute_at(e, at)
+        let was attribute_value[record as size_t]
+        if has_value
+        {
+            attribute_value.put(record as size_t, String^host(value))
+            return Step(S_ATTRIBUTE, e, 0, 0, NONE, name, at, true, was)
+        }
+        ; taken out of the element's attributes
+        if at = 0
+            attributes.put(e as size_t, attribute_next[record as size_t])
+        else
+        {
+            let before attribute_at(e, at - 1)
+            attribute_next.put(before as size_t, attribute_next[record as size_t])
+        }
+        Step(S_ATTRIBUTE, e, 0, 0, NONE, name, at, true, was)
+    }
+
+    ; A step taken as it is written; answers its inverse.
+    procedure apply(mutable this: ref[Tree], s: Step) returns Step
+    {
+        if s.kind = S_REPLACE
+            return replace(s.node, s.from, s.to, s.other)
+        if s.kind = S_SPLIT
+            return split(s.node, s.from, s.other)
+        if s.kind = S_JOIN
+            return join(s.node)
+        if s.kind = S_WRAP
+            return wrap(s.node, s.from, s.to, s.other)
+        if s.kind = S_UNWRAP
+            return unwrap(s.node)
+        if s.kind = S_ATTRIBUTE
+            return attribute(s.node, s.name, s.has_value, s.value, s.index)
+        refusal(R_STEP)
+    }
+
+    ; ---- XML ----
+
+    procedure write_character(mutable out: ref[StringBuilder], c: u32)
+    {
+        if c < 0x80
+            out.append(c as char)
+        else if c < 0x800
+        {
+            out.append((0xC0 | (c >> (6 as u32))) as char)
+            out.append((0x80 | (c & 0x3F)) as char)
+        }
+        else if c < 0x10000
+        {
+            out.append((0xE0 | (c >> (12 as u32))) as char)
+            out.append((0x80 | ((c >> (6 as u32)) & 0x3F)) as char)
+            out.append((0x80 | (c & 0x3F)) as char)
+        }
+        else
+        {
+            out.append((0xF0 | (c >> (18 as u32))) as char)
+            out.append((0x80 | ((c >> (12 as u32)) & 0x3F)) as char)
+            out.append((0x80 | ((c >> (6 as u32)) & 0x3F)) as char)
+            out.append((0x80 | (c & 0x3F)) as char)
+        }
+    }
+
+    ; A node as XML: an element with its attributes and content, a text
+    ; with its markup characters as references, a holder as its content.
+    procedure write(this: ref[Tree], n: u32, mutable out: ref[StringBuilder])
+    {
+        let k kind[n as size_t]
+        if k = K_TEXT
+        {
+            let buffer text[n as size_t]
+            let len length[n as size_t] as size_t
+            var i: size_t 0
+            while i < len
+            {
+                let c buffer[i]
+                if c = 0x26
+                    out.append "&amp;"
+                else if c = 0x3C
+                    out.append "&lt;"
+                else if c = 0x3E
+                    out.append "&gt;"
+                else
+                    write_character(out, c)
+                i := i + 1
+            }
+            return
+        }
+        if k = K_ELEMENT
+        {
+            out.append "<"
+            out.append(names[name[n as size_t] as size_t])
+            var a attributes[n as size_t]
+            while a <> NONE
+            {
+                out.append " "
+                out.append(names[attribute_name[a as size_t] as size_t])
+                out.append "=\""
+                let v attribute_value[a as size_t]
+                var i: size_t 0
+                while i < v.get_length()
+                {
+                    let b v.get(i)
+                    if b = 0x26
+                        out.append "&amp;"
+                    else if b = 0x3C
+                        out.append "&lt;"
+                    else if b = 0x22
+                        out.append "&quot;"
+                    else
+                        out.append(b as char)
+                    i := i + 1
+                }
+                out.append "\""
+                a := attribute_next[a as size_t]
+            }
+            if first[n as size_t] = NONE
+            {
+                out.append "/>"
+                return
+            }
+            out.append ">"
+        }
+        var c first[n as size_t]
+        while c <> NONE
+        {
+            write(c, out)
+            c := next[c as size_t]
+        }
+        if k = K_ELEMENT
+        {
+            out.append "</"
+            out.append(names[name[n as size_t] as size_t])
+            out.append ">"
+        }
+    }
+
+    procedure xml(this: ref[Tree], n: u32) returns String
+    {
+        var out StringBuilder()
+        write(n, &out)
+        out.to_string()
+    }
+
+    ; ---- the tree's own word on itself ----
+
+    ; 0 for a tree whose chains agree and whose content is normalized; the
+    ; negative number of the first thing that is wrong.
+    function check(this: Tree) returns int
+    {
+        let n kind.get_length()
+        var held: size_t 0
+        var i: size_t 0
+        while i < n
+        {
+            if parent[i] <> NONE
+                held := held + 1
+            if kind[i] = K_TEXT
+            {
+                if first[i] <> NONE
+                    return -1
+                if parent[i] <> NONE
+                {
+                    if length[i] = 0
+                        return -2
+                }
+            }
+            else
+            {
+                if kind[i] <> K_ELEMENT
+                {
+                    if parent[i] <> NONE
+                        return -3
+                }
+            }
+            i := i + 1
+        }
+        var chained: size_t 0
+        i := 0
+        while i < n
+        {
+            var before: u32 NONE
+            var c first[i]
+            while c <> NONE
+            {
+                if parent[c as size_t] <> (i as u32)
+                    return -4
+                if prev[c as size_t] <> before
+                    return -5
+                if before <> NONE
+                {
+                    if kind[c as size_t] = K_TEXT
+                    {
+                        if kind[before as size_t] = K_TEXT
+                            return -6
+                    }
+                }
+                chained := chained + 1
+                if chained > n
+                    return -7
+                before := c
+                c := next[c as size_t]
+            }
+            if last[i] <> before
+                return -8
+            i := i + 1
+        }
+        if chained <> held
+            return -9
+        0
+    }
+}

@@ -1,0 +1,333 @@
+; dazy/Check.scaly -- the tests of the tree and its steps.
+
+use scaly.memory.Page
+use scaly.containers.Array
+use dazy.Tree.Tree
+use dazy.Tree.Step
+
+define Check
+{
+    ; <doc><p>Hello, <b>world</b>!</p><p>second</p><list><item>one</item><item>two</item></list></doc>
+    procedure sample(mutable t: ref[Tree]) returns u32
+    {
+        let doc t.element("doc")
+        let p1 t.element("p")
+        t.add_text(p1, "Hello, ")
+        let b t.element("b")
+        t.add_text(b, "world")
+        t.add_node(p1, b)
+        t.add_text(p1, "!")
+        t.add_node(doc, p1)
+        let p2 t.element("p")
+        t.add_text(p2, "second")
+        t.add_node(doc, p2)
+        let list t.element("list")
+        let i1 t.element("item")
+        t.add_text(i1, "one")
+        t.add_node(list, i1)
+        let i2 t.element("item")
+        t.add_text(i2, "two")
+        t.add_node(list, i2)
+        t.add_node(doc, list)
+        let f t.fragment()
+        t.add_node(f, doc)
+        t.replace(0, 0, 0, f)
+        doc
+    }
+
+    ; The steps one by one, each against the XML it must leave, and each
+    ; taken back.
+    procedure test_steps() returns int io
+    {
+        let anchor String("x")
+        let host Page.get(anchor.get_buffer() as pointer[void])
+        let t Tree.make(host)
+        let doc sample(t)
+        let begin t.xml(0)
+        if begin.equals("<doc><p>Hello, <b>world</b>!</p><p>second</p><list><item>one</item><item>two</item></list></doc>") = false
+        {
+            print(begin)
+            return 1
+        }
+        if t.check() <> 0
+            return 2
+        let p1 t.first_of(doc)
+        if t.units(p1) <> 9
+            return 3
+
+        ; typing: "dear " at 7, before the b
+        let typed t.fragment()
+        t.add_text(typed, "dear ")
+        let untype t.replace(p1, 7, 7, typed)
+        if t.xml(p1).equals("<p>Hello, dear <b>world</b>!</p>") = false
+        {
+            print(t.xml(p1))
+            return 4
+        }
+        ; deleting across the element: "o, dear <b>world</b>" (units 4..13) out
+        let hole t.fragment()
+        let refill t.replace(p1, 4, 13, hole)
+        if t.xml(p1).equals("<p>Hell!</p>") = false
+        {
+            print(t.xml(p1))
+            return 5
+        }
+        if t.xml(hole).equals("o, dear <b>world</b>") = false
+        {
+            print(t.xml(hole))
+            return 6
+        }
+        if t.check() <> 0
+            return 7
+        t.apply(refill)
+        t.apply(untype)
+        if t.xml(0).equals(begin) = false
+        {
+            print(t.xml(0))
+            return 8
+        }
+
+        ; split the first paragraph inside its text, and join it again
+        let second t.element_like(p1)
+        let rejoin t.split(p1, 3, second)
+        if t.xml(doc).equals("<doc><p>Hel</p><p>lo, <b>world</b>!</p><p>second</p><list><item>one</item><item>two</item></list></doc>") = false
+        {
+            print(t.xml(doc))
+            return 9
+        }
+        let resplit t.apply(rejoin)
+        if t.xml(0).equals(begin) = false
+            return 10
+        if resplit.kind <> S_SPLIT
+            return 11
+        if resplit.other <> second
+            return 12
+
+        ; wrap "lo, <b>world</b>" and unwrap it
+        let i t.element("i")
+        let off t.wrap(p1, 3, 8, i)
+        if t.xml(p1).equals("<p>Hel<i>lo, <b>world</b></i>!</p>") = false
+        {
+            print(t.xml(p1))
+            return 13
+        }
+        let on t.apply(off)
+        if t.xml(0).equals(begin) = false
+            return 14
+        if on.kind <> S_WRAP
+            return 15
+        t.apply(on)
+        t.apply(off)
+        if t.xml(0).equals(begin) = false
+            return 16
+
+        ; attributes: set two, change one, remove the first, and back
+        let id t.intern("id")
+        let lang t.intern("lang")
+        let a1 t.attribute(p1, id, true, "p1", NONE)
+        let a2 t.attribute(p1, lang, true, "de", NONE)
+        let a3 t.attribute(p1, lang, true, "a<b&\"c\"", 0)
+        if t.xml(p1).equals("<p id=\"p1\" lang=\"a&lt;b&amp;&quot;c&quot;\">Hello, <b>world</b>!</p>") = false
+        {
+            print(t.xml(p1))
+            return 17
+        }
+        let a4 t.attribute(p1, id, false, "", 0)
+        if t.xml(p1).equals("<p lang=\"a&lt;b&amp;&quot;c&quot;\">Hello, <b>world</b>!</p>") = false
+            return 18
+        t.apply(a4)
+        if t.xml(p1).equals("<p id=\"p1\" lang=\"a&lt;b&amp;&quot;c&quot;\">Hello, <b>world</b>!</p>") = false
+        {
+            print(t.xml(p1))
+            return 19
+        }
+        t.apply(a3)
+        t.apply(a2)
+        t.apply(a1)
+        if t.xml(0).equals(begin) = false
+            return 20
+
+        ; refusals change nothing
+        if t.replace(p1, 3, 99, t.fragment()).kind <> S_REFUSED
+            return 21
+        if t.split(doc, 0, t.element("p")).kind <> S_REFUSED
+            return 22
+        if t.join(p1).kind = S_REFUSED
+            return 23
+        if t.join(t.first_of(doc)).kind <> S_REFUSED
+            return 24
+        ; (the join of the two paragraphs above was taken: undo it by hand)
+        0
+    }
+
+    ; the next of a run of numbers that is the same at every run, below `below`
+    procedure draw(mutable seed: ref[u64], below: u32) returns u32
+    {
+        seed := (seed * 48271) % 2147483647
+        if below = 0
+            return 0
+        (seed % (below as u64)) as u32
+    }
+
+    ; the holders of the document from `n` down, in document order
+    procedure gather(t: ref[Tree], n: u32, mutable into: ref[Array[u32]])
+    {
+        into.add(n)
+        var c t.first_of(n)
+        while c <> NONE
+        {
+            if t.kind_of(c) <> K_TEXT
+                gather(t, c, into)
+            c := t.next_of(c)
+        }
+    }
+
+    ; Steps drawn by chance, thousands of them: after each the tree is whole,
+    ; each is taken back and taken again to the same XML, and the inverses of
+    ; all of them, last first, leave the XML the document began with.
+    procedure random_steps(first_seed: u64, rounds: u32) returns int io
+    {
+        let anchor String("x")
+        let host Page.get(anchor.get_buffer() as pointer[void])
+        let t Tree.make(host)
+        sample(t)
+        let begin t.xml(0)
+        let names_id t.intern("id")
+        let names_lang t.intern("lang")
+        let names_role t.intern("role")
+        var seed first_seed
+        var log Array[Step]()
+        var taken: u32 0
+        var round: u32 0
+        while round < rounds
+        {
+            var all Array[u32]()
+            gather(t, 0, &all)
+            let e all[draw(&seed, all.get_length() as u32) as size_t]
+            let u t.units(e)
+            let from draw(&seed, u + 1)
+            var to from + draw(&seed, 4)
+            if to > u
+                to := u
+            let op draw(&seed, 6)
+            var s Tree.refusal(R_STEP)
+            if op = 0
+            {
+                let f t.fragment()
+                let what draw(&seed, 4)
+                if what = 1
+                    t.add_text(f, "xy")
+                if what = 2
+                {
+                    let b t.element("b")
+                    t.add_text(b, "t")
+                    t.add_node(f, b)
+                }
+                if what = 3
+                {
+                    t.add_text(f, "ä")
+                    t.add_node(f, t.element("br"))
+                    t.add_text(f, "<&>")
+                }
+                s := t.replace(e, from, to, f)
+            }
+            if op = 1
+            {
+                if t.is_element(e)
+                    s := t.split(e, from, t.element_like(e))
+            }
+            if op = 2
+                s := t.join(e)
+            if op = 3
+                s := t.wrap(e, from, to, t.element("i"))
+            if op = 4
+                s := t.unwrap(e)
+            if op = 5
+            {
+                var name names_id
+                let which draw(&seed, 3)
+                if which = 1
+                    name := names_lang
+                if which = 2
+                    name := names_role
+                var value "a"
+                if draw(&seed, 2) = 1
+                    value := "b\"<&"
+                s := t.attribute(e, name, draw(&seed, 3) > 0, value, draw(&seed, 4))
+            }
+            if s.kind <> S_REFUSED
+            {
+                let c t.check()
+                if c <> 0
+                {
+                    print "round `round`, step `op`: check `c`"
+                    return 1
+                }
+                ; back and forth once more: the same XML
+                let after t.xml(0)
+                let again t.apply(s)
+                if again.kind = S_REFUSED
+                {
+                    print "round `round`, step `op`: its inverse is refused"
+                    return 2
+                }
+                let back t.apply(again)
+                if back.kind = S_REFUSED
+                {
+                    print "round `round`, step `op`: the inverse of its inverse is refused"
+                    return 3
+                }
+                if t.xml(0).equals(after) = false
+                {
+                    print "round `round`, step `op`: back and forth is not the same"
+                    print after
+                    print(t.xml(0))
+                    return 4
+                }
+                log.add(back)
+                taken := taken + 1
+            }
+            round := round + 1
+        }
+        if t.check() <> 0
+            return 5
+        var i log.get_length()
+        while i > 0
+        {
+            i := i - 1
+            if t.apply(log[i]).kind = S_REFUSED
+            {
+                print "the inverse of step `i` is refused"
+                return 6
+            }
+        }
+        if t.check() <> 0
+            return 7
+        if t.xml(0).equals(begin) = false
+        {
+            print "all steps taken back, and not the document it began with:"
+            print(t.xml(0))
+            return 8
+        }
+        print "`taken` of `rounds` steps taken, `t.count()` nodes"
+        if taken < (rounds / 4)
+            return 9
+        0
+    }
+
+    procedure test_random_steps() returns int io
+    {
+        var seed: u64 1
+        while seed <= 20
+        {
+            let r random_steps(seed * 7919, 400)
+            if r <> 0
+            {
+                print "seed `seed`"
+                return r
+            }
+            seed := seed + 1
+        }
+        0
+    }
+}
