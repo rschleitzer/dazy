@@ -188,6 +188,37 @@ function beside(element, editor, view, told) {
   });
 }
 
+// The context menu on a misspelled word: what might be meant, and the word
+// into the user's own words (kept for the page's lifetime here; a host
+// that keeps them longer gives them again with `editor.learn`).
+function words(menu, editor, view) {
+  const close = () => { menu.style.display = 'none'; };
+  const entry = (label, command) => {
+    const button = document.createElement('button');
+    button.textContent = label;
+    // (the mouse button must not take the focus from the text)
+    button.addEventListener('mousedown', event => event.preventDefault());
+    button.addEventListener('click', () => { close(); view.run(command); view.input.focus({ preventScroll: true }); });
+    return button;
+  };
+  view.on_misspelled = ({ word, suggestions, x, y }) => {
+    menu.replaceChildren();
+    for (const suggestion of suggestions) menu.appendChild(entry(suggestion, () => editor.correct(suggestion)));
+    if (suggestions.length === 0) {
+      const none = document.createElement('div');
+      none.className = 'none';
+      none.textContent = 'no suggestion';
+      menu.appendChild(none);
+    }
+    menu.append(document.createElement('hr'), entry(`"${word}" is right`, () => editor.learn(word)));
+    menu.style.left = x + 'px';
+    menu.style.top = y + 'px';
+    menu.style.display = 'block';
+  };
+  document.addEventListener('mousedown', event => { if (!menu.contains(event.target)) close(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+}
+
 async function bytes(path) {
   const answer = await fetch(path);
   if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
@@ -206,6 +237,18 @@ try {
   const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration: 'xml.dcl', ...handles });
   const opened = await editor.open(name);
   if (opened.status !== 0) throw new Error(`${name} is not opened (${opened.status})\n${opened.messages}`);
+  // a dictionary beside the sample, when there is one (web/app/build.sh)
+  let spelling = '';
+  const rules = await fetch('sample/dictionary.aff'), listed = await fetch('sample/dictionary.dic');
+  if (rules.ok && listed.ok) {
+    files['/work/dictionary.aff'] = new Uint8Array(await rules.arrayBuffer());
+    files['/work/dictionary.dic'] = new Uint8Array(await listed.arrayBuffer());
+    core.files.write('/work/dictionary.aff', files['/work/dictionary.aff']);
+    core.files.write('/work/dictionary.dic', files['/work/dictionary.dic']);
+    const status = await editor.dictionary('dictionary.aff', 'dictionary.dic');
+    const unknown = status === 0 ? await core.spell_unknown() : [];
+    spelling = status !== 0 ? `; the dictionary is not read (${status})` : `; spelling by a dictionary of ${await core.spell_words()} words${unknown.length ? ` (not understood: ${unknown.join(' ')})` : ''}`;
+  }
   const view = new View(editor, document.getElementById('pages'));
   await view.refresh();
   // (who shows what the selection has is told after every command)
@@ -214,8 +257,9 @@ try {
   bar(document.getElementById('bar'), editor, view, handles, told);
   beside(document.getElementById('beside'), editor, view, told);
   finder(document.getElementById('find'), editor, view);
+  words(document.getElementById('words'), editor, view);
   await view.on_change();
-  said.textContent = `${name}, set by ${stylesheet}: click into the text and type`;
+  said.textContent = `${name}, set by ${stylesheet}: click into the text and type${spelling}`;
   // for a look from the console
   globalThis.dazy = { editor, view, core, engine };
 } catch (error) {

@@ -3329,10 +3329,10 @@ define Check
     ; that come together, words that go into compounds, what needs a rule,
     ; what keeps its case, what is forbidden, the sharp s, a break
     function spell_rules() returns String
-        "SET UTF-8\nTRY esianrtolcdugmphbyfvkwz\nCOMPOUNDBEGIN x\nCOMPOUNDMIDDLE y\nCOMPOUNDEND z\nCOMPOUNDPERMITFLAG c\nONLYINCOMPOUND o\nNEEDAFFIX h\nKEEPCASE w\nFORBIDDENWORD d\nCIRCUMFIX f\nCHECKSHARPS\nCOMPOUNDMIN 2\nQUUX 1\nBREAK 1\nBREAK -\n# endings of nouns\nSFX N Y 2\nSFX N 0 n e\nSFX N 0 en [^e]\nSFX E Y 2\nSFX E en e en\nSFX E en t [^t]en\nPFX G Y 1\nPFX G 0 ge/f .\nSFX T Y 1\nSFX T en t/f en\nSFX Q Y 1\nSFX Q 0 en .\nSFX j Y 1\nSFX j 0 0/xoc .\nSFX k Y 1\nSFX k 0 s/xyoc .\nSFX R Y 1\nSFX R 0 er/N .\nSFX Z Y 1\nSFX Z 0 chen .\nQUUX again\nZONK\n"
+        "SET UTF-8\nTRY esianrtolcdugmphbyfvkwz\nCOMPOUNDBEGIN x\nCOMPOUNDMIDDLE y\nCOMPOUNDEND z\nCOMPOUNDPERMITFLAG c\nONLYINCOMPOUND o\nNEEDAFFIX h\nKEEPCASE w\nFORBIDDENWORD d\nCIRCUMFIX f\nCHECKSHARPS\nCOMPOUNDMIN 2\nQUUX 1\nBREAK 1\nBREAK -\n# endings of nouns\nSFX N Y 2\nSFX N 0 n e\nSFX N 0 en [^e]\nSFX E Y 2\nSFX E en e en\nSFX E en t [^t]en\nPFX G Y 1\nPFX G 0 ge/f .\nSFX T Y 1\nSFX T en t/f en\nSFX Q Y 1\nSFX Q 0 en .\nSFX j Y 1\nSFX j 0 0/xoc .\nSFX k Y 1\nSFX k 0 s/xyoc .\nSFX R Y 1\nSFX R 0 er/N .\nSFX Z Y 1\nSFX Z 0 chen .\nREP 2\nREP f ph\nREP x$ chs\nMAP 2\nMAP uü\nMAP (ss)ß\nNOSUGGEST n\nQUUX again\nZONK\n"
 
     function spell_words() returns String
-        "22\nWort/xN\nQY/N\niPod\nmüßig/w\nmal/R\nHaus/j\nTür/Nj\ntür/Noz\nArbeit/Njk\narbeit/Nozk\ngehen/E\nmachen/EGT\nlachen/T\nkomm/hQ\nStraße/N\nkg/w\nHausarbeit/dN\nE-Mail\nAbs.\nund\nUS\nKind\tpo:noun\n"
+        "29\nHaustor\nphase\nwachs\nachsel\nHass/n\nVor-\n-tür\nWort/xN\nQY/N\niPod\nmüßig/w\nmal/R\nHaus/j\nTür/Nj\ntür/Noz\nArbeit/Njk\narbeit/Nozk\ngehen/E\nmachen/EGT\nlachen/T\nkomm/hQ\nStraße/N\nkg/w\nHausarbeit/dN\nE-Mail\nAbs.\nund\nUS\nKind\tpo:noun\n"
 
     ; A dictionary is read, and a word is right or not as its rules have it.
     procedure test_spell() returns int io
@@ -3344,7 +3344,7 @@ define Check
         var s loaded
         if s = null
             return 1
-        if (status <> 0) || (s.words() <> 22)
+        if (status <> 0) || (s.words() <> 29)
             return 2
         ; what the file asked that is not understood is named, each once
         if s.not_understood_names().equals("QUUX\nZONK\n") = false
@@ -3412,8 +3412,33 @@ define Check
         word.add(0x6C)
         word.add(0x75)
         word.add(0x62)
-        if s.check_text("Blub") || (s.add_word(&word, 0, 4) = false) || (s.check_text("Blub") = false) || (s.check_text("BLUB") = false) || s.check_text("blub") || (s.words() <> 23)
+        if s.check_text("Blub") || (s.add_word(&word, 0, 4) = false) || (s.check_text("Blub") = false) || (s.check_text("BLUB") = false) || s.check_text("blub") || (s.words() <> 30)
             return 50
+
+        ; what might be meant by a word that is wrong: the same with a capital, first
+        if (s.suggest_text("haus").starts_with("Haus\n") = false) || (s.suggest_text("HAus").starts_with("Haus\n") = false)
+            return 80
+        ; related characters and runs of them
+        if (s.suggest_text("Tur").starts_with("Tür\n") = false) || (s.suggest_text("Strasse").starts_with("Straße\n") = false)
+            return 81
+        ; what is often written for what, anywhere and only at the end of a word
+        if (s.suggest_text("fase").starts_with("phase\n") = false) || (s.suggest_text("wax").starts_with("wachs\n") = false) || s.suggest_text("axel").contains("achsel")
+            return 82
+        ; two characters changed about, one too many, one missing, one wrong
+        if (s.suggest_text("gehne").contains("gehen\n") = false) || (s.suggest_text("Hauss").contains("Haus\n") = false) || (s.suggest_text("Hus").contains("Haus\n") = false) || (s.suggest_text("Hxus").contains("Haus\n") = false)
+            return 83
+        ; a small word that is a capital one with a letter wrong; two words; an ending counts
+        if (s.suggest_text("hxus").contains("Haus\n") = false) || (s.suggest_text("Hausund").contains("Haus und\n") = false) || (s.suggest_text("Türne").contains("Türen\n") = false)
+            return 84
+        ; a word that is not to be suggested is right all the same; nothing for what is far from every word; a right word is not its own suggestion
+        if (s.check_text("Hass") = false) || s.suggest_text("Hasx").contains("Hass") || (s.suggest_text("qqqqqq").get_length() <> 0) || s.suggest_text("Haus").contains("Haus\n")
+            return 85
+        ; a compound is suggested where no word of the list is near, and not where one is
+        if (s.suggest_text("Türarbei").equals("Türarbeit\n") = false) || (s.suggest_text("Haustur").equals("Haustor\n") = false)
+            return 87
+        ; (asking for suggestions leaves the words as they are)
+        if (s.check_text("Hass") = false) || s.check_text("Hasx") || (s.check_text("Haustür") = false)
+            return 86
 
         ; an ending on an ending, where the first has the flag of the second
         if (s.check_text("maler") = false) || (s.check_text("maleren") = false) || s.check_text("malen") || s.check_text("malern") || s.check_text("mals") || s.check_text("malerchen")
@@ -3483,6 +3508,121 @@ define Check
             return 71
         if (Spell.load(home, "SET UTF-8\n", "3\n", &status) <> null) || (status <> (L_EMPTY as i32))
             return 72
+        0
+    }
+
+    ; The words of a document that a dictionary does not have, with their places.
+    procedure test_spell_text() returns int io
+    {
+        let anchor String("x")
+        let home Page.get(anchor.get_buffer() as pointer[void])
+        var all StringBuilder()
+        all.append(prolog())
+        all.append "<letter><head>Hausx</head><p>Haus und <b>Haus</b>tür, Arbeits- und Türen; gehst und 12a.</p><p>Abs. 3 und E-Mail, 'Haus’ und -tür und Kind-Hausx und x. Vor- und so</p></letter>\n"
+        File.write_from_string("/tmp/dazy-test-spell.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-spell.xml", &status)
+        var s opened
+        if s = null
+            return 1
+        s.block("head")
+        s.block("p")
+        let loaded Spell.load(home, spell_rules(), spell_words(), &status)
+        var d loaded
+        if d = null
+            return 2
+        let head s.element_node(1) as size_t
+        let first s.element_node(2) as size_t
+        let second s.element_node(4) as size_t
+        ; a word is letters, through the elements in it and with the hyphens between them; one with
+        ; a digit and one letter alone are none. Right is also what is right with the dot or the hyphen
+        ; behind it, with the hyphen before it, and without the apostrophes around it.
+        var wrong StringBuilder()
+        wrong.append(head)
+        wrong.append " 0 "
+        wrong.append(head)
+        wrong.append " 5\n"
+        var body StringBuilder()
+        body.append(first)
+        body.append " 15 "
+        body.append(first)
+        body.append " 22\n"
+        body.append(first)
+        body.append " 35 "
+        body.append(first)
+        body.append " 40\n"
+        body.append(second)
+        body.append " 39 "
+        body.append(second)
+        body.append " 49\n"
+        body.append(second)
+        body.append " 66 "
+        body.append(second)
+        body.append " 68\n"
+        wrong.append(body.to_string())
+        if s.misspelled(d).equals(wrong.to_string()) = false
+            return 10
+        ; what the user may not change is not looked at
+        s.protect("head", "", "", 1)
+        if s.misspelled(d).equals(body.to_string()) = false
+            return 11
+        ; a word of the user's is right from then on, also where it was answered before
+        var word Array[u32]()
+        word.add(0x73)
+        word.add(0x6F)
+        if d.add_word(&word, 0, 2) = false
+            return 12
+        var less StringBuilder()
+        less.append(first)
+        less.append " 15 "
+        less.append(first)
+        less.append " 22\n"
+        less.append(first)
+        less.append " 35 "
+        less.append(first)
+        less.append " 40\n"
+        less.append(second)
+        less.append " 39 "
+        less.append(second)
+        less.append " 49\n"
+        if s.misspelled(d).equals(less.to_string()) = false
+            return 13
+        ; what was answered is answered again as it was, for every word its own (more words than are remembered)
+        var round: u32 0
+        while round < 2
+        {
+            var i: u32 0
+            while i < 2500
+            {
+                var number Array[u32]()
+                number.add(0x30 + ((i / 1000) % 10))
+                number.add(0x30 + ((i / 100) % 10))
+                number.add(0x30 + ((i / 10) % 10))
+                number.add(0x30 + (i % 10))
+                if d.known(&number) = false
+                    return 16
+                number.put(3, 0x78)
+                if d.known(&number)
+                    return 17
+                i := i + 1
+            }
+            round := round + 1
+        }
+        ; ... and the document changed, a word made right is none of them any more
+        s.group()
+        if s.replace_text(false, first as u32, 35 + 3, 35 + 5, "t") <> 1
+            return 14
+        var least StringBuilder()
+        least.append(first)
+        least.append " 15 "
+        least.append(first)
+        least.append " 22\n"
+        least.append(second)
+        least.append " 39 "
+        least.append(second)
+        least.append " 49\n"
+        if s.misspelled(d).equals(least.to_string()) = false
+            return 15
         0
     }
 }

@@ -35,6 +35,7 @@ use dazy.Tree.Tree
 use dazy.Tree.Step
 use dazy.Load.Load
 use dazy.Document.Document
+use dazy.Spell.Spell
 
 ; how many places a session keeps
 define PLACES: u32 8
@@ -2839,6 +2840,167 @@ define Session
             kept_offset.put(1, o1)
         }
         count
+    }
+
+    ; ---- spelling ----
+
+    ; whether a place is in what the user may not change
+    function locked_at(this: ref[Session], h: u32) returns bool
+    {
+        var e h
+        while (e <> NONE) && (e <> 0)
+        {
+            if tree.is_element(e)
+            {
+                if document.protection_of(e) = P_LOCKED
+                    return true
+            }
+            e := tree.parent_of(e)
+        }
+        false
+    }
+
+    ; Whether a word of the text is right: as it stands, or with the dot or
+    ; the hyphen that stands behind it or the hyphen before it (an
+    ; abbreviation, a word that waits for its second half) -- and a word in
+    ; apostrophes without them.
+    procedure spelled(mutable this: ref[Session], mutable spell: ref[Spell], word: ref[Array[u32]], dot: bool, hyphen: bool, before: bool) returns bool
+    {
+        if spell.known(word)
+            return true
+        var n word.get_length()
+        if dot || hyphen
+        {
+            var longer Array[u32]()
+            var i: size_t 0
+            while i < n
+            {
+                longer.add(word[i])
+                i := i + 1
+            }
+            if dot
+                longer.add(0x2E)
+            else
+                longer.add(0x2D)
+            if spell.known(&longer)
+                return true
+        }
+        if before
+        {
+            var led Array[u32]()
+            led.add(0x2D)
+            var i: size_t 0
+            while i < n
+            {
+                led.add(word[i])
+                i := i + 1
+            }
+            if spell.known(&led)
+                return true
+        }
+        ; without the apostrophes around it
+        var from: size_t 0
+        while (from < n) && (word[from] = 0x27)
+            from := from + 1
+        while (n > from) && (word[n - 1] = 0x27)
+            n := n - 1
+        if (from > 0) || (n < word.get_length())
+        {
+            if n = from
+                return true
+            var bare Array[u32]()
+            var i from
+            while i < n
+            {
+                bare.add(word[i])
+                i := i + 1
+            }
+            return spell.known(&bare)
+        }
+        false
+    }
+
+    ; The words of the document that are not spelled as a dictionary has
+    ; them: a line for each, the place before its first character and the
+    ; place behind its last (holder, offset, holder, offset). A word is
+    ; letters -- through the elements that begin and end in it, with the
+    ; hyphens between its letters --, not what has a digit, not one letter,
+    ; and nothing of what the user may not change.
+    procedure misspelled(mutable this: ref[Session], mutable spell: ref[Spell]) returns String
+    {
+        var out StringBuilder()
+        var word Array[u32]()
+        var h: u32 0
+        var at: u32 0
+        ; where the word began and where it ends so far
+        var wh: u32 0
+        var wa: u32 0
+        var eh: u32 0
+        var ea: u32 0
+        var digit false
+        ; what stood before the word, and before that
+        var last: u32 0x0A
+        var before false
+        var going true
+        while going
+        {
+            var nh h
+            var nat at
+            var c advance(&nh, &nat, true)
+            if c = 0x2019
+                c := 0x27
+            var sort sort_of(c)
+            if (c = 0x2D) && (word.get_length() > 0)
+            {
+                ; a hyphen between two letters is in the word
+                var ph nh
+                var pat nat
+                if sort_of(advance(&ph, &pat, true)) = 1
+                    sort := 1
+            }
+            if sort = 1
+            {
+                if word.get_length() = 0
+                {
+                    wh := h
+                    wa := at
+                    digit := false
+                    before := last = 0x2D
+                }
+                if (c >= 0x30) && (c <= 0x39)
+                    digit := true
+                word.add(c)
+                eh := nh
+                ea := nat
+            }
+            else
+            {
+                if word.get_length() > 1
+                {
+                    if (digit = false) && (locked_at(wh) = false)
+                    {
+                        if spelled(spell, &word, c = 0x2E, c = 0x2D, before) = false
+                        {
+                            out.append(wh as size_t)
+                            out.append " "
+                            out.append(wa as size_t)
+                            out.append " "
+                            out.append(eh as size_t)
+                            out.append " "
+                            out.append(ea as size_t)
+                            out.append "\n"
+                        }
+                    }
+                }
+                word.clear()
+                if c = NONE
+                    going := false
+            }
+            last := c
+            h := nh
+            at := nat
+        }
+        out.to_string()
     }
 
     ; ---- what is selected, with what it is in ----

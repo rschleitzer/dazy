@@ -44,6 +44,13 @@ export class View {
     // editor shows what is asked for there (without it the key is the
     // browser's)
     this.on_find = null;
+    // called for the context menu on a misspelled word, with { word,
+    // suggestions, x, y } (the pointer in the window): the word is selected
+    // then, and `editor.correct` puts another in its place (without it the
+    // menu is the browser's)
+    this.on_misspelled = null;
+    this.wrong = [];
+    this.squiggles = [];
     globalThis.addEventListener?.('mouseup', () => { this.dragging = false; });
     editor.on_set = () => { this.stale = true; };
 
@@ -191,6 +198,16 @@ export class View {
         else if (event.detail >= 3) this.run(() => this.editor.select_paragraph(page, x, y));
         else this.run(() => this.editor.click(page, x, y, event.shiftKey));
       });
+      frame.addEventListener('contextmenu', event => {
+        if (!this.on_misspelled) return;
+        const [x, y] = point(event);
+        // (whether a misspelled word is there is known from what was drawn)
+        if (!this.wrong.some(w => w.boxes.some(b => b.page === page && x >= b.x && x <= b.x + b.width && y >= b.top && y <= b.top + b.height))) return;
+        event.preventDefault();
+        const at = { x: event.clientX, y: event.clientY };
+        let found = null;
+        this.run(async () => { found = await this.editor.misspelled_at(page, x, y); }).then(() => { if (found) this.on_misspelled({ ...found, ...at }); });
+      });
       frame.addEventListener('mousemove', event => {
         // (on whatever page the button went down: a selection is dragged
         // over the pages)
@@ -238,6 +255,23 @@ export class View {
       mark.style.height = box.height * this.#k + 'px';
       frame.frame.appendChild(mark);
       this.marked.push(mark);
+    }
+    // what is misspelled, under its words
+    for (const old of this.squiggles) old.remove();
+    this.squiggles = [];
+    this.wrong = await this.editor.misspellings();
+    for (const wrong of this.wrong) {
+      for (const box of wrong.boxes) {
+        const frame = this.frames[box.page];
+        if (!frame) continue;
+        const mark = document.createElement('div');
+        mark.className = 'dazy-misspelled';
+        mark.style.left = box.x * this.#k + 'px';
+        mark.style.top = (box.top + box.height) * this.#k - 2 + 'px';
+        mark.style.width = box.width * this.#k + 'px';
+        frame.frame.appendChild(mark);
+        this.squiggles.push(mark);
+      }
     }
     this.selected_text = await this.editor.copy();
     this.selected_html = this.selected_text ? await this.editor.copy_html() : '';

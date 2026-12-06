@@ -7,4 +7,6 @@ document as XML when this declaration goes before it.
 
 `letter.dtd`, `letter.xml` and `letter.dsl` are a small document type of
 this repository's own, a document of it and a stylesheet that sets it:
-what `tests/web.sh` opens, changes and has set.
+what `tests/web.sh` opens, changes and has set. `letter.aff` and `letter.dic`
+are the rules and the words of a small dictionary for that letter, written
+here too: no dictionary of a language.

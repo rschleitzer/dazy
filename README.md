@@ -181,11 +181,23 @@ Spelling (`packages/dazy/0.1.0/dazy/Spell.scaly`): a dictionary as the free
 spelling dictionaries are written -- words with the flags of their rules, and
 the rules: endings and beginnings with their conditions, what goes together
 into compounds, how capitals and the sharp s are read, where a word is parted
--- is read from its two files, and a word is right or not. No dictionary is
-in this repository but the small one of the tests; what a file asks that is
-not understood is named, not passed over (`spell_unknown`).
-`tests/web/spell.mjs` holds words, or the word lists laid out as the tests of
-the file format are, against a dictionary of yours.
+-- is read from its two files, and a word is right or not. The words of the
+document that are not right are named with their places (a word goes through
+the elements that begin and end in it; what the user may not change is not
+looked at), and the page shows them underlined -- but for the word that is
+being typed. For a word that is wrong there are suggestions (what the
+dictionary says is often written for what, related characters, a character
+changed about, too many, missing or wrong, two words; compounds only where no
+word of the list is near): the sample page shows them in the context menu,
+takes the one chosen as one thing to take back, and keeps a word the user
+calls right. An answer is remembered, so a text asked about with every
+keystroke costs next to nothing. No dictionary of a language is in this
+repository: only the small one of the sample letter (`tests/data/letter.aff`,
+`letter.dic`); `DAZY_DICTIONARY=<path> web/app/build.sh` builds the page with
+one of yours. What a file asks that is not understood is named, not passed
+over (`spell_unknown`). `tests/web/spell.mjs` holds words, or the word lists
+laid out as the tests of the file format are, against a dictionary, and asks
+it for suggestions.
 
 What is written is read again as the same document: a new attribute takes
 the place its declaration gives it among those the element has, as a parser

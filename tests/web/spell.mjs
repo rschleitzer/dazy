@@ -3,6 +3,8 @@
 //   node spell.mjs <core-dir> words <aff> <dic> <file>
 //       every line of <file> (UTF-8) is a word: "1 word" when the dictionary
 //       has it, "0 word" when not; at the end how many, and how long it took
+//   node spell.mjs <core-dir> suggest <aff> <dic> <word> ...
+//       what the dictionary suggests for each word, and how long it took
 //   node spell.mjs <core-dir> sets <dir> [name ...]
 //       every <name>.aff in <dir> with its <name>.dic is a dictionary, and
 //       <name>.good and <name>.wrong the words it must and must not have (a
@@ -19,8 +21,8 @@ import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 
 const [core_dir, mode, ...rest] = process.argv.slice(2);
-if (!core_dir || !['words', 'sets'].includes(mode)) {
-  console.log('usage: node spell.mjs <core-dir> words <aff> <dic> <file> | sets <dir> [name ...]');
+if (!core_dir || !['words', 'suggest', 'sets'].includes(mode)) {
+  console.log('usage: node spell.mjs <core-dir> words <aff> <dic> <file> | suggest <aff> <dic> <word> ... | sets <dir> [name ...]');
   process.exit(2);
 }
 const load = name => import(pathToFileURL(join(resolve(core_dir), name)).href);
@@ -61,6 +63,18 @@ if (mode === 'words') {
   const checked = performance.now() - started;
   console.log(lines.join('\n'));
   console.error(`${await core.spell_words()} words read in ${took.toFixed(0)} ms${unknown.length ? `; not understood: ${unknown.join(' ')}` : ''}; ${right} of ${words.length} right, ${(checked / Math.max(1, words.length) * 1000).toFixed(1)} µs a word; the library's memory ${core.memory_bytes()} bytes`);
+  process.exit(0);
+}
+
+if (mode === 'suggest') {
+  const [aff_path, dic_path, ...words] = rest;
+  const { core, status } = await opened(readFileSync(aff_path), readFileSync(dic_path));
+  if (status !== 0) { console.log(`not loaded: ${WHY[status] ?? status}`); process.exit(1); }
+  for (const word of words) {
+    const started = performance.now();
+    const suggested = await core.spell_suggest(word);
+    console.log(`${word}: ${suggested.join(', ') || '(nothing)'}  [${(performance.now() - started).toFixed(0)} ms]`);
+  }
   process.exit(0);
 }
 

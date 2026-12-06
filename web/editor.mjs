@@ -309,8 +309,12 @@ export class Editor {
   // every line it has a part in
   async selection_boxes() {
     const ends = await this.#ends();
-    if (!ends) return [];
-    const { first, last } = ends, g = this.geometry, boxes = [];
+    return ends ? this.#boxes(ends.first, ends.last) : [];
+  }
+
+  // the boxes between two places shown on the page, the first before the last
+  #boxes(first, last) {
+    const g = this.geometry, boxes = [];
     for (let line = first.line; line >= 0 && line <= last.line; line = line === last.line ? -1 : g.line_beside(line, 1)) {
       const box = g.box(line);
       const from = line === first.line ? first.x : g.line_start(line).x;
@@ -320,6 +324,64 @@ export class Editor {
     }
     return boxes;
   }
+
+  // ---- spelling ----
+
+  // A dictionary the words of the document are held against: two files of
+  // the core's, the rules (.aff) and the words (.dic), as the free spelling
+  // dictionaries are written. 0 when it is read (see Core.spell_load); what
+  // of its rules is not understood, `core.spell_unknown()` says.
+  dictionary(rules, words) { return this.core.spell_load(rules, words); }
+
+  // The words that are not spelled as the dictionary has them, each with
+  // the places before and behind it and the boxes that show it on the page:
+  // [{ from, to, boxes }]. Not the word that is being typed: the one a run
+  // of typing has its caret in or at an end of.
+  async misspellings() {
+    const keep = this.bound;
+    this.bound = 'after';
+    const focus = this.typing ? await this.core.kept(FOCUS) : null;
+    const caret = focus ? await this.#shown(focus.holder, focus.at) : null;
+    const found = [];
+    for (const word of await this.core.spell_wrong()) {
+      const a = await this.#shown(word.from.holder, word.from.at), b = await this.#shown(word.to.holder, word.to.at);
+      if (!a || !b || a.mark || b.mark) continue;
+      const before = (p, q) => p.line < q.line || (p.line === q.line && p.x <= q.x);
+      if (caret && !caret.mark && before(a, caret) && before(caret, b)) continue;
+      found.push({ ...word, boxes: this.#boxes(a, b) });
+    }
+    this.bound = keep;
+    return found;
+  }
+
+  // The misspelled word at a point of a page, selected, and what might be
+  // meant by it: { word, suggestions }; null where no such word is.
+  async misspelled_at(page, x, y) {
+    for (const wrong of await this.misspellings()) {
+      if (!wrong.boxes.some(box => box.page === page && x >= box.x && x <= box.x + box.width && y >= box.top && y <= box.top + box.height)) continue;
+      this.typing = false;
+      this.column = null;
+      this.pending.clear();
+      await this.core.keep(ANCHOR, wrong.from.holder, wrong.from.at, true);
+      await this.core.keep(FOCUS, wrong.to.holder, wrong.to.at, false);
+      this.bound = 'before';
+      const word = await this.copy();
+      return { word, suggestions: await this.core.spell_suggest(word) };
+    }
+    return null;
+  }
+
+  // what is selected becomes another word (a suggestion): one thing to take back
+  async correct(word) {
+    this.typing = false;
+    if (!await this.selected() || !await this.insert(word)) return false;
+    this.typing = false;
+    return true;
+  }
+
+  // a word is right from now on (for as long as the dictionary is loaded:
+  // whoever shows the editor keeps the user's words and gives them again)
+  learn(word) { return this.core.spell_add(word); }
 
   // ---- commands ----
 

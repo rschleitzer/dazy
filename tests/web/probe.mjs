@@ -1119,6 +1119,55 @@ let steps_walked = 0;
   while (await editor.undo());
   await pristine('the round, all back');
 
+  // SPELLING: with a dictionary the letter as it is opened has no misspelled word; one that is
+  // typed is marked when the caret has left it, where it stands on the page; the word at a point
+  // is selected and comes with what might be meant; a suggestion takes its place, as one thing to
+  // take back; a word of the user's is right from then on.
+  if ((await editor.misspellings()).length !== 0) fail('spelling: words are misspelled before a dictionary is read');
+  core_files.write('/work/letter.aff', readFileSync(join(data, 'letter.aff')));
+  core_files.write('/work/letter.dic', readFileSync(join(data, 'letter.dic')));
+  if (await editor.dictionary('letter.aff', 'letter.dic') !== 0) fail('spelling: the dictionary of the letter is not read');
+  else {
+    const unknown = await core.spell_unknown();
+    if (unknown.length !== 0) fail(`spelling: the dictionary of the letter asks what is not understood: ${unknown.join(' ')}`);
+    const texts = async () => { const all = []; for (const m of await core.spell_wrong()) { await core.keep(0, m.from.holder, m.from.at, true); await core.keep(1, m.to.holder, m.to.at, false); all.push(await editor.copy()); } return all.join(' '); };
+    if ((await editor.misspellings()).length !== 0) fail(`spelling: the letter as opened has misspelled words: ${await texts()}`);
+    await put(find('while'), 0);
+    for (const character of 'wrnog') await editor.insert(character);
+    // (the word being typed is none yet for the page, but one for the core)
+    if ((await editor.misspellings()).length !== 0) fail('spelling: a word is marked while it is typed');
+    if ((await core.spell_wrong()).length !== 1) fail('spelling: the core does not name the word that is being typed');
+    await editor.insert(' ');
+    let wrong = await editor.misspellings();
+    const typed = find('wrnog'), left = editor.geometry.left(typed.element, typed.own), right = editor.geometry.right(typed.element, typed.own + 4);
+    if (wrong.length !== 1 || wrong[0].boxes.length !== 1) fail(`spelling: ${wrong.length} words are marked after one misspelled word was typed`);
+    else {
+      const box = wrong[0].boxes[0], line = editor.geometry.box(left.line);
+      if (box.x !== left.x || box.x + box.width !== right.x || box.top !== line.top || box.height !== line.height || box.page !== line.page) fail(`spelling: the misspelled word is marked at ${JSON.stringify(box)}, it stands from ${left.x} to ${right.x} in ${JSON.stringify(line)}`);
+      // (a step of the caret away and back to its end: it stays marked, nobody is typing)
+      await editor.step(-1);
+      await editor.step(1);
+      if ((await editor.misspellings()).length !== 1) fail('spelling: the mark goes when the caret comes back to the end of the word');
+      if (await editor.misspelled_at(box.page, box.x + box.width + 4000, box.top + box.height / 2) !== null) fail('spelling: a misspelled word is found beside it');
+      const at = await editor.misspelled_at(box.page, box.x + box.width / 2, box.top + box.height / 2);
+      if (!at || at.word !== 'wrnog' || at.suggestions[0] !== 'wrong') fail(`spelling: at the misspelled word is ${JSON.stringify(at)}`);
+      if (await editor.copy() !== 'wrnog') fail(`spelling: the misspelled word asked for is not selected ("${await editor.copy()}")`);
+      if (!await editor.correct('wrong') || !(await core.xml()).includes('for a wrong while') || (await editor.misspellings()).length !== 0) fail('spelling: the suggestion does not take the place of the word');
+      if (await editor.correct('again')) fail('spelling: a correction is taken without a word selected');
+      if (!await editor.undo() || !(await core.xml()).includes('for a wrnog while') || (await editor.misspellings()).length !== 1) fail('spelling: the correction is not taken back as one');
+      if (!await editor.learn('wrnog') || (await editor.misspellings()).length !== 0 || !await core.spell_check('wrnog') || await core.spell_check('wrnox')) fail('spelling: a word of the user\'s is not right from then on');
+    }
+    // a word through the elements that begin and end in it is one word, and a locked element is not looked at
+    await put(find('reader'), 3);
+    await editor.insert('x');
+    await editor.step(1);
+    wrong = await editor.misspellings();
+    if (wrong.length !== 1 || await texts() !== 'reaxder') fail(`spelling: misspelled after a letter typed into a word: ${await texts()}`);
+    while (await editor.undo());
+    await pristine('spelling, all back');
+    if ((await editor.misspellings()).length !== 0) fail(`spelling: misspelled words after everything was taken back: ${await texts()}`);
+  }
+
   // an element that comes and goes as a whole (the i, from here on): a
   // click takes all of it, the caret crosses it in one step
   await core.protect(2, 'i');

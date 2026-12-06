@@ -747,6 +747,31 @@ procedure dazy_spell_check(word: pointer[u8], length: i32) returns i32 mutable s
     0
 }
 
+; the words of the document that are not spelled as the dictionary has
+; them, a line for each: holder, offset (before its first character),
+; holder, offset (behind its last)
+procedure dazy_spell_wrong() returns pointer[u8] mutable session, speller, out, said extern {
+    if (session = null) || (speller = null)
+        return say(String())
+    say(session.misspelled(speller as ref[Spell]))
+}
+
+; the words that might be meant by one that is wrong, a line each, the likeliest first
+procedure dazy_spell_suggest(word: pointer[u8], length: i32) returns pointer[u8] mutable speller, out, said extern {
+    if speller = null
+        return say(String())
+    say(speller.suggest_text(given(word, length)))
+}
+
+; a word of the user's: right from now on (1), 0 when there is no room, -2 without a dictionary
+procedure dazy_spell_add(word: pointer[u8], length: i32) returns i32 mutable speller extern {
+    if speller = null
+        return 0 - 2
+    if speller.add_text(given(word, length))
+        return 1
+    0
+}
+
 ; ---- beside the page ----
 
 ; the attributes an element is declared to have, a line for each: name,

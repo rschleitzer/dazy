@@ -113,6 +113,21 @@ export class Core {
   // whether a word is spelled as the dictionary has it
   async spell_check(word) { return await this.#ask('dazy_spell_check', [], [word]) === 1; }
 
+  // the words of the open document that are not spelled as the dictionary
+  // has them: [{ from: { holder, at }, to: { holder, at } }], the places
+  // before a word's first character and behind its last
+  async spell_wrong() {
+    const said = await this.#said('dazy_spell_wrong');
+    return said.split('\n').filter(line => line !== '').map(line => {
+      const [fh, fa, th, ta] = line.split(' ').map(Number);
+      return { from: { holder: fh, at: fa }, to: { holder: th, at: ta } };
+    });
+  }
+  // the words that might be meant by one that is wrong, the likeliest first
+  async spell_suggest(word) { return (await this.#said('dazy_spell_suggest', [], [word])).split('\n').filter(w => w !== ''); }
+  // a word of the user's: right from now on
+  async spell_add(word) { return await this.#ask('dazy_spell_add', [], [word]) === 1; }
+
   // ---- steps ----
   async #step(routine, host, numbers, texts = []) {
     return await this.#ask(routine, [host ? 1 : 0, ...numbers], texts) === 1;

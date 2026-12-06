@@ -50,6 +50,12 @@ define F_NUM: u32 2
 ; "Openoffice", which is not
 define ONLY_CAPITALS: u32 0xFFFFFFFD
 
+; how many words are suggested for one at most
+define OFFERED: size_t 8
+
+; how many answers are remembered at most is half of this
+define ASKED: u32 8192
+
 ; what a word is asked as: by itself, or as the first, a middle or the
 ; last part of a compound
 define W_ALONE: u32 0
@@ -136,6 +142,35 @@ define Spell
     var mid: ref[Array[u32]]
     ; how many of the words are forms the dictionary does not list itself
     var hidden: size_t
+    ; words that were asked, and what was answered: their characters, where
+    ; they are, the answer, and a word's number + 1 where its hash points
+    var asked_chars: ref[Array[u32]]
+    var asked_at: ref[Array[u32]]
+    var asked_length: ref[Array[u32]]
+    var asked_right: ref[Array[bool]]
+    var asked_table: ref[Array[u32]]
+    ; for suggestions: the characters to try, what is often written for what
+    ; (REP), and the characters and runs of them that stand for one another
+    ; (MAP: every one with the number of its line)
+    var try_chars: ref[Array[u32]]
+    var rep_from: ref[Array[u32]]
+    var rep_from_length: ref[Array[u32]]
+    var rep_to: ref[Array[u32]]
+    var rep_to_length: ref[Array[u32]]
+    var rep_given: bool
+    var map_at: ref[Array[u32]]
+    var map_length: ref[Array[u32]]
+    var map_line: ref[Array[u32]]
+    var map_lines: u32
+    var map_given: bool
+    var no_suggest: u32
+    ; words are being asked about to suggest them, and only such as are no compounds
+    var suggesting: bool
+    var simple_only: bool
+    ; what is suggested so far
+    var offered_chars: ref[Array[u32]]
+    var offered_at: ref[Array[u32]]
+    var offered_length: ref[Array[u32]]
 )
 {
     procedure bare(host: ref[Page]) returns ref[Spell]
@@ -206,6 +241,34 @@ define Spell
         s.outer := NONE
         s.mid := Array[u32]^host()
         s.hidden := 0
+        s.asked_chars := Array[u32]^host()
+        s.asked_at := Array[u32]^host()
+        s.asked_length := Array[u32]^host()
+        s.asked_right := Array[bool]^host()
+        s.asked_table := Array[u32]^host()
+        var slot: u32 0
+        while slot < ASKED
+        {
+            s.asked_table.add(0)
+            slot := slot + 1
+        }
+        s.try_chars := Array[u32]^host()
+        s.rep_from := Array[u32]^host()
+        s.rep_from_length := Array[u32]^host()
+        s.rep_to := Array[u32]^host()
+        s.rep_to_length := Array[u32]^host()
+        s.rep_given := false
+        s.map_at := Array[u32]^host()
+        s.map_length := Array[u32]^host()
+        s.map_line := Array[u32]^host()
+        s.map_lines := 0
+        s.map_given := false
+        s.no_suggest := 0
+        s.suggesting := false
+        s.simple_only := false
+        s.offered_chars := Array[u32]^host()
+        s.offered_at := Array[u32]^host()
+        s.offered_length := Array[u32]^host()
         s
     }
 
@@ -566,8 +629,74 @@ define Spell
             full_strip := true
             return
         }
-        ; what guides suggestions, the reading of a text into words, or names the file
-        if named(line, a0, l0, "SET") || named(line, a0, l0, "FLAG") || named(line, a0, l0, "TRY") || named(line, a0, l0, "KEY") || named(line, a0, l0, "MAP") || named(line, a0, l0, "REP") || named(line, a0, l0, "WORDCHARS") || named(line, a0, l0, "NOSUGGEST")
+        ; what guides suggestions
+        if named(line, a0, l0, "TRY")
+        {
+            if count > 1
+            {
+                var i at[1]
+                while i < (at[1] + len[1])
+                {
+                    try_chars.add(line[i])
+                    i := i + 1
+                }
+            }
+            return
+        }
+        if named(line, a0, l0, "REP")
+        {
+            ; the first says how many follow
+            if rep_given = false
+                rep_given := true
+            else if count > 2
+            {
+                rep_from.add(keep(line, at[1], len[1]))
+                rep_from_length.add(len[1] as u32)
+                rep_to.add(keep(line, at[2], len[2]))
+                rep_to_length.add(len[2] as u32)
+            }
+            return
+        }
+        if named(line, a0, l0, "MAP")
+        {
+            if map_given = false
+                map_given := true
+            else if count > 1
+            {
+                ; characters, and runs of them in parentheses
+                var i at[1]
+                let end at[1] + len[1]
+                while i < end
+                {
+                    if line[i] = 0x28
+                    {
+                        var close i + 1
+                        while (close < end) && (line[close] <> 0x29)
+                            close := close + 1
+                        map_at.add(keep(line, i + 1, close - (i + 1)))
+                        map_length.add((close - (i + 1)) as u32)
+                        i := close + 1
+                    }
+                    else
+                    {
+                        map_at.add(keep(line, i, 1))
+                        map_length.add(1)
+                        i := i + 1
+                    }
+                    map_line.add(map_lines)
+                }
+                map_lines := map_lines + 1
+            }
+            return
+        }
+        if named(line, a0, l0, "NOSUGGEST")
+        {
+            if count > 1
+                no_suggest := one_flag(line, at[1], len[1])
+            return
+        }
+        ; what guides the reading of a text into words, or names the file
+        if named(line, a0, l0, "SET") || named(line, a0, l0, "FLAG") || named(line, a0, l0, "KEY") || named(line, a0, l0, "WORDCHARS")
             return
         if named(line, a0, l0, "LANG") || named(line, a0, l0, "NAME") || named(line, a0, l0, "VERSION") || named(line, a0, l0, "HOME") || named(line, a0, l0, "MAXNGRAMSUGS") || named(line, a0, l0, "MAXCPDSUGS") || named(line, a0, l0, "MAXDIFF") || named(line, a0, l0, "ONLYMAXDIFF") || named(line, a0, l0, "NOSPLITSUGS") || named(line, a0, l0, "SUGSWITHDOTS")
             return
@@ -902,7 +1031,80 @@ define Spell
             i := i + 1
         }
         enter(flags.get_length() as u32, 0)
+        forget()
         true
+    }
+
+    ; what was answered is asked anew
+    procedure forget(mutable this: ref[Spell])
+    {
+        asked_chars.clear()
+        asked_at.clear()
+        asked_length.clear()
+        asked_right.clear()
+        var slot: size_t 0
+        while slot < (ASKED as size_t)
+        {
+            asked_table.put(slot, 0)
+            slot := slot + 1
+        }
+    }
+
+    ; Whether `w` is spelled as the dictionary has it -- as `check` says,
+    ; but a word that was asked before is answered from what was answered
+    ; then: a text is asked about again with every change to it.
+    procedure known(mutable this: ref[Spell], w: ref[Array[u32]]) returns bool
+    {
+        let n w.get_length()
+        var slot hash_of(w) % (ASKED as size_t)
+        while asked_table[slot] <> 0
+        {
+            let a (asked_table[slot] - 1) as size_t
+            if (asked_length[a] as size_t) = n
+            {
+                let at asked_at[a] as size_t
+                var same true
+                var i: size_t 0
+                while (i < n) && same
+                {
+                    if asked_chars[at + i] <> w[i]
+                        same := false
+                    i := i + 1
+                }
+                if same
+                    return asked_right[a]
+            }
+            slot := slot + 1
+            if slot = (ASKED as size_t)
+                slot := 0
+        }
+        let right check(w, 0, n)
+        if (asked_at.get_length() * 2) >= (ASKED as size_t)
+        {
+            forget()
+            slot := hash_of(w) % (ASKED as size_t)
+        }
+        asked_at.add(asked_chars.get_length() as u32)
+        asked_length.add(n as u32)
+        asked_right.add(right)
+        var i: size_t 0
+        while i < n
+        {
+            asked_chars.add(w[i])
+            i := i + 1
+        }
+        asked_table.put(slot, asked_at.get_length() as u32)
+        right
+    }
+
+    ; the same for a text (UTF-8)
+    procedure add_text(mutable this: ref[Spell], word: String) returns bool
+    {
+        var w Array[u32]()
+        var i: size_t 0
+        while i < word.get_length()
+            w.add(read(word, &i, E_UTF8))
+        add_word(&w, 0, w.get_length())
     }
 
     ; how many words the dictionary has
@@ -1168,6 +1370,8 @@ define Spell
     procedure accepts(mutable this: ref[Spell], e: size_t, p: u32, s: u32, role: u32, converted: bool) returns bool
     {
         if has(e, ONLY_CAPITALS) && (all_caps = false)
+            return false
+        if suggesting && has(e, no_suggest)
             return false
         let t outer
         ; a rule goes with a word that has its flag -- or with a rule on the other side that
@@ -1505,7 +1709,7 @@ define Spell
         ; what the dictionary forbids is no compound either
         if struck
             return false
-        if (compound_flag = 0) && (compound_begin = 0)
+        if ((compound_flag = 0) && (compound_begin = 0)) || simple_only
             return false
         compound(w, from, to, true, 0, converted)
     }
@@ -1794,5 +1998,406 @@ define Spell
         while i < word.get_length()
             w.add(read(word, &i, E_UTF8))
         check(&w, 0, w.get_length())
+    }
+
+    ; ---- suggestions ----
+
+    function is_offered(this: ref[Spell], c: ref[Array[u32]]) returns bool
+    {
+        let n c.get_length()
+        var k: size_t 0
+        while k < offered_at.get_length()
+        {
+            if (offered_length[k] as size_t) = n
+            {
+                let at offered_at[k] as size_t
+                var same true
+                var i: size_t 0
+                while (i < n) && same
+                {
+                    if offered_chars[at + i] <> c[i]
+                        same := false
+                    i := i + 1
+                }
+                if same
+                    return true
+            }
+            k := k + 1
+        }
+        false
+    }
+
+    procedure offer_now(mutable this: ref[Spell], c: ref[Array[u32]])
+    {
+        offered_at.add(offered_chars.get_length() as u32)
+        offered_length.add(c.get_length() as u32)
+        var i: size_t 0
+        while i < c.get_length()
+        {
+            offered_chars.add(c[i])
+            i := i + 1
+        }
+    }
+
+    ; a word that might be meant by `w`: suggested when it is another than
+    ; `w`, right, and not suggested yet -- as it is, or with a capital first
+    procedure offer(mutable this: ref[Spell], w: ref[Array[u32]], mutable c: ref[Array[u32]])
+    {
+        let n c.get_length()
+        if (n = 0) || (offered_at.get_length() >= OFFERED)
+            return
+        var pass: u32 0
+        while pass < 2
+        {
+            var other n <> w.get_length()
+            var i: size_t 0
+            while (i < n) && (other = false)
+            {
+                if c[i] <> w[i]
+                    other := true
+                i := i + 1
+            }
+            if other
+            {
+                ; (what is suggested already is not suggested with a capital too)
+                if is_offered(c)
+                    return
+                if check(c, 0, n)
+                {
+                    offer_now(c)
+                    pass := 2
+                }
+            }
+            if pass = 0
+            {
+                if upper(c[0]) = c[0]
+                    pass := 2
+                else
+                    c.put(0, upper(c[0]))
+            }
+            else if pass = 1
+                c.put(0, lower(c[0]))
+            pass := pass + 1
+        }
+    }
+
+    ; `w` with the characters [from, to) replaced by `count` of the dictionary's at `at`, in `c`
+    procedure spliced(this: ref[Spell], w: ref[Array[u32]], from: size_t, to: size_t, at: size_t, count: size_t, mutable c: ref[Array[u32]])
+    {
+        c.clear()
+        var i: size_t 0
+        while i < from
+        {
+            c.add(w[i])
+            i := i + 1
+        }
+        i := 0
+        while i < count
+        {
+            ; (an underscore in what is put in is a space)
+            if chars[at + i] = 0x5F
+                c.add(0x20)
+            else
+                c.add(chars[at + i])
+            i := i + 1
+        }
+        i := to
+        while i < w.get_length()
+        {
+            c.add(w[i])
+            i := i + 1
+        }
+    }
+
+    ; whether the dictionary's characters at `at` stand in `w` at `i`
+    function stands(this: ref[Spell], w: ref[Array[u32]], i: size_t, at: size_t, count: size_t) returns bool
+    {
+        if (i + count) > w.get_length()
+            return false
+        var k: size_t 0
+        while k < count
+        {
+            if chars[at + k] <> w[i + k]
+                return false
+            k := k + 1
+        }
+        true
+    }
+
+    ; The words that might be meant by one that is wrong, the likeliest
+    ; first, a line each (UTF-8), eight at most: the word in another case;
+    ; with what is often written wrong put right (REP); with a character or
+    ; a run of them in the place of a related one (MAP); with two
+    ; characters changed about, one less, one more or another one (of TRY);
+    ; and as two words. Words the dictionary lists or makes with its
+    ; endings and beginnings; compounds only when there is none of those
+    ; (nearly every slip is some compound).
+    procedure suggest(mutable this: ref[Spell], w: ref[Array[u32]]) returns String
+    {
+        offered_chars.clear()
+        offered_at.clear()
+        offered_length.clear()
+        var out StringBuilder()
+        if w.get_length() = 0
+            return out.to_string()
+        suggesting := true
+        simple_only := true
+        candidates(w)
+        simple_only := false
+        if offered_at.get_length() = 0
+            candidates(w)
+        two_words(w)
+        suggesting := false
+        var k: size_t 0
+        while (k < offered_at.get_length()) && (k < OFFERED)
+        {
+            var j offered_at[k] as size_t
+            let end j + (offered_length[k] as size_t)
+            while j < end
+            {
+                write(offered_chars[j], &out)
+                j := j + 1
+            }
+            out.append "\n"
+            k := k + 1
+        }
+        out.to_string()
+    }
+
+    ; every word near `w` that is right is offered
+    procedure candidates(mutable this: ref[Spell], w: ref[Array[u32]])
+    {
+        let n w.get_length()
+        var c Array[u32]()
+        ; all small (which is also tried with a capital first)
+        var i: size_t 0
+        while i < n
+        {
+            c.add(lower(w[i]))
+            i := i + 1
+        }
+        offer(w, &c)
+        ; the capital first is tried for a word that is written small throughout
+        if is_offered(&c) = false
+        {
+            c.put(0, upper(c[0]))
+            var typed true
+            i := 0
+            while i < n
+            {
+                if c[i] <> w[i]
+                    typed := false
+                i := i + 1
+            }
+            if typed = false
+                offer(w, &c)
+        }
+        ; what is often written for what
+        var r: size_t 0
+        while r < rep_from.get_length()
+        {
+            var at rep_from[r] as size_t
+            var len rep_from_length[r] as size_t
+            var begins false
+            var ends false
+            if (len > 1) && (chars[at] = 0x5E)
+            {
+                begins := true
+                at := at + 1
+                len := len - 1
+            }
+            if (len > 1) && (chars[at + (len - 1)] = 0x24)
+            {
+                ends := true
+                len := len - 1
+            }
+            i := 0
+            while (i + len) <= n
+            {
+                if stands(w, i, at, len)
+                {
+                    if ((begins = false) || (i = 0)) && ((ends = false) || ((i + len) = n))
+                    {
+                        spliced(w, i, i + len, rep_to[r] as size_t, rep_to_length[r] as size_t, &c)
+                        offer(w, &c)
+                    }
+                }
+                i := i + 1
+            }
+            r := r + 1
+        }
+        ; related characters
+        var m: size_t 0
+        while m < map_at.get_length()
+        {
+            i := 0
+            while i < n
+            {
+                if stands(w, i, map_at[m] as size_t, map_length[m] as size_t)
+                {
+                    var o: size_t 0
+                    while o < map_at.get_length()
+                    {
+                        if (o <> m) && (map_line[o] = map_line[m])
+                        {
+                            spliced(w, i, i + (map_length[m] as size_t), map_at[o] as size_t, map_length[o] as size_t, &c)
+                            offer(w, &c)
+                        }
+                        o := o + 1
+                    }
+                }
+                i := i + 1
+            }
+            m := m + 1
+        }
+        ; two characters changed about
+        i := 0
+        while (i + 1) < n
+        {
+            if w[i] <> w[i + 1]
+            {
+                c.clear()
+                var k: size_t 0
+                while k < n
+                {
+                    if k = i
+                        c.add(w[i + 1])
+                    else if k = (i + 1)
+                        c.add(w[i])
+                    else
+                        c.add(w[k])
+                    k := k + 1
+                }
+                offer(w, &c)
+            }
+            i := i + 1
+        }
+        ; one character too many
+        i := 0
+        while (i < n) && (n > 1)
+        {
+            if (i = 0) || (w[i] <> w[i - 1])
+            {
+                c.clear()
+                var k: size_t 0
+                while k < n
+                {
+                    if k <> i
+                        c.add(w[k])
+                    k := k + 1
+                }
+                offer(w, &c)
+            }
+            i := i + 1
+        }
+        ; one character missing, one character wrong: with the characters the dictionary names, or a to z
+        var tries try_chars.get_length()
+        if tries = 0
+            tries := 26
+        var way: u32 0
+        while way < 2
+        {
+            var t: size_t 0
+            while (t < tries) && (offered_at.get_length() < OFFERED)
+            {
+                var ch: u32 0x61 + (t as u32)
+                if try_chars.get_length() > 0
+                    ch := try_chars[t]
+                i := 0
+                ; (a dot or a hyphen put in parts the word: that is the two words below)
+                if (ch = 0x2E) || (ch = 0x2D)
+                    i := n + 1
+                while (i < (n + 1)) && (offered_at.get_length() < OFFERED)
+                {
+                    if (way = 0) || ((i < n) && (w[i] <> ch))
+                    {
+                        c.clear()
+                        var k: size_t 0
+                        while k < n
+                        {
+                            if k = i
+                            {
+                                c.add(ch)
+                                if way = 0
+                                    c.add(w[k])
+                            }
+                            else
+                                c.add(w[k])
+                            k := k + 1
+                        }
+                        if (way = 0) && (i = n)
+                            c.add(ch)
+                        offer(w, &c)
+                    }
+                    i := i + 1
+                }
+                t := t + 1
+            }
+            way := way + 1
+        }
+    }
+
+    ; `w` as two words, where both are right
+    procedure two_words(mutable this: ref[Spell], w: ref[Array[u32]])
+    {
+        let n w.get_length()
+        var c Array[u32]()
+        var i: size_t 1
+        while (i < n) && (offered_at.get_length() < OFFERED)
+        {
+            if check(w, 0, i)
+            {
+                if check(w, i, n)
+                {
+                    c.clear()
+                    var k: size_t 0
+                    while k < n
+                    {
+                        if k = i
+                            c.add(0x20)
+                        c.add(w[k])
+                        k := k + 1
+                    }
+                    if is_offered(&c) = false
+                        offer_now(&c)
+                }
+            }
+            i := i + 1
+        }
+    }
+
+    ; the same for a text (UTF-8)
+    procedure suggest_text(mutable this: ref[Spell], word: String) returns String
+    {
+        var w Array[u32]()
+        var i: size_t 0
+        while i < word.get_length()
+            w.add(read(word, &i, E_UTF8))
+        suggest(&w)
+    }
+
+    ; a character as UTF-8
+    procedure write(c: u32, mutable out: ref[StringBuilder])
+    {
+        if c < 0x80
+            out.append(c as char)
+        else if c < 0x800
+        {
+            out.append((0xC0 | (c >> (6 as u32))) as char)
+            out.append((0x80 | (c & 0x3F)) as char)
+        }
+        else if c < 0x10000
+        {
+            out.append((0xE0 | (c >> (12 as u32))) as char)
+            out.append((0x80 | ((c >> (6 as u32)) & 0x3F)) as char)
+            out.append((0x80 | (c & 0x3F)) as char)
+        }
+        else
+        {
+            out.append((0xF0 | (c >> (18 as u32))) as char)
+            out.append((0x80 | ((c >> (12 as u32)) & 0x3F)) as char)
+            out.append((0x80 | ((c >> (6 as u32)) & 0x3F)) as char)
+            out.append((0x80 | (c & 0x3F)) as char)
+        }
     }
 }
