@@ -107,7 +107,14 @@ stands in it all the same.
 An element the host has said comes and goes as a whole (a field, say) is
 one thing to the caret too: a step crosses it, a click selects it, it is a
 word of its own, the backspace key behind it takes it, and what is copied
-over it has its text.
+over it has its text. The host fills one (`editor.fill`: its content
+becomes a text, a line break where the text has a line feed) -- a step of
+the host's, taken also where the user may change nothing; the page tells a
+plain click on one (`view.on_atom`), which is where a field asks what it is
+to say. And one is dissolved (`editor.dissolve`): its text takes its place
+as text. That is a command of the user's, refused in a part that is
+locked; for the elements named in `dissolving` the backspace key behind
+them does it instead of taking them.
 
 A mark is an element laid over text. The editor knows none of its own: it
 is given, for these documents, what a hand calls a mark and the element that

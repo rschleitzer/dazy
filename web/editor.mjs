@@ -54,7 +54,7 @@ export function prolog_of(text) {
 }
 
 export class Editor {
-  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [] }) {
+  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [] }) {
     this.core = core;
     this.engine = engine;
     this.prolog = prolog;
@@ -65,6 +65,10 @@ export class Editor {
     // the name of an element that breaks a line within a paragraph ('':
     // the documents have none); the stylesheet does not say it
     this.line_break = line_break;
+    // Elements that come and go as a whole (the host's rule) which the
+    // backspace key behind them does not take: it dissolves them, and
+    // their text stays as text (see `dissolve`).
+    this.dissolving = new Set(dissolving);
     // The marks of these documents: what a hand calls one ('bold') and the
     // element that is it ('b'). The editor knows no mark of its own.
     this.marks = marks;
@@ -406,6 +410,85 @@ export class Editor {
   async click(page, x, y, extend = false) {
     this.column = null;
     return this.#go(this.geometry.hit(page, x, y), extend, true);
+  }
+
+  // The element that comes and goes as a whole at a point of a page (where
+  // a click would select it): its node, -1 where none is.
+  async atom_at(page, x, y) {
+    const edge = this.geometry.hit(page, x, y);
+    if (!edge) return -1;
+    const { holder, at } = await this.#place(edge);
+    return at < 0 ? -1 : this.core.atom(holder);
+  }
+
+  // What an element says, line by line: its text, a new line where it has
+  // a line break.
+  async #lines(node) {
+    const lines = [''];
+    const read = async element => {
+      for (let child = await this.core.first(element); child >= 0; child = await this.core.next(child)) {
+        if (await this.core.kind(child) !== 1) lines[lines.length - 1] += await this.core.text(child);
+        else if (this.line_break && await this.core.name(child) === this.line_break) lines.push('');
+        else await read(child);
+      }
+    };
+    await read(node);
+    return lines;
+  }
+
+  // The content of an element becomes a text, a line break where the text
+  // has a line feed (without an element for it, a space): one thing to
+  // take back. This is a step of the host -- it is taken where the user
+  // may change nothing, so a field that comes and goes as a whole, also
+  // one in a part that is locked, is filled this way; whoever calls says
+  // what may be filled. The element is selected then. False where the
+  // document does not take the text there, and where nothing would change.
+  async fill(node, text) {
+    if (await this.core.kind(node) !== 1 || !await this.core.in_document(node)) return false;
+    const lines = this.line_break ? text.split('\n') : [text.replace(/\n/g, ' ')];
+    if (JSON.stringify(await this.#lines(node)) === JSON.stringify(lines)) return false;
+    this.column = null;
+    this.typing = false;
+    this.pending.clear(); this.waiting.clear();
+    await this.core.group();
+    let steps = 0;
+    const step = async taken => { if (taken) steps++; return taken; };
+    let taken = await step(await this.core.replace_text(node, 0, await this.core.units(node), lines[0], true));
+    for (let i = 1; taken && i < lines.length; i++) {
+      taken = await step(await this.core.insert_element(node, await this.core.units(node), this.line_break, true));
+      if (taken && lines[i].length > 0) taken = await step(await this.core.replace_text(node, await this.core.units(node), await this.core.units(node), lines[i], true));
+    }
+    if (!taken) {
+      // (what the document did not take: the steps before it go back)
+      if (steps > 0) await this.core.undo();
+      return false;
+    }
+    await this.set();
+    await this.go_to(node);
+    return true;
+  }
+
+  // An element that comes and goes as a whole gives way to what it says:
+  // its text takes its place, with its line breaks, and the caret is
+  // behind it -- one thing to take back. A command of the user: false
+  // where the document may not lose the element (a part that is locked).
+  async dissolve(node) {
+    if (await this.core.atom(node) !== node) return false;
+    const lines = await this.#lines(node);
+    if (!await this.go_to(node)) return false;
+    await this.core.group();
+    let taken = await this.core.erase();
+    const gone = taken;
+    for (let i = 0; taken && i < lines.length; i++) {
+      if (i > 0) taken = await this.core.place_element(this.line_break);
+      if (taken && lines[i].length > 0) taken = await this.core.type(lines[i]);
+    }
+    if (!taken) {
+      // (what the document did not take behind the element: it comes back)
+      if (gone) await this.core.undo();
+      return false;
+    }
+    return this.#changed();
   }
 
   // A step of the caret: a character forward (direction 1) or back (-1), or
@@ -885,13 +968,19 @@ export class Editor {
   // caret back (-1, the backspace key) or forward (+1) crosses: a
   // character, with `word` a word, a line break -- or the boundary of two
   // paragraphs, which become one. The backspace key at the beginning of an
-  // item of a list makes it a plain paragraph first.
+  // item of a list makes it a plain paragraph first. The backspace key
+  // behind an element of `dissolving` dissolves it.
   async erase(direction, { word = false } = {}) {
     this.column = null;
     this.typing = false;
     const focus = await this.core.kept(FOCUS);
     if (!focus) return false;
     if (!await this.selected()) {
+      if (direction < 0 && !word && focus.at > 0 && this.dissolving.size > 0) {
+        const before = await this.core.unit(focus.holder, focus.at - 1);
+        if (before.kind === 1 && await this.core.atom(before.node) === before.node && this.dissolving.has(await this.core.name(before.node)))
+          return this.dissolve(before.node);
+      }
       const item = direction < 0 ? await this.#item() : -1;
       const { moved, crossed } = await this.core.move(FOCUS, direction > 0, word);
       if (item >= 0 && (!moved || crossed === 0x0A)) {

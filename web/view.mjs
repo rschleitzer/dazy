@@ -49,6 +49,11 @@ export class View {
     // then, and `editor.correct` puts another in its place (without it the
     // menu is the browser's)
     this.on_misspelled = null;
+    // called for a plain click on an element that comes and goes as a
+    // whole, with { node, x, y } (the pointer in the window): the element
+    // is selected then, and the screen is up to date (a field asks for
+    // what it is to say there, and `editor.fill` gives it that)
+    this.on_atom = null;
     this.wrong = [];
     this.squiggles = [];
     globalThis.addEventListener?.('mouseup', () => { this.dragging = false; });
@@ -196,7 +201,14 @@ export class View {
         this.dragging = true;
         if (event.detail === 2) this.run(() => this.editor.select_word(page, x, y));
         else if (event.detail >= 3) this.run(() => this.editor.select_paragraph(page, x, y));
-        else this.run(() => this.editor.click(page, x, y, event.shiftKey));
+        else {
+          let atom = -1;
+          const at = { x: event.clientX, y: event.clientY };
+          this.run(async () => {
+            await this.editor.click(page, x, y, event.shiftKey);
+            if (this.on_atom && !event.shiftKey) atom = await this.editor.atom_at(page, x, y);
+          }).then(() => { if (atom >= 0) this.on_atom?.({ node: atom, ...at }); });
+        }
       });
       frame.addEventListener('contextmenu', event => {
         if (!this.on_misspelled) return;

@@ -1306,6 +1306,97 @@ let steps_walked = 0;
   if (await note_core.xml() !== original) fail('what was typed with a size, taken back, does not leave the note it was');
 }
 
+// ---- the editor: an element that comes and goes as a whole is filled, and dissolved ----
+// (a document of its own: a field in a paragraph the user may write in, and one in a part that is locked)
+{
+  const form_dtd = '<!ELEMENT form (fixed, p+)>\n<!ELEMENT fixed (#PCDATA|field|br)*>\n<!ELEMENT p (#PCDATA|field|br)*>\n'
+    + '<!ELEMENT field (#PCDATA|br)*>\n<!ATTLIST field name CDATA #REQUIRED>\n<!ELEMENT br EMPTY>\n';
+  const form = '<?xml version="1.0"?>\n<!DOCTYPE form SYSTEM "form.dtd">\n'
+    + '<form><fixed>To <field name="who">someone</field>.</fixed><p>Dear <field name="name">reader</field>, hello.</p><p>bye</p></form>\n';
+  const form_dsl = `<!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN">
+<style-sheet>
+<style-specification>
+<style-specification-body>
+(element form
+  (make simple-page-sequence
+    page-width: 120mm page-height: 90mm
+    left-margin: 12mm right-margin: 12mm top-margin: 12mm bottom-margin: 12mm
+    font-family-name: "Helvetica" font-size: 10pt line-spacing: 13pt
+    (process-children)))
+(element fixed (make paragraph space-after: 5pt (process-children)))
+(element p (make paragraph space-after: 5pt (process-children)))
+(element br (make paragraph-break))
+</style-specification-body>
+</style-specification>
+</style-sheet>
+`;
+  const { ATOMIC } = await load(core_dir, 'core.mjs');
+  const form_core = new Core(await WebAssembly.compile(readFileSync(join(core_dir, 'core.wasm'))),
+    { cwd: '/work', files: new core_wasi.MemoryFiles({ '/work/xml.dcl': declaration, '/work/form.dtd': form_dtd, '/work/form.xml': form }) });
+  const form_engine = new Engine(await WebAssembly.compile(readFileSync(join(engine_dir, 'engine.wasm'))),
+    { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work',
+      files: new engine_wasi.MemoryFiles({ '/work/xml.dcl': declaration, '/work/form.dtd': form_dtd, '/work/form.dsl': form_dsl }) });
+  const filled = new Editor({ core: form_core, engine: form_engine, prolog: prolog_of(form), stylesheet: 'form.dsl', declaration: 'xml.dcl', paragraph: 'p',
+    line_break: 'br', dissolving: ['field'] });
+  if ((await filled.open('form.xml')).status !== 0) fail('the editor does not open the form');
+  if (!await form_core.protect(LOCKED, 'fixed') || !await form_core.protect(ATOMIC, 'field')) fail('the rules of the form are not taken');
+  const original = await form_core.xml();
+  const fields = [];
+  for (let i = 0, n = await form_core.elements(); i < n; i++) {
+    const node = await form_core.element_node(i);
+    if (await form_core.name(node) === 'field') fields.push(node);
+  }
+  const [locked_field, open_field] = fields;
+  const text_of = description => description.pages[0].ops.filter(op => op[0] === 'text').map(op => op[6]).join('|');
+  const before = text_of(filled.description);
+
+  // a field in a paragraph: filled, the page says it, the field is selected, and it is one thing to take back
+  if (!await filled.fill(open_field, 'Ada') || !(await form_core.xml()).includes('<p>Dear <field name="name">Ada</field>, hello.</p>')) fail(`a field filled makes ${await form_core.xml()}`);
+  if (!text_of(filled.description).includes('Ada') || text_of(filled.description).includes('reader')) fail(`the page of a filled field says ${text_of(filled.description)}`);
+  if (await filled.copy() !== 'Ada') fail(`after filling, "${await filled.copy()}" is selected`);
+  if (await filled.fill(open_field, 'Ada')) fail('filling a field with what it says is taken');
+  // two lines: a line break in the field
+  if (!await filled.fill(open_field, 'Ada\nLovelace') || !(await form_core.xml()).includes('<field name="name">Ada<br/>Lovelace</field>')) fail(`a field filled with two lines makes ${await form_core.xml()}`);
+  if (await filled.fill(open_field, 'Ada\nLovelace')) fail('filling a field with the two lines it says is taken');
+  if (!await filled.undo() || !(await form_core.xml()).includes('<field name="name">Ada</field>')) fail(`the second filling taken back leaves ${await form_core.xml()}`);
+  if (!await filled.undo() || await form_core.xml() !== original) fail(`the filling taken back leaves ${await form_core.xml()}`);
+  // filled with nothing: the field stays, without content
+  if (!await filled.fill(open_field, '') || !(await form_core.xml()).includes('<p>Dear <field name="name"/>, hello.</p>')) fail(`a field filled with nothing makes ${await form_core.xml()}`);
+  await filled.undo();
+
+  // a field in the part that is locked: the user changes nothing there, the host fills it
+  if (!await filled.go_to(locked_field) || await filled.copy() !== 'someone') fail(`the field in the locked part is not selected: "${await filled.copy()}"`);
+  if (await filled.insert('x') || await filled.erase(-1) || await form_core.xml() !== original) fail('the user changes a field in a locked part');
+  if (!await filled.fill(locked_field, 'Bob') || !(await form_core.xml()).includes('<fixed>To <field name="who">Bob</field>.</fixed>')) fail(`a field in a locked part filled makes ${await form_core.xml()}`);
+  if (await filled.dissolve(locked_field) || !(await form_core.xml()).includes('<field name="who">Bob</field>')) fail('a field in a locked part is dissolved');
+  if (!await filled.undo() || await form_core.xml() !== original) fail(`the filling in the locked part taken back leaves ${await form_core.xml()}`);
+
+  // dissolved: its text is text of the paragraph, the caret behind it, and it is typed into
+  if (!await filled.dissolve(open_field) || !(await form_core.xml()).includes('<p>Dear reader, hello.</p>')) fail(`a field dissolved makes ${await form_core.xml()}`);
+  if (await filled.selected() || !await filled.insert('s') || !(await form_core.xml()).includes('<p>Dear readers, hello.</p>')) fail(`typed behind what a field left: ${await form_core.xml()}`);
+  while (await form_core.can_undo()) await filled.undo();
+  if (await form_core.xml() !== original) fail('the dissolving taken back does not leave the form it was');
+  // with a line break in it: the break stays a break
+  await filled.fill(open_field, 'a\nb');
+  if (!await filled.dissolve(open_field) || !(await form_core.xml()).includes('<p>Dear a<br/>b, hello.</p>')) fail(`a field of two lines dissolved makes ${await form_core.xml()}`);
+  while (await form_core.can_undo()) await filled.undo();
+
+  // the backspace key behind a field dissolves it (it is named in `dissolving`); once more it takes a character
+  const p1 = await form_core.parent(open_field), behind = await form_core.offset(open_field) + 1;
+  await form_core.keep(0, p1, behind); await form_core.keep(1, p1, behind);
+  if (!await filled.erase(-1) || !(await form_core.xml()).includes('<p>Dear reader, hello.</p>')) fail(`the backspace key behind a field makes ${await form_core.xml()}`);
+  if (!await filled.erase(-1) || !(await form_core.xml()).includes('<p>Dear reade, hello.</p>')) fail(`the backspace key once more makes ${await form_core.xml()}`);
+  while (await form_core.can_undo()) await filled.undo();
+  if (await form_core.xml() !== original || text_of(filled.description) !== before) fail('the form is not the form it was');
+
+  // where a click would select a field: on it, and not beside it
+  const g = filled.geometry, index = await form_core.element_index(open_field);
+  const left = g.left(index, 0), right = g.right(index, 5), box = g.box(left.line);
+  if (await filled.atom_at(box.page, (left.x + right.x) / 2, box.top + box.height / 2) !== open_field) fail('a point on a field is not on it');
+  const hello = g.left(await form_core.element_index(p1), 8), hello_box = g.box(hello.line);
+  if (await filled.atom_at(hello_box.page, hello.x + 1, hello_box.top + hello_box.height / 2) !== -1) fail('a point on the text behind a field is on it');
+}
+
 if (failures.length > 0) {
   for (const f of failures) console.log('dazy-web: FAIL ' + f);
   process.exit(1);
