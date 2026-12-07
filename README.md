@@ -114,7 +114,11 @@ plain click on one (`view.on_atom`), which is where a field asks what it is
 to say. And one is dissolved (`editor.dissolve`): its text takes its place
 as text. That is a command of the user's, refused in a part that is
 locked; for the elements named in `dissolving` the backspace key behind
-them does it instead of taking them.
+them does it instead of taking them. And one comes in at the caret
+(`editor.place`: by name, with what it says and its attributes, the caret
+behind it) -- a command of the user's too, one thing to take back; the
+element comes in empty and has its attributes then, so one that is not
+valid without an attribute is not placed this way.
 
 A mark is an element laid over text. The editor knows none of its own: it
 is given, for these documents, what a hand calls a mark and the element that

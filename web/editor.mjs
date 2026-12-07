@@ -456,6 +456,22 @@ export class Editor {
     this.typing = false;
     this.pending.clear(); this.waiting.clear();
     await this.core.group();
+    const { taken, steps } = await this.#say(node, lines, said, same);
+    if (!taken) {
+      // (what the document did not take: the steps before it go back)
+      if (steps > 0) await this.core.undo();
+      return false;
+    }
+    await this.set();
+    await this.go_to(node);
+    return true;
+  }
+
+  // What an element is to have and to say: attributes set (a value) or
+  // taken (null), and, unless `same`, its content the lines with a line
+  // break between them. Steps of the host, in the group that is open;
+  // { taken: whether the document took them all, steps: how many it took }.
+  async #say(node, lines, said, same) {
     let steps = 0;
     const step = async taken => { if (taken) steps++; return taken; };
     let taken = true;
@@ -468,13 +484,35 @@ export class Editor {
       taken = await step(await this.core.insert_element(node, await this.core.units(node), this.line_break, true));
       if (taken && lines[i].length > 0) taken = await step(await this.core.replace_text(node, await this.core.units(node), await this.core.units(node), lines[i], true));
     }
-    if (!taken) {
-      // (what the document did not take: the steps before it go back)
-      if (steps > 0) await this.core.undo();
+    return { taken, steps };
+  }
+
+  // An element by name comes in at the caret, in the place of what is
+  // selected, saying a text (a line break where the text has a line feed)
+  // and having attributes; the caret is behind it -- one thing to take
+  // back. A command of the user: false, and nothing changed, where the
+  // document takes no such element (a part that is locked, a place its
+  // declaration has none for) or not what it is to have. The element comes
+  // in empty and has its attributes then: one that is not valid without an
+  // attribute is not placed this way.
+  async place(name, text = '', attributes = {}) {
+    this.column = null;
+    this.typing = false;
+    if (!await this.core.kept(FOCUS)) return false;
+    await this.core.group();
+    if (!await this.core.place_element(name)) return false;
+    // (the element is what stands before the caret now)
+    const focus = await this.core.kept(FOCUS);
+    const unit = focus && focus.at > 0 ? await this.core.unit(focus.holder, focus.at - 1) : null;
+    const lines = this.line_break ? text.split('\n') : [text.replace(/\n/g, ' ')];
+    const said = Object.entries(attributes).filter(([, value]) => value !== null);
+    const placed = unit !== null && unit.kind === 1 && await this.core.name(unit.node) === name;
+    if (!placed || !(await this.#say(unit.node, lines, said, text === '')).taken) {
+      await this.core.undo();
       return false;
     }
-    await this.set();
-    await this.go_to(node);
+    await this.#changed();
+    this.bound = 'after';
     return true;
   }
 

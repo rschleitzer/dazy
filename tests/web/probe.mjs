@@ -1309,8 +1309,9 @@ let steps_walked = 0;
 // ---- the editor: an element that comes and goes as a whole is filled, and dissolved ----
 // (a document of its own: a field in a paragraph the user may write in, and one in a part that is locked)
 {
-  const form_dtd = '<!ELEMENT form (fixed, p+)>\n<!ELEMENT fixed (#PCDATA|field|br)*>\n<!ELEMENT p (#PCDATA|field|br)*>\n'
-    + '<!ELEMENT field (#PCDATA|br)*>\n<!ATTLIST field name CDATA #REQUIRED open (yes) #IMPLIED>\n<!ELEMENT br EMPTY>\n';
+  const form_dtd = '<!ELEMENT form (fixed, p+)>\n<!ELEMENT fixed (#PCDATA|field|br)*>\n<!ELEMENT p (#PCDATA|field|note|br)*>\n'
+    + '<!ELEMENT field (#PCDATA|br)*>\n<!ATTLIST field name CDATA #REQUIRED open (yes) #IMPLIED>\n<!ELEMENT br EMPTY>\n'
+    + '<!ELEMENT note (#PCDATA|br)*>\n<!ATTLIST note about CDATA #IMPLIED kind (a|b) #IMPLIED>\n';
   const form = '<?xml version="1.0"?>\n<!DOCTYPE form SYSTEM "form.dtd">\n'
     + '<form><fixed>To <field name="who">someone</field>.</fixed><p>Dear <field name="name">reader</field>, hello.</p><p>bye</p></form>\n';
   const form_dsl = `<!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN">
@@ -1401,6 +1402,30 @@ let steps_walked = 0;
   if (await filled.atom_at(box.page, (left.x + right.x) / 2, box.top + box.height / 2) !== open_field) fail('a point on a field is not on it');
   const hello = g.left(await form_core.element_index(p1), 8), hello_box = g.box(hello.line);
   if (await filled.atom_at(hello_box.page, hello.x + 1, hello_box.top + hello_box.height / 2) !== -1) fail('a point on the text behind a field is on it');
+
+  // an element placed at the caret: with its text and its attribute, the caret behind it, one thing to take back
+  // (one that comes and goes as a whole: what is typed behind it is not in it)
+  if (!await form_core.protect(ATOMIC, 'note')) fail('the rule for the note is not taken');
+  const p2 = await form_core.next(p1);
+  await form_core.keep(0, p2, 3); await form_core.keep(1, p2, 3);
+  if (!await filled.place('note', 'Eve', { about: 'new' }) || !(await form_core.xml()).includes('<p>bye<note about="new">Eve</note></p>')) fail(`an element placed makes ${await form_core.xml()}`);
+  if (!text_of(filled.description).includes('Eve')) fail(`the page of a placed element says ${text_of(filled.description)}`);
+  if (await filled.selected() || !await filled.insert('!') || !(await form_core.xml()).includes('<note about="new">Eve</note>!</p>')) fail(`typed behind a placed element: ${await form_core.xml()}`);
+  if (!await filled.undo() || !await filled.undo() || await form_core.xml() !== original) fail(`the placing taken back leaves ${await form_core.xml()}`);
+  // in the place of what is selected, and with two lines
+  await form_core.keep(0, p2, 0); await form_core.keep(1, p2, 3);
+  if (!await filled.place('note', 'a\nb', { about: 'two' }) || !(await form_core.xml()).includes('<p><note about="two">a<br/>b</note></p>')) fail(`an element placed over a selection makes ${await form_core.xml()}`);
+  if (!await filled.undo() || await form_core.xml() !== original) fail(`the placing over a selection taken back leaves ${await form_core.xml()}`);
+  // not what the document does not take: a value it has not, an element that is not valid without an attribute (it comes in
+  // empty, and has its attributes then), an element it has no place for, a part that is locked
+  await form_core.keep(0, p2, 3); await form_core.keep(1, p2, 3);
+  if (await filled.place('note', 'x', { kind: 'no' }) || await form_core.xml() !== original) fail(`an element placed with a value the declaration has not: ${await form_core.xml()}`);
+  if (await filled.place('field', 'x', { name: 'n' }) || await form_core.xml() !== original) fail(`an element placed that must have an attribute: ${await form_core.xml()}`);
+  if (await filled.place('fixed', 'x') || await form_core.xml() !== original) fail(`an element placed where the declaration has none: ${await form_core.xml()}`);
+  const fixed = await form_core.parent(locked_field);
+  await form_core.keep(0, fixed, 1); await form_core.keep(1, fixed, 1);
+  if (await filled.place('note', 'x') || await form_core.xml() !== original) fail(`an element placed in a locked part: ${await form_core.xml()}`);
+  if (text_of(filled.description) !== before) fail('after the placings the page is not the page it was');
 }
 
 if (failures.length > 0) {
