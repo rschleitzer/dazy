@@ -2501,6 +2501,129 @@ define Check
         0
     }
 
+    ; Marks with a value: an attribute of the mark's element set over what
+    ; is selected and taken from it -- elements split where the selection
+    ; ends in one, made where there is none, one again where they come to
+    ; be the same, and gone where no attribute is left.
+    procedure test_marks_with_a_value() returns int io
+    {
+        let anchor String("x")
+        let home Page.get(anchor.get_buffer() as pointer[void])
+        var all StringBuilder()
+        all.append("<?xml version=\"1.0\"?>\n<!DOCTYPE letter [\n<!ELEMENT letter (p+)>\n<!ELEMENT p (#PCDATA|b|span)*>\n<!ELEMENT b (#PCDATA|span)*>\n<!ELEMENT span (#PCDATA|b|span)*>\n<!ATTLIST span size CDATA #IMPLIED colour CDATA #IMPLIED>\n]>\n")
+        all.append("<letter><p>one two three</p><p>four <span size=\"12\">five <b>six</b></span> seven</p><p><b>a <span size=\"9\">b</span></b></p></letter>\n")
+        File.write_from_string("/tmp/dazy-test-values.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-values.xml", &status)
+        var s opened
+        if s = null
+            return 1
+        s.block("p")
+        let one s.element_node(1) as u32
+        let begin s.xml(0)
+        var state: i32 0
+
+        ; over a stretch of text: an element with the attribute; the selection stays
+        s.group()
+        s.keep(0, one, 4, true)
+        s.keep(1, one, 7, true)
+        if (s.mark_value("span", "size", &state).get_length() <> 0) || (state <> 0)
+            return 10
+        if (s.mark_attribute("span", "size", true, "14") <> 1) || (s.xml(one).equals("<p>one <span size=\"14\">two</span> three</p>") = false)
+            return 11
+        if (s.mark_value("span", "size", &state).equals("14") = false) || (state <> 1) || (s.selected("").equals("two") = false)
+            return 12
+        ; the same value again changes nothing
+        if (s.mark_attribute("span", "size", true, "14") <> 0) || (s.xml(one).equals("<p>one <span size=\"14\">two</span> three</p>") = false)
+            return 13
+        ; a second attribute on the same element, where it is declared
+        s.group()
+        if (s.mark_attribute("span", "colour", true, "red") <> 1) || (s.xml(one).equals("<p>one <span size=\"14\" colour=\"red\">two</span> three</p>") = false)
+            return 14
+        ; from within the element to behind it: split where the selection begins, a new one where there was none
+        let span s.element_node(2) as u32
+        s.group()
+        s.keep(0, span, 1, true)
+        s.keep(1, one, 7, true)
+        if (s.mark_value("span", "size", &state).get_length() <> 0) || (state <> (0 - 1))
+            return 15
+        if (s.mark_attribute("span", "size", true, "16") <> 1) || (s.xml(one).equals("<p>one <span size=\"14\" colour=\"red\">t</span><span size=\"16\" colour=\"red\">wo</span><span size=\"16\"> t</span>hree</p>") = false)
+            return 16
+        if (s.mark_value("span", "size", &state).equals("16") = false) || (state <> 1) || (s.selected("").equals("wo t") = false)
+            return 17
+        if (s.mark_value("span", "colour", &state).get_length() <> 0) || (state <> (0 - 1))
+            return 18
+        ; an attribute taken from all of it: what has come to be the same is one again
+        s.group()
+        s.keep(0, one, 0, true)
+        s.keep(1, one, 11, true)
+        if (s.mark_attribute("span", "colour", false, "") <> 1) || (s.xml(one).equals("<p>one <span size=\"14\">t</span><span size=\"16\">wo t</span>hree</p>") = false)
+            return 19
+        if (s.mark_value("span", "colour", &state).get_length() <> 0) || (state <> 0)
+            return 20
+        ; the last attribute taken: the elements are gone
+        s.group()
+        s.keep(0, one, 0, true)
+        s.keep(1, one, 10, true)
+        if (s.mark_attribute("span", "size", false, "") <> 1) || (s.xml(0).equals(begin) = false)
+            return 21
+        if (s.mark_attribute("span", "size", false, "") <> 0) || (s.xml(0).equals(begin) = false)
+            return 22
+        ; every command is taken back as one
+        if (s.undo() < 1) || (s.xml(one).equals("<p>one <span size=\"14\">t</span><span size=\"16\">wo t</span>hree</p>") = false)
+            return 23
+        if (s.undo() < 1) || (s.undo() < 1) || (s.undo() < 1) || (s.xml(one).equals("<p>one <span size=\"14\">two</span> three</p>") = false)
+            return 24
+        if (s.undo() < 1) || (s.xml(0).equals(begin) = false) || s.can_undo()
+            return 25
+
+        ; within an element that has the value, in a mark of another name:
+        ; the element is split around it, with what is in it
+        let two s.element_node(2) as u32
+        let bold s.element_node(4) as u32
+        s.group()
+        s.keep(0, bold, 0, true)
+        s.keep(1, bold, 3, true)
+        if (s.mark_value("span", "size", &state).equals("12") = false) || (state <> 1)
+            return 30
+        if (s.mark_attribute("span", "size", true, "9") <> 1) || (s.xml(two).equals("<p>four <span size=\"12\">five </span><span size=\"9\"><b>six</b></span> seven</p>") = false)
+            return 31
+        if (s.mark_value("span", "size", &state).equals("9") = false) || (state <> 1) || (s.selected("").equals("six") = false)
+            return 32
+        ; with nothing selected: of what is typed at the caret
+        s.keep(0, two, 2, true)
+        s.keep(1, two, 2, true)
+        if (s.mark_value("span", "size", &state).get_length() <> 0) || (state <> 0) || (s.mark_attribute("span", "size", true, "20") <> 0)
+            return 33
+        ; back to the value beside it: one element again
+        s.group()
+        s.keep(0, two, 6, true)
+        s.keep(1, two, 7, true)
+        if (s.mark_attribute("span", "size", true, "12") <> 1) || (s.xml(0).equals(begin) = false)
+            return 34
+        if (s.undo() < 1) || (s.undo() < 1) || (s.xml(0).equals(begin) = false) || s.can_undo()
+            return 35
+        ; an attribute the element is not declared to have: nothing changes
+        s.keep(0, one, 4, true)
+        s.keep(1, one, 7, true)
+        if (s.mark_attribute("span", "weight", true, "1") <> 0) || (s.xml(0).equals(begin) = false) || s.can_undo()
+            return 36
+        ; over a mark of another name with an element in it that says the
+        ; same: said once, around all of it
+        let three s.element_node(5) as u32
+        s.group()
+        s.keep(0, three, 0, true)
+        s.keep(1, three, 1, true)
+        if (s.mark_attribute("span", "size", true, "9") <> 1) || (s.xml(three).equals("<p><span size=\"9\"><b>a b</b></span></p>") = false)
+            return 40
+        if (s.mark_value("span", "size", &state).equals("9") = false) || (state <> 1)
+            return 41
+        if (s.undo() < 1) || (s.xml(0).equals(begin) = false) || s.can_undo()
+            return 42
+        s.close()
+        0
+    }
+
     ; Attributes of paragraphs: set on every paragraph the selection
     ; touches that takes them, taken away, and stepped through a list.
     procedure test_paragraph_attributes() returns int io

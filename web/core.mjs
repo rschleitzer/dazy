@@ -259,6 +259,25 @@ export class Core {
   // nothing selected, whether what is typed at the caret would be in one
   async marked(name) { return await this.#ask('dazy_marked', [], [name]) === 1; }
 
+  // A mark with a value -- an attribute of its element -- over what is
+  // selected: every piece of it comes to stand in an element of the name
+  // with the attribute at this value; with a value of null the attribute is
+  // taken from them, and an element left without any attribute goes. False
+  // where nothing changed.
+  async mark_attribute(name, attribute, value) {
+    return await this.#ask('dazy_mark_attribute', [value === null ? 0 : 1], [name, attribute, value ?? '']) === 1;
+  }
+  // the value such a mark has over what is selected (with nothing selected,
+  // of what is typed at the caret): the value, null for none anywhere,
+  // undefined where it is not the same all over
+  async mark_value(name, attribute) {
+    const state = await this.#ask('dazy_mark_value', [], [name, attribute]);
+    if (state === 0) return null;
+    if (state !== 1) return undefined;
+    const at = await this.#ask('dazy_said');
+    return this.library.text(at, await this.#ask('dazy_length'));
+  }
+
   // ---- attributes of paragraphs ----
   // the paragraph a node is or is in, -1 outside of one
   block_of(node) { return this.#ask('dazy_block_of', [node]); }

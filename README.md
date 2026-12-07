@@ -119,6 +119,20 @@ and what is typed next has the mark the other way. Text that is typed goes
 on as the character before it is: behind a mark it is in the mark, before
 it not.
 
+A mark may say more than that it is there -- a size, a colour. That is an
+attribute of its element, and the editor is given what a hand calls such a
+mark, its element and the attributes that are its value (`values: { size: {
+element: 'span', attributes: ['size'] }, colour: { element: 'span',
+attributes: ['red', 'green', 'blue'] } }`). `set_value('size', '14')` lays
+it over what is selected: elements of the name the selection reaches into
+are split at its ends, those in it take the attribute, what is in none
+comes into a new one, and those that have come to say the same side by side
+are one again; `set_value('size', null)` takes the attribute away, and an
+element left without any attribute goes. Marks of one element are attributes
+of the same elements, each set and taken on its own. `value_now` says what
+the selection has: the value, none, or not the same all over. With nothing
+selected the document stays, and what is typed next has the value.
+
 An attribute of a paragraph is set the same way: the editor is given what a
 hand calls it and the attribute that is it (`attributes: { align: {
 attribute: 'align' }, indent: { attribute: 'indent', steps: ['1', '2', '3']

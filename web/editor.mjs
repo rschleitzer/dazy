@@ -54,7 +54,7 @@ export function prolog_of(text) {
 }
 
 export class Editor {
-  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [] }) {
+  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [] }) {
     this.core = core;
     this.engine = engine;
     this.prolog = prolog;
@@ -68,6 +68,13 @@ export class Editor {
     // The marks of these documents: what a hand calls one ('bold') and the
     // element that is it ('b'). The editor knows no mark of its own.
     this.marks = marks;
+    // The marks that have a value, by what a hand calls them: { size:
+    // { element: 'span', attributes: ['size'] }, colour: { element: 'span',
+    // attributes: ['red', 'green', 'blue'] } } -- the value of one is a
+    // value for each of its attributes. Marks of one element are attributes
+    // of the same elements, each set and taken on its own; an element left
+    // without any attribute goes.
+    this.values = values;
     // The attributes of a paragraph a hand sets, by what it calls them:
     // { align: { attribute: 'align' }, indent: { attribute: 'indent',
     // steps: ['1', '2', '3'] } } -- `steps` for one that goes on and back.
@@ -94,6 +101,9 @@ export class Editor {
     // marks switched with nothing selected: what is typed next has them
     // the other way than the text it is typed into
     this.pending = new Set();
+    // marks with a value set with nothing selected (by what a hand calls
+    // them; null: taken away): what is typed next has them so
+    this.waiting = new Map();
     this.description = null;
     this.geometry = null;
     this.bound = 'after';
@@ -181,7 +191,7 @@ export class Editor {
     if (!extend) await this.core.keep(ANCHOR, holder, at, true);
     this.bound = bound;
     this.typing = false;
-    this.pending.clear();
+    this.pending.clear(); this.waiting.clear();
     return true;
   }
 
@@ -201,7 +211,7 @@ export class Editor {
   async #moved(extend, bound) {
     this.bound = bound;
     this.typing = false;
-    this.pending.clear();
+    this.pending.clear(); this.waiting.clear();
     if (!extend) await this.#collapse();
     return true;
   }
@@ -366,7 +376,7 @@ export class Editor {
       if (!wrong.boxes.some(box => box.page === page && x >= box.x && x <= box.x + box.width && y >= box.top && y <= box.top + box.height)) continue;
       this.typing = false;
       this.column = null;
-      this.pending.clear();
+      this.pending.clear(); this.waiting.clear();
       await this.core.keep(ANCHOR, wrong.from.holder, wrong.from.at, true);
       await this.core.keep(FOCUS, wrong.to.holder, wrong.to.at, false);
       this.bound = 'before';
@@ -477,7 +487,7 @@ export class Editor {
       if (!extend) await this.#collapse();
       this.bound = end ? 'before' : 'after';
       this.typing = false;
-      this.pending.clear();
+      this.pending.clear(); this.waiting.clear();
       return true;
     }
     const g = this.geometry;
@@ -520,7 +530,7 @@ export class Editor {
     if (!this.typing) await this.core.group();
     if (!await this.core.type(text)) return false;
     this.typing = true;
-    if (this.pending.size > 0) await this.#mark_typed(Array.from(text).length);
+    if (this.pending.size > 0 || this.waiting.size > 0) await this.#mark_typed(Array.from(text).length);
     return this.#changed();
   }
 
@@ -534,6 +544,7 @@ export class Editor {
       if (await this.core.marked(name)) await this.core.unmark(name);
       else await this.core.mark(name);
     }
+    for (const [handle, given] of this.waiting) await this.#value(this.values[handle], given);
     await this.#collapse();
   }
 
@@ -554,6 +565,53 @@ export class Editor {
     // (the selection stays what it was)
     await this.set();
     return true;
+  }
+
+  // A mark with a value (see `values`) laid over what is selected: a value
+  // for each of its attributes (one alone may be given as it is), or null
+  // to take the mark from it. With nothing selected the document does not
+  // change: what is typed next has the mark so. The selection stays.
+  async set_value(handle, values) {
+    const known = this.values[handle];
+    if (!known || !await this.core.kept(FOCUS)) return false;
+    const given = values === null ? null : Array.isArray(values) ? values.map(String) : [String(values)];
+    if (given && given.length !== known.attributes.length) return false;
+    if (!await this.selected()) {
+      this.waiting.set(handle, given);
+      return true;
+    }
+    this.typing = false;
+    await this.core.group();
+    if (!await this.#value(known, given)) return false;
+    // (the selection stays what it was)
+    await this.set();
+    return true;
+  }
+
+  // the attributes of such a mark, one after the other, over what is
+  // selected; whether one changed
+  async #value(known, given) {
+    let taken = false;
+    for (const [at, attribute] of known.attributes.entries())
+      if (await this.core.mark_attribute(known.element, attribute, given ? given[at] : null)) taken = true;
+    return taken;
+  }
+
+  // The value such a mark has over what is selected, or what is typed
+  // next will have: a value for each of its attributes (null for one that
+  // is not there), null without the mark, undefined where it is not the
+  // same all over.
+  async value_now(handle) {
+    const known = this.values[handle];
+    if (!known || !await this.core.kept(FOCUS)) return undefined;
+    if (!await this.selected() && this.waiting.has(handle)) return this.waiting.get(handle);
+    const now = [];
+    for (const attribute of known.attributes) {
+      const value = await this.core.mark_value(known.element, attribute);
+      if (value === undefined) return undefined;
+      now.push(value);
+    }
+    return now.every(value => value === null) ? null : now;
   }
 
   // An attribute of the paragraphs the selection touches (see
@@ -637,7 +695,7 @@ export class Editor {
     if (!await this.core.kept(FOCUS)) return 0;
     this.column = null;
     this.typing = false;
-    this.pending.clear();
+    this.pending.clear(); this.waiting.clear();
     const found = await this.core.find(text, !backward, exact, true);
     if (found > 0) this.bound = 'before';
     return found > 0 ? found : 0;
@@ -710,7 +768,7 @@ export class Editor {
     if (await this.core.kind(node) !== 1 || !await this.core.in_document(node)) return false;
     this.column = null;
     this.typing = false;
-    this.pending.clear();
+    this.pending.clear(); this.waiting.clear();
     const atom = await this.core.atom(node);
     if (atom >= 0) {
       const parent = await this.core.parent(atom), offset = await this.core.offset(atom);
@@ -771,7 +829,7 @@ export class Editor {
     if (!this.table || !await this.core.kept(FOCUS)) return false;
     this.column = null;
     this.typing = false;
-    this.pending.clear();
+    this.pending.clear(); this.waiting.clear();
     await this.core.group();
     if (!await command()) return false;
     await this.set();
@@ -958,7 +1016,7 @@ export class Editor {
   async paste_rich(paragraphs) {
     this.column = null;
     this.typing = false;
-    this.pending.clear();
+    this.pending.clear(); this.waiting.clear();
     if (paragraphs.length === 0 || !await this.core.kept(FOCUS)) return false;
     await this.core.group();
     if (await this.selected() && !await this.core.erase()) return false;
@@ -1015,7 +1073,7 @@ export class Editor {
   // after a command that changed the document: no selection, the caret
   // held to what stands before it, the page set anew
   async #changed() {
-    this.pending.clear();
+    this.pending.clear(); this.waiting.clear();
     await this.#collapse();
     this.bound = 'before';
     await this.set();

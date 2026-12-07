@@ -612,6 +612,25 @@ procedure dazy_marked(name: pointer[u8], length: i32) returns i32 mutable sessio
     0
 }
 
+; a mark with a value: the attribute on the elements of a name over what
+; is selected, set (has 0: taken); 1 taken
+procedure dazy_mark_attribute(has: i32, name: pointer[u8], name_length: i32, attribute: pointer[u8], attribute_length: i32, value: pointer[u8], value_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.mark_attribute(given(name, name_length), given(attribute, attribute_length), has <> 0, given(value, value_length))
+}
+
+; the value such a mark has over what is selected: 1 one value all over
+; (said), 0 none, -1 not the same all over
+procedure dazy_mark_value(name: pointer[u8], name_length: i32, attribute: pointer[u8], attribute_length: i32) returns i32 mutable session, out, said extern {
+    if session = null
+        return 0 - 2
+    var state: i32 0
+    let value session.mark_value(given(name, name_length), given(attribute, attribute_length), &state)
+    say(value)
+    state
+}
+
 ; ---- attributes of the paragraphs the selection touches ----
 
 ; the paragraph a node is or is in, -1 outside of one

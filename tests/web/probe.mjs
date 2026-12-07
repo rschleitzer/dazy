@@ -1232,6 +1232,80 @@ let steps_walked = 0;
   await pristine('islands, all back');
 }
 
+// ---- the editor: marks with a value ----
+// (a document of its own: a mark that has a size and a colour as attributes)
+{
+  const note_dtd = '<!ELEMENT note (p+)>\n<!ELEMENT p (#PCDATA|b|span)*>\n<!ELEMENT b (#PCDATA|span)*>\n<!ELEMENT span (#PCDATA|b|span)*>\n'
+    + '<!ATTLIST span size CDATA #IMPLIED red CDATA #IMPLIED green CDATA #IMPLIED blue CDATA #IMPLIED>\n';
+  const note = '<?xml version="1.0"?>\n<!DOCTYPE note SYSTEM "note.dtd">\n<note><p>one two three</p><p>four</p></note>\n';
+  const note_dsl = `<!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN">
+<style-sheet>
+<style-specification>
+<style-specification-body>
+(element note
+  (make simple-page-sequence
+    page-width: 120mm page-height: 90mm
+    left-margin: 12mm right-margin: 12mm top-margin: 12mm bottom-margin: 12mm
+    font-family-name: "Helvetica" font-size: 10pt line-spacing: 13pt
+    (process-children)))
+(element p (make paragraph space-after: 5pt (process-children)))
+(element b (make sequence font-weight: 'bold (process-children)))
+(element span
+  (make sequence
+    font-size: (let ((s (attribute-string "size"))) (if s (* (string->number s) 1pt) (inherited-font-size)))
+    (process-children)))
+</style-specification-body>
+</style-specification>
+</style-sheet>
+`;
+  const note_core = new Core(await WebAssembly.compile(readFileSync(join(core_dir, 'core.wasm'))),
+    { cwd: '/work', files: new core_wasi.MemoryFiles({ '/work/xml.dcl': declaration, '/work/note.dtd': note_dtd, '/work/note.xml': note }) });
+  const note_engine = new Engine(await WebAssembly.compile(readFileSync(join(engine_dir, 'engine.wasm'))),
+    { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work',
+      files: new engine_wasi.MemoryFiles({ '/work/xml.dcl': declaration, '/work/note.dtd': note_dtd, '/work/note.dsl': note_dsl }) });
+  const valued = new Editor({ core: note_core, engine: note_engine, prolog: prolog_of(note), stylesheet: 'note.dsl', declaration: 'xml.dcl', paragraph: 'p', marks: { bold: 'b' },
+    values: { size: { element: 'span', attributes: ['size'] }, colour: { element: 'span', attributes: ['red', 'green', 'blue'] } } });
+  if ((await valued.open('note.xml')).status !== 0) fail('the editor does not open the note');
+  const original = await note_core.xml();
+  const p1 = await note_core.element_node(1);
+  const select = async (from, to) => { await note_core.keep(0, p1, from); await note_core.keep(1, p1, to); };
+  const first_line = () => valued.description.pages[0].lines[0];
+  const narrow = first_line()[2];
+
+  // a size over a word: an element with the attribute, the word set larger, the selection as it was
+  await select(4, 7);
+  if (await valued.value_now('size') !== null) fail(`a word without the mark has the value ${JSON.stringify(await valued.value_now('size'))}`);
+  if (!await valued.set_value('size', '20') || !(await note_core.xml()).includes('<p>one <span size="20">two</span> three</p>')) fail(`a size over a word makes ${await note_core.xml()}`);
+  if (JSON.stringify(await valued.value_now('size')) !== '["20"]' || await valued.copy() !== 'two') fail(`the word with a size has ${JSON.stringify(await valued.value_now('size'))}, selected is ${JSON.stringify(await valued.copy())}`);
+  if (!(first_line()[2] > narrow)) fail(`the line with a word of 20pt is ${first_line()[2]} wide, without it ${narrow}`);
+  // the same value again changes nothing
+  if (await valued.set_value('size', '20')) fail('the value a word has, set again, is taken as a change');
+  // a mark of three attributes is set as one, and taken back as one
+  if (!await valued.set_value('colour', ['1', '0', '0']) || !(await note_core.xml()).includes('<span size="20" red="1" green="0" blue="0">two</span>')) fail(`a colour over the word makes ${await note_core.xml()}`);
+  if (JSON.stringify(await valued.value_now('colour')) !== '["1","0","0"]') fail(`the colour of the word is ${JSON.stringify(await valued.value_now('colour'))}`);
+  if (await valued.set_value('colour', ['1'])) fail('a colour of one value is taken');
+  if (!await valued.undo() || !(await note_core.xml()).includes('<p>one <span size="20">two</span> three</p>')) fail(`the colour taken back leaves ${await note_core.xml()}`);
+  // over more than the word: not the same all over; then one value for all of it, in one element
+  await select(0, 5);
+  if (await valued.value_now('size') !== undefined) fail(`text with and without a size has the value ${JSON.stringify(await valued.value_now('size'))}`);
+  if (!await valued.set_value('size', '20') || !(await note_core.xml()).includes('<p><span size="20">one two</span> three</p>')) fail(`the size over the text before the word too makes ${await note_core.xml()}`);
+  // the mark taken from all of it: the element is gone
+  if (!await valued.set_value('size', null) || await note_core.xml() !== original) fail(`the size taken away leaves ${await note_core.xml()}`);
+  if (first_line()[2] !== narrow) fail('the line without the size is not the line it was');
+  while (await note_core.can_undo()) await valued.undo();
+  if (await note_core.xml() !== original) fail('the sizes taken back do not leave the note it was');
+
+  // with nothing selected: what is typed next has the value, and goes on with it
+  await select(13, 13);
+  if (!await valued.set_value('size', '8') || await note_core.xml() !== original) fail('a size set with nothing selected changes the document');
+  if (JSON.stringify(await valued.value_now('size')) !== '["8"]') fail(`the size waiting for what is typed is ${JSON.stringify(await valued.value_now('size'))}`);
+  if (!await valued.insert('!') || !(await note_core.xml()).includes('three<span size="8">!</span></p>')) fail(`typed with a size waiting: ${await note_core.xml()}`);
+  if (!await valued.insert('?') || !(await note_core.xml()).includes('three<span size="8">!?</span></p>')) fail(`typed on behind it: ${await note_core.xml()}`);
+  if (JSON.stringify(await valued.value_now('size')) !== '["8"]') fail(`the size at the caret behind what was typed is ${JSON.stringify(await valued.value_now('size'))}`);
+  while (await note_core.can_undo()) await valued.undo();
+  if (await note_core.xml() !== original) fail('what was typed with a size, taken back, does not leave the note it was');
+}
+
 if (failures.length > 0) {
   for (const f of failures) console.log('dazy-web: FAIL ' + f);
   process.exit(1);

@@ -1984,7 +1984,8 @@ define Session
                 continue
             }
             ; the stretch from here: text, and elements the selection
-            ; covers that make no paragraph and are not locked
+            ; covers that make no paragraph, are not locked, and are not
+            ; of the name themselves
             var j at
             var text_to at
             var only_text true
@@ -2000,7 +2001,7 @@ define Session
                 {
                     if order(h, j + 1, lh, la) > 0
                         break
-                    if is_block(x) || (document.protection_of(x) = P_LOCKED)
+                    if is_block(x) || (document.protection_of(x) = P_LOCKED) || (tree.name_number(x) = name)
                         break
                     only_text := false
                 }
@@ -2176,6 +2177,297 @@ define Session
             }
         }
         seen
+    }
+
+    ; ---- marks with a value ----
+    ;
+    ; A mark may say more than that it is there: a size, a colour. That is
+    ; an attribute of its element, and an element of the name may carry
+    ; several of them, each set and taken on its own. An element of the
+    ; name left without any attribute says nothing, and goes.
+
+    ; the nearest element of a name a node is or is in that has an
+    ; attribute, NONE without one
+    function valued_above(this: Session, n: u32, name: u32, attribute: u32) returns u32
+    {
+        var e n
+        while e <> NONE
+        {
+            if tree.is_element(e)
+            {
+                if tree.name_number(e) = name
+                {
+                    if tree.attribute_index(e, attribute) <> NONE
+                        return e
+                }
+            }
+            e := tree.parent_of(e)
+        }
+        NONE
+    }
+
+    ; The attribute on every element of a name the selection (slots 6 and
+    ; 7) covers: set, or with `has` false taken -- also from one in an
+    ; element that says the same already -- and an element left without
+    ; any attribute gives its place to its content. How many elements
+    ; changed; -1 where such an element would not go.
+    procedure value_within(mutable this: ref[Session], name: u32, attribute: u32, has: bool, value: String) returns i32
+    {
+        var taken: i32 0
+        kept_node.put(5, kept_node[6])
+        kept_offset.put(5, kept_offset[6])
+        kept_behind.put(5, false)
+        while true
+        {
+            let h kept_node[5]
+            let at kept_offset[5]
+            if order(h, at, kept_node[7], kept_offset[7]) >= 0
+                break
+            var e: u32 NONE
+            let kind unit(h, at, &e)
+            if kind = (K_ELEMENT as i32)
+            {
+                if document.protection_of(e) <> P_FREE
+                    kept_offset.put(5, at + 1)
+                else
+                {
+                    var gone false
+                    if (tree.name_number(e) = name) && (order(h, at + 1, kept_node[7], kept_offset[7]) <= 0)
+                    {
+                        let index tree.attribute_index(e, attribute)
+                        ; (said around it already: not again here)
+                        var set has
+                        if has
+                        {
+                            let around valued_above(tree.parent_of(e), name, attribute)
+                            if around <> NONE
+                            {
+                                if tree.attribute_value_of(tree.attribute_at(around, tree.attribute_index(around, attribute))).equals(value)
+                                    set := false
+                            }
+                        }
+                        var differs index <> NONE
+                        if set
+                        {
+                            differs := true
+                            if index <> NONE
+                                differs := tree.attribute_value_of(tree.attribute_at(e, index)).equals(value) = false
+                        }
+                        if differs
+                        {
+                            if take(Step(S_ATTRIBUTE, e, 0, 0, NONE, attribute, NONE, set, value), false) = 1
+                                taken := taken + 1
+                        }
+                        if tree.first_attribute(e) = NONE
+                        {
+                            ; (the cursor stays: what was in it stands there now)
+                            if take(Step(S_UNWRAP, e, 0, 0, NONE, NONE, 0, false, String()), false) = 0
+                                return 0 - 1
+                            gone := true
+                        }
+                    }
+                    if gone = false
+                    {
+                        kept_node.put(5, e)
+                        kept_offset.put(5, 0)
+                    }
+                }
+            }
+            else if kind = (K_TEXT as i32)
+                kept_offset.put(5, at + 1)
+            else
+            {
+                if tree.is_element(h) = false
+                    break
+                kept_offset.put(5, tree.offset_of(h) + 1)
+                kept_node.put(5, tree.parent_of(h))
+            }
+        }
+        taken
+    }
+
+    ; The elements of a name that stand side by side in the selection
+    ; (slots 6 and 7) or at its two ends, with the same attributes, are
+    ; one again.
+    procedure mend_within(mutable this: ref[Session], name: u32)
+    {
+        var again true
+        while again
+        {
+            again := false
+            var h kept_node[6]
+            var at kept_offset[6]
+            while again = false
+            {
+                if order(h, at, kept_node[7], kept_offset[7]) > 0
+                    break
+                var e: u32 NONE
+                let kind unit(h, at, &e)
+                if kind = (K_ELEMENT as i32)
+                {
+                    if (tree.name_number(e) = name) && (at > 0)
+                    {
+                        var left: u32 NONE
+                        if unit(h, at - 1, &left) = (K_ELEMENT as i32)
+                        {
+                            if tree.name_number(left) = name
+                            {
+                                let before document.done_count()
+                                mend_at(h, at)
+                                if document.done_count() <> before
+                                    again := true
+                            }
+                        }
+                    }
+                    if again = false
+                    {
+                        if order(h, at, kept_node[7], kept_offset[7]) >= 0
+                            break
+                        if document.protection_of(e) <> P_FREE
+                            at := at + 1
+                        else
+                        {
+                            h := e
+                            at := 0
+                        }
+                    }
+                }
+                else if kind = (K_TEXT as i32)
+                    at := at + 1
+                else
+                {
+                    if tree.is_element(h) = false
+                        break
+                    at := tree.offset_of(h) + 1
+                    h := tree.parent_of(h)
+                }
+            }
+        }
+    }
+
+    ; A mark with a value over what is selected (slots 0 and 1): every
+    ; piece of it comes to stand in an element of the name that has the
+    ; attribute at this value. Elements of the name the selection reaches
+    ; into are split at its ends; those in it take the attribute; what is
+    ; in none comes into a new one. With `has` false the attribute is
+    ; taken from them. 1 taken; 0 nothing selected, nothing to change, or
+    ; a step was refused -- and nothing has changed.
+    procedure mark_attribute(mutable this: ref[Session], name: String, attribute: String, has: bool, value: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        if span() = false
+            return refuse(NONE, R_NODE, 0)
+        let caret_last order(n0, o0, n1, o1) <= 0
+        let done document.done_count()
+        let n tree.intern(name)
+        let a tree.intern(attribute)
+        var taken split_out(7, n)
+        if taken = 1
+            taken := split_out(6, n)
+        if taken = 1
+        {
+            if has
+                taken := cover(n)
+            taken := value_within(n, a, has, value)
+            if taken > 0
+                mend_within(n)
+        }
+        span_done(caret_last)
+        if taken < 1
+            return give_up(done, n0, o0, n1, o1)
+        1
+    }
+
+    ; The value such a mark has over what is selected: for every piece of
+    ; its text the attribute of the nearest element of the name around it
+    ; that has one. `state` 1: one value all over, and that is returned; 0:
+    ; none anywhere; -1: not the same all over. With nothing selected, of
+    ; what is typed at the caret.
+    procedure mark_value(mutable this: ref[Session], name: String, attribute: String, mutable state: ref[i32]) returns String
+    {
+        state := 0
+        let n name_known(name)
+        let a name_known(attribute)
+        if (n = NONE) || (a = NONE) || (kept_node[1] = NONE)
+            return String()
+        if (kept_node[0] = kept_node[1]) && (kept_offset[0] = kept_offset[1])
+        {
+            ; where what is typed there would come to stand
+            var th kept_node[1]
+            var tat kept_offset[1]
+            settle(&th, &tat)
+            let above valued_above(th, n, a)
+            if above = NONE
+                return String()
+            state := 1
+            return tree.attribute_value_of(tree.attribute_at(above, tree.attribute_index(above, a)))
+        }
+        if span() = false
+            return String()
+        var h kept_node[6]
+        var at kept_offset[6]
+        let lh kept_node[7]
+        let la kept_offset[7]
+        kept_node.put(6, NONE)
+        kept_node.put(7, NONE)
+        var bare false
+        var first: u32 NONE
+        while true
+        {
+            if order(h, at, lh, la) >= 0
+                break
+            var e: u32 NONE
+            let kind unit(h, at, &e)
+            var here kind = (K_TEXT as i32)
+            if kind = (K_ELEMENT as i32)
+            {
+                ; (what comes and goes as a whole is a piece of text here)
+                if document.protection_of(e) = P_ATOMIC
+                    here := true
+                else
+                {
+                    h := e
+                    at := 0
+                }
+            }
+            else if kind < 0
+            {
+                if tree.is_element(h) = false
+                    break
+                at := tree.offset_of(h) + 1
+                h := tree.parent_of(h)
+            }
+            if here
+            {
+                let above valued_above(h, n, a)
+                if above = NONE
+                    bare := true
+                else
+                {
+                    let record tree.attribute_at(above, tree.attribute_index(above, a))
+                    if first = NONE
+                        first := record
+                    else if tree.attribute_value_of(first).equals(tree.attribute_value_of(record)) = false
+                    {
+                        state := 0 - 1
+                        return String()
+                    }
+                }
+                if bare && (first <> NONE)
+                {
+                    state := 0 - 1
+                    return String()
+                }
+                at := at + 1
+            }
+        }
+        if first = NONE
+            return String()
+        state := 1
+        tree.attribute_value_of(first)
     }
 
     ; ---- attributes of paragraphs ----
