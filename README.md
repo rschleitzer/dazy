@@ -255,11 +255,10 @@ document as far as the editor was given elements for them and the document
 takes them there; everything else of HTML is left out. With the Shift key
 held (Ctrl+Shift+V) what is put in is the text.
 
-Until the next release of Scaly this branch needs a Scaly built from its
-branch `prelude-and-narrowed-methods`: the tests of the package call
-`print`, and the session has a method named `unwrap`. And until the next
-release of dazzle, an engine built from its branch `paragraph-origins`
-(without it the editor knows no paragraphs).
+It needs Scaly 0.2.38 or newer: the tests of the package call `print`, and
+the session has a method named `unwrap`. And an engine built from a dazzle
+of 2026-12-07 or newer, which says with every line the paragraph it was
+made for (without it the editor knows no paragraphs).
 
 The page is set anew for every stroke of a key, all of it.
 `node tests/web/long.mjs <core-dir> <engine-dir> tests/data` prints what
