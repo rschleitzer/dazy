@@ -441,20 +441,30 @@ export class Editor {
   // take back. This is a step of the host -- it is taken where the user
   // may change nothing, so a field that comes and goes as a whole, also
   // one in a part that is locked, is filled this way; whoever calls says
-  // what may be filled. The element is selected then. False where the
-  // document does not take the text there, and where nothing would change.
-  async fill(node, text) {
+  // what may be filled. With it, attributes of the element are set (a
+  // value) or taken from it (null): what a field says about what it holds.
+  // The element is selected then. False where the document does not take
+  // the text or an attribute there, and where nothing would change.
+  async fill(node, text, attributes = {}) {
     if (await this.core.kind(node) !== 1 || !await this.core.in_document(node)) return false;
     const lines = this.line_break ? text.split('\n') : [text.replace(/\n/g, ' ')];
-    if (JSON.stringify(await this.#lines(node)) === JSON.stringify(lines)) return false;
+    const said = [];
+    for (const [name, value] of Object.entries(attributes)) if (await this.core.attribute(node, name) !== value) said.push([name, value]);
+    const same = JSON.stringify(await this.#lines(node)) === JSON.stringify(lines);
+    if (same && said.length === 0) return false;
     this.column = null;
     this.typing = false;
     this.pending.clear(); this.waiting.clear();
     await this.core.group();
     let steps = 0;
     const step = async taken => { if (taken) steps++; return taken; };
-    let taken = await step(await this.core.replace_text(node, 0, await this.core.units(node), lines[0], true));
-    for (let i = 1; taken && i < lines.length; i++) {
+    let taken = true;
+    for (const [name, value] of said) {
+      if (!taken) break;
+      taken = await step(await (value === null ? this.core.remove_attribute(node, name, true) : this.core.set_attribute(node, name, value, true)));
+    }
+    if (taken && !same) taken = await step(await this.core.replace_text(node, 0, await this.core.units(node), lines[0], true));
+    for (let i = 1; taken && !same && i < lines.length; i++) {
       taken = await step(await this.core.insert_element(node, await this.core.units(node), this.line_break, true));
       if (taken && lines[i].length > 0) taken = await step(await this.core.replace_text(node, await this.core.units(node), await this.core.units(node), lines[i], true));
     }

@@ -1310,7 +1310,7 @@ let steps_walked = 0;
 // (a document of its own: a field in a paragraph the user may write in, and one in a part that is locked)
 {
   const form_dtd = '<!ELEMENT form (fixed, p+)>\n<!ELEMENT fixed (#PCDATA|field|br)*>\n<!ELEMENT p (#PCDATA|field|br)*>\n'
-    + '<!ELEMENT field (#PCDATA|br)*>\n<!ATTLIST field name CDATA #REQUIRED>\n<!ELEMENT br EMPTY>\n';
+    + '<!ELEMENT field (#PCDATA|br)*>\n<!ATTLIST field name CDATA #REQUIRED open (yes) #IMPLIED>\n<!ELEMENT br EMPTY>\n';
   const form = '<?xml version="1.0"?>\n<!DOCTYPE form SYSTEM "form.dtd">\n'
     + '<form><fixed>To <field name="who">someone</field>.</fixed><p>Dear <field name="name">reader</field>, hello.</p><p>bye</p></form>\n';
   const form_dsl = `<!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN">
@@ -1360,6 +1360,12 @@ let steps_walked = 0;
   if (await filled.fill(open_field, 'Ada\nLovelace')) fail('filling a field with the two lines it says is taken');
   if (!await filled.undo() || !(await form_core.xml()).includes('<field name="name">Ada</field>')) fail(`the second filling taken back leaves ${await form_core.xml()}`);
   if (!await filled.undo() || await form_core.xml() !== original) fail(`the filling taken back leaves ${await form_core.xml()}`);
+  // with it an attribute set, and taken again: one thing to take back each; an attribute alone is a change too, one the document does not take is none
+  if (!await filled.fill(open_field, 'Ada', { open: 'yes' }) || !(await form_core.xml()).includes('<field name="name" open="yes">Ada</field>')) fail(`a field filled with an attribute makes ${await form_core.xml()}`);
+  if (await filled.fill(open_field, 'Ada', { open: 'yes' })) fail('filling a field with what it says and has is taken');
+  if (!await filled.fill(open_field, 'Ada', { open: null }) || !(await form_core.xml()).includes('<field name="name">Ada</field>')) fail(`an attribute taken from a field leaves ${await form_core.xml()}`);
+  if (await filled.fill(open_field, 'Bea', { open: 'no' }) || !(await form_core.xml()).includes('<field name="name">Ada</field>')) fail(`a value the declaration has not is taken: ${await form_core.xml()}`);
+  if (!await filled.undo() || !await filled.undo() || await form_core.xml() !== original) fail(`the fillings with an attribute taken back leave ${await form_core.xml()}`);
   // filled with nothing: the field stays, without content
   if (!await filled.fill(open_field, '') || !(await form_core.xml()).includes('<p>Dear <field name="name"/>, hello.</p>')) fail(`a field filled with nothing makes ${await form_core.xml()}`);
   await filled.undo();
