@@ -376,6 +376,9 @@ export class Core {
   // the outermost element a node is or is in that comes and goes as a
   // whole (an atomic one, see `protect`): its node, -1 for none
   atom(node) { return this.#ask('dazy_atom', [node]); }
+  // whether a node is in what the user may not change (a locked element
+  // is it, or is around it)
+  async locked(node) { return await this.#ask('dazy_locked', [node]) === 1; }
 
   // ---- commands ----
   // Each is the user's, is taken as a whole or refused (false: see

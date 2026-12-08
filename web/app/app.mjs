@@ -8,9 +8,12 @@
 // &handles=... the file that says what a hand calls the elements and
 // attributes of these documents (see Editor): the marks, the attributes of
 // paragraphs, the element that breaks a line. The bar of buttons is made
-// from it; without the file there is none.
+// from it; without the file there is none. The file may also name what the
+// user may not change ("locked": names of elements) and what comes and
+// goes as a whole ("atomic"): such an element is a field here, asked for
+// by a click on it or by the F2 key at it, and filled with a text.
 import { MemoryFiles } from './wasi.mjs';
-import { Core } from './core.mjs';
+import { Core, LOCKED, ATOMIC } from './core.mjs';
 import { Engine } from './engine.mjs';
 import { Editor, prolog_of } from './editor.mjs';
 import { View } from './view.mjs';
@@ -190,18 +193,36 @@ function beside(element, editor, view, told) {
 
 // The context menu on a misspelled word: what might be meant, and the word
 // into the user's own words (kept for the page's lifetime here; a host
-// that keeps them longer gives them again with `editor.learn`).
+// that keeps them longer gives them again with `editor.learn`). Asked for
+// by a key (`keyboard`) the menu takes the keys: the arrows go through it,
+// Enter takes an entry, Escape gives the keys back to the text.
 function words(menu, editor, view) {
   const close = () => { menu.style.display = 'none'; };
+  const back = () => { close(); view.input.focus({ preventScroll: true }); };
+  menu.setAttribute('role', 'menu');
   const entry = (label, command) => {
     const button = document.createElement('button');
     button.textContent = label;
+    button.setAttribute('role', 'menuitem');
     // (the mouse button must not take the focus from the text)
     button.addEventListener('mousedown', event => event.preventDefault());
     button.addEventListener('click', () => { close(); view.run(command); view.input.focus({ preventScroll: true }); });
     return button;
   };
-  view.on_misspelled = ({ word, suggestions, x, y }) => {
+  menu.addEventListener('keydown', event => {
+    const entries = Array.from(menu.querySelectorAll('button')), at = entries.indexOf(document.activeElement);
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); back(); }
+    else if (event.key === 'Enter' || event.key === ' ') {
+      // (taken here, so that the text, which has the keys again then, is
+      // not given the key too)
+      event.preventDefault();
+      entries[at]?.click();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      entries[(at + (event.key === 'ArrowDown' ? 1 : entries.length - 1)) % entries.length]?.focus();
+    }
+  });
+  view.on_misspelled = ({ word, suggestions, x, y, keyboard }) => {
     menu.replaceChildren();
     for (const suggestion of suggestions) menu.appendChild(entry(suggestion, () => editor.correct(suggestion)));
     if (suggestions.length === 0) {
@@ -214,9 +235,42 @@ function words(menu, editor, view) {
     menu.style.left = x + 'px';
     menu.style.top = y + 'px';
     menu.style.display = 'block';
+    if (keyboard) menu.querySelector('button')?.focus();
   };
   document.addEventListener('mousedown', event => { if (!menu.contains(event.target)) close(); });
   document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+}
+
+// An element that comes and goes as a whole is a field here: asked for (a
+// click on it, the F2 key at it), it says what it holds in a line to
+// type in; Enter fills it with that, Escape leaves it as it is.
+function fields(box, editor, view) {
+  const line = document.createElement('input');
+  line.setAttribute('aria-label', 'Field');
+  box.appendChild(line);
+  let asked = -1;
+  const close = () => { box.style.display = 'none'; asked = -1; view.input.focus({ preventScroll: true }); };
+  line.addEventListener('keydown', event => {
+    // (the key is done with here: the text, which has the keys again, is
+    // not to be given it too)
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
+    else if (event.key === 'Enter') {
+      event.preventDefault();
+      const node = asked, text = line.value;
+      close();
+      view.run(() => editor.fill(node, text));
+    }
+  });
+  line.addEventListener('blur', () => { if (asked >= 0) { box.style.display = 'none'; asked = -1; } });
+  view.on_atom = async ({ node, x, y }) => {
+    asked = node;
+    line.value = await editor.copy();
+    box.style.left = x + 'px';
+    box.style.top = y + 'px';
+    box.style.display = 'block';
+    line.focus();
+    line.select();
+  };
 }
 
 async function bytes(path) {
@@ -237,6 +291,9 @@ try {
   const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration: 'xml.dcl', ...handles });
   const opened = await editor.open(name);
   if (opened.status !== 0) throw new Error(`${name} is not opened (${opened.status})\n${opened.messages}`);
+  // what the user may not change, and what comes and goes as a whole
+  for (const element of handles.locked ?? []) await core.protect(LOCKED, element);
+  for (const element of handles.atomic ?? []) await core.protect(ATOMIC, element);
   // a dictionary beside the sample, when there is one (web/app/build.sh)
   let spelling = '';
   const rules = await fetch('sample/dictionary.aff'), listed = await fetch('sample/dictionary.dic');
@@ -258,6 +315,7 @@ try {
   beside(document.getElementById('beside'), editor, view, told);
   finder(document.getElementById('find'), editor, view);
   words(document.getElementById('words'), editor, view);
+  if ((handles.atomic ?? []).length > 0) fields(document.getElementById('field'), editor, view);
   await view.on_change();
   said.textContent = `${name}, set by ${stylesheet}: click into the text and type${spelling}`;
   // for a look from the console

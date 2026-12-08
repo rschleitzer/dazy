@@ -43,6 +43,10 @@ import { from_html, to_html } from './clipboard.mjs';
 // and one to look around with
 const ANCHOR = 0, FOCUS = 1, SCOUT = 2;
 
+// in the text of a paragraph (`reading`): what stands for an element
+// without content, and the hyphen a line may be broken at
+const OBJECT = String.fromCodePoint(0xFFFC), SOFT_HYPHEN = String.fromCodePoint(0xAD);
+
 // What stands before the document element of an XML document: the XML
 // declaration, the document type declaration with its subset, comments.
 // It is the host's to keep: the core writes the document element only.
@@ -1084,9 +1088,9 @@ export class Editor {
   //
   // What a text area nobody sees is given (view.mjs), so that whoever
   // reads the screen to its user has a text to read from and a caret in
-  // it: { text, start, end, backward } -- the paragraph the caret is in as
-  // plain text, and the selection as offsets in it (JavaScript's, as a text
-  // area counts), `backward` when the caret is its beginning.
+  // it: { text, start, end, backward, breaks } -- the paragraph the caret
+  // is in as plain text, and the selection as offsets in it (JavaScript's,
+  // as a text area counts), `backward` when the caret is its beginning.
   //
   // The text: the paragraph's characters in the order of the document; a
   // line feed for a line break in it; U+FFFC for any other element without
@@ -1094,20 +1098,88 @@ export class Editor {
   // any other (the caret is never in it), and so does a part that is
   // locked: it is there to be read.
   //
+  // THE LINES OF THE TEXT ARE THE LINES OF THE PAGE: where the page begins
+  // a new line of the paragraph the text has a line feed the document has
+  // not, and `breaks` says where those are (offsets in the text, rising).
+  // Whoever reads line by line reads what a line of the page says, and a
+  // step down is a step into the next line of the text. A line feed is
+  // all a text area has to end a line with, so a line the page broke and a
+  // line break of the document read alike; they differ in `breaks` only --
+  // which is what counts where the text is changed (`retype`, `select`
+  // count the characters of the document). Two things keep the lines
+  // apart from what would mislead: white space that is a line feed, a
+  // carriage return or a tab in the document is a space in the text (the
+  // page sets it as one), and a line the page broke at a soft hyphen goes
+  // on in the text (the word stays one word).
+  //
+  // A caret where the page broke a line is before the line feed when it
+  // shows at the end of the line, behind it when it shows at the beginning
+  // of the next.
+  //
   // A selection that reaches out of the paragraph is shown as far as it
   // lies in it: from the caret to the paragraph's end on the anchor's side.
   // Outside of every paragraph there is nothing to read ('').
   async reading() {
-    const nothing = { text: '', start: 0, end: 0, backward: false };
+    const nothing = { text: '', start: 0, end: 0, backward: false, breaks: [] };
     const { anchor, focus } = await this.selection();
     if (!focus) return nothing;
     const block = await this.core.block_of(focus.holder);
     if (block < 0) return nothing;
-    const places = [focus, anchor ?? focus], found = [-1, -1];
-    let text = '';
+    // the lines the two ends show in: an end where a line was broken is
+    // read in its line
+    const line = await this.#caret_line();
+    let other = line;
+    if (anchor && await this.selected()) {
+      const keep = this.bound;
+      this.bound = 'after';
+      const edge = await this.#shown(anchor.holder, anchor.at);
+      this.bound = keep;
+      other = edge && !edge.mark ? edge.line : Infinity;
+    }
+    const { text, found, breaks } = await this.#read(block, [focus, anchor ?? focus], [line, other]);
+    if (found[0] < 0) return { ...nothing, text, breaks };
+    if (found[1] < 0) {
+      // the anchor is in another paragraph: before this one, or behind it
+      const ends = await this.#ends();
+      found[1] = !ends ? found[0] : ends.forward ? 0 : text.length;
+    }
+    return { text, start: Math.min(found[0], found[1]), end: Math.max(found[0], found[1]), backward: found[0] < found[1], breaks };
+  }
+
+  // What an element says as a text area holds it (see `reading`), and
+  // where places of the document are in that text: { text, found, breaks }
+  // -- `found` an offset for each of `places` (-1 for one that is not in
+  // the element). `lines` says for each place the line of the page it is
+  // read in: where the page broke a line exactly at the place, it is
+  // behind the line feed if that line is the new one or a later one.
+  async #read(element, places = [], lines = []) {
     const core = this.core, line_break = this.line_break;
-    // the places that are the offset `unit` of `holder`: here in the text
-    const here = (holder, unit) => {
+    // the places before the first character of every line of the
+    // paragraph but its first
+    const soft = [];
+    for (const line of (this.geometry.block_lines.get(await core.element_index(element)) ?? []).slice(1)) {
+      const edge = this.geometry.line_start(line);
+      if (!edge || edge.empty) continue;
+      const place = await this.#place(edge);
+      if (place.at >= 0) soft.push({ ...place, line });
+    }
+    const found = places.map(() => -1), breaks = [];
+    let text = '';
+    // the place that is the offset `unit` of `holder` is here in the text
+    const spot = (holder, unit) => {
+      const broken = soft.find(s => !s.done && s.holder === holder && s.at === unit);
+      if (broken) {
+        broken.done = true;
+        // (not behind a line break of the document: that line is ended;
+        // not behind a soft hyphen: the word goes on)
+        if (text !== '' && !text.endsWith('\n') && !text.endsWith(SOFT_HYPHEN)) {
+          places.forEach((place, i) => {
+            if (found[i] < 0 && place.holder === holder && place.at === unit && !(lines[i] >= broken.line)) found[i] = text.length;
+          });
+          breaks.push(text.length);
+          text += '\n';
+        }
+      }
       places.forEach((place, i) => { if (found[i] < 0 && place.holder === holder && place.at === unit) found[i] = text.length; });
     };
     const say = async holder => {
@@ -1116,38 +1188,148 @@ export class Editor {
         const kind = await core.kind(child);
         if (kind === 2) {
           // a text: every character a unit
-          const characters = Array.from(await core.text(child));
-          places.forEach((place, i) => {
-            if (found[i] < 0 && place.holder === holder && place.at >= unit && place.at <= unit + characters.length)
-              found[i] = text.length + characters.slice(0, place.at - unit).join('').length;
-          });
-          text += characters.join('');
-          unit += characters.length;
+          for (const character of Array.from(await core.text(child))) {
+            spot(holder, unit);
+            text += character === '\n' || character === '\r' || character === '\t' ? ' ' : character;
+            unit += 1;
+          }
         } else if (kind === 1) {
-          here(holder, unit);
+          spot(holder, unit);
           if (line_break !== '' && await core.name(child) === line_break) text += '\n';
-          else if (await core.first(child) < 0) text += '\uFFFC';
+          else if (await core.first(child) < 0) text += OBJECT;
           else await say(child);
           unit += 1;
         }
       }
-      here(holder, unit);
+      spot(holder, unit);
     };
-    await say(block);
-    if (found[0] < 0) return { ...nothing, text };
-    if (found[1] < 0) {
-      // the anchor is in another paragraph: before this one, or behind it
-      const ends = await this.#ends();
-      found[1] = !ends ? found[0] : ends.forward ? 0 : text.length;
+    await say(element);
+    return { text, found, breaks };
+  }
+
+  // A place kept in a slot goes on (or back) over `count` characters as
+  // `reading` counts them, without the line feeds of `breaks`: a step of
+  // the core for each character -- but an element that comes and goes as
+  // a whole is one step and as many characters as it says. False, and the
+  // place where the last whole step left it, where the paragraph ends
+  // before that many, and where the count ends inside such an element --
+  // unless `near`: then the place stays before the element or goes behind
+  // it, whichever is nearer (true).
+  async #cross(slot, forward, count, near = false) {
+    const core = this.core;
+    const from = await core.kept(slot);
+    if (!from) return false;
+    const block = await core.block_of(from.holder);
+    while (count > 0) {
+      const before = await core.kept(slot);
+      const { moved } = await core.move(slot, forward);
+      const at = moved ? await core.kept(slot) : null;
+      if (!at || await core.block_of(at.holder) !== block) {
+        if (at) await core.keep(slot, before.holder, before.at, true);
+        return false;
+      }
+      const atom = await this.#crossed(at, forward);
+      const length = atom < 0 ? 1 : Math.max(1, Array.from((await this.#read(atom)).text).length);
+      if (length > count) {
+        if (near && count * 2 >= length) return true;
+        await core.keep(slot, before.holder, before.at, true);
+        return near;
+      }
+      count -= length;
     }
-    return { text, start: Math.min(found[0], found[1]), end: Math.max(found[0], found[1]), backward: found[0] < found[1] };
+    return true;
+  }
+
+  // the element that comes and goes as a whole which a step of the core
+  // crossed that ended at a place (forward: it stands before the place;
+  // back: behind it), -1 for a step over anything else
+  async #crossed(at, forward) {
+    if (forward && at.at < 1) return -1;
+    const unit = await this.core.unit(at.holder, forward ? at.at - 1 : at.at);
+    return unit.kind === 1 && await this.core.atom(unit.node) === unit.node ? unit.node : -1;
+  }
+
+  // The element that comes and goes as a whole right behind a place
+  // (forward) or right before it, in the place's paragraph: its node, -1
+  // for none.
+  async #atom_beside(place, forward) {
+    const core = this.core;
+    await core.keep(SCOUT, place.holder, place.at, true);
+    const { moved } = await core.move(SCOUT, forward);
+    const at = moved ? await core.kept(SCOUT) : null;
+    await core.forget(SCOUT);
+    if (!at || await core.block_of(at.holder) !== await core.block_of(place.holder)) return -1;
+    return this.#crossed(at, forward);
+  }
+
+  // the element that comes and goes as a whole which is all that is
+  // selected: its node, -1 for any other selection and for none
+  async #atom_selected() {
+    const { anchor, focus } = await this.selection();
+    if (!anchor || !focus || anchor.holder !== focus.holder || Math.abs(anchor.at - focus.at) !== 1) return -1;
+    const unit = await this.core.unit(focus.holder, Math.min(anchor.at, focus.at));
+    return unit.kind === 1 && await this.core.atom(unit.node) === unit.node ? unit.node : -1;
+  }
+
+  // The element that comes and goes as a whole where the caret is: the
+  // one that is selected, else the one right behind the caret, else the
+  // one right before it. It is selected then, as a click selects it (a
+  // key asks for it this way where a hand without a pointer wants to say
+  // what a field holds). Its node, -1 where none is.
+  async atom_here() {
+    const focus = await this.core.kept(FOCUS);
+    if (!focus) return -1;
+    let node = await this.#atom_selected();
+    if (node < 0 && !await this.selected()) {
+      node = await this.#atom_beside(focus, true);
+      if (node < 0) node = await this.#atom_beside(focus, false);
+    }
+    return node >= 0 && await this.go_to(node) ? node : -1;
+  }
+
+  // The selection as a text area that showed `reading` has it now: from
+  // `start` to `end` of that text, the caret at the end -- at the start
+  // with `backward`. (What reads the screen to its user may move the caret
+  // of the text area itself; that is told here.) The caret goes there by
+  // the steps a hand would take, so it stands where a hand's caret
+  // stands; an offset inside an element that comes and goes as a whole is
+  // the nearer of its two ends. False where there is no paragraph to
+  // count in.
+  async select(start, end, { backward = false } = {}) {
+    const reading = await this.reading();
+    const focus = await this.core.kept(FOCUS);
+    if (!focus || await this.core.block_of(focus.holder) < 0) return false;
+    const limit = offset => Math.max(0, Math.min(reading.text.length, offset));
+    const counted = offset => Array.from(reading.text.slice(0, offset)).length - reading.breaks.filter(b => b < offset).length;
+    const from = limit(backward ? end : start), to = limit(backward ? start : end);
+    // the caret to where the anchor is to be, then on to its own place
+    let here = counted(reading.backward ? reading.start : reading.end);
+    for (const [offset, extend] of from === to ? [[to, false]] : [[from, false], [to, true]]) {
+      const there = counted(offset);
+      if (there !== here) await this.#cross(FOCUS, there > here, Math.abs(there - here), true);
+      if (extend) break;
+      await this.#collapse();
+      // (where the caret is now: beside an element that goes as a whole
+      // it is not where it was sent)
+      here = from === to ? there : counted((await this.reading()).start);
+    }
+    this.column = null;
+    this.typing = false;
+    this.pending.clear(); this.waiting.clear();
+    // (at the end of a line the page broke, not at the beginning of the next)
+    this.bound = reading.breaks.includes(to) ? 'before' : 'after';
+    return true;
   }
 
   // What was done to a text area that showed `reading`: `text` stands in
   // the place of what was selected, of the `before` characters before it
   // and of the `after` characters behind it (typing is 0, 0 and the text;
   // a key held for another form of its letter takes the letter before the
-  // caret with it; an input method may take more). One thing to take back.
+  // caret with it; an input method may take more). The characters are
+  // counted as the text area shows them, without the line feeds of
+  // `breaks`: an element that comes and goes as a whole is as many as it
+  // says, and goes as a whole or not at all -- what would take a part of
+  // it is refused. One thing to take back.
   async retype(before, after, text) {
     if (before === 0 && after === 0) {
       if (text.length > 0) return this.insert(text);
@@ -1163,14 +1345,74 @@ export class Editor {
       await this.core.keep(FOCUS, focus.holder, focus.at, true);
       return false;
     };
-    for (let i = 0; i < before; i++) if (!(await this.core.move(first, false)).moved) return back();
-    for (let i = 0; i < after; i++) if (!(await this.core.move(last, true)).moved) return back();
+    if (!await this.#cross(first, false, before) || !await this.#cross(last, true, after)) return back();
     this.typing = false;
     if (text.length > 0) return await this.insert(text) || back();
     this.column = null;
     await this.core.group();
     if (!await this.core.erase()) return back();
     return this.#changed();
+  }
+
+  // ---- what only the page shows of where the caret stands ----
+  //
+  // A page shows by its looks what a text does not say: that a part may
+  // not be changed, that some words come and go as one, that a word is not
+  // spelled as the dictionary has it, which page it is. For whoever is
+  // told the screen instead of seeing it (view.mjs says it then):
+  //
+  //   { page, pages, paragraph, locked, atom, misspelled, wrong_before }
+  //
+  // page         the page the caret shows on (0 the first; -1: on none)
+  // paragraph    the node of the caret's paragraph (-1 outside of all)
+  // locked       the caret is in what the user may not change
+  // atom         the element that comes and goes as a whole which is all
+  //              that is selected, or which stands right behind the caret:
+  //              { node, name, text, attributes: { name: value }, selected }
+  // misspelled   the misspelled word the caret is in or at an end of:
+  //              { word, start } (`start` its offset in `reading`) -- not
+  //              the word that is being typed
+  // wrong_before the misspelled word of the paragraph that ends last
+  //              before the caret: { word, start }
+  //
+  // null without a caret.
+  async standing() {
+    const core = this.core;
+    const focus = await core.kept(FOCUS);
+    if (!focus) return null;
+    const caret = await this.caret();
+    const block = await core.block_of(focus.holder);
+    const out = { page: caret ? caret.page : -1, pages: this.description.pages.length, paragraph: block,
+      locked: await core.locked(focus.holder), atom: null, misspelled: null, wrong_before: null };
+    const chosen = await this.#atom_selected();
+    const node = chosen >= 0 ? chosen : await this.selected() ? -1 : await this.#atom_beside(focus, true);
+    if (node >= 0) {
+      const attributes = {};
+      for (const declared of await this.attributes_of(node)) if (declared.value !== null) attributes[declared.name] = declared.value;
+      out.atom = { node, name: await core.name(node), text: (await this.#read(node)).text, attributes, selected: chosen >= 0 };
+    }
+    if (block < 0) return out;
+    // the misspelled words of the paragraph, by their offsets in its text
+    const words = [];
+    for (const word of await core.spell_wrong())
+      if (await core.block_of(word.from.holder) === block) words.push(word);
+    if (words.length === 0) return out;
+    const places = [focus], lines = [await this.#caret_line()];
+    for (const word of words) { places.push(word.from, word.to); lines.push(Infinity, -1); }
+    const { text, found, breaks } = await this.#read(block, places, lines);
+    const said = (from, to) => {
+      let word = '';
+      for (let at = from; at < to; at++) if (!breaks.includes(at)) word += text[at];
+      return word;
+    };
+    words.forEach((_, i) => {
+      const from = found[1 + 2 * i], to = found[2 + 2 * i];
+      if (from < 0 || to < from || found[0] < 0) return;
+      const word = { word: said(from, to), start: from };
+      if (found[0] >= from && found[0] <= to) { if (!this.typing) out.misspelled = word; }
+      else if (to < found[0] && (!out.wrong_before || from > out.wrong_before.start)) out.wrong_before = word;
+    });
+    return out;
   }
 
   // ---- the clipboard, as text ----

@@ -105,8 +105,30 @@ screen reader reads characters, words and what is selected from it as from
 any text area; the host names it (`label`) and the pages (`page_label`).
 What is typed is then what has changed in the text area since it was given
 its text (`difference`, `editor.retype`): a character, a letter in the
-place of the one before it, what an input method made. A paragraph is one
-line of the text area: its lines are not the lines of the page.
+place of the one before it, what an input method made. The lines of the
+text area are the lines of the page: where the page begins a new line of
+the paragraph the text has a line feed the document has not (`breaks`
+says where; they are never counted where the text is changed), so reading
+line by line reads the lines one sees, and a step down is a step into the
+next line of the text. A selection the text area is given by another hand
+than the view's — by what reads the screen, by a key that is the
+browser's — becomes the editor's (`editor.select`).
+
+What only the looks of the page say is said in words, in an element that
+is read out when it changes (`aria-live`, polite): the caret has come into
+a part that is locked or has left it, an element stands at it that comes
+and goes as a whole (with what it says), it is in a misspelled word or a
+word just typed is one, it has come to another page. What has not changed
+is not said again. The words are the host's (`announce(kind, details)`,
+English without it, `null` for none).
+
+Without a pointer: the menu key and Shift+F10 ask for the menu of the
+misspelled word the caret is in (`on_misspelled`, with `keyboard: true` and
+where the caret is); F2 and Alt+Enter ask for the element that comes and
+goes as a whole at the caret (`on_atom`, likewise) — F2 as a cell of a
+sheet is opened with it, Alt+Enter as the key beside it that asks for what
+a thing is. F10 and F8 alone are left to whoever shows the editor.
+
 `tests/web/reading.mjs` runs the view under node over elements that are
 only what it asks of them, and holds the text area against the caret's
 paragraph after every key. No screen reader has read it yet.

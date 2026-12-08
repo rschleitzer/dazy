@@ -18,7 +18,22 @@
 // given its text (`difference`), and that goes to the editor
 // (`editor.retype`). After every command, once no other is waiting, the
 // text area is given the paragraph anew -- while a hand types on, it is
-// left as the browser has it.
+// left as the browser has it. Its lines are the lines of the page (the
+// line feeds the document has not are `breaks`, and are never counted),
+// and a selection it is given by another hand than the view's -- by what
+// reads the screen, by a key that is the browser's -- becomes the
+// editor's (`editor.select`).
+//
+// WHAT ONLY THE LOOKS OF THE PAGE SAY is said in words too, in an element
+// that is read out when it changes (`announce`): that the caret has come
+// into a part that is locked or has left it, that an element stands at the
+// caret that comes and goes as a whole, that the caret is in a misspelled
+// word or has just left one behind, that it has come to another page.
+//
+// WITHOUT A POINTER: the menu of a misspelled word opens for the word the
+// caret is in with the menu key or Shift+F10 (`on_misspelled`), and the
+// element that comes and goes as a whole at the caret is asked for with F2
+// or Alt+Enter (`on_atom`).
 import { load_fonts, load_images, draw_page } from './pages.mjs';
 
 // the keyboard of a Mac names its larger steps with other keys (see #key)
@@ -27,16 +42,12 @@ const MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '');
 // the keys of the marks, by what the editor calls them
 const MARKS = { b: 'bold', i: 'italic', u: 'underline' };
 
-// What was done to a text area: `said` is what it was given ({ text,
-// start, end }: its text and its selection), `now` the text it holds.
-// { before, after, text } -- `text` stands in the place of what was
-// selected, of `before` characters before it and of `after` behind it
-// (characters as the document counts them); null for nothing. What both
-// texts begin and end with alike is left out, as far as it lies outside of
-// the selection: typed in the middle of "aaa", an "a" is the one at the caret.
-export function difference(said, now) {
+// What both texts of a text area begin with and end with alike -- what it
+// was given (`said`: { text, start, end }) and what it holds (`now`) -- as
+// far as it lies outside of the selection: { head, rest }, lengths. Typed
+// in the middle of "aaa", an "a" is the one at the caret.
+function alike(said, now) {
   const { text, start, end } = said;
-  if (now === text) return null;
   const tail = text.length - end;
   let head = 0;
   while (head < start && head < now.length && text[head] === now[head]) head++;
@@ -46,24 +57,71 @@ export function difference(said, now) {
   const low = c => c >= 0xDC00 && c <= 0xDFFF;
   if (head > 0 && head < text.length && low(text.charCodeAt(head))) head--;
   if (rest > 0 && low(text.charCodeAt(text.length - rest))) rest--;
-  return {
-    before: Array.from(text.slice(head, start)).length,
-    after: Array.from(text.slice(end, text.length - rest)).length,
-    text: now.slice(head, now.length - rest),
-  };
+  return { head, rest };
+}
+
+// What was done to a text area: `said` is what it was given ({ text,
+// start, end, breaks }: its text, its selection and where its lines end
+// that are the page's and not the document's), `now` the text it holds.
+// { before, after, text } -- `text` stands in the place of what was
+// selected, of `before` characters before it and of `after` behind it
+// (characters as the document counts them: a line feed of `breaks` is
+// none); null for nothing.
+export function difference(said, now) {
+  const { text, start, end, breaks = [] } = said;
+  if (now === text) return null;
+  const { head, rest } = alike(said, now);
+  const counted = (from, to) => Array.from(text.slice(from, to)).length - breaks.filter(b => b >= from && b < to).length;
+  return { before: counted(head, start), after: counted(end, text.length - rest), text: now.slice(head, now.length - rest) };
+}
+
+// Where the lines end that are the page's (`said.breaks`) in the text the
+// text area holds now: those in what was changed are gone, those behind
+// it have moved with it.
+export function carried(said, now) {
+  const { text, breaks = [] } = said;
+  if (now === text || breaks.length === 0) return breaks;
+  const { head, rest } = alike(said, now);
+  return breaks.filter(b => b < head || b >= text.length - rest).map(b => (b < head ? b : b + now.length - text.length));
+}
+
+// What is said of where the caret stands (the option `announce`): a kind
+// and what belongs to it, made a text. This one is English; whoever shows
+// the editor says it in its user's language, and what an element is
+// called there. Kinds: 'page' { page, pages }; 'locked' and 'unlocked' {};
+// 'atom' { node, name, text, attributes, selected }; 'misspelled' { word }.
+// A kind that is given no text ('') is not said.
+export function announced(kind, details) {
+  if (kind === 'page') return `Page ${details.page} of ${details.pages}`;
+  if (kind === 'locked') return 'Locked';
+  if (kind === 'unlocked') return 'Not locked';
+  if (kind === 'atom') return `${details.name}${details.selected ? ' selected' : ''}: ${details.text}`;
+  if (kind === 'misspelled') return `Misspelled: ${details.word}`;
+  return '';
 }
 
 export class View {
   // `label` names the text area for whoever reads the screen to its user,
-  // `page_label` a page (the number of the page and of the pages).
-  constructor(editor, container, { scale = 1.5, bytes_of = () => null, label = 'Document', page_label = (page, pages) => `Page ${page} of ${pages}` } = {}) {
+  // `page_label` a page (the number of the page and of the pages);
+  // `announce` makes the texts that are read out (see `announced`; null:
+  // nothing is).
+  constructor(editor, container, { scale = 1.5, bytes_of = () => null, label = 'Document', page_label = (page, pages) => `Page ${page} of ${pages}`, announce = announced } = {}) {
     this.editor = editor;
     this.container = container;
     this.scale = scale;
     this.bytes_of = bytes_of;
     this.page_label = page_label;
+    this.announce = announce;
     // what the text area was given, or was last seen to hold
-    this.said = { text: '', start: 0, end: 0 };
+    this.said = { text: '', start: 0, end: 0, backward: false, breaks: [] };
+    // where the caret stood when that was last said (see #tell)
+    this.stood = null;
+    // where the caret was last drawn: { page, x, top, height }
+    this.caret_box = null;
+    // the menu of a misspelled word is being asked for; and it was asked
+    // for by a key whose menu of the browser is still to come
+    this.asking = false;
+    this.menu_key = false;
     // the commands that have not run yet
     this.waiting = 0;
     this.frames = [];
@@ -108,7 +166,7 @@ export class View {
     this.input.setAttribute('autocapitalize', 'off');
     this.input.setAttribute('autocomplete', 'off');
     this.input.setAttribute('spellcheck', 'false');
-    // a paragraph is one line of it, and none is broken
+    // its lines are the lines it is given, and none is broken
     this.input.setAttribute('wrap', 'off');
     this.input.setAttribute('aria-multiline', 'true');
     this.input.setAttribute('aria-label', label);
@@ -125,6 +183,19 @@ export class View {
       if (!this.composing) this.#heard();
     });
     this.input.addEventListener('keydown', event => this.#key(event));
+    // The selection of the text area, set by another hand than the
+    // view's. (Browsers tell it at the text area or at the document.)
+    this.input.addEventListener('select', () => this.#chosen());
+    this.input.addEventListener('selectionchange', () => this.#chosen());
+    globalThis.document?.addEventListener?.('selectionchange', () => { if (document.activeElement === this.input) this.#chosen(); });
+    // The menu key and Shift+F10 ask for a menu at the text area, where
+    // the focus is: for the misspelled word the caret is in it is the
+    // one of `on_misspelled`.
+    this.input.addEventListener('contextmenu', event => {
+      // (the key was taken already, see #key)
+      if (this.menu_key) { this.menu_key = false; event.preventDefault(); return; }
+      this.#ask(event);
+    });
     // The clipboard, as text. A copy event wants its answer at once, and
     // the document answers later: what is selected is read whenever the
     // selection changes (`refresh`), and is at hand here.
@@ -164,6 +235,17 @@ export class View {
     container.appendChild(this.input);
     this.input.addEventListener('focus', () => this.container.classList.add('dazy-focused'));
     this.input.addEventListener('blur', () => this.container.classList.remove('dazy-focused'));
+    // What is said in words (#tell): read out when it changes, without
+    // taking the focus, and seen by nobody -- whatever the page's own
+    // style sheet says of it.
+    this.live = document.createElement('div');
+    this.live.className = 'dazy-live';
+    this.live.setAttribute('role', 'status');
+    this.live.setAttribute('aria-live', 'polite');
+    this.live.setAttribute('aria-atomic', 'true');
+    Object.assign(this.live.style, { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' });
+    this.spoken = null;
+    container.appendChild(this.live);
   }
 
   // lengths of the page description (thousandths of a point) in CSS pixels
@@ -181,9 +263,28 @@ export class View {
   // typed. From here on it is what it holds that later changes are told by
   // (a second key may come before the first one's command has run).
   #heard() {
-    const change = difference(this.said, this.input.value);
-    this.said = { text: this.input.value, start: this.input.selectionStart, end: this.input.selectionEnd };
-    if (change) this.run(() => this.editor.retype(change.before, change.after, change.text));
+    const now = this.input.value;
+    const change = difference(this.said, now);
+    this.said = { text: now, start: this.input.selectionStart, end: this.input.selectionEnd, backward: false, breaks: carried(this.said, now) };
+    // (a line feed that comes in as text -- from a voice, from a key of
+    // the browser -- is a space: the Enter key is the view's)
+    if (change) this.run(() => this.editor.retype(change.before, change.after, change.text.replace(/[\r\n]/g, ' ')));
+  }
+
+  // The text area has another selection than it was given, and the same
+  // text: what reads the screen to its user has moved its caret, or a key
+  // has that is not the view's. The editor's selection follows; what the
+  // text area is given after that is where the editor's caret can stand.
+  #chosen() {
+    if (this.composing || this.waiting > 0) return;
+    const input = this.input, said = this.said;
+    // (a text that has changed is told as typed, see #heard)
+    if (input.value !== said.text) return;
+    const start = input.selectionStart, end = input.selectionEnd;
+    const backward = start !== end && input.selectionDirection === 'backward';
+    if (start === said.start && end === said.end && backward === (start !== end && said.backward)) return;
+    this.said = { ...said, start, end, backward };
+    this.run(() => this.editor.select(start, end, { backward }));
   }
 
   // The text area is given the caret's paragraph and the selection in it --
@@ -198,7 +299,57 @@ export class View {
     const direction = reading.backward ? 'backward' : 'forward';
     if (input.selectionStart !== reading.start || input.selectionEnd !== reading.end || (reading.start !== reading.end && input.selectionDirection !== direction))
       input.setSelectionRange(reading.start, reading.end, direction);
-    this.said = { text: reading.text, start: reading.start, end: reading.end };
+    this.said = { text: reading.text, start: reading.start, end: reading.end, backward: reading.backward, breaks: reading.breaks };
+  }
+
+  // What only the looks of the page say of where the caret stands, said
+  // in words -- what has changed since it was last said, and at first only
+  // what is not as a text is by itself (locked, an element that goes as a
+  // whole, a misspelled word).
+  async #tell() {
+    if (!this.announce || this.waiting > 0 || this.composing) return;
+    const now = await this.editor.standing();
+    if (!now || this.waiting > 0) return;
+    const was = this.stood, lines = [];
+    const say = (kind, details) => { const text = this.announce(kind, details); if (text) lines.push(text); };
+    const key = word => (word ? `${now.paragraph} ${word.start} ${word.word}` : '');
+    const atom = now.atom ? `${now.atom.node} ${now.atom.selected} ${now.atom.text}` : '';
+    const word = key(now.misspelled), before = key(now.wrong_before), wrong = this.wrong.length;
+    if (was && now.page >= 0 && was.page >= 0 && now.page !== was.page) say('page', { page: now.page + 1, pages: now.pages });
+    if (now.locked !== (was ? was.locked : false)) say(now.locked ? 'locked' : 'unlocked', {});
+    if (now.atom && atom !== (was ? was.atom : '')) say('atom', now.atom);
+    if (now.misspelled) { if (word !== (was ? was.word : '')) say('misspelled', now.misspelled); }
+    // a word that has just become one more misspelled word behind the caret
+    else if (was && now.wrong_before && wrong === was.wrong + 1 && before !== was.before) say('misspelled', now.wrong_before);
+    this.stood = { page: now.page, locked: now.locked, atom, word, before, wrong };
+    if (lines.length === 0) return;
+    // (an element of its own for every saying: the same words are said again)
+    this.spoken?.remove();
+    this.spoken = document.createElement('div');
+    this.spoken.textContent = lines.join(', ');
+    this.live.appendChild(this.spoken);
+  }
+
+  // The menu of the misspelled word the caret is in or at an end of, asked
+  // for without a pointer; whether there is such a word (the event is the
+  // view's then). The word is selected, and `on_misspelled` is told it with
+  // where the caret is in the window and `keyboard: true`.
+  #ask(event) {
+    const caret = this.caret_box;
+    if (!this.on_misspelled || !caret) return false;
+    const y = caret.top + caret.height / 2;
+    if (!this.wrong.some(w => w.boxes.some(b => b.page === caret.page && caret.x >= b.x && caret.x <= b.x + b.width && y >= b.top && y <= b.top + b.height))) return false;
+    event.preventDefault();
+    if (this.asking) return true;
+    this.asking = true;
+    let found = null;
+    this.run(async () => { found = await this.editor.misspelled_at(caret.page, caret.x, y); }).then(() => {
+      this.asking = false;
+      if (!found) return;
+      const box = this.caret.getBoundingClientRect();
+      this.on_misspelled?.({ ...found, x: box.left, y: box.top + box.height, keyboard: true });
+    });
+    return true;
   }
 
   // The keys. A movement is named once: the Shift key makes any of them
@@ -210,6 +361,27 @@ export class View {
     if (this.composing) return;
     const editor = this.editor, key = event.key, lower = key.toLowerCase();
     const command = event.ctrlKey || event.metaKey;
+    // The menu key and Shift+F10: the menu of the misspelled word at the
+    // caret (the browser may still ask for its own menu behind the key:
+    // `menu_key`); anywhere else the key is the browser's.
+    this.menu_key = false;
+    if (key === 'ContextMenu' || (key === 'F10' && event.shiftKey)) {
+      this.menu_key = this.#ask(event);
+      return;
+    }
+    // F2 and Alt+Enter: the element that comes and goes as a whole at the
+    // caret, as a click on it -- it is selected, and `on_atom` is told it
+    // with where it is in the window and `keyboard: true`.
+    if ((key === 'F2' || (key === 'Enter' && event.altKey)) && this.on_atom) {
+      event.preventDefault();
+      let atom = -1;
+      this.run(async () => { atom = await editor.atom_here(); }).then(() => {
+        if (atom < 0) return;
+        const box = (this.marked[0] ?? this.caret).getBoundingClientRect();
+        this.on_atom?.({ node: atom, x: box.left, y: box.top + box.height, keyboard: true });
+      });
+      return;
+    }
     // (what the paste that follows this key is to be: text only with the Shift key)
     if (command && lower === 'v') this.plain_paste = event.shiftKey;
     if (command && lower === 'f' && this.on_find) {
@@ -363,7 +535,8 @@ export class View {
     this.in_table = await this.editor.in_table();
     await this.#say();
     const caret = await this.editor.caret();
-    if (!caret || !this.frames[caret.page]) {
+    this.caret_box = caret && this.frames[caret.page] ? caret : null;
+    if (!this.caret_box) {
       this.caret.remove();
       return;
     }
@@ -387,5 +560,6 @@ export class View {
     this.caret.style.animation = 'none';
     void this.caret.offsetWidth;
     this.caret.style.animation = '';
+    await this.#tell();
   }
 }

@@ -541,6 +541,16 @@ procedure dazy_atom(node: i32) returns i32 mutable session extern {
     session.atom(node as u32)
 }
 
+; whether a node is in what the user may not change (a locked element is
+; it, or is around it): 1, else 0
+procedure dazy_locked(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.locked_at(node as u32)
+        return 1
+    0
+}
+
 ; ---- commands: each taken as a whole, or refused and nothing has changed ----
 
 ; what stands between the places in slots 0 and 1 goes; both are then the
