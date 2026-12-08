@@ -34,7 +34,19 @@
 // caret is in with the menu key or Shift+F10 (`on_misspelled`), and the
 // element that comes and goes as a whole at the caret is asked for with F2
 // or Alt+Enter (`on_atom`).
+//
+// WHAT THE PAGES SAY is beside every canvas as elements nobody sees
+// (blocks.mjs): a page is a group with its name, and in it its text as
+// paragraphs in the order it is read, a heading where `roles` names one,
+// the items of the editor's lists as a list and the cells of its table as
+// a table. So who reads the screen with other keys than the caret's reads
+// the document page by page; the text area stays what is typed into and
+// what follows the caret. The canvas itself is hidden from that reader:
+// what it shows is said beside it. The elements are brought up to date a
+// moment after the page was set (`blocks_wait`), not with every key, and
+// only for a page that says something else than before.
 import { load_fonts, load_images, draw_page } from './pages.mjs';
+import { page_blocks, write_blocks, unseen } from './blocks.mjs';
 
 // the keyboard of a Mac names its larger steps with other keys (see #key)
 const MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '');
@@ -104,14 +116,23 @@ export class View {
   // `label` names the text area for whoever reads the screen to its user,
   // `page_label` a page (the number of the page and of the pages);
   // `announce` makes the texts that are read out (see `announced`; null:
-  // nothing is).
-  constructor(editor, container, { scale = 1.5, bytes_of = () => null, label = 'Document', page_label = (page, pages) => `Page ${page} of ${pages}`, announce = announced } = {}) {
+  // nothing is). `roles` says what elements are that the pages do not say
+  // of themselves, by their names: { title: { heading: 1 }, entry: 'item',
+  // field: 'cell' } -- the items of the editor's lists and the cells of
+  // its table are known without it. `blocks_wait` is how long after a
+  // page was set what it says is written beside it, in milliseconds (0:
+  // at once).
+  constructor(editor, container, { scale = 1.5, bytes_of = () => null, label = 'Document', page_label = (page, pages) => `Page ${page} of ${pages}`, announce = announced, roles = {}, blocks_wait = 300 } = {}) {
     this.editor = editor;
     this.container = container;
     this.scale = scale;
     this.bytes_of = bytes_of;
     this.page_label = page_label;
     this.announce = announce;
+    this.roles = roles;
+    this.blocks_wait = blocks_wait;
+    // the timer that waits before what the pages say is written anew
+    this.blocks_timer = null;
     // what the text area was given, or was last seen to hold
     this.said = { text: '', start: 0, end: 0, backward: false, breaks: [] };
     // where the caret stood when that was last said (see #tell)
@@ -420,14 +441,71 @@ export class View {
     return Math.max(1, lines - 1);
   }
 
+  // What the elements whose names `roles` or the editor's handles know
+  // are, for the paragraphs of a page description: element (its index) ->
+  // what blocks.mjs asks for. The nearest of an element and those it is in
+  // says it; an item is as deep as it has items around it, a cell is in
+  // the row and the table it is in.
+  async #roles(description) {
+    const editor = this.editor, core = editor.core;
+    const named = new Map();
+    for (const known of Object.values(editor.lists ?? {})) named.set(known.item, 'item');
+    if (editor.table) named.set(editor.table.cell, 'cell');
+    for (const [name, is] of Object.entries(this.roles)) named.set(name, is);
+    const found = new Map();
+    if (named.size === 0) return found;
+    const paragraphs = new Set();
+    for (const page of description.pages) {
+      for (const line of page.lines || []) if (line[6] >= 0) paragraphs.add(line[6]);
+      for (const [element, , , paragraph] of page.marks || []) if (paragraph === 1) paragraphs.add(element);
+    }
+    // a node of the document: its name and what it is in (-1 above the document element)
+    const nodes = new Map();
+    const of = async node => {
+      if (!nodes.has(node)) nodes.set(node, await core.kind(node) === 1 ? { name: await core.name(node), parent: await core.parent(node) } : null);
+      return nodes.get(node);
+    };
+    for (const element of paragraphs) {
+      const path = [];
+      for (let node = await core.element_node(element), is = await of(node); is; node = is.parent, is = await of(node)) path.push({ node, ...is });
+      const at = path.findIndex(step => named.has(step.name));
+      if (at < 0) continue;
+      const is = named.get(path[at].name), node = path[at].node;
+      if (is === 'item') found.set(element, { item: node, level: path.slice(at).filter(step => named.get(step.name) === 'item').length });
+      else if (is === 'cell') found.set(element, { cell: node, row: path[at + 1]?.node ?? -1, table: path[at + 2]?.node ?? -1 });
+      else if (is && is.heading !== undefined) found.set(element, { heading: is.heading });
+    }
+    return found;
+  }
+
+  // What the pages say, written beside them: for every page that says
+  // something else than it did.
+  async #blocks() {
+    const description = this.editor.description;
+    if (!description) return;
+    const roles = await this.#roles(description);
+    page_blocks(description, { role: element => roles.get(element) ?? null }).forEach((blocks, index) => {
+      const frame = this.frames[index];
+      if (!frame) return;
+      const said = JSON.stringify(blocks);
+      if (said === frame.said) return;
+      frame.said = said;
+      write_blocks(frame.text, blocks);
+    });
+  }
+
   #frame(index) {
     while (this.frames.length <= index) {
       const frame = document.createElement('div');
       frame.className = 'dazy-page';
+      // a group with a name; what the canvas shows is said beside it
+      frame.setAttribute('role', 'group');
       const canvas = document.createElement('canvas');
-      // (a picture with a name: what the page says is in the text area)
-      canvas.setAttribute('role', 'img');
+      canvas.setAttribute('aria-hidden', 'true');
       frame.appendChild(canvas);
+      const text = unseen(document.createElement('div'));
+      text.className = 'dazy-blocks';
+      frame.appendChild(text);
       const page = this.frames.length;
       const point = event => {
         const box = canvas.getBoundingClientRect();
@@ -474,7 +552,7 @@ export class View {
         this.run(() => { this.drag_waiting = false; return this.editor.click(page, x, y, true); });
       });
       this.container.appendChild(frame);
-      this.frames.push({ frame, canvas });
+      this.frames.push({ frame, canvas, text, said: '' });
     }
     return this.frames[index];
   }
@@ -492,11 +570,16 @@ export class View {
         this.images = await load_images(description, this.bytes_of);
       }
       description.pages.forEach((_, index) => {
-        const canvas = this.#frame(index).canvas;
-        canvas.setAttribute('aria-label', this.page_label(index + 1, description.pages.length));
+        const { frame, canvas } = this.#frame(index);
+        frame.setAttribute('aria-label', this.page_label(index + 1, description.pages.length));
         draw_page(canvas, description, index, { faces: this.faces, images: this.images, scale: this.scale });
       });
       while (this.frames.length > description.pages.length) this.frames.pop().frame.remove();
+      // what the pages say: at once, or when no page has been set for a while
+      if (this.blocks_wait > 0) {
+        clearTimeout(this.blocks_timer);
+        this.blocks_timer = setTimeout(() => { this.busy = this.busy.then(() => this.#blocks()).catch(error => { console.error(error); }); }, this.blocks_wait);
+      } else await this.#blocks();
     }
     // what is selected, under the caret
     for (const old of this.marked) old.remove();

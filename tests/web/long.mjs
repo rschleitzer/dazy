@@ -10,8 +10,9 @@
 // thirty strokes -- the whole of one (the editor's `insert`), and its parts
 // taken alone: the step in the core, the XML written, the engine setting
 // it, the page description read, the paragraphs told to the core, the
-// geometry -- and what a step of the caret, a line down and copying
-// everything cost. The page is set anew for every stroke, all of it; that
+// geometry --, what the pages say block by block (not part of a stroke: a
+// view writes it a moment later), and what a step of the caret, a line
+// down and copying everything cost. The page is set anew for every stroke, all of it; that
 // is what this is here to watch.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -30,6 +31,7 @@ const { Core } = await load(core_dir, 'core.mjs');
 const core_wasi = await load(core_dir, 'wasi.mjs');
 const { Engine } = await load(engine_dir, 'engine.mjs');
 const { Geometry } = await load(core_dir, 'geometry.mjs');
+const { page_blocks } = await load(core_dir, 'blocks.mjs');
 const { Editor, prolog_of } = await load(core_dir, 'editor.mjs');
 const engine_wasi = await load(engine_dir, 'wasi.mjs');
 const declaration = readFileSync(join(data, 'xml.dcl')), dtd = readFileSync(join(data, 'letter.dtd')), stylesheet = readFileSync(join(data, 'letter.dsl'));
@@ -55,7 +57,7 @@ for (const n of sizes) {
   const middle = editor.geometry.lines[lines >> 1];
   await editor.click(middle.page, middle.x + 30000, middle.top + 1);
 
-  const parts = { core: [], xml: [], engine: [], read: [], blocks: [], geometry: [], stroke: [], step: [], line: [] };
+  const parts = { core: [], xml: [], engine: [], read: [], blocks: [], geometry: [], said: [], stroke: [], step: [], line: [] };
   for (let i = 0; i < STROKES; i++) {
     const t0 = performance.now();
     await core.group();
@@ -79,7 +81,10 @@ for (const n of sizes) {
     new Geometry(description, { bare });
     const t6 = performance.now();
     parts.core.push(t1 - t0); parts.xml.push(t2 - t1); parts.engine.push(t3 - t2);
-    parts.read.push(t4 - t3); parts.blocks.push(t5 - t4); parts.geometry.push(t6 - t5);
+    // what the pages say to whoever cannot see them (blocks.mjs); a view does that a moment after the stroke, not with it
+    page_blocks(description);
+    const t7 = performance.now();
+    parts.read.push(t4 - t3); parts.blocks.push(t5 - t4); parts.geometry.push(t6 - t5); parts.said.push(t7 - t6);
   }
   for (let i = 0; i < STROKES; i++) {
     const t0 = performance.now();
@@ -101,6 +106,6 @@ for (const n of sizes) {
   const ms = k => median(parts[k]).toFixed(2);
   console.log(`${n} paragraphs, ${pages} pages, ${lines} lines, ${letter.length} characters of XML: opened in ${opened.toFixed(0)} ms; ` +
     `a stroke ${ms('stroke')} ms (the core ${ms('core')}, its XML ${ms('xml')}, the engine ${ms('engine')}, the description read ${ms('read')}, ` +
-    `the paragraphs told ${ms('blocks')}, the geometry ${ms('geometry')}); a step of the caret ${ms('step')} ms, a line down ${ms('line')} ms; ` +
+    `the paragraphs told ${ms('blocks')}, the geometry ${ms('geometry')}); what the pages say ${ms('said')} ms; a step of the caret ${ms('step')} ms, a line down ${ms('line')} ms; ` +
     `everything selected and copied in ${copied.toFixed(1)} ms (${text.length} characters); memory: the core ${core.memory_bytes()} bytes, the engine ${engine.memory_bytes()}`);
 }

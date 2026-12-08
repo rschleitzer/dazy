@@ -31,7 +31,7 @@ fi
 pages="$engine/pages.mjs"
 [ -f "$pages" ] || pages="$dazzle/web/dazzle/pages.mjs"
 cp "$pages" "$OUT/pages.mjs" || { echo "app: FAIL -- no pages.mjs (dazzle's web/dazzle/pages.mjs)"; exit 1; }
-cp web/geometry.mjs web/clipboard.mjs web/editor.mjs web/view.mjs web/app/index.html web/app/app.mjs "$OUT/" || exit 1
+cp web/geometry.mjs web/blocks.mjs web/clipboard.mjs web/editor.mjs web/view.mjs web/app/index.html web/app/app.mjs "$OUT/" || exit 1
 cp tests/data/xml.dcl tests/data/letter.dtd tests/data/letter.xml tests/data/letter.dsl tests/data/letter.json "$OUT/sample/" || exit 1
 # the dictionary the sample is spelled by: the small one of the tests, or
 # with DAZY_DICTIONARY=<path without .aff/.dic> one of yours

@@ -12,6 +12,8 @@
 // user may not change ("locked": names of elements) and what comes and
 // goes as a whole ("atomic"): such an element is a field here, asked for
 // by a click on it or by the F2 key at it, and filled with a text.
+// And what elements are that the pages do not say of themselves ("roles":
+// a heading and its level), for what is read beside the pages (blocks.mjs).
 import { MemoryFiles } from './wasi.mjs';
 import { Core, LOCKED, ATOMIC } from './core.mjs';
 import { Engine } from './engine.mjs';
@@ -306,7 +308,8 @@ try {
     const unknown = status === 0 ? await core.spell_unknown() : [];
     spelling = status !== 0 ? `; the dictionary is not read (${status})` : `; spelling by a dictionary of ${await core.spell_words()} words${unknown.length ? ` (not understood: ${unknown.join(' ')})` : ''}`;
   }
-  const view = new View(editor, document.getElementById('pages'));
+  // (what the handles say of elements the pages do not: `roles`, a heading)
+  const view = new View(editor, document.getElementById('pages'), { roles: handles.roles ?? {} });
   await view.refresh();
   // (who shows what the selection has is told after every command)
   const told = [];

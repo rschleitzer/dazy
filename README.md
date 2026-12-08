@@ -129,9 +129,41 @@ goes as a whole at the caret (`on_atom`, likewise) — F2 as a cell of a
 sheet is opened with it, Alt+Enter as the key beside it that asks for what
 a thing is. F10 and F8 alone are left to whoever shows the editor.
 
+What the pages say is beside them, for whoever reads the screen with
+other keys than the caret's (`blocks.mjs`): every page is a group with its
+name, its canvas is hidden from that reader, and beside the canvas stand
+elements nobody sees -- the text of the page as paragraphs in the order it
+is read, a heading where the host names one (`roles: { title: { heading:
+1 } }`), the items of the editor's lists as a list, the cells of its table
+as a table with its rows. The text is what the page shows and not how it
+is broken: lines of a paragraph are joined with a blank, a word the page
+divided is a word again, a line the document breaks is a line; the number
+the stylesheet gives an item is read with it, a running head is not read a
+second time, a footer is read after the paragraphs. The elements are
+written a moment after a page was set, not with every key
+(`blocks_wait`), and only for a page that says something else than before.
+
+`blocks.mjs` needs no editor: it reads the engine's page description
+(`--origins`) and nothing else, so a page that only shows a document can
+say it the same way --
+
+```js
+import { page_blocks, write_blocks, unseen } from './blocks.mjs';
+const pages = page_blocks(description, { role });   // one list of blocks a page
+write_blocks(unseen(element), pages[0]);            // beside the canvas of the first
+```
+
+-- where `role(element)` says what an element is (`{ heading: 2 }`, `{ item:
+id, level: 1 }`, `{ cell: id, row: id, table: id }`, nothing for a
+paragraph). The page description names elements by their index in the
+order of the document, not by their names: what they are whoever has the
+document knows. Without `role` every block is a paragraph.
+
 `tests/web/reading.mjs` runs the view under node over elements that are
 only what it asks of them, and holds the text area against the caret's
-paragraph after every key. No screen reader has read it yet.
+paragraph after every key; `tests/web/blocks.mjs` holds what the pages say
+against the document, every character once and in its order. No screen
+reader has read it yet.
 
 What makes a paragraph is the stylesheet's to say, not the editor's: the
 engine names for every line the element its paragraph was made for, and

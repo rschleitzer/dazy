@@ -11,7 +11,8 @@
 # C compiler) into <out-dir>/core.wasm and puts beside it what a page holds
 # it with: web/core.mjs of this repository, and library.mjs and wasi.mjs of
 # the Scaly installation's standard library; and the editor without a screen
-# (geometry.mjs, editor.mjs), which the tests drive under node.
+# (geometry.mjs, editor.mjs), which the tests drive under node, with what
+# the pages say block by block (blocks.mjs), which needs no editor.
 #
 # Needs a wasi-sdk ($WASI_SDK, else ~/opt/wasi-sdk-*); exit 3 without one.
 # Needs the package opensp of dazzle under packages/ (see the README).
@@ -60,5 +61,5 @@ esac
 if ! SCALY_CC="$WASI_CC" "$SCALY" build --target wasm32-wasip1 --library --release web/core.scaly -o "$OUT/core.wasm" > "$TMP/build.log" 2>&1; then
   echo "core (wasm): FAIL (build)"; tail -8 "$TMP/build.log"; exit 1
 fi
-cp "$web/library.mjs" "$web/wasi.mjs" "$HERE/core.mjs" "$HERE/geometry.mjs" "$HERE/clipboard.mjs" "$HERE/editor.mjs" "$OUT/" || exit 1
+cp "$web/library.mjs" "$web/wasi.mjs" "$HERE/core.mjs" "$HERE/geometry.mjs" "$HERE/blocks.mjs" "$HERE/clipboard.mjs" "$HERE/editor.mjs" "$OUT/" || exit 1
 echo "core (wasm): built $OUT/core.wasm ($(wc -c < "$OUT/core.wasm" | tr -d ' ') bytes), host from $web"

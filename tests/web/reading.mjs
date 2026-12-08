@@ -48,6 +48,7 @@ import { join, resolve, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import process from 'node:process';
+import { Element } from './elements.mjs';
 
 const [core_dir, engine_dir, data] = process.argv.slice(2).map(p => resolve(p));
 if (!data) {
@@ -65,55 +66,18 @@ const engine_wasi = await load(engine_dir, 'wasi.mjs');
 const here = dirname(fileURLToPath(import.meta.url));
 const stage = mkdtempSync(join(tmpdir(), 'dazy-reading-'));
 copyFileSync(join(here, '..', '..', 'web', 'view.mjs'), join(stage, 'view.mjs'));
+copyFileSync(join(here, '..', '..', 'web', 'blocks.mjs'), join(stage, 'blocks.mjs'));
 writeFileSync(join(stage, 'pages.mjs'), 'export const load_fonts = async () => [];\nexport const load_images = async () => [];\nexport const draw_page = () => {};\n');
 process.on('exit', () => rmSync(stage, { recursive: true, force: true }));
 
-// ---- elements that are what the view asks of them ----
-class Element {
-  constructor(tag) {
-    this.tag = tag;
-    this.attributes = new Map();
-    this.listeners = new Map();
-    this.children = [];
-    this.parentNode = null;
-    this.style = {};
-    this.className = '';
-    this.classList = { add() {}, remove() {} };
-    this.offsetLeft = 0; this.offsetTop = 0; this.offsetWidth = 0;
-    this.text = '';
-    this.selectionStart = 0; this.selectionEnd = 0; this.selectionDirection = 'none';
-    // how often the text was given anew
-    this.given = 0;
-  }
-  // (a text area given a text has its caret behind it)
-  get value() { return this.text; }
-  set value(text) { this.text = String(text); this.selectionStart = this.selectionEnd = this.text.length; this.selectionDirection = 'none'; this.given++; }
-  setSelectionRange(start, end, direction = 'none') { this.selectionStart = start; this.selectionEnd = end; this.selectionDirection = direction; }
-  setAttribute(name, value) { this.attributes.set(name, String(value)); }
-  getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }
-  addEventListener(type, listener) { this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]); }
-  appendChild(child) { child.parentNode = this; this.children.push(child); return child; }
-  remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(c => c !== this); this.parentNode = null; }
-  focus() {}
-  scrollIntoView() {}
-  getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0 }; }
-  // an event told; whether a listener prevented what the browser would do
-  tell(type, event = {}) {
-    let prevented = false;
-    for (const listener of this.listeners.get(type) ?? []) listener({ type, preventDefault() { prevented = true; }, ...event });
-    return prevented;
-  }
+// elements that are what the view asks of them (elements.mjs)
+const { View: Screen, difference, carried, announced } = await load(stage, 'view.mjs');
+// (What the pages say is written beside them at once here, not a moment
+// later: no timer of the view asks the core while this probe asks it
+// itself. That writing has a probe of its own, blocks.mjs.)
+class View extends Screen {
+  constructor(editor, container, options = {}) { super(editor, container, { blocks_wait: 0, ...options }); }
 }
-globalThis.document = {
-  createElement: tag => new Element(tag),
-  // (some browsers tell a selection that has changed at the document, for the element that has the focus)
-  activeElement: null,
-  listeners: [],
-  addEventListener(type, listener) { this.listeners.push([type, listener]); },
-  tell(type) { for (const [told, listener] of this.listeners) if (told === type) listener({ type }); },
-};
-globalThis.getComputedStyle = () => ({ position: 'relative' });
-const { View, difference, carried, announced } = await load(stage, 'view.mjs');
 
 const failures = [];
 const fail = text => { if (failures.length < 12) failures.push(text); };
@@ -336,9 +300,12 @@ const larger = { ctrlKey: true, altKey: true };
   // names
   check(input.tag === 'textarea' && input.getAttribute('aria-label') === 'Letter' && input.getAttribute('aria-multiline') === 'true' && input.getAttribute('wrap') === 'off',
     `the text area is ${input.tag} named ${input.getAttribute('aria-label')}, multiline ${input.getAttribute('aria-multiline')}, wrap ${input.getAttribute('wrap')}`);
-  const canvases = container.children.filter(c => c.className === 'dazy-page').map(frame => frame.children.find(c => c.tag === 'canvas'));
-  check(canvases.length === editor.description.pages.length && canvases.every((c, i) => c.getAttribute('role') === 'img' && c.getAttribute('aria-label') === `Sheet ${i + 1}/${canvases.length}`),
-    `the pages are named ${show(canvases.map(c => [c.getAttribute('role'), c.getAttribute('aria-label')]))}`);
+  // (a page is a group with a name; its canvas is hidden from whoever reads the screen, what it says is beside it: blocks.mjs)
+  const sheets = container.children.filter(c => c.className === 'dazy-page');
+  check(sheets.length === editor.description.pages.length && sheets.every((f, i) => f.getAttribute('role') === 'group' && f.getAttribute('aria-label') === `Sheet ${i + 1}/${sheets.length}`),
+    `the pages are named ${show(sheets.map(f => [f.getAttribute('role'), f.getAttribute('aria-label')]))}`);
+  check(sheets.every(f => { const c = f.children.find(c => c.tag === 'canvas'); return c.getAttribute('aria-hidden') === 'true' && c.getAttribute('role') === null && c.getAttribute('aria-label') === null; }),
+    'a canvas is not hidden from whoever reads the screen, or has a name of its own beside its page');
   check(new View(editor, new Element('div')).input.getAttribute('aria-label') === 'Document', 'a view without a label does not name its text area');
   check(view.live.parentNode === container && view.live.getAttribute('aria-live') === 'polite' && view.live.getAttribute('aria-atomic') === 'true' && view.live.getAttribute('role') === 'status' && view.live.style.position === 'absolute' && view.live.style.width === '1px',
     `what is read out is ${show([view.live.getAttribute('role'), view.live.getAttribute('aria-live'), view.live.getAttribute('aria-atomic'), view.live.style])}`);
