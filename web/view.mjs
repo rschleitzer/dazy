@@ -7,9 +7,18 @@
 // The pages are drawn by dazzle's pages.mjs, which puts every character
 // where the engine's advances put it. What is typed arrives in a text area
 // nobody sees, which stands where the caret is: the browser composes dead
-// keys and input methods there, and the composed text is what the editor
-// gets. Commands run one after the other (a key pressed while the page is
-// being set waits for it).
+// keys and input methods there. Commands run one after the other (a key
+// pressed while the page is being set waits for it).
+//
+// THE TEXT AREA HOLDS THE CARET'S PARAGRAPH, and its selection is the
+// editor's (`editor.reading`): a canvas says nothing to whoever reads the
+// screen to its user, a text area says its text, its caret and what is
+// selected, character by character and word by word. So what is typed is
+// not what the text area holds but what has CHANGED in it since it was
+// given its text (`difference`), and that goes to the editor
+// (`editor.retype`). After every command, once no other is waiting, the
+// text area is given the paragraph anew -- while a hand types on, it is
+// left as the browser has it.
 import { load_fonts, load_images, draw_page } from './pages.mjs';
 
 // the keyboard of a Mac names its larger steps with other keys (see #key)
@@ -18,12 +27,45 @@ const MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '');
 // the keys of the marks, by what the editor calls them
 const MARKS = { b: 'bold', i: 'italic', u: 'underline' };
 
+// What was done to a text area: `said` is what it was given ({ text,
+// start, end }: its text and its selection), `now` the text it holds.
+// { before, after, text } -- `text` stands in the place of what was
+// selected, of `before` characters before it and of `after` behind it
+// (characters as the document counts them); null for nothing. What both
+// texts begin and end with alike is left out, as far as it lies outside of
+// the selection: typed in the middle of "aaa", an "a" is the one at the caret.
+export function difference(said, now) {
+  const { text, start, end } = said;
+  if (now === text) return null;
+  const tail = text.length - end;
+  let head = 0;
+  while (head < start && head < now.length && text[head] === now[head]) head++;
+  let rest = 0;
+  while (rest < tail && rest < now.length - head && text[text.length - 1 - rest] === now[now.length - 1 - rest]) rest++;
+  // (never between the two halves of one character)
+  const low = c => c >= 0xDC00 && c <= 0xDFFF;
+  if (head > 0 && head < text.length && low(text.charCodeAt(head))) head--;
+  if (rest > 0 && low(text.charCodeAt(text.length - rest))) rest--;
+  return {
+    before: Array.from(text.slice(head, start)).length,
+    after: Array.from(text.slice(end, text.length - rest)).length,
+    text: now.slice(head, now.length - rest),
+  };
+}
+
 export class View {
-  constructor(editor, container, { scale = 1.5, bytes_of = () => null } = {}) {
+  // `label` names the text area for whoever reads the screen to its user,
+  // `page_label` a page (the number of the page and of the pages).
+  constructor(editor, container, { scale = 1.5, bytes_of = () => null, label = 'Document', page_label = (page, pages) => `Page ${page} of ${pages}` } = {}) {
     this.editor = editor;
     this.container = container;
     this.scale = scale;
     this.bytes_of = bytes_of;
+    this.page_label = page_label;
+    // what the text area was given, or was last seen to hold
+    this.said = { text: '', start: 0, end: 0 };
+    // the commands that have not run yet
+    this.waiting = 0;
     this.frames = [];
     this.fonts_key = '';
     this.faces = [];
@@ -66,14 +108,21 @@ export class View {
     this.input.setAttribute('autocapitalize', 'off');
     this.input.setAttribute('autocomplete', 'off');
     this.input.setAttribute('spellcheck', 'false');
+    // a paragraph is one line of it, and none is broken
+    this.input.setAttribute('wrap', 'off');
+    this.input.setAttribute('aria-multiline', 'true');
+    this.input.setAttribute('aria-label', label);
 
+    // What an input method composes stands in the text area until it is
+    // done; some browsers tell the input once more after the end, and
+    // there is nothing new then.
     this.input.addEventListener('compositionstart', () => { this.composing = true; });
-    this.input.addEventListener('compositionend', event => {
+    this.input.addEventListener('compositionend', () => {
       this.composing = false;
-      this.#typed(event.data);
+      this.#heard();
     });
     this.input.addEventListener('input', () => {
-      if (!this.composing) this.#typed(this.input.value);
+      if (!this.composing) this.#heard();
     });
     this.input.addEventListener('keydown', event => this.#key(event));
     // The clipboard, as text. A copy event wants its answer at once, and
@@ -122,14 +171,34 @@ export class View {
 
   // one command after the other, the screen brought up to date after each
   run(command) {
-    this.busy = this.busy.then(command).then(() => this.refresh()).then(() => this.on_change?.(this))
+    this.waiting++;
+    this.busy = this.busy.then(command).finally(() => { this.waiting--; }).then(() => this.refresh()).then(() => this.on_change?.(this))
       .catch(error => { console.error(error); });
     return this.busy;
   }
 
-  #typed(text) {
-    this.input.value = '';
-    if (text) this.run(() => this.editor.insert(text));
+  // The text area holds something else than it was given: that is what was
+  // typed. From here on it is what it holds that later changes are told by
+  // (a second key may come before the first one's command has run).
+  #heard() {
+    const change = difference(this.said, this.input.value);
+    this.said = { text: this.input.value, start: this.input.selectionStart, end: this.input.selectionEnd };
+    if (change) this.run(() => this.editor.retype(change.before, change.after, change.text));
+  }
+
+  // The text area is given the caret's paragraph and the selection in it --
+  // unless a command waits (the last one's refresh does it) or an input
+  // method composes in it.
+  async #say() {
+    if (this.waiting > 0 || this.composing) return;
+    const reading = await this.editor.reading();
+    if (this.waiting > 0 || this.composing) return;
+    const input = this.input;
+    if (input.value !== reading.text) input.value = reading.text;
+    const direction = reading.backward ? 'backward' : 'forward';
+    if (input.selectionStart !== reading.start || input.selectionEnd !== reading.end || (reading.start !== reading.end && input.selectionDirection !== direction))
+      input.setSelectionRange(reading.start, reading.end, direction);
+    this.said = { text: reading.text, start: reading.start, end: reading.end };
   }
 
   // The keys. A movement is named once: the Shift key makes any of them
@@ -184,6 +253,8 @@ export class View {
       const frame = document.createElement('div');
       frame.className = 'dazy-page';
       const canvas = document.createElement('canvas');
+      // (a picture with a name: what the page says is in the text area)
+      canvas.setAttribute('role', 'img');
       frame.appendChild(canvas);
       const page = this.frames.length;
       const point = event => {
@@ -249,7 +320,9 @@ export class View {
         this.images = await load_images(description, this.bytes_of);
       }
       description.pages.forEach((_, index) => {
-        draw_page(this.#frame(index).canvas, description, index, { faces: this.faces, images: this.images, scale: this.scale });
+        const canvas = this.#frame(index).canvas;
+        canvas.setAttribute('aria-label', this.page_label(index + 1, description.pages.length));
+        draw_page(canvas, description, index, { faces: this.faces, images: this.images, scale: this.scale });
       });
       while (this.frames.length > description.pages.length) this.frames.pop().frame.remove();
     }
@@ -288,6 +361,7 @@ export class View {
     this.selected_text = await this.editor.copy();
     this.selected_html = this.selected_text ? await this.editor.copy_html() : '';
     this.in_table = await this.editor.in_table();
+    await this.#say();
     const caret = await this.editor.caret();
     if (!caret || !this.frames[caret.page]) {
       this.caret.remove();

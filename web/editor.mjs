@@ -1080,6 +1080,99 @@ export class Editor {
     return true;
   }
 
+  // ---- the caret's paragraph, as a text ----
+  //
+  // What a text area nobody sees is given (view.mjs), so that whoever
+  // reads the screen to its user has a text to read from and a caret in
+  // it: { text, start, end, backward } -- the paragraph the caret is in as
+  // plain text, and the selection as offsets in it (JavaScript's, as a text
+  // area counts), `backward` when the caret is its beginning.
+  //
+  // The text: the paragraph's characters in the order of the document; a
+  // line feed for a line break in it; U+FFFC for any other element without
+  // content. An element that comes and goes as a whole says its text like
+  // any other (the caret is never in it), and so does a part that is
+  // locked: it is there to be read.
+  //
+  // A selection that reaches out of the paragraph is shown as far as it
+  // lies in it: from the caret to the paragraph's end on the anchor's side.
+  // Outside of every paragraph there is nothing to read ('').
+  async reading() {
+    const nothing = { text: '', start: 0, end: 0, backward: false };
+    const { anchor, focus } = await this.selection();
+    if (!focus) return nothing;
+    const block = await this.core.block_of(focus.holder);
+    if (block < 0) return nothing;
+    const places = [focus, anchor ?? focus], found = [-1, -1];
+    let text = '';
+    const core = this.core, line_break = this.line_break;
+    // the places that are the offset `unit` of `holder`: here in the text
+    const here = (holder, unit) => {
+      places.forEach((place, i) => { if (found[i] < 0 && place.holder === holder && place.at === unit) found[i] = text.length; });
+    };
+    const say = async holder => {
+      let unit = 0;
+      for (let child = await core.first(holder); child >= 0; child = await core.next(child)) {
+        const kind = await core.kind(child);
+        if (kind === 2) {
+          // a text: every character a unit
+          const characters = Array.from(await core.text(child));
+          places.forEach((place, i) => {
+            if (found[i] < 0 && place.holder === holder && place.at >= unit && place.at <= unit + characters.length)
+              found[i] = text.length + characters.slice(0, place.at - unit).join('').length;
+          });
+          text += characters.join('');
+          unit += characters.length;
+        } else if (kind === 1) {
+          here(holder, unit);
+          if (line_break !== '' && await core.name(child) === line_break) text += '\n';
+          else if (await core.first(child) < 0) text += '\uFFFC';
+          else await say(child);
+          unit += 1;
+        }
+      }
+      here(holder, unit);
+    };
+    await say(block);
+    if (found[0] < 0) return { ...nothing, text };
+    if (found[1] < 0) {
+      // the anchor is in another paragraph: before this one, or behind it
+      const ends = await this.#ends();
+      found[1] = !ends ? found[0] : ends.forward ? 0 : text.length;
+    }
+    return { text, start: Math.min(found[0], found[1]), end: Math.max(found[0], found[1]), backward: found[0] < found[1] };
+  }
+
+  // What was done to a text area that showed `reading`: `text` stands in
+  // the place of what was selected, of the `before` characters before it
+  // and of the `after` characters behind it (typing is 0, 0 and the text;
+  // a key held for another form of its letter takes the letter before the
+  // caret with it; an input method may take more). One thing to take back.
+  async retype(before, after, text) {
+    if (before === 0 && after === 0) {
+      if (text.length > 0) return this.insert(text);
+      return await this.selected() ? this.erase(-1) : false;
+    }
+    const { anchor, focus } = await this.selection();
+    if (!focus) return false;
+    // the first end of the selection goes back, the last one on
+    const ends = await this.#ends();
+    const first = ends && !ends.forward ? FOCUS : ANCHOR, last = first === FOCUS ? ANCHOR : FOCUS;
+    const back = async () => {
+      await this.core.keep(ANCHOR, (anchor ?? focus).holder, (anchor ?? focus).at, true);
+      await this.core.keep(FOCUS, focus.holder, focus.at, true);
+      return false;
+    };
+    for (let i = 0; i < before; i++) if (!(await this.core.move(first, false)).moved) return back();
+    for (let i = 0; i < after; i++) if (!(await this.core.move(last, true)).moved) return back();
+    this.typing = false;
+    if (text.length > 0) return await this.insert(text) || back();
+    this.column = null;
+    await this.core.group();
+    if (!await this.core.erase()) return back();
+    return this.#changed();
+  }
+
   // ---- the clipboard, as text ----
 
   // what is selected, as text: a line for every paragraph and every line

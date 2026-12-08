@@ -96,6 +96,21 @@ shows that place by that edge again; the caret walks the whole document a
 step at a time, every place showing on the page in reading order, and the
 same way back.
 
+A canvas says nothing to whoever reads the screen to its user. So the text
+area nobody sees is not empty: it holds the paragraph the caret is in, as
+plain text, and its selection is the editor's (`editor.reading`: a line
+feed for a line break, U+FFFC for another element without content; a
+selection that reaches out of the paragraph as far as it lies in it). A
+screen reader reads characters, words and what is selected from it as from
+any text area; the host names it (`label`) and the pages (`page_label`).
+What is typed is then what has changed in the text area since it was given
+its text (`difference`, `editor.retype`): a character, a letter in the
+place of the one before it, what an input method made. A paragraph is one
+line of the text area: its lines are not the lines of the page.
+`tests/web/reading.mjs` runs the view under node over elements that are
+only what it asks of them, and holds the text area against the caret's
+paragraph after every key. No screen reader has read it yet.
+
 What makes a paragraph is the stylesheet's to say, not the editor's: the
 engine names for every line the element its paragraph was made for, and
 marks the elements that made one. (What breaks a line within a paragraph

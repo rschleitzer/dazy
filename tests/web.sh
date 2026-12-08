@@ -10,7 +10,9 @@
 # the engine says of the page -- which characters of which element every
 # run of text is -- is held against the document in the library; then the
 # document is changed where the page was "clicked", set again, and taken
-# back.
+# back. Then tests/web/reading.mjs: the view (web/view.mjs) over elements
+# that are no browser's, its text area held against the caret's paragraph
+# after every key, and what is typed into it against the document.
 #
 # The engine: DAZZLE_WEB names a directory with engine.wasm, engine.mjs,
 # library.mjs and wasi.mjs (what dazzle's web/build.sh dazzle <dir> writes);
@@ -55,3 +57,9 @@ for f in engine.wasm engine.mjs library.mjs wasi.mjs; do
 done
 
 "$NODE" --no-warnings tests/web/probe.mjs "$WORK/core" "$engine" tests/data
+probe=$?
+# what whoever reads the screen to its user is given: the view over a text
+# area that is no more than its text and its selection, without a browser
+"$NODE" --no-warnings tests/web/reading.mjs "$WORK/core" "$engine" tests/data
+reading=$?
+[ "$probe" -eq 0 ] && [ "$reading" -eq 0 ]
