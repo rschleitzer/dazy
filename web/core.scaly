@@ -200,6 +200,66 @@ procedure dazy_xml(node: i32) returns pointer[u8] mutable session, out, said ext
     say(session.xml(node as u32))
 }
 
+; ---- the files ----
+
+; 0 if the files the document was read from are held, and the document is
+; written as those files (`dazy_file`); else why they are not -- 1 a file
+; that is not read, 2 markup that does not end, 3 a tag where the document
+; has no such element, 4 characters it has not, 5 an entity that is not
+; known or holds markup, 6 the files end and the document does not, 7 a
+; file read twice -- and the document is written as `dazy_xml` says it
+procedure dazy_source() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.source_why() as i32
+}
+
+; where a file and the document parted: the file (as `dazy_file_path`
+; counts them) and the byte in it
+procedure dazy_source_file() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.source_file() as i32
+}
+
+procedure dazy_source_at() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.source_at() as i32
+}
+
+; how many files the document was read from: its own, file 0, and those of
+; its entities; 0 if they are not held
+procedure dazy_files() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.file_count() as i32
+}
+
+; the path a file was read from
+procedure dazy_file_path(file: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.file_path(file as u32))
+}
+
+; a file as it is to be written for the document as it stands: the bytes
+; that were read, changed where the document changed
+procedure dazy_file(file: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.file_text(file as u32))
+}
+
+; 1 if a file would be written other than it was read, else 0
+procedure dazy_file_changed(file: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.file_changed(file as u32)
+        return 1
+    0
+}
+
 ; 1 and the value said if the element has the attribute, else 0
 procedure dazy_attribute(node: i32, name: pointer[u8], name_length: i32) returns i32 mutable session, out, said extern {
     if session = null

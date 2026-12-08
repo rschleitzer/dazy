@@ -9,6 +9,7 @@ use dazy.Document.Document
 use dazy.Session.Session
 use dazy.Spell.Spell
 use scaly.os.File
+use scaly.os.Directory
 use opensp.ParserState.ParserState
 
 define Check
@@ -3808,6 +3809,256 @@ define Check
         least.append " 49\n"
         if s.misspelled(d).equals(least.to_string()) = false
             return 15
+        0
+    }
+
+    ; a file with what a tree has not: lines and indentation, comments, a
+    ; reference to a character, a marked section, a tag over two lines
+    function kept_letter() returns String
+        "<!-- before -->\n<letter id='l1'>\n  <head>Greetings &amp; more</head>\n  <!-- between -->\n  <p id=\"p1\">Hello, <b>dear\n    <i>reader</i></b>!<br/>A second &#8211; line<!-- inside --> and <![CDATA[a <b> c]]> end.</p>\n  <p\n     role = \"x\"  >Grüße</p>\n  <list>\n    <item mark=\"1\">one</item>\n    <item mark=\"2\"><b>two</b></item>\n  </list>\n</letter>\n<!-- after -->\n"
+
+    ; `all` with the first `old` in it replaced by `new`
+    procedure with(all: String, old: String, new: String) returns String
+    {
+        var out StringBuilder()
+        let n all.get_length()
+        let m old.get_length()
+        var i: size_t 0
+        var done false
+        while i < n
+        {
+            var here (done = false) and (i + m <= n)
+            if here
+            {
+                var k: size_t 0
+                while k < m
+                {
+                    if all.get(i + k) <> old.get(k)
+                    {
+                        here := false
+                        break
+                    }
+                    k := k + 1
+                }
+            }
+            if here
+            {
+                out.append(new)
+                i := i + m
+                done := true
+            }
+            else
+            {
+                out.append(all.get(i) as char)
+                i := i + 1
+            }
+        }
+        out.to_string()
+    }
+
+    ; 0 if the file the session would write is `expected`
+    procedure file_is(mutable s: ref[Session], expected: String, what: int) returns int io
+    {
+        let now s.file_text(0)
+        if now.equals(expected)
+            return 0
+        print "the file, case `what`:"
+        print now
+        print "expected:"
+        print expected
+        what
+    }
+
+    ; The file a document was read from is written as it was read, and a
+    ; document that changed as that file, changed where it changed.
+    procedure test_source() returns int io
+    {
+        let home Page.allocate_page()
+        var all StringBuilder()
+        all.append(prolog())
+        all.append(kept_letter())
+        let file all.to_string()
+        File.write_from_string("/tmp/dazy-test-source.xml", file)
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-source.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        if s.source_why() <> 0
+        {
+            print "the source is not held: `s.source_why() as int` at `s.source_at() as int`"
+            return 2
+        }
+        if s.file_count() <> 1
+            return 3
+        if s.file_path(0).equals("/tmp/dazy-test-source.xml") = false
+            return 4
+        ; as it was read
+        var r file_is(s, file, 10)
+        if r <> 0
+            return r
+        if s.file_changed(0)
+            return 11
+        let head s.element_node(1) as u32
+        let p1 s.element_node(2) as u32
+        let p2 s.element_node(6) as u32
+        let list s.element_node(7) as u32
+
+        ; a character typed is that character in the file
+        s.group()
+        if s.replace_text(false, head, 0, 0, "X") <> 1
+            return 20
+        r := file_is(s, with(file, "<head>Greetings", "<head>XGreetings"), 21)
+        if r <> 0
+            return r
+        if s.file_changed(0) = false
+            return 22
+        ; ... and taken back, the file is the file
+        if s.undo() < 1
+            return 23
+        r := file_is(s, file, 24)
+        if r <> 0
+            return r
+
+        ; a word changed beside a reference, a comment and a marked section: they stay
+        s.group()
+        if s.replace_text(false, p1, 12, 18, "third") <> 1
+            return 30
+        r := file_is(s, with(file, "A second &#8211;", "A third &#8211;"), 31)
+        if r <> 0
+            return r
+        s.undo()
+        ; two words changed in one text: what stands between them stays as it was read
+        s.group()
+        if s.replace_text(false, p1, 12, 18, "third") <> 1
+            return 36
+        if s.replace_text(false, p1, 37, 40, "END") <> 1
+            return 37
+        r := file_is(s, with(with(file, "A second &#8211;", "A third &#8211;"), "]]> end.", "]]> END."), 38)
+        if r <> 0
+            return r
+        s.undo()
+        ; a character changed in a marked section: the section is written as text
+        s.group()
+        if s.replace_text(false, p1, 30, 31, "z") <> 1
+            return 32
+        r := file_is(s, with(file, "<![CDATA[a <b> c]]>", "z &lt;b&gt; c"), 33)
+        if r <> 0
+            return r
+        s.undo()
+        ; a markup character typed is a reference
+        s.group()
+        if s.replace_text(false, p2, 0, 0, "<&") <> 1
+            return 34
+        r := file_is(s, with(file, ">Grüße", ">&lt;&amp;Grüße"), 35)
+        if r <> 0
+            return r
+        s.undo()
+
+        ; an attribute changed: the tag is written anew, and nothing else
+        s.group()
+        if s.set_attribute(false, p2, "role", "y") <> 1
+            return 40
+        r := file_is(s, with(file, "<p\n     role = \"x\"  >", "<p role=\"y\">"), 41)
+        if r <> 0
+            return r
+        s.undo()
+
+        ; an element taken out: its line goes with it
+        s.group()
+        if s.replace_text(false, list, 0, 1, "") <> 1
+            return 50
+        r := file_is(s, with(file, "    <item mark=\"1\">one</item>\n", ""), 51)
+        if r <> 0
+            return r
+        s.undo()
+        r := file_is(s, file, 52)
+        if r <> 0
+            return r
+
+        ; a paragraph split: the second begins a line as the first does, and
+        ; what moved into it is as it was read
+        s.group()
+        if s.split(false, p1, 7) <> 1
+            return 60
+        r := file_is(s, with(file, "Hello, <b>", "Hello, </p>\n  <p><b>"), 61)
+        if r <> 0
+            return r
+        ; the session moved to a fresh page, the nodes read are still the nodes read
+        s.compact(8)
+        r := file_is(s, with(file, "Hello, <b>", "Hello, </p>\n  <p><b>"), 62)
+        if r <> 0
+            return r
+        s.undo()
+        r := file_is(s, file, 63)
+        if r <> 0
+            return r
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
+        0
+    }
+
+    ; A document of three files: each is written as it was read, and a
+    ; change is in the file it was made in.
+    procedure test_source_files() returns int io
+    {
+        let home Page.allocate_page()
+        let main String("<?xml version=\"1.0\"?>\n<!DOCTYPE letter [\n<!ELEMENT letter (head, p+)>\n<!ELEMENT head (#PCDATA)>\n<!ELEMENT p (#PCDATA)>\n<!ENTITY first SYSTEM \"dazy-test-parts/first.xml\">\n<!ENTITY second SYSTEM \"dazy-test-parts/second.xml\">\n<!ENTITY who \"dazy\">\n]>\n<letter>\n  <head>Three</head>\n  &first;\n  <!-- between -->\n  &second;\n</letter>\n")
+        let first String("<!-- the first -->\n<p>One, by &who;.</p>\n<p>More.</p>\n")
+        let second String("<p>Two.</p>\n")
+        File.write_from_string("/tmp/dazy-test-three.xml", main)
+        var parts String("/tmp/dazy-test-parts")
+        Directory.create(parts)
+        File.write_from_string("/tmp/dazy-test-parts/first.xml", first)
+        File.write_from_string("/tmp/dazy-test-parts/second.xml", second)
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-three.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        if s.source_why() <> 0
+        {
+            print "the source is not held: `s.source_why() as int` in `s.source_file() as int` at `s.source_at() as int`"
+            return 2
+        }
+        if s.file_count() <> 3
+            return 3
+        if s.file_text(0).equals(main) = false
+            return 4
+        if s.file_text(1).equals(first) = false
+            return 5
+        if s.file_text(2).equals(second) = false
+            return 6
+        ; a character typed into the last paragraph is in the third file
+        let p3 s.element_node(4) as u32
+        s.group()
+        if s.replace_text(false, p3, 0, 0, "X") <> 1
+            return 10
+        if s.file_changed(0) or s.file_changed(1)
+            return 11
+        if s.file_text(2).equals("<p>XTwo.</p>\n") = false
+        {
+            print(s.file_text(2))
+            return 12
+        }
+        s.undo()
+        ; the text of an entity changed: the reference is that text
+        let p1 s.element_node(2) as u32
+        s.group()
+        if s.replace_text(false, p1, 8, 9, "D") <> 1
+            return 20
+        if s.file_text(1).equals("<!-- the first -->\n<p>One, by Dazy.</p>\n<p>More.</p>\n") = false
+        {
+            print(s.file_text(1))
+            return 21
+        }
+        s.undo()
+        if s.file_changed(0) or s.file_changed(1) or s.file_changed(2)
+            return 30
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
         0
     }
 }

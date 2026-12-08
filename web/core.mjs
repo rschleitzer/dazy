@@ -92,6 +92,22 @@ export class Core {
   own_text(node) { return this.#said('dazy_own_text', [node]); }
   // a node as XML; without one, the document
   xml(node = 0) { return this.#said('dazy_xml', [node]); }
+  // ---- the files ----
+  // Why the files the document was read from are not held, 0 if they are:
+  // then the document is written as those files (`file`), else as `xml()`
+  // says it. `at`: where a file and the document parted.
+  async source() {
+    const why = await this.#ask('dazy_source');
+    return why === 0 ? { held: true, why } : { held: false, why, file: await this.#ask('dazy_source_file'), at: await this.#ask('dazy_source_at') };
+  }
+  // how many files the document was read from: its own, file 0, and those
+  // of its entities; 0 if they are not held
+  file_count() { return this.#ask('dazy_files'); }
+  // the path a file was read from
+  file_path(file) { return this.#said('dazy_file_path', [file]); }
+  // a file as it is to be written for the document as it stands
+  file(file = 0) { return this.#said('dazy_file', [file]); }
+  async file_changed(file) { return await this.#ask('dazy_file_changed', [file]) === 1; }
   // the value of an attribute, null for an element without it
   async attribute(node, name) {
     if (await this.#ask('dazy_attribute', [node], [name]) !== 1) return null;

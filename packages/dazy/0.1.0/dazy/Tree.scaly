@@ -1099,6 +1099,84 @@ define Tree
         }
     }
 
+    ; The characters `from` to `to` of a text, its markup characters as
+    ; references.
+    procedure write_text(this: ref[Tree], n: u32, from: u32, to: u32, mutable out: ref[StringBuilder])
+    {
+        let buffer text[n as size_t]
+        let len to as size_t
+        var i from as size_t
+        while i < len
+        {
+            let c buffer[i]
+            if c = 0x26
+                out.append "&amp;"
+            else if c = 0x3C
+                out.append "&lt;"
+            else if c = 0x3E
+                out.append "&gt;"
+            else if c = 0x0D
+            {
+                ; The end of a line in the file is two characters to the
+                ; parser, the end of a record and the start of the next:
+                ; the two are written as the one line end they were read
+                ; from. One of them alone is a reference.
+                if (i + 1 < len) and (buffer[i + 1] = 0x0A)
+                {
+                    out.append("\n" as char)
+                    i := i + 1
+                }
+                else
+                    out.append "&#13;"
+            }
+            else if c = 0x0A
+                out.append "&#10;"
+            else
+                write_character(out, c)
+            i := i + 1
+        }
+    }
+
+    ; The start tag of an element without its end: the name and the
+    ; attributes in their order.
+    procedure write_open(this: ref[Tree], n: u32, mutable out: ref[StringBuilder])
+    {
+        out.append "<"
+        out.append(names[name[n as size_t] as size_t])
+        var a attributes[n as size_t]
+        while a <> NONE
+        {
+            out.append " "
+            out.append(names[attribute_name[a as size_t] as size_t])
+            out.append "=\""
+            let v attribute_value[a as size_t]
+            var i: size_t 0
+            while i < v.get_length()
+            {
+                let b v.get(i)
+                if b = 0x26
+                    out.append "&amp;"
+                else if b = 0x3C
+                    out.append "&lt;"
+                else if b = 0x22
+                    out.append "&quot;"
+                else
+                    out.append(b as char)
+                i := i + 1
+            }
+            out.append "\""
+            a := attribute_next[a as size_t]
+        }
+    }
+
+    ; the end tag of an element
+    procedure write_close(this: ref[Tree], n: u32, mutable out: ref[StringBuilder])
+    {
+        out.append "</"
+        out.append(names[name[n as size_t] as size_t])
+        out.append ">"
+    }
+
     ; A node as XML: an element with its attributes and content, a text
     ; with its markup characters as references, a holder as its content.
     procedure write(this: ref[Tree], n: u32, mutable out: ref[StringBuilder])
@@ -1106,68 +1184,12 @@ define Tree
         let k kind[n as size_t]
         if k = K_TEXT
         {
-            let buffer text[n as size_t]
-            let len length[n as size_t] as size_t
-            var i: size_t 0
-            while i < len
-            {
-                let c buffer[i]
-                if c = 0x26
-                    out.append "&amp;"
-                else if c = 0x3C
-                    out.append "&lt;"
-                else if c = 0x3E
-                    out.append "&gt;"
-                else if c = 0x0D
-                {
-                    ; The end of a line in the file is two characters to the
-                    ; parser, the end of a record and the start of the next:
-                    ; the two are written as the one line end they were read
-                    ; from. One of them alone is a reference.
-                    if (i + 1 < len) and (buffer[i + 1] = 0x0A)
-                    {
-                        out.append("\n" as char)
-                        i := i + 1
-                    }
-                    else
-                        out.append "&#13;"
-                }
-                else if c = 0x0A
-                    out.append "&#10;"
-                else
-                    write_character(out, c)
-                i := i + 1
-            }
+            write_text(n, 0, length[n as size_t], out)
             return
         }
         if k = K_ELEMENT
         {
-            out.append "<"
-            out.append(names[name[n as size_t] as size_t])
-            var a attributes[n as size_t]
-            while a <> NONE
-            {
-                out.append " "
-                out.append(names[attribute_name[a as size_t] as size_t])
-                out.append "=\""
-                let v attribute_value[a as size_t]
-                var i: size_t 0
-                while i < v.get_length()
-                {
-                    let b v.get(i)
-                    if b = 0x26
-                        out.append "&amp;"
-                    else if b = 0x3C
-                        out.append "&lt;"
-                    else if b = 0x22
-                        out.append "&quot;"
-                    else
-                        out.append(b as char)
-                    i := i + 1
-                }
-                out.append "\""
-                a := attribute_next[a as size_t]
-            }
+            write_open(n, out)
             if first[n as size_t] = NONE
             {
                 out.append "/>"
@@ -1182,11 +1204,7 @@ define Tree
             c := next[c as size_t]
         }
         if k = K_ELEMENT
-        {
-            out.append "</"
-            out.append(names[name[n as size_t] as size_t])
-            out.append ">"
-        }
+            write_close(n, out)
     }
 
     procedure xml(this: ref[Tree], n: u32) returns String

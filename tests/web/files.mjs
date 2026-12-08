@@ -1,0 +1,269 @@
+// tests/web/files.mjs -- a document is written as the files it was read
+// from.
+//
+//   node files.mjs <core-dir> <data-dir>
+//     the letter and the book of tests/data, and a document made of three
+//     files, with what must be true of them
+//   node files.mjs <core-dir> <root-dir> <document> [declaration]
+//     any document: <root-dir> is laid before the core as its files,
+//     <document> is a path in it and <declaration> the SGML declaration
+//     read before it (without one a catalog of the directory names it)
+//
+// A tree written as it stands is one line: no line of the file, no
+// indentation, no comment, no reference to a character or to an entity, no
+// document type declaration. A text that lives in files is written as
+// those files. Checked, of every document:
+//  - the files it was read from are held (why not, and where a file and
+//    the document parted, is said);
+//  - not changed, every file of it is written as it was read, byte for
+//    byte;
+//  - a character typed into a text changes ONE line of ONE file, and taken
+//    back every file is as it was read -- for texts all through the
+//    document;
+// and of the document of three files: a character typed in a file of an
+// entity is in that file; a reference to an entity whose text changed is
+// that text; an element taken out takes its line with it; an element that
+// comes in begins a line as its neighbours do.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, resolve, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { performance } from 'node:perf_hooks';
+import process from 'node:process';
+
+const args = process.argv.slice(2);
+if (args.length < 2) {
+  console.log('usage: node files.mjs <core-dir> <data-dir> | <root-dir> <document> [declaration]');
+  process.exit(2);
+}
+const core_dir = resolve(args[0]), root = resolve(args[1]);
+const own = args.length === 2;
+const load = name => import(pathToFileURL(join(core_dir, name)).href);
+const { Core, KIND } = await load('core.mjs');
+const wasi = await load('wasi.mjs');
+const module = await WebAssembly.compile(readFileSync(join(core_dir, 'core.wasm')));
+
+const failures = [];
+let failed = 0;
+const fail = text => { failed++; if (failures.length < 12) failures.push(text); };
+const WHY = ['', 'a file is not read', 'markup does not end', 'a tag where the document has no such element', 'characters the document has not',
+  'an entity that is not known or holds markup', 'the files end and the document does not', 'a file is read twice'];
+
+// the files of the directory, but what is no text of a document
+const disk = {};
+(function walk(dir) {
+  for (const name of readdirSync(dir)) {
+    if (name.startsWith('.')) continue;
+    const path = join(dir, name), s = statSync(path);
+    if (s.isDirectory()) walk(path);
+    else if (s.size < 4e6 && !/\.(pdf|rtf|fot|esis|png|jpg|gif)$/.test(name)) disk['/work/' + relative(root, path)] = readFileSync(path);
+  }
+})(root);
+
+// the lines in which two texts differ, if they have as many
+function lines_apart(a, b) {
+  const x = a.split('\n'), y = b.split('\n');
+  if (x.length !== y.length) return { count: Math.abs(x.length - y.length) + 1, first: -1 };
+  let count = 0, first = -1;
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) { count++; if (first < 0) first = i; }
+  return { count, first };
+}
+
+// A document opened; what it was read from, as text, by the path the core
+// names it with.
+async function open(files, document, declaration) {
+  const held = new wasi.MemoryFiles(files);
+  const core = new Core(module, { cwd: '/work', files: held });
+  const t = performance.now();
+  const opened = await core.open(document, { declaration });
+  const ms = Math.round(performance.now() - t);
+  if (opened.status !== 0) { fail(`${document} is not opened: status ${opened.status}\n${opened.messages}`); return null; }
+  const source = await core.source();
+  if (!source.held) {
+    const path = await core.file_path(source.file);
+    const text = held.text(path.startsWith('/') ? path : '/work/' + path) || '';
+    const line = text.slice(0, source.at).split('\n').length;
+    fail(`${document}: its files are not held -- ${WHY[source.why]} (${path || document}, line ${line}: ${JSON.stringify(text.slice(source.at, source.at + 60))})`);
+    return null;
+  }
+  const count = await core.file_count();
+  const paths = [], read = [];
+  for (let i = 0; i < count; i++) {
+    const path = await core.file_path(i);
+    paths.push(path);
+    read.push(held.text(path.startsWith('/') ? path : '/work/' + path));
+  }
+  return { core, count, paths, read, ms };
+}
+
+// every file as the core writes it now
+async function written(d) {
+  const out = [];
+  for (let i = 0; i < d.count; i++) out.push(await d.core.file(i));
+  return out;
+}
+
+// not changed: every file as it was read
+async function as_read(d, what) {
+  const now = await written(d);
+  for (let i = 0; i < d.count; i++) {
+    if (now[i] !== d.read[i]) {
+      const at = lines_apart(now[i], d.read[i]);
+      fail(`${what}: ${d.paths[i]} is not written as it was read (${at.count} lines, the first ${at.first + 1}: ${JSON.stringify((now[i].split('\n')[at.first] || '').slice(0, 100))} for ${JSON.stringify((d.read[i].split('\n')[at.first] || '').slice(0, 100))})`);
+      return false;
+    }
+    if (await d.core.file_changed(i)) { fail(`${what}: ${d.paths[i]} is said to be changed`); return false; }
+  }
+  return true;
+}
+
+// the texts of the document: [holder, offset of the text in it, its length]
+async function texts(core) {
+  const out = [];
+  const n = await core.elements();
+  for (let e = 0; e < n; e++) {
+    const holder = await core.element_node(e);
+    for (let c = await core.first(holder); c >= 0; c = await core.next(c)) {
+      if (await core.kind(c) === KIND.TEXT) out.push([holder, await core.offset(c), await core.characters(c)]);
+    }
+  }
+  return out;
+}
+
+// A character typed into the middle of some texts, each time: one line of
+// one file is another, and taken back all is as it was read.
+async function typing(d, what, tries) {
+  const all = await texts(d.core);
+  let typed = 0, refused = 0;
+  const step = Math.max(1, Math.floor(all.length / tries));
+  for (let k = Math.floor(step / 2); k < all.length; k += step) {
+    const [holder, offset, length] = all[k];
+    await d.core.group();
+    if (!await d.core.replace_text(holder, offset + (length >> 1), offset + (length >> 1), 'q')) { refused++; continue; }
+    typed++;
+    const now = await written(d);
+    let files = 0, lines = 0;
+    for (let i = 0; i < d.count; i++) {
+      if (now[i] === d.read[i]) continue;
+      files++;
+      lines += lines_apart(now[i], d.read[i]).count;
+      if (now[i].length !== d.read[i].length + 1) fail(`${what}: a character typed made ${d.paths[i]} ${now[i].length - d.read[i].length} longer`);
+    }
+    if (files !== 1 || lines !== 1) fail(`${what}: a character typed into text ${k} changed ${lines} lines in ${files} files`);
+    await d.core.undo();
+    if (!await as_read(d, `${what}, a character typed into text ${k} and taken back`)) break;
+    if (failed > 8) break;
+  }
+  return { texts: all.length, typed, refused };
+}
+
+if (!own) {
+  const [, , document, declaration = ''] = args;
+  const d = await open(disk, document, declaration);
+  let said = '';
+  if (d) {
+    const memory = d.core.memory_bytes();
+    let t = performance.now();
+    await as_read(d, document);
+    const write_ms = Math.round(performance.now() - t);
+    const bytes = d.read.reduce((n, r) => n + Buffer.byteLength(r), 0);
+    t = performance.now();
+    const typed = await typing(d, document, 40);
+    said = `${d.count} file${d.count === 1 ? '' : 's'} of ${(bytes / 1e3).toFixed(0)} KB written as read (opened in ${d.ms} ms with ${Math.round(memory / 1e6)} MB, written and held against the files in ${write_ms} ms); a character typed into ${typed.typed} of ${typed.texts} texts is one line of one file`;
+  }
+  if (failed) { console.log(`dazy-files: FAIL -- ${failed}\n${failures.join('\n')}`); process.exit(1); }
+  console.log(`dazy-files: PASS (${document}: ${said})`);
+  process.exit(0);
+}
+
+// ---- the documents of tests/data ----
+let total = 0;
+for (const document of ['letter.xml', 'book.xml']) {
+  const d = await open(disk, document, 'xml.dcl');
+  if (!d) continue;
+  await as_read(d, document);
+  total += (await typing(d, document, 30)).typed;
+}
+
+// ---- a document of three files ----
+const letter = `<?xml version="1.0"?>
+<!DOCTYPE letter SYSTEM "letter.dtd" [
+<!-- the parts, each a file -->
+<!ENTITY first SYSTEM "parts/first.xml">
+<!ENTITY second SYSTEM "parts/second.xml">
+<!ENTITY who "dazy">
+]>
+<!-- a letter of three files -->
+<letter id='l3'>
+  <head>Three files &amp; one letter</head>
+
+  &first;
+  <!-- between the two -->
+  &second;
+  <list>
+    <item mark="1">one</item>
+    <item mark="2">two, <![CDATA[a < b]]></item>
+  </list>
+</letter>
+`;
+const first = `<!-- the first part -->
+<p id="p1">The first, by &who;&#8212;and
+  on a second line.</p>
+<p>More of it.</p>
+`;
+const second = `<p
+   role="end">The second,
+by &who;.</p>
+`;
+const three = { ...disk, '/work/three.xml': letter, '/work/parts/first.xml': first, '/work/parts/second.xml': second };
+const d = await open(three, 'three.xml', 'xml.dcl');
+if (d) {
+  const core = d.core;
+  if (d.count !== 3) fail(`three files, and the core has ${d.count}: ${d.paths.join(', ')}`);
+  await as_read(d, 'three.xml');
+  total += (await typing(d, 'three.xml', 100)).typed;
+
+  const file = name => d.paths.findIndex(p => p.endsWith(name));
+  const element = async (name, nth = 0) => {
+    const n = await core.elements();
+    for (let e = 0, k = 0; e < n; e++) {
+      const node = await core.element_node(e);
+      if (await core.name(node) === name && k++ === nth) return node;
+    }
+    return -1;
+  };
+  // one change, and what the files are then; taken back
+  async function changed(what, change, expected) {
+    await core.group();
+    if (!await change()) { fail(`${what}: refused`); return; }
+    const now = await written(d);
+    for (let i = 0; i < d.count; i++) {
+      const key = Object.keys(expected).find(k => d.paths[i].endsWith(k));
+      const want = key ? expected[key] : d.read[i];
+      if (now[i] !== want) fail(`${what}: ${d.paths[i]} is\n${now[i]}\nand not\n${want}`);
+    }
+    await core.undo();
+    await as_read(d, what + ', taken back');
+  }
+  const p1 = await element('p', 0), p2 = await element('p', 1), p3 = await element('p', 2), list = await element('list');
+  // "The first, by dazy—and\r\n  on a second line."
+  await changed('a character typed in the file of an entity', () => core.replace_text(p1, 4, 4, 'very '),
+    { 'parts/first.xml': first.replace('The first', 'The very first') });
+  await changed('the text of an entity changed', () => core.replace_text(p1, 14, 15, 'D'),
+    { 'parts/first.xml': first.replace('&who;', 'Dazy') });
+  await changed('a character beside a reference to a character', () => core.replace_text(p1, 19, 22, 'but'),
+    { 'parts/first.xml': first.replace('&#8212;and', '&#8212;but') });
+  await changed('a paragraph taken out of a file', async () => core.replace_text(await core.parent(p2), await core.offset(p2), await core.offset(p2) + 1, ''),
+    { 'parts/first.xml': first.replace('\n<p>More of it.</p>', '') });
+  await changed('an attribute of a tag over two lines', () => core.set_attribute(p3, 'role', 'close'),
+    { 'parts/second.xml': second.replace('<p\n   role="end">', '<p role="close">') });
+  await changed('a paragraph split in the file of an entity', () => core.split(p2, 4),
+    { 'parts/first.xml': first.replace('<p>More of it.</p>', '<p>More</p>\n<p> of it.</p>') });
+  await changed('an item taken out', () => core.replace_text(list, 0, 1, ''),
+    { 'three.xml': letter.replace('    <item mark="1">one</item>\n', '') });
+  await changed('a character in a marked section', async () => core.replace_text(await element('item', 1), 5, 6, 'c'),
+    { 'three.xml': letter.replace('<![CDATA[a < b]]>', 'c &lt; b') });
+  if (file('first.xml') < 0 || file('second.xml') < 0) fail(`the files of the entities are ${d.paths.join(', ')}`);
+}
+
+if (failed) { console.log(`dazy-files: FAIL -- ${failed}\n${failures.join('\n')}`); process.exit(1); }
+console.log(`dazy-files: PASS (the letter, the book and a letter of three files written as they were read; a character typed ${total} times, each one line of one file; eight changes, each what it is in the files)`);

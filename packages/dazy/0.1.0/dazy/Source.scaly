@@ -1,0 +1,1594 @@
+; dazy/Source.scaly -- the files a document was read from, and what of
+; them the tree is.
+;
+; The tree is elements and text. A file is more: the lines its tags stand
+; in and how far they are indented, comments, processing instructions, the
+; document type declaration, a character written as a reference or in a
+; marked section, and the files of the entities it is made of. None of
+; that is in the tree, and a tree written as it stands (Tree.write) is one
+; line without any of it.
+;
+; So the files are KEPT as they were read, and beside the tree stands what
+; each node of it was in them. A file is cut into FRAGMENTS, one behind the
+; other without a hole:
+;
+;   a start tag, an end tag        of one element
+;   characters                     of one text, each as its UTF-8
+;   a whole                        characters of one text that are written
+;                                  as one thing: a reference, the end of a
+;                                  line, a marked section
+;   white space                    that is not in the tree
+;   another thing                  that is not in the tree: a comment, a
+;                                  processing instruction, a declaration
+;   an entry                       the reference to an external entity; the
+;                                  fragments of its file follow
+;
+; and a node as it was read is fragments in that order: what stood BEFORE
+; it and belongs to nothing (white space, a comment), its start tag or its
+; characters, and for an element what stood before its end tag, and that.
+;
+; A document is written from the files, not from the tree: a node that is
+; where it was read is its fragments again, byte for byte; a text that
+; changed is the fragments of the characters it still has, and what it has
+; more is written between them; a node that was not read is written as the
+; tree writes it. So a document that was not
+; changed is written as the files it was read from, and one in which a
+; character was typed differs from them in that character.
+;
+; READING. The files are read a second time, here, beside the tree the
+; parser made of them: every tag must be the next element of the tree and
+; every character the next character of its text. White space the tree has
+; not is white space between elements. Where the two do not agree -- a
+; document that is not XML, a file in another coding than UTF-8, an entity
+; that holds markup -- the source is NOT HELD (`why`), and the document is
+; written as the tree alone.
+
+use scaly.memory.Page
+use scaly.containers.Array
+use scaly.os.File
+use opensp.StringC.StringC
+use opensp.Dtd.Dtd
+use opensp.Entity.Entity
+use dazy.Tree.Tree
+use dazy.Document.Document
+
+; the kinds of fragment
+define SF_SPACE: u8 0
+define SF_OTHER: u8 1
+define SF_ENTER: u8 2
+define SF_OPEN: u8 3
+define SF_CLOSE: u8 4
+define SF_TEXT: u8 5
+define SF_WHOLE: u8 6
+
+; why a source is not held
+define SW_FILE: u32 1       ; a file that is not read
+define SW_MARKUP: u32 2     ; markup that does not end
+define SW_ELEMENT: u32 3    ; a tag where the tree has no such element
+define SW_TEXT: u32 4       ; characters the tree has not, or has others
+define SW_ENTITY: u32 5     ; a reference to an entity that is not known, or that holds markup
+define SW_END: u32 6        ; the files end and the tree does not
+define SW_TWICE: u32 7      ; a file read twice
+
+; the parser's kinds of entity text that matter here (opensp Entity)
+define SE_SGML: int 0
+define SE_PI: int 1
+
+define Source
+(
+    var tree: ref[Tree]
+    var dtd: ref[Dtd]
+
+    ; 0 while the source is held; else why it is not, and where a file and
+    ; the tree parted: the file and the byte
+    var why: u32
+    var why_file: u32
+    var why_at: u32
+
+    ; the files: the document's first, then those of its entities in the
+    ; order they were entered
+    var paths: ref[Array[String]]
+    var contents: ref[Array[String]]
+
+    ; the fragments in the order of the document: the file, the bytes, the
+    ; kind, how many characters of the tree stand before it and how many
+    ; entries
+    var f_file: ref[Array[u32]]
+    var f_from: ref[Array[u32]]
+    var f_to: ref[Array[u32]]
+    var f_kind: ref[Array[u8]]
+    var f_at: ref[Array[u32]]
+    var f_entries: ref[Array[u32]]
+    ; the characters of the texts as they were read
+    var characters: ref[Array[u32]]
+
+    ; a node as it was read: whether it is held; the first fragment of what
+    ; stood before it; its start tag or its first characters; for an
+    ; element what stood before its end tag, for a text the fragment behind
+    ; its last; the end tag (NONE for an element that was one tag)
+    var n_held: ref[Array[bool]]
+    var n_lead: ref[Array[u32]]
+    var n_open: ref[Array[u32]]
+    var n_trail: ref[Array[u32]]
+    var n_close: ref[Array[u32]]
+    ; where it was: its parent, its first child, its next sibling, the how
+    ; manieth it was; and what its start tag said
+    var n_up: ref[Array[u32]]
+    var n_begin: ref[Array[u32]]
+    var n_after: ref[Array[u32]]
+    var n_order: ref[Array[u32]]
+    var n_tag: ref[Array[u64]]
+
+    ; reading: the element that is open, its next child, how many of that
+    ; child's characters are read, and the first fragment that belongs to
+    ; no node yet
+    var node: u32
+    var child: u32
+    var taken: u32
+    var gap: u32
+    var entries: u32
+
+    ; writing: the file that is written, and the one that is asked for
+    var target: u32
+    var want: u32
+)
+{
+    procedure bare(host: ref[Page], tree: ref[Tree], dtd: ref[Dtd]) returns ref[Source]
+    {
+        let s host.allocate(sizeof Source, alignof Source) as pointer[Source]
+        s.tree := tree
+        s.dtd := dtd
+        s.why := 0
+        s.why_file := 0
+        s.why_at := 0
+        s.paths := Array[String]^host()
+        s.contents := Array[String]^host()
+        s.f_file := Array[u32]^host()
+        s.f_from := Array[u32]^host()
+        s.f_to := Array[u32]^host()
+        s.f_kind := Array[u8]^host()
+        s.f_at := Array[u32]^host()
+        s.f_entries := Array[u32]^host()
+        s.characters := Array[u32]^host()
+        s.n_held := Array[bool]^host()
+        s.n_lead := Array[u32]^host()
+        s.n_open := Array[u32]^host()
+        s.n_trail := Array[u32]^host()
+        s.n_close := Array[u32]^host()
+        s.n_up := Array[u32]^host()
+        s.n_begin := Array[u32]^host()
+        s.n_after := Array[u32]^host()
+        s.n_order := Array[u32]^host()
+        s.n_tag := Array[u64]^host()
+        s.node := 0
+        s.child := NONE
+        s.taken := 0
+        s.gap := 0
+        s.entries := 0
+        s.target := 0
+        s.want := 0
+        s
+    }
+
+    ; The document of `tree`, which the parser has just read from `path`
+    ; with `dtd`, read again beside it. The answer is on `host`; `why` says
+    ; whether the source is held.
+    procedure read(host: ref[Page], tree: ref[Tree], dtd: ref[Dtd], path: String) returns ref[Source]
+    {
+        let s bare(host, tree, dtd)
+        let count tree.count() as size_t
+        var i: size_t 0
+        while i < count
+        {
+            s.n_held.add(false)
+            s.n_lead.add(NONE)
+            s.n_open.add(NONE)
+            s.n_trail.add(NONE)
+            s.n_close.add(NONE)
+            s.n_up.add(NONE)
+            s.n_begin.add(NONE)
+            s.n_after.add(NONE)
+            s.n_order.add(0)
+            s.n_tag.add(0)
+            i := i + 1
+        }
+        let first s.file(path, 0, 0)
+        if s.why = 0
+        {
+            s.child := tree.first_of(0)
+            s.scan(first)
+        }
+        if s.why = 0
+        {
+            if (s.node <> 0) or (s.child <> NONE) or (s.taken <> 0)
+                s.fail(SW_END, 0, 0)
+        }
+        if s.why = 0
+        {
+            s.n_trail.put(0, s.gap)
+            ; one behind the last, so that every fragment has a next
+            s.f_at.add(s.characters.get_length() as u32)
+            s.f_entries.add(s.entries)
+            s.hold()
+        }
+        s
+    }
+
+    ; The tree is on another page (Document.copy_to): the nodes whose
+    ; numbers are free there were read and are gone for good.
+    procedure moved(mutable this: ref[Source], to: ref[Tree])
+    {
+        tree := to
+        let count n_held.get_length()
+        var i: size_t 0
+        while i < count
+        {
+            if tree.is_node(i as u32) = false
+                n_held.put(i, false)
+            i := i + 1
+        }
+    }
+
+    ; ---- reading ----
+
+    procedure fail(mutable this: ref[Source], reason: u32, file: u32, at: size_t)
+    {
+        if why = 0
+        {
+            why := reason
+            why_file := file
+            why_at := at as u32
+        }
+    }
+
+    ; a file more; its number
+    procedure file(mutable this: ref[Source], path: String, from: u32, at: size_t) returns u32
+    {
+        let o paths.get_length() as u32
+        var i: size_t 0
+        while i < paths.get_length()
+        {
+            if paths[i].equals(path)
+            {
+                fail(SW_TWICE, from, at)
+                return o
+            }
+            i := i + 1
+        }
+        var asked path
+        if File.exists(asked) = false
+        {
+            fail(SW_FILE, from, at)
+            return o
+        }
+        let host Page.get(this as pointer[void])
+        paths.add(String^host(path))
+        contents.add(String^host(File.read_to_string(path)))
+        o
+    }
+
+    ; a fragment more: the bytes `from` to `to` of a file, which stand for
+    ; the last `count` characters read
+    procedure fragment(mutable this: ref[Source], kind: u8, o: u32, from: size_t, to: size_t, count: u32) returns u32
+    {
+        let f f_kind.get_length() as u32
+        f_kind.add(kind)
+        f_file.add(o)
+        f_from.add(from as u32)
+        f_to.add(to as u32)
+        f_at.add((characters.get_length() as u32) - count)
+        f_entries.add(entries)
+        if kind = SF_ENTER
+            entries := entries + 1
+        f
+    }
+
+    ; whether the next character of the tree is `c`
+    function next_is(this: Source, c: u32) returns bool
+    {
+        if child = NONE
+            return false
+        if tree.kind_of(child) <> K_TEXT
+            return false
+        if taken >= tree.length_of(child)
+            return false
+        tree.character_at(child, taken) = c
+    }
+
+    ; the next character of the tree is read; with its first a text begins
+    procedure take(mutable this: ref[Source], c: u32)
+    {
+        if taken = 0
+        {
+            n_lead.put(child as size_t, gap)
+            n_open.put(child as size_t, f_kind.get_length() as u32)
+        }
+        characters.add(c)
+        taken := taken + 1
+    }
+
+    ; a text of which every character is read is behind us
+    procedure ended(mutable this: ref[Source])
+    {
+        if child = NONE
+            return
+        if tree.kind_of(child) <> K_TEXT
+            return
+        if taken < tree.length_of(child)
+            return
+        let f f_kind.get_length() as u32
+        n_trail.put(child as size_t, f)
+        gap := f
+        child := tree.next_of(child)
+        taken := 0
+    }
+
+    function starts(b: Slice[u8], i: size_t, s: Slice[u8]) returns bool
+    {
+        if i + s.length > b.length
+            return false
+        var k: size_t 0
+        while k < s.length
+        {
+            if b[i + k] <> s[k]
+                return false
+            k := k + 1
+        }
+        true
+    }
+
+    ; where `s` begins at or behind `i`; -1 if nowhere
+    function find(b: Slice[u8], i: size_t, s: Slice[u8]) returns int
+    {
+        var j i
+        while j + s.length <= b.length
+        {
+            if starts(b, j, s)
+                return j as int
+            j := j + 1
+        }
+        0 - 1
+    }
+
+    function is_space(c: u8) returns bool
+        (c = 0x20) or (c = 0x09) or (c = 0x0A) or (c = 0x0D)
+
+    ; how many bytes the character has that begins with `c`
+    function width_of(c: u8) returns size_t
+    {
+        if c < 0xC0
+            return 1
+        if c < 0xE0
+            return 2
+        if c < 0xF0
+            return 3
+        4
+    }
+
+    ; the character of `width` bytes at `i`
+    function decoded(b: Slice[u8], i: size_t, width: size_t) returns u32
+    {
+        let c b[i] as u32
+        if width = 1
+            return c
+        var v c & 0x1F
+        if width = 3
+            v := c & 0x0F
+        if width = 4
+            v := c & 0x07
+        var k: size_t 1
+        while k < width
+        {
+            v := (v << (6 as u32)) | ((b[i + k] as u32) & 0x3F)
+            k := k + 1
+        }
+        v
+    }
+
+    ; behind the `>` that ends the declaration at `i`, which is outside of
+    ; its literals, its comments and the subset in its brackets; -1 if
+    ; there is none
+    function declaration(b: Slice[u8], i: size_t) returns int
+    {
+        let n b.length
+        var j i + 2
+        var depth 0
+        var quote: u8 0
+        while j < n
+        {
+            let d b[j]
+            if quote <> 0
+            {
+                if d = quote
+                    quote := 0
+                j := j + 1
+            }
+            else if (d = 0x22) or (d = 0x27)
+            {
+                quote := d
+                j := j + 1
+            }
+            else if starts(b, j, "<!--")
+            {
+                let e find(b, j + 4, "-->")
+                if e < 0
+                    return 0 - 1
+                j := (e as size_t) + 3
+            }
+            else if starts(b, j, "<?")
+            {
+                let e find(b, j + 2, "?>")
+                if e < 0
+                    return 0 - 1
+                j := (e as size_t) + 2
+            }
+            else if d = 0x5B
+            {
+                depth := depth + 1
+                j := j + 1
+            }
+            else if d = 0x5D
+            {
+                depth := depth - 1
+                j := j + 1
+            }
+            else if (d = 0x3E) and (depth <= 0)
+                return (j + 1) as int
+            else
+                j := j + 1
+        }
+        0 - 1
+    }
+
+    ; whether the element is named as the bytes say
+    function named(this: Source, e: u32, b: Slice[u8], from: size_t, to: size_t) returns bool
+    {
+        let name tree.name_of(e)
+        if name.get_length() <> (to - from)
+            return false
+        var i: size_t 0
+        while i < (to - from)
+        {
+            if name.get(i) <> b[from + i]
+                return false
+            i := i + 1
+        }
+        true
+    }
+
+    ; one file, from its first byte to its last
+    procedure scan(mutable this: ref[Source], o: u32)
+    {
+        let all contents[o as size_t]
+        let b all.as_slice()
+        let n b.length
+        var i: size_t 0
+        ; a byte order mark is the file's, not the document's
+        var marked n >= 3
+        if marked
+            marked := (b[0] = 0xEF) and (b[1] = 0xBB) and (b[2] = 0xBF)
+        if marked
+        {
+            fragment(SF_OTHER, o, 0, 3, 0)
+            i := 3
+        }
+        while i < n
+        {
+            if why <> 0
+                return
+            let c b[i]
+            if c = 0x3C
+            {
+                if starts(b, i, "<!--")
+                {
+                    let e find(b, i + 4, "-->")
+                    if e < 0
+                    {
+                        fail(SW_MARKUP, o, i)
+                        return
+                    }
+                    fragment(SF_OTHER, o, i, (e as size_t) + 3, 0)
+                    i := (e as size_t) + 3
+                }
+                else if starts(b, i, "<![CDATA[")
+                {
+                    let e find(b, i + 9, "]]>")
+                    if e < 0
+                    {
+                        fail(SW_MARKUP, o, i)
+                        return
+                    }
+                    section(o, b, i, (e as size_t) + 3)
+                    i := (e as size_t) + 3
+                }
+                else if starts(b, i, "<!")
+                {
+                    let e declaration(b, i)
+                    if e < 0
+                    {
+                        fail(SW_MARKUP, o, i)
+                        return
+                    }
+                    fragment(SF_OTHER, o, i, e as size_t, 0)
+                    i := e as size_t
+                }
+                else if starts(b, i, "<?")
+                {
+                    let e find(b, i + 2, "?>")
+                    if e < 0
+                    {
+                        fail(SW_MARKUP, o, i)
+                        return
+                    }
+                    fragment(SF_OTHER, o, i, (e as size_t) + 2, 0)
+                    i := (e as size_t) + 2
+                }
+                else if starts(b, i, "</")
+                {
+                    let e find(b, i + 2, ">")
+                    if e < 0
+                    {
+                        fail(SW_MARKUP, o, i)
+                        return
+                    }
+                    var j i + 2
+                    while (j < (e as size_t)) and (is_space(b[j]) = false)
+                        j := j + 1
+                    end_tag(o, b, i, (e as size_t) + 1, i + 2, j)
+                    i := (e as size_t) + 1
+                }
+                else
+                {
+                    ; a start tag: its name, and its end outside of a literal
+                    var j i + 1
+                    while (j < n) and (is_space(b[j]) = false) and (b[j] <> 0x3E) and (b[j] <> 0x2F)
+                        j := j + 1
+                    let name_to j
+                    var quote: u8 0
+                    var found false
+                    while j < n
+                    {
+                        let d b[j]
+                        if quote <> 0
+                        {
+                            if d = quote
+                                quote := 0
+                        }
+                        else if (d = 0x22) or (d = 0x27)
+                            quote := d
+                        else if d = 0x3E
+                        {
+                            found := true
+                            break
+                        }
+                        j := j + 1
+                    }
+                    if found = false
+                    {
+                        fail(SW_MARKUP, o, i)
+                        return
+                    }
+                    let empty (b[j - 1] = 0x2F)
+                    start_tag(o, b, i, j + 1, i + 1, name_to, empty)
+                    i := j + 1
+                }
+            }
+            else if c = 0x26
+            {
+                let e find(b, i + 1, ";")
+                if e < 0
+                {
+                    fail(SW_MARKUP, o, i)
+                    return
+                }
+                reference(o, b, i, (e as size_t) + 1)
+                i := (e as size_t) + 1
+            }
+            else
+            {
+                var j i
+                while (j < n) and (b[j] <> 0x3C) and (b[j] <> 0x26)
+                    j := j + 1
+                run(o, b, i, j)
+                i := j
+            }
+        }
+    }
+
+    ; a start tag: the next child of the open element is that element
+    procedure start_tag(mutable this: ref[Source], o: u32, b: Slice[u8], from: size_t, to: size_t, name_from: size_t, name_to: size_t, empty: bool)
+    {
+        var fits (child <> NONE) and (taken = 0)
+        if fits
+            fits := tree.kind_of(child) = K_ELEMENT
+        if fits
+            fits := named(child, b, name_from, name_to)
+        if fits and empty
+            fits := tree.first_of(child) = NONE
+        if fits = false
+        {
+            fail(SW_ELEMENT, o, from)
+            return
+        }
+        let e child
+        n_lead.put(e as size_t, gap)
+        let f fragment(SF_OPEN, o, from, to, 0)
+        n_open.put(e as size_t, f)
+        gap := f + 1
+        if empty
+        {
+            n_trail.put(e as size_t, f + 1)
+            child := tree.next_of(e)
+        }
+        else
+        {
+            node := e
+            child := tree.first_of(e)
+        }
+    }
+
+    ; an end tag: the open element has no child more, and is named so
+    procedure end_tag(mutable this: ref[Source], o: u32, b: Slice[u8], from: size_t, to: size_t, name_from: size_t, name_to: size_t)
+    {
+        var fits (child = NONE) and (taken = 0) and (node <> 0)
+        if fits
+            fits := named(node, b, name_from, name_to)
+        if fits = false
+        {
+            fail(SW_ELEMENT, o, from)
+            return
+        }
+        n_trail.put(node as size_t, gap)
+        let f fragment(SF_CLOSE, o, from, to, 0)
+        n_close.put(node as size_t, f)
+        gap := f + 1
+        child := tree.next_of(node)
+        node := tree.parent_of(node)
+    }
+
+    ; the bytes `from` to `to` stand for the one character `c`
+    procedure one(mutable this: ref[Source], o: u32, from: size_t, to: size_t, c: u32)
+    {
+        if next_is(c) = false
+        {
+            fail(SW_TEXT, o, from)
+            return
+        }
+        take(c)
+        fragment(SF_WHOLE, o, from, to, 1)
+        ended()
+    }
+
+    ; the number a reference to a character names, which begins behind the
+    ; `#` at `i` in the parser's characters; `i` is left behind its `;`
+    procedure number(text: StringC, mutable i: ref[size_t]) returns u32
+    {
+        var v: u32 0
+        var j: size_t i
+        let size text.get_size()
+        var hex false
+        if (j < size) and (text.get(j) = 0x78)
+        {
+            hex := true
+            j := j + 1
+        }
+        while (j < size) and (text.get(j) <> 0x3B)
+        {
+            let d text.get(j)
+            if hex
+            {
+                if (d >= 0x30) and (d <= 0x39)
+                    v := (v * 16) + (d - 0x30)
+                else if (d >= 0x41) and (d <= 0x46)
+                    v := (v * 16) + (d - 0x37)
+                else if (d >= 0x61) and (d <= 0x66)
+                    v := (v * 16) + (d - 0x57)
+            }
+            else
+                v := (v * 10) + (d - 0x30)
+            j := j + 1
+        }
+        i := j + 1
+        v
+    }
+
+    ; a reference: to a character, to an entity whose text is characters,
+    ; or to an entity that is a file
+    procedure reference(mutable this: ref[Source], o: u32, b: Slice[u8], from: size_t, to: size_t)
+    {
+        if b[from + 1] = 0x23
+        {
+            var v: u32 0
+            var j from + 2
+            var hex false
+            if b[j] = 0x78
+            {
+                hex := true
+                j := j + 1
+            }
+            while j < (to - 1)
+            {
+                let d b[j] as u32
+                if hex
+                {
+                    if (d >= 0x30) and (d <= 0x39)
+                        v := (v * 16) + (d - 0x30)
+                    else if (d >= 0x41) and (d <= 0x46)
+                        v := (v * 16) + (d - 0x37)
+                    else if (d >= 0x61) and (d <= 0x66)
+                        v := (v * 16) + (d - 0x57)
+                }
+                else
+                    v := (v * 10) + (d - 0x30)
+                j := j + 1
+            }
+            one(o, from, to, v)
+            return
+        }
+        let name String(b.subslice(from + 1, to - 1))
+        let entity dtd.lookup_entity(false, Document.characters(name))
+        if entity = null
+        {
+            ; the five every XML document has
+            if name.equals("lt")
+                one(o, from, to, 0x3C)
+            else if name.equals("gt")
+                one(o, from, to, 0x3E)
+            else if name.equals("amp")
+                one(o, from, to, 0x26)
+            else if name.equals("apos")
+                one(o, from, to, 0x27)
+            else if name.equals("quot")
+                one(o, from, to, 0x22)
+            else
+                fail(SW_ENTITY, o, from)
+            return
+        }
+        if entity.is_external()
+        {
+            if entity.data_type() <> SE_SGML
+            {
+                fail(SW_ENTITY, o, from)
+                return
+            }
+            let id entity.get_external_id()
+            var path id.get_system_id()
+            if id.has_effective_system()
+            {
+                ; what the parser read it from, named with the kind of
+                ; storage before it: <OSFILE>path
+                path := id.get_effective_system()
+                if (path.get_length() > 0) and (path.get(0) = 0x3C)
+                {
+                    let behind path.index_of(0x3E)
+                    if behind > 0
+                        path := path.substring((behind as size_t) + 1, path.get_length() - (behind as size_t) - 1)
+                }
+            }
+            else if (path.get_length() > 0) and (path.get(0) <> 0x2F)
+            {
+                let base entity.get_base_dir()
+                if base.get_length() > 0
+                {
+                    var joined StringBuilder()
+                    joined.append(base)
+                    if base.get(base.get_length() - 1) <> 0x2F
+                        joined.append "/"
+                    joined.append(path)
+                    path := joined.to_string()
+                }
+            }
+            let inner file(path, o, from)
+            if why <> 0
+                return
+            fragment(SF_ENTER, o, from, to, 0)
+            scan(inner)
+            return
+        }
+        if entity.data_type() = SE_PI
+        {
+            fragment(SF_OTHER, o, from, to, 0)
+            return
+        }
+        let plain entity.data_type() <> SE_SGML
+        let text entity.internal_text()
+        let size text.get_size()
+        var got: u32 0
+        var j: size_t 0
+        while j < size
+        {
+            var c text.get(j)
+            j := j + 1
+            if plain = false
+            {
+                if c = 0x3C
+                {
+                    fail(SW_ENTITY, o, from)
+                    return
+                }
+                if c = 0x26
+                {
+                    if (j < size) and (text.get(j) = 0x23)
+                    {
+                        j := j + 1
+                        c := number(text, &j)
+                    }
+                    else
+                    {
+                        fail(SW_ENTITY, o, from)
+                        return
+                    }
+                }
+            }
+            if next_is(c) = false
+            {
+                fail(SW_TEXT, o, from)
+                return
+            }
+            take(c)
+            got := got + 1
+        }
+        if got > 0
+        {
+            fragment(SF_WHOLE, o, from, to, got)
+            ended()
+        }
+        else
+            fragment(SF_OTHER, o, from, to, 0)
+    }
+
+    ; a marked section of character data: its characters are the tree's
+    ; next, and it is one thing
+    procedure section(mutable this: ref[Source], o: u32, b: Slice[u8], from: size_t, to: size_t)
+    {
+        var i from + 9
+        let end to - 3
+        var got: u32 0
+        while i < end
+        {
+            let c b[i]
+            if (c = 0x0A) or (c = 0x0D)
+            {
+                var width: size_t 1
+                if (c = 0x0D) and (i + 1 < end) and (b[i + 1] = 0x0A)
+                    width := 2
+                var any false
+                if next_is(0x0D)
+                {
+                    take(0x0D)
+                    got := got + 1
+                    any := true
+                }
+                if next_is(0x0A)
+                {
+                    take(0x0A)
+                    got := got + 1
+                    any := true
+                }
+                if any = false
+                {
+                    fail(SW_TEXT, o, i)
+                    return
+                }
+                i := i + width
+            }
+            else
+            {
+                let width width_of(c)
+                if i + width > end
+                {
+                    fail(SW_TEXT, o, i)
+                    return
+                }
+                let ch decoded(b, i, width)
+                if next_is(ch) = false
+                {
+                    fail(SW_TEXT, o, i)
+                    return
+                }
+                take(ch)
+                got := got + 1
+                i := i + width
+            }
+        }
+        if got > 0
+        {
+            fragment(SF_WHOLE, o, from, to, got)
+            ended()
+        }
+        else
+            fragment(SF_OTHER, o, from, to, 0)
+    }
+
+    ; bytes with no markup among them: characters of the tree's next text,
+    ; or white space the tree has not
+    procedure run(mutable this: ref[Source], o: u32, b: Slice[u8], from: size_t, to: size_t)
+    {
+        var i from
+        var start from
+        var kind: u8 SF_SPACE
+        var count: u32 0
+        while i < to
+        {
+            let c b[i]
+            if (c = 0x0A) or (c = 0x0D)
+            {
+                var width: size_t 1
+                if (c = 0x0D) and (i + 1 < to) and (b[i + 1] = 0x0A)
+                    width := 2
+                if i > start
+                    fragment(kind, o, start, i, count)
+                start := i
+                count := 0
+                kind := SF_SPACE
+                ; the end of a line is two characters to the parser, or one, or none
+                var got: u32 0
+                if next_is(0x0D)
+                {
+                    take(0x0D)
+                    got := 1
+                }
+                if next_is(0x0A)
+                {
+                    take(0x0A)
+                    got := got + 1
+                }
+                i := i + width
+                if got > 0
+                {
+                    fragment(SF_WHOLE, o, start, i, got)
+                    start := i
+                    ended()
+                }
+            }
+            else
+            {
+                let width width_of(c)
+                if i + width > to
+                {
+                    fail(SW_TEXT, o, i)
+                    return
+                }
+                let ch decoded(b, i, width)
+                if next_is(ch)
+                {
+                    if kind <> SF_TEXT
+                    {
+                        if i > start
+                            fragment(kind, o, start, i, count)
+                        start := i
+                        count := 0
+                        kind := SF_TEXT
+                    }
+                    take(ch)
+                    count := count + 1
+                    i := i + width
+                    if taken = tree.length_of(child)
+                    {
+                        fragment(SF_TEXT, o, start, i, count)
+                        start := i
+                        count := 0
+                        kind := SF_SPACE
+                        ended()
+                    }
+                }
+                else if (c = 0x20) or (c = 0x09)
+                {
+                    if kind <> SF_SPACE
+                    {
+                        if i > start
+                            fragment(kind, o, start, i, count)
+                        start := i
+                        count := 0
+                        kind := SF_SPACE
+                    }
+                    i := i + 1
+                }
+                else
+                {
+                    fail(SW_TEXT, o, i)
+                    return
+                }
+            }
+        }
+        if i > start
+            fragment(kind, o, start, i, count)
+    }
+
+    ; what a start tag says, as a number: the attributes in their order
+    function tag_of(this: Source, e: u32) returns u64
+    {
+        var h: u64 0xcbf29ce484222325
+        var a tree.first_attribute(e)
+        while a <> NONE
+        {
+            h := (h xor (tree.attribute_name_number(a) as u64)) * 0x100000001b3
+            let v tree.attribute_value_of(a)
+            var i: size_t 0
+            while i < v.get_length()
+            {
+                h := (h xor (v.get(i) as u64)) * 0x100000001b3
+                i := i + 1
+            }
+            h := (h xor 0xFF) * 0x100000001b3
+            a := tree.next_attribute(a)
+        }
+        h
+    }
+
+    ; every node of the document is held, where it is and as it is
+    procedure hold(mutable this: ref[Source])
+    {
+        let count n_held.get_length()
+        var i: size_t 0
+        while i < count
+        {
+            let n i as u32
+            if tree.is_node(n)
+            {
+                if tree.in_document(n)
+                {
+                    n_held.put(i, true)
+                    n_up.put(i, tree.parent_of(n))
+                    n_after.put(i, tree.next_of(n))
+                    if tree.kind_of(n) <> K_TEXT
+                    {
+                        n_begin.put(i, tree.first_of(n))
+                        var c tree.first_of(n)
+                        var k: u32 0
+                        while c <> NONE
+                        {
+                            n_order.put(c as size_t, k)
+                            k := k + 1
+                            c := tree.next_of(c)
+                        }
+                    }
+                    if tree.kind_of(n) = K_ELEMENT
+                        n_tag.put(i, tag_of(n))
+                }
+            }
+            i := i + 1
+        }
+    }
+
+    ; ---- writing ----
+
+    ; how many files the document was read from
+    function files(this: Source) returns u32
+    {
+        if why <> 0
+            return 0
+        paths.get_length() as u32
+    }
+
+    ; the path of a file, as it was read
+    function path_of(this: Source, o: u32) returns String
+        paths[o as size_t]
+
+    ; a file as it was read
+    function read_of(this: Source, o: u32) returns String
+        contents[o as size_t]
+
+    ; a file as it is to be written for the document as it stands
+    procedure written(mutable this: ref[Source], o: u32) returns String
+    {
+        var out StringBuilder#()
+        want := o
+        target := 0
+        node_out(0, true, false, &out)
+        out.to_string()
+    }
+
+    function holds(this: Source, n: u32) returns bool
+    {
+        if (n as size_t) >= n_held.get_length()
+            return false
+        n_held[n as size_t]
+    }
+
+    ; whether the fragments are white space, all of them
+    function blank(this: Source, a: u32, b: u32) returns bool
+    {
+        var f a
+        while f < b
+        {
+            if f_kind[f as size_t] <> SF_SPACE
+                return false
+            f := f + 1
+        }
+        true
+    }
+
+    ; whether a node was read from one file, with no entity in it
+    function single(this: Source, n: u32) returns bool
+    {
+        let first n_open[n as size_t]
+        var last first
+        if tree.kind_of(n) = K_TEXT
+            last := n_trail[n as size_t] - 1
+        else if n_close[n as size_t] <> NONE
+            last := n_close[n as size_t]
+        if f_file[first as size_t] <> f_file[last as size_t]
+            return false
+        f_entries[(last + 1) as size_t] = f_entries[first as size_t]
+    }
+
+    ; a fragment, as it was read; where it stands in its own place the file
+    ; that is written is its file from here on
+    procedure put(mutable this: ref[Source], f: u32, copy: bool, mutable out: ref[StringBuilder])
+    {
+        let o f_file[f as size_t]
+        if copy = false
+            target := o
+        if target <> want
+            return
+        let all contents[o as size_t]
+        let b all.as_slice()
+        out.append(b.subslice(f_from[f as size_t] as size_t, f_to[f as size_t] as size_t))
+    }
+
+    procedure put_range(mutable this: ref[Source], a: u32, b: u32, copy: bool, mutable out: ref[StringBuilder])
+    {
+        var f a
+        while f < b
+        {
+            put(f, copy, out)
+            f := f + 1
+        }
+    }
+
+    ; the characters `from` to `to` of what a fragment of characters holds
+    procedure part(mutable this: ref[Source], f: u32, from: u32, to: u32, copy: bool, mutable out: ref[StringBuilder])
+    {
+        let o f_file[f as size_t]
+        if copy = false
+            target := o
+        if target <> want
+            return
+        let all contents[o as size_t]
+        let b all.as_slice()
+        var i f_from[f as size_t] as size_t
+        var start i
+        var k: u32 0
+        while k < to
+        {
+            if k = from
+                start := i
+            i := i + width_of(b[i])
+            k := k + 1
+        }
+        out.append(b.subslice(start, i))
+    }
+
+    ; what stood before a child that is no longer there: white space goes
+    ; with it, anything else stays
+    procedure passed(mutable this: ref[Source], o: u32, copy: bool, mutable out: ref[StringBuilder])
+    {
+        let a n_lead[o as size_t]
+        let b n_open[o as size_t]
+        if blank(a, b) = false
+            put_range(a, b, copy, out)
+    }
+
+    ; whether white space, and nothing else, stood before a node
+    function spaced(this: Source, n: u32) returns bool
+    {
+        if n = NONE
+            return false
+        let a n_lead[n as size_t]
+        let b n_open[n as size_t]
+        if a >= b
+            return false
+        blank(a, b)
+    }
+
+    ; White space before an element that was not read here: the line end
+    ; and the indentation of the child that follows where it was read, or
+    ; of the one before. Nothing where the children stand without any.
+    procedure between(mutable this: ref[Source], next: u32, before: u32, mutable out: ref[StringBuilder])
+    {
+        if target <> want
+            return
+        var like next
+        if spaced(like) = false
+            like := before
+        if spaced(like) = false
+            return
+        let f (n_open[like as size_t] - 1) as size_t
+        let all contents[f_file[f] as size_t]
+        let b all.as_slice()
+        let from f_from[f] as size_t
+        let to f_to[f] as size_t
+        var j to
+        while j > from
+        {
+            if (b[j - 1] = 0x0A) or (b[j - 1] = 0x0D)
+                break
+            j := j - 1
+        }
+        if j > from
+        {
+            j := j - 1
+            if (j > from) and (b[j] = 0x0A) and (b[j - 1] = 0x0D)
+                j := j - 1
+        }
+        out.append(b.subslice(j, to))
+    }
+
+    ; Which of the characters a text was read with it still has: for each
+    ; of the `was` characters the character of the text as it stands that
+    ; it is, NONE for one that is gone. What the two have in common at the
+    ; beginning and at the end, and between the two the shortest way from
+    ; the one to the other (Myers) -- if that way is short; if it is not,
+    ; nothing between is kept.
+    procedure kept(this: ref[Source], n: u32, base: u32, was: u32, mutable keep: ref[Array[u32]])
+    {
+        let now tree.length_of(n)
+        var i: u32 0
+        while i < was
+        {
+            keep.add(NONE)
+            i := i + 1
+        }
+        var p: u32 0
+        while (p < was) and (p < now)
+        {
+            if characters[(base + p) as size_t] <> tree.character_at(n, p)
+                break
+            keep.put(p as size_t, p)
+            p := p + 1
+        }
+        var s: u32 0
+        while (p + s < was) and (p + s < now)
+        {
+            if characters[(base + was - 1 - s) as size_t] <> tree.character_at(n, now - 1 - s)
+                break
+            keep.put((was - 1 - s) as size_t, now - 1 - s)
+            s := s + 1
+        }
+        let rows (was - p - s) as int
+        let columns (now - p - s) as int
+        if (rows = 0) or (columns = 0)
+            return
+        let read_at (base + p) as int
+        let stands_at p as int
+        var most rows + columns
+        if most > 200
+            most := 200
+        ; the furthest character reached on every diagonal, and what the
+        ; step before had reached, kept for the way back
+        let middle most + 1
+        var v Array[int]()
+        var j 0
+        while j < (2 * most) + 3
+        {
+            v.add(0)
+            j := j + 1
+        }
+        var trace Array[int]()
+        var steps Array[int]()
+        var found 0 - 1
+        var d 0
+        while (d <= most) and (found < 0)
+        {
+            steps.add(trace.get_length() as int)
+            var k (0 - d) - 1
+            while k <= d + 1
+            {
+                trace.add(v[(middle + k) as size_t])
+                k := k + 1
+            }
+            k := 0 - d
+            while k <= d
+            {
+                var down (k = (0 - d))
+                if (down = false) and (k <> d)
+                    down := v[(middle + k - 1) as size_t] < v[(middle + k + 1) as size_t]
+                var x 0
+                if down
+                    x := v[(middle + k + 1) as size_t]
+                else
+                    x := v[(middle + k - 1) as size_t] + 1
+                var y x - k
+                while (x < rows) and (y < columns)
+                {
+                    if characters[(read_at + x) as size_t] <> tree.character_at(n, (stands_at + y) as u32)
+                        break
+                    x := x + 1
+                    y := y + 1
+                }
+                v.put((middle + k) as size_t, x)
+                if (x >= rows) and (y >= columns)
+                {
+                    found := d
+                    break
+                }
+                k := k + 2
+            }
+            d := d + 1
+        }
+        if found < 0
+            return
+        ; the way back: a step along a diagonal is a character kept
+        var x rows
+        var y columns
+        d := found
+        while d >= 0
+        {
+            let at steps[d as size_t] + d + 1
+            let k x - y
+            var down (k = (0 - d))
+            if (down = false) and (k <> d)
+                down := trace[(at + k - 1) as size_t] < trace[(at + k + 1) as size_t]
+            var before k - 1
+            if down
+                before := k + 1
+            let before_x trace[(at + before) as size_t]
+            var begin before_x + 1
+            if down
+                begin := before_x
+            while x > begin
+            {
+                x := x - 1
+                y := y - 1
+                keep.put((stands_at + x) as size_t, (stands_at + y) as u32)
+            }
+            x := before_x
+            y := before_x - before
+            d := d - 1
+        }
+    }
+
+    ; A text that was read: the fragments of the characters it still has,
+    ; and what it has more as the tree writes it, where it stands. A thing
+    ; that is written whole -- a reference, a marked section, the end of a
+    ; line -- is kept whole or not at all. What is not of the tree and no
+    ; white space (a comment) stays where the characters around it went.
+    procedure text_out(mutable this: ref[Source], n: u32, copy: bool, mutable out: ref[StringBuilder])
+    {
+        if copy and (target <> want)
+            return
+        let a n_open[n as size_t]
+        let b n_trail[n as size_t]
+        let base f_at[a as size_t]
+        let was f_at[b as size_t] - base
+        let now tree.length_of(n)
+        var same (was = now)
+        var i: u32 0
+        while same and (i < was)
+        {
+            if characters[(base + i) as size_t] <> tree.character_at(n, i)
+                same := false
+            i := i + 1
+        }
+        if same
+        {
+            put_range(a, b, copy, out)
+            return
+        }
+        var keep Array[u32]()
+        kept(n, base, was, &keep)
+        var f a
+        while f < b
+        {
+            if f_kind[f as size_t] = SF_WHOLE
+            {
+                let fa f_at[f as size_t] - base
+                let fb f_at[(f + 1) as size_t] - base
+                var whole keep[fa as size_t] <> NONE
+                var j fa + 1
+                while whole and (j < fb)
+                {
+                    if keep[j as size_t] <> (keep[(j - 1) as size_t] + 1)
+                        whole := false
+                    j := j + 1
+                }
+                if whole = false
+                {
+                    j := fa
+                    while j < fb
+                    {
+                        keep.put(j as size_t, NONE)
+                        j := j + 1
+                    }
+                }
+            }
+            f := f + 1
+        }
+        ; the fragments in their order; of the text as it stands `said`
+        ; characters are written
+        var said: u32 0
+        f := a
+        while f < b
+        {
+            let kind f_kind[f as size_t]
+            let fa f_at[f as size_t] - base
+            let fb f_at[(f + 1) as size_t] - base
+            if fa = fb
+            {
+                ; not of the tree: behind a character that is kept it
+                ; stands as it stood; else behind what is new there
+                var stood true
+                if fa > 0
+                    stood := keep[(fa - 1) as size_t] <> NONE
+                if stood
+                    put(f, copy, out)
+                else
+                {
+                    var next fa
+                    while next < was
+                    {
+                        if keep[next as size_t] <> NONE
+                            break
+                        next := next + 1
+                    }
+                    var until now
+                    if next < was
+                        until := keep[next as size_t]
+                    fresh(n, said, until, out)
+                    said := until
+                    if (next = fa) or (kind <> SF_SPACE)
+                        put(f, copy, out)
+                }
+            }
+            else if kind = SF_WHOLE
+            {
+                if keep[fa as size_t] <> NONE
+                {
+                    fresh(n, said, keep[fa as size_t], out)
+                    put(f, copy, out)
+                    said := keep[(fb - 1) as size_t] + 1
+                }
+            }
+            else
+            {
+                var c fa
+                while c < fb
+                {
+                    if keep[c as size_t] = NONE
+                        c := c + 1
+                    else
+                    {
+                        var j c + 1
+                        while j < fb
+                        {
+                            if keep[j as size_t] <> (keep[(j - 1) as size_t] + 1)
+                                break
+                            j := j + 1
+                        }
+                        fresh(n, said, keep[c as size_t], out)
+                        part(f, c - fa, j - fa, copy, out)
+                        said := keep[(j - 1) as size_t] + 1
+                        c := j
+                    }
+                }
+            }
+            f := f + 1
+        }
+        fresh(n, said, now, out)
+    }
+
+    ; characters of a text as the tree writes them
+    procedure fresh(mutable this: ref[Source], n: u32, from: u32, to: u32, mutable out: ref[StringBuilder])
+    {
+        if target = want
+            tree.write_text(n, from, to, out)
+    }
+
+    ; A node of the document. `here`: it stands where it was read, under
+    ; the parent it was read under and behind the siblings before it.
+    ; `copy`: it is written into the file that is being written, whatever
+    ; file it was read from -- it is in something that was moved.
+    procedure node_out(mutable this: ref[Source], n: u32, here: bool, copy: bool, mutable out: ref[StringBuilder])
+    {
+        var as_read holds(n)
+        if as_read and (here = false)
+            as_read := single(n)
+        let inner copy or (here = false)
+        let k tree.kind_of(n)
+        if k = K_TEXT
+        {
+            if as_read
+                text_out(n, inner, out)
+            else if target = want
+                tree.write(n, out)
+            return
+        }
+        var c tree.first_of(n)
+        if as_read = false
+        {
+            ; an element that was not read, or that cannot be had from
+            ; where it was: as the tree writes it, and what is in it is
+            ; nowhere it was read
+            if target = want
+            {
+                tree.write_open(n, out)
+                if c = NONE
+                    out.append "/>"
+                else
+                    out.append ">"
+            }
+            if c = NONE
+                return
+            while c <> NONE
+            {
+                node_out(c, false, copy, out)
+                c := tree.next_of(c)
+            }
+            if target = want
+                tree.write_close(n, out)
+            return
+        }
+        let one_tag (n <> 0) and (n_close[n as size_t] = NONE)
+        if n <> 0
+        {
+            if (tag_of(n) = n_tag[n as size_t]) and ((one_tag = false) or (c = NONE))
+                put(n_open[n as size_t], inner, out)
+            else
+            {
+                if inner = false
+                    target := f_file[n_open[n as size_t] as size_t]
+                if target = want
+                {
+                    tree.write_open(n, out)
+                    if one_tag and (c = NONE)
+                        out.append "/>"
+                    else
+                        out.append ">"
+                }
+            }
+        }
+        ; the children it has, against the children it had
+        var o n_begin[n as size_t]
+        var before: u32 NONE
+        while c <> NONE
+        {
+            var stays holds(c) and (o <> NONE)
+            if stays
+                stays := n_up[c as size_t] = n
+            if stays
+                stays := n_order[c as size_t] >= n_order[o as size_t]
+            if stays
+            {
+                while (o <> c) and (o <> NONE)
+                {
+                    passed(o, inner, out)
+                    o := n_after[o as size_t]
+                }
+                put_range(n_lead[c as size_t], n_open[c as size_t], inner, out)
+                node_out(c, true, inner, out)
+                before := c
+                o := n_after[c as size_t]
+            }
+            else
+            {
+                if tree.kind_of(c) = K_ELEMENT
+                    between(o, before, out)
+                node_out(c, false, inner, out)
+            }
+            c := tree.next_of(c)
+        }
+        while o <> NONE
+        {
+            passed(o, inner, out)
+            o := n_after[o as size_t]
+        }
+        ; what stood before its end tag, and that
+        var end (f_kind.get_length() as u32)
+        if n <> 0
+        {
+            if one_tag
+                end := n_trail[n as size_t]
+            else
+                end := n_close[n as size_t]
+        }
+        put_range(n_trail[n as size_t], end, inner, out)
+        if n <> 0
+        {
+            if one_tag = false
+                put(n_close[n as size_t], inner, out)
+            else if (tree.first_of(n) <> NONE) and (target = want)
+                tree.write_close(n, out)
+        }
+    }
+}

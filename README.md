@@ -36,6 +36,13 @@ The document an editor works on, in `packages/dazy/<version>/dazy/`:
   onto a fresh page with the last groups of its history, and the old page
   goes back; numbers of nodes that died are given out again.
 
+- `Source.scaly` — the files a document was read from, kept, and what of
+  them every node of the tree is: its tags or its characters, and what stood
+  before it that no tree has -- the line it begins and how far it is
+  indented, a comment. The files are read a second time beside the tree the
+  parser made of them, tag by tag and character by character, and a
+  document is written from them.
+
 - `Session.scaly` — a document held open for a host: steps asked with a
   holder, offsets and a text or a name; a handful of places (a caret, the
   ends of a selection) carried through every step, taken, taken back or
@@ -331,6 +338,30 @@ pages they set included. The end of a line within a text is two characters
 to the parser -- the end of a record and the start of the next -- and is
 written as the one line end it was read from; one of the two alone, which a
 file has only as a reference, is written as a reference.
+
+A document is written as the files it was read from. A tree written as it
+stands is one line; a file has lines and indentation, comments, a document
+type declaration with its subset, characters written as references or in a
+marked section, and it may be many files, one for every external entity.
+All of that is kept: a document that was not changed is written byte for
+byte as the files it was read from, every one of them, and one that was
+changed differs from them where it was changed -- a character typed is that
+character, in its line of its file (`tests/web/files.mjs`; held so are a
+standard of a megabyte in one file and a language reference in 26). In a
+text that changed, the characters it still has are the bytes they were read
+from -- a reference stays a reference, a comment stays where it stood -- and
+what is new is written between them. An attribute that changed writes its
+start tag anew. An element that goes takes the white space before it along,
+a comment before it stays; one that comes in begins a line as its
+neighbours do; and one that moved -- a paragraph split in two, text wrapped
+in a mark -- is the bytes it was read as, where it stands now. The library
+says the files (`file_count`, `file_path`, `file`, `file_changed`); writing
+them is the host's. Not here: the files are held for XML in UTF-8 whose
+entities hold no markup (an entity that is text, or a file, is held), and no
+file is read twice; of a document that is not held so the library says why
+and where (`source`), and it is written as the tree alone. An element that
+was not read is written on one line with all that is in it, and the sample
+page saves nothing yet.
 
 A command the document may not take is not taken: the DTD decides after
 every step, so the backspace key does not join a paragraph with bold text

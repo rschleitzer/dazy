@@ -35,6 +35,7 @@ use dazy.Tree.Tree
 use dazy.Tree.Step
 use dazy.Load.Load
 use dazy.Document.Document
+use dazy.Source.Source
 use dazy.Spell.Spell
 
 ; how many places a session keeps
@@ -88,6 +89,10 @@ define Session
     var cells: ref[Array[u32]]
     ; the names of the elements that are islands (`island`)
     var islands: ref[Array[u32]]
+
+    ; the files the document was read from, on a page of their own
+    var source_page: ref[Page]
+    var source: ref[Source]
 )
 {
     ; The document at `path`, read as Load.parse reads it, as a session on
@@ -143,8 +148,10 @@ define Session
             i := i + 1
         }
         let index_page Page.allocate_page()
+        let source_page Page.allocate_page()
+        let source Source.read(source_page, t, dtd, path)
         status := 0
-        Session^home(page, d, t, 0, 0, NONE, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home())
+        Session^home(page, d, t, 0, 0, NONE, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), source_page, source)
     }
 
     ; the pages of the session go back; the one it was opened on is its
@@ -155,6 +162,53 @@ define Session
         Page.release_page(page)
         index_page.deallocate_extensions()
         Page.release_page(index_page)
+        source_page.deallocate_extensions()
+        Page.release_page(source_page)
+    }
+
+    ; ---- the files ----
+
+    ; 0 if the files the document was read from are held, so that it is
+    ; written as those files; else why they are not (Source), and the
+    ; document is written as the tree alone (`xml`)
+    function source_why(this: Session) returns u32
+        source.why
+
+    ; where a file and the tree parted: the file and the byte
+    function source_file(this: Session) returns u32
+        source.why_file
+
+    function source_at(this: Session) returns u32
+        source.why_at
+
+    ; how many files the document was read from: the document's own first,
+    ; then those of its entities; 0 if they are not held
+    function file_count(this: Session) returns u32
+        source.files()
+
+    ; the path a file was read from
+    function file_path(this: Session, i: u32) returns String
+    {
+        if i >= source.files()
+            return String()
+        source.path_of(i)
+    }
+
+    ; a file as it is to be written for the document as it stands: the
+    ; file that was read, changed where the document changed
+    procedure file_text(mutable this: ref[Session], i: u32) returns String
+    {
+        if i >= source.files()
+            return String()
+        source.written(i)
+    }
+
+    ; whether a file would be written other than it was read
+    procedure file_changed(mutable this: ref[Session], i: u32) returns bool
+    {
+        if i >= source.files()
+            return false
+        source.written(i).equals(source.read_of(i)) = false
     }
 
     ; ---- the document, read ----
@@ -4207,6 +4261,7 @@ define Session
         page := fresh
         document := copy
         tree := copy.tree_of()
+        source.moved(tree)
         stale := true
     }
 
