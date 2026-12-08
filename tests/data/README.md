@@ -10,3 +10,11 @@ this repository's own, a document of it and a stylesheet that sets it:
 what `tests/web.sh` opens, changes and has set. `letter.aff` and `letter.dic`
 are the rules and the words of a small dictionary for that letter, written
 here too: no dictionary of a language.
+
+`book.dtd`, `book.xml` and `book.dsl` are a small book of this repository's
+own and the stylesheet that sets it as books are set: the title of the book
+on its title page and at the head of every page, the title of a chapter in
+the contents, in its heading and in every reference to the chapter, the
+first paragraph of an item in a mode, a table that goes over a page with
+its head again. What `tests/web/book.mjs` holds: of all these showings a
+text has one place.

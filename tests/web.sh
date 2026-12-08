@@ -14,7 +14,10 @@
 # that are no browser's, its text area held against the caret's paragraph
 # after every key, and what is typed into it against the document. And
 # tests/web/blocks.mjs: what the pages say block by block (web/blocks.mjs)
-# against the document, and the elements the view writes of it.
+# against the document, and the elements the view writes of it. And
+# tests/web/book.mjs: a book (tests/data/book.xml) whose pages show text of
+# the document more than once and set text in a mode that is shown nowhere
+# else -- every character at its one place.
 #
 # The engine: DAZZLE_WEB names a directory with engine.wasm, engine.mjs,
 # library.mjs and wasi.mjs (what dazzle's web/build.sh dazzle <dir> writes);
@@ -67,4 +70,7 @@ reading=$?
 # what the pages say to whoever cannot see them, block by block
 "$NODE" --no-warnings tests/web/blocks.mjs "$WORK/core" "$engine" tests/data
 blocks=$?
-[ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ]
+# text shown more than once, and its one place
+"$NODE" --no-warnings tests/web/book.mjs "$WORK/core" "$engine" tests/data
+book=$?
+[ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ]

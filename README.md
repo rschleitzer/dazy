@@ -96,6 +96,31 @@ shows that place by that edge again; the caret walks the whole document a
 step at a time, every place showing on the page in reading order, and the
 same way back.
 
+A stylesheet for books shows text of the document more than once: a title
+stands in its heading, in the table of contents, at the head of pages and
+in every reference to its chapter. It has one place all the same, where the
+caret stands in it and a click is in it (`geometry.mjs`): not in a line the
+engine says is set again -- a header, a footer, the head of a table on the
+page the table goes on to --, and of the showings left the one that stands
+where the document has it, behind where what comes before it begins and
+before where what comes behind it begins, which the engine's marks say.
+That text was set in a mode says nothing: the DSSSL stylesheets for DocBook
+set the first paragraph of every list item and every title in one, and
+nowhere else. `tests/web/book.mjs` holds a small book of this repository
+that way (`tests/data/book.xml`), and any other document from a directory:
+
+```sh
+node tests/web/book.mjs <core-dir> <engine-dir> <directory> <document> <stylesheet> [declaration]
+```
+
+-- every run of its pages against the document, every character at its one
+place, and what opening and setting it take. A book of a megabyte and three
+hundred pages is opened in a tenth of a second and set in two seconds: for
+such a document the page cannot be set anew for every stroke of a key.
+Where a line too wide for its cell lies over the cell beside it, a point is
+in both; and in a table whose cells are not the paragraphs' own elements a
+point is in the line nearest to it, not in the cell whose column it is in.
+
 A canvas says nothing to whoever reads the screen to its user. So the text
 area nobody sees is not empty: it holds the paragraph the caret is in, as
 plain text, and its selection is the editor's (`editor.reading`: a line
@@ -329,8 +354,10 @@ held (Ctrl+Shift+V) what is put in is the text.
 
 It needs Scaly 0.2.38 or newer: the tests of the package call `print`, and
 the session has a method named `unwrap`. And an engine built from a dazzle
-of 2026-12-07 or newer, which says with every line the paragraph it was
-made for (without it the editor knows no paragraphs).
+of 2026-12-08 or newer, which says with every line the paragraph it was
+made for (without it the editor knows no paragraphs), whether the line is
+set again, and with every mark where it is among the lines (without them
+text that is shown more than once has no place the editor could tell).
 
 The page is set anew for every stroke of a key, all of it.
 `node tests/web/long.mjs <core-dir> <engine-dir> tests/data` prints what

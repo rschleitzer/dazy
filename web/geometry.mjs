@@ -38,8 +38,26 @@
 // soft hyphen and the white space the layout collapsed are set by no run.
 // `left` and `right` answer null for them; who asks goes to a neighbour.
 // Text the document does not have (a literal of the stylesheet, a page
-// number) and text set a second time in a mode (a running head) is on the
-// page but is no place of the document: no edge is ever in it.
+// number) is on the page but is no place of the document: no edge is ever
+// in it.
+//
+// TEXT SHOWN MORE THAN ONCE -- a title in its heading, in a table of
+// contents, in a running head and in a cross reference to it -- has ONE
+// place, and its other showings are like text the document does not have.
+// A showing is the runs of an element as long as its own characters go on;
+// where they begin again, another showing begins. Which one is the place:
+//  - not one in a line the engine says is set again (a header, a footer, a
+//    decoration area, the head of a table on a later page), if there is
+//    another; text that is shown nowhere else has its place in the first;
+//  - of those left, the one not set in a mode, if it is the only such one;
+//  - else the one that stands where the document has it: behind where what
+//    comes before it in the document begins and before where what comes
+//    behind it begins -- of several there the first; with none there (a
+//    title set under its figure), the nearest to what comes behind it.
+//    Where an element begins the engine's marks say (in which line, or
+//    before which), and without a mark its own place does.
+// That a run was set in a mode says nothing by itself: a stylesheet may set
+// the first paragraph of a list item or a title in a mode and nowhere else.
 
 // the advance of the first n characters of a text operation
 function advance(description, op, n) {
@@ -53,6 +71,8 @@ export class Geometry {
   constructor(description, { bare = new Set() } = {}) {
     this.description = description;
     // the lines in reading order: { page, line, x, top, width, height, baseline, runs }
+    // (the runs of a line are those that are places: of text shown more
+    // than once, the runs of its one place)
     // (and of a paragraph without a character: empty its element, at the x
     // of its one edge, made if the engine has no such line)
     this.lines = [];
@@ -70,6 +90,12 @@ export class Geometry {
     // element of each such paragraph its row
     this.rows = [];
     this.row_of = new Map();
+    // element -> every run that shows it, in reading order
+    const shown = new Map();
+    let order = 0;
+    // element -> where it begins in the reading order, as its first mark
+    // says: { line, x } -- a line of this.lines, or half a line before it
+    const starts = new Map();
     description.pages.forEach((page, p) => {
       const begun = new Map();
       for (const [element, x, y, paragraph] of page.marks || []) {
@@ -111,23 +137,25 @@ export class Geometry {
           this.empties.set(paragraph, at);
         }
         for (const [rx, rwidth, op, char, count, element, offset, mode] of runs) {
-          if (element < 0 || mode || count < 1) continue;
-          const xs = [];
-          if (op >= 0) {
-            const o = page.ops[op], base = advance(description, o, char);
-            for (let i = 0; i <= count; i++) xs.push(rx + advance(description, o, char + i) - base);
-          } else {
-            for (let i = 0; i <= count; i++) xs.push(rx + Math.round(rwidth * i / count));
-          }
-          const run = { element, own: offset, count, line: at, xs };
-          line.runs.push(run);
-          if (!this.runs.has(element)) this.runs.set(element, []);
-          this.runs.get(element).push(run);
+          if (element < 0 || count < 1) continue;
+          const run = { element, own: offset, count, line: at, x: rx, width: rwidth, op: op >= 0 ? page.ops[op] : null, char, mode: mode === 1, again: l[7] === 1, order: order++ };
+          if (!shown.has(element)) shown.set(element, []);
+          shown.get(element).push(run);
         }
       });
       const beside = this.lines.length > 0 ? this.lines[this.lines.length - 1].height : 12000;
       while (waiting.length > 0) put(waiting.shift(), beside);
+      // (the lines of this page among all: by their number on the page)
+      const here = [];
+      this.lines.forEach((l, i) => { if (l.page === p && l.line >= 0) here[l.line] = i; });
+      for (const [element, x, , , line, within] of page.marks || []) {
+        if (line === undefined || starts.has(element)) continue;
+        const at = line < here.length ? here[line] : this.lines.length;
+        starts.set(element, within === 1 ? { line: at, x } : { line: at - 0.5, x: 0 });
+      }
     });
+    this.#place(shown, starts);
+    for (const line of this.lines) line.runs.sort((a, b) => a.order - b.order);
     for (const runs of this.runs.values()) runs.sort((a, b) => a.own - b.own);
     this.lines.forEach((l, i) => {
       if (!(l.paragraph >= 0) || !this.#has(l)) return;
@@ -138,6 +166,87 @@ export class Geometry {
       if (row.first < 0) row.first = i;
       row.last = i;
       row.bottom = Math.max(row.bottom, l.top + l.height);
+    });
+  }
+
+  // Of the showings of every element, the one that is its place: its runs
+  // become the runs of their lines and of the element.
+  #place(shown, starts) {
+    const before = (a, b) => a.line < b.line || (a.line === b.line && a.x < b.x);
+    const take = showing => {
+      for (const run of showing.runs) {
+        // the edges of its characters, the count + 1 of them
+        run.xs = [];
+        if (run.op) {
+          const base = advance(this.description, run.op, run.char);
+          for (let i = 0; i <= run.count; i++) run.xs.push(run.x + advance(this.description, run.op, run.char + i) - base);
+        } else {
+          for (let i = 0; i <= run.count; i++) run.xs.push(run.x + Math.round(run.width * i / run.count));
+        }
+        this.lines[run.line].runs.push(run);
+        if (!this.runs.has(run.element)) this.runs.set(run.element, []);
+        this.runs.get(run.element).push(run);
+      }
+    };
+    // how the places were found, in elements: shown once; shown again only
+    // in lines set again; one showing not in a mode; the one between its
+    // neighbours; the one nearest to them
+    this.found = { once: 0, again: 0, plain: 0, between: 0, nearest: 0 };
+    // element -> where its place begins; and the elements that wait for
+    // their neighbours, with the showings one of which it is
+    const begins = new Map(), waiting = new Map();
+    for (const [element, runs] of shown) {
+      const showings = [];
+      let last = null;
+      for (const run of runs) {
+        if (!last || run.own < last.own + last.count || run.again !== last.again)
+          showings.push({ runs: [], again: run.again, mode: true, line: run.line, x: run.x });
+        const showing = showings[showings.length - 1];
+        showing.runs.push(run);
+        if (!run.mode) showing.mode = false;
+        last = run;
+      }
+      let left = showings.filter(s => !s.again);
+      if (left.length === 0) left = [showings[0]];
+      const plain = left.filter(s => !s.mode);
+      if (left.length === 1) this.found[showings.length === 1 ? 'once' : 'again']++;
+      else if (plain.length === 1) this.found.plain++;
+      if (plain.length > 0) left = plain;
+      if (left.length === 1) {
+        take(left[0]);
+        begins.set(element, left[0]);
+      } else waiting.set(element, left);
+    }
+    if (waiting.size === 0) return;
+    // in the order of the document: where what stands before an element
+    // begins, and where the next behind it does that does not wait itself
+    const begin = element => starts.get(element) ?? begins.get(element);
+    const order = [...new Set([...starts.keys(), ...begins.keys(), ...waiting.keys()])].sort((a, b) => a - b);
+    const behind = new Array(order.length).fill(null);
+    for (let i = order.length - 1, next = null; i >= 0; i--) {
+      behind[i] = next;
+      if (!waiting.has(order[i])) next = begin(order[i]);
+    }
+    let front = null;
+    order.forEach((element, i) => {
+      const showings = waiting.get(element);
+      if (!showings) {
+        front = begin(element);
+        return;
+      }
+      const back = behind[i];
+      const between = showings.filter(s => (!front || before(front, s)) && (!back || before(s, back)));
+      this.found[between.length > 0 ? 'between' : 'nearest']++;
+      let chosen;
+      if (between.length > 0) chosen = between[0];
+      else {
+        const to = back || front;
+        chosen = showings[0];
+        if (to) for (const s of showings) if (Math.abs(s.line - to.line) < Math.abs(chosen.line - to.line)) chosen = s;
+      }
+      take(chosen);
+      begins.set(element, chosen);
+      front = chosen;
     });
   }
 
@@ -220,14 +329,16 @@ export class Geometry {
   }
 
   // the line of a page nearest to a height that has characters of the
-  // document, -1 for a page without one
-  line_at(page, y) {
-    let best = -1, distance = Infinity;
+  // document, -1 for a page without one; of several as near (lines side by
+  // side, in the cells of a row) the one nearest to x, where an x is given
+  line_at(page, y, x) {
+    let best = -1, distance = Infinity, beside = Infinity;
     this.lines.forEach((l, i) => {
       if (l.page !== page || !this.#has(l)) return;
       // (a line made for a paragraph the engine made none for takes no room)
       const d = l.made ? Math.abs(y - l.top) + 1 : y < l.top ? l.top - y : y > l.top + l.height ? y - (l.top + l.height) : 0;
-      if (d < distance) { distance = d; best = i; }
+      const b = x === undefined ? 0 : x < l.x ? l.x - x : x > l.x + l.width ? x - (l.x + l.width) : 0;
+      if (d < distance || (d === distance && b < beside)) { distance = d; beside = b; best = i; }
     });
     return best;
   }
@@ -269,7 +380,7 @@ export class Geometry {
       const line = this.#nearest(this.#cell(row, x).element, y);
       if (line >= 0) return this.edge_at(line, x);
     }
-    const line = this.line_at(page, y);
+    const line = this.line_at(page, y, x);
     return line < 0 ? null : this.edge_at(line, x);
   }
 
