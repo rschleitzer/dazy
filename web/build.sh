@@ -35,9 +35,10 @@ if [ -z "$wasi" ] || [ ! -x "$wasi/bin/clang" ]; then
   echo "core (wasm): no wasi-sdk (set WASI_SDK)"; exit 3
 fi
 
-# the Scaly installation: SCALY_HOME, else the one the tool is in
+# the Scaly installation: SCALY_HOME, else the one the tool is in -- an
+# installed tool is a link in bin/ beside the toolchain it is in
 web=
-for home in "${SCALY_HOME:-}" "$(cd "$(dirname "$SCALY")/.." 2>/dev/null && pwd)" "$(cd "$(dirname "$SCALY")/../.." 2>/dev/null && pwd)"; do
+for home in "${SCALY_HOME:-}" "$(cd "$(dirname "$SCALY")/.." 2>/dev/null && pwd)" "$(cd "$(dirname "$SCALY")/../.." 2>/dev/null && pwd)" "$(cd "$(dirname "$SCALY")/../toolchain" 2>/dev/null && pwd)"; do
   [ -n "$home" ] || continue
   cand=$(ls -d "$home"/packages/scaly/*/web 2>/dev/null | sort -V | tail -1)
   if [ -n "$cand" ] && [ -f "$cand/library.mjs" ]; then web="$cand"; break; fi
