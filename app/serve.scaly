@@ -1,0 +1,338 @@
+; app/serve.scaly -- the editor at a directory of this machine.
+;
+;   dazy-serve [--port n] --page <page-dir> <directory> [document [stylesheet [declaration]]]
+;
+; A text that lies in files is edited where it lies: this program serves
+; the editor's page to a browser of this machine and is that page's hands
+; at ONE directory -- it says what files are in it, hands them out, and
+; writes one back when the page saves it. Nothing is uploaded anywhere and
+; nothing is downloaded: the page works on the files, and they are written
+; in place.
+;
+;   GET /                  the page (the files of <page-dir>)
+;   GET /config            what was named when it was started: the document,
+;                          its stylesheet, the SGML declaration read before
+;                          it
+;   GET /tree              the files of the directory: [["path", bytes], ...]
+;   GET /file/<path>       one of them
+;   PUT /file/<path>       one of them written: the body is the file
+;
+; WHO IS ANSWERED. It listens on 127.0.0.1 alone. A request is answered
+; only if it names this machine by that address (its Host field): a page of
+; another site that has a name of its own resolve to this machine is not
+; answered. A file is written only for a request that carries the field
+; X-Dazy, which a page of another site cannot send without asking first --
+; and that question (a preflight) is not answered --, and whose Origin, if
+; it has one, is this server.
+;
+; WHAT IS REACHED. The files under the directory, by paths that do not
+; climb out of it; nothing whose name, or the name of a directory above
+; it, begins with a dot (the repository's own files stay the
+; repository's). Only a file that is there is written: the page saves what
+; it read, it makes no file.
+
+package scaly 0.2.0
+package http 0.2.0
+
+use http.Request.Request
+use http.Response.Response
+use http.Router.Router
+
+; what a file is on disk (scaly/fiber/eio.c): out[0] its size; -1 when
+; there is no file
+procedure scaly_eio_stat(path: pointer[const_char], fd: i32, mutable out: pointer[i64]) returns i32 extern
+procedure fflush(stream: pointer[void]) returns i32 extern
+
+; how deep the directory is listed, and how many files of it
+define TREE_DEPTH: int 24
+define TREE_FILES: int 20000
+
+; what the program was started with
+define Desk
+(
+    root: String
+    page: String
+    document: String
+    stylesheet: String
+    declaration: String
+    port: int
+)
+
+; the desk, as an address: stored before the server starts its threads and
+; read on each of them (an ordinary global would be a thread's own)
+shared atomic desk_at: u64 0
+
+procedure desk() returns ref[Desk]
+    (scaly_atomic_load_u64(&desk_at) as size_t) as ref[Desk]
+
+; whether `name` is this server as a browser of this machine names it,
+; behind `scheme` ("" for a Host field, "http://" for an Origin)
+procedure is_here(name: Slice[u8], scheme: Slice[u8], port: int) returns bool
+{
+    let by_address "`scheme`127.0.0.1:`port`"
+    let by_name "`scheme`localhost:`port`"
+    name.equals(by_address.as_slice()) or name.equals(by_name.as_slice())
+}
+
+procedure refuse(mutable res: ref[Response], code: int)
+{
+    res.set_status(code)
+    res.send_empty()
+}
+
+; a path of the directory that may be reached: it does not climb out of
+; it, and no name on it begins with a dot
+function reachable(rel: Slice[u8]) returns bool
+{
+    if safe_relative(rel) = false
+        return false
+    var start true
+    var i: size_t 0
+    while i < rel.length
+    {
+        if start and rel[i] = 46
+            return false
+        start := rel[i] = 47
+        i := i + 1
+    }
+    true
+}
+
+; two parts of a path, a slash between them
+procedure joined(a: String, b: Slice[u8]) returns String
+{
+    var out StringBuilder()
+    out.append(a)
+    if a.get_length() > 0 and a.get(a.get_length() - 1) <> 47
+        out.append("/" as char)
+    out.append(b)
+    out.to_string()
+}
+
+; a text as JSON says it
+procedure quoted(s: Slice[u8], mutable out: ref[StringBuilder])
+{
+    out.append("\"" as char)
+    var i: size_t 0
+    while i < s.length
+    {
+        let c s[i]
+        if c = 34 or c = 92
+        {
+            out.append("\\" as char)
+            out.append(c as char)
+        }
+        else if c < 32
+        {
+            let digits: Slice[u8] "0123456789abcdef"
+            out.append "\\u00"
+            out.append(digits[(c / 16) as size_t] as char)
+            out.append(digits[(c % 16) as size_t] as char)
+        }
+        else
+            out.append(c as char)
+        i := i + 1
+    }
+    out.append("\"" as char)
+}
+
+; ---- the handlers ----
+
+; before every request: asked of this machine by its address, or not
+; answered
+procedure guard(req: ref[Request], mutable res: ref[Response])
+{
+    if is_here(req.header("host"), "", desk().port) = false
+        refuse(res, 403)
+}
+
+; the page
+procedure page_file(req: ref[Request], mutable res: ref[Response]) mutable static_cache
+{
+    let rel percent_decode(req.param("path"), false)
+    serve_file(req, res, desk().page, rel)
+}
+
+procedure page_index(req: ref[Request], mutable res: ref[Response]) mutable static_cache
+    serve_file(req, res, desk().page, "index.html")
+
+; what the program was started with
+procedure config(req: ref[Request], mutable res: ref[Response])
+{
+    let d desk()
+    var out StringBuilder()
+    out.append "{\"document\":"
+    quoted(d.document, &out)
+    out.append ",\"stylesheet\":"
+    quoted(d.stylesheet, &out)
+    out.append ",\"declaration\":"
+    quoted(d.declaration, &out)
+    out.append "}"
+    let body out.to_string()
+    res.send("application/json", body)
+}
+
+; the files under `rel`, each with its size
+procedure listed(root: String, rel: String, depth: int, mutable count: ref[int], mutable out: ref[StringBuilder])
+{
+    if depth > TREE_DEPTH
+        return
+    var dir joined(root, rel)
+    let entries Directory.list(dir)
+    var i: size_t 0
+    while i < entries.get_length()
+    {
+        let e entries[i]
+        i := i + 1
+        if e.name.get_length() = 0 or e.name.get(0) = 46
+            continue
+        var path e.name
+        if rel.get_length() > 0
+            path := joined(rel, e.name)
+        if e.is_directory
+            listed(root, path, depth + 1, count, out)
+        else
+        {
+            if count >= TREE_FILES
+                return
+            var st i64[4]
+            let whole joined(root, path)
+            if scaly_eio_stat(whole.to_c_string(), 0 - 1, &st[0]) <> 0
+                continue
+            if count > 0
+                out.append("," as char)
+            count := count + 1
+            out.append("[" as char)
+            quoted(path, out)
+            out.append("," as char)
+            out.append(st[0] as int)
+            out.append("]" as char)
+        }
+    }
+}
+
+; the files of the directory
+procedure tree(req: ref[Request], mutable res: ref[Response])
+{
+    var out StringBuilder()
+    var count 0
+    out.append("[" as char)
+    listed(desk().root, String(), 0, &count, &out)
+    out.append("]" as char)
+    let body out.to_string()
+    res.send("application/json", body)
+}
+
+; one file of the directory
+procedure file_read(req: ref[Request], mutable res: ref[Response]) mutable static_cache
+{
+    let rel percent_decode(req.param("path"), false)
+    if reachable(rel) = false
+    {
+        refuse(res, 404)
+        return
+    }
+    serve_file(req, res, desk().root, rel)
+}
+
+; one file of the directory written: only by this server's page, and only
+; a file that is there
+procedure file_write(req: ref[Request], mutable res: ref[Response])
+{
+    let d desk()
+    let origin req.header("origin")
+    if req.header("x-dazy").length = 0 or (origin.length > 0 and is_here(origin, "http://", d.port) = false)
+    {
+        refuse(res, 403)
+        return
+    }
+    let rel percent_decode(req.param("path"), false)
+    if reachable(rel) = false
+    {
+        refuse(res, 404)
+        return
+    }
+    var path joined(d.root, rel)
+    if File.exists(path) = false
+    {
+        refuse(res, 404)
+        return
+    }
+    if File.write_bytes(path, req.body) = false
+    {
+        refuse(res, 500)
+        return
+    }
+    refuse(res, 204)
+}
+
+procedure usage() returns int
+{
+    print "usage: dazy-serve [--port n] --page <page-dir> <directory> [document [stylesheet [declaration]]]"
+    2
+}
+
+procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
+{
+    let args os.arguments()
+    var port 0
+    var page: Slice[u8] ""
+    var given Array[Slice[u8]]()
+    var i: size_t 0
+    while i < args.length
+    {
+        let a args[i]
+        i := i + 1
+        if a.equals("--port") and i < args.length
+        {
+            port := parse_int_prefix(args[i]) as int
+            i := i + 1
+        }
+        else if a.equals("--page") and i < args.length
+        {
+            page := args[i]
+            i := i + 1
+        }
+        else
+            given.add(a)
+    }
+    if page.length = 0 or given.get_length() < 1 or given.get_length() > 4
+        return usage()
+    var root String(given[0])
+    if Directory.is_directory(root) = false
+    {
+        print "dazy: `root` is no directory"
+        return 1
+    }
+    var l TcpListener.listen(port)
+    if l.is_open() = false
+    {
+        print "dazy: cannot listen on port `port` of this machine"
+        return 1
+    }
+    let home Page.allocate_page()
+    var document String()
+    var stylesheet String()
+    var declaration String()
+    if given.get_length() > 1
+        document := String(given[1])
+    if given.get_length() > 2
+        stylesheet := String(given[2])
+    if given.get_length() > 3
+        declaration := String(given[3])
+    let d &Desk^home(String^home(root), String^home(page), String^home(document), String^home(stylesheet), String^home(declaration), l.port())
+    scaly_atomic_store_u64(&desk_at, d as u64)
+    var app Router.create(Page.allocate_page())
+    app.before("", &guard)
+    app.get("/", &page_index)
+    app.get("/config", &config)
+    app.get("/tree", &tree)
+    app.get("/file/{path...}", &file_read)
+    app.put("/file/{path...}", &file_write)
+    app.get("/{path...}", &page_file)
+    let server start(app, l)
+    print "dazy: http://127.0.0.1:`l.port()`/"
+    fflush(null)
+    server.wait()
+    0
+}

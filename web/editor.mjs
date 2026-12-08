@@ -121,6 +121,27 @@ export class Editor {
     this.column = null;
     // called after every setting with the editor
     this.on_set = null;
+    // THE PAGE FOLLOWS THE HAND. A setting takes its time -- a book's a
+    // second --, and a hand that types does not wait for it: `hurry`,
+    // where whoever runs the commands sets it, answers whether another
+    // command is waiting already, and then a command that changed the
+    // document leaves the page as it is (`stale`). The page is set before
+    // anything reads it (`fresh`): a click, a step up or down, the caret
+    // drawn. What is typed is in the document at once, and on the page
+    // with the next setting.
+    this.hurry = null;
+    this.stale = false;
+  }
+
+  // the page of the document as it stands: set now if it is not
+  async fresh() {
+    if (this.stale) await this.set();
+  }
+
+  // after a change: the page set anew, or left for whoever reads it next
+  async #renew() {
+    if (this.hurry && this.hurry()) { this.stale = true; return; }
+    await this.set();
   }
 
   // Opens the document at `path` (a file of the core's files). Answers what
@@ -139,6 +160,7 @@ export class Editor {
 
   // the document as it stands, set
   async set() {
+    this.stale = false;
     const xml = await this.core.xml();
     this.engine.files.write(`${this.work}/dazy-document.xml`, this.prolog + xml + '\n');
     const args = ['-t', 'canvas', '--origins', '-o', 'dazy-document.json', '-d', this.stylesheet, ...this.more];
@@ -206,6 +228,7 @@ export class Editor {
   // whether an edge in the element at an offset of a holder is nearer to
   // the end of that element than to its beginning
   async #behind(holder, offset, edge) {
+    await this.fresh();
     const first = await this.core.edge(holder, offset, true), last = await this.core.edge(holder, offset + 1, false);
     const begins = first.kind === 1 ? this.geometry.left(first.element, first.own) : null;
     const ends = last.kind === 1 ? this.geometry.right(last.element, last.own) : null;
@@ -242,6 +265,7 @@ export class Editor {
   // an element without text, where that element begins. null for a place
   // the page does not show.
   async #shown(holder, at) {
+    await this.fresh();
     const order = this.bound === 'before' ? [false, true] : [true, false];
     let mark = null, unset = null;
     const look = async (h, a, after) => {
@@ -412,6 +436,7 @@ export class Editor {
   // to the nearest character edge; with `extend` the anchor stays. A click
   // on an element that comes and goes as a whole selects it.
   async click(page, x, y, extend = false) {
+    await this.fresh();
     this.column = null;
     return this.#go(this.geometry.hit(page, x, y), extend, true);
   }
@@ -419,6 +444,7 @@ export class Editor {
   // The element that comes and goes as a whole at a point of a page (where
   // a click would select it): its node, -1 where none is.
   async atom_at(page, x, y) {
+    await this.fresh();
     const edge = this.geometry.hit(page, x, y);
     if (!edge) return -1;
     const { holder, at } = await this.#place(edge);
@@ -585,6 +611,7 @@ export class Editor {
   // A line up (-1) or down (1), to the character nearest to where the run
   // of such steps began; `lines` at once for a page up or down.
   async line(direction, { extend = false, lines = 1 } = {}) {
+    await this.fresh();
     const edge = await this.#caret_edge();
     let line = await this.#caret_line();
     if (!edge || line < 0) return false;
@@ -608,6 +635,7 @@ export class Editor {
 
   // to the beginning (false) or the end (true) of the line the caret is in
   async line_edge(end, { extend = false } = {}) {
+    await this.fresh();
     this.column = null;
     const line = await this.#caret_line();
     if (line < 0) return false;
@@ -1153,6 +1181,7 @@ export class Editor {
   // read in: where the page broke a line exactly at the place, it is
   // behind the line feed if that line is the new one or a later one.
   async #read(element, places = [], lines = []) {
+    await this.fresh();
     const core = this.core, line_break = this.line_break;
     // the places before the first character of every line of the
     // paragraph but its first
@@ -1548,7 +1577,7 @@ export class Editor {
     this.pending.clear(); this.waiting.clear();
     await this.#collapse();
     this.bound = 'before';
-    await this.set();
+    await this.#renew();
     return true;
   }
 
@@ -1566,7 +1595,7 @@ export class Editor {
     this.column = null;
     if (await take() < 1) return false;
     this.bound = 'before';
-    await this.set();
+    await this.#renew();
     return true;
   }
 }

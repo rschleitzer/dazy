@@ -65,6 +65,19 @@ directory. The page itself is set by dazzle's engine, a library in an
 instance of its own; what crosses between the two is the XML the core
 writes.
 
+And the editor for the texts of this machine, in `app/`: `serve.scaly` is a
+program that serves the editor's page to a browser of this machine and is
+that page's hands at one directory -- it says what files are in it, hands
+them out, and writes one back --, `page/` is the page, and `build.sh`
+builds both:
+
+```sh
+app/build.sh <dir>
+<dir>/dazy <directory> <document> <stylesheet> [declaration]
+```
+
+It says an address of this machine; a browser opens the document there.
+
 The tests (`Check.scaly`) draw thousands of steps by chance. After every
 step that was taken the whole document is valid, and every so often the XML
 it writes is handed to the parser, which must find nothing to say. A
@@ -360,8 +373,33 @@ them is the host's. Not here: the files are held for XML in UTF-8 whose
 entities hold no markup (an entity that is text, or a file, is held), and no
 file is read twice; of a document that is not held so the library says why
 and where (`source`), and it is written as the tree alone. An element that
-was not read is written on one line with all that is in it, and the sample
-page saves nothing yet.
+was not read is written on one line with all that is in it.
+
+A text is edited where it lies (`app/`). The directory it lies in is read
+into the two libraries -- every file of it but what is large or no text: a
+book's DTD, its stylesheets with all they include, its figures --, the
+document is set, and the save button or Ctrl+S (Cmd+S) writes the files
+that changed back where they were read from. Nothing is uploaded and
+nothing downloaded. A file another hand has written since it was read is
+not written over: that is said, and it stays as that hand left it. The
+program listens on 127.0.0.1 alone and answers only a request that names it
+by that address; it writes only for its own page, only a file that is
+there, and reaches nothing whose name begins with a dot.
+
+A book is held so: of its pages only those near what the window shows are
+drawn (a book has hundreds, and the picture of one is megabytes). The
+engine runs in a worker beside the page, so a setting -- nine tenths of a
+second for 313 pages -- holds up neither the keys nor the window; and a
+hand that types faster than a page is set does not wait for the pages
+between: what is typed is in the document at once, and the page is set for
+the last key of a run (twenty keys in a second and a half are three
+settings of that book, and the page is right 1.2 s after the last). A
+click, a step up or down, anything that reads the page waits for the page
+of the document as it stands. Not here: the page shows what is typed a
+setting late; there are no handles for DocBook yet -- text is typed and
+erased and a paragraph split, but nothing makes a list, a mark or a
+section; a file that changes on disk is noticed when the document is
+saved, not before; one document at a time.
 
 A command the document may not take is not taken: the DTD decides after
 every step, so the backspace key does not join a paragraph with bold text
@@ -390,7 +428,8 @@ made for (without it the editor knows no paragraphs), whether the line is
 set again, and with every mark where it is among the lines (without them
 text that is shown more than once has no place the editor could tell).
 
-The page is set anew for every stroke of a key, all of it.
+The page is set anew, all of it, for every stroke of a key -- or for the
+last of a run of them, where they come faster than a setting.
 `node tests/web/long.mjs <core-dir> <engine-dir> tests/data` prints what
 that costs in letters of ten to a thousand paragraphs, and where the time
 goes: about 4 ms a stroke for five small pages, 25 ms for a thousand lines,
@@ -399,6 +438,7 @@ two thirds of it the engine.
 ```sh
 tests/run.sh        # needs an installed Scaly, and dazzle's package opensp
 tests/web.sh        # also node and a wasi-sdk, and a dazzle to build the engine from
+tests/app.sh        # the same: the program of app/ started at a directory, and what its page does there
 ```
 
 The package `opensp` is dazzle's: `packages/opensp` is a link to

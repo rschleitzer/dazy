@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# app/build.sh -- the editor for the texts of this machine, ready to start.
+#
+#   app/build.sh out-dir [scaly-binary]
+#   out-dir/dazy <directory> [document [stylesheet [declaration]]]
+#
+# Into out-dir go the program that serves the page and reads and writes the
+# files of a directory (app/serve.scaly, as dazy-serve), a script `dazy`
+# that starts it with its page, and under page/ the page: the core
+# (web/build.sh), the engine (DAZZLE_WEB: a directory with engine.wasm and
+# engine.mjs, as dazzle's web/build.sh dazzle writes it; without it the
+# engine is built from the dazzle the package opensp under packages/ belongs
+# to), dazzle's pages.mjs, the editor's modules and the page's own.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+OUT="${1:?usage: app/build.sh out-dir [scaly-binary]}"
+SCALY="${2:-${SCALY:-$(command -v scaly 2>/dev/null)}}"
+if [ -z "$SCALY" ]; then
+  echo "app: no scaly on the PATH: install Scaly (https://scaly.io) or set SCALY" >&2
+  exit 2
+fi
+cd "$ROOT" || exit 2
+mkdir -p "$OUT/page" || exit 1
+OUT="$(cd "$OUT" && pwd)"
+"$SCALY" build app/serve.scaly -o "$OUT/dazy-serve" --release || { echo "app: FAIL (the program)"; exit 1; }
+web/build.sh "$OUT/page" "$SCALY" || exit $?
+dazzle="$(cd -P packages/opensp 2>/dev/null && cd ../.. && pwd)"
+engine="${DAZZLE_WEB:-}"
+if [ -z "$engine" ]; then
+  if [ -z "$dazzle" ] || [ ! -x "$dazzle/web/build.sh" ]; then
+    echo "app: FAIL -- no dazzle to build the engine from (set DAZZLE_WEB)"; exit 1
+  fi
+  engine="$OUT/page"
+  scalyc="$(dirname "$SCALY")/$(basename "$SCALY" | sed 's/^scaly/scalyc/')"
+  (cd "$dazzle" && web/build.sh dazzle "$OUT/page" "$scalyc") || exit 1
+else
+  cp "$engine/engine.wasm" "$engine/engine.mjs" "$OUT/page/" || exit 1
+fi
+pages="$engine/pages.mjs"
+[ -f "$pages" ] || pages="$dazzle/web/dazzle/pages.mjs"
+cp "$pages" "$OUT/page/pages.mjs" || { echo "app: FAIL -- no pages.mjs (dazzle's web/dazzle/pages.mjs)"; exit 1; }
+cp web/geometry.mjs web/blocks.mjs web/clipboard.mjs web/editor.mjs web/view.mjs app/page/index.html app/page/local.mjs app/page/desk.mjs app/page/beside.mjs app/page/engine-worker.mjs "$OUT/page/" || exit 1
+cat > "$OUT/dazy" <<'SH'
+#!/bin/sh
+# dazy <directory> [document [stylesheet [declaration]]] -- the editor at a
+# directory of this machine; it says the address to open in a browser.
+here="$(cd "$(dirname "$0")" && pwd)"
+exec "$here/dazy-serve" --page "$here/page" "$@"
+SH
+chmod +x "$OUT/dazy"
+echo "app: ready -- $OUT/dazy <directory> <document> <stylesheet>"

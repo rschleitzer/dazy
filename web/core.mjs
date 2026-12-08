@@ -108,6 +108,12 @@ export class Core {
   // a file as it is to be written for the document as it stands
   file(file = 0) { return this.#said('dazy_file', [file]); }
   async file_changed(file) { return await this.#ask('dazy_file_changed', [file]) === 1; }
+  // ... as the bytes a file is written with (a text made of them and
+  // written again has lost a byte order mark)
+  async file_bytes(file = 0) {
+    const at = await this.#ask('dazy_file', [file]);
+    return this.library.bytes(at, await this.#ask('dazy_length')).slice();
+  }
   // the value of an attribute, null for an element without it
   async attribute(node, name) {
     if (await this.#ask('dazy_attribute', [node], [name]) !== 1) return null;

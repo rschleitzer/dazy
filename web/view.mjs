@@ -122,7 +122,7 @@ export class View {
   // its table are known without it. `blocks_wait` is how long after a
   // page was set what it says is written beside it, in milliseconds (0:
   // at once).
-  constructor(editor, container, { scale = 1.5, bytes_of = () => null, label = 'Document', page_label = (page, pages) => `Page ${page} of ${pages}`, announce = announced, roles = {}, blocks_wait = 300 } = {}) {
+  constructor(editor, container, { scale = 1.5, bytes_of = () => null, label = 'Document', page_label = (page, pages) => `Page ${page} of ${pages}`, announce = announced, roles = {}, blocks_wait = 300, patience = 1500 } = {}) {
     this.editor = editor;
     this.container = container;
     this.scale = scale;
@@ -145,7 +145,27 @@ export class View {
     this.menu_key = false;
     // the commands that have not run yet
     this.waiting = 0;
+    // when the screen was last brought up to date, and how long a run of
+    // commands may leave it as it is
+    this.shown_at = 0;
+    this.patience = patience;
     this.frames = [];
+    // The pages near what is seen (their indices): only they are drawn and
+    // said beside their canvas -- a book has hundreds, and a canvas of a
+    // page is megabytes. Told by the browser as the window is scrolled;
+    // where nothing tells it (no browser), every page is near.
+    this.near = new Set();
+    this.watcher = typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          const index = this.frames.findIndex(f => f.frame === entry.target);
+          if (index < 0) continue;
+          if (entry.isIntersecting) this.near.add(index); else this.near.delete(index);
+        }
+        this.#draw();
+        this.busy = this.busy.then(() => this.#blocks()).catch(error => { console.error(error); });
+      }, { rootMargin: '150% 0px' })
+      : null;
     this.fonts_key = '';
     this.faces = [];
     this.images = [];
@@ -179,6 +199,9 @@ export class View {
     this.squiggles = [];
     globalThis.addEventListener?.('mouseup', () => { this.dragging = false; });
     editor.on_set = () => { this.stale = true; };
+    // a command that changed the document while the next one waits
+    // already does not set the page: the last of them does (see run)
+    editor.hurry = () => this.waiting > 1;
 
     this.caret = document.createElement('div');
     this.caret.className = 'dazy-caret';
@@ -274,11 +297,17 @@ export class View {
   // lengths of the page description (thousandths of a point) in CSS pixels
   get #k() { return this.scale * 96 / 72 / 1000; }
 
-  // one command after the other, the screen brought up to date after each
+  // One command after the other, the screen brought up to date after
+  // each -- but not while more of them wait: a hand that types faster
+  // than a page is set is not held up by the pages between. The screen is
+  // brought up to date after the last of them, and in a run that does not
+  // end (a key held down) every `patience` milliseconds.
   run(command) {
     this.waiting++;
-    this.busy = this.busy.then(command).finally(() => { this.waiting--; }).then(() => this.refresh()).then(() => this.on_change?.(this))
-      .catch(error => { console.error(error); });
+    this.busy = this.busy.then(command).finally(() => { this.waiting--; }).then(() => {
+      if (this.waiting > 0 && Date.now() - this.shown_at < this.patience) return undefined;
+      return this.refresh().then(() => { this.shown_at = Date.now(); return this.on_change?.(this); });
+    }).catch(error => { console.error(error); });
     return this.busy;
   }
 
@@ -492,7 +521,7 @@ export class View {
     const roles = await this.#roles(description);
     page_blocks(description, { role: element => roles.get(element) ?? null }).forEach((blocks, index) => {
       const frame = this.frames[index];
-      if (!frame) return;
+      if (!frame || !this.#is_near(index)) return;
       const said = JSON.stringify(blocks);
       if (said === frame.said) return;
       frame.said = said;
@@ -558,9 +587,31 @@ export class View {
         this.run(() => { this.drag_waiting = false; return this.editor.click(page, x, y, true); });
       });
       this.container.appendChild(frame);
-      this.frames.push({ frame, canvas, text, said: '' });
+      this.frames.push({ frame, canvas, text, said: '', drawn: false });
+      this.watcher?.observe(frame);
     }
     return this.frames[index];
+  }
+
+  #is_near(index) { return !this.watcher || this.near.has(index); }
+
+  // The pages near what is seen, drawn if they are not; the canvas of a
+  // page that is far gives its picture back and keeps its room.
+  #draw() {
+    const description = this.editor.description;
+    if (!description) return;
+    this.frames.forEach((f, index) => {
+      if (index >= description.pages.length) return;
+      if (this.#is_near(index)) {
+        if (f.drawn) return;
+        draw_page(f.canvas, description, index, { faces: this.faces, images: this.images, scale: this.scale });
+        f.drawn = true;
+      } else if (f.drawn) {
+        f.canvas.width = 0;
+        f.canvas.height = 0;
+        f.drawn = false;
+      }
+    });
   }
 
   // the pages as the editor has them now, and the caret
@@ -575,12 +626,21 @@ export class View {
         this.faces = await load_fonts(description, this.bytes_of);
         this.images = await load_images(description, this.bytes_of);
       }
-      description.pages.forEach((_, index) => {
-        const { frame, canvas } = this.#frame(index);
-        frame.setAttribute('aria-label', this.page_label(index + 1, description.pages.length));
-        draw_page(canvas, description, index, { faces: this.faces, images: this.images, scale: this.scale });
+      description.pages.forEach((page, index) => {
+        const f = this.#frame(index);
+        f.frame.setAttribute('aria-label', this.page_label(index + 1, description.pages.length));
+        // the room of the page, drawn or not; what it shows is of the setting before
+        f.canvas.style.width = page.width * this.#k + 'px';
+        f.canvas.style.height = page.height * this.#k + 'px';
+        f.drawn = false;
       });
-      while (this.frames.length > description.pages.length) this.frames.pop().frame.remove();
+      while (this.frames.length > description.pages.length) {
+        const gone = this.frames.pop();
+        this.watcher?.unobserve(gone.frame);
+        this.near.delete(this.frames.length);
+        gone.frame.remove();
+      }
+      this.#draw();
       // what the pages say: at once, or when no page has been set for a while
       if (this.blocks_wait > 0) {
         clearTimeout(this.blocks_timer);
