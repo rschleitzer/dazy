@@ -1118,6 +1118,22 @@ define Tree
                     out.append "&lt;"
                 else if c = 0x3E
                     out.append "&gt;"
+                else if c = 0x0D
+                {
+                    ; The end of a line in the file is two characters to the
+                    ; parser, the end of a record and the start of the next:
+                    ; the two are written as the one line end they were read
+                    ; from. One of them alone is a reference.
+                    if (i + 1 < len) and (buffer[i + 1] = 0x0A)
+                    {
+                        out.append("\n" as char)
+                        i := i + 1
+                    }
+                    else
+                        out.append "&#13;"
+                }
+                else if c = 0x0A
+                    out.append "&#10;"
                 else
                     write_character(out, c)
                 i := i + 1

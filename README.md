@@ -302,7 +302,10 @@ What is written is read again as the same document: a new attribute takes
 the place its declaration gives it among those the element has, as a parser
 delivers them, and the probe works a letter over with every command, writes
 it, opens it in a second core and holds the two against each other, the
-pages they set included.
+pages they set included. The end of a line within a text is two characters
+to the parser -- the end of a record and the start of the next -- and is
+written as the one line end it was read from; one of the two alone, which a
+file has only as a reference, is written as a reference.
 
 A command the document may not take is not taken: the DTD decides after
 every step, so the backspace key does not join a paragraph with bold text

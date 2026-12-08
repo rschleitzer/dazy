@@ -377,6 +377,39 @@ define Check
         0
     }
 
+    ; The end of a line in a text is two characters to the parser -- the end
+    ; of a record and the start of the next --, and one line end in the file
+    ; again when the tree is written: what was written is read as the same
+    ; tree. One of the two alone, which a file has only as a reference, is
+    ; written as a reference.
+    procedure test_line_ends() returns int io
+    {
+        let anchor String("x")
+        let host Page.get(anchor.get_buffer() as pointer[void])
+        let body String("<letter><head>H</head><p>one\n  two &#13;three&#10;four\n</p></letter>")
+        let ps parsed(host, "/tmp/dazy-test-lines.xml", body)
+        if ps.get_n_errors() > 0
+            return 2
+        let t Tree.make(host)
+        if Load.fill(t, ps) = false
+            return 3
+        let written t.xml(0)
+        if written.equals(body) = false
+        {
+            print written
+            return 5
+        }
+        let again parsed(host, "/tmp/dazy-test-lines.xml", written)
+        if again.get_n_errors() > 0
+            return 6
+        let u Tree.make(host)
+        if Load.fill(u, again) = false
+            return 7
+        if u.xml(0).equals(body) = false
+            return 9
+        0
+    }
+
     ; a refusal for validity, of the kind `what`
     function invalid(s: Step, what: u32) returns bool
     {
