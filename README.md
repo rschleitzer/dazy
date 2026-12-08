@@ -231,8 +231,9 @@ locked; for the elements named in `dissolving` the backspace key behind
 them does it instead of taking them. And one comes in at the caret
 (`editor.place`: by name, with what it says and its attributes, the caret
 behind it) -- a command of the user's too, one thing to take back; the
-element comes in empty and has its attributes then, so one that is not
-valid without an attribute is not placed this way.
+element comes in empty and has its attributes then; one that is not valid
+without an attribute -- a reference, and what it refers to -- comes in with
+that attribute.
 
 A mark is an element laid over text. The editor knows none of its own: it
 is given, for these documents, what a hand calls a mark and the element that
@@ -276,9 +277,19 @@ makes every paragraph the selection touches an item of one -- one list with
 the lists of its kind before and behind --, an item of another kind an item
 of this; switching it off, the Enter key in an item without content and the
 backspace key at the beginning of an item make the item a plain paragraph
-again, in the place of its list, which is parted around it. Not here: a
-list in an item of a list, items that hold paragraphs, and the attributes
-of a paragraph that becomes an item (they go with its name).
+again, in the place of its list, which is parted around it. Not here: the
+attributes of a paragraph that becomes an item (they go with its name).
+
+Or an item HOLDS paragraphs, as DocBook's does (`holds: true` with a list):
+the paragraph keeps its name, the item comes around it and the list around
+that, and goes again with them. The Enter key in an item makes of the
+paragraph two and of the item two between them; in the one paragraph of an
+item, without content, the list ends. The Tab key makes the item of the
+caret the one item of a list in the item before it -- one list with the
+list that item ends with --, and with Shift it comes out again: an item of
+the list around, behind the item its list stood in, and what stood behind
+it there (the items after it, what followed the list) is its own, so that
+nothing changes its place in the text.
 
 A table is rows of cells, and the editor is given the elements that are
 the three (`table: { table: 'table', row: 'row', cell: 'cell', border: {
@@ -294,9 +305,49 @@ where it is: what is selected from one cell into another, or from outside
 into one, is not taken out and not typed over. On the page the cells of a
 row are paragraphs side by side, which the marks of the page description
 show: a click is in the cell whose column it is in, and a line up or down
-stays in the column. Not here: cells that span rows or columns, cells that
-hold paragraphs of their own, widths of columns, and what is selected
-across cells taken out of each.
+stays in the column. Not here: cells that span rows or columns, widths of
+columns, and what is selected across cells taken out of each.
+
+A table as CALS has it is the same table with more around it, and the
+editor is given that too (`table: { table: 'tgroup', row: 'row', cell:
+'entry', around: 'informaltable', body: 'tbody', columns: 'cols', column:
+'colspec', column_name: 'colname', paragraphs: true }`): one comes in with
+the element around it, its rows in a body and its columns counted; a column
+comes and goes in the head and in the body alike, the count goes with it,
+and so does the element that describes the column -- one like its
+neighbour's, without its name --; the only row of a head goes with the
+head, the Tab key goes from the head on into the body. A cell may hold
+paragraphs: the Enter key in a cell that holds its text itself makes of the
+text two paragraphs, and in a paragraph of a cell it is the Enter key of any
+paragraph.
+
+A section is a title and what follows it, sections among that (`sections:
+{ title: 'title', levels: ['sect1', 'sect2', ...] }`, or one name for
+sections that stand in sections of their own name; both, where a document
+type has both). The paragraph of the caret becomes the heading of a new
+section on the level of the one it is in: that one ends before it, and
+what followed the paragraph there is the new section's -- a section IN the
+one it is in where that would be left with its heading alone, and an empty
+paragraph under the heading where nothing followed. A section goes one
+deeper, the last section in the section before it, and the sections in it
+with it; or less deep, behind the section it stood in, and what stood
+behind it there is its own. The Backspace key at the beginning of a heading
+makes the heading a paragraph, and its section goes: what it held follows
+what stood before it. A section keeps its attributes through all of that.
+
+A list of terms (`entries: { list: 'variablelist', entry: 'varlistentry',
+term: 'term', item: 'listitem' }`): the paragraph of the caret becomes the
+term of an entry, with an empty paragraph under it for what is said of it;
+in an entry a new entry comes in behind it. The Enter key in a term goes on
+to what is said of it; the Backspace key at the beginning of a term makes
+the term a paragraph again, and what was said of it follows.
+
+In text that keeps its lines (`verbatim: ['programlisting', ...]`) the
+Enter key is the end of a line, as a file has it. Everywhere else the end
+of a line of the file and the indentation of the next are what a page sets
+them as, one space: the caret crosses a run of white space in one step,
+the Backspace key takes it as one, and a click does not leave the caret
+inside it.
 
 Text is found as the caret would step through it (`find`, on and back,
 round the end of the document, with or without its capitals): over the
@@ -373,7 +424,14 @@ them is the host's. Not here: the files are held for XML in UTF-8 whose
 entities hold no markup (an entity that is text, or a file, is held), and no
 file is read twice; of a document that is not held so the library says why
 and where (`source`), and it is written as the tree alone. An element that
-was not read is written on one line with all that is in it.
+was not read and takes elements only -- a list around its items, a section,
+a table -- is written as the files are: each thing it holds in a line of
+its own, one step further in (how far a step is the files say); what it
+holds that was read is the bytes it was read as. So a paragraph that goes
+into a list and comes out again leaves the file it was. A comment before an
+element that moved out of an element which is gone goes with it. Not here:
+an element that was not read and takes text is written on one line; what
+was read stays indented as it was where it stands deeper or less deep now.
 
 A text is edited where it lies (`app/`). The directory it lies in is read
 into the two libraries -- every file of it but what is large or no text: a
@@ -401,23 +459,38 @@ saved, not before; one document at a time.
 
 For DocBook the application has handles of its own
 (`app/handles/docbook.json`; a file `dazy.json` beside a document, or
-`?handles=`, says others). The paragraph is `para`. A heading, `title`, is
-a paragraph whatever the pages say -- a stylesheet for books sets it in a
-mode, and the engine names no paragraph there --, and the Enter key in one,
-of which the document takes no second, makes of what stands behind the
-caret the paragraph under it. `emphasis`, `code`, `literal` and
-`replaceable` are marks, each a button of the bar (Ctrl+I is emphasis). A
-reference, an equation and a picture come and go as a whole. The document
-type is the whole of DocBook and decides as ever; the handles say which of
-its answers a key means. Held by the commands of a hand drawn by chance
-over a document of DocBook's shape (`tests/data/docbook.xml`, with a DTD of
-a handful of DocBook's elements): the document is valid after every one,
-and written as its file it is read again as the same document. Not here:
-an item of DocBook's lists holds paragraphs, and the editor's lists are of
-items that ARE paragraphs, so no button makes a list; nothing makes a
-section, or deeper or less deep; text that keeps its lines takes the Enter
-key as a paragraph does; CALS tables; the twenty other inline elements;
-emphasis told by its role (bold).
+`?handles=`, says others), and a bar of what they name. The paragraph is
+`para`. A heading, `title`, a term and a cell are paragraphs whatever the
+pages say, and the Enter key in a heading, of which the document takes no
+second, makes of what stands behind the caret the paragraph under it. The
+lists are DocBook's, whose items hold paragraphs; the sections are
+`sect1` to `sect5`, or `section` in `section`, whichever the caret is in;
+the table is CALS'; `variablelist` is the list of terms; `programlisting`,
+`screen`, `literallayout` and `synopsis` keep their lines. `emphasis` is
+italic, and bold with the role `strong` or `bold` -- a mark told by the
+value of an attribute, of which a text has one --; `code`, `literal` and
+`replaceable` are buttons, and eighteen more of DocBook's inline elements a
+list to choose from (the one the selection has is shown): a mark is laid
+in a mark where the document takes it. A reference (`xref`) is chosen from
+the IDs the document has, and comes in with the one chosen; a reference,
+an equation and a picture come and go as a whole. The document type is the
+whole of DocBook and decides as ever; the handles say which of its answers
+a key means. Held two ways. The commands of a hand drawn by chance over a
+document of DocBook's shape (`tests/data/docbook.xml`, with a DTD of three
+dozen of DocBook's elements): the document is valid after every one, and
+written as its file it is read again as the same document. And every
+command worked through the editor as a key or a button works it
+(`tests/web/docbook.mjs`, with pages made as the stylesheets for DocBook
+make theirs: a heading and the first paragraph of an item in a mode, the
+cells of a table by the rule of its row): after each the document is
+valid, it is written, a second core reads the file as the same document,
+and the engine sets the file as the pages the editor shows. Not here: a
+cell without content of a table whose cells the rule of the row makes has
+no place on the page until something is typed into it (the Tab key goes
+there all the same); bold AND italic; a figure or an equation placed, or
+changed; a title for a table, a note or a figure made; `colspec` widths
+set; footnotes; what a book's own stylesheet over DocBook's sets (one of
+the three books' own does not set in the engine as a page runs it).
 
 A command the document may not take is not taken: the DTD decides after
 every step, so the backspace key does not join a paragraph with bold text
@@ -425,6 +498,9 @@ to a heading that takes none, and the Enter key makes no second heading.
 (A command that cannot go in steps each of which leaves a valid document --
 a paragraph is no item before it is in a list -- says where it begins and
 where it has arrived: the DTD decides there, over the whole document.)
+What refers to an ID refers to one an element has: an element a reference
+points to does not go while the reference stays -- not a section whose
+heading becomes a paragraph, not a chapter that is selected and typed over.
 
 The clipboard is said twice, as text and as HTML. As text, what is copied
 has a line for every paragraph and every line break of the selection; of
@@ -441,10 +517,13 @@ held (Ctrl+Shift+V) what is put in is the text.
 
 It needs Scaly 0.2.38 or newer: the tests of the package call `print`, and
 the session has a method named `unwrap`. And an engine built from a dazzle
-of 2026-12-08 or newer, which says with every line the paragraph it was
-made for (without it the editor knows no paragraphs), whether the line is
-set again, and with every mark where it is among the lines (without them
-text that is shown more than once has no place the editor could tell).
+of 2026-12-08 or newer (the one that names a cell made by the rule of its
+row), which says with every line the paragraph it was made for (without it
+the editor knows no paragraphs) -- also for a paragraph made in a mode, a
+heading, and for one filled with what a descendant holds, a cell of
+DocBook's tables --, whether the line is set again, and with every mark
+where it is among the lines (without them text that is shown more than
+once has no place the editor could tell).
 
 The page is set anew, all of it, for every stroke of a key -- or for the
 last of a run of them, where they come faster than a setting.

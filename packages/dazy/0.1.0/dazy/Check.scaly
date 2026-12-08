@@ -4066,6 +4066,501 @@ define Check
     ; shape (tests/data/docbook.xml) with what DocBook's handles say: after
     ; every one the document is valid, and what is written of it as its
     ; file is read by a second session as the same document.
+    ; the element of a document whose own text is `text`, NONE for none
+    procedure saying(mutable s: ref[Session], text: String) returns u32
+    {
+        var k: u32 0
+        while k < (s.element_count() as u32)
+        {
+            let e s.element_node(k) as u32
+            if s.own_text(e).equals(text)
+                return e
+            k := k + 1
+        }
+        NONE
+    }
+
+    ; the first element of a document whose own text has `part` in it
+    procedure holding(mutable s: ref[Session], part: String) returns u32
+    {
+        var k: u32 0
+        while k < (s.element_count() as u32)
+        {
+            let e s.element_node(k) as u32
+            if s.own_text(e).contains(part)
+                return e
+            k := k + 1
+        }
+        NONE
+    }
+
+    ; the caret, with nothing selected, in an element at a place
+    procedure caret_at(mutable s: ref[Session], e: u32, at: u32)
+    {
+        s.keep(0, e, at, false)
+        s.keep(1, e, at, false)
+        s.group()
+    }
+
+    ; the document of DocBook's shape as its file would be written now,
+    ; read by a second session: the same document
+    procedure read_as_written(mutable s: ref[Session]) returns bool io
+    {
+        var folder String("/tmp/dazy-test-docbook")
+        Directory.create(folder)
+        File.write_from_string("/tmp/dazy-test-docbook/docbook.dtd", File.read_to_string("tests/data/docbook.dtd"))
+        File.write_from_string("/tmp/dazy-test-docbook/docbook.xml", s.file_text(0))
+        let other Page.allocate_page()
+        var again: i32 0
+        let read Session.open(other, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-docbook/docbook.xml", &again)
+        var same read <> null
+        if same
+        {
+            var r read as ref[Session]
+            same := r.xml(0).equals(s.xml(0))
+            r.close()
+        }
+        other.deallocate_extensions()
+        Page.release_page(other)
+        same
+    }
+
+    ; Lists whose items hold paragraphs: a paragraph comes into an item of
+    ; a list and leaves it, the Enter key makes of an item two, an item
+    ; goes into a list in the item before it and comes out again.
+    procedure test_items_that_hold() returns int io
+    {
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "tests/data/docbook.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        s.block("para")
+        s.block("title")
+        let file s.file_text(0)
+        let was s.xml(0)
+        let lists "itemizedlist orderedlist"
+        let before saying(s, "Before the list.")
+        if before = NONE
+            return 2
+        ; a plain paragraph comes into an item, and its list is one with the list behind it
+        caret_at(s, before, 3)
+        if s.held(lists)
+            return 3
+        if s.held_on("itemizedlist listitem para", lists) <> 1
+            return 4
+        if s.valid() <> 0
+            return 5
+        if s.xml(0).contains("<itemizedlist><listitem><para>Before the list.</para></listitem><listitem><para>The first item.</para></listitem>") = false
+            return 6
+        if (s.held(lists) = false) || (s.held("orderedlist"))
+            return 7
+        if read_as_written(s) = false
+            return 8
+        ; ... and leaves it: the file is the file it was
+        if s.held_off(lists) <> 1
+            return 9
+        if s.xml(0).equals(was) = false
+            return 10
+        let r file_is(s, file, 11)
+        if r <> 0
+            return r
+        ; the Enter key in an item: two paragraphs, each in an item
+        let first saying(s, "The first item.")
+        caret_at(s, first, 9)
+        if s.item_break(lists) <> 1
+            return 12
+        if s.xml(0).contains("<listitem><para>The first</para></listitem><listitem><para> item.</para></listitem><listitem><para>The second item, of two paragraphs.</para>") = false
+            return 13
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 14
+        s.undo()
+        if s.xml(0).equals(was) = false
+            return 15
+        ; the second item goes into a list at the end of the first ...
+        let second saying(s, "The second item, of two paragraphs.")
+        caret_at(s, second, 0)
+        if s.item_deeper(lists) <> 1
+            return 16
+        if s.xml(0).contains("<itemizedlist><listitem><para>The first item.</para><itemizedlist><listitem><para>The second item, of two paragraphs.</para><para>Its second paragraph.</para><orderedlist>") = false
+            return 17
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 18
+        ; ... the first item has none before it ...
+        caret_at(s, saying(s, "The first item."), 0)
+        if s.item_deeper(lists) <> 0
+            return 19
+        ; ... and comes out again: the document it was
+        caret_at(s, saying(s, "The second item, of two paragraphs."), 4)
+        if s.item_shallower(lists) <> 1
+            return 20
+        if s.xml(0).equals(was) = false
+            return 21
+        ; an item out of the list in an item: behind the item that held it, with the item that followed it as a list of its own
+        let inner saying(s, "A list in an item.")
+        caret_at(s, inner, 0)
+        if s.item_shallower(lists) <> 1
+            return 22
+        if s.xml(0).contains("<para>Its second paragraph.</para></listitem><listitem><para>A list in an item.</para><orderedlist><listitem><para>And its second item.</para></listitem></orderedlist></listitem></itemizedlist>") = false
+            return 23
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 24
+        ; an item of the outer list is in no list in an item
+        if s.item_shallower(lists) <> 0
+            return 25
+        s.undo()
+        if s.xml(0).equals(was) = false
+            return 26
+        ; a list of another kind: the item leaves its list for one of that
+        caret_at(s, saying(s, "The first item."), 0)
+        if s.held_on("orderedlist listitem para", lists) <> 1
+            return 27
+        if s.xml(0).contains("<orderedlist><listitem><para>The first item.</para></listitem></orderedlist><itemizedlist><listitem><para>The second item") = false
+            return 28
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 29
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
+        0
+    }
+
+    ; Sections: a paragraph becomes the heading of a new one, a section
+    ; goes into the one before it and comes out again, a heading becomes a
+    ; paragraph and its section goes.
+    procedure test_sections() returns int io
+    {
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "tests/data/docbook.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        s.block("para")
+        s.block("title")
+        let file s.file_text(0)
+        let was s.xml(0)
+        let levels "sect1 sect2 sect3"
+        ; a paragraph in a section: the heading of a section in it, to the next section
+        caret_at(s, saying(s, "Before the list."), 3)
+        if s.section_here(levels, "title para") <> 1
+            return 2
+        if s.xml(0).contains("<sect1 id=\"lists\"><title>Lists, whose items hold paragraphs</title><sect2><title>Before the list.</title><itemizedlist>") = false
+            return 3
+        if s.xml(0).contains("</itemizedlist></sect2><sect2 id=\"deeper\">") = false
+            return 4
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 5
+        ; less deep it would leave the section it is in with its title alone
+        if s.section_shallower(levels) <> 0
+            return 6
+        s.undo()
+        if s.xml(0).equals(was) = false
+            return 7
+        ; a paragraph in an item is the heading of nothing
+        caret_at(s, saying(s, "Its second paragraph."), 0)
+        if s.section_here(levels, "title para") <> 0
+            return 8
+        ; in a chapter: a first section, to the section that is there
+        caret_at(s, holding(s, "An equation stands"), 2)
+        if s.section_here(levels, "title para") <> 1
+            return 9
+        if s.xml(0).contains("<sect1><title>An equation stands in a line, <inlineequation>") = false
+            return 10
+        if s.xml(0).contains("</note></sect1><sect1 id=\"lists\">") = false
+            return 11
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 12
+        let two s.xml(0)
+        ; the section behind it goes into it: one deeper, and the section in it
+        caret_at(s, saying(s, "Before the list."), 0)
+        if s.section_deeper(levels) <> 1
+            return 13
+        if s.xml(0).contains("</note><sect2 id=\"lists\"><title>Lists, whose items hold paragraphs</title><para>Before the list.</para>") = false
+            return 14
+        if s.xml(0).contains("<sect3 id=\"deeper\"><title>A section in a section</title><para>Its only paragraph.</para></sect3></sect2></sect1></chapter>") = false
+            return 15
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 16
+        ; (the comment in the section that got another name is written with the paragraph it stands before)
+        if s.file_text(0).contains("<title>A section in a section</title>\n        <!-- a comment before a paragraph goes where the paragraph goes -->\n        <para>Its only paragraph.</para>") = false
+            return 39
+        ; ... a third time it does not go: there is no section before it
+        if s.section_deeper(levels) <> 0
+            return 17
+        ; ... and comes out again
+        if s.section_shallower(levels) <> 1
+            return 18
+        if s.xml(0).equals(two) = false
+            return 19
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 20
+        ; a section a reference points to does not go
+        caret_at(s, saying(s, "Lists, whose items hold paragraphs"), 0)
+        if s.section_join(levels, "para") <> 0
+            return 21
+        if s.xml(0).equals(two) = false
+            return 22
+        ; a section in it, and the heading of the section behind that a paragraph: what it held follows what the section before holds
+        caret_at(s, saying(s, "Before the list."), 0)
+        if s.section_here(levels, "title para") <> 1
+            return 23
+        caret_at(s, saying(s, "A section in a section"), 0)
+        if s.section_join(levels, "para") <> 1
+            return 24
+        if s.xml(0).contains("<sect2><title>Before the list.</title><itemizedlist>") = false
+            return 25
+        if s.xml(0).contains("</itemizedlist><para>A section in a section</para><para>Its only paragraph.</para></sect2></sect1></chapter>") = false
+            return 36
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 37
+        s.undo()
+        s.undo()
+        if s.xml(0).equals(two) = false
+            return 38
+        ; the heading of the first section a paragraph again: the document, and the file, as they were
+        caret_at(s, holding(s, "An equation stands"), 0)
+        if s.section_join(levels, "para") <> 1
+            return 26
+        if s.xml(0).equals(was) = false
+            return 27
+        let r file_is(s, file, 28)
+        if r <> 0
+            return r
+        ; a section in a section, with nothing but a list before it: its heading a paragraph behind the list
+        caret_at(s, saying(s, "A section in a section"), 0)
+        if s.section_join(levels, "para") <> 1
+            return 29
+        if s.xml(0).contains("</itemizedlist><para>A section in a section</para><para>Its only paragraph.</para></sect1>") = false
+            return 30
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 31
+        ; a paragraph is no heading
+        if s.section_join(levels, "para") <> 0
+            return 32
+        ; the last paragraph of a section the heading of one: an empty paragraph under it
+        caret_at(s, saying(s, "Its only paragraph."), 0)
+        if s.section_here(levels, "title para") <> 1
+            return 33
+        if s.xml(0).contains("<sect2><title>Its only paragraph.</title><para/></sect2></sect1>") = false
+            return 34
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 35
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
+        0
+    }
+
+    ; A table as CALS has it: a column comes and goes in the head and in
+    ; the body, and the table says how many it has; a row comes, the only
+    ; row of the head goes with the head; the Enter key in a cell makes of
+    ; its text two paragraphs; a table comes in.
+    procedure test_cals_tables() returns int io
+    {
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "tests/data/docbook.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        s.block("para")
+        s.block("title")
+        ; (a cell is a paragraph of the page, around what it holds)
+        s.block("entry")
+        s.cell("entry")
+        let was s.xml(0)
+        let file s.file_text(0)
+        let names "tgroup row entry para informaltable tbody cols colspec colname"
+        ; a column behind the second: a cell in every row, of the head too
+        caret_at(s, saying(s, "A paragraph."), 2)
+        if s.table_column(names, true) <> 1
+            return 2
+        if s.xml(0).contains("<tgroup cols=\"3\"><colspec colname=\"c1\" colwidth=\"1*\"/><colspec colname=\"c2\" colwidth=\"2*\"/><colspec colwidth=\"2*\"/><thead><row><entry>Element</entry><entry>What it is</entry><entry/></row></thead>") = false
+            return 3
+        if s.xml(0).contains("<entry>A paragraph.</entry><entry/></row>") = false
+            return 4
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 5
+        ; the second goes
+        if s.table_column_delete(names) <> 1
+            return 6
+        if s.xml(0).contains("<tgroup cols=\"2\"><colspec colname=\"c1\" colwidth=\"1*\"/><colspec colwidth=\"2*\"/><thead><row><entry>Element</entry><entry/></row></thead><tbody><row><entry><literal>para</literal></entry><entry/></row>") = false
+            return 7
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 8
+        s.undo()
+        s.undo()
+        if s.xml(0).equals(was) = false
+            return 9
+        let r file_is(s, file, 10)
+        if r <> 0
+            return r
+        ; a row behind the first of the body
+        caret_at(s, saying(s, "A paragraph."), 2)
+        if s.table_row(names, true) <> 1
+            return 11
+        if s.xml(0).contains("<entry>A paragraph.</entry></row><row><entry/><entry/></row><row>") = false
+            return 12
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 13
+        s.undo()
+        ; the Tab key in the last cell of the head: the first of the body
+        caret_at(s, saying(s, "What it is"), 0)
+        if s.table_next(names, true) <> 1
+            return 14
+        if s.type("first") <> 1
+            return 15
+        if s.xml(0).contains("</thead><tbody><row><entry>first</entry><entry>A paragraph.</entry></row>") = false
+            return 16
+        s.undo()
+        ; the only row of the head goes, and the head with it
+        caret_at(s, saying(s, "Element"), 0)
+        if s.table_row_delete(names) <> 1
+            return 17
+        if s.xml(0).contains("<colspec colname=\"c2\" colwidth=\"2*\"/><tbody><row>") = false
+            return 18
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 19
+        s.undo()
+        ; the Enter key in a cell that holds its text: two paragraphs
+        caret_at(s, saying(s, "A paragraph."), 2)
+        if s.break_block() <> 0
+            return 20
+        if s.cell_break("para") <> 1
+            return 21
+        if s.xml(0).contains("<entry><para>A </para><para>paragraph.</para></entry>") = false
+            return 22
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 23
+        ; ... and in one of them as in any paragraph
+        if s.cell_break("para") <> 0
+            return 24
+        if s.break_block() <> 1
+            return 25
+        s.undo()
+        s.undo()
+        if s.xml(0).equals(was) = false
+            return 26
+        ; a table comes in behind the last paragraph, with a paragraph behind it
+        caret_at(s, holding(s, "The last paragraph of the book"), 0)
+        if s.table_insert(names, 2, 3) <> 1
+            return 27
+        if s.xml(0).contains("<informaltable><tgroup cols=\"3\"><tbody><row><entry/><entry/><entry/></row><row><entry/><entry/><entry/></row></tbody></tgroup></informaltable><para/></chapter>") = false
+            return 28
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 29
+        ; its rows go, the last with the table and what is around it
+        if s.table_row_delete(names) <> 1
+            return 30
+        if s.table_row_delete(names) <> 1
+            return 31
+        if s.xml(0).contains("informaltable><para/></chapter>")
+            return 32
+        if s.xml(0).contains("</para><para/></chapter>") = false
+            return 33
+        if s.valid() <> 0
+            return 34
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
+        0
+    }
+
+    ; A list of terms, and a reference that is placed: a paragraph becomes
+    ; a term, an entry comes in behind an entry and goes; an element that is
+    ; not valid without an attribute comes in with it.
+    procedure test_terms_and_references() returns int io
+    {
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "tests/data/docbook.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        s.block("para")
+        s.block("title")
+        s.block("term")
+        s.protect("xref", "", "", 2)
+        let was s.xml(0)
+        let file s.file_text(0)
+        let names "variablelist varlistentry term listitem para"
+        ; a reference: not without what it refers to, and not to what is not there
+        caret_at(s, saying(s, "Before the list."), 6)
+        if s.place_element("xref") <> 0
+            return 2
+        if s.place_element_with("xref", "linkend", "nowhere") <> 0
+            return 3
+        if s.xml(0).equals(was) = false
+            return 4
+        if s.place_element_with("xref", "linkend", "second") <> 1
+            return 5
+        if s.xml(0).contains("<para>Before<xref linkend=\"second\"/> the list.</para>") = false
+            return 6
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 7
+        s.undo()
+        ; what a reference points to does not go: the chapter stays
+        let chapter saying(s, "Text that keeps its lines")
+        s.keep(0, s.parent(chapter) as u32, 0, false)
+        s.keep(1, s.parent(chapter) as u32, s.units(s.parent(chapter) as u32) as u32, false)
+        s.group()
+        s.erase()
+        if s.valid() <> 0
+            return 8
+        if s.xml(0).contains("<chapter id=\"second\">") = false
+            return 9
+        while s.can_undo()
+            s.undo()
+        if s.xml(0).equals(was) = false
+            return 10
+        ; a paragraph the term of an entry: one list with the list of terms behind it
+        caret_at(s, holding(s, "And a paragraph behind it"), 0)
+        if s.entry_on(names) <> 1
+            return 11
+        if s.xml(0).contains("<variablelist><varlistentry><term>And a paragraph behind it") = false
+            return 12
+        if s.xml(0).contains("</term><listitem><para/></listitem></varlistentry><varlistentry><term>A term</term>") = false
+            return 13
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 14
+        ; ... and a paragraph again: the document, and the file but for the empty paragraph
+        if s.entry_off(names) <> 1
+            return 15
+        if s.xml(0).contains("</para><para/><variablelist><varlistentry><term>A term</term>") = false
+            return 16
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 17
+        s.undo()
+        s.undo()
+        let r file_is(s, file, 18)
+        if r <> 0
+            return r
+        ; in an entry: a new one behind it, the caret in its term
+        caret_at(s, saying(s, "What the term means."), 4)
+        if s.entry_on(names) <> 1
+            return 19
+        if s.type("new") <> 1
+            return 20
+        if s.xml(0).contains("<para>What the term means.</para></listitem></varlistentry><varlistentry><term>new</term><listitem><para/></listitem></varlistentry><varlistentry><term><literal>another</literal> one</term>") = false
+            return 21
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 22
+        ; the first entry goes: its term a paragraph before the list
+        caret_at(s, saying(s, "A term"), 0)
+        if s.entry_off(names) <> 1
+            return 23
+        if s.xml(0).contains("<para>A term</para><para>What the term means.</para><variablelist><varlistentry><term>new</term>") = false
+            return 24
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 25
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
+        0
+    }
+
     procedure random_docbook(first_seed: u64, rounds: u32) returns int io
     {
         var folder String("/tmp/dazy-test-docbook")
@@ -4087,6 +4582,10 @@ define Check
         s.block("para")
         s.block("title")
         s.block("programlisting")
+        s.block("term")
+        s.block("entry")
+        s.cell("entry")
+        let table "tgroup row entry para informaltable tbody cols colspec colname"
         s.protect("xref", "", "", 2)
         s.protect("inlineequation", "", "", 2)
         var seed first_seed
@@ -4106,7 +4605,7 @@ define Check
             s.keep(0, e, from, false)
             s.keep(1, e, at, false)
             s.group()
-            let op draw(&seed, 12)
+            let op draw(&seed, 33)
             var done: i32 0
             if op < 4
                 done := s.type("xy")
@@ -4126,6 +4625,46 @@ define Check
                 done := s.unmark("emphasis")
             else if op = 9
                 done := s.mark("code")
+            else if op = 10
+                done := s.held_on("itemizedlist listitem para", "itemizedlist orderedlist")
+            else if op = 11
+                done := s.held_on("orderedlist listitem para", "itemizedlist orderedlist")
+            else if op = 12
+                done := s.held_off("itemizedlist orderedlist")
+            else if op = 13
+                done := s.item_break("itemizedlist orderedlist")
+            else if op = 14
+                done := s.item_deeper("itemizedlist orderedlist")
+            else if op = 15
+                done := s.item_shallower("itemizedlist orderedlist")
+            else if op = 16
+                done := s.section_here("sect1 sect2 sect3", "title para")
+            else if op = 17
+                done := s.section_deeper("sect1 sect2 sect3")
+            else if op = 18
+                done := s.section_shallower("sect1 sect2 sect3")
+            else if op = 19
+                done := s.section_join("sect1 sect2 sect3", "para")
+            else if op = 20
+                done := s.table_insert(table, 2, 2)
+            else if op = 21
+                done := s.table_row(table, draw(&seed, 2) = 0)
+            else if op = 22
+                done := s.table_column(table, draw(&seed, 2) = 0)
+            else if op = 23
+                done := s.table_row_delete(table)
+            else if op = 24
+                done := s.table_column_delete(table)
+            else if op = 25
+                done := s.cell_break("para")
+            else if op = 26
+                done := s.table_next(table, draw(&seed, 2) = 0)
+            else if op = 27
+                done := s.entry_on("variablelist varlistentry term listitem para")
+            else if op = 28
+                done := s.entry_off("variablelist varlistentry term listitem para")
+            else if op = 29
+                done := s.place_element_with("xref", "linkend", "lists")
             else if s.can_undo()
                 done := s.undo()
             if done > 0

@@ -27,7 +27,7 @@ export class Desk {
   #file(path) { return `${this.base}/file/${path.split('/').map(encodeURIComponent).join('/')}`; }
 
   async #asked(path) {
-    const answer = await fetch(this.base + path);
+    const answer = await fetch(this.base + path, { cache: 'no-store' });
     if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
     return answer.json();
   }
@@ -40,7 +40,8 @@ export class Desk {
 
   // a file, as its bytes
   async read(path) {
-    const answer = await fetch(this.#file(path));
+    // (never a copy the browser kept: the file as it lies there now)
+    const answer = await fetch(this.#file(path), { cache: 'no-store' });
     if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
     return new Uint8Array(await answer.arrayBuffer());
   }

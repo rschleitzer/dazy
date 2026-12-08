@@ -131,6 +131,13 @@ define Source
     ; writing: the file that is written, and the one that is asked for
     var target: u32
     var want: u32
+    ; ... and how the files are indented: by how many characters an element
+    ; stands further in than the one it is in (-2: not looked at yet, -1:
+    ; they are not), whether those are tabs, and whether a line ends in two
+    ; characters
+    var unit_width: int
+    var unit_tab: bool
+    var unit_crlf: bool
 )
 {
     procedure bare(host: ref[Page], tree: ref[Tree], dtd: ref[Dtd]) returns ref[Source]
@@ -167,6 +174,9 @@ define Source
         s.entries := 0
         s.target := 0
         s.want := 0
+        s.unit_width := 0 - 2
+        s.unit_tab := false
+        s.unit_crlf := false
         s
     }
 
@@ -1075,7 +1085,9 @@ define Source
         var out StringBuilder#()
         want := o
         target := 0
-        node_out(0, true, false, &out)
+        if unit_width = 0 - 2
+            measure()
+        node_out(0, true, false, 0 - 1, &out)
         out.to_string()
     }
 
@@ -1170,6 +1182,32 @@ define Source
             put_range(a, b, copy, out)
     }
 
+    ; What stood before a node that was read under an element which is no
+    ; longer in the document, where that was more than white space -- a
+    ; comment: it goes where the node goes, with the white space around it.
+    ; Whether there was such a thing.
+    procedure led(mutable this: ref[Source], c: u32, mutable out: ref[StringBuilder]) returns bool
+    {
+        if holds(c) = false
+            return false
+        let a n_lead[c as size_t]
+        let b n_open[c as size_t]
+        if a >= b
+            return false
+        if blank(a, b)
+            return false
+        let up n_up[c as size_t]
+        if up = NONE
+            return false
+        if tree.is_node(up)
+        {
+            if tree.in_document(up)
+                return false
+        }
+        put_range(a, b, true, out)
+        true
+    }
+
     ; whether white space, and nothing else, stood before a node
     function spaced(this: Source, n: u32) returns bool
     {
@@ -1182,18 +1220,143 @@ define Source
         blank(a, b)
     }
 
-    ; White space before an element that was not read here: the line end
-    ; and the indentation of the child that follows where it was read, or
-    ; of the one before. Nothing where the children stand without any.
-    procedure between(mutable this: ref[Source], next: u32, before: u32, mutable out: ref[StringBuilder])
+    ; By how many characters a node was indented where it was read: what
+    ; stands behind the last line end of the white space before it. -1
+    ; where none stood before it, or no line ended in it.
+    function width_at(this: Source, n: u32) returns int
+    {
+        if spaced(n) = false
+            return 0 - 1
+        let f (n_open[n as size_t] - 1) as size_t
+        let all contents[f_file[f] as size_t]
+        let b all.as_slice()
+        let from f_from[f] as size_t
+        var j f_to[f] as size_t
+        var w 0
+        while j > from
+        {
+            if (b[j - 1] = 0x0A) or (b[j - 1] = 0x0D)
+                return w
+            j := j - 1
+            w := w + 1
+        }
+        0 - 1
+    }
+
+    ; ... and by how many behind whatever stood before it (a comment, and
+    ; white space behind that): -1 where no line ended there
+    function width_at_end(this: Source, n: u32) returns int
+    {
+        let a n_lead[n as size_t]
+        let b n_open[n as size_t]
+        if (a >= b) or (f_kind[(b - 1) as size_t] <> SF_SPACE)
+            return 0 - 1
+        let f (b - 1) as size_t
+        let all contents[f_file[f] as size_t]
+        let bytes all.as_slice()
+        let from f_from[f] as size_t
+        var j f_to[f] as size_t
+        var w 0
+        while j > from
+        {
+            if (bytes[j - 1] = 0x0A) or (bytes[j - 1] = 0x0D)
+                return w
+            j := j - 1
+            w := w + 1
+        }
+        0 - 1
+    }
+
+    ; How the files are indented, said by the first element that stands
+    ; further in than the element it was read in.
+    procedure measure(mutable this: ref[Source])
+    {
+        unit_width := 0 - 1
+        let count n_held.get_length()
+        var n: size_t 1
+        while n < count
+        {
+            if n_held[n]
+            {
+                let own width_at(n as u32)
+                let up n_up[n]
+                if (own > 0) and (up <> NONE)
+                {
+                    var above width_at(up)
+                    ; (the document element stands at the margin)
+                    if (above < 0) and (n_up[up as size_t] = 0)
+                        above := 0
+                    if (above >= 0) and (own > above)
+                    {
+                        unit_width := own - above
+                        let f (n_open[n] - 1) as size_t
+                        let all contents[f_file[f] as size_t]
+                        let b all.as_slice()
+                        let to f_to[f] as size_t
+                        unit_tab := b[to - 1] = 0x09
+                        unit_crlf := (to as int) - own >= 2
+                        if unit_crlf
+                            unit_crlf := b[to - (own as size_t) - 2] = 0x0D
+                        return
+                    }
+                }
+            }
+            n := n + 1
+        }
+    }
+
+    ; a line ends, and the next is indented by so many characters
+    procedure line(mutable this: ref[Source], width: int, mutable out: ref[StringBuilder])
     {
         if target <> want
             return
+        if unit_crlf
+            out.append(0x0D as char)
+        out.append(0x0A as char)
+        var i 0
+        while i < width
+        {
+            if unit_tab
+                out.append(0x09 as char)
+            else
+                out.append(0x20 as char)
+            i := i + 1
+        }
+    }
+
+    ; whether an element takes elements and no text: white space between
+    ; what it holds is nothing to the document then
+    procedure only_elements(mutable this: ref[Source], e: u32) returns bool
+    {
+        let found dtd.lookup_element_type(Document.characters(tree.name_of(e)))
+        if found = null
+            return false
+        if found.undefined()
+            return false
+        let def found.get_definition()
+        if def = null
+            return false
+        let model def.compiled_model_group()
+        if model = null
+            return false
+        model.contains_pcdata = false
+    }
+
+    ; White space before an element that was not read here: the line end
+    ; and the indentation of the child that follows where it was read, or
+    ; of the one before. Nothing where the children stand without any. The
+    ; answer: by how many characters the element is indented, -1 where
+    ; nothing stands before it.
+    procedure between(mutable this: ref[Source], next: u32, before: u32, mutable out: ref[StringBuilder]) returns int
+    {
         var like next
         if spaced(like) = false
             like := before
         if spaced(like) = false
-            return
+            return 0 - 1
+        let width width_at(like)
+        if target <> want
+            return width
         let f (n_open[like as size_t] - 1) as size_t
         let all contents[f_file[f] as size_t]
         let b all.as_slice()
@@ -1213,6 +1376,7 @@ define Source
                 j := j - 1
         }
         out.append(b.subslice(j, to))
+        width
     }
 
     ; Which of the characters a text was read with it still has: for each
@@ -1478,8 +1642,12 @@ define Source
     ; A node of the document. `here`: it stands where it was read, under
     ; the parent it was read under and behind the siblings before it.
     ; `copy`: it is written into the file that is being written, whatever
-    ; file it was read from -- it is in something that was moved.
-    procedure node_out(mutable this: ref[Source], n: u32, here: bool, copy: bool, mutable out: ref[StringBuilder])
+    ; file it was read from -- it is in something that was moved. `at`: by
+    ; how many characters an element that was not read here is indented,
+    ; -1 where it begins no line: one that takes elements and no text is
+    ; written as the files are, each thing it holds in a line of its own,
+    ; one step further in.
+    procedure node_out(mutable this: ref[Source], n: u32, here: bool, copy: bool, at: int, mutable out: ref[StringBuilder])
     {
         var as_read holds(n)
         if as_read and (here = false)
@@ -1510,11 +1678,24 @@ define Source
             }
             if c = NONE
                 return
+            var lined (at >= 0) and (unit_width > 0)
+            if lined
+                lined := only_elements(n)
+            var inside 0 - 1
+            if lined
+                inside := at + unit_width
             while c <> NONE
             {
-                node_out(c, false, copy, out)
+                if led(c, out) = false
+                {
+                    if lined
+                        line(inside, out)
+                }
+                node_out(c, false, copy, inside, out)
                 c := tree.next_of(c)
             }
+            if lined
+                line(at, out)
             if target = want
                 tree.write_close(n, out)
             return
@@ -1556,15 +1737,18 @@ define Source
                     o := n_after[o as size_t]
                 }
                 put_range(n_lead[c as size_t], n_open[c as size_t], inner, out)
-                node_out(c, true, inner, out)
+                node_out(c, true, inner, 0 - 1, out)
                 before := c
                 o := n_after[c as size_t]
             }
             else
             {
-                if tree.kind_of(c) = K_ELEMENT
-                    between(o, before, out)
-                node_out(c, false, inner, out)
+                var stands 0 - 1
+                if led(c, out)
+                    stands := width_at_end(c)
+                else if tree.kind_of(c) = K_ELEMENT
+                    stands := between(o, before, out)
+                node_out(c, false, inner, stands, out)
             }
             c := tree.next_of(c)
         }

@@ -635,6 +635,25 @@ procedure dazy_place_element(name: pointer[u8], length: i32) returns i32 mutable
     session.place_element(given(name, length))
 }
 
+; ... one that is not valid without an attribute: with that at a value
+procedure dazy_place_with(name: pointer[u8], length: i32, attribute: pointer[u8], attribute_length: i32, value: pointer[u8], value_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.place_element_with(given(name, length), given(attribute, attribute_length), given(value, value_length))
+}
+
+; a list of terms (`names`: the list, its entry, the term, the item, the
+; plain paragraph). `off` 0: the paragraph of the caret the term of an
+; entry, or in an entry a new entry behind it; 1: the entry of the caret
+; plain paragraphs
+procedure dazy_entry(off: i32, names: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if off <> 0
+        return session.entry_off(given(names, length))
+    session.entry_on(given(names, length))
+}
+
 ; the text between the places in slots 0 and 1, with a line feed where a
 ; paragraph ends and where an element of this name stands
 procedure dazy_selected(breaker: pointer[u8], length: i32) returns pointer[u8] mutable session, out, said extern {
@@ -750,6 +769,69 @@ procedure dazy_list_off(plain: pointer[u8], plain_length: i32, lists: pointer[u8
     if session = null
         return 0 - 2
     session.list_off(given(plain, plain_length), given(lists, lists_length))
+}
+
+; sections (`levels`: their names from the outermost in). `what` 0: the
+; paragraph of the caret the heading of a new section (`names`: the title,
+; the plain paragraph); 1: the section of the caret one deeper; 2: less
+; deep; 3: the heading of the caret a plain paragraph, its section gone
+procedure dazy_section(what: i32, levels: pointer[u8], levels_length: i32, names: pointer[u8], names_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if what = 0
+        return session.section_here(given(levels, levels_length), given(names, names_length))
+    if what = 1
+        return session.section_deeper(given(levels, levels_length))
+    if what = 2
+        return session.section_shallower(given(levels, levels_length))
+    session.section_join(given(levels, levels_length), Session.word_at(given(names, names_length), 1))
+}
+
+; whether the document is valid as it stands: 0, or what is wrong
+procedure dazy_valid() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.valid() as i32
+}
+
+; the same of lists whose items HOLD paragraphs (the paragraph keeps its
+; name, the item comes around it)
+procedure dazy_held_on(names: pointer[u8], names_length: i32, lists: pointer[u8], lists_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.held_on(given(names, names_length), given(lists, lists_length))
+}
+
+procedure dazy_held_off(lists: pointer[u8], lists_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.held_off(given(lists, lists_length))
+}
+
+procedure dazy_held(lists: pointer[u8], lists_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.held(given(lists, lists_length))
+        return 1
+    0
+}
+
+; the Enter key in an item that holds paragraphs: the paragraph two, and
+; the item two between them
+procedure dazy_item_break(lists: pointer[u8], lists_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.item_break(given(lists, lists_length))
+}
+
+; the item of the caret into a list at the end of the item before it
+; (`out` 0), or out of its list into the list around (`out` 1)
+procedure dazy_item_level(out: i32, lists: pointer[u8], lists_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if out <> 0
+        return session.item_shallower(given(lists, lists_length))
+    session.item_deeper(given(lists, lists_length))
 }
 
 ; whether every paragraph the selection touches is an item of one of them
@@ -958,6 +1040,14 @@ procedure dazy_table_column_delete(names: pointer[u8], length: i32) returns i32 
     if session = null
         return 0 - 2
     session.table_column_delete(given(names, length))
+}
+
+; the Enter key in a cell that holds its text itself: a paragraph of that
+; name around what it holds, and that two at the caret
+procedure dazy_cell_break(plain: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.cell_break(given(plain, length))
 }
 
 ; the next cell (`forward` 0: the one before) selected

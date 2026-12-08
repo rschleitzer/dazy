@@ -28,7 +28,8 @@
 //    over the first paragraph of the chapter -- not in the contents and not
 //    in a reference, not in one that begins that paragraph either; the head
 //    of the table on the page its table begins on; and the paragraph set in
-//    a mode has a place like any other.
+//    a mode has a place like any other -- and IS a paragraph of the page:
+//    the title in the line of its heading, not in the contents.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -150,7 +151,11 @@ for (const key of set_at) {
       // (where a line too wide for its cell lies over the cell beside it,
       // the point is in both lines: that is counted, and told)
       const other = struck ? g.box(struck.line) : null;
+      // (... or, where the cells of a row are known, in the column of the cell beside it)
+      const row = g.row_of.get(g.lines[left.line].paragraph);
+      const beside = row ? row.cells[row.cells.findIndex(c => c.element === g.lines[left.line].paragraph) + 1] : undefined;
       if (other && struck.line !== left.line && x >= other.x && x <= other.x + other.width && y >= other.top && y <= other.top + other.height) overlaid++;
+      else if (struck && beside !== undefined && x >= beside.x) overlaid++;
       else fail(`a point in character ${at} of element ${element} (page ${box.page + 1}) is ${JSON.stringify(struck)}`);
     }
   }
@@ -184,9 +189,14 @@ if (own_book) {
       const heading = line_of(e), first = line_of(p);
       if (heading < 0 || first < 0 || g.box(heading).page !== g.box(first).page || !(heading < first) || g.line_beside(heading, 1) !== first)
         fail(`the title of chapter ${chapters} has its place in line ${heading} (page ${page_of(e) + 1}), the first paragraph of the chapter begins in line ${first} (page ${page_of(p) + 1})`);
+      // set in a mode, in its heading and in the contents: its paragraph is the heading's line
+      const lines = g.block_lines.get(e) ?? [];
+      if (lines.length !== 1 || lines[0] !== heading) fail(`the title of chapter ${chapters} is the paragraph of the lines ${JSON.stringify(lines)}, and its heading is line ${heading}`);
     } else if (name[e] === 'p' && parent[e] === 'item') {
       items++;
       if (line_of(e) < 0) fail(`the paragraph ${e} of an item has no place`);
+      // (the first of an item is set in a mode and nowhere else)
+      if (!(g.block_lines.get(e) ?? []).includes(line_of(e))) fail(`the paragraph ${e} of an item is no paragraph of the page`);
     } else if (name[e] === 'cell' && parent[e] === 'head') {
       heads++;
       let row = e + 1;

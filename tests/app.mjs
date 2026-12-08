@@ -165,6 +165,54 @@ check(on_disk('letter.xml').includes('Salutations') && !on_disk('letter.xml').in
   check(settings === 2, 'a key nothing waits behind sets the page');
 }
 
+// ---- a step of the caret is what a reader sees as one thing ----
+{
+  // the first paragraph of the book's first chapter is broken into lines in its file, and indented
+  const w = await open(new Desk(base), 'book.xml', 'book.dsl', 'xml.dcl');
+  const core = w.core, editor = w.editor;
+  let p = -1;
+  for (let e = 0, n = await core.elements(); e < n && p < 0; e++) {
+    const node = await core.element_node(e);
+    if (await core.name(node) === 'p') p = node;
+  }
+  const text = await core.own_text(p);
+  const end = text.indexOf('\r\n'), next = end + 2 + text.slice(end + 2).search(/\S/);
+  check(end > 0 && next > end + 2, `the paragraph has a line end and an indentation in it (${end}, ${next})`);
+  const at = async () => (await core.kept(1)).at;
+  await core.keep(0, p, end, true); await core.keep(1, p, end, true);
+  await editor.step(1);
+  check(await at() === next, `a step forward at the end of a line of the file goes behind its indentation (${await at()} for ${next})`);
+  await editor.step(-1);
+  check(await at() === end, `and a step back before the end of the line (${await at()} for ${end})`);
+  await editor.step(-1);
+  check(await at() === end - 1, 'a step back from there is a character');
+  await editor.step(1);
+  // the Delete key there takes the line end with its indentation: the two words stand together
+  await editor.erase(1);
+  const now = await core.own_text(p);
+  check(now === text.slice(0, end) + text.slice(next), `the Delete key before the end of a line takes the white space to the next word: ${JSON.stringify(now.slice(end - 8, end + 8))}`);
+  await editor.undo();
+  check(await core.own_text(p) === text, 'taken back');
+  // the Backspace key behind the indentation takes the same
+  await core.keep(0, p, next, true); await core.keep(1, p, next, true);
+  await editor.erase(-1);
+  check(await core.own_text(p) === text.slice(0, end) + text.slice(next), 'and so does the Backspace key behind the indentation');
+  await editor.undo();
+  // in text that keeps its lines a line end is one step, a blank is one, and the Enter key is a line end
+  const v = new Editor({ core, engine: editor.engine, prolog: editor.prolog, stylesheet: 'book.dsl', declaration: 'xml.dcl', verbatim: ['p'] });
+  await v.set();
+  await core.keep(0, p, end, true); await core.keep(1, p, end, true);
+  await v.step(1);
+  check(await at() === end + 2, `where lines are kept, a step forward at a line end crosses its two characters (${await at()})`);
+  await v.step(1);
+  check(await at() === end + 3, 'and the next a blank');
+  await v.step(-1); await v.step(-1);
+  check(await at() === end, 'and back');
+  await v.enter();
+  check(await core.own_text(p) === text.slice(0, end) + '\r\n' + text.slice(end) && await at() === end + 2, 'the Enter key there is the end of a line');
+  check(new TextDecoder().decode(await core.file_bytes(0)).includes('the heading of the\n\n  second'), 'written as a file has it');
+}
+
 // ---- a letter of three files ----
 mkdirSync(join(directory, 'parts'), { recursive: true });
 const three = `<?xml version="1.0"?>

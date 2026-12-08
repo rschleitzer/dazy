@@ -57,8 +57,11 @@ export function prolog_of(text) {
   return start < 0 ? '' : text.slice(0, start);
 }
 
+// what a page sets as a space, where it does not keep lines and blanks
+const WHITE = new Set([0x20, 0x09, 0x0A, 0x0D]);
+
 export class Editor {
-  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [], enter = {}, blocks = [] }) {
+  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [], enter = {}, blocks = [], verbatim = [], inline = {}, sections = null, entries = null, references = null }) {
     this.core = core;
     this.engine = engine;
     this.prolog = prolog;
@@ -74,8 +77,39 @@ export class Editor {
     // their text stays as text (see `dissolve`).
     this.dissolving = new Set(dissolving);
     // The marks of these documents: what a hand calls one ('bold') and the
-    // element that is it ('b'). The editor knows no mark of its own.
-    this.marks = marks;
+    // element that is it ('b'). The editor knows no mark of its own. A mark
+    // may be told by the value of an attribute of its element (bold:
+    // { element: 'emphasis', attribute: 'role', values: ['strong', 'bold'] }
+    // -- the first value is the one written); the mark that is the element
+    // alone (italic: 'emphasis') is then the element without that
+    // attribute, and of the marks of one element a text has one. `inline`
+    // are marks like these: the many a document type has that are no keys
+    // and no buttons, a list to choose from.
+    this.told = {};
+    this.apart = {};
+    const plain_marks = {}, told_marks = {};
+    for (const [handle, known] of Object.entries({ ...marks, ...inline })) {
+      if (typeof known === 'string') { plain_marks[handle] = known; continue; }
+      told_marks[handle] = known.element;
+      this.told[handle] = { attribute: known.attribute, values: known.values ?? [known.value] };
+      this.apart[known.element] = known.attribute;
+    }
+    // (an element's plain mark behind those told apart: it is the one found by the element's name)
+    this.marks = { ...told_marks, ...plain_marks };
+    // Sections: the element that is the heading of one, and the names of
+    // the sections from the outermost in -- ['sect1', 'sect2', ...], or
+    // ['section'] for sections that stand in sections of their own name;
+    // a document type that has both gives both ([[...], [...]]).
+    this.sections = sections ? { title: sections.title, ladders: Array.isArray(sections.levels[0]) ? sections.levels : [sections.levels] } : null;
+    // A list of terms: { list: 'variablelist', entry: 'varlistentry',
+    // term: 'term', item: 'listitem' }.
+    this.entries = entries && paragraph ? entries : null;
+    this.entry_names = this.entries ? [entries.list, entries.entry, entries.term, entries.item, paragraph] : [];
+    // What refers to an element by its ID, and comes and goes as a whole:
+    // { element: 'xref', attribute: 'linkend' }.
+    this.references = references;
+    // (the document as it was last set, as text)
+    this.text = '';
     // The marks that have a value, by what a hand calls them: { size:
     // { element: 'span', attributes: ['size'] }, colour: { element: 'span',
     // attributes: ['red', 'green', 'blue'] } } -- the value of one is a
@@ -95,6 +129,9 @@ export class Editor {
     this.lists = paragraph ? lists : {};
     this.plain = paragraph;
     this.list_names = Array.from(new Set(Object.values(this.lists).map(known => known.list)));
+    // (lists whose items HOLD paragraphs -- `holds` -- and are none:
+    // DocBook's. The paragraph keeps its name, the item comes around it.)
+    this.held = Object.values(this.lists).some(known => known.holds);
     // The table of these documents: the elements that are the table, its
     // row and its cell, and the attribute of the table a hand switches
     // its borders with ({ table: 'table', row: 'row', cell: 'cell',
@@ -102,6 +139,12 @@ export class Editor {
     // without tables.
     this.table = table;
     this.table_names = table ? [table.table, table.row, table.cell, paragraph].filter(name => name) : [];
+    // (a table as CALS has it: an element around the table, one its rows
+    // stand in, the attribute that counts its columns, the element that
+    // describes one and the attribute of that which names it; and
+    // `paragraphs`: a cell may hold paragraphs, which the Enter key makes)
+    if (table && paragraph && (table.around || table.body || table.columns || table.column))
+      this.table_names.push(table.around || '-', table.body || '-', table.columns || '-', table.column || '-', table.column_name || '-');
     // the elements that are islands: parts of the document written as
     // texts of their own (what "the beginning", "the end" and "everything"
     // are, where the caret is in one)
@@ -116,6 +159,11 @@ export class Editor {
     // stylesheet sets in a mode -- a heading of a book, which it shows in
     // the contents too.
     this.blocks = blocks;
+    // The elements whose text keeps its lines and its blanks (a listing):
+    // the Enter key in one is the end of a line. Everywhere else a run of
+    // white space -- the end of a line of the file and the indentation of
+    // the next -- is the one space the page sets it as (see #step_on).
+    this.verbatim = new Set(verbatim);
     // marks switched with nothing selected: what is typed next has them
     // the other way than the text it is typed into
     this.pending = new Set();
@@ -173,6 +221,7 @@ export class Editor {
   async set() {
     this.stale = false;
     const xml = await this.core.xml();
+    this.text = xml;
     this.engine.files.write(`${this.work}/dazy-document.xml`, this.prolog + xml + '\n');
     const args = ['-t', 'canvas', '--origins', '-o', 'dazy-document.json', '-d', this.stylesheet, ...this.more];
     if (this.declaration) args.push(this.declaration);
@@ -191,6 +240,9 @@ export class Editor {
         if (await this.core.block_at(element)) bare.add(element);
       }
     this.geometry = new Geometry(this.description, { bare });
+    // (and the elements a paragraph was made for in a mode, where their
+    // characters have their place)
+    for (const element of this.geometry.moded) if (!seen.has(element)) await this.core.block_at(element);
     if (this.on_set) this.on_set(this);
   }
 
@@ -449,7 +501,12 @@ export class Editor {
   async click(page, x, y, extend = false) {
     await this.fresh();
     this.column = null;
-    return this.#go(this.geometry.hit(page, x, y), extend, true);
+    if (!await this.#go(this.geometry.hit(page, x, y), extend, true)) return false;
+    if (!await this.selected()) {
+      await this.#out_of_white();
+      await this.#collapse();
+    }
+    return true;
   }
 
   // The element that comes and goes as a whole at a point of a page (where
@@ -541,7 +598,9 @@ export class Editor {
     this.typing = false;
     if (!await this.core.kept(FOCUS)) return false;
     await this.core.group();
-    if (!await this.core.place_element(name)) return false;
+    // (one that is not valid without an attribute comes in with it)
+    const needed = Object.entries(attributes).find(([, value]) => value !== null);
+    if (!await this.core.place_element(name) && !(needed && await this.core.place_with(name, needed[0], String(needed[1])))) return false;
     // (the element is what stands before the caret now)
     const focus = await this.core.kept(FOCUS);
     const unit = focus && focus.at > 0 ? await this.core.unit(focus.holder, focus.at - 1) : null;
@@ -580,6 +639,62 @@ export class Editor {
     return this.#changed();
   }
 
+  // One step of the caret over what a reader sees as one thing. A text
+  // written by hand is broken into lines in its file and indented, and a
+  // page sets the end of a line and the blanks behind it as one space: so
+  // a run of white space is crossed in one step, and erased as one -- the
+  // caret does not rest in it, where what is typed would come to stand
+  // between the two characters of a line end. In text that keeps its lines
+  // (`verbatim`) only the two characters of a line end are one. Answers
+  // what the core's first step answered.
+  async #step_on(forward) {
+    const start = await this.core.kept(FOCUS);
+    const first = await this.core.move(FOCUS, forward, false);
+    if (!first.moved || !WHITE.has(first.crossed)) return first;
+    const block = await this.core.block_of(start.holder);
+    let here = await this.core.kept(FOCUS);
+    // (between two paragraphs: no character was crossed)
+    if (block < 0 || await this.core.block_of(here.holder) !== block) return first;
+    const keeps = this.verbatim.has(await this.core.name(block));
+    for (let i = 0; i < 4096; i++) {
+      if (keeps && (i > 0 || first.crossed !== (forward ? 0x0D : 0x0A))) break;
+      const next = await this.core.move(FOCUS, forward, false);
+      if (!next.moved) break;
+      const there = await this.core.kept(FOCUS);
+      const goes_on = await this.core.block_of(there.holder) === block && (keeps ? next.crossed === (forward ? 0x0A : 0x0D) : WHITE.has(next.crossed));
+      if (!goes_on) {
+        await this.core.keep(FOCUS, here.holder, here.at, true);
+        break;
+      }
+      here = there;
+    }
+    return first;
+  }
+
+  // The caret is not left inside a run of white space (a click may put it
+  // there): it goes to the end of the run.
+  async #out_of_white() {
+    const at = await this.core.kept(FOCUS);
+    if (!at) return;
+    const block = await this.core.block_of(at.holder);
+    if (block < 0 || this.verbatim.has(await this.core.name(block))) return;
+    const back = await this.core.move(FOCUS, false, false);
+    const inside = back.moved && WHITE.has(back.crossed) && await this.core.block_of((await this.core.kept(FOCUS)).holder) === block;
+    await this.core.keep(FOCUS, at.holder, at.at, true);
+    if (!inside) return;
+    let here = at;
+    for (let i = 0; i < 4096; i++) {
+      const next = await this.core.move(FOCUS, true, false);
+      if (!next.moved) break;
+      const there = await this.core.kept(FOCUS);
+      if (!WHITE.has(next.crossed) || await this.core.block_of(there.holder) !== block) {
+        await this.core.keep(FOCUS, here.holder, here.at, true);
+        break;
+      }
+      here = there;
+    }
+  }
+
   // A step of the caret: a character forward (direction 1) or back (-1), or
   // with `word` to the beginning of the next word, or of the word before.
   // Without `extend`, on a selection, a plain step takes no step: the caret
@@ -597,7 +712,7 @@ export class Editor {
         return this.#moved(false, direction > 0 ? 'before' : 'after');
       }
     }
-    const { moved } = await this.core.move(FOCUS, direction > 0, word);
+    const { moved } = word ? await this.core.move(FOCUS, direction > 0, true) : await this.#step_on(direction > 0);
     if (!moved) {
       if (!extend) await this.#collapse();
       return false;
@@ -714,10 +829,7 @@ export class Editor {
   async #mark_typed(count) {
     const focus = await this.core.kept(FOCUS);
     await this.core.keep(ANCHOR, focus.holder, focus.at - count, false);
-    for (const name of this.pending) {
-      if (await this.core.marked(name)) await this.core.unmark(name);
-      else await this.core.mark(name);
-    }
+    for (const handle of this.pending) await this.#put(handle, !await this.#has(handle));
     for (const [handle, given] of this.waiting) await this.#value(this.values[handle], given);
     await this.#collapse();
   }
@@ -730,15 +842,35 @@ export class Editor {
     const name = this.marks[handle];
     if (!name || !await this.core.kept(FOCUS)) return false;
     if (!await this.selected()) {
-      if (!this.pending.delete(name)) this.pending.add(name);
+      if (!this.pending.delete(handle)) this.pending.add(handle);
       return true;
     }
     this.typing = false;
     await this.core.group();
-    if (!(await this.core.marked(name) ? await this.core.unmark(name) : await this.core.mark(name))) return false;
+    if (!await this.#put(handle, !await this.#has(handle))) return false;
     // (the selection stays what it was)
     await this.set();
     return true;
+  }
+
+  // whether all that is selected has a mark (with nothing selected: what
+  // is typed at the caret would have it)
+  async #has(handle) {
+    const name = this.marks[handle], told = this.told[handle];
+    if (told) return told.values.includes(await this.core.mark_value(name, told.attribute));
+    if (!await this.core.marked(name)) return false;
+    return !this.apart[name] || await this.core.mark_value(name, this.apart[name]) === null;
+  }
+
+  // a mark laid over what is selected, or taken from it; whether the
+  // document changed
+  async #put(handle, on) {
+    const name = this.marks[handle], told = this.told[handle];
+    if (told) return this.core.mark_attribute(name, told.attribute, on ? told.values[0] : null);
+    if (!on) return this.core.unmark(name);
+    // (the element without what tells its other marks apart)
+    const cleared = this.apart[name] ? await this.core.mark_attribute(name, this.apart[name], null) : false;
+    return await this.core.mark(name) || cleared;
   }
 
   // A mark with a value (see `values`) laid over what is selected: a value
@@ -829,34 +961,181 @@ export class Editor {
     if (!known || !await this.core.kept(FOCUS)) return false;
     this.typing = false;
     await this.core.group();
-    if (!(await this.core.listed([known.list])
-      ? await this.core.list_off(this.plain, this.list_names)
-      : await this.core.list_on(known.list, known.item, this.plain, this.list_names))) return false;
+    if (!(await this.#listed([known.list])
+      ? await this.#list_off()
+      : await this.#list_on(known))) return false;
     await this.set();
     return true;
+  }
+
+  // the three commands of a list, for items that are paragraphs and for
+  // items that hold them
+  #listed(names) { return this.held ? this.core.held(names) : this.core.listed(names); }
+  #list_off() { return this.held ? this.core.held_off(this.list_names) : this.core.list_off(this.plain, this.list_names); }
+  #list_on(known) {
+    return this.held ? this.core.held_on(known.list, known.item, this.plain, this.list_names)
+      : this.core.list_on(known.list, known.item, this.plain, this.list_names);
+  }
+
+  // The item of the caret one deeper (direction 1): the one item of a list
+  // of its kind at the end of the item before it. Or less deep (-1): out of
+  // a list that stands in an item, an item of the list around -- behind
+  // the item its list stood in, and what stood behind it there is its own.
+  // For items that hold paragraphs. False where there is none to go into,
+  // or no list around.
+  async item_level(direction) {
+    if (!this.held || !await this.core.kept(FOCUS)) return false;
+    this.typing = false;
+    await this.core.group();
+    if (!await this.core.item_level(this.list_names, direction < 0)) return false;
+    await this.set();
+    return true;
+  }
+
+  // whether the caret is in an item that holds paragraphs
+  async in_item() {
+    return this.held && await this.core.kept(FOCUS) !== null && this.core.held(this.list_names);
   }
 
   // which list all the paragraphs the selection touches are items of:
   // { bullets: false, numbers: true }
   async lists_now() {
     const now = {};
-    for (const [handle, known] of Object.entries(this.lists)) now[handle] = await this.core.listed([known.list]);
+    for (const [handle, known] of Object.entries(this.lists)) now[handle] = await this.#listed([known.list]);
     return now;
   }
 
   // The caret, with nothing selected, in an item of a list: the item's
   // node, -1 elsewhere.
   async #item() {
-    if (this.list_names.length === 0 || await this.selected() || !await this.core.listed(this.list_names)) return -1;
+    if (this.list_names.length === 0 || await this.selected() || !await this.#listed(this.list_names)) return -1;
     return this.core.block_of((await this.core.kept(FOCUS)).holder);
   }
+
+  // whether a paragraph is the first thing its item holds (an item that IS
+  // a paragraph: always), and whether it is all the item holds
+  async #first_of_item(block) { return !this.held || await this.core.offset(block) === 0; }
+  async #all_of_item(block) { return !this.held || await this.core.units(await this.core.parent(block)) === 1; }
 
   // the item of the caret is a plain paragraph again (the Enter key in an
   // item without content, the backspace key at the beginning of one)
   async #leave_list() {
     await this.core.group();
-    if (!await this.core.list_off(this.plain, this.list_names)) return false;
+    if (!await this.#list_off()) return false;
     return this.#changed();
+  }
+
+  // ---- sections ----
+
+  // the names of the sections of the kind the caret is in; outside of one,
+  // of the kind the document has
+  async #ladder() {
+    const focus = await this.core.kept(FOCUS);
+    for (let node = focus.holder; node > 0; node = await this.core.parent(node)) {
+      if (await this.core.kind(node) !== 1) continue;
+      const name = await this.core.name(node);
+      const found = this.sections.ladders.find(ladder => ladder.includes(name));
+      if (found) return found;
+    }
+    return this.sections.ladders.find(ladder => this.text.includes('<' + ladder[0])) ?? this.sections.ladders[0];
+  }
+
+  // The paragraph of the caret becomes the heading of a new section, on
+  // the level of the section it is in: that one ends before it, and what
+  // followed the paragraph there is the new one's. Where the section it is
+  // in would be left with its heading alone -- or the caret is in none --
+  // the new one is a section IN it. One command to take back.
+  async section() {
+    if (!this.sections || !await this.core.kept(FOCUS)) return false;
+    this.typing = false;
+    await this.core.group();
+    const ladder = await this.#ladder();
+    if (!await this.core.section_here(ladder, this.sections.title, this.plain)) return false;
+    await this.core.section_level(ladder, true);
+    await this.set();
+    return true;
+  }
+
+  // The section of the caret one deeper (direction 1): the last section
+  // in the section before it, and the sections in it deeper with it. Or
+  // less deep (-1): a section behind the one it stood in, and what stood
+  // behind it there is its own.
+  async section_level(direction) {
+    if (!this.sections || !await this.core.kept(FOCUS)) return false;
+    this.typing = false;
+    await this.core.group();
+    if (!await this.core.section_level(await this.#ladder(), direction < 0)) return false;
+    await this.set();
+    return true;
+  }
+
+  // whether the caret is in a section
+  async in_section() {
+    if (!this.sections) return false;
+    const focus = await this.core.kept(FOCUS);
+    if (!focus) return false;
+    const all = this.sections.ladders.flat();
+    for (let node = focus.holder; node > 0; node = await this.core.parent(node))
+      if (await this.core.kind(node) === 1 && all.includes(await this.core.name(node))) return true;
+    return false;
+  }
+
+  // What the caret, with nothing selected, stands at the beginning of:
+  // 'section' in the heading of one, 'entry' in the first term of an entry
+  // of a list of terms; null elsewhere. (The Backspace key there.)
+  async #opening() {
+    if ((!this.sections && !this.entries) || await this.selected()) return null;
+    const block = await this.core.block_of((await this.core.kept(FOCUS)).holder);
+    if (block < 0 || await this.core.offset(block) !== 0) return null;
+    const name = await this.core.name(block), above = await this.core.name(await this.core.parent(block));
+    if (this.sections && name === this.sections.title && this.sections.ladders.some(ladder => ladder.includes(above))) return 'section';
+    if (this.entries && name === this.entries.term && above === this.entries.entry) return 'entry';
+    return null;
+  }
+
+  // ---- a list of terms ----
+
+  // whether the caret is in an entry of a list of terms
+  async in_entry() {
+    return !!this.entries && !!await this.core.kept(FOCUS) && await this.core.above(this.entries.entry) >= 0;
+  }
+
+  // The plain paragraph of the caret becomes the term of an entry of a
+  // list of terms, with an empty paragraph under it for what is said of
+  // it. In an entry: a new entry behind it, the caret in its term.
+  async entry() {
+    if (!this.entries || !await this.core.kept(FOCUS)) return false;
+    this.typing = false;
+    await this.core.group();
+    if (!await this.core.entry_on(this.entry_names)) return false;
+    return this.#changed();
+  }
+
+  // The entry of the caret goes: its term is a plain paragraph, and what
+  // was said of it follows.
+  async leave_entry() {
+    if (!this.entries || !await this.core.kept(FOCUS)) return false;
+    this.typing = false;
+    await this.core.group();
+    if (!await this.core.entry_off(this.entry_names)) return false;
+    return this.#changed();
+  }
+
+  // ---- references ----
+
+  // What a reference may refer to: the elements of the document that have
+  // an ID, [{ id, element }], in the order of the document.
+  targets() {
+    const found = [];
+    for (const [, element, id] of this.text.matchAll(/<([^\s<>\/!?]+)(?=[\s>])[^<>]*?\s(?:xml:)?id="([^"]*)"/g)) found.push({ id, element });
+    return found;
+  }
+
+  // A reference to the element of an ID comes in at the caret, in the
+  // place of what is selected.
+  refer(id) {
+    if (!this.references) return false;
+    return this.place(this.references.element, '', { [this.references.attribute]: id });
   }
 
   // ---- finding and replacing ----
@@ -1050,8 +1329,9 @@ export class Editor {
   // { bold: true, ... }
   async marks_now() {
     const now = {};
-    for (const [handle, name] of Object.entries(this.marks))
-      now[handle] = await this.core.marked(name) !== (!await this.selected() && this.pending.has(name));
+    const selected = await this.selected();
+    for (const handle of Object.keys(this.marks))
+      now[handle] = await this.#has(handle) !== (!selected && this.pending.has(handle));
     return now;
   }
 
@@ -1072,11 +1352,26 @@ export class Editor {
         if (before.kind === 1 && await this.core.atom(before.node) === before.node && this.dissolving.has(await this.core.name(before.node)))
           return this.dissolve(before.node);
       }
-      const item = direction < 0 ? await this.#item() : -1;
-      const { moved, crossed } = await this.core.move(FOCUS, direction > 0, word);
+      // (in an item that holds paragraphs: at the beginning of its first)
+      let item = direction < 0 ? await this.#item() : -1;
+      if (item >= 0 && !await this.#first_of_item(item)) item = -1;
+      const opening = direction < 0 && item < 0 ? await this.#opening() : null;
+      const { moved, crossed } = word ? await this.core.move(FOCUS, direction > 0, true) : await this.#step_on(direction > 0);
       if (item >= 0 && (!moved || crossed === 0x0A)) {
         await this.core.keep(FOCUS, focus.holder, focus.at, true);
         return this.#leave_list();
+      }
+      // (at the beginning of a heading: its section goes, and the heading
+      // is a paragraph; of a term: its entry goes)
+      if (opening && (!moved || crossed === 0x0A)) {
+        await this.core.keep(FOCUS, focus.holder, focus.at, true);
+        await this.#collapse();
+        await this.core.group();
+        const gone = opening === 'section'
+          ? await this.core.section_join(await this.#ladder(), this.sections.title, this.plain)
+          : await this.core.entry_off(this.entry_names);
+        if (!gone) return false;
+        return this.#changed();
       }
       if (!moved) return false;
     }
@@ -1098,13 +1393,51 @@ export class Editor {
     this.typing = false;
     if (!await this.core.kept(FOCUS)) return false;
     const item = await this.#item();
-    if (item >= 0 && await this.core.units(item) === 0) return this.#leave_list();
-    // (a cell of a table does not become two: a line break in it)
-    if (await this.in_table()) return this.break_line();
-    await this.core.group();
+    if (item >= 0 && await this.core.units(item) === 0 && await this.#all_of_item(item)) return this.#leave_list();
+    // (an item that holds paragraphs: the paragraph two, and the item two
+    // -- with a selection too, which goes first)
+    if (this.held && (item >= 0 || await this.#listed(this.list_names))) {
+      await this.core.group();
+      if (!await this.core.item_break(this.list_names)) return false;
+      await this.#changed();
+      this.bound = 'after';
+      return true;
+    }
     const focus = await this.core.kept(FOCUS);
     const block = await this.core.block_of(focus.holder);
-    const other = block >= 0 ? this.enter_as[await this.core.name(block)] : undefined;
+    const name = block >= 0 ? await this.core.name(block) : '';
+    // (a cell of a table does not become two: a line break in it -- or,
+    // where a cell may hold paragraphs, what it holds becomes two of them)
+    if (await this.in_table() && !(this.table.paragraphs && name !== this.table.cell)) {
+      if (!this.table.paragraphs) return this.break_line();
+      await this.core.group();
+      if (!await this.core.cell_break(this.plain)) return false;
+      await this.#changed();
+      this.bound = 'after';
+      return true;
+    }
+    // (in a term: on to what is said of it)
+    if (this.entries && name === this.entries.term) {
+      for (let node = await this.core.next(block); node >= 0; node = await this.core.next(node)) {
+        if (await this.core.kind(node) !== 1 || await this.core.name(node) !== this.entries.item) continue;
+        // (the first paragraph in it)
+        let first = await this.core.first(node);
+        while (first >= 0 && await this.core.kind(first) === 1 && await this.core.name(first) !== this.plain && await this.core.first(first) >= 0
+          && await this.core.kind(await this.core.first(first)) === 1) first = await this.core.first(first);
+        if (first < 0 || await this.core.kind(first) !== 1 || !await this.core.keep(FOCUS, first, 0, true)) return false;
+        await this.#collapse();
+        this.bound = 'after';
+        return true;
+      }
+      return false;
+    }
+    await this.core.group();
+    // (in text that keeps its lines: the end of a line, as a file has it)
+    if (this.verbatim.has(name)) {
+      if (!await this.core.type('\r\n')) return false;
+      return this.#changed();
+    }
+    const other = this.enter_as[name];
     if (!(other ? await this.core.break_paragraph_as(other) : await this.core.break_paragraph())) return false;
     await this.#changed();
     this.bound = 'after';

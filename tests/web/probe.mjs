@@ -1416,11 +1416,13 @@ let steps_walked = 0;
   await form_core.keep(0, p2, 0); await form_core.keep(1, p2, 3);
   if (!await filled.place('note', 'a\nb', { about: 'two' }) || !(await form_core.xml()).includes('<p><note about="two">a<br/>b</note></p>')) fail(`an element placed over a selection makes ${await form_core.xml()}`);
   if (!await filled.undo() || await form_core.xml() !== original) fail(`the placing over a selection taken back leaves ${await form_core.xml()}`);
-  // not what the document does not take: a value it has not, an element that is not valid without an attribute (it comes in
-  // empty, and has its attributes then), an element it has no place for, a part that is locked
+  // not what the document does not take: a value it has not, an element it has no place for, a part that is locked
   await form_core.keep(0, p2, 3); await form_core.keep(1, p2, 3);
   if (await filled.place('note', 'x', { kind: 'no' }) || await form_core.xml() !== original) fail(`an element placed with a value the declaration has not: ${await form_core.xml()}`);
-  if (await filled.place('field', 'x', { name: 'n' }) || await form_core.xml() !== original) fail(`an element placed that must have an attribute: ${await form_core.xml()}`);
+  // (one that is not valid without an attribute comes in WITH it)
+  if (!await filled.place('field', 'x', { name: 'n' }) || !(await form_core.xml()).includes('<field name="n">x</field>')) fail(`an element that must have an attribute is not placed with it: ${await form_core.xml()}`);
+  if (!await filled.undo() || await form_core.xml() !== original) fail('an element placed with its attribute is not taken back as one');
+  await form_core.keep(0, p2, 3); await form_core.keep(1, p2, 3);
   if (await filled.place('fixed', 'x') || await form_core.xml() !== original) fail(`an element placed where the declaration has none: ${await form_core.xml()}`);
   const fixed = await form_core.parent(locked_field);
   await form_core.keep(0, fixed, 1); await form_core.keep(1, fixed, 1);

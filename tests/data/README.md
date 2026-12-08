@@ -19,8 +19,13 @@ first paragraph of an item in a mode, a table that goes over a page with
 its head again. What `tests/web/book.mjs` holds: of all these showings a
 text has one place.
 
-`docbook.dtd`, `docbook.xml` — a book of DocBook's shape: a DTD of a handful of
-DocBook's elements, each with the content DocBook gives it as far as these
-elements go, and a document written as a hand writes one (lines, indentation,
-a comment, a reference to a character). The commands of a hand are drawn by
-chance over it (`Check.scaly`).
+`docbook.dtd`, `docbook.xml`, `docbook.dsl` — a book of DocBook's shape: a DTD of
+three dozen of DocBook's elements, each with the content DocBook gives it as far
+as these elements go; a document written as a hand writes one (lines,
+indentation, comments, a reference to a character) with lists whose items hold
+paragraphs, sections in sections, text that keeps its lines, a list of terms, a
+table as CALS has it and a figure; and a stylesheet that makes its pages as the
+stylesheets for DocBook make theirs -- a heading and the first paragraph of an
+item in a mode, the cells of a table by the rule of its row. The commands of a
+hand are drawn by chance over it (`Check.scaly`) and worked through the editor
+one by one (`tests/web/docbook.mjs`).

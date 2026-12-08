@@ -19,7 +19,11 @@
 # the document more than once and set text in a mode that is shown nowhere
 # else -- every character at its one place. And tests/web/files.mjs: a
 # document is written as the files it was read from, changed where it
-# changed (the library alone, no engine).
+# changed (the library alone, no engine). And tests/web/docbook.mjs: the
+# commands of a hand over a document of DocBook's shape, with DocBook's
+# handles (app/handles/docbook.json) -- after each the document valid,
+# written, read by a second core as the same, its file set as the pages
+# shown.
 #
 # The engine: DAZZLE_WEB names a directory with engine.wasm, engine.mjs,
 # library.mjs and wasi.mjs (what dazzle's web/build.sh dazzle <dir> writes);
@@ -78,4 +82,7 @@ book=$?
 # a document written as the files it was read from
 "$NODE" --no-warnings tests/web/files.mjs "$WORK/core" tests/data
 files=$?
-[ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ]
+# the commands of a hand over a document of DocBook's shape
+"$NODE" --no-warnings tests/web/docbook.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
+docbook=$?
+[ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ]

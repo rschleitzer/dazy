@@ -323,6 +323,34 @@ export class Core {
   // whether every paragraph the selection touches is an item of one of
   // these lists
   async listed(lists) { return await this.#ask('dazy_listed', [], [lists.join(' ')]) === 1; }
+  // Sections, `levels` their names from the outermost in (or the one name
+  // of sections that stand in sections), `title` and `plain` the heading
+  // and the plain paragraph. The paragraph of the caret the heading of a
+  // new section, one deeper than the one it is in, that holds what
+  // follows up to the next section ...
+  async section_here(levels, title, plain) { return await this.#ask('dazy_section', [0], [levels.join(' '), `${title} ${plain}`]) === 1; }
+  // ... the section of the caret the last section in the one before it
+  // (`out`: a section behind the one it stood in, what stood behind it
+  // there its own) ...
+  async section_level(levels, out) { return await this.#ask('dazy_section', [out ? 2 : 1], [levels.join(' '), '']) === 1; }
+  // ... the heading of the caret a plain paragraph, and its section gone
+  // into what stands before it
+  async section_join(levels, title, plain) { return await this.#ask('dazy_section', [3], [levels.join(' '), `${title} ${plain}`]) === 1; }
+  // whether the document is valid as it stands (the core takes no step
+  // that leaves it otherwise: asked by tests)
+  async valid() { return await this.#ask('dazy_valid') === 0; }
+  // The same of lists whose items HOLD paragraphs (DocBook's): a plain
+  // paragraph gets the element `item` around it and `list` around that;
+  // an item leaves its list and goes, what it held standing in its place.
+  async held_on(list, item, plain, lists) { return await this.#ask('dazy_held_on', [], [`${list} ${item} ${plain}`, lists.join(' ')]) === 1; }
+  async held_off(lists) { return await this.#ask('dazy_held_off', [], [lists.join(' ')]) === 1; }
+  async held(lists) { return await this.#ask('dazy_held', [], [lists.join(' ')]) === 1; }
+  // the Enter key in such an item: the paragraph two at the caret, and the
+  // item two between them
+  async item_break(lists) { return await this.#ask('dazy_item_break', [], [lists.join(' ')]) === 1; }
+  // the item of the caret one deeper -- the one item of a list at the end
+  // of the item before it -- or, `out`, an item of the list around its own
+  async item_level(lists, out) { return await this.#ask('dazy_item_level', [out ? 1 : 0], [lists.join(' ')]) === 1; }
 
   // What is selected with what it is in, for who copies more than text:
   // [{ paragraph, parent }, { open }, { close }, { text }] -- a paragraph
@@ -393,6 +421,9 @@ export class Core {
   async table_column_delete(names) { return await this.#ask('dazy_table_column_delete', [], [names.join(' ')]) === 1; }
   // the content of the next cell selected, or of the cell before; behind
   // the last cell of the table a row comes in
+  // the Enter key in a cell that holds its text itself, where cells may
+  // hold paragraphs: what it holds a paragraph, and that two at the caret
+  async cell_break(plain) { return await this.#ask('dazy_cell_break', [], [plain]) === 1; }
   async table_next(names, forward) { return await this.#ask('dazy_table_next', [forward ? 1 : 0], [names.join(' ')]) === 1; }
 
   // the outermost element a node is or is in that comes and goes as a
@@ -415,6 +446,17 @@ export class Core {
   // an element without content, by name, at the caret in the place of
   // what is selected (a line break within a paragraph)
   async place_element(name) { return await this.#ask('dazy_place_element', [], [name]) === 1; }
+  // ... one that is not valid without an attribute (a reference): it comes
+  // in with that attribute at a value
+  async place_with(name, attribute, value) { return await this.#ask('dazy_place_with', [], [name, attribute, value]) === 1; }
+  // A list of terms, `names` the list, its entry, the term, the item that
+  // holds what is said of it, the plain paragraph. The plain paragraph of
+  // the caret becomes the term of an entry with an empty paragraph under
+  // it; in an entry a new entry comes in behind it, the caret in its term.
+  async entry_on(names) { return await this.#ask('dazy_entry', [0], [names.join(' ')]) === 1; }
+  // ... the entry of the caret goes: its terms plain paragraphs, and what
+  // was said of them behind
+  async entry_off(names) { return await this.#ask('dazy_entry', [1], [names.join(' ')]) === 1; }
   // the text between the places in slots 0 and 1, as a hand copies it:
   // with a line feed where a paragraph ends and where an element named
   // `line_break` stands

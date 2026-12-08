@@ -94,6 +94,7 @@ define V_ATTRIBUTE: u32 4    ; an attribute not declared for the element
 define V_VALUE: u32 5        ; a value its declaration does not take
 define V_REQUIRED: u32 6     ; a required attribute is missing
 define V_ID: u32 7           ; two elements with one ID
+define V_IDREF: u32 8        ; a reference to an ID no element has
 
 ; a refusal for protection: Step.from is R_PROTECTED, Step.node the element
 ; that is locked or atomic
@@ -502,7 +503,23 @@ define Document
 
     ; ---- IDs ----
 
-    procedure gather_ids(mutable this: ref[Document], e: u32, mutable ids: ref[Array[String]], mutable owners: ref[Array[u32]])
+    ; the characters from..to of a text
+    procedure token(text: String, from: size_t, to: size_t) returns String
+    {
+        var out StringBuilder()
+        var i from
+        while i < to
+        {
+            out.append((text.get(i) as u32) as char)
+            i := i + 1
+        }
+        out.to_string()
+    }
+
+    ; the IDs of an element and of those in it, with the elements that
+    ; have them; and what refers to an ID (the tokens of an IDREF or of
+    ; IDREFS), with the elements that do
+    procedure gather_ids(mutable this: ref[Document], e: u32, mutable ids: ref[Array[String]], mutable owners: ref[Array[u32]], mutable refs: ref[Array[String]], mutable referring: ref[Array[u32]])
     {
         let type type_of(e)
         if type <> null
@@ -524,6 +541,28 @@ define Document
                                 ids.add(tree.attribute_value_of(a))
                                 owners.add(e)
                             }
+                            else if d.is_idref()
+                            {
+                                let value tree.attribute_value_of(a)
+                                let n value.get_length()
+                                var i2: size_t 0
+                                while i2 < n
+                                {
+                                    var j2 i2
+                                    while j2 < n
+                                    {
+                                        if (value.get(j2) as u32) = 0x20
+                                            break
+                                        j2 := j2 + 1
+                                    }
+                                    if j2 > i2
+                                    {
+                                        refs.add(token(value, i2, j2))
+                                        referring.add(e)
+                                    }
+                                    i2 := j2 + 1
+                                }
+                            }
                         }
                     }
                     a := tree.next_attribute(a)
@@ -534,22 +573,46 @@ define Document
         while c <> NONE
         {
             if tree.kind_of(c) = K_ELEMENT
-                gather_ids(c, ids, owners)
+                gather_ids(c, ids, owners, refs, referring)
             c := tree.next_of(c)
         }
     }
 
-    ; 0 for a document no two elements of which have one ID
+    ; 0 for a document no two elements of which have one ID, and in which
+    ; what refers to an ID refers to one an element has
     procedure ids(mutable this: ref[Document]) returns u32
     {
         var found Array[String]()
         var owners Array[u32]()
+        var refs Array[String]()
+        var referring Array[u32]()
         var c tree.first_of(0)
         while c <> NONE
         {
             if tree.kind_of(c) = K_ELEMENT
-                gather_ids(c, &found, &owners)
+                gather_ids(c, &found, &owners, &refs, &referring)
             c := tree.next_of(c)
+        }
+        var r: size_t 0
+        while r < refs.get_length()
+        {
+            var has false
+            var k: size_t 0
+            while k < found.get_length()
+            {
+                if found[k].equals(refs[r])
+                {
+                    has := true
+                    break
+                }
+                k := k + 1
+            }
+            if has = false
+            {
+                where := referring[r]
+                return V_IDREF
+            }
+            r := r + 1
         }
         var i: size_t 1
         while i < found.get_length()
@@ -596,6 +659,8 @@ define Document
             ; what came in stands from s.from up to inverse.to
             var u: u32 0
             var c tree.first_of(s.node)
+            ; (IDs and what refers to them: only elements have them)
+            var elements false
             while c <> NONE
             {
                 if u >= inverse.to
@@ -606,6 +671,7 @@ define Document
                 {
                     if u >= s.from
                     {
+                        elements := true
                         wrong := under(c)
                         if wrong <> 0
                             return wrong
@@ -614,6 +680,18 @@ define Document
                 }
                 c := tree.next_of(c)
             }
+            if tree.is_node(inverse.other)
+            {
+                c := tree.first_of(inverse.other)
+                while c <> NONE
+                {
+                    if tree.kind_of(c) = K_ELEMENT
+                        elements := true
+                    c := tree.next_of(c)
+                }
+            }
+            if elements = false
+                return 0
             return ids()
         }
         if s.kind = S_SPLIT
@@ -637,7 +715,11 @@ define Document
             wrong := holder(tree.parent_of(s.node))
             if wrong <> 0
                 return wrong
-            return content(s.node)
+            wrong := content(s.node)
+            if wrong <> 0
+                return wrong
+            ; (the second went, with the ID it had)
+            return ids()
         }
         if s.kind = S_WRAP
         {
@@ -653,7 +735,12 @@ define Document
             return ids()
         }
         if s.kind = S_UNWRAP
-            return holder(inverse.node)
+        {
+            wrong := holder(inverse.node)
+            if wrong <> 0
+                return wrong
+            return ids()
+        }
         if s.kind = S_ATTRIBUTE
         {
             wrong := attributes(s.node)

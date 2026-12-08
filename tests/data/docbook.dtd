@@ -3,15 +3,17 @@
      has to answer in a DocBook document it has to answer here: a title of
      which there is one, items that hold paragraphs, sections in sections,
      text that keeps its lines, elements that come and go as a whole. -->
-<!ENTITY % inline "#PCDATA|emphasis|code|literal|replaceable|xref|inlineequation">
-<!ENTITY % block "para|itemizedlist|orderedlist|programlisting|note">
+<!ENTITY % inline "#PCDATA|emphasis|code|literal|replaceable|filename|keycap|subscript|xref|inlineequation">
+<!ENTITY % block "para|itemizedlist|orderedlist|variablelist|programlisting|note|informaltable|figure">
 <!ELEMENT book (title, chapter+)>
 <!ELEMENT chapter (title, (((%block;)+, sect1*) | sect1+))>
 <!ATTLIST chapter id ID #IMPLIED>
 <!ELEMENT sect1 (title, (((%block;)+, sect2*) | sect2+))>
 <!ATTLIST sect1 id ID #IMPLIED>
-<!ELEMENT sect2 (title, (%block;)+)>
+<!ELEMENT sect2 (title, (((%block;)+, sect3*) | sect3+))>
 <!ATTLIST sect2 id ID #IMPLIED>
+<!ELEMENT sect3 (title, (%block;)+)>
+<!ATTLIST sect3 id ID #IMPLIED>
 <!ELEMENT title (%inline;)*>
 <!ELEMENT para (%inline;)*>
 <!ELEMENT emphasis (%inline;)*>
@@ -28,3 +30,26 @@
 <!ELEMENT listitem ((%block;)+)>
 <!ELEMENT programlisting (#PCDATA|replaceable)*>
 <!ELEMENT note (title?, para+)>
+<!ELEMENT filename (#PCDATA|replaceable)*>
+<!ELEMENT keycap (#PCDATA)>
+<!ELEMENT subscript (#PCDATA)>
+<!ELEMENT variablelist (varlistentry+)>
+<!ELEMENT varlistentry (term+, listitem)>
+<!ELEMENT term (%inline;)*>
+<!-- a table as CALS has it; a cell holds text, or paragraphs and lists -->
+<!ELEMENT informaltable (tgroup)>
+<!ATTLIST informaltable frame CDATA #IMPLIED>
+<!ELEMENT tgroup (colspec*, thead?, tbody)>
+<!ATTLIST tgroup cols CDATA #REQUIRED>
+<!ELEMENT colspec EMPTY>
+<!ATTLIST colspec colname CDATA #IMPLIED colwidth CDATA #IMPLIED>
+<!ELEMENT thead (row+)>
+<!ELEMENT tbody (row+)>
+<!ELEMENT row (entry+)>
+<!ELEMENT entry (%inline;|para|itemizedlist|orderedlist)*>
+<!ELEMENT figure (title, mediaobject)>
+<!ATTLIST figure id ID #IMPLIED>
+<!ELEMENT mediaobject (imageobject)>
+<!ELEMENT imageobject (imagedata)>
+<!ELEMENT imagedata EMPTY>
+<!ATTLIST imagedata fileref CDATA #REQUIRED>

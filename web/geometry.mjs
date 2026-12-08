@@ -124,9 +124,9 @@ export class Geometry {
         this.lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: b.y + height, runs: [], paragraph: b.element, empty: b.element, at: b.x, made: true });
       };
       (page.lines || []).forEach((l, index) => {
-        const [x, top, width, height, baseline, runs, paragraph] = l;
+        const [x, top, width, height, baseline, runs, paragraph, , moded = -1] = l;
         while (waiting.length > 0 && paragraph >= 0 && waiting[0].element < paragraph) put(waiting.shift(), height);
-        const line = { page: p, line: index, x, top, width, height, baseline, runs: [], paragraph };
+        const line = { page: p, line: index, x, top, width, height, baseline, runs: [], paragraph, moded };
         const at = this.lines.length;
         this.lines.push(line);
         // a bare paragraph with a line: the caret stands behind what the
@@ -156,6 +156,16 @@ export class Geometry {
     });
     this.#place(shown, starts);
     for (const line of this.lines) line.runs.sort((a, b) => a.order - b.order);
+    // A paragraph made in a mode (a heading, which a stylesheet for books
+    // sets in its place and in the contents): the element it was made for
+    // has it where characters of the document have their place in its
+    // lines -- not in the contents, where none has. `moded`: those elements.
+    this.moded = new Set();
+    for (const line of this.lines) {
+      if (line.paragraph >= 0 || !(line.moded >= 0) || line.runs.length === 0) continue;
+      line.paragraph = line.moded;
+      this.moded.add(line.moded);
+    }
     for (const runs of this.runs.values()) runs.sort((a, b) => a.own - b.own);
     this.lines.forEach((l, i) => {
       if (!(l.paragraph >= 0) || !this.#has(l)) return;

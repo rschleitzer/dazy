@@ -1,0 +1,346 @@
+// tests/web/docbook.mjs -- the commands of a hand over a document of
+// DocBook's shape (tests/data/docbook.xml), with DocBook's handles
+// (app/handles/docbook.json) and pages made as the stylesheets for DocBook
+// make theirs (tests/data/docbook.dsl).
+//
+//   node docbook.mjs <core-dir> <engine-dir> <data-dir> <handles.json>
+//
+// Every command is worked through the editor, as a key or a button works
+// it. After each one the round is gone: the document is valid; it is
+// written as its file; the file is opened in a SECOND core, which reads
+// the same document; and the engine sets the file as it was written --
+// its pages are the pages the editor shows.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, resolve, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import process from 'node:process';
+
+const [core_dir, engine_dir, root, handles_path] = process.argv.slice(2).map(p => resolve(p));
+if (!handles_path) {
+  console.log('usage: node docbook.mjs <core-dir> <engine-dir> <data-dir> <handles.json>');
+  process.exit(2);
+}
+const load = (dir, name) => import(pathToFileURL(join(dir, name)).href);
+const { Core } = await load(core_dir, 'core.mjs');
+const core_wasi = await load(core_dir, 'wasi.mjs');
+const { Engine } = await load(engine_dir, 'engine.mjs');
+const engine_wasi = await load(engine_dir, 'wasi.mjs');
+const { Editor, prolog_of } = await load(core_dir, 'editor.mjs');
+
+const failures = [];
+let checks = 0, rounds = 0;
+const check = (held, text) => { checks++; if (!held && failures.length < 12) failures.push(text); };
+
+const files = {};
+(function walk(dir) {
+  for (const name of readdirSync(dir)) {
+    if (name.startsWith('.')) continue;
+    const path = join(dir, name), s = statSync(path);
+    if (s.isDirectory()) walk(path);
+    else files['/work/' + relative(root, path)] = readFileSync(path);
+  }
+})(root);
+const handles = JSON.parse(readFileSync(handles_path, 'utf8'));
+const source = new TextDecoder().decode(files['/work/docbook.xml']);
+const core_module = await WebAssembly.compile(readFileSync(join(core_dir, 'core.wasm')));
+const core = new Core(core_module, { cwd: '/work', files: new core_wasi.MemoryFiles(files) });
+const engine_files = new engine_wasi.MemoryFiles(files);
+const engine = new Engine(await WebAssembly.compile(readFileSync(join(engine_dir, 'engine.wasm'))),
+  { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: engine_files });
+const editor = new Editor({ core, engine, prolog: prolog_of(source), stylesheet: 'docbook.dsl', declaration: 'xml.dcl', ...handles });
+const opened = await editor.open('docbook.xml');
+if (opened.status !== 0) {
+  console.log(`dazy-docbook: FAIL -- docbook.xml is not opened: status ${opened.status}\n${opened.messages}`);
+  process.exit(1);
+}
+const ATOMIC = 2;
+for (const element of handles.atomic ?? []) await core.protect(ATOMIC, element);
+
+// ---- what is asked ----
+const text = new TextDecoder();
+const xml = () => core.xml();
+const file = async () => text.decode(await core.file_bytes(0));
+// the element whose own text is this
+async function saying(said) {
+  for (let e = 0, n = await core.elements(); e < n; e++) {
+    const node = await core.element_node(e);
+    if (await core.own_text(node) === said) return node;
+  }
+  throw new Error(`no element says ${JSON.stringify(said)}`);
+}
+// the caret into an element, before the character `at` of its own text
+async function caret(said, at = 0, to = at) {
+  const node = typeof said === 'number' ? said : await saying(said);
+  await core.keep(0, node, at, true);
+  await core.keep(1, node, to, true);
+  return node;
+}
+// the pages of a text, as the engine sets it
+async function pages_of(name, content) {
+  engine_files.write('/work/' + name, content);
+  const { status, stderr } = await engine.run(['-t', 'canvas', '--origins', '-o', name + '.json', '-d', 'docbook.dsl', 'xml.dcl', name]);
+  if (status !== 0 || stderr) throw new Error(`the engine did not set ${name}: status ${status}\n${stderr.split('\n').slice(0, 6).join('\n')}`);
+  return engine_files.text('/work/' + name + '.json');
+}
+// The round: valid, written, read by a second core as the same document,
+// and the file's pages are the pages shown.
+async function round(what) {
+  rounds++;
+  check(await core.valid(), `${what}: the document is not valid`);
+  const written = await file();
+  const second = new Core(core_module, { cwd: '/work', files: new core_wasi.MemoryFiles({ ...files, '/work/docbook.xml': new TextEncoder().encode(written) }) });
+  const again = await second.open('docbook.xml', { declaration: 'xml.dcl' });
+  const same = again.status === 0 && await second.xml() === await xml();
+  check(same, `${what}: the file written is not read as the document${again.status ? ` (status ${again.status}: ${again.messages})` : ''}`);
+  if (!same && failures.length < 3) failures.push(written);
+  const shown = JSON.stringify(editor.description);
+  const of_file = JSON.stringify(JSON.parse(await pages_of('written.xml', written)));
+  check(shown === of_file, `${what}: the pages of the file written are not the pages shown`);
+  return written;
+}
+// a command, and the round behind it
+async function worked(what, command, expected) {
+  const taken = await command();
+  check(taken, `${what}: not taken`);
+  const written = await round(what);
+  if (expected !== undefined) {
+    const now = await xml();
+    check(now.includes(expected), `${what}: the document has no ${expected}`);
+  }
+  return written;
+}
+const original = await file();
+check(original === source, 'the file is written as it was read');
+await round('opened');
+
+// ---- a heading ----
+{
+  // a heading is a paragraph of the page: the line of its section's paragraph that the title has its place in
+  const title = await saying('A section in a section');
+  const lines = editor.geometry.block_lines.get(await core.element_index(title)) ?? [];
+  check(lines.length === 1, `the heading of a section is a paragraph of ${lines.length} lines`);
+  // the Enter key in it: what stands behind the caret is the paragraph under it
+  await caret(title, 9);
+  const written = await worked('the Enter key in a heading', () => editor.enter(), '<title>A section</title><para> in a section</para><para>Its only paragraph.</para>');
+  check(written.includes('<title>A section</title>\n        <para> in a section</para>\n'), 'the paragraph under a heading is a line of its own in the file');
+  await worked('taken back', () => editor.undo());
+  check(await file() === original, 'the Enter key in a heading, taken back: the file as it was');
+}
+
+// ---- lists whose items hold paragraphs ----
+{
+  await caret('Before the list.', 3);
+  check((await editor.lists_now()).bullets === false, 'a plain paragraph is in no list');
+  let written = await worked('a paragraph into a list', () => editor.toggle_list('bullets'),
+    '<itemizedlist><listitem><para>Before the list.</para></listitem><listitem><para>The first item.</para></listitem>');
+  check(written.includes('      <itemizedlist>\n        <listitem>\n          <para>Before the list.</para>\n        </listitem>\n        <listitem>\n          <para>The first item.</para>'),
+    'an item that comes in is written as the items beside it are: a line for its tags, its paragraph one step further in');
+  check((await editor.lists_now()).bullets === true && (await editor.lists_now()).numbers === false, 'the paragraph is in a list of bullets');
+  await worked('and out of it', () => editor.toggle_list('bullets'));
+  check(await file() === original, 'a paragraph into a list and out of it: the file as it was');
+  // the Enter key in an item: a new item
+  await caret('The first item.', 9);
+  await worked('the Enter key in an item', () => editor.enter(), '<listitem><para>The first</para></listitem><listitem><para> item.</para></listitem>');
+  // ... at the end of an item an empty one, and in that the list ends
+  await caret(' item.', 6);
+  await worked('the Enter key at the end of an item', () => editor.enter(), '<listitem><para> item.</para></listitem><listitem><para/></listitem>');
+  await worked('the Enter key in an item without content', () => editor.enter(), '<listitem><para> item.</para></listitem></itemizedlist><para/><itemizedlist><listitem><para>The second item');
+  await worked('typed there', () => editor.insert('Between two lists.'), '</itemizedlist><para>Between two lists.</para><itemizedlist>');
+  // the Backspace key at the beginning of an item's first paragraph: a plain paragraph
+  await caret('The second item, of two paragraphs.', 0);
+  await worked('the Backspace key at the beginning of an item', () => editor.erase(-1),
+    '<para>Between two lists.</para><para>The second item, of two paragraphs.</para><para>Its second paragraph.</para><orderedlist>');
+  for (let i = 0; i < 5; i++) await editor.undo();
+  await round('five commands taken back');
+  check(await file() === original, 'taken back: the file as it was');
+  // an item into a list in the item before it (the Tab key), and out again
+  await caret('The second item, of two paragraphs.', 4);
+  check(await editor.in_item(), 'the caret is in an item');
+  await worked('an item one deeper', () => editor.item_level(1),
+    '<listitem><para>The first item.</para><itemizedlist><listitem><para>The second item, of two paragraphs.</para>');
+  await worked('and less deep again', () => editor.item_level(-1));
+  check(await xml() === await (async () => { await editor.undo(); await editor.undo(); return xml(); })(), 'deeper and less deep: the document as it was');
+  await round('taken back');
+  // numbers for bullets
+  await caret('The first item.', 0);
+  await worked('an item of bullets into a list of numbers', () => editor.toggle_list('numbers'),
+    '<orderedlist><listitem><para>The first item.</para></listitem></orderedlist><itemizedlist><listitem><para>The second item');
+  await worked('taken back', () => editor.undo());
+}
+
+// ---- text that keeps its lines ----
+{
+  const listing = await saying('(define (twice )\r\n  (* 2 ))   ; two blanks before, three behind');
+  // (behind the closing parenthesis of its first line: an element is one place)
+  await caret(listing, 17);
+  const written = await worked('the Enter key in a listing', () => editor.enter());
+  await worked('typed there', () => editor.insert('  ; doubled'));
+  check((await file()).includes('<replaceable>x</replaceable>)\n  ; doubled\n  (* 2 <replaceable>x</replaceable>))   ; two blanks'), 'the Enter key in a listing is the end of a line in the file, and blanks are blanks');
+  check(written.length === original.length + 1, 'one line end more');
+  await editor.undo(); await editor.undo();
+  check(await file() === original, 'taken back: the file as it was');
+}
+
+// ---- a step of the caret ----
+{
+  // a paragraph broken into lines and indented in its file: the white space is one step
+  const para = await saying('A paragraph with , with\r\n      , with a\r\n       and a reference to .\r\n      It is broken into lines in its file, and indented.');
+  await caret(para, 24);
+  await editor.step(1);
+  check((await core.kept(1)).at === 32, `a step over the end of a line and its indentation ends at ${(await core.kept(1)).at}`);
+  await worked('the Backspace key behind the indentation', () => editor.erase(-1));
+  check((await core.own_text(para)).startsWith('A paragraph with , with, with a'), 'takes the white space as one');
+  await worked('taken back', () => editor.undo());
+  check(await file() === original, 'taken back: the file as it was');
+}
+
+// ---- sections ----
+{
+  // a paragraph in the middle of a chapter's text: the heading of a first section, to the section that is there
+  const para = (await caret('What a note says is a paragraph in it.', 0), await saying('Before the list.'));
+  await caret(para, 3);
+  check(await editor.in_section(), 'the caret is in a section');
+  // in a section: a section on its level, which takes what followed the paragraph -- but not where that leaves the first with its heading alone
+  let written = await worked('a paragraph the heading of a section', () => editor.section(),
+    '<sect1 id="lists"><title>Lists, whose items hold paragraphs</title><sect2><title>Before the list.</title><itemizedlist>');
+  check(written.includes('      <sect2>\n        <title>Before the list.</title>\n        <itemizedlist>\n'), 'a section that comes in is written as the sections beside it are');
+  // the Backspace key at the beginning of its heading: a paragraph again
+  await caret('Before the list.', 0);
+  await worked('the Backspace key at the beginning of a heading', () => editor.erase(-1), '<para>Before the list.</para><itemizedlist>');
+  check(await file() === original, 'a heading out of a paragraph and a paragraph out of the heading: the file as it was');
+  // the second paragraph of the section in a section: a section behind it, on its level
+  await caret('Its only paragraph.', 0);
+  await worked('the Enter key at the beginning of a paragraph', () => editor.enter());
+  await editor.step(-1);
+  await worked('typed in the empty one', () => editor.insert('Its first.'), '<para>Its first.</para><para>Its only paragraph.</para>');
+  await caret('Its only paragraph.', 4);
+  await worked('a paragraph the heading of a section behind the one it is in', () => editor.section(),
+    '<sect2 id="deeper"><title>A section in a section</title><para>Its first.</para></sect2><sect2><title>Its only paragraph.</title><para/></sect2></sect1>');
+  // ... one deeper: the last section in the one before it; and out again
+  await worked('a section one deeper', () => editor.section_level(1),
+    '<para>Its first.</para><sect3><title>Its only paragraph.</title><para/></sect3></sect2></sect1>');
+  await worked('and less deep', () => editor.section_level(-1), '<para>Its first.</para></sect2><sect2><title>Its only paragraph.</title><para/></sect2></sect1>');
+  await worked('and once more: a section of the chapter', () => editor.section_level(-1), '</sect2></sect1><sect1><title>Its only paragraph.</title><para/></sect1></chapter>');
+  check(!await editor.section_level(-1), 'a section of a chapter is in no section');
+  for (let i = 0; i < 6; i++) await editor.undo();
+  await round('taken back');
+  check(await file() === original, 'sections taken back: the file as it was');
+  // a section a reference points to does not go
+  await caret('Lists, whose items hold paragraphs', 0);
+  check(!await editor.erase(-1) && await file() === original, 'the heading of a section a reference points to stays a heading');
+}
+
+// ---- a table as CALS has it ----
+{
+  await caret('A paragraph.', 2);
+  check(await editor.in_table(), 'the caret is in a table');
+  // The stylesheet makes the cells in the rule of the row: a cell is a paragraph of the page all the same, and the cells
+  // of a row stand side by side
+  const cell = await core.element_index(await saying('A paragraph.'));
+  check((editor.geometry.block_lines.get(cell) ?? []).length === 1, 'a cell the rule of its row makes is a paragraph of the page');
+  const row = editor.geometry.row_of.get(cell);
+  check(row !== undefined && row.cells.length === 2 && row.cells[1].element === cell, `the cells of a row are known to stand side by side: ${JSON.stringify(row?.cells)}`);
+  check(editor.geometry.rows.length === 3, `the table has ${editor.geometry.rows.length} rows on the page`);
+  let written = await worked('a column behind the second', () => editor.insert_column(1),
+    '<tgroup cols="3"><colspec colname="c1" colwidth="1*"/><colspec colname="c2" colwidth="2*"/><colspec colwidth="2*"/><thead><row><entry>Element</entry><entry>What it is</entry><entry/></row></thead>');
+  check(written.includes('            <entry>What it is</entry>\n            <entry/>\n          </row>'), 'a cell that comes in is a line of its own in the file');
+  await worked('and gone', () => editor.undo());
+  await worked('a row under the first of the body', () => editor.insert_row(1), '<entry>A paragraph.</entry></row><row><entry/><entry/></row>');
+  await worked('the Tab key', () => editor.tab(1));
+  await worked('typed in its first cell', () => editor.insert('row'), '</row><row><entry>row</entry><entry/></row>');
+  await worked('the row gone', () => editor.delete_row());
+  // the Enter key in a cell: two paragraphs in it; and in one of those, as in any paragraph
+  await caret('A paragraph.', 2);
+  await worked('the Enter key in a cell', () => editor.enter(), '<entry><para>A </para><para>paragraph.</para></entry>');
+  await worked('and in a paragraph of a cell', () => editor.enter(), '<entry><para>A </para><para/><para>paragraph.</para></entry>');
+  for (let i = 0; i < 5; i++) await editor.undo();
+  await round('taken back');
+  check(await file() === original, 'taken back: the file as it was');
+  // a table comes in
+  await caret('Before the list.', 0);
+  written = await worked('a table of two rows and three columns', () => editor.insert_table(2, 3),
+    '<para>Before the list.</para><informaltable><tgroup cols="3"><tbody><row><entry/><entry/><entry/></row><row><entry/><entry/><entry/></row></tbody></tgroup></informaltable><itemizedlist>');
+  check(written.includes('      <informaltable>\n        <tgroup cols="3">\n          <tbody>\n            <row>\n              <entry/>\n'), 'a table that comes in is written in lines, each element one step further in');
+  await worked('typed in its first cell', () => editor.insert('one'), '<tbody><row><entry>one</entry><entry/>');
+  await editor.undo(); await editor.undo();
+  check(await file() === original, 'taken back: the file as it was');
+}
+
+// ---- marks ----
+{
+  // bold is emphasis told by its role; italic is emphasis without one
+  const para = await saying('Before the list.');
+  await caret(para, 0, 6);
+  check((await editor.marks_now()).bold === false && (await editor.marks_now()).italic === false, 'plain text has no mark');
+  await worked('bold', () => editor.toggle('bold'), '<para><emphasis role="strong">Before</emphasis> the list.</para>');
+  let now = await editor.marks_now();
+  check(now.bold === true && now.italic === false, `emphasis with the role is bold and not italic: ${JSON.stringify(now)}`);
+  await worked('italic over it', () => editor.toggle('italic'), '<para><emphasis>Before</emphasis> the list.</para>');
+  now = await editor.marks_now();
+  check(now.bold === false && now.italic === true, `emphasis without the role is italic and not bold: ${JSON.stringify(now)}`);
+  await worked('and off', () => editor.toggle('italic'), '<para>Before the list.</para>');
+  // the emphasis the document has with a role is bold
+  const strong = await saying('Strong');
+  await caret(strong, 1, 4);
+  now = await editor.marks_now();
+  check(now.bold === true && now.italic === false, 'the emphasis the document has with the role "strong" is bold');
+  // one of the many: chosen from the list; and a mark in a mark
+  await caret(para, 7, 10);
+  await worked('a mark of the many', () => editor.toggle('filename'), '<para>Before <filename>the</filename> list.</para>');
+  check((await editor.marks_now()).filename === true, 'the selection has it');
+  const name = await saying('the');
+  await caret(name, 1, 3);
+  await worked('a mark in a mark', () => editor.toggle('replaceable'), '<filename>t<replaceable>he</replaceable></filename>');
+  await caret(name, 0, 1);
+  check(!await editor.toggle('keycap'), 'a mark the document does not take in another is not laid');
+  for (let i = 0; i < 5; i++) await editor.undo();
+  check(await file() === original, 'taken back: the file as it was');
+}
+
+// ---- a reference ----
+{
+  const targets = editor.targets();
+  check(JSON.stringify(targets.map(t => t.id)) === JSON.stringify(['first', 'lists', 'deeper', 'second', 'third', 'picture']), `what a reference may refer to: ${JSON.stringify(targets)}`);
+  await caret('Before the list.', 6);
+  const written = await worked('a reference placed', () => editor.refer('picture'), '<para>Before<xref linkend="picture"/> the list.</para>');
+  check(written.includes('<para>Before<xref linkend="picture"/> the list.</para>'), 'in the file it stands in its line');
+  // it shows the title of what it refers to, and goes as a whole
+  check(JSON.stringify(editor.description).includes('"pages"') && editor.geometry.lines.some(l => l.paragraph === undefined) === false, 'the page is set with it');
+  await worked('the Backspace key behind it: it goes as a whole', () => editor.erase(-1), '<para>Before the list.</para>');
+  check(!await editor.refer('nowhere'), 'no reference to what is not there');
+  await editor.undo(); await editor.undo();
+  check(await file() === original, 'taken back: the file as it was');
+}
+
+// ---- a list of terms ----
+{
+  await caret('A term', 6);
+  check(await editor.in_entry(), 'the caret is in an entry');
+  // the Enter key in a term: on to what is said of it
+  await editor.enter();
+  const at = await core.kept(1);
+  check(await core.own_text(at.holder) === 'What the term means.' && at.at === 0, `the Enter key in a term goes to what is said of it: ${JSON.stringify(at)} in ${await core.name(at.holder)} ${JSON.stringify(await core.own_text(at.holder))}`);
+  await worked('an entry behind it', () => editor.entry(), '<para>What the term means.</para></listitem></varlistentry><varlistentry><term/><listitem><para/></listitem></varlistentry>');
+  let written = await worked('typed in its term', () => editor.insert('Another term'), '<varlistentry><term>Another term</term><listitem><para/></listitem></varlistentry>');
+  check(written.includes('      <varlistentry>\n        <term>Another term</term>\n        <listitem>\n          <para/>\n        </listitem>\n      </varlistentry>\n'), 'an entry that comes in is written as the entries beside it are');
+  // the Backspace key at the beginning of a term: its entry goes
+  await caret('Another term', 0);
+  await worked('the Backspace key at the beginning of a term', () => editor.erase(-1),
+    '</variablelist><para>Another term</para><para/><variablelist>');
+  for (let i = 0; i < 3; i++) await editor.undo();
+  await round('taken back');
+  check(await file() === original, 'taken back: the file as it was');
+  // a paragraph the term of an entry
+  await caret('Before the list.', 0);
+  await worked('a paragraph a term', () => editor.entry(), '<variablelist><varlistentry><term>Before the list.</term><listitem><para/></listitem></varlistentry></variablelist>');
+  await worked('and a paragraph again', () => editor.leave_entry(), '<para>Before the list.</para><para/><itemizedlist>');
+  await editor.undo(); await editor.undo();
+  check(await file() === original, 'taken back: the file as it was');
+}
+
+if (failures.length > 0) {
+  console.log(`dazy-docbook: FAIL (${failures.length} of ${checks} checks)`);
+  for (const f of failures) console.log('  ' + f);
+  process.exit(1);
+}
+console.log(`dazy-docbook: PASS (${checks} checks; ${rounds} times the document valid, written, read by a second core as the same and its file set as the pages shown: a heading, lists whose items hold paragraphs, text that keeps its lines, sections, a table as CALS has it, marks told by an attribute and marks in marks, a reference, a list of terms)`);

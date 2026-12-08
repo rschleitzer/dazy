@@ -1771,6 +1771,32 @@ define Session
         1
     }
 
+    ; ... an element that is not valid without an attribute (a reference
+    ; and what it refers to): it comes in with that attribute at a value.
+    procedure place_element_with(mutable this: ref[Session], name: String, attribute: String, value: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        let mark document.done_count()
+        if erase() = 0
+            return 0
+        let made tree.element(name)
+        tree.attribute(made, tree.intern(attribute), true, value, 0)
+        let f tree.fragment()
+        tree.add_node(f, made)
+        let flag kept_behind[1]
+        kept_behind.put(1, true)
+        let done take(Step(S_REPLACE, kept_node[1], kept_offset[1], kept_offset[1], f, NONE, 0, false, String()), false)
+        kept_behind.put(1, flag)
+        if done = 0
+            return give_up(mark, n0, o0, n1, o1)
+        kept_node.put(0, kept_node[1])
+        kept_offset.put(0, kept_offset[1])
+        1
+    }
+
     ; The Enter key: what is selected goes, and the paragraph the caret
     ; (slot 1) is in becomes two at the caret -- with every element in it
     ; that the caret is inside of. The second is like the first (`like`),
@@ -2969,6 +2995,789 @@ define Session
         true
     }
 
+    ; ---- lists whose items HOLD paragraphs ----
+    ;
+    ; In DocBook no item is a paragraph: an item holds paragraphs, and
+    ; lists. A paragraph keeps its name there and the item comes around it;
+    ; the commands are those above, said of the item a paragraph stands in.
+
+    ; the item a paragraph stands in -- its parent, where that stands in a
+    ; list of `lists` --, NONE elsewhere
+    procedure item_of(this: ref[Session], b: u32, lists: String) returns u32
+    {
+        if (b = NONE) || (tree.is_node(b) = false)
+            return NONE
+        let p tree.parent_of(b)
+        if (p = NONE) || (tree.is_element(p) = false)
+            return NONE
+        let l tree.parent_of(p)
+        if (l = NONE) || (named_in(l, lists) = false)
+            return NONE
+        p
+    }
+
+    ; Every plain paragraph the selection touches gets an item around it
+    ; and a list around that; the item of a list of another kind leaves
+    ; that list for one of this. `names`: the list, its item, the plain
+    ; paragraph. Lists of the kind that come to stand side by side are one.
+    ; 1 if a paragraph came into an item or an item into another list; 0 if
+    ; none did or the document does not take it, and nothing has changed.
+    procedure held_on(mutable this: ref[Session], names: String, lists: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        let list word_at(names, 0)
+        let item word_at(names, 1)
+        let plain word_at(names, 2)
+        var b: u32 NONE
+        var last: u32 NONE
+        if touched(&b, &last) = false
+            return refuse(NONE, R_NODE, 0)
+        if plain.get_length() = 0
+            return refuse(NONE, R_NAME, 0)
+        let mark document.done_count()
+        document.loosen()
+        var done: i32 1
+        var changed: i32 0
+        var tail: u32 NONE
+        while (b <> NONE) && (done = 1)
+        {
+            var next: u32 NONE
+            if b <> last
+                next := next_block(b)
+            ; the item it stands in in the end, NONE if it is left as it is
+            var e: u32 NONE
+            if document.sealed(b) = NONE
+            {
+                let p item_of(b, lists)
+                if p <> NONE
+                {
+                    if tree.name_of(tree.parent_of(p)).equals(list) = false
+                    {
+                        done := alone(p)
+                        if done = 1
+                        {
+                            if rename(tree.parent_of(p), list) = NONE
+                                done := 0
+                        }
+                        e := p
+                    }
+                }
+                else if tree.name_of(b).equals(plain)
+                {
+                    let at tree.offset_of(b)
+                    done := wrap(false, tree.parent_of(b), at, at + 1, item)
+                    if done = 1
+                    {
+                        e := tree.parent_of(b)
+                        let around tree.offset_of(e)
+                        done := wrap(false, tree.parent_of(e), around, around + 1, list)
+                    }
+                }
+            }
+            if (done = 1) && (e <> NONE)
+            {
+                let before tree.prev_of(tree.parent_of(e))
+                if before <> NONE
+                {
+                    if named_in(before, list)
+                        done := join(false, before)
+                }
+                tail := e
+                changed := 1
+            }
+            b := next
+        }
+        if (done = 1) && (tail <> NONE)
+        {
+            let own tree.parent_of(tail)
+            let behind tree.next_of(own)
+            if behind <> NONE
+            {
+                if named_in(behind, list)
+                    done := join(false, own)
+            }
+        }
+        if arrive(done, mark, n0, o0, n1, o1) = 0
+            return 0
+        if changed = 0
+            return refuse(NONE, R_NODE, 0)
+        1
+    }
+
+    ; Every item the selection touches a paragraph of leaves its list,
+    ; which is parted around it, and goes: what it held stands in the
+    ; place of the list. 1 if an item went; 0 if none did or the document
+    ; does not take it, and nothing has changed.
+    procedure held_off(mutable this: ref[Session], lists: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        var b: u32 NONE
+        var last: u32 NONE
+        if touched(&b, &last) = false
+            return refuse(NONE, R_NODE, 0)
+        let mark document.done_count()
+        document.loosen()
+        var done: i32 1
+        var changed: i32 0
+        while (b <> NONE) && (done = 1)
+        {
+            var next: u32 NONE
+            if b <> last
+                next := next_block(b)
+            let p item_of(b, lists)
+            if (p <> NONE) && (document.sealed(b) = NONE)
+            {
+                done := alone(p)
+                if done = 1
+                    done := unwrap(false, tree.parent_of(p))
+                if done = 1
+                    done := unwrap(false, p)
+                changed := 1
+            }
+            b := next
+        }
+        if arrive(done, mark, n0, o0, n1, o1) = 0
+            return 0
+        if changed = 0
+            return refuse(NONE, R_NODE, 0)
+        1
+    }
+
+    ; whether every paragraph the selection touches stands in an item of a
+    ; list whose name is one of `lists`
+    procedure held(mutable this: ref[Session], lists: String) returns bool
+    {
+        var b: u32 NONE
+        var last: u32 NONE
+        if touched(&b, &last) = false
+            return false
+        while b <> NONE
+        {
+            if item_of(b, lists) = NONE
+                return false
+            if b = last
+                break
+            b := next_block(b)
+        }
+        true
+    }
+
+    ; The Enter key in an item: the paragraph becomes two at the caret, as
+    ; `break_block` makes them, and the item two between them -- what stood
+    ; in the item behind the caret is the second item's. 1 taken, 0 refused
+    ; and nothing has changed.
+    procedure item_break(mutable this: ref[Session], lists: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        let mark document.done_count()
+        document.loosen()
+        var done break_block()
+        if done = 1
+        {
+            let second block_of(kept_node[1])
+            let p item_of(second, lists)
+            if p = NONE
+                done := 0
+            else
+                done := take(Step(S_SPLIT, p, tree.offset_of(second), 0, like(p), NONE, 0, false, String()), false)
+        }
+        arrive(done, mark, n0, o0, n1, o1)
+    }
+
+    ; The item of the caret becomes the one item of a list of its kind at
+    ; the end of the item before it -- one list with a list of the kind
+    ; that item ends with. 1 taken; 0 refused (no item there, or none
+    ; before it) and nothing has changed.
+    procedure item_deeper(mutable this: ref[Session], lists: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        if tree.is_node(n1) = false
+            return refuse(NONE, R_NODE, 0)
+        let p item_of(block_of(n1), lists)
+        if p = NONE
+            return refuse(NONE, R_NODE, 0)
+        let q tree.prev_of(p)
+        if q = NONE
+            return refuse(p, R_NODE, 0)
+        if (tree.is_element(q) = false) || (tree.name_of(q).equals(tree.name_of(p)) = false)
+            return refuse(p, R_NODE, 0)
+        let mark document.done_count()
+        document.loosen()
+        let l tree.parent_of(p)
+        let at tree.offset_of(p)
+        ; a list of its own around it, an item around that, and the item
+        ; before and this one are one
+        var done take(Step(S_WRAP, l, at, at + 1, like(l), NONE, 0, false, String()), false)
+        if done = 1
+            done := take(Step(S_WRAP, l, at, at + 1, like(q), NONE, 0, false, String()), false)
+        if done = 1
+            done := join(false, q)
+        if done = 1
+        {
+            let inner tree.parent_of(p)
+            let before tree.prev_of(inner)
+            if before <> NONE
+            {
+                if named_in(before, tree.name_of(inner))
+                    done := join(false, before)
+            }
+        }
+        arrive(done, mark, n0, o0, n1, o1)
+    }
+
+    ; The item of the caret, in a list that stands in an item, becomes an
+    ; item of the list around: behind the item its list stood in, and what
+    ; stood in that item behind it -- the items after it, as a list of
+    ; their own, and what followed the list -- is its own now, so that
+    ; nothing changes its place in the text. 1 taken; 0 refused (the list
+    ; stands in no item) and nothing has changed.
+    procedure item_shallower(mutable this: ref[Session], lists: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        if tree.is_node(n1) = false
+            return refuse(NONE, R_NODE, 0)
+        let p item_of(block_of(n1), lists)
+        if p = NONE
+            return refuse(NONE, R_NODE, 0)
+        let q item_of(tree.parent_of(p), lists)
+        if q = NONE
+            return refuse(p, R_NODE, 0)
+        let mark document.done_count()
+        document.loosen()
+        var done alone(p)
+        ; the item that holds it and what follows it, and nothing before
+        var holder q
+        if done = 1
+        {
+            let own tree.parent_of(p)
+            let at tree.offset_of(own)
+            if at > 0
+            {
+                done := take(Step(S_SPLIT, q, at, 0, like(q), NONE, 0, false, String()), false)
+                holder := tree.parent_of(own)
+            }
+            if done = 1
+                done := unwrap(false, own)
+        }
+        if (done = 1) && (tree.next_of(p) <> NONE)
+        {
+            done := take(Step(S_WRAP, holder, 1, tree.units(holder), like(p), NONE, 0, false, String()), false)
+            if done = 1
+                done := join(false, p)
+        }
+        if done = 1
+            done := unwrap(false, holder)
+        arrive(done, mark, n0, o0, n1, o1)
+    }
+
+    ; ---- a list of terms ----
+    ;
+    ; A list whose entries are a term and what is said of it. `names`: the
+    ; list, its entry, the term, the item that holds what is said, the
+    ; plain paragraph (variablelist varlistentry term listitem para).
+
+    ; the entry a node is in, NONE outside of one
+    procedure entry_of(this: ref[Session], n: u32, names: String) returns u32
+    {
+        var e n
+        while (e <> NONE) && tree.is_node(e)
+        {
+            if named_in(e, word_at(names, 1))
+                return e
+            e := tree.parent_of(e)
+        }
+        NONE
+    }
+
+    ; an entry of a term and an item with a paragraph, none with content
+    procedure entry_made(mutable this: ref[Session], names: String) returns u32
+    {
+        let entry tree.element(word_at(names, 1))
+        tree.add_node(entry, tree.element(word_at(names, 2)))
+        let item tree.element(word_at(names, 3))
+        tree.add_node(item, tree.element(word_at(names, 4)))
+        tree.add_node(entry, item)
+        entry
+    }
+
+    ; The plain paragraph of the caret becomes the term of an entry, with
+    ; an empty paragraph for what is said of it -- one list with a list of
+    ; terms beside it. In an entry: a new entry behind it, and the caret in
+    ; its term. 1 taken; 0 refused and nothing has changed.
+    procedure entry_on(mutable this: ref[Session], names: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        if tree.is_node(n1) = false
+            return refuse(NONE, R_NODE, 0)
+        let inside entry_of(n1, names)
+        if inside <> NONE
+        {
+            let f tree.fragment()
+            let made entry_made(names)
+            tree.add_node(f, made)
+            let at tree.offset_of(inside) + 1
+            block(word_at(names, 2))
+            if take(Step(S_REPLACE, tree.parent_of(inside), at, at, f, NONE, 0, false, String()), false) = 0
+                return 0
+            let term tree.first_of(made)
+            kept_node.put(0, term)
+            kept_offset.put(0, 0)
+            kept_node.put(1, term)
+            kept_offset.put(1, 0)
+            return 1
+        }
+        let b block_of(n1)
+        if b = NONE
+            return refuse(NONE, R_NODE, 0)
+        if tree.name_of(b).equals(word_at(names, 4)) = false
+            return refuse(b, R_NODE, 0)
+        let mark document.done_count()
+        document.loosen()
+        var done: i32 1
+        let term rename(b, word_at(names, 2))
+        if term = NONE
+            done := 0
+        if done = 1
+        {
+            let at tree.offset_of(term)
+            done := wrap(false, tree.parent_of(term), at, at + 1, word_at(names, 1))
+        }
+        if done = 1
+        {
+            let item tree.element(word_at(names, 3))
+            tree.add_node(item, tree.element(word_at(names, 4)))
+            let f tree.fragment()
+            tree.add_node(f, item)
+            done := take(Step(S_REPLACE, tree.parent_of(term), 1, 1, f, NONE, 0, false, String()), false)
+        }
+        if done = 1
+        {
+            let entry tree.parent_of(term)
+            let at tree.offset_of(entry)
+            done := wrap(false, tree.parent_of(entry), at, at + 1, word_at(names, 0))
+            if done = 1
+            {
+                let own tree.parent_of(entry)
+                let before tree.prev_of(own)
+                if before <> NONE
+                {
+                    if named_in(before, word_at(names, 0))
+                        done := join(false, before)
+                }
+            }
+            if done = 1
+            {
+                let own tree.parent_of(entry)
+                let behind tree.next_of(own)
+                if behind <> NONE
+                {
+                    if named_in(behind, word_at(names, 0))
+                        done := join(false, own)
+                }
+            }
+        }
+        arrive(done, mark, n0, o0, n1, o1)
+    }
+
+    ; The entry of the caret goes, and its list is parted around it: its
+    ; terms are plain paragraphs, and what was said of them follows. 1
+    ; taken; 0 refused (the caret is in no entry) and nothing has changed.
+    procedure entry_off(mutable this: ref[Session], names: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        if tree.is_node(n1) = false
+            return refuse(NONE, R_NODE, 0)
+        let entry entry_of(n1, names)
+        if entry = NONE
+            return refuse(NONE, R_NODE, 0)
+        let mark document.done_count()
+        document.loosen()
+        var done alone(entry)
+        var c tree.first_of(entry)
+        while (c <> NONE) && (done = 1)
+        {
+            let next tree.next_of(c)
+            if named_in(c, word_at(names, 2))
+            {
+                if rename(c, word_at(names, 4)) = NONE
+                    done := 0
+            }
+            else if named_in(c, word_at(names, 3))
+                done := unwrap(false, c)
+            c := next
+        }
+        if done = 1
+        {
+            let own tree.parent_of(entry)
+            done := unwrap(false, entry)
+            if done = 1
+                done := unwrap(false, own)
+        }
+        arrive(done, mark, n0, o0, n1, o1)
+    }
+
+    ; ---- sections ----
+    ;
+    ; A section is a title and what follows it, sections among that. Which
+    ; elements are sections the host says, from the outermost in: `levels`,
+    ; names parted by spaces (sect1 sect2 ...) -- or one name, of sections
+    ; that stand in sections of their own name.
+
+    ; where a name stands among names parted by spaces, NONE if it does not
+    procedure place_in(names: String, name: String) returns u32
+    {
+        var i: u32 0
+        while true
+        {
+            let w word_at(names, i)
+            if w.get_length() = 0
+                break
+            if w.equals(name)
+                return i
+            i := i + 1
+        }
+        NONE
+    }
+
+    ; the name of a section one deeper than a section of a name, or less
+    ; deep; empty where there is none
+    procedure level_name(levels: String, name: String, deeper: bool) returns String
+    {
+        let at place_in(levels, name)
+        if at = NONE
+            return String()
+        if word_at(levels, 1).get_length() = 0
+            return word_at(levels, 0)
+        if deeper
+            return word_at(levels, at + 1)
+        if at = 0
+            return String()
+        word_at(levels, at - 1)
+    }
+
+    ; An element gets another name and keeps its attributes: a new element
+    ; around it, and it goes itself. The answer is the new one (the element
+    ; itself where it has the name); NONE where a step is refused.
+    procedure renamed(mutable this: ref[Session], e: u32, name: String) returns u32
+    {
+        if tree.name_of(e).equals(name)
+            return e
+        let p tree.parent_of(e)
+        let at tree.offset_of(e)
+        let made tree.element(name)
+        var a tree.first_attribute(e)
+        var i: u32 0
+        while a <> NONE
+        {
+            tree.attribute(made, tree.attribute_name_number(a), true, tree.attribute_value_of(a), i)
+            i := i + 1
+            a := tree.next_attribute(a)
+        }
+        if is_block(e)
+            block(name)
+        if take(Step(S_WRAP, p, at, at + 1, made, NONE, 0, false, String()), false) = 0
+            return NONE
+        if take(Step(S_UNWRAP, e, 0, 0, NONE, NONE, 0, false, String()), false) = 0
+            return NONE
+        made
+    }
+
+    ; every section in an element gets the name one deeper, or less deep,
+    ; and so those in it. 1; 0 where there is no such name, or a step is
+    ; refused.
+    procedure relevel(mutable this: ref[Session], e: u32, levels: String, deeper: bool) returns i32
+    {
+        var c tree.first_of(e)
+        while c <> NONE
+        {
+            let next tree.next_of(c)
+            if named_in(c, levels)
+            {
+                let name level_name(levels, tree.name_of(c), deeper)
+                if name.get_length() = 0
+                    return 0
+                let made renamed(c, name)
+                if made = NONE
+                    return 0
+                if relevel(made, levels, deeper) = 0
+                    return 0
+            }
+            c := next
+        }
+        1
+    }
+
+    ; the section a node is in: the nearest element it is or is in whose
+    ; name is one of `levels`; NONE outside of one
+    procedure section_of(this: ref[Session], n: u32, levels: String) returns u32
+    {
+        var e n
+        while (e <> NONE) && tree.is_node(e)
+        {
+            if named_in(e, levels)
+                return e
+            e := tree.parent_of(e)
+        }
+        NONE
+    }
+
+    ; The paragraph of the caret becomes the heading of a new section: one
+    ; deeper than the section it is in -- the first of `levels` where it is
+    ; in none --, which holds what follows the paragraph up to the next
+    ; section. `names`: the title, the plain paragraph. A section of a title
+    ; alone is none: where nothing follows, an empty paragraph comes in
+    ; under it. 1 taken; 0 refused (no plain paragraph there, no deeper
+    ; section, or the document takes none there) and nothing has changed.
+    procedure section_here(mutable this: ref[Session], levels: String, names: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        let title word_at(names, 0)
+        let plain word_at(names, 1)
+        if tree.is_node(n1) = false
+            return refuse(NONE, R_NODE, 0)
+        let b block_of(n1)
+        if b = NONE
+            return refuse(NONE, R_NODE, 0)
+        if tree.name_of(b).equals(plain) = false
+            return refuse(b, R_NODE, 0)
+        let q tree.parent_of(b)
+        var name word_at(levels, 0)
+        if named_in(q, levels)
+            name := level_name(levels, tree.name_of(q), true)
+        if name.get_length() = 0
+            return refuse(b, R_NAME, 0)
+        let mark document.done_count()
+        document.loosen()
+        let from tree.offset_of(b)
+        var to from + 1
+        var c tree.next_of(b)
+        while c <> NONE
+        {
+            if named_in(c, levels)
+                break
+            to := to + 1
+            c := tree.next_of(c)
+        }
+        var done wrap(false, q, from, to, name)
+        if done = 1
+        {
+            let heading rename(b, title)
+            if heading = NONE
+                done := 0
+            else if to = from + 1
+                done := insert_element(false, tree.parent_of(heading), 1, plain)
+        }
+        arrive(done, mark, n0, o0, n1, o1)
+    }
+
+    ; The section of the caret becomes the last section in the section
+    ; before it: one deeper, and so the sections in it. 1 taken; 0 refused
+    ; (no section there, none of its kind before it, or none deeper) and
+    ; nothing has changed.
+    procedure section_deeper(mutable this: ref[Session], levels: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        let s section_of(n1, levels)
+        if s = NONE
+            return refuse(NONE, R_NODE, 0)
+        let p tree.prev_of(s)
+        if p = NONE
+            return refuse(s, R_NODE, 0)
+        if (tree.is_element(p) = false) || (tree.name_of(p).equals(tree.name_of(s)) = false)
+            return refuse(s, R_NODE, 0)
+        let name level_name(levels, tree.name_of(s), true)
+        if name.get_length() = 0
+            return refuse(s, R_NAME, 0)
+        let mark document.done_count()
+        document.loosen()
+        var done relevel(s, levels, true)
+        var e s
+        if done = 1
+        {
+            e := renamed(s, name)
+            if e = NONE
+                done := 0
+        }
+        if done = 1
+        {
+            let at tree.offset_of(e)
+            done := take(Step(S_WRAP, tree.parent_of(e), at, at + 1, like(p), NONE, 0, false, String()), false)
+        }
+        if done = 1
+            done := join(false, p)
+        arrive(done, mark, n0, o0, n1, o1)
+    }
+
+    ; The section of the caret, a section in a section, becomes a section
+    ; behind the one it stood in: less deep, and so the sections in it --
+    ; and what stood behind it in that section is its own now, so that
+    ; nothing changes its place in the text. 1 taken; 0 refused (it stands
+    ; in no section) and nothing has changed.
+    procedure section_shallower(mutable this: ref[Session], levels: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        let s section_of(n1, levels)
+        if s = NONE
+            return refuse(NONE, R_NODE, 0)
+        let p tree.parent_of(s)
+        if named_in(p, levels) = false
+            return refuse(s, R_NODE, 0)
+        let name tree.name_of(p)
+        let mark document.done_count()
+        document.loosen()
+        var done relevel(s, levels, false)
+        if done = 1
+            done := take(Step(S_SPLIT, p, tree.offset_of(s), 0, like(p), NONE, 0, false, String()), false)
+        var holder: u32 NONE
+        if done = 1
+        {
+            holder := tree.parent_of(s)
+            if tree.next_of(s) <> NONE
+            {
+                done := take(Step(S_WRAP, holder, 1, tree.units(holder), like(s), NONE, 0, false, String()), false)
+                if done = 1
+                    done := join(false, s)
+            }
+        }
+        if done = 1
+            done := unwrap(false, holder)
+        if done = 1
+        {
+            if renamed(s, name) = NONE
+                done := 0
+        }
+        arrive(done, mark, n0, o0, n1, o1)
+    }
+
+    ; The heading of the caret becomes a plain paragraph (`plain`) and its
+    ; section goes: what it held follows what stood before it -- in the
+    ; section before, at the end of the last section in that, and its
+    ; sections behind that one's; with no section before it, where it
+    ; stood, its sections less deep. 1 taken; 0 refused (the caret is in no
+    ; heading of a section, or the document does not take it) and nothing
+    ; has changed.
+    procedure section_join(mutable this: ref[Session], levels: String, plain: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        if tree.is_node(n1) = false
+            return refuse(NONE, R_NODE, 0)
+        let b block_of(n1)
+        if b = NONE
+            return refuse(NONE, R_NODE, 0)
+        let s tree.parent_of(b)
+        if (named_in(s, levels) = false) || (tree.offset_of(b) <> 0)
+            return refuse(b, R_NODE, 0)
+        let mark document.done_count()
+        document.loosen()
+        var done: i32 1
+        if rename(b, plain) = NONE
+            done := 0
+        ; what it holds before its sections, and all it holds
+        var blocks: u32 0
+        var c tree.first_of(s)
+        while c <> NONE
+        {
+            if named_in(c, levels)
+                break
+            blocks := blocks + 1
+            c := tree.next_of(c)
+        }
+        let total tree.units(s)
+        let q tree.parent_of(s)
+        let at tree.offset_of(s)
+        var prev tree.prev_of(s)
+        if prev <> NONE
+        {
+            if (tree.is_element(prev) = false) || (tree.name_of(prev).equals(tree.name_of(s)) = false)
+                prev := NONE
+        }
+        if prev = NONE
+        {
+            if done = 1
+                done := relevel(s, levels, false)
+            if done = 1
+                done := unwrap(false, s)
+            return arrive(done, mark, n0, o0, n1, o1)
+        }
+        ; the last section in the one before, and in that
+        var d prev
+        while true
+        {
+            let l tree.last_of(d)
+            if l = NONE
+                break
+            if named_in(l, levels) = false
+                break
+            d := l
+        }
+        if done = 1
+            done := unwrap(false, s)
+        if (done = 1) && (blocks > 0)
+        {
+            ; a section like each of them around what goes to the end of the innermost ...
+            var e d
+            var units blocks
+            while done = 1
+            {
+                done := take(Step(S_WRAP, q, at, at + units, like(e), NONE, 0, false, String()), false)
+                units := 1
+                if e = prev
+                    break
+                e := tree.parent_of(e)
+            }
+            ; ... and each of them one with its own
+            e := prev
+            while (done = 1) && (e <> d)
+            {
+                let k tree.units(e)
+                done := join(false, e)
+                e := child(e, k - 1)
+            }
+            if done = 1
+                done := join(false, d)
+        }
+        if (done = 1) && (total > blocks)
+        {
+            done := take(Step(S_WRAP, q, at, at + (total - blocks), like(prev), NONE, 0, false, String()), false)
+            if done = 1
+                done := join(false, prev)
+        }
+        arrive(done, mark, n0, o0, n1, o1)
+    }
+
     ; ---- finding and replacing ----
     ;
     ; Text is found as a caret steps through the document: over the
@@ -3856,6 +4665,102 @@ define Session
         c
     }
 
+    ; What a table is beyond its rows and cells, for a table as CALS has
+    ; it: five more words of `names` behind the plain paragraph, "-" for
+    ; one there is none of -- the element around the table (informaltable
+    ; around tgroup), the element its rows stand in (tbody), the attribute
+    ; of the table that says how many columns it has (cols), the element
+    ; that describes a column (colspec), and the attribute of that which
+    ; names it and is no other column's (colname). A word of them, empty
+    ; for none:
+    procedure more(names: String, index: u32) returns String
+    {
+        let w word_at(names, 4 + index)
+        if w.equals("-")
+            return String()
+        w
+    }
+
+    ; what goes when a table goes: the element around it, where the host
+    ; named one
+    procedure whole_table(this: ref[Session], table: u32, names: String) returns u32
+    {
+        if more(names, 0).get_length() = 0
+            return table
+        let p tree.parent_of(table)
+        if (p = NONE) || (tree.is_element(p) = false)
+            return table
+        p
+    }
+
+    ; the element of a name that is the k-th of that name in an element,
+    ; NONE where there are fewer
+    procedure named_child(this: ref[Session], e: u32, name: String, k: u32) returns u32
+    {
+        var i: u32 0
+        var c tree.first_of(e)
+        while c <> NONE
+        {
+            if named_in(c, name)
+            {
+                if i = k
+                    return c
+                i := i + 1
+            }
+            c := tree.next_of(c)
+        }
+        NONE
+    }
+
+    ; The table says how many columns it has, after one came (`came`) or
+    ; went at the index k: the attribute that counts them, where the table
+    ; has it, and the element that describes the column -- one like its
+    ; neighbour, without its name, or the one of the column that went. 1,
+    ; or 0 where a step is refused.
+    procedure columns_said(mutable this: ref[Session], table: u32, row: u32, names: String, k: u32, came: bool, after: bool) returns i32
+    {
+        let counted more(names, 2)
+        if counted.get_length() > 0
+        {
+            var has false
+            attribute(table, counted, &has)
+            if has
+            {
+                let n tree.units(row) as int
+                if set_attribute(false, table, counted, "`n`") = 0
+                    return 0
+            }
+        }
+        let spec more(names, 3)
+        if spec.get_length() = 0
+            return 1
+        let beside named_child(table, spec, k)
+        if beside = NONE
+            return 1
+        let at tree.offset_of(beside)
+        if came = false
+            return cut_out(table, at, at + 1)
+        let made tree.element(spec)
+        let naming more(names, 4)
+        var a tree.first_attribute(beside)
+        var i: u32 0
+        while a <> NONE
+        {
+            if tree.name_at(tree.attribute_name_number(a)).equals(naming) = false
+            {
+                tree.attribute(made, tree.attribute_name_number(a), true, tree.attribute_value_of(a), i)
+                i := i + 1
+            }
+            a := tree.next_attribute(a)
+        }
+        let f tree.fragment()
+        tree.add_node(f, made)
+        var to at
+        if after
+            to := at + 1
+        take(Step(S_REPLACE, table, to, to, f, NONE, 0, false, String()), false)
+    }
+
     ; A table of so many rows and columns, its cells without content,
     ; comes in behind the paragraph of the caret -- or behind what holds
     ; that paragraph, at the first place the document takes a table at;
@@ -3883,6 +4788,24 @@ define Session
             while tries > 0
             {
                 let t tree.element(word_at(names, 0))
+                ; (as CALS has it: its columns counted, its rows in a body, an element around it)
+                if more(names, 2).get_length() > 0
+                {
+                    let count columns as int
+                    tree.attribute(t, tree.intern(more(names, 2)), true, "`count`", 0)
+                }
+                var body t
+                if more(names, 1).get_length() > 0
+                {
+                    body := tree.element(more(names, 1))
+                    tree.add_node(t, body)
+                }
+                var top t
+                if more(names, 0).get_length() > 0
+                {
+                    top := tree.element(more(names, 0))
+                    tree.add_node(top, t)
+                }
                 var r: u32 0
                 while r < rows
                 {
@@ -3893,16 +4816,16 @@ define Session
                         tree.add_node(made, tree.element(word_at(names, 2)))
                         c := c + 1
                     }
-                    tree.add_node(t, made)
+                    tree.add_node(body, made)
                     r := r + 1
                 }
                 let f tree.fragment()
-                tree.add_node(f, t)
+                tree.add_node(f, top)
                 if tries = 2
                     tree.add_node(f, tree.element(plain))
                 if take(Step(S_REPLACE, holder, at, at, f, NONE, 0, false, String()), false) = 1
                 {
-                    caret_into(tree.first_of(tree.first_of(t)), false)
+                    caret_into(tree.first_of(tree.first_of(body)), false)
                     return 1
                 }
                 tries := tries - 1
@@ -4015,7 +4938,10 @@ define Session
         if c = NONE
             return refuse(NONE, R_NODE, 0)
         let mark document.done_count()
-        if column_put(table, word_at(names, 1), index_in(c), after) = 0
+        let k index_in(c)
+        if column_put(table, word_at(names, 1), k, after) = 0
+            return give_up(mark, n0, o0, n1, o1)
+        if columns_said(table, row, names, k, true, after) = 0
             return give_up(mark, n0, o0, n1, o1)
         1
     }
@@ -4060,7 +4986,41 @@ define Session
         if target = NONE
             target := prev_element(row)
         if target = NONE
-            return table_drop(table)
+        {
+            ; the only row of a head or a body: that goes, where the
+            ; document lets it and rows are left in another
+            let part tree.parent_of(row)
+            if part <> table
+            {
+                var other next_element(part)
+                if other <> NONE
+                {
+                    if named_child(other, word_at(names, 1), 0) = NONE
+                        other := NONE
+                }
+                if other = NONE
+                {
+                    other := prev_element(part)
+                    if other <> NONE
+                    {
+                        if named_child(other, word_at(names, 1), 0) = NONE
+                            other := NONE
+                    }
+                }
+                if other <> NONE
+                {
+                    let part_at tree.offset_of(part)
+                    if cut_out(table, part_at, part_at + 1) = 1
+                    {
+                        let under child(named_child(other, word_at(names, 1), 0), k)
+                        if under <> NONE
+                            caret_into(under, false)
+                        return 1
+                    }
+                }
+            }
+            return table_drop(whole_table(table, names))
+        }
         let at tree.offset_of(row)
         if cut_out(tree.parent_of(row), at, at + 1) = 0
             return 0
@@ -4089,9 +5049,12 @@ define Session
         if target = NONE
             target := prev_element(c)
         if target = NONE
-            return table_drop(table)
+            return table_drop(whole_table(table, names))
         let mark document.done_count()
-        if column_cut(table, word_at(names, 1), index_in(c)) = 0
+        let k index_in(c)
+        if column_cut(table, word_at(names, 1), k) = 0
+            return give_up(mark, n0, o0, n1, o1)
+        if columns_said(table, row, names, k, false, false) = 0
             return give_up(mark, n0, o0, n1, o1)
         caret_into(target, false)
         1
@@ -4114,12 +5077,20 @@ define Session
             target := next_element(c)
             if target = NONE
             {
-                if next_element(row) = NONE
+                ; (behind the rows of a head: the first row of the body)
+                var r next_element(row)
+                if (r = NONE) && (tree.parent_of(row) <> table)
+                {
+                    let part next_element(tree.parent_of(row))
+                    if part <> NONE
+                        r := named_child(part, word_at(names, 1), 0)
+                }
+                if r = NONE
                 {
                     if table_row(names, true) = 0
                         return 0
+                    r := next_element(row)
                 }
-                let r next_element(row)
                 if r <> NONE
                     target := child(r, 0)
             }
@@ -4129,7 +5100,16 @@ define Session
             target := prev_element(c)
             if target = NONE
             {
-                let r prev_element(row)
+                var r prev_element(row)
+                if (r = NONE) && (tree.parent_of(row) <> table)
+                {
+                    let part prev_element(tree.parent_of(row))
+                    if part <> NONE
+                    {
+                        if named_child(part, word_at(names, 1), 0) <> NONE
+                            r := tree.last_of(part)
+                    }
+                }
                 if r <> NONE
                     target := tree.last_of(r)
             }
@@ -4149,6 +5129,33 @@ define Session
         kept_node.put(1, last)
         kept_offset.put(1, tree.units(last))
         1
+    }
+
+    ; The Enter key in a cell that holds its text itself, of a table whose
+    ; cells may hold paragraphs: what the cell holds becomes a paragraph
+    ; (`plain`), and that two at the caret. 1 taken; 0 refused -- the caret
+    ; is in no such cell, the cell holds paragraphs already, or the
+    ; document takes none in it -- and nothing has changed.
+    procedure cell_break(mutable this: ref[Session], plain: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        if tree.is_node(n1) = false
+            return refuse(NONE, R_NODE, 0)
+        let b block_of(n1)
+        if b = NONE
+            return refuse(NONE, R_NODE, 0)
+        if cell_of(b) <> b
+            return refuse(b, R_NODE, 0)
+        let mark document.done_count()
+        document.loosen()
+        block(plain)
+        var done wrap(false, b, 0, tree.units(b), plain)
+        if done = 1
+            done := break_block()
+        arrive(done, mark, n0, o0, n1, o1)
     }
 
     ; ---- rules ----
