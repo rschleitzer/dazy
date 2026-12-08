@@ -498,6 +498,7 @@ const larger = { ctrlKey: true, altKey: true };
 // ---- the lines of the page in the text area ----
 // what the browser tells when the selection of the text area was set by another hand than the view's
 const tool = async (view, start, end = start, direction = 'none', event = 'selectionchange') => {
+  document.activeElement = view.input;
   view.input.setSelectionRange(start, end, direction);
   view.input.tell(event);
   await settle(view);
@@ -703,6 +704,23 @@ let lines_stepped = 0;
   check(view.waiting === 1, `a selection told at the document for the text area that has the focus makes ${view.waiting} commands`);
   reading = await agree(view, 'a selection told at the document');
   check(reading.start === 6 && reading.end === 6, `a selection told at the document: ${show([reading.start, reading.end])}`);
+  // a text area that has not the focus is nobody's to move (a browser puts the selection of one that lost the focus to a
+  // click elsewhere back where it was); given the focus again, it has the editor's selection
+  await home();
+  await tool(view, 6);
+  document.activeElement = null;
+  input.setSelectionRange(2, 2);
+  input.tell('selectionchange');
+  input.tell('select');
+  check(view.waiting === 0, 'a selection told at a text area that has not the focus is taken');
+  await settle(view);
+  check((await editor.reading()).start === 6, `a text area without the focus moved the caret to ${(await editor.reading()).start}`);
+  document.activeElement = input;
+  input.tell('focus');
+  await settle(view);
+  check(view.waiting === 0 && input.selectionStart === 6 && input.selectionEnd === 6, `a text area that got the focus back has the selection ${show([input.selectionStart, input.selectionEnd])}`);
+  input.tell('selectionchange');
+  check(view.waiting === 0, 'the selection a text area was given with the focus is taken for one of another hand');
   document.activeElement = null;
   check(await core.xml() === first, 'selections changed the document');
 }

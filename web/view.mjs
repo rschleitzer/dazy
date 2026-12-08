@@ -254,7 +254,9 @@ export class View {
     // -- which a caret that goes to another page must not.
     if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
     container.appendChild(this.input);
-    this.input.addEventListener('focus', () => this.container.classList.add('dazy-focused'));
+    // (a text area that gets the focus back has the editor's selection
+    // again: what its own was while it had not was the browser's to change)
+    this.input.addEventListener('focus', () => { this.container.classList.add('dazy-focused'); this.run(() => {}); });
     this.input.addEventListener('blur', () => this.container.classList.remove('dazy-focused'));
     // What is said in words (#tell): read out when it changes, without
     // taking the focus, and seen by nobody -- whatever the page's own
@@ -296,8 +298,12 @@ export class View {
   // text: what reads the screen to its user has moved its caret, or a key
   // has that is not the view's. The editor's selection follows; what the
   // text area is given after that is where the editor's caret can stand.
+  // Only of a text area that has the focus: a browser puts the selection of
+  // one that lost it to a click elsewhere (the other button on a page) back
+  // where it was, and that is nobody's choice.
   #chosen() {
     if (this.composing || this.waiting > 0) return;
+    if (globalThis.document?.activeElement !== this.input) return;
     const input = this.input, said = this.said;
     // (a text that has changed is told as typed, see #heard)
     if (input.value !== said.text) return;
