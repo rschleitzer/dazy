@@ -1,0 +1,30 @@
+<!-- A DTD of DocBook's shape: a handful of its elements, each with the
+     content DocBook gives it as far as these elements go. What an editor
+     has to answer in a DocBook document it has to answer here: a title of
+     which there is one, items that hold paragraphs, sections in sections,
+     text that keeps its lines, elements that come and go as a whole. -->
+<!ENTITY % inline "#PCDATA|emphasis|code|literal|replaceable|xref|inlineequation">
+<!ENTITY % block "para|itemizedlist|orderedlist|programlisting|note">
+<!ELEMENT book (title, chapter+)>
+<!ELEMENT chapter (title, (((%block;)+, sect1*) | sect1+))>
+<!ATTLIST chapter id ID #IMPLIED>
+<!ELEMENT sect1 (title, (((%block;)+, sect2*) | sect2+))>
+<!ATTLIST sect1 id ID #IMPLIED>
+<!ELEMENT sect2 (title, (%block;)+)>
+<!ATTLIST sect2 id ID #IMPLIED>
+<!ELEMENT title (%inline;)*>
+<!ELEMENT para (%inline;)*>
+<!ELEMENT emphasis (%inline;)*>
+<!ATTLIST emphasis role CDATA #IMPLIED>
+<!ELEMENT code (#PCDATA|replaceable)*>
+<!ELEMENT literal (#PCDATA)>
+<!ELEMENT replaceable (#PCDATA)>
+<!ELEMENT xref EMPTY>
+<!ATTLIST xref linkend IDREF #REQUIRED>
+<!ELEMENT inlineequation (math)>
+<!ELEMENT math (#PCDATA)>
+<!ELEMENT itemizedlist (listitem+)>
+<!ELEMENT orderedlist (listitem+)>
+<!ELEMENT listitem ((%block;)+)>
+<!ELEMENT programlisting (#PCDATA|replaceable)*>
+<!ELEMENT note (title?, para+)>

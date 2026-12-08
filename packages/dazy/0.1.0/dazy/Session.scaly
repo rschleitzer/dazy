@@ -166,6 +166,11 @@ define Session
         Page.release_page(source_page)
     }
 
+    ; 0 for a document that is valid as the steps understand it, else
+    ; what is wrong with it (Document.valid)
+    procedure valid(mutable this: ref[Session]) returns u32
+        document.valid()
+
     ; ---- the files ----
 
     ; 0 if the files the document was read from are held, so that it is
@@ -1832,6 +1837,36 @@ define Session
         kept_node.put(0, kept_node[1])
         kept_offset.put(0, kept_offset[1])
         1
+    }
+
+    ; The Enter key in a paragraph of which the document takes no second
+    ; behind the first -- a heading: the paragraph becomes two at the caret
+    ; as `break_block` makes them, and the second gets the name `name` (a
+    ; heading and, of what stood behind the caret, the first paragraph
+    ; under it). The caret is at the beginning of the second. 1 taken; 0
+    ; refused -- no paragraph there, or the document does not take an
+    ; element of that name behind it -- and nothing has changed.
+    procedure break_block_as(mutable this: ref[Session], name: String) returns i32
+    {
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        let mark document.done_count()
+        document.loosen()
+        var done break_block()
+        if done = 1
+        {
+            let second block_of(kept_node[1])
+            if second = NONE
+                done := 0
+            else if tree.name_of(second).equals(name) = false
+            {
+                if rename(second, name) = NONE
+                    done := 0
+            }
+        }
+        arrive(done, mark, n0, o0, n1, o1)
     }
 
     ; ---- marks ----

@@ -18,3 +18,9 @@ the contents, in its heading and in every reference to the chapter, the
 first paragraph of an item in a mode, a table that goes over a page with
 its head again. What `tests/web/book.mjs` holds: of all these showings a
 text has one place.
+
+`docbook.dtd`, `docbook.xml` — a book of DocBook's shape: a DTD of a handful of
+DocBook's elements, each with the content DocBook gives it as far as these
+elements go, and a document written as a hand writes one (lines, indentation,
+a comment, a reference to a character). The commands of a hand are drawn by
+chance over it (`Check.scaly`).

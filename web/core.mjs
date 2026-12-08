@@ -426,6 +426,10 @@ export class Core {
   // the Enter key: what is selected goes, the paragraph of the caret
   // becomes two there
   async break_paragraph() { return await this.#ask('dazy_break') === 1; }
+  // ... where the document takes no second paragraph of the kind behind the
+  // first (a heading): what stands behind the caret becomes an element of
+  // this name behind it
+  async break_paragraph_as(name) { return await this.#ask('dazy_break_as', [], [name]) === 1; }
 
   // ---- memory ----
   // the document on a fresh page, with the last `keep` groups that can be

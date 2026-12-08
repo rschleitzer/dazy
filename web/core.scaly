@@ -658,6 +658,15 @@ procedure dazy_break() returns i32 mutable session extern {
     session.break_block()
 }
 
+; the Enter key where the document takes no second paragraph of the kind
+; behind the first (a heading): what stands behind the caret becomes an
+; element of this name behind it
+procedure dazy_break_as(name: pointer[u8], name_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.break_block_as(given(name, name_length))
+}
+
 ; ---- marks: an element laid over what is selected ----
 
 procedure dazy_mark(name: pointer[u8], length: i32) returns i32 mutable session extern {

@@ -58,7 +58,7 @@ export function prolog_of(text) {
 }
 
 export class Editor {
-  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [] }) {
+  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [], enter = {}, blocks = [] }) {
     this.core = core;
     this.engine = engine;
     this.prolog = prolog;
@@ -106,6 +106,16 @@ export class Editor {
     // texts of their own (what "the beginning", "the end" and "everything"
     // are, where the caret is in one)
     this.islands = islands;
+    // What the Enter key makes behind a paragraph of which the document
+    // takes no second: { title: 'para' } -- in a heading, what stands
+    // behind the caret becomes a paragraph under it. A document type that
+    // lets a command more than one answer says here which.
+    this.enter_as = enter;
+    // Elements that are paragraphs whatever the pages say: the engine
+    // names the element a paragraph was made for, but not for one that a
+    // stylesheet sets in a mode -- a heading of a book, which it shows in
+    // the contents too.
+    this.blocks = blocks;
     // marks switched with nothing selected: what is typed next has them
     // the other way than the text it is typed into
     this.pending = new Set();
@@ -152,6 +162,7 @@ export class Editor {
     if (opened.status !== 0) return opened;
     if (this.table) await this.core.cell(this.table.cell);
     for (const name of this.islands) await this.core.island(name);
+    for (const name of this.blocks) await this.core.block(name);
     await this.set();
     const first = this.geometry.line_beside(-1, 1);
     if (first >= 0) await this.#go(this.geometry.line_start(first), false);
@@ -1091,7 +1102,10 @@ export class Editor {
     // (a cell of a table does not become two: a line break in it)
     if (await this.in_table()) return this.break_line();
     await this.core.group();
-    if (!await this.core.break_paragraph()) return false;
+    const focus = await this.core.kept(FOCUS);
+    const block = await this.core.block_of(focus.holder);
+    const other = block >= 0 ? this.enter_as[await this.core.name(block)] : undefined;
+    if (!(other ? await this.core.break_paragraph_as(other) : await this.core.break_paragraph())) return false;
     await this.#changed();
     this.bound = 'after';
     return true;

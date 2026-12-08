@@ -7,20 +7,25 @@
 // into the files it was read from, with the save button or Ctrl+S (Cmd+S).
 // Without a document the page lists the XML files of the directory.
 //
-// `?handles=` names a file of the directory that says what a hand calls
-// the elements of these documents (see Editor); without it a file
-// `dazy.json` beside the document is taken, if there is one.
+// THE HANDLES say what a hand calls the elements of these documents (see
+// Editor): `?handles=` names a file of the directory; without it a file
+// `dazy.json` beside the document is taken; without that, for a document
+// of DocBook, the handles this page has for DocBook (handles/docbook.json).
+// The bar of buttons is made from them.
 import { MemoryFiles } from './wasi.mjs';
-import { Core } from './core.mjs';
+import { Core, LOCKED, ATOMIC } from './core.mjs';
 import { Engine } from './engine.mjs';
 import { Editor, prolog_of } from './editor.mjs';
 import { View } from './view.mjs';
 import { Desk, Texts } from './desk.mjs';
 import { EngineBeside } from './beside.mjs';
+import { bar } from './bar.mjs';
 
 const said = document.getElementById('said');
 const state = document.getElementById('state');
 const asked = new URLSearchParams(location.search);
+// the document elements of DocBook
+const DOCBOOK = new Set(['book', 'article', 'chapter', 'part', 'set', 'section', 'sect1', 'appendix', 'preface', 'reference', 'refentry', 'glossary', 'bibliography']);
 const WHY = ['', 'a file is not read', 'markup does not end', 'a tag where the document has no such element', 'characters the document has not',
   'an entity that is not known or holds markup', 'the files end and the document does not', 'a file is read twice'];
 
@@ -56,16 +61,29 @@ try {
     const engine = typeof Worker === 'function' && asked.get('engine') !== 'here'
       ? new EngineBeside(engine_module, { ...engine_given, files })
       : new Engine(engine_module, { ...engine_given, files: new MemoryFiles(files) });
-    const handles_name = asked.get('handles') ?? name.replace(/[^/]*$/, 'dazy.json');
-    const handles = files['/work/' + handles_name] ? JSON.parse(new TextDecoder().decode(files['/work/' + handles_name])) : {};
     const text = new TextDecoder().decode(files['/work/' + name]);
+    const handles_name = asked.get('handles') ?? name.replace(/[^/]*$/, 'dazy.json');
+    let handles = {}, handles_said = '';
+    if (files['/work/' + handles_name]) {
+      handles = JSON.parse(new TextDecoder().decode(files['/work/' + handles_name]));
+      handles_said = `; handles: ${handles_name}`;
+    } else if (DOCBOOK.has((/<!DOCTYPE\s+([^\s>\[]+)/.exec(text) ?? [])[1])) {
+      handles = await (await fetch('handles/docbook.json')).json();
+      handles_said = '; handles: DocBook\'s';
+    }
     const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration, ...handles });
     started = performance.now();
     const opened = await editor.open(name);
     if (opened.status !== 0) throw new Error(`${name} is not opened (${opened.status})\n${opened.messages}`);
     const open_ms = Math.round(performance.now() - started);
+    // what the user may not change, and what comes and goes as a whole
+    for (const element of handles.locked ?? []) await core.protect(LOCKED, element);
+    for (const element of handles.atomic ?? []) await core.protect(ATOMIC, element);
     const view = new View(editor, document.getElementById('pages'), { roles: handles.roles ?? {}, bytes_of: path => files['/work/' + path] ?? null });
     await view.refresh();
+    // (who shows what the selection has is told after every command)
+    const told = [];
+    bar(document.getElementById('bar'), editor, view, handles, told, { history: false });
 
     // the files it was read from, and whether it differs from them
     const texts = new Texts(core, desk);
@@ -103,6 +121,7 @@ try {
         changed = now;
       }
       await show();
+      for (const tell_one of told) await tell_one();
     };
     save_button.addEventListener('mousedown', event => event.preventDefault());
     save_button.addEventListener('click', () => { save(); view.input.focus({ preventScroll: true }); });
@@ -121,7 +140,7 @@ try {
     await show();
     const pages = editor.description.pages.length;
     said.textContent = `${name}, set by ${stylesheet}: ${pages} page${pages === 1 ? '' : 's'}; the directory read in ${read_ms} ms, the document opened and set in ${open_ms} ms`
-      + (held ? `; saved into ${texts.paths.length === 1 ? 'its file' : `its ${texts.paths.length} files`}`
+      + (held ? `; saved into ${texts.paths.length === 1 ? 'its file' : `its ${texts.paths.length} files`}${handles_said}`
         : `\nNOT SAVED IN PLACE: the files are not held -- ${WHY[texts.why.why] ?? texts.why.why}${texts.why.path ? ` (${texts.why.path}, byte ${texts.why.at})` : ''}`);
     // for a look from the console
     globalThis.dazy = { editor, view, core, engine, desk, texts, save };

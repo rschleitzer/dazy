@@ -396,10 +396,28 @@ the last key of a run (twenty keys in a second and a half are three
 settings of that book, and the page is right 1.2 s after the last). A
 click, a step up or down, anything that reads the page waits for the page
 of the document as it stands. Not here: the page shows what is typed a
-setting late; there are no handles for DocBook yet -- text is typed and
-erased and a paragraph split, but nothing makes a list, a mark or a
-section; a file that changes on disk is noticed when the document is
+setting late; a file that changes on disk is noticed when the document is
 saved, not before; one document at a time.
+
+For DocBook the application has handles of its own
+(`app/handles/docbook.json`; a file `dazy.json` beside a document, or
+`?handles=`, says others). The paragraph is `para`. A heading, `title`, is
+a paragraph whatever the pages say -- a stylesheet for books sets it in a
+mode, and the engine names no paragraph there --, and the Enter key in one,
+of which the document takes no second, makes of what stands behind the
+caret the paragraph under it. `emphasis`, `code`, `literal` and
+`replaceable` are marks, each a button of the bar (Ctrl+I is emphasis). A
+reference, an equation and a picture come and go as a whole. The document
+type is the whole of DocBook and decides as ever; the handles say which of
+its answers a key means. Held by the commands of a hand drawn by chance
+over a document of DocBook's shape (`tests/data/docbook.xml`, with a DTD of
+a handful of DocBook's elements): the document is valid after every one,
+and written as its file it is read again as the same document. Not here:
+an item of DocBook's lists holds paragraphs, and the editor's lists are of
+items that ARE paragraphs, so no button makes a list; nothing makes a
+section, or deeper or less deep; text that keeps its lines takes the Enter
+key as a paragraph does; CALS tables; the twenty other inline elements;
+emphasis told by its role (bold).
 
 A command the document may not take is not taken: the DTD decides after
 every step, so the backspace key does not join a paragraph with bold text
