@@ -115,7 +115,7 @@ node tests/web/book.mjs <core-dir> <engine-dir> <directory> <document> <styleshe
 
 -- every run of its pages against the document, every character at its one
 place, and what opening and setting it take. A book of a megabyte and three
-hundred pages is opened in a tenth of a second and set in two seconds: for
+hundred pages is opened in a tenth of a second and set in nine tenths: for
 such a document the page cannot be set anew for every stroke of a key.
 Where a line too wide for its cell lies over the cell beside it, a point is
 in both; and in a table whose cells are not the paragraphs' own elements a
