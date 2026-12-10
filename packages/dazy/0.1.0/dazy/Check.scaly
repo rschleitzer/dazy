@@ -3946,19 +3946,30 @@ define Check
             return 3
         if (s.changed() <> 1) || (s.changed_element() <> 6) || (s.changed_at() <> 7) || (s.changed_was() <> 0) || (s.changed_now() <> 0)
             return 4
-        ; a paragraph split: it stays, its second half comes behind it
+        ; a paragraph split: what changed is in the chapter -- two
+        ; paragraphs where one stood (the second half comes BESIDE the
+        ; paragraph, and what is said is all in the element named)
         s.typed_begin()
         if s.split(false, second, 2) <> 1
             return 5
-        if (s.changed() <> 1) || (s.changed_element() <> 6) || (s.changed_at() <> 7) || (s.changed_was() <> 0) || (s.changed_now() <> 1)
+        if (s.changed() <> 1) || (s.changed_element() <> 2) || (s.changed_at() <> 6) || (s.changed_was() <> 1) || (s.changed_now() <> 2)
             return 6
-        ; ... split before a mark: the mark goes into the second half and is
-        ; the element it was -- the half comes where the mark stood
+        ; ... split before a mark: the paragraph and its mark, and the
+        ; half that comes
         s.typed_begin()
         if s.split(false, first, 4) <> 1
             return 7
-        if (s.changed() <> 1) || (s.changed_element() <> 4) || (s.changed_at() <> 5) || (s.changed_was() <> 0) || (s.changed_now() <> 1)
+        if (s.changed() <> 1) || (s.changed_element() <> 2) || (s.changed_at() <> 4) || (s.changed_was() <> 2) || (s.changed_now() <> 3)
             return 8
+        ; ... and the two made one again: three elements, then two
+        s.typed_begin()
+        s.group()
+        if s.join(false, first) <> 1
+            return 20
+        if (s.changed() <> 1) || (s.changed_element() <> 2) || (s.changed_at() <> 4) || (s.changed_was() <> 3) || (s.changed_now() <> 2)
+            return 21
+        if (s.undo() < 1)
+            return 22
         ; taken back: the half goes
         s.typed_begin()
         s.group()

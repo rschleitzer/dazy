@@ -606,13 +606,14 @@ book set either: the core says what of the document is another (`changed`:
 the content of ONE element, and in it the elements that came, went or
 stand in another now; every other element is the one it was), and the
 engine sets the changed document with what it kept of the one before --
-the rules of that element and of those it is in are evaluated, what did
-not change is taken as it was made. The Enter key in that book is on the
-screen in half a second, where it took nine tenths. Such pages, too, are
-what they are until the hand rests: the number of an item behind one that
-came in is the old one till then. Not here: that half second is the rules
-of the elements the change is in -- of the book, which makes the table of
-contents again -- and the pages behind the change read anew; one key in some
+that element is styled by itself, with what its rule found when it was
+styled last, no rule of an element around it is evaluated, and what did
+not change in it is taken as it was made. The Enter key in that book is
+on the screen in a third of a second, where it took nine tenths. Such
+pages, too, are what they are until the hand rests: the number of an item
+behind one that came in, and the table of contents, are the old ones till
+then. Not here: that third of a second is the document read and the
+pages behind the change written and read anew; one key in some
 hundreds makes a line more that moves lines to other pages, and takes twice
 as long as the others (127 ms where 17 pages are other); a text shown
 where the stylesheet makes a string of it (a title in the contents of some
@@ -691,8 +692,8 @@ held (Ctrl+Shift+V) what is put in is the text.
 It needs Scaly 0.2.38 or newer: the tests of the package call `print`, and
 the session has a method named `unwrap`. And an engine built from a dazzle
 of 2026-12-10 or newer (the one whose `Session` of `web/engine.mjs` has
-`change`: the application and two of the tests keep the engine with it),
-which says
+`change`, and answers `resumed` to it: the application and two of the
+tests keep the engine with it), which says
 with every line the paragraph it was made for (without it
 the editor knows no paragraphs) -- also for a paragraph made in a mode, a
 heading, and for one filled with what a descendant holds, a cell of

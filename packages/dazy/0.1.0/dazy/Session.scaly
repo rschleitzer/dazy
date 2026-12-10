@@ -1185,13 +1185,14 @@ define Session
     ; setting and no more). The element whose content it changes -- which
     ; stays the element it was, and is made anew with what is in it --,
     ; and the elements in it that come, go, or stand in another element
-    ; behind the step:
+    ; behind the step -- IN it, all of them: an engine that sets the
+    ; element by itself sets nothing beside it:
     ;   replace    the holder; the elements that go and those that come
     ;   wrap       the holder; the wrapper, and what it is laid around
-    ;   split      the element; its second half, which comes (what goes
-    ;              into that half stays what it was: the half is an
-    ;              element as the first)
-    ;   join       the element; the one behind it, which goes
+    ;   split      what the element is in; the element and all in it (its
+    ;              second half comes BESIDE it, not in it)
+    ;   join       what the element is in; the element, the one behind
+    ;              it, which goes, and all in both
     ;   unwrap     what the element is in; the element and all in it
     ;   attribute  what the element is in; the element and all in it
     procedure changes_of(mutable this: ref[Session], s: Step, run: u32)
@@ -1225,12 +1226,20 @@ define Session
         var hi: u32 0
         if (s.kind = S_REPLACE) || (s.kind = S_WRAP)
             elements_between(s.node, s.from, s.to, &lo, &hi)
-        else if s.kind = S_SPLIT
-            elements_between(s.node, s.from, s.from, &lo, &hi)
         else if s.kind = S_JOIN
         {
-            lo := (element_index(s.node) as u32) + 1 + elements_in(s.node)
-            hi := lo + 1
+            k := tree.parent_of(s.node)
+            lo := element_index(s.node) as u32
+            hi := lo + 1 + elements_in(s.node)
+            var behind tree.next_of(s.node)
+            while behind <> NONE
+            {
+                if tree.kind_of(behind) = K_ELEMENT
+                    break
+                behind := tree.next_of(behind)
+            }
+            if behind <> NONE
+                hi := hi + 1 + elements_in(behind)
         }
         else
         {
