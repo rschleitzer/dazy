@@ -505,6 +505,45 @@ program listens on 127.0.0.1 alone and answers only a request that names it
 by that address; it writes only for its own page, only a file that is
 there, and reaches nothing whose name begins with a dot.
 
+A file that changes in the directory while its document is open -- another
+hand wrote it, a program did -- is noticed and taken in: when the window
+gets the keys again, and every two seconds while it is seen (the files are
+asked for their sizes and the times they were written). A file of the
+document that was not changed here is taken as it lies there; one that was
+changed here too is brought together with what lies there, line by line
+(`app/page/merge.mjs`: what each hand made of what both began with) -- what
+was typed stays, the caret stays in its element, and the document is one
+that is changed, to be saved. A part in a new file comes in with the
+document that now names it. Lines both hands changed, each its own way, are
+a conflict: nothing is taken in then, that is said for as long as it is so,
+and the file is not written over; it ends when one of the two gives way. A
+stylesheet or a picture that was written is taken as it lies, and the pages
+are set again without the document being opened anew. What lies there and
+is no document that opens and sets is not taken in. A chapter written into
+a book of a megabyte from outside is on its pages within three seconds, up
+to two of them the waiting for the next look. Not here: where a file of the
+document is taken in, the document is opened anew, and what was done before
+cannot be taken back any more; a file that is gone is not noticed; a
+conflict is not resolved on the page -- no "theirs" and no "mine" to
+choose.
+
+The PDF button writes the document as it stands -- saved or not -- beside
+its file, under its name (`book.xml`: `book.pdf`): the engine that set the
+pages shown writes it, from the same text with the same stylesheet, so its
+pages are those pages; for the book of 314 pages that is 15 MB in 1.8 s,
+byte for byte what the engine writes of the files once they are saved. It
+is the one file the program makes, and only beside a document that is
+there. Not here: the fonts of the machine -- the page sets with the
+standard fonts, which have no file, and so does its PDF; an engine started
+on the machine with its fonts breaks other lines.
+
+Where the directory has more than one document -- an XML file with a
+document type declaration --, the name in the bar is a list of them, and
+another one is opened in the place of this one. Ctrl+F (Cmd+F) finds and
+replaces (`web/find.mjs`, the bar of the sample page). A command the
+document does not take says why in a line: the document type does not take
+that here, something refers to what would go, this is not to be changed.
+
 Spelling in the application: it is started with the dictionaries of the
 machine, each for its language (`dazy --dictionary en=/path/en_US
 --dictionary de=/path/de_DE ...`: the two files `/path/en_US.aff` and
@@ -527,8 +566,7 @@ the last key of a run (twenty keys in a second and a half are three
 settings of that book, and the page is right 1.2 s after the last). A
 click, a step up or down, anything that reads the page waits for the page
 of the document as it stands. Not here: the page shows what is typed a
-setting late; a file that changes on disk is noticed when the document is
-saved, not before; one document at a time.
+setting late.
 
 For DocBook the application has handles of its own
 (`app/handles/docbook.json`; a file `dazy.json` beside a document, or

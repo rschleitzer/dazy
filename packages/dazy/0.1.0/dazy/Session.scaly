@@ -65,6 +65,9 @@ define Session
     var reason: u32
     var detail: u32
     var culprit: u32
+    ; how many times something was refused (who asks before and after a
+    ; command knows whether the reason is of that command)
+    var refusals: u32
 
     var kept_node: ref[Array[u32]]
     var kept_offset: ref[Array[u32]]
@@ -161,7 +164,7 @@ define Session
         let source_page Page.allocate_page()
         let source Source.read(source_page, t, dtd, path)
         status := 0
-        Session^home(page, d, t, 0, 0, NONE, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, source_page, source)
+        Session^home(page, d, t, 0, 0, NONE, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, source_page, source)
     }
 
     ; the pages of the session go back; the one it was opened on is its
@@ -1102,6 +1105,7 @@ define Session
         culprit := node
         reason := why
         detail := what
+        refusals := refusals + 1
         0
     }
 
@@ -1132,6 +1136,9 @@ define Session
 
     function refused_detail(this: Session) returns i32
         detail as i32
+
+    function refused_count(this: Session) returns i32
+        refusals as i32
 
     function refused_node(this: Session) returns i32
         number(culprit)

@@ -18,11 +18,12 @@ self.onmessage = async ({ data }) => {
     for (const [path, content] of data.writes) files.write(path, content);
     files.written = [];
     const { status, stderr } = await engine.run(data.args);
-    // what the run wrote, as text
-    const texts = {};
-    for (const path of files.written) texts[path] = files.text(path);
-    self.postMessage({ id: data.id, status, stderr, texts });
+    // what the run wrote, as its bytes (a page description is text, a PDF is not)
+    const wrote = {};
+    // (a copy of its own, handed over without being copied again)
+    for (const path of files.written) { const bytes = files.read(path); if (bytes) wrote[path] = bytes.slice(); }
+    self.postMessage({ id: data.id, status, stderr, wrote }, Object.values(wrote).map(bytes => bytes.buffer));
   } catch (error) {
-    self.postMessage({ id: data.id, status: -1, stderr: String(error && error.message || error), texts: {} });
+    self.postMessage({ id: data.id, status: -1, stderr: String(error && error.message || error), wrote: {} });
   }
 };

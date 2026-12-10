@@ -189,6 +189,9 @@ export class View {
     // editor shows what is asked for there (without it the key is the
     // browser's)
     this.on_find = null;
+    // a command the document refused: ({ reason, detail, node, name }) => ...
+    // (the core's REFUSED and INVALID; `name` the element that was in the way)
+    this.on_refused = null;
     // called for the context menu on a misspelled word, with { word,
     // suggestions, x, y } (the pointer in the window): the word is selected
     // then, and `editor.correct` puts another in its place (without it the
@@ -308,7 +311,18 @@ export class View {
   // end (a key held down) every `patience` milliseconds.
   run(command) {
     this.waiting++;
-    this.busy = this.busy.then(command).finally(() => { this.waiting--; }).then(() => {
+    // (a command that was not taken because the document refused it is
+    // said to whoever listens: `on_refused`, with the core's reason)
+    const asked = !this.on_refused ? command : async () => {
+      const core = this.editor.core, before = await core.refusals();
+      const done = await command();
+      if (done === false && await core.refusals() !== before) {
+        const why = await core.refusal();
+        this.on_refused({ ...why, name: why.node >= 0 && await core.kind(why.node) === 1 ? await core.name(why.node) : '' });
+      }
+      return done;
+    };
+    this.busy = this.busy.then(asked).finally(() => { this.waiting--; }).then(() => {
       if (this.waiting > 0 && Date.now() - this.shown_at < this.patience) return undefined;
       return this.refresh().then(() => { this.shown_at = Date.now(); return this.on_change?.(this); });
     }).catch(error => { console.error(error); });

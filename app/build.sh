@@ -39,7 +39,7 @@ fi
 pages="$engine/pages.mjs"
 [ -f "$pages" ] || pages="$dazzle/web/dazzle/pages.mjs"
 cp "$pages" "$OUT/page/pages.mjs" || { echo "app: FAIL -- no pages.mjs (dazzle's web/dazzle/pages.mjs)"; exit 1; }
-cp web/geometry.mjs web/blocks.mjs web/clipboard.mjs web/editor.mjs web/view.mjs web/bar.mjs web/path.mjs web/words.mjs app/page/index.html app/page/local.mjs app/page/desk.mjs app/page/beside.mjs app/page/engine-worker.mjs "$OUT/page/" || exit 1
+cp web/geometry.mjs web/blocks.mjs web/clipboard.mjs web/editor.mjs web/view.mjs web/bar.mjs web/path.mjs web/words.mjs web/find.mjs app/page/index.html app/page/local.mjs app/page/desk.mjs app/page/merge.mjs app/page/beside.mjs app/page/engine-worker.mjs "$OUT/page/" || exit 1
 mkdir -p "$OUT/page/handles" && cp app/handles/*.json "$OUT/page/handles/" || exit 1
 cat > "$OUT/dazy" <<'SH'
 #!/bin/sh

@@ -13,9 +13,16 @@
 ;   GET /config            what was named when it was started: the document,
 ;                          its stylesheet, the SGML declaration read before
 ;                          it
-;   GET /tree              the files of the directory: [["path", bytes], ...]
+;   GET /tree              the files of the directory: [["path", bytes,
+;                          written (ms)], ...]
 ;   GET /file/<path>       one of them
 ;   PUT /file/<path>       one of them written: the body is the file
+;   PUT /pdf/<path>?at=n   the PDF of a document of the directory, written
+;                          beside it under its name (book.xml: book.pdf)
+;                          -- the one file the page makes. It comes in
+;                          pieces: `at` is where the piece begins, 0 the
+;                          first, and a piece that does not go on where
+;                          the file ends is refused
 ;   GET /dictionary/<language>.aff, .dic
 ;                          a dictionary named when it was started
 ;                          (--dictionary de=/path/to/de_DE reads
@@ -48,6 +55,10 @@ use http.Router.Router
 ; there is no file
 procedure scaly_eio_stat(path: pointer[const_char], fd: i32, mutable out: pointer[i64]) returns i32 extern
 procedure fflush(stream: pointer[void]) returns i32 extern
+; (a file written piece by piece: the PDF of a book is larger than a request)
+procedure fopen(path: pointer[const_char], mode: pointer[const_char]) returns pointer[void] extern
+procedure fwrite(data: pointer[u8], size: size_t, count: size_t, stream: pointer[void]) returns size_t extern
+procedure fclose(stream: pointer[void]) returns i32 extern
 
 ; how deep the directory is listed, and how many files of it
 define TREE_DEPTH: int 24
@@ -148,6 +159,16 @@ procedure quoted(s: Slice[u8], mutable out: ref[StringBuilder])
 
 ; ---- the handlers ----
 
+; whether a request may write: it carries the page's field, and its
+; Origin, if it has one, is this server
+procedure may_write(req: ref[Request]) returns bool
+{
+    let origin req.header("origin")
+    if req.header("x-dazy").length = 0
+        return false
+    origin.length = 0 or is_here(origin, "http://", desk().port)
+}
+
 ; before every request: asked of this machine by its address, or not
 ; answered
 procedure guard(req: ref[Request], mutable res: ref[Response])
@@ -230,6 +251,10 @@ procedure listed(root: String, rel: String, depth: int, mutable count: ref[int],
             quoted(path, out)
             out.append("," as char)
             out.append(st[0] as int)
+            ; (when it was last written, in milliseconds: what a page asks
+            ; to see that a file is another than the one it read)
+            out.append("," as char)
+            out.append((st[1] / 1000000) as int)
             out.append("]" as char)
         }
     }
@@ -257,6 +282,82 @@ procedure file_read(req: ref[Request], mutable res: ref[Response]) mutable stati
         return
     }
     serve_file(req, res, desk().root, rel)
+}
+
+; The PDF of a document, written beside it: the path names the DOCUMENT,
+; which must be there, and what is written is the file of its name with
+; .pdf in the place of its ending -- made if it is not there, the one file
+; this program makes.
+procedure pdf_write(req: ref[Request], mutable res: ref[Response])
+{
+    if may_write(req) = false
+    {
+        refuse(res, 403)
+        return
+    }
+    let decoded percent_decode(req.param("path"), false)
+    let rel decoded.as_slice()
+    if reachable(rel) = false or rel.length = 0
+    {
+        refuse(res, 404)
+        return
+    }
+    var document joined(desk().root, rel)
+    if File.exists(document) = false or Directory.is_directory(document)
+    {
+        refuse(res, 404)
+        return
+    }
+    ; the name without its ending (what follows the last dot of the last name)
+    var end rel.length
+    var i rel.length
+    while i > 0 and rel[i - 1] <> 47
+    {
+        if rel[i - 1] = 46
+        {
+            end := i - 1
+            break
+        }
+        i := i - 1
+    }
+    var name StringBuilder()
+    name.append(rel.subslice(0, end))
+    name.append ".pdf"
+    let beside name.to_string()
+    if reachable(beside.as_slice()) = false
+    {
+        refuse(res, 404)
+        return
+    }
+    var path joined(desk().root, beside.as_slice())
+    ; the first piece begins the file; another goes on where it ends
+    let at parse_int_prefix(req.query_param("at")) as i64
+    var mode String("wb")
+    if at > 0
+    {
+        var st i64[4]
+        if scaly_eio_stat(path.to_c_string(), 0 - 1, &st[0]) <> 0 or st[0] <> at
+        {
+            refuse(res, 409)
+            return
+        }
+        mode := String("ab")
+    }
+    let stream fopen(path.to_c_string(), mode.to_c_string())
+    if stream = null
+    {
+        refuse(res, 500)
+        return
+    }
+    var written: size_t 0
+    if req.body.length > 0
+        written := fwrite(req.body.data, 1, req.body.length as c_size, stream) as size_t
+    if fclose(stream) <> 0 or written <> req.body.length
+    {
+        refuse(res, 500)
+        return
+    }
+    refuse(res, 204)
 }
 
 ; a file of a dictionary named when the program was started: <language>.aff
@@ -440,6 +541,7 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
     app.get("/file/{path...}", &file_read)
     app.put("/file/{path...}", &file_write)
     app.get("/dictionary/{name}", &dictionary)
+    app.put("/pdf/{path...}", &pdf_write)
     app.get("/{path...}", &page_file)
     let server start(app, l)
     print "dazy: http://127.0.0.1:`l.port()`/"

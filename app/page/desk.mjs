@@ -8,10 +8,21 @@
 //   await texts.begin();                          // false: the files are not held (texts.why)
 //   await texts.save();                           // { written, moved, failed }: paths
 //
+//
+// And a file that changed in the directory under the page -- another hand
+// wrote it -- noticed and taken in:
+//   const watch = new Watch(desk, tree);          // the files as the page read them
+//   const { changed } = await watch.look();       // what was written since
+//   await texts.take_in(changed, lay, had);       // { taken, merged, conflicts, failed, opened }
+//
 // Knows no page: the tests hold it under node against a server.
+import { merge3 } from './merge.mjs';
 
 // what is no text of a document, of a stylesheet or of what they read
 const NOT_READ = /\.(pdf|rtf|fot|esis|zip|gz|tgz|wasm|o|a|dylib|so|exe|mp4|mov)$/i;
+
+// whether a file of that name is one the page reads (Desk.files)
+export const is_read = path => !NOT_READ.test(path);
 
 export const same_bytes = (a, b) => {
   if (a.length !== b.length) return false;
@@ -36,7 +47,7 @@ export class Desk {
   // dictionaries } -- the last the languages it has dictionaries for
   config() { return this.#asked('/config'); }
 
-  // the files of the directory: [[path, bytes], ...]
+  // the files of the directory: [[path, bytes, when it was written (ms)], ...]
   tree() { return this.#asked('/tree'); }
 
   // a file, as its bytes
@@ -45,6 +56,18 @@ export class Desk {
     const answer = await fetch(this.#file(path), { cache: 'no-store' });
     if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
     return new Uint8Array(await answer.arrayBuffer());
+  }
+
+  // the PDF of a document of the directory written beside it, under its
+  // name (book.xml: book.pdf); true when it is
+  async write_pdf(document, bytes, piece = 8 << 20) {
+    // (in pieces: the PDF of a book is larger than the server takes at once)
+    for (let at = 0; at === 0 || at < bytes.length; at += piece) {
+      const answer = await fetch(`${this.base}/pdf/${document.split('/').map(encodeURIComponent).join('/')}?at=${at}`,
+        { method: 'PUT', headers: { 'X-Dazy': '1', 'Content-Type': 'application/pdf' }, body: bytes.subarray(at, at + piece) });
+      if (answer.status !== 204) return false;
+    }
+    return true;
   }
 
   // the two files of a dictionary the server was started with, by its
@@ -86,6 +109,39 @@ export class Desk {
     return { files, left, tree };
   }
 }
+
+// What was written in the directory since it was last looked at: a file
+// is another when its size or the time it was written is.
+export class Watch {
+  constructor(desk, tree = []) {
+    this.desk = desk;
+    this.seen = new Map(tree.map(([path, size, written]) => [path, `${size} ${written}`]));
+  }
+
+  // { changed, gone }: the paths written or new since the last look, and
+  // those that are no longer there. What is seen now is what was seen.
+  async look() {
+    const tree = await this.desk.tree(), now = new Map(tree.map(([path, size, written]) => [path, `${size} ${written}`]));
+    const changed = [], gone = [];
+    for (const [path, stamp] of now) if (this.seen.get(path) !== stamp) changed.push(path);
+    for (const path of this.seen.keys()) if (!now.has(path)) gone.push(path);
+    this.seen = now;
+    return { changed, gone };
+  }
+}
+
+const decoder = new TextDecoder(), encoder = new TextEncoder();
+// (a byte order mark stays where it is: it is no part of the lines)
+const marked = bytes => bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF;
+const text_of = bytes => decoder.decode(marked(bytes) ? bytes.subarray(3) : bytes);
+const bytes_of = (text, mark) => {
+  const body = encoder.encode(text);
+  if (!mark) return body;
+  const out = new Uint8Array(body.length + 3);
+  out.set([0xEF, 0xBB, 0xBF]);
+  out.set(body, 3);
+  return out;
+};
 
 // The files of the document a core has open, as they lie in the
 // directory: what the core would write of each is held against what lies
@@ -155,5 +211,82 @@ export class Texts {
       } else failed.push(path);
     }
     return { written, moved, failed };
+  }
+
+  // FILES THAT CHANGED IN THE DIRECTORY, TAKEN IN. `paths` are those that
+  // were written there (Watch.look). `lay(files, whole)` is the page's: it
+  // lays the bytes given ({ path: bytes }) before its libraries and, with
+  // `whole`, opens the document again -- it answers whether the document
+  // is open and set. `had(path)` says the bytes the page has of a file
+  // that is none of the document's (null: none).
+  //  - A file of the document that was not changed here is taken as it
+  //    lies there.
+  //  - One that was changed here too is brought together with what lies
+  //    there, line by line (merge3): what each hand changed is kept, and
+  //    the document is then one that is changed -- a save writes it.
+  //  - Lines both changed are a conflict: nothing is taken in then, the
+  //    document stays as it is, and the file is not written over (`save`).
+  //  - Any other file (a stylesheet, a picture, a file the document now
+  //    names) is taken as it lies there; where no file of the document
+  //    changed the document stays open, and its pages are set again.
+  // What was changed here in files that did not change there is carried
+  // over. Where the document is opened anew, what could be taken back
+  // cannot any more. { taken, merged, conflicts, failed, opened }: paths,
+  // and whether the document was opened anew -- `failed` when what lies
+  // there now is no document, or does not set (it stays as it was).
+  async take_in(paths, lay, had = () => null) {
+    const next = {}, back = {}, there = new Map(), taken = [], merged = [], conflicts = [];
+    const mine = [];
+    let whole = false;
+    for (let i = 0; i < this.paths.length; i++) mine.push(await this.core.file_bytes(i));
+    for (const path of paths) {
+      let lies;
+      try { lies = await this.desk.read(path); } catch { continue; }
+      const i = this.paths.indexOf(path);
+      if (i < 0) {
+        const has = had(path);
+        if (has && same_bytes(has, lies)) continue;
+        next[path] = lies;
+        if (has) back[path] = has;
+        taken.push(path);
+        continue;
+      }
+      if (same_bytes(lies, this.lying[i])) continue;
+      if (same_bytes(mine[i], this.lying[i])) next[path] = lies;
+      else {
+        const both = merge3(text_of(this.lying[i]), text_of(mine[i]), text_of(lies));
+        if (both.conflicts > 0) { conflicts.push(path); continue; }
+        next[path] = bytes_of(both.text, marked(lies));
+        merged.push(path);
+      }
+      there.set(path, lies);
+      taken.push(path);
+      whole = true;
+    }
+    if (conflicts.length > 0) return { taken: [], merged: [], conflicts, failed: [], opened: false };
+    if (taken.length === 0) return { taken, merged, conflicts, failed: [], opened: false };
+    if (whole) {
+      // what was changed here and not there goes along; and the way back
+      for (let i = 0; i < this.paths.length; i++) {
+        const path = this.paths[i];
+        if (!(path in next) && !same_bytes(mine[i], this.lying[i])) { next[path] = mine[i]; there.set(path, this.lying[i]); }
+        if (path in next) back[path] = mine[i];
+      }
+    }
+    const lying = new Map(this.paths.map((path, i) => [path, this.lying[i]]));
+    if (!await lay(next, whole)) {
+      // (no document, or none that sets: as it was, with what was changed here)
+      await lay(back, whole);
+      if (whole) {
+        await this.begin();
+        this.paths.forEach((path, i) => { if (lying.has(path)) this.lying[i] = lying.get(path); });
+      }
+      return { taken: [], merged: [], conflicts: [], failed: taken, opened: whole };
+    }
+    if (whole) {
+      await this.begin();
+      this.paths.forEach((path, i) => { if (there.has(path)) this.lying[i] = there.get(path); });
+    }
+    return { taken, merged, conflicts, failed: [], opened: whole };
   }
 }

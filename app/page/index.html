@@ -11,6 +11,12 @@
   #top button { font: inherit; padding: 3px 10px; border: 1px solid #b5b5bd; border-radius: 4px; background: #fff; }
   #top button:disabled { color: #999; }
   #name { font-weight: 600; margin-right: 8px; }
+  #name[hidden] { display: none; }
+  #documents { font: inherit; font-weight: 600; margin-right: 8px; max-width: 22em; }
+  #find { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 16px; background: #dcdce2; }
+  #find[hidden] { display: none; }
+  #find input:not([type]) { font: inherit; padding: 2px 6px; width: 150px; }
+  #find button { font: inherit; padding: 2px 9px; border: 1px solid #b5b5bd; border-radius: 4px; background: #fff; }
   #bar { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 10px; }
   #bar:empty { display: none; }
   #bar button[aria-pressed="true"] { background: #cfdcf8; border-color: #6d8fe0; }
@@ -39,13 +45,16 @@
 <body>
 <div id="top">
   <span id="name">dazy</span>
+  <select id="documents" hidden aria-label="Document"></select>
   <button id="save" type="button" disabled>save</button>
   <button id="undo" type="button" disabled>undo</button>
   <button id="redo" type="button" disabled>redo</button>
+  <button id="pdf" type="button" disabled>PDF</button>
   <span id="bar"></span>
   <span id="state"></span>
   <div id="path"></div>
 </div>
+<div id="find" hidden></div>
 <div id="said">loading</div>
 <div id="words"></div>
 <div id="pages"></div>

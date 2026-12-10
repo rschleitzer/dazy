@@ -352,6 +352,13 @@ procedure dazy_refused_reason() returns i32 mutable session extern {
     session.refused_reason()
 }
 
+; how many times something was refused since the document was opened
+procedure dazy_refused_count() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.refused_count()
+}
+
 procedure dazy_refused_detail() returns i32 mutable session extern {
     if session = null
         return 0 - 2

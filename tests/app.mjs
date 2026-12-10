@@ -19,8 +19,16 @@
 // nothing else; nothing changed, nothing is written; a file another hand
 // wrote in the meantime is not written over; keys behind which more wait
 // set no page, and the page is set for whoever reads it; in a document of
-// three files a change is written into the file it was made in.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+// three files a change is written into the file it was made in; the PDF
+// the engine writes of the document as it stands has the pages shown and
+// is written beside the document, in pieces, and for no document that is
+// not there; two texts made of one are brought together line by line
+// (merge.mjs); a file written in the directory is seen and taken in -- as
+// it lies there, with what was typed here in another file or in other
+// lines of the same, not at all where both changed a line or where it is
+// no document --, a part in a new file with the document that names it,
+// and a stylesheet without the document being opened anew.
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { request } from 'node:http';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -38,7 +46,8 @@ const { Core } = await load('core.mjs');
 const { Engine } = await load('engine.mjs');
 const wasi = await load('wasi.mjs');
 const { Editor, prolog_of } = await load('editor.mjs');
-const { Desk, Texts } = await load('desk.mjs');
+const { Desk, Texts, Watch } = await load('desk.mjs');
+const { merge3, common } = await load('merge.mjs');
 const core_module = await WebAssembly.compile(readFileSync(join(page_dir, 'core.wasm')));
 const engine_module = await WebAssembly.compile(readFileSync(join(page_dir, 'engine.wasm')));
 
@@ -53,15 +62,32 @@ async function open(desk, name, stylesheet, declaration) {
   const { files } = await desk.files();
   const read_ms = ms(t);
   if (!files['/work/' + name]) throw new Error(`${name} is not in the directory`);
-  const core = new Core(core_module, { cwd: '/work', files: new wasi.MemoryFiles(files) });
-  const engine = new Engine(engine_module, { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: new wasi.MemoryFiles(files) });
+  const core_files = new wasi.MemoryFiles(files), engine_files = new wasi.MemoryFiles(files);
+  const core = new Core(core_module, { cwd: '/work', files: core_files });
+  const engine = new Engine(engine_module, { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: engine_files });
   const editor = new Editor({ core, engine, prolog: prolog_of(new TextDecoder().decode(files['/work/' + name])), stylesheet, declaration });
   t = performance.now();
   const opened = await editor.open(name);
   if (opened.status !== 0) throw new Error(`${name} is not opened (${opened.status})\n${opened.messages}`);
   const texts = new Texts(core, desk);
   await texts.begin();
-  return { core, editor, texts, read_ms, open_ms: ms(t), files: Object.keys(files).length };
+  // what the page does with files that changed in the directory (local.mjs)
+  const lay = async (next, whole) => {
+    for (const [path, bytes] of Object.entries(next)) {
+      files['/work/' + path] = bytes;
+      core_files.write('/work/' + path, bytes);
+      engine_files.write('/work/' + path, bytes);
+    }
+    try {
+      if (whole) {
+        editor.prolog = prolog_of(new TextDecoder().decode(files['/work/' + name]));
+        if ((await editor.open(name)).status !== 0) return false;
+      } else await editor.set();
+    } catch { return false; }
+    return true;
+  };
+  const had = path => files['/work/' + path] ?? null;
+  return { core, editor, texts, lay, had, read_ms, open_ms: ms(t), files: Object.keys(files).length };
 }
 
 // the caret into the middle of a line of text, the `nth` such line of a page
@@ -253,5 +279,146 @@ check(saved.written.join() === 'parts/second.xml', `a change in the second part 
 check(on_disk('three.xml') === three && on_disk('parts/first.xml') === first, 'the two other files lie as they lay');
 check(on_disk('parts/second.xml').length === second.length + 1 && on_disk('parts/second.xml').replace('X', '') === second, `and the second has the character: ${JSON.stringify(on_disk('parts/second.xml'))}`);
 
+// ---- the PDF, written by the engine that sets the pages, beside the text ----
+{
+  const p = await open(new Desk(base), 'letter.xml', 'letter.dsl', 'xml.dcl');
+  const line = p.editor.geometry.lines.find(l => l.runs.length > 0);
+  await p.editor.click(line.page, line.x + 1000, line.top + line.height / 2);
+  await p.editor.insert('P');
+  const bytes = await p.editor.pdf();
+  const head = bytes ? new TextDecoder('latin1').decode(bytes.subarray(0, 8)) : '';
+  check(head.startsWith('%PDF-'), `the engine writes the PDF of the document as it stands (${bytes ? bytes.length : 0} bytes, ${JSON.stringify(head)})`);
+  const pages_in = (new TextDecoder('latin1').decode(bytes).match(/\/Type\s*\/Page\b(?!s)/g) ?? []).length;
+  check(pages_in === p.editor.description.pages.length, `it has the pages that are shown: ${pages_in} of ${p.editor.description.pages.length}`);
+  check(p.editor.geometry.lines.some(l => l.runs.length > 0) && await p.core.can_undo(), 'and the document is edited on as before');
+  const put = (path, body, more = {}) => status(path, { method: 'PUT', headers: { 'X-Dazy': '1', ...more }, body });
+  check(await status('/pdf/letter.xml', { method: 'PUT', body: bytes }) === 403 && await put('/pdf/letter.xml', bytes, { Origin: 'http://elsewhere.example' }) === 403, 'a PDF without the field of the page, or from another origin, is not written');
+  const refused = [await put('/pdf/nothing.xml', bytes), await put('/pdf/.hidden', bytes), await put('/pdf/parts%2F..%2F..%2Fletter.xml', bytes), await put('/pdf/%2Fetc%2Fhosts', bytes), await put('/pdf/parts', bytes)];
+  check(refused.every(s => s === 404), `nor one of a document that is not there, not the page's, out of the directory, or a directory (${refused.join()})`);
+  check(!existsSync(join(directory, 'nothing.pdf')) && !existsSync(join(directory, 'letter.pdf')), 'and none of that made a file');
+  // in pieces, as a book's comes: each goes on where the file ends
+  check(await new Desk(base).write_pdf('letter.xml', bytes, 1000), 'the PDF is written beside its document');
+  const lies = readFileSync(join(directory, 'letter.pdf'));
+  check(lies.length === bytes.length && lies.every((b, i) => b === bytes[i]), `letter.pdf is those bytes (${lies.length} of ${bytes.length})`);
+  check(await put('/pdf/letter.xml?at=7', 'x') === 409 && readFileSync(join(directory, 'letter.pdf')).length === bytes.length, 'a piece that does not go on where the file ends is refused');
+  check(await new Desk(base).write_pdf('parts/second.xml', bytes) && existsSync(join(directory, 'parts', 'second.pdf')), 'a document in a directory below has its PDF there');
+  check(on_disk('letter.xml') === readFileSync(join(directory, 'letter.xml'), 'utf8') && (await p.texts.changed()).join() === 'letter.xml', 'the text is not saved by it');
+  // how many times the document refused something says whether a reason is of this command
+  const before = await p.core.refusals();
+  await p.editor.insert('Q');
+  check(await p.core.refusals() === before, 'a command that is taken counts no refusal');
+  check(!await p.core.replace_text(await p.core.element_node(0), 0, 0, 'x') && await p.core.refusals() === before + 1, 'one the document type does not take counts one');
+}
+
+// ---- two hands on one text, brought together line by line ----
+{
+  const t = (...all) => all.map(line => line + '\n').join('');
+  const is = (got, text, conflicts, what) => check(got.text === text && got.conflicts === conflicts, `${what}: ${JSON.stringify(got)}`);
+  check(JSON.stringify(common(['a', 'b', 'c', 'd'], ['a', 'x', 'c', 'd', 'e'])) === '[[0,0],[2,2],[3,3]]', 'the lines two texts have in common');
+  is(merge3(t('a', 'b', 'c'), t('a', 'b', 'c'), t('a', 'B', 'c', 'd')), t('a', 'B', 'c', 'd'), 0, 'what one hand left alone is as the other has it');
+  is(merge3(t('a', 'b', 'c', 'd', 'e'), t('A', 'b', 'c', 'd', 'e'), t('a', 'b', 'c', 'd', 'E')), t('A', 'b', 'c', 'd', 'E'), 0, 'what each changed is kept');
+  is(merge3(t('a', 'b', 'c', 'd'), t('a', '1', 'b', 'c', 'd'), t('a', 'b', 'c', '2', 'd')), t('a', '1', 'b', 'c', '2', 'd'), 0, 'lines that came in on both sides');
+  is(merge3(t('a', 'b', 'c', 'd', 'e'), t('a', 'c', 'd', 'e'), t('a', 'b', 'c', 'd', 'E', 'f')), t('a', 'c', 'd', 'E', 'f'), 0, 'a line gone here, one changed there');
+  is(merge3(t('a', 'b'), t('a', 'x'), t('a', 'x')), t('a', 'x'), 0, 'both made the same of it');
+  is(merge3(t('a', 'b', 'c'), t('a', 'x', 'c'), t('a', 'y', 'c')), t('a', 'x', 'c'), 1, 'a line both changed, each its own way, is a conflict');
+  let wrong = 0;
+  for (let round = 0; round < 200; round++) {
+    let seed = round * 7919 + 13;
+    const draw = below => { seed = (seed * 48271) % 2147483647; return seed % below; };
+    const was = Array.from({ length: 30 + draw(30) }, (_, i) => `line ${i} ${draw(5)}`), mine = was.slice(), theirs = was.slice(), both = was.slice();
+    const third = Math.floor(was.length / 3);
+    for (let k = 0; k < 3; k++) { const i = draw(third - 1); mine[i] = `mine ${round} ${k}`; both[i] = mine[i]; }
+    for (let k = 0; k < 3; k++) { const i = was.length - 1 - draw(third - 1); theirs[i] = `theirs ${round} ${k}`; both[i] = theirs[i]; }
+    const got = merge3(t(...was), t(...mine), t(...theirs));
+    if (got.conflicts !== 0 || got.text !== t(...both)) wrong++;
+  }
+  check(wrong === 0, `changes drawn by chance in different parts of a text come together: ${wrong} of 200 did not`);
+}
+
+// ---- a file that changed under the editor is noticed and taken in ----
+{
+  const desk3 = new Desk(base);
+  const d = await open(desk3, 'three.xml', 'letter.dsl', 'xml.dcl');
+  const watch = new Watch(desk3, await desk3.tree());
+  const write = (path, text) => writeFileSync(join(directory, path), text);
+  const taken = async () => { const seen = await watch.look(); return { seen, ...await d.texts.take_in(seen.changed, d.lay, d.had) }; };
+  const into_line = async nth => { const lines = d.editor.geometry.lines.filter(l => l.runs.length > 0); const l = lines[nth < 0 ? lines.length + nth : nth]; await d.editor.click(l.page, l.x + 1000, l.top + l.height / 2); };
+  check((await watch.look()).changed.length === 0, 'nothing written, nothing seen');
+  // another hand writes a part that was not changed here: taken as it lies there
+  write('parts/first.xml', on_disk('parts/first.xml').replace('The first part', 'The first part, written again,'));
+  let got = await taken();
+  check(got.seen.changed.join() === 'parts/first.xml', `the file that was written is seen (${got.seen.changed.join()})`);
+  check(got.taken.join() === 'parts/first.xml' && got.merged.length === 0 && got.opened, `and taken in: ${JSON.stringify(got)}`);
+  check((await d.core.xml()).includes('The first part, written again, of the letter') && (await d.texts.changed()).length === 0, 'the document has it, and there is nothing to save');
+  check(d.editor.description.pages.length > 0 && d.editor.geometry.lines.some(l => l.runs.length > 0), 'and its pages are set');
+  // typed here in one file, written there in another: both are in the document
+  await into_line(-1);
+  await d.editor.insert('Y');
+  write('parts/first.xml', on_disk('parts/first.xml').replace('written again', 'written twice'));
+  got = await taken();
+  check(got.taken.join() === 'parts/first.xml' && got.opened, `a second writing is taken in: ${JSON.stringify(got)}`);
+  let xml = await d.core.xml();
+  check(xml.includes('written twice') && xml.includes('Y'), 'what was typed here in another file is carried over');
+  check((await d.texts.changed()).join() === 'parts/second.xml', `and is still to be saved: ${(await d.texts.changed()).join()}`);
+  saved = await d.texts.save();
+  check(saved.written.join() === 'parts/second.xml' && on_disk('parts/second.xml').includes('Y') && on_disk('parts/first.xml').includes('written twice'), `saved: ${JSON.stringify(saved)}`);
+  await watch.look();
+  // both hands in one file, in different lines: brought together
+  await into_line(0);
+  await d.editor.insert('Z');
+  write('three.xml', on_disk('three.xml').replace('between the two', 'between them'));
+  got = await taken();
+  check(got.taken.join() === 'three.xml' && got.merged.join() === 'three.xml', `one file changed here and there is brought together: ${JSON.stringify(got)}`);
+  const mine = new TextDecoder().decode(await d.core.file_bytes(0));
+  check(mine.includes('between them') && /<head>[^<]*Z[^<]*<\/head>/.test(mine), `it has what both hands did: ${JSON.stringify(mine.slice(140, 260))}`);
+  check((await d.texts.changed()).join() === 'three.xml', 'and is a document that is changed');
+  saved = await d.texts.save();
+  check(saved.written.join() === 'three.xml' && on_disk('three.xml') === mine, `saved over what lay there: ${JSON.stringify(saved)}`);
+  await watch.look();
+  // both in the same line: a conflict -- nothing is taken in, and nothing written over
+  await into_line(0);
+  await d.editor.insert('Q');
+  xml = await d.core.xml();
+  write('three.xml', on_disk('three.xml').replace('<head>', '<head>Theirs: '));
+  const theirs = on_disk('three.xml');
+  got = await taken();
+  check(got.conflicts.join() === 'three.xml' && got.taken.length === 0 && !got.opened, `a line both changed is a conflict: ${JSON.stringify(got)}`);
+  check(await d.core.xml() === xml && await d.core.can_undo(), 'the document stays as it is, with what can be taken back');
+  saved = await d.texts.save();
+  check(saved.moved.join() === 'three.xml' && on_disk('three.xml') === theirs, `and what lies there is not written over: ${JSON.stringify(saved)}`);
+  // what lies there is no document: not taken in, the document as it was
+  const e = await open(new Desk(base), 'three.xml', 'letter.dsl', 'xml.dcl');
+  const watch_e = new Watch(desk3, await desk3.tree());
+  { const l = e.editor.geometry.lines.find(l => l.runs.length > 0); await e.editor.click(l.page, l.x + 1000, l.top + l.height / 2); }
+  await e.editor.insert('K');
+  xml = await e.core.xml();
+  write('parts/second.xml', '<p>no end');
+  let seen = await watch_e.look();
+  got = await e.texts.take_in(seen.changed, e.lay, e.had);
+  check(got.failed.join() === 'parts/second.xml' && got.taken.length === 0, `what is no document is not taken in: ${JSON.stringify(got)}`);
+  check(await e.core.xml() === xml && (await e.texts.changed()).length === 1, 'the document is as it was, with what was typed');
+  write('parts/second.xml', second);
+  seen = await watch_e.look();
+  got = await e.texts.take_in(seen.changed, e.lay, e.had);
+  // a part that is new, in a file of its own, and the document that now names it
+  write('parts/third.xml', '<p>A third part, written by another hand into a file that was not there.</p>\n');
+  write('three.xml', on_disk('three.xml').replace(']>', '<!ENTITY third SYSTEM "parts/third.xml">\n]>').replace('&second;', '&second;\n  &third;'));
+  seen = await watch_e.look();
+  got = await e.texts.take_in(seen.changed, e.lay, e.had);
+  check(got.taken.slice().sort().join() === 'parts/third.xml,three.xml' && got.opened && got.failed.length === 0, `a part in a new file comes in with the document that names it: ${JSON.stringify(got)}`);
+  check(e.texts.paths.join() === 'three.xml,parts/first.xml,parts/second.xml,parts/third.xml' && (await e.core.xml()).includes('A third part') && (await e.core.xml()).includes('K'), `and is one of its files, beside what was typed (${e.texts.paths.join()})`);
+  saved = await e.texts.save();
+  check(saved.written.length === 1 && saved.moved.length + saved.failed.length === 0 && on_disk('parts/third.xml').startsWith('<p>A third part'), `what was typed is saved into its file, the new part lies as it was written: ${JSON.stringify(saved)}`);
+  await watch_e.look();
+  // a stylesheet written: the pages are set again, the document stays open
+  await e.editor.insert('L');
+  const before = JSON.stringify(e.editor.description);
+  write('letter.dsl', on_disk('letter.dsl').replace('font-size: 10pt', 'font-size: 11pt'));
+  seen = await watch_e.look();
+  got = await e.texts.take_in(seen.changed, e.lay, e.had);
+  check(got.taken.join() === 'letter.dsl' && !got.opened && await e.core.can_undo(), `a stylesheet that was written is taken in without opening the document anew: ${JSON.stringify(got)}`);
+  check(JSON.stringify(e.editor.description) !== before, 'and the pages are set by it');
+}
+
 if (failed) { console.log(`dazy-app: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-app: PASS (${checks} checks: what the server refuses; a letter read from the directory through it, set, typed into and saved where it lies; a file another hand wrote left alone; keys that do not wait for their pages; a letter of three files saved into the file that changed)`);
+console.log(`dazy-app: PASS (${checks} checks: what the server refuses; a letter read from the directory through it, set, typed into and saved where it lies; a file another hand wrote left alone; keys that do not wait for their pages; a letter of three files saved into the file that changed; the PDF written beside the text; files that changed in the directory taken in, with what was changed here, and left alone where both changed the same lines)`);

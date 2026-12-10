@@ -13,15 +13,16 @@
 // of DocBook, the handles this page has for DocBook (handles/docbook.json).
 // The bar of buttons is made from them.
 import { MemoryFiles } from './wasi.mjs';
-import { Core, LOCKED, ATOMIC } from './core.mjs';
+import { Core, LOCKED, ATOMIC, REFUSED, INVALID } from './core.mjs';
 import { Engine } from './engine.mjs';
 import { Editor, prolog_of } from './editor.mjs';
 import { View } from './view.mjs';
-import { Desk, Texts } from './desk.mjs';
+import { Desk, Texts, Watch, is_read } from './desk.mjs';
 import { EngineBeside } from './beside.mjs';
 import { bar } from './bar.mjs';
 import { path_bar } from './path.mjs';
 import { words } from './words.mjs';
+import { finder } from './find.mjs';
 
 const said = document.getElementById('said');
 const state = document.getElementById('state');
@@ -52,7 +53,7 @@ try {
     document.getElementById('name').textContent = name;
     document.title = `${name} — dazy`;
     let started = performance.now();
-    const { files, left } = await desk.files({ told: (read, all) => { said.textContent = `reading the directory: ${read} of ${all} files`; } });
+    const { files, left, tree } = await desk.files({ told: (read, all) => { said.textContent = `reading the directory: ${read} of ${all} files`; } });
     if (!files['/work/' + name]) throw new Error(`${name} is not in the directory${left.includes(name) ? ' as a file this page reads (too large?)' : ''}`);
     const read_ms = Math.round(performance.now() - started);
     said.textContent = `opening ${name}`;
@@ -82,8 +83,12 @@ try {
     if (opened.status !== 0) throw new Error(`${name} is not opened (${opened.status})\n${opened.messages}`);
     const open_ms = Math.round(performance.now() - started);
     // what the user may not change, and what comes and goes as a whole
-    for (const element of handles.locked ?? []) await core.protect(LOCKED, element);
-    for (const element of handles.atomic ?? []) await core.protect(ATOMIC, element);
+    // (said again whenever the document is opened anew)
+    const settle = async () => {
+      for (const element of handles.locked ?? []) await core.protect(LOCKED, element);
+      for (const element of handles.atomic ?? []) await core.protect(ATOMIC, element);
+    };
+    await settle();
     const view = new View(editor, document.getElementById('pages'), { roles: handles.roles ?? {}, bytes_of: path => files['/work/' + path] ?? null });
     await view.refresh();
     // (who shows what the selection has is told after every command)
@@ -95,8 +100,11 @@ try {
     const texts = new Texts(core, desk);
     const held = await texts.begin();
     let changed = false, saving = false;
+    // (what was said stays until the next key or button: `said_now`)
+    let said_now = false;
     const save_button = document.getElementById('save'), undo_button = document.getElementById('undo'), redo_button = document.getElementById('redo');
-    const tell = (text, kind = '') => { state.textContent = text; state.className = kind; };
+    const tell = (text, kind = '') => { state.textContent = text; state.className = kind; said_now = true; };
+    for (const what of ['keydown', 'mousedown']) document.addEventListener(what, () => { said_now = false; }, true);
     const show = async () => {
       undo_button.disabled = !await core.can_undo();
       redo_button.disabled = !await core.can_redo();
@@ -123,7 +131,9 @@ try {
     view.on_change = async () => {
       if (held && !saving) {
         const now = (await texts.changed()).length > 0;
-        if (now !== changed) tell(now ? 'changed' : '', now ? 'changed' : '');
+        // (what was just said -- a taking in, a reason -- stays until the
+        // next key or button)
+        if (!said_now && (now !== changed || state.className === 'wrong')) { tell(now ? 'changed' : '', now ? 'changed' : ''); said_now = false; }
         changed = now;
       }
       await show();
@@ -150,8 +160,140 @@ try {
     said.textContent = `${name}, set by ${stylesheet}: ${pages} page${pages === 1 ? '' : 's'}; the directory read in ${read_ms} ms, the document opened and set in ${open_ms} ms`
       + (held ? `; saved into ${texts.paths.length === 1 ? 'its file' : `its ${texts.paths.length} files`}${handles_said}`
         : `\nNOT SAVED IN PLACE: the files are not held -- ${WHY[texts.why.why] ?? texts.why.why}${texts.why.path ? ` (${texts.why.path}, byte ${texts.why.at})` : ''}`);
+    // finding and replacing (Ctrl+F, Cmd+F)
+    finder(document.getElementById('find'), editor, view);
+    // (also where the keys are not in the text: the page was just opened)
+    document.addEventListener('keydown', event => {
+      if (!event.defaultPrevented && (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        view.on_find('');
+      }
+    });
+
+    // A COMMAND THE DOCUMENT DID NOT TAKE says why.
+    view.on_refused = ({ reason, detail, name: element }) => {
+      const where = element ? ` (${element})` : '';
+      const why = reason === REFUSED.PROTECTED ? `this is not to be changed${where}`
+        : reason !== REFUSED.INVALID ? 'that cannot be done here'
+          : detail === INVALID.IDREF ? `something refers to what would go${where}`
+            : detail === INVALID.ID ? `two elements cannot have one ID${where}`
+              : detail === INVALID.REQUIRED ? `an attribute that must be there would be missing${where}`
+                : detail === INVALID.VALUE || detail === INVALID.ATTRIBUTE ? `the document type does not take that attribute so${where}`
+                  : `the document type does not take that here${where}`;
+      tell(`not done: ${why}`, 'wrong');
+    };
+
+    // THE PDF, written by the engine that sets the pages, beside the text
+    // (book.xml: book.pdf).
+    const pdf_button = document.getElementById('pdf');
+    pdf_button.disabled = false;
+    pdf_button.addEventListener('mousedown', event => event.preventDefault());
+    pdf_button.addEventListener('click', () => {
+      pdf_button.disabled = true;
+      const started = performance.now();
+      let bytes = null, failed = '', pages = 0;
+      tell('writing the PDF');
+      view.run(async () => {
+        try { bytes = await editor.pdf(); pages = editor.description.pages.length; } catch (error) { failed = String(error.message).split('\n').slice(0, 2).join(' '); }
+      }).then(async () => {
+        const beside = name.replace(/\.[^./]*$/, '') + '.pdf';
+        if (bytes && await desk.write_pdf(name, bytes))
+          tell(`${beside} written: ${pages} page${pages === 1 ? '' : 's'}, ${(bytes.length / 1e6).toFixed(1)} MB, in ${Math.round(performance.now() - started)} ms -- the document as it stands${changed ? ' (it is not saved)' : ''}`);
+        else tell(`the PDF is not written${failed ? ': ' + failed : ''}`, 'wrong');
+        pdf_button.disabled = false;
+        view.input.focus({ preventScroll: true });
+      });
+    });
+
+    // THE DOCUMENTS OF THE DIRECTORY: another one is opened in the place
+    // of this one (what is not saved is asked about first).
+    const chooser = document.getElementById('documents');
+    const is_document = bytes => /^\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*<!DOCTYPE\s/.test(new TextDecoder().decode(bytes.subarray(0, 4000)));
+    const documents = Object.keys(files).map(path => path.slice('/work/'.length)).filter(path => /\.xml$/i.test(path) && is_document(files['/work/' + path])).sort();
+    if (documents.length > 1) {
+      for (const path of documents) chooser.appendChild(new Option(path, path));
+      chooser.value = name;
+      chooser.hidden = false;
+      document.getElementById('name').hidden = true;
+      chooser.addEventListener('change', () => {
+        const to = new URLSearchParams(location.search);
+        to.set('document', chooser.value);
+        to.set('stylesheet', stylesheet);
+        if (declaration) to.set('declaration', declaration);
+        // (if the user stays with what is not saved: the name of this one again)
+        setTimeout(() => { chooser.value = name; }, 0);
+        location.search = to.toString();
+      });
+    }
+
+    // A FILE THAT CHANGED UNDER THE EDITOR -- another hand wrote it, a
+    // program did -- is noticed and taken in (Texts.take_in): when the
+    // window gets the keys again, and every two seconds while it is seen.
+    const watch = new Watch(desk, tree);
+    const lay = async (next, whole) => {
+      for (const [path, bytes] of Object.entries(next)) {
+        files['/work/' + path] = bytes;
+        core.files.write('/work/' + path, bytes);
+        engine.files.write('/work/' + path, bytes);
+      }
+      try {
+        if (whole) {
+          editor.prolog = prolog_of(new TextDecoder().decode(files['/work/' + name]));
+          if ((await editor.open(name)).status !== 0) return false;
+          await settle();
+        } else await editor.set();
+      } catch (error) {
+        console.error(error);
+        return false;
+      }
+      return true;
+    };
+    // (a file changed here and there in the same lines is held against
+    // what lies there at every look, until one of the two hands gives way)
+    let looking = false, apart = [];
+    const look = async () => {
+      if (looking || saving || !held || document.visibilityState !== 'visible') return;
+      looking = true;
+      try {
+        const seen = await watch.look();
+        const ours = [...new Set([...apart, ...seen.changed.filter(path => files['/work/' + path] !== undefined || is_read(path))])];
+        if (ours.length === 0) return;
+        await view.run(async () => {
+          // (the caret stays in its element, where that is still there)
+          const focus = await core.kept(1);
+          const at = focus ? { index: await core.element_index(focus.holder), name: await core.name(focus.holder), at: focus.at } : null;
+          const result = await texts.take_in(ours, lay, path => files['/work/' + path] ?? null);
+          if (result.opened && result.failed.length === 0 && at && at.index >= 0) {
+            const node = await core.element_node(at.index);
+            if (node >= 0 && await core.name(node) === at.name) {
+              const place = Math.min(at.at, await core.units(node));
+              if (await core.keep(1, node, place, true)) await core.keep(0, node, place, true);
+            }
+          }
+          const were_apart = apart.length > 0;
+          apart = result.conflicts;
+          if (result.conflicts.length > 0) {
+            const text = `changed in the directory and here, in the same lines: ${result.conflicts.join(', ')} -- not taken in, and not written over`;
+            if (state.textContent !== text) tell(text, 'wrong');
+          }
+          else if (result.failed.length > 0)
+            tell(`what lies in the directory now is no document that opens and sets: ${result.failed.join(', ')} -- not taken in`, 'wrong');
+          else if (result.taken.length > 0)
+            tell(`taken in from the directory: ${result.taken.join(', ')}${result.merged.length ? ` -- with what was changed here (${result.merged.join(', ')})` : ''}`, result.merged.length ? 'changed' : '');
+          else if (were_apart) tell(changed ? 'changed' : '', changed ? 'changed' : '');
+        });
+      } catch (error) {
+        console.error(error);
+      } finally {
+        looking = false;
+      }
+    };
+    window.addEventListener('focus', look);
+    document.addEventListener('visibilitychange', look);
+    setInterval(look, 2000);
+
     // for a look from the console
-    globalThis.dazy = { editor, view, core, engine, desk, texts, save };
+    globalThis.dazy = { editor, view, core, engine, desk, texts, save, look };
 
     // SPELLING: the dictionaries the program was started with, each for its
     // language (they lie where the machine keeps them, not in the
@@ -165,7 +307,11 @@ try {
       if (!files['/work/' + own]) return;
       // (the file as it lies there now: another page may have written a word)
       const now = listed(await desk.read(own));
-      if (!now.includes(word)) await desk.write(own, new TextEncoder().encode([...now, word].join('\n') + '\n'));
+      if (!now.includes(word)) {
+        const bytes = new TextEncoder().encode([...now, word].join('\n') + '\n');
+        // (the page's own writing is nothing to take in)
+        if (await desk.write(own, bytes)) files['/work/' + own] = bytes;
+      }
     };
     words(document.getElementById('words'), editor, view, { learned });
     const spelled = [];

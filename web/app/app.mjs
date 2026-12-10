@@ -22,6 +22,7 @@ import { View } from './view.mjs';
 import { bar } from './bar.mjs';
 import { path_bar } from './path.mjs';
 import { words } from './words.mjs';
+import { finder } from './find.mjs';
 
 const said = document.getElementById('said');
 const asked = new URLSearchParams(location.search);
@@ -29,47 +30,6 @@ const name = asked.get('document') ?? 'letter.xml';
 const stylesheet = asked.get('stylesheet') ?? 'letter.dsl';
 const also = (asked.get('also') ?? 'letter.dtd').split(',').filter(n => n);
 const handles_name = asked.get('handles') ?? 'letter.json';
-
-// Finding and replacing (Ctrl+F): a text to find, what to put in its
-// place, on and back, one and all. The Enter key finds the next (with the
-// Shift key the one before), the Escape key closes.
-function finder(element, editor, view) {
-  const field = (hint) => { const f = document.createElement('input'); f.placeholder = hint; element.appendChild(f); return f; };
-  const button = (label, command) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = label;
-    b.addEventListener('click', command);
-    element.appendChild(b);
-    return b;
-  };
-  const text = field('find'), replacement = field('replace with');
-  const exact = document.createElement('input'), exact_label = document.createElement('label'), said = document.createElement('span');
-  exact.type = 'checkbox';
-  const options = () => ({ exact: exact.checked });
-  const say = (found) => { said.textContent = found === 0 ? 'not found' : found === 2 ? 'from the other end' : ''; };
-  const find = (backward) => view.run(async () => say(await editor.find(text.value, { ...options(), backward })));
-  button('\u2039', () => find(true));
-  button('\u203a', () => find(false));
-  button('replace', () => view.run(async () => say((await editor.replace(text.value, replacement.value, options())).found)));
-  button('all', () => view.run(async () => { said.textContent = `${await editor.replace_all(text.value, replacement.value, options())} replaced`; }));
-  exact_label.append(exact, ' Aa');
-  element.append(exact_label, said);
-  button('\u00d7', () => close());
-  const close = () => { element.hidden = true; view.input.focus({ preventScroll: true }); };
-  element.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { event.preventDefault(); close(); }
-    else if (event.key === 'Enter' && event.target === text) { event.preventDefault(); find(event.shiftKey); }
-    else if (event.key === 'Enter' && event.target === replacement) { event.preventDefault(); view.run(async () => say((await editor.replace(text.value, replacement.value, options())).found)); }
-  });
-  view.on_find = (selected) => {
-    element.hidden = false;
-    if (selected && !selected.includes('\n')) text.value = selected;
-    said.textContent = '';
-    text.focus();
-    text.select();
-  };
-}
 
 // Beside the pages: the structure of the document (a click goes to the
 // element), the attributes of the element the caret is in, or of one it is

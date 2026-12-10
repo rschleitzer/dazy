@@ -268,6 +268,19 @@ export class Editor {
     if (this.on_set) this.on_set(this);
   }
 
+  // THE DOCUMENT AS IT STANDS, AS A PDF: the bytes the engine writes for
+  // it with the stylesheet that sets the pages shown -- the same engine,
+  // the same text, so its pages are those pages.
+  async pdf() {
+    await this.fresh();
+    const args = ['-t', 'pdf', '-o', 'dazy-document.pdf', '-d', this.stylesheet, ...this.more];
+    if (this.declaration) args.push(this.declaration);
+    args.push('dazy-document.xml');
+    const { status, stderr } = await this.engine.run(args);
+    if (status !== 0 || stderr) throw new Error(`the engine did not write the PDF: status ${status}\n${stderr}`);
+    return this.engine.files.read(`${this.work}/dazy-document.pdf`);
+  }
+
   // ---- places and edges ----
 
   // the place an edge of the page is: { holder, at }

@@ -27,7 +27,7 @@ import { Library } from './library.mjs';
 // why a step was refused (`refusal().reason`), and what was not valid
 // (`refusal().detail` of INVALID)
 export const REFUSED = { NODE: 1, RANGE: 2, ATTACHED: 3, INSIDE: 4, NAME: 5, SIBLING: 6, STEP: 7, INVALID: 8, PROTECTED: 9 };
-export const INVALID = { ROOT: 1, UNDECLARED: 2, CONTENT: 3, ATTRIBUTE: 4, VALUE: 5, REQUIRED: 6, ID: 7 };
+export const INVALID = { ROOT: 1, UNDECLARED: 2, CONTENT: 3, ATTRIBUTE: 4, VALUE: 5, REQUIRED: 6, ID: 7, IDREF: 8 };
 // the kinds of node
 export const KIND = { DOCUMENT: 0, ELEMENT: 1, TEXT: 2, FRAGMENT: 3 };
 // what a rule makes of an element
@@ -238,6 +238,10 @@ export class Core {
   unwrap(element, host = false) { return this.#step('dazy_unwrap', host, [element]); }
   set_attribute(element, name, value, host = false) { return this.#step('dazy_set_attribute', host, [element], [name, value]); }
   remove_attribute(element, name, host = false) { return this.#step('dazy_remove_attribute', host, [element], [name]); }
+  // how many times something was refused since the document was opened:
+  // asked before a command and after it, it says whether `refusal` is of
+  // that command
+  refusals() { return this.#ask('dazy_refused_count'); }
   // why the last step asked was refused, and the node that was in the way
   async refusal() {
     return { reason: await this.#ask('dazy_refused_reason'), detail: await this.#ask('dazy_refused_detail'), node: await this.#ask('dazy_refused_node') };
