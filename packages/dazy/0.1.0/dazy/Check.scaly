@@ -3917,6 +3917,91 @@ define Check
         0
     }
 
+    ; What changed since it was last asked, where it is more than text:
+    ; the one element whose content changed, and the elements in it that
+    ; came, went or stand in another now.
+    procedure test_changed() returns int io
+    {
+        var folder String("/tmp/dazy-test-docbook")
+        Directory.create(folder)
+        File.write_from_string("/tmp/dazy-test-docbook/docbook.dtd", File.read_to_string("tests/data/docbook.dtd"))
+        File.write_from_string("/tmp/dazy-test-docbook/changed.xml", "<?xml version=\"1.0\"?>\n<!DOCTYPE book SYSTEM \"docbook.dtd\">\n<book><title>T</title><chapter><title>C</title><para>one <emphasis>two</emphasis> three</para><para>four</para><para>five <emphasis>six</emphasis></para></chapter><chapter><title>D</title><para>seven</para></chapter></book>\n")
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-docbook/changed.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        ; book 0, title 1, chapter 2, title 3, para 4, emphasis 5, para 6,
+        ; para 7, emphasis 8, chapter 9, title 10, para 11
+        let chapter s.element_node(2) as u32
+        let first s.element_node(4) as u32
+        let second s.element_node(6) as u32
+        let third s.element_node(7) as u32
+        s.typed_begin()
+        if s.changed() <> 0
+            return 2
+        ; text: the paragraph, and no element in it comes or goes
+        if s.replace_text(false, second, 1, 1, "x") <> 1
+            return 3
+        if (s.changed() <> 1) || (s.changed_element() <> 6) || (s.changed_at() <> 7) || (s.changed_was() <> 0) || (s.changed_now() <> 0)
+            return 4
+        ; a paragraph split: it stays, its second half comes behind it
+        s.typed_begin()
+        if s.split(false, second, 2) <> 1
+            return 5
+        if (s.changed() <> 1) || (s.changed_element() <> 6) || (s.changed_at() <> 7) || (s.changed_was() <> 0) || (s.changed_now() <> 1)
+            return 6
+        ; ... split before a mark: the mark goes into the second half and is
+        ; the element it was -- the half comes where the mark stood
+        s.typed_begin()
+        if s.split(false, first, 4) <> 1
+            return 7
+        if (s.changed() <> 1) || (s.changed_element() <> 4) || (s.changed_at() <> 5) || (s.changed_was() <> 0) || (s.changed_now() <> 1)
+            return 8
+        ; taken back: the half goes
+        s.typed_begin()
+        s.group()
+        if s.replace_text(false, third, 0, 0, "y") <> 1
+            return 9
+        s.typed_begin()
+        if (s.undo() < 1) || (s.changed() <> 1) || (s.changed_was() <> 0) || (s.changed_now() <> 0)
+            return 10
+        ; an attribute: the element with all in it, in what it is in
+        s.typed_begin()
+        if s.set_attribute(false, s.element_node(4) as u32, "lang", "de") <> 1
+            return 11
+        if (s.changed() <> 1) || (s.changed_element() <> 2) || (s.changed_at() <> 4) || (s.changed_was() <> 1) || (s.changed_now() <> 1)
+            return 12
+        ; two steps in two paragraphs: the chapter, from the first to the last
+        s.typed_begin()
+        let a s.element_node(4) as u32
+        let b s.element_node(8) as u32
+        if (s.replace_text(false, a, 0, 0, "p") <> 1) || (s.split(false, b, 1) <> 1)
+            return 13
+        if (s.changed() <> 1) || (s.changed_element() <> 2)
+            return 14
+        if (s.changed_at() <> 4) || ((s.changed_at() + s.changed_now()) <> 10) || (s.changed_was() <> (s.changed_now() - 1))
+            return 15
+        ; a step in a paragraph and one in what its chapter is in: the
+        ; chapter, too, is among what changed in the book
+        s.typed_begin()
+        if (s.replace_text(false, s.element_node(4) as u32, 0, 0, "z") <> 1) || (s.set_attribute(false, s.element_node(2) as u32, "lang", "en") <> 1)
+            return 18
+        if (s.changed() <> 1) || (s.changed_element() <> 0) || (s.changed_at() <> 2)
+            return 19
+        ; in two chapters: the book
+        s.typed_begin()
+        if (s.replace_text(false, s.element_node(4) as u32, 0, 0, "q") <> 1) || (s.replace_text(false, s.element_node(s.element_count() as u32 - 1) as u32, 0, 0, "r") <> 1)
+            return 16
+        if (s.changed() <> 1) || (s.changed_element() <> 0)
+            return 17
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
+        0
+    }
+
     ; The words not spelled right are kept, and after a step that changed
     ; the text of one element only those around it are looked up again:
     ; after steps drawn by chance over a document of DocBook's shape, what

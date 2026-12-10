@@ -295,6 +295,22 @@ export class Core {
     });
   }
   typed_begin() { return this.#ask('dazy_typed_begin'); }
+  // ... and where it is more than that: null (nothing), 'more', or
+  // { parent, at, was, now } -- the content of ONE element is another and
+  // nothing else: `parent` that element (its number in the order of the
+  // document), and from the element `at` on, `now` elements stand where
+  // `was` stood; every other element is the one it was, in what it was
+  // in. What an engine that keeps what it made of the document is told,
+  // to set the changed one with it.
+  changed() {
+    return this.#one(async () => {
+      const state = await this.#call('dazy_changed');
+      if (state === 0) return null;
+      if (state !== 1) return 'more';
+      const parent = await this.#call('dazy_changed_element'), at = await this.#call('dazy_changed_at'), now = await this.#call('dazy_changed_now'), was = await this.#call('dazy_changed_was');
+      return parent < 0 || at <= parent || now < 0 || was < 0 ? 'more' : { parent, at, was, now };
+    });
+  }
 
   // ---- origins ----
   // how many elements the document has

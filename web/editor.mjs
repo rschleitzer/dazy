@@ -207,6 +207,7 @@ export class Editor {
     this.synced = false;
     this.settings = 0;
     this.keys = 0;
+    this.changes = 0;
     this.blocks_told = null;
   }
 
@@ -275,6 +276,27 @@ export class Editor {
           throw new Error(`the engine did not set the key: status ${set.status}\n${set.stderr}`);
         }
       }
+      // More than text, but the content of one element and nothing else:
+      // the engine sets the changed document with what it kept of the one
+      // before -- what is not in that element is taken as it was made.
+      const changed = typed === 'more' && typeof this.engine.change === 'function' ? await this.core.changed() : null;
+      if (changed !== null && changed !== 'more') {
+        const xml = await this.core.xml();
+        this.engine.files.write(`${this.work}/dazy-document.xml`, this.prolog + xml + '\n');
+        const set = await this.engine.change(this.#arguments(true), changed);
+        if (set.status === 0 && !set.stderr) {
+          this.text = xml;
+          await this.core.typed_begin();
+          this.loose = true;
+          this.changes++;
+          await this.#take(set, false);
+          return;
+        }
+        if (set.status !== 'whole' && set.status !== 0) {
+          this.synced = false;
+          throw new Error(`the engine did not set the changed document: status ${set.status}\n${set.stderr}`);
+        }
+      }
     }
     // (until the pages are those of the document as it is now, no key is
     // set from what the engine kept)
@@ -283,9 +305,7 @@ export class Editor {
     const xml = await this.core.xml();
     this.text = xml;
     this.engine.files.write(`${this.work}/dazy-document.xml`, this.prolog + xml + '\n');
-    const args = ['-t', 'canvas', '--origins', ...(keeps ? ['--apart'] : []), '-o', 'dazy-document.json', '-d', this.stylesheet, ...this.more];
-    if (this.declaration) args.push(this.declaration);
-    args.push('dazy-document.xml');
+    const args = this.#arguments(keeps);
     this.loose = false;
     this.settings++;
     if (keeps) {
@@ -299,6 +319,14 @@ export class Editor {
     this.description = JSON.parse(this.engine.files.text(`${this.work}/dazy-document.json`));
     this.changed = null;
     await this.#placed(this.description.pages, true);
+  }
+
+  // what the engine is run with
+  #arguments(apart) {
+    const args = ['-t', 'canvas', '--origins', ...(apart ? ['--apart'] : []), '-o', 'dazy-document.json', '-d', this.stylesheet, ...this.more];
+    if (this.declaration) args.push(this.declaration);
+    args.push('dazy-document.xml');
+    return args;
   }
 
   // The whole document set, if the pages are those of keys set from what

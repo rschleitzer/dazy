@@ -371,6 +371,43 @@ procedure dazy_typed_begin() mutable session extern {
         session.typed_begin()
 }
 
+; What changed since then, where it is more than the text of a run: 0
+; nothing, 1 the content of ONE element and nothing else -- that element
+; (its number in the order of the document), the index of the first
+; element in it that came, went or stands in another now, how many stand
+; there now and how many stood there; every other element is the one it
+; was, in what it was in --, 2 more. That is what an engine that keeps
+; what it made of the document is told, to set the changed one with it.
+procedure dazy_changed() returns i32 mutable session extern {
+    if session = null
+        return 2
+    session.changed()
+}
+
+procedure dazy_changed_element() returns i32 mutable session extern {
+    if session = null
+        return 0 - 1
+    session.changed_element()
+}
+
+procedure dazy_changed_at() returns i32 mutable session extern {
+    if session = null
+        return 0 - 1
+    session.changed_at()
+}
+
+procedure dazy_changed_now() returns i32 mutable session extern {
+    if session = null
+        return 0 - 1
+    session.changed_now()
+}
+
+procedure dazy_changed_was() returns i32 mutable session extern {
+    if session = null
+        return 0 - 1
+    session.changed_was()
+}
+
 procedure dazy_typed_element() returns i32 mutable session extern {
     if session = null
         return 0 - 1

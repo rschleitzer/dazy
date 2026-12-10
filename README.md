@@ -600,9 +600,19 @@ it was set, and the places kept with the pages were after every command
 those of every page worked out anew. A step taken back or taken again is
 such a key where it is text of one run that comes back -- the characters
 typed since the hand last rested go back in a tenth of a second and not in
-eight. Not here: a key that changes more than text -- the Enter key, a
-mark, an element that comes or goes, and such a step taken back -- is a
-setting of the whole document, 0.7 to 0.9 s in that book; one key in some
+eight. And a key that changes more than text -- the Enter key, a mark, an
+element that comes or goes, and such a step taken back -- is not the whole
+book set either: the core says what of the document is another (`changed`:
+the content of ONE element, and in it the elements that came, went or
+stand in another now; every other element is the one it was), and the
+engine sets the changed document with what it kept of the one before --
+the rules of that element and of those it is in are evaluated, what did
+not change is taken as it was made. The Enter key in that book is on the
+screen in half a second, where it took nine tenths. Such pages, too, are
+what they are until the hand rests: the number of an item behind one that
+came in is the old one till then. Not here: that half second is the rules
+of the elements the change is in -- of the book, which makes the table of
+contents again -- and the pages behind the change read anew; one key in some
 hundreds makes a line more that moves lines to other pages, and takes twice
 as long as the others (127 ms where 17 pages are other); a text shown
 where the stylesheet makes a string of it (a title in the contents of some
@@ -680,8 +690,9 @@ held (Ctrl+Shift+V) what is put in is the text.
 
 It needs Scaly 0.2.38 or newer: the tests of the package call `print`, and
 the session has a method named `unwrap`. And an engine built from a dazzle
-of 2026-12-10 or newer (the one whose `web/engine.mjs` has a `Session`:
-the application and two of the tests keep the engine with it), which says
+of 2026-12-10 or newer (the one whose `Session` of `web/engine.mjs` has
+`change`: the application and two of the tests keep the engine with it),
+which says
 with every line the paragraph it was made for (without it
 the editor knows no paragraphs) -- also for a paragraph made in a mode, a
 heading, and for one filled with what a descendant holds, a cell of
@@ -698,7 +709,8 @@ paragraphs, and where the time goes: about 4 ms a stroke for five small
 pages, 25 ms for a thousand lines, two thirds of it the engine. An editor
 given an engine that keeps what it made (one with `set` and `type`, as
 dazzle's `Session` and the application's worker) asks it for the pages
-that are other, and for a key set from the pages kept.
+that are other, for a key set from the pages kept, and -- if it has
+`change` -- for a changed document set with what it kept.
 
 ```sh
 tests/run.sh        # needs an installed Scaly, and dazzle's package opensp

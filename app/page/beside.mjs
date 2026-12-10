@@ -72,6 +72,13 @@ export class EngineBeside {
     await this.#ask({ renew: true });
   }
 
+  // the document changed, in the content of one element: set with what
+  // the engine kept of the one before
+  async change(args, said) {
+    const { status, stderr, head, count, changed } = await this.#ask({ change: [args, said] });
+    return { status, stdout: '', stderr, head, count, changed };
+  }
+
   async type(element, from, count, text) {
     const { status, stderr, head, count: pages, changed } = await this.#ask({ type: [element, from, count, text] });
     return { status, stderr, head, count: pages, changed };

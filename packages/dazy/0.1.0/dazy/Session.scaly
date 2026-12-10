@@ -78,6 +78,20 @@ define Session
     var typed_holder: u32
     var typed_run: u32
     var typed_count: u32
+    ; ... and where it was more than that (`changed`): 0 nothing, 1 the
+    ; content of ONE element (`changed_parent`) -- and in it the elements
+    ; from `changed_first` on (an index in the order of the document) up
+    ; to `changed_behind` before the document's last: they came, went or
+    ; stand in something else now; every other element is the element it
+    ; was, in what it was in --, 2 more. And how many elements the
+    ; document had, and how many steps were looked at. For a host whose
+    ; engine sets a changed document with what it kept of the one before.
+    var changed_state: u32
+    var changed_parent: u32
+    var changed_first: u32
+    var changed_behind: u32
+    var changed_count: u32
+    var changed_steps: u32
 
     var kept_node: ref[Array[u32]]
     var kept_offset: ref[Array[u32]]
@@ -193,7 +207,7 @@ define Session
         let source_page Page.allocate_page()
         let source Source.read(source_page, t, dtd, path)
         status := 0
-        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source)
+        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, 2, NONE, 0, 0, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source)
     }
 
     ; the pages of the session go back; the one it was opened on is its
@@ -1152,6 +1166,7 @@ define Session
         var count: u32 0
         if run <> NONE
             count := run_length(s.node, run)
+        changes_of(s, run)
         var inverse Step(S_REFUSED, NONE, R_STEP, 0, NONE, NONE, 0, false, String())
         if as_host
             inverse := document.step(s)
@@ -1163,6 +1178,169 @@ define Session
         stale := true
         changed_by(s.node, run, count)
         1
+    }
+
+    ; What a step is to the elements, seen BEFORE it is taken (and so of a
+    ; step that is refused too: more is said then than was, which costs a
+    ; setting and no more). The element whose content it changes -- which
+    ; stays the element it was, and is made anew with what is in it --,
+    ; and the elements in it that come, go, or stand in another element
+    ; behind the step:
+    ;   replace    the holder; the elements that go and those that come
+    ;   wrap       the holder; the wrapper, and what it is laid around
+    ;   split      the element; its second half, which comes (what goes
+    ;              into that half stays what it was: the half is an
+    ;              element as the first)
+    ;   join       the element; the one behind it, which goes
+    ;   unwrap     what the element is in; the element and all in it
+    ;   attribute  what the element is in; the element and all in it
+    procedure changes_of(mutable this: ref[Session], s: Step, run: u32)
+    {
+        if changed_state = 2
+            return
+        ; (the text of a run, which is most steps: no element comes or
+        ; goes, and where that is in the order of the document is not
+        ; looked up while nothing else changes -- `changed_first` NONE)
+        if run <> NONE
+        {
+            if changed_state = 0
+            {
+                changed_state := 1
+                changed_parent := s.node
+                changed_first := NONE
+                return
+            }
+            if (changed_first = NONE) && (changed_parent = s.node)
+                return
+        }
+        changed_place()
+        changed_steps := changed_steps + 1
+        if changed_steps > 64
+        {
+            changed_state := 2
+            return
+        }
+        var k s.node
+        var lo: u32 0
+        var hi: u32 0
+        if (s.kind = S_REPLACE) || (s.kind = S_WRAP)
+            elements_between(s.node, s.from, s.to, &lo, &hi)
+        else if s.kind = S_SPLIT
+            elements_between(s.node, s.from, s.from, &lo, &hi)
+        else if s.kind = S_JOIN
+        {
+            lo := (element_index(s.node) as u32) + 1 + elements_in(s.node)
+            hi := lo + 1
+        }
+        else
+        {
+            k := tree.parent_of(s.node)
+            lo := element_index(s.node) as u32
+            hi := lo + 1 + elements_in(s.node)
+        }
+        if (k = NONE) || (k = 0)
+        {
+            changed_state := 2
+            return
+        }
+        if tree.kind_of(k) <> K_ELEMENT
+        {
+            changed_state := 2
+            return
+        }
+        let n element_count() as u32
+        if changed_state = 0
+        {
+            changed_state := 1
+            changed_parent := k
+            changed_first := lo
+            changed_behind := n - hi
+            return
+        }
+        ; with what changed before: in the one element both are in -- and
+        ; an element whose content changed that is not that one is among
+        ; what changed in it, with what it is in there
+        let c common(changed_parent, k)
+        if (c = NONE) || (c = 0)
+        {
+            changed_state := 2
+            return
+        }
+        if c <> changed_parent
+            changed_around(changed_parent, c, n)
+        if c <> k
+            changed_around(k, c, n)
+        changed_parent := c
+        if lo < changed_first
+            changed_first := lo
+        if (n - hi) < changed_behind
+            changed_behind := n - hi
+    }
+
+    ; where nothing came or went so far: behind all that is in the element
+    procedure changed_place(mutable this: ref[Session])
+    {
+        if (changed_state <> 1) || (changed_first <> NONE)
+            return
+        changed_first := (element_index(changed_parent) as u32) + 1 + elements_in(changed_parent)
+        changed_behind := (element_count() as u32) - changed_first
+    }
+
+    ; An element in `above` is among what changed there, with all that
+    ; is in it -- and with what it is in below `above`: of that, too, the
+    ; content is another.
+    procedure changed_around(mutable this: ref[Session], e: u32, above: u32, n: u32)
+    {
+        var top e
+        while (tree.parent_of(top) <> above) && (tree.parent_of(top) <> NONE)
+            top := tree.parent_of(top)
+        let lo element_index(top) as u32
+        let hi lo + 1 + elements_in(top)
+        if lo < changed_first
+            changed_first := lo
+        if (n - hi) < changed_behind
+            changed_behind := n - hi
+    }
+
+    ; The elements among the content of a holder from one offset to
+    ; another, with those in them: the index of the first and the index
+    ; behind the last -- where there is none, both the index an element
+    ; would have that came in at the first offset.
+    procedure elements_between(mutable this: ref[Session], h: u32, from: u32, to: u32, mutable lo: ref[u32], mutable hi: ref[u32])
+    {
+        var at (element_index(h) as u32) + 1
+        var u: u32 0
+        var found false
+        var c tree.first_of(h)
+        while c <> NONE
+        {
+            if tree.kind_of(c) = K_ELEMENT
+            {
+                if u >= to
+                {
+                    if u >= from
+                        break
+                }
+                let size 1 + elements_in(c)
+                if u >= from
+                {
+                    if found = false
+                        lo := at
+                    found := true
+                    hi := at + size
+                }
+                at := at + size
+                u := u + 1
+            }
+            else
+                u := u + tree.length_of(c)
+            c := tree.next_of(c)
+        }
+        if found = false
+        {
+            lo := at
+            hi := at
+        }
     }
 
     ; A step was taken, or taken back, or taken again: what it was to the
@@ -1202,6 +1380,7 @@ define Session
         if run <> NONE
             count := run_length(s.node, run)
         changed_by(s.node, run, count)
+        changes_of(s, run)
     }
 
     ; A step that changes nothing but the text of one run of an element:
@@ -1315,6 +1494,74 @@ define Session
     procedure typed_begin(mutable this: ref[Session])
     {
         typed_state := 0
+        changed_state := 0
+        changed_steps := 0
+        changed_count := element_count() as u32
+    }
+
+    ; What changed since `typed_begin`, where it is more than the text of
+    ; a run: 0 nothing, 1 the content of one element and nothing else (see
+    ; `changed_state`), 2 more.
+    procedure changed(mutable this: ref[Session]) returns i32
+    {
+        if changed_state = 1
+        {
+            var there tree.is_node(changed_parent)
+            if there
+                there := tree.in_document(changed_parent) && (tree.kind_of(changed_parent) = K_ELEMENT)
+            if there
+                changed_place()
+            if there
+                there := (changed_was() >= 0) && (changed_now() >= 0) && (element_index(changed_parent) < changed_at())
+            if there = false
+                changed_state := 2
+        }
+        changed_state as i32
+    }
+
+    ; that element (its number in the order of the document); the index
+    ; of the first element that changed in it; how many stand there now,
+    ; and how many stood there
+    procedure changed_element(mutable this: ref[Session]) returns i32
+    {
+        if changed_state <> 1
+            return 0 - 1
+        element_index(changed_parent)
+    }
+
+    procedure changed_at(mutable this: ref[Session]) returns i32
+    {
+        if changed_state <> 1
+            return 0 - 1
+        changed_first as i32
+    }
+
+    procedure changed_now(mutable this: ref[Session]) returns i32
+    {
+        if changed_state <> 1
+            return 0 - 1
+        (element_count() - (changed_first as i32)) - (changed_behind as i32)
+    }
+
+    procedure changed_was(mutable this: ref[Session]) returns i32
+    {
+        if changed_state <> 1
+            return 0 - 1
+        ((changed_count as i32) - (changed_first as i32)) - (changed_behind as i32)
+    }
+
+    ; how many elements are in a node
+    function elements_in(this: Session, n: u32) returns u32
+    {
+        var count: u32 0
+        var c tree.first_of(n)
+        while c <> NONE
+        {
+            if tree.kind_of(c) = K_ELEMENT
+                count := count + 1 + elements_in(c)
+            c := tree.next_of(c)
+        }
+        count
     }
 
     ; the element of the run (its number in the order of the document)
@@ -1550,14 +1797,21 @@ define Session
     ; of the selection as they were
     procedure give_up(mutable this: ref[Session], mark: size_t, n0: u32, o0: u32, n1: u32, o1: u32) returns i32
     {
+        ; (a command that took no step at all changed nothing: what is
+        ; kept of the document as it was holds)
+        let taken document.done_count() > mark
         document.abandon(mark)
         kept_node.put(0, n0)
         kept_offset.put(0, o0)
         kept_node.put(1, n1)
         kept_offset.put(1, o1)
-        stale := true
-        typed_state := 2
-        spell_changed := 2
+        if taken
+        {
+            stale := true
+            typed_state := 2
+            spell_changed := 2
+            changed_state := 2
+        }
         0
     }
 
@@ -6362,6 +6616,7 @@ define Session
         stale := true
         typed_state := 2
         spell_changed := 2
+        changed_state := 2
     }
 
     ; ---- origins ----
