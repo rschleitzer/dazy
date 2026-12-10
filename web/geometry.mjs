@@ -12,6 +12,7 @@
 //   g.left(element, own)     // the left edge of that character
 //   g.right(element, own)    // its right edge
 //   g.hit(page, x, y)        // the character edge nearest to a point
+//   g.extent(first, last)    // the boxes an element takes on the pages
 //
 // An EDGE is { page, line, x, element, own, side }: `own` the character,
 // `side` 'left' or 'right' of it. Lengths are the description's (thousandths
@@ -26,6 +27,13 @@
 // engine made no line for it at all, where it begins, as high as the line
 // beside it. A line the engine did not make takes no room on the page: a
 // point is in it only where no line with text is nearer.
+//
+// And a paragraph without content that has no paragraph of its own on the
+// page, because the rule of the element it is in set one and it had nothing
+// to put there (a note that holds an empty paragraph): `stood` says for
+// such an element which empty element shows in its paragraph -- at the end
+// of the last of its lines, behind what the stylesheet wrote, or where the
+// element begins if it has no line.
 //
 // PARAGRAPHS SIDE BY SIDE (the cells of a row of a table) begin at one
 // height and at different x: the marks say so. A point in the band of such
@@ -68,7 +76,7 @@ function advance(description, op, n) {
 }
 
 export class Geometry {
-  constructor(description, { bare = new Set() } = {}) {
+  constructor(description, { bare = new Set(), stood = new Map() } = {}) {
     this.description = description;
     // the lines in reading order: { page, line, x, top, width, height, baseline, runs }
     // (the runs of a line are those that are places: of text shown more
@@ -81,6 +89,8 @@ export class Geometry {
     this.runs = new Map();
     // element -> where it begins: { page, x, y }
     this.marks = new Map();
+    // element -> the line (an index) it begins within
+    this.within = new Map();
     // element -> the line (an index) of a paragraph without a character
     this.empties = new Map();
     // element -> the lines (indexes) of the paragraph made for it
@@ -116,17 +126,24 @@ export class Geometry {
         if (!this.marks.has(element)) this.marks.set(element, { page: p, x, y });
         if (paragraph === 1 && bare.has(element) && !(page.lines || []).some(l => l[6] === element)
           && !waiting.some(b => b.element === element)) waiting.push({ element, x, y });
+        // (an element whose paragraph an empty one in it shows in, and no line of it)
+        const inner = paragraph === 1 ? stood.get(element) : undefined;
+        if (inner !== undefined && !this.empties.has(inner) && !(page.lines || []).some(l => l[6] === element)
+          && !waiting.some(b => b.element === inner)) waiting.push({ element: inner, x, y });
       }
       // one of them becomes a line: before the first line of a paragraph
       // that comes behind it in the document
       const put = (b, height) => {
         this.empties.set(b.element, this.lines.length);
-        this.lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: b.y + height, runs: [], paragraph: b.element, empty: b.element, at: b.x, made: true });
+        this.lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: b.y + height, runs: [], others: [], paragraph: b.element, empty: b.element, at: b.x, made: true });
       };
       (page.lines || []).forEach((l, index) => {
         const [x, top, width, height, baseline, runs, paragraph, , moded = -1] = l;
         while (waiting.length > 0 && paragraph >= 0 && waiting[0].element < paragraph) put(waiting.shift(), height);
-        const line = { page: p, line: index, x, top, width, height, baseline, runs: [], paragraph, moded };
+        // (`others`: what is set in it that is no place of the document --
+        // text the stylesheet wrote, and the showings of a text that are
+        // not its place: { x, width })
+        const line = { page: p, line: index, x, top, width, height, baseline, runs: [], others: [], paragraph, moded };
         const at = this.lines.length;
         this.lines.push(line);
         // a bare paragraph with a line: the caret stands behind what the
@@ -136,8 +153,18 @@ export class Geometry {
           line.at = x + width;
           this.empties.set(paragraph, at);
         }
+        // the last line of a paragraph an empty element shows in, where
+        // that line sets no character of the document
+        const inner = paragraph >= 0 ? stood.get(paragraph) : undefined;
+        if (inner !== undefined && runs.every(r => r[5] < 0 || r[4] < 1)) {
+          const before = this.empties.get(inner);
+          if (before !== undefined) { delete this.lines[before].empty; delete this.lines[before].at; }
+          line.empty = inner;
+          line.at = x + width;
+          this.empties.set(inner, at);
+        }
         for (const [rx, rwidth, op, char, count, element, offset, mode] of runs) {
-          if (element < 0 || count < 1) continue;
+          if (element < 0 || count < 1) { line.others.push({ x: rx, width: rwidth }); continue; }
           const run = { element, own: offset, count, line: at, x: rx, width: rwidth, op: op >= 0 ? page.ops[op] : null, char, mode: mode === 1, again: l[7] === 1, order: order++ };
           if (!shown.has(element)) shown.set(element, []);
           shown.get(element).push(run);
@@ -151,10 +178,12 @@ export class Geometry {
       for (const [element, x, , , line, within] of page.marks || []) {
         if (line === undefined || starts.has(element)) continue;
         const at = line < here.length ? here[line] : this.lines.length;
+        if (within === 1 && at < this.lines.length) this.within.set(element, at);
         starts.set(element, within === 1 ? { line: at, x } : { line: at - 0.5, x: 0 });
       }
     });
     this.#place(shown, starts);
+    for (const runs of shown.values()) for (const run of runs) if (!run.xs) this.lines[run.line].others.push({ x: run.x, width: run.width });
     for (const line of this.lines) line.runs.sort((a, b) => a.order - b.order);
     // A paragraph made in a mode (a heading, which a stylesheet for books
     // sets in its place and in the contents): the element it was made for
@@ -330,6 +359,60 @@ export class Geometry {
   empty(element) {
     const line = this.empties.get(element);
     return line === undefined ? null : this.#bare(line);
+  }
+
+  // THE EXTENT of an element with those in it -- their indexes run from
+  // `first` to `last` in the order of the document: the boxes it takes on
+  // the pages, { page, x, top, width, height }. Of an element that has
+  // lines to itself (a paragraph, a list, a section) one box a page, around
+  // its lines as wide as they are; of one that shares a line with others
+  // (a mark in a paragraph) a box for every line it is in, around its
+  // characters there. None for an element no character of which is set
+  // and that is no paragraph.
+  extent(first, last) {
+    const inside = element => element >= first && element <= last;
+    const pieces = [];
+    let alone = true;
+    for (const l of this.lines) {
+      if (!this.#has(l)) continue;
+      const own = l.runs.filter(r => inside(r.element));
+      if (own.length === 0 && !(l.empty !== undefined && inside(l.empty))) continue;
+      if (own.length === l.runs.length) {
+        pieces.push({ page: l.page, x: Math.min(l.x, l.at ?? l.x), top: l.top, width: l.width, height: l.height });
+        continue;
+      }
+      alone = false;
+      const from = Math.min(...own.map(r => r.xs[0])), to = Math.max(...own.map(r => r.xs[r.count]));
+      pieces.push({ page: l.page, x: from, top: l.top, width: to - from, height: l.height });
+    }
+    if (!alone) return pieces;
+    const boxes = [];
+    for (const p of pieces) {
+      const box = boxes.find(b => b.page === p.page);
+      if (!box) { boxes.push({ ...p }); continue; }
+      const right = Math.max(box.x + box.width, p.x + p.width), bottom = Math.max(box.top + box.height, p.top + p.height);
+      box.x = Math.min(box.x, p.x);
+      box.top = Math.min(box.top, p.top);
+      box.width = right - box.x;
+      box.height = bottom - box.top;
+    }
+    return boxes;
+  }
+
+  // What a stylesheet wrote where an element begins that sets no character
+  // of its own (a reference: the number or the title of what it refers
+  // to): the box from where the element begins over what follows in that
+  // line that is no place of the document, as far as the next character
+  // that is one -- of no width where nothing is written there. null for an
+  // element that does not begin within a line.
+  made(element) {
+    const at = this.within.get(element), mark = this.marks.get(element);
+    if (at === undefined || !mark) return null;
+    const l = this.lines[at];
+    let stop = Infinity, to = mark.x;
+    for (const r of l.runs) if (r.xs[0] >= mark.x - 1) stop = Math.min(stop, r.xs[0]);
+    for (const o of l.others) if (o.x >= mark.x - 1 && o.x < stop) to = Math.max(to, Math.min(stop, o.x + o.width));
+    return { page: l.page, x: mark.x, top: l.top, width: to - mark.x, height: l.height };
   }
 
   // the box of a line (an index into the lines in reading order)

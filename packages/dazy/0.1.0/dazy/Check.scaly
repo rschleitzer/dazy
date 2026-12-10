@@ -4062,6 +4062,228 @@ define Check
         0
     }
 
+    ; what the catalogue of a place says of a name: 0 it is not there, else
+    ; 1, and 2 more if it can be made, 4 more if it must have an attribute
+    procedure offered(catalogue: String, name: String) returns int
+    {
+        let n catalogue.get_length()
+        let m name.get_length()
+        var i: size_t 0
+        while i < n
+        {
+            var end i
+            while end < n
+            {
+                if (catalogue.get(end) as u32) = 0x0A
+                    break
+                end := end + 1
+            }
+            var same (i + m) < end
+            if same
+                same := (catalogue.get(i + m) as u32) = 0x09
+            var k: size_t 0
+            while same && (k < m)
+            {
+                if (catalogue.get(i + k) as u32) <> (name.get(k) as u32)
+                    same := false
+                k := k + 1
+            }
+            if same
+            {
+                var answer: int 1
+                var j i + m + 1
+                while j < end
+                {
+                    let c catalogue.get(j) as u32
+                    if c = 0x09
+                    {
+                        if (j + 1) < end
+                            answer := answer + 4
+                        break
+                    }
+                    if c = 0x6D
+                        answer := answer + 2
+                    j := j + 1
+                }
+                return answer
+            }
+            i := end + 1
+        }
+        0
+    }
+
+    ; At one place of a document, every element the DTD declares: one the
+    ; catalogue offers as made comes in and the document is valid, and goes
+    ; again; one it does not offer is refused. 0, or what was wrong.
+    procedure catalogue_holds(mutable s: ref[Session], holder: u32, at: u32, all: String, was: String, mutable offers: ref[u32], mutable made: ref[u32]) returns int
+    {
+        let c s.catalogue(holder, at)
+        var i: u32 0
+        while true
+        {
+            let name Session.word_at(all, i)
+            if name.get_length() = 0
+                break
+            let o offered(c, name)
+            if o > 0
+                offers := offers + 1
+            s.group()
+            let done s.make(holder, at, name, "")
+            if (o = 3) && (done <> 1)
+            {
+                print "offered and not taken: `name` at `at as int` of a `s.name(holder)`"
+                return 1
+            }
+            if ((o = 0) || (o >= 4)) && (done <> 0)
+            {
+                print "taken and not offered so: `name` at `at as int` of a `s.name(holder)`"
+                return 2
+            }
+            if done = 1
+            {
+                made := made + 1
+                if s.valid() <> 0
+                    return 3
+                s.undo()
+            }
+            if s.xml(0).equals(was) = false
+            {
+                print "not the document it was: `name` at `at as int` of a `s.name(holder)`"
+                return 4
+            }
+            i := i + 1
+        }
+        0
+    }
+
+    ; The catalogue: what the document takes at a place is what comes in
+    ; there, everywhere in a document of DocBook's shape; an element comes
+    ; in with the least it must hold, the caret in it.
+    procedure test_catalogue() returns int io
+    {
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "tests/data/docbook.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        s.block("para")
+        s.block("title")
+        s.prefer("para")
+        let was s.xml(0)
+        let file s.file_text(0)
+        let all "book chapter sect1 sect2 sect3 title para emphasis code literal replaceable xref inlineequation math itemizedlist orderedlist listitem programlisting note filename keycap subscript variablelist varlistentry term informaltable tgroup colspec thead tbody row entry figure mediaobject imageobject imagedata"
+        ; in a paragraph: what stands in a line, not a paragraph; a
+        ; reference must have what it refers to
+        let para saying(s, "Before the list.")
+        var c s.catalogue(para, 6)
+        if (offered(c, "emphasis") <> 3) || (offered(c, "inlineequation") <> 3)
+            return 2
+        if (offered(c, "xref") <> 7) || (offered(c, "para") <> 0) || (offered(c, "note") <> 0)
+            return 3
+        ; behind it: what stands among paragraphs; a figure and a table are
+        ; taken, but not made by the catalogue (an element in them must
+        ; have an attribute)
+        let holder s.parent(para) as u32
+        let behind (s.offset(para) + 1) as u32
+        c := s.catalogue(holder, behind)
+        if (offered(c, "para") <> 3) || (offered(c, "note") <> 3) || (offered(c, "itemizedlist") <> 3)
+            return 4
+        if (offered(c, "figure") <> 1) || (offered(c, "informaltable") <> 1) || (offered(c, "emphasis") <> 0) || (offered(c, "title") <> 0)
+            return 5
+        ; a note comes in with the paragraph it must hold, the caret in it
+        s.group()
+        if s.make(holder, behind, "note", "") <> 1
+            return 6
+        if s.xml(0).contains("<para>Before the list.</para><note><para/></note>") = false
+            return 7
+        s.group()
+        if s.type("x") <> 1
+            return 8
+        if s.xml(0).contains("<note><para>x</para></note>") = false
+            return 9
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 10
+        s.undo()
+        s.undo()
+        var r file_is(s, file, 11)
+        if r <> 0
+            return r
+        ; a chapter behind the last: its title and a paragraph, the caret in the title
+        let book s.element_node(0) as u32
+        s.group()
+        if s.make(book, s.units(book) as u32, "chapter", "") <> 1
+            return 12
+        s.group()
+        if s.type("T") <> 1
+            return 13
+        if s.xml(0).contains("<chapter><title>T</title><para/></chapter></book>") = false
+            return 14
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 15
+        s.undo()
+        s.undo()
+        ; a reference: not without what it refers to; with it, and the caret behind it
+        s.group()
+        if s.make(para, 6, "xref", "") <> 0
+            return 16
+        if s.make(para, 6, "xref", "linkend\tnowhere\n") <> 0
+            return 17
+        if s.make(para, 6, "xref", "linkend\tsecond\n") <> 1
+            return 18
+        s.group()
+        if s.type("!") <> 1
+            return 19
+        if s.xml(0).contains("<para>Before<xref linkend=\"second\"/>! the list.</para>") = false
+            return 20
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 21
+        s.undo()
+        s.undo()
+        s.group()
+        if s.make(para, 6, "nothing", "") <> 0
+            return 22
+        r := file_is(s, file, 23)
+        if r <> 0
+            return r
+        ; everywhere: before every element, behind it, and in it
+        var offers: u32 0
+        var made: u32 0
+        var places: u32 0
+        var k: u32 0
+        while k < (s.element_count() as u32)
+        {
+            let e s.element_node(k) as u32
+            let above s.parent(e)
+            if (above >= 0) && (k > 0)
+            {
+                r := catalogue_holds(s, above as u32, s.offset(e) as u32, all, was, &offers, &made)
+                if r <> 0
+                    return 30 + r
+                r := catalogue_holds(s, above as u32, (s.offset(e) + 1) as u32, all, was, &offers, &made)
+                if r <> 0
+                    return 40 + r
+                places := places + 2
+            }
+            let u s.units(e) as u32
+            r := catalogue_holds(s, e, u / 2, all, was, &offers, &made)
+            if r <> 0
+                return 50 + r
+            places := places + 1
+            k := k + 1
+        }
+        print "`places as int` places, `offers as int` elements offered at them, `made as int` made and taken back"
+        if (made < 500) || (offers <= made)
+            return 60
+        r := file_is(s, file, 61)
+        if r <> 0
+            return r
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
+        0
+    }
+
     ; The commands of a hand, drawn by chance, over a document of DocBook's
     ; shape (tests/data/docbook.xml) with what DocBook's handles say: after
     ; every one the document is valid, and what is written of it as its
@@ -4592,6 +4814,7 @@ define Check
         var taken: u32 0
         var titles: u32 0
         var read_again: u32 0
+        var catalogued: u32 0
         var round: u32 0
         while round < rounds
         {
@@ -4605,7 +4828,7 @@ define Check
             s.keep(0, e, from, false)
             s.keep(1, e, at, false)
             s.group()
-            let op draw(&seed, 33)
+            let op draw(&seed, 36)
             var done: i32 0
             if op < 4
                 done := s.type("xy")
@@ -4665,6 +4888,21 @@ define Check
                 done := s.entry_off("variablelist varlistentry term listitem para")
             else if op = 29
                 done := s.place_element_with("xref", "linkend", "lists")
+            else if op < 33
+            {
+                ; an element the catalogue offers as made there comes in
+                let all "chapter sect1 sect2 sect3 title para emphasis code literal replaceable inlineequation itemizedlist orderedlist listitem programlisting note filename keycap subscript variablelist varlistentry term thead tbody row entry"
+                let name Session.word_at(all, draw(&seed, 26))
+                let fits offered(s.catalogue(e, at), name) = 3
+                done := s.make(e, at, name, "")
+                if (done = 1) <> fits
+                {
+                    print "round `round as int`: the catalogue and the document are not of one mind about `name` in a `s.name(e)`"
+                    return 12
+                }
+                if done = 1
+                    catalogued := catalogued + 1
+            }
             else if s.can_undo()
                 done := s.undo()
             if done > 0
@@ -4702,7 +4940,7 @@ define Check
             }
             round := round + 1
         }
-        print "`taken as int` of `rounds as int` commands taken, `titles as int` of them the Enter key in what takes no second; written and read again `read_again as int` times"
+        print "`taken as int` of `rounds as int` commands taken, `titles as int` of them the Enter key in what takes no second, `catalogued as int` an element from the catalogue; written and read again `read_again as int` times"
         s.close()
         home.deallocate_extensions()
         Page.release_page(home)

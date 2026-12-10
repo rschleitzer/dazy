@@ -367,6 +367,39 @@ group, the tokens it takes (`attributes_of`, `set_attribute_of` -- the DTD
 decides here too), and the document as it is written, with the element of
 the caret in it (`source`). The sample page shows the three in a panel.
 
+The elements are seen without a tag in the text: the page stays the page
+that prints. An element has an extent on the pages (`extent`): of one that
+has lines to itself -- a paragraph, a row of a table, a section -- a box a
+page around its lines, of one within a line a box for every line it is in,
+of a reference what the stylesheet wrote for it. A view draws it as a frame
+over the page, which takes no room (`View.point_at`). And the document says
+what it takes at a place -- the catalogue (`catalogue`): at the caret, before
+an element the caret is in and behind it, with what stands on both sides
+there, asked of the automaton of the content model that decides every step;
+of each element whether it takes text and what attributes it must have. An
+element of it comes in whole (`make`): with the least it must hold to be
+valid, found by the same automaton -- a note with a paragraph, a section
+with its title and a paragraph, where a model leaves the choice the
+paragraph of these documents --, with the attributes given, the caret in
+the first place for text it has. What takes text is at the caret a mark
+like any other (`mark_named`). `web/path.mjs` makes of this a row for a
+page: the elements the caret is in by name, the frame of the one the
+pointer is over, a card of the one clicked -- its attributes as its
+declaration takes each, a list for a group and for what refers to an ID,
+and what may come in before and behind it -- and "insert", the catalogue of
+the caret, narrowed by what is typed. Held by a test that at every place of
+a document tries every element its DTD declares: what the catalogue offers
+comes in and leaves the document valid, what it does not offer is refused
+(`Check.test_catalogue`: 253 places, 36 elements); and through the editor
+(`tests/web/docbook.mjs`): of every element the characters that are set lie
+in its extent and no other element's do, and what comes in is written,
+read again and set as the pages shown. Not here: tags in the text, and
+boundaries drawn where two places look alike; an element that must hold one
+which must have an attribute is named and not made (a figure, whose
+picture must name its file); what comes in is the least, not what a hand
+would want (a row has one cell); the document's structure as a tree is in
+the sample page alone, and is all of it at once.
+
 A document may have parts that are written as texts of their own: a host
 names the elements that are such islands (`islands`), and with the caret in
 one, the beginning and the end of the document (Ctrl+Home, Ctrl+End) and
@@ -473,9 +506,12 @@ value of an attribute, of which a text has one --; `code`, `literal` and
 list to choose from (the one the selection has is shown): a mark is laid
 in a mark where the document takes it. A reference (`xref`) is chosen from
 the IDs the document has, and comes in with the one chosen; a reference,
-an equation and a picture come and go as a whole. The document type is the
-whole of DocBook and decides as ever; the handles say which of its answers
-a key means. Held two ways. The commands of a hand drawn by chance over a
+an equation and a picture come and go as a whole. Under the bar the
+elements the caret is in are named, each with its frame, its attributes and
+what may come in beside it, and with them the catalogue of the caret: any
+of DocBook's elements comes in where the document takes it. The document
+type is the whole of DocBook and decides as ever; the handles say which of
+its answers a key means. Held two ways. The commands of a hand drawn by chance over a
 document of DocBook's shape (`tests/data/docbook.xml`, with a DTD of three
 dozen of DocBook's elements): the document is valid after every one, and
 written as its file it is read again as the same document. And every
@@ -484,10 +520,14 @@ command worked through the editor as a key or a button works it
 make theirs: a heading and the first paragraph of an item in a mode, the
 cells of a table by the rule of its row): after each the document is
 valid, it is written, a second core reads the file as the same document,
-and the engine sets the file as the pages the editor shows. Not here: a
-cell without content of a table whose cells the rule of the row makes has
-no place on the page until something is typed into it (the Tab key goes
-there all the same); bold AND italic; a figure or an equation placed, or
+and the engine sets the file as the pages the editor shows. A paragraph
+without content that has no paragraph of its own on the page, because the
+rule of the element it is in set one and it had nothing to put there (the
+paragraph of a note that came in, the first cell of a row of a table whose
+cells the rule of the row makes), shows in that paragraph. Not here: a cell
+without content behind the first of such a row has no place on the page
+until something is typed into it (the Tab key goes there all the same);
+bold AND italic; a figure or an equation placed, or
 changed; a title for a table, a note or a figure made; `colspec` widths
 set; footnotes; what a book's own stylesheet over DocBook's sets (one of
 the three books' own does not set in the engine as a page runs it).

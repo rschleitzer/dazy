@@ -1,0 +1,307 @@
+// web/path.mjs -- the elements of a document seen without a tag in its
+// text, for a page that shows the editor (the sample page, the
+// application's): a row that names the elements the caret is in, from the
+// document element down.
+//
+//   const told = [];                       // called after every command
+//   path_bar(element, editor, view, told, { asked });
+//
+// `asked`: { element: [attribute, ...] } -- attributes an element is asked
+// for when it comes in although its declaration does not demand them (what
+// a reference refers to, where the DTD leaves it more than one way).
+//
+//  - The pointer over a name: that element's EXTENT is drawn over the
+//    pages (View `point_at`), a frame around what it takes there.
+//  - A click on a name opens the element's card: its attributes, each as
+//    its declaration takes it (a list for a group and for what refers to
+//    an ID), and the catalogue of the place before it and of the place
+//    behind it. The frame stays while the card is open.
+//  - "insert" is THE CATALOGUE of the caret: what the document takes
+//    there, and behind the paragraph the caret is in. What takes text is,
+//    at the caret, a mark (over what is selected, or over what is typed
+//    next); anything else comes in with the least it must hold. An element
+//    that must have an attribute asks for it first; one the catalogue
+//    cannot make (an element it must hold must have an attribute) is
+//    named and cannot be chosen.
+// The row keeps the keys where they are; a card and a list take them
+// while they are open (the Escape key closes them) and give them back.
+const STYLE = `
+.dazy-path { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font: 12px ui-monospace, monospace; }
+.dazy-path button { font: inherit; padding: 1px 6px; border: 1px solid transparent; border-radius: 4px; background: none; color: #333; }
+.dazy-path button:hover, .dazy-path button[aria-expanded="true"] { border-color: #b5b5bd; background: #fff; }
+.dazy-path .dazy-insert { border-color: #b5b5bd; background: #fff; margin-left: 8px; font-family: system-ui, sans-serif; }
+.dazy-path span { color: #999; }
+.dazy-card { position: fixed; z-index: 20; min-width: 15em; max-width: 26em; max-height: 70vh; overflow: auto; padding: 8px; background: #fff; border: 1px solid #bbb; border-radius: 6px; box-shadow: 0 2px 12px rgba(0, 0, 0, .22); font: 13px system-ui, sans-serif; color: #222; }
+.dazy-card h4 { margin: 6px 0 3px; font: 600 12px system-ui, sans-serif; color: #666; }
+.dazy-card h4:first-child { margin-top: 0; }
+.dazy-card .name { font: 600 13px ui-monospace, monospace; }
+.dazy-card label { display: flex; gap: 6px; align-items: center; margin: 3px 0; }
+.dazy-card label span { flex: 0 0 7.5em; overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, monospace; font-size: 12px; }
+.dazy-card label input, .dazy-card label select { flex: 1; min-width: 0; font: inherit; }
+.dazy-card > input { width: 100%; box-sizing: border-box; font: inherit; margin-bottom: 4px; }
+.dazy-card .entries { display: flex; flex-wrap: wrap; gap: 3px; }
+.dazy-card .entries button, .dazy-card .row button { font: 12px ui-monospace, monospace; padding: 2px 7px; border: 1px solid #b5b5bd; border-radius: 4px; background: #fff; }
+.dazy-card .row { display: flex; gap: 4px; margin-top: 6px; }
+.dazy-card .row button { font-family: system-ui, sans-serif; }
+.dazy-card button:disabled { color: #aaa; border-color: #ddd; }
+.dazy-card .said { margin-top: 6px; color: #a14a00; }
+.dazy-extent { outline: 1.5px solid rgba(206, 60, 40, .85); outline-offset: 2px; border-radius: 2px; background: rgba(206, 60, 40, .05); }
+`;
+
+export function path_bar(element, editor, view, told, { asked = {} } = {}) {
+  if (!document.getElementById('dazy-path-style')) {
+    const style = document.createElement('style');
+    style.id = 'dazy-path-style';
+    style.textContent = STYLE;
+    document.head.appendChild(style);
+  }
+  element.classList.add('dazy-path');
+  const crumbs = document.createElement('span');
+  crumbs.style.display = 'contents';
+  const insert = document.createElement('button');
+  insert.type = 'button';
+  insert.className = 'dazy-insert';
+  insert.textContent = 'insert …';
+  insert.hidden = true;
+  element.append(crumbs, insert);
+
+  // what is open: a card of an element or a list of a catalogue, under
+  // the button that opened it
+  let open = null;
+  const close = (focus = true) => {
+    if (open) {
+      open.card.remove();
+      open.anchor.setAttribute('aria-expanded', 'false');
+      open = null;
+      view.point_at(null);
+    }
+    // (the keys go back to the text, whoever closed what was open)
+    if (focus) view.input.focus({ preventScroll: true });
+  };
+  const card_under = (anchor, node) => {
+    close(false);
+    const card = document.createElement('div');
+    card.className = 'dazy-card';
+    const box = anchor.getBoundingClientRect();
+    card.style.left = Math.max(4, Math.min(box.left, window.innerWidth - 340)) + 'px';
+    card.style.top = box.bottom + 3 + 'px';
+    document.body.appendChild(card);
+    anchor.setAttribute('aria-expanded', 'true');
+    open = { card, anchor, node };
+    view.point_at(node);
+    return card;
+  };
+  document.addEventListener('mousedown', event => {
+    if (open && !open.card.contains(event.target) && !open.anchor.contains(event.target)) close(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (open && event.key === 'Escape') { event.preventDefault(); close(); }
+  }, true);
+  const heading = (card, text) => { const h = document.createElement('h4'); h.textContent = text; card.appendChild(h); return h; };
+  const say = (card, text) => {
+    let said = card.querySelector('.said');
+    if (!said) { said = document.createElement('div'); said.className = 'said'; card.appendChild(said); }
+    said.textContent = text;
+  };
+
+  // a field for an attribute as its declaration takes it
+  const field = (declared, value, targets) => {
+    let input;
+    if (declared.tokens || declared.refers) {
+      input = document.createElement('select');
+      input.appendChild(new Option('', ''));
+      for (const token of declared.tokens ?? targets.map(t => t.id)) input.appendChild(new Option(token, token));
+      if (value !== null && ![...input.options].some(o => o.value === value)) input.appendChild(new Option(value, value));
+    } else input = document.createElement('input');
+    input.value = value ?? '';
+    return input;
+  };
+
+  // An element of a catalogue chosen: with the attributes it must have,
+  // asked for first.
+  const choose = async (card, entry, where) => {
+    const take = async attributes => {
+      let done = false;
+      await view.run(async () => {
+        done = where === 'caret' && entry.text && Object.keys(attributes).length === 0 ? await editor.mark_named(entry.name) : await editor.make(entry.name, { where, attributes });
+      });
+      if (done) close();
+      else say(card, `the document does not take ${entry.name} there`);
+    };
+    // (what it must have by its declaration, and what the page asks for)
+    const wanted = [...new Set([...entry.required, ...(asked[entry.name] ?? [])])];
+    if (wanted.length === 0) return take({});
+    let declared = [];
+    await view.run(async () => { declared = await editor.declared_named(entry.name); });
+    const targets = editor.targets();
+    card.replaceChildren();
+    heading(card, 'insert').insertAdjacentHTML('beforeend', ' ');
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = entry.name;
+    card.firstChild.appendChild(name);
+    const fields = wanted.map(required => {
+      const label = document.createElement('label'), span = document.createElement('span');
+      span.textContent = required;
+      const input = field(declared.find(d => d.name === required) ?? { name: required }, null, targets);
+      label.append(span, input);
+      card.appendChild(label);
+      return [required, input];
+    });
+    const row = document.createElement('div'), go = document.createElement('button');
+    row.className = 'row';
+    go.type = 'button';
+    go.textContent = 'insert';
+    const send = () => take(Object.fromEntries(fields.map(([n, input]) => [n, input.value]).filter(([n, value]) => value !== '' || entry.required.includes(n))));
+    go.addEventListener('click', send);
+    for (const [, input] of fields) input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); send(); } });
+    row.appendChild(go);
+    card.appendChild(row);
+    fields[0][1].focus();
+    return undefined;
+  };
+
+  // The catalogues of some places, in a card: a field that narrows them
+  // by what is typed, and under every place the elements it takes.
+  const list = async (card, places) => {
+    const found = [];
+    await view.run(async () => { for (const place of places) found.push({ ...place, entries: await editor.catalogue(place.where) }); });
+    card.replaceChildren();
+    const narrow = document.createElement('input');
+    narrow.placeholder = 'an element';
+    card.appendChild(narrow);
+    const lists = document.createElement('div');
+    card.appendChild(lists);
+    const show = () => {
+      lists.replaceChildren();
+      const wanted = narrow.value.trim().toLowerCase();
+      let first = null, any = false;
+      for (const { title, where, entries } of found) {
+        const fitting = entries.filter(e => e.name.toLowerCase().includes(wanted)).sort((a, b) => a.name.localeCompare(b.name));
+        if (fitting.length === 0) continue;
+        any = true;
+        heading(lists, title);
+        const box = document.createElement('div');
+        box.className = 'entries';
+        for (const entry of fitting) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = entry.name;
+          b.disabled = !entry.made;
+          if (!entry.made) b.title = 'not made here: an element it must hold must have an attribute';
+          b.addEventListener('click', () => choose(card, entry, where));
+          box.appendChild(b);
+          if (!first && entry.made) first = b;
+        }
+        lists.appendChild(box);
+      }
+      if (!any) heading(lists, found.some(f => f.entries.length > 0) ? 'no such element there' : 'the document takes no element there');
+      return first;
+    };
+    narrow.addEventListener('input', show);
+    // (the key goes no further: what it chose may be asking for attributes
+    // in this card before the key has left it)
+    narrow.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); show()?.click(); } });
+    show();
+    narrow.focus();
+  };
+
+  // the card of an element of the path
+  const card_of = async (anchor, node, name) => {
+    const card = card_under(anchor, node);
+    let attributes = [];
+    await view.run(async () => { attributes = await editor.attributes_of(node); });
+    if (!open || open.card !== card) return;
+    const targets = editor.targets();
+    const title = document.createElement('div');
+    title.className = 'name';
+    title.textContent = name;
+    card.appendChild(title);
+    if (attributes.length > 0) heading(card, 'attributes');
+    const shown = document.createElement('div');
+    card.appendChild(shown);
+    const add = declared => {
+      const label = document.createElement('label'), span = document.createElement('span');
+      span.textContent = declared.name;
+      span.title = declared.name;
+      const input = field(declared, declared.value, targets);
+      input.disabled = declared.fixed;
+      input.addEventListener('change', async () => {
+        const value = input.value === '' ? null : input.value;
+        let done = false;
+        await view.run(async () => { done = await editor.set_attribute_of(node, declared.name, value); });
+        if (!done) {
+          // (what the document does not take: the field shows what it has)
+          let now = null;
+          await view.run(async () => { now = (await editor.attributes_of(node)).find(a => a.name === declared.name)?.value ?? null; });
+          input.value = now ?? '';
+          say(card, `the document does not take that for ${declared.name}`);
+        } else say(card, '');
+      });
+      label.append(span, input);
+      shown.appendChild(label);
+      return input;
+    };
+    const rest = attributes.filter(a => a.value === null && !a.required);
+    for (const declared of attributes) if (declared.value !== null || declared.required) add(declared);
+    if (rest.length > 0) {
+      const more = document.createElement('select');
+      more.appendChild(new Option('an attribute …', ''));
+      for (const declared of rest) more.appendChild(new Option(declared.name, declared.name));
+      more.addEventListener('change', () => {
+        const declared = rest.find(a => a.name === more.value);
+        more.querySelector(`option[value="${CSS.escape(more.value)}"]`)?.remove();
+        more.value = '';
+        if (declared) add(declared).focus();
+      });
+      card.appendChild(more);
+    }
+    const row = document.createElement('div');
+    row.className = 'row';
+    for (const side of ['before', 'behind']) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = `insert ${side} …`;
+      b.addEventListener('click', () => list(card, [{ title: `${side} ${name}`, where: { node, side } }]));
+      row.appendChild(b);
+    }
+    card.appendChild(row);
+  };
+
+  insert.addEventListener('mousedown', event => event.preventDefault());
+  insert.addEventListener('click', async () => {
+    if (open && open.anchor === insert) { close(); return; }
+    const card = card_under(insert, null);
+    let block = -1, name = '';
+    await view.run(async () => { block = await editor.block_here(); if (block >= 0) name = (await editor.path()).find(p => p.node === block)?.name ?? ''; });
+    if (!open || open.card !== card) return;
+    await list(card, [{ title: 'at the caret', where: 'caret' }, ...(block >= 0 && name ? [{ title: `behind ${name}`, where: { node: block, side: 'behind' } }] : [])]);
+  });
+
+  // after every command: the elements the caret is in
+  let last = '';
+  told.push(async () => {
+    const path = await editor.path(), key = path.map(p => `${p.node}:${p.name}`).join('/');
+    insert.hidden = path.length === 0;
+    if (key === last) return;
+    last = key;
+    // (a card of an element the caret has left closes; and the frame of a
+    // name the pointer was over goes with that name)
+    if (open && open.node !== null && !path.some(p => p.node === open.node)) close(false);
+    if (!open) view.point_at(null);
+    crumbs.replaceChildren();
+    path.forEach(({ node, name }, i) => {
+      if (i > 0) { const between = document.createElement('span'); between.textContent = '›'; crumbs.appendChild(between); }
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = name;
+      b.setAttribute('aria-expanded', String(!!open && open.node === node));
+      if (open && open.node === node) open.anchor = b;
+      b.addEventListener('mousedown', event => event.preventDefault());
+      b.addEventListener('mouseenter', () => { if (!open) view.point_at(node); });
+      b.addEventListener('mouseleave', () => { if (!open) view.point_at(null); });
+      b.addEventListener('click', () => { if (open && open.node === node) close(); else card_of(b, node, name); });
+      crumbs.appendChild(b);
+    });
+  });
+}

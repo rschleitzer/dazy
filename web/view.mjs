@@ -178,6 +178,9 @@ export class View {
     this.in_item = false;
     this.drag_waiting = false;
     this.marked = [];
+    // the frames of the element pointed at (see `point_at`)
+    this.extents = [];
+    this.pointed = null;
     this.busy = Promise.resolve();
     // called after every command, when the screen is up to date (a bar of
     // buttons shows there what the selection has)
@@ -617,6 +620,36 @@ export class View {
     });
   }
 
+  // THE ELEMENT POINTED AT: its extent is drawn over the pages, a frame
+  // (`.dazy-extent`) around each of its boxes, which takes no room and no
+  // pointer; null: none. It stays as the document changes, and goes when
+  // the element is no longer in the document.
+  point_at(node) {
+    this.pointed = node;
+    this.busy = this.busy.then(() => this.#extent()).catch(error => { console.error(error); });
+    return this.busy;
+  }
+
+  async #extent() {
+    for (const old of this.extents) old.remove();
+    this.extents = [];
+    if (this.pointed === null || !this.editor.description) return;
+    for (const box of await this.editor.extent(this.pointed)) {
+      const frame = this.frames[box.page];
+      if (!frame) continue;
+      const mark = document.createElement('div');
+      mark.className = 'dazy-extent';
+      mark.style.position = 'absolute';
+      mark.style.pointerEvents = 'none';
+      mark.style.left = box.x * this.#k + 'px';
+      mark.style.top = box.top * this.#k + 'px';
+      mark.style.width = box.width * this.#k + 'px';
+      mark.style.height = box.height * this.#k + 'px';
+      frame.frame.appendChild(mark);
+      this.extents.push(mark);
+    }
+  }
+
   // the pages as the editor has them now, and the caret
   async refresh() {
     const description = this.editor.description;
@@ -665,6 +698,7 @@ export class View {
       frame.frame.appendChild(mark);
       this.marked.push(mark);
     }
+    await this.#extent();
     // what is misspelled, under its words
     for (const old of this.squiggles) old.remove();
     this.squiggles = [];

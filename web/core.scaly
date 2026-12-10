@@ -981,6 +981,46 @@ procedure dazy_declared(node: i32) returns pointer[u8] mutable session, out, sai
     say(session.declared(node as u32))
 }
 
+; ... and those an element of a name is declared to have
+procedure dazy_declared_named(name: pointer[u8], length: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.declared_named(given(name, length)))
+}
+
+; ---- the catalogue ----
+
+; the paragraph preferred where a content model leaves the choice
+procedure dazy_prefer(name: pointer[u8], length: i32) mutable session extern {
+    if session = null
+        return
+    session.prefer(given(name, length))
+}
+
+; what the document takes at a unit of an element's content: a line for
+; each element -- name, tab, t (takes text) m (can be made), tab, the
+; attributes it must have
+procedure dazy_catalogue(holder: i32, at: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.catalogue(holder as u32, at as u32))
+}
+
+; an element of a name comes in there with the least it must hold, and
+; with attributes (lines of name, tab, value): 1 taken, 0 refused
+procedure dazy_make(holder: i32, at: i32, name: pointer[u8], length: i32, attributes: pointer[u8], attributes_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.make(holder as u32, at as u32, given(name, length), given(attributes, attributes_length))
+}
+
+; how many elements an element is with those in it
+procedure dazy_element_span(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0
+    session.element_span(node as u32)
+}
+
 ; how many bytes of the document as written stand before a node, -1 for none
 procedure dazy_source_from(node: i32) returns i32 mutable session extern {
     if session = null

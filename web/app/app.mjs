@@ -20,6 +20,7 @@ import { Engine } from './engine.mjs';
 import { Editor, prolog_of } from './editor.mjs';
 import { View } from './view.mjs';
 import { bar } from './bar.mjs';
+import { path_bar } from './path.mjs';
 
 const said = document.getElementById('said');
 const asked = new URLSearchParams(location.search);
@@ -266,6 +267,7 @@ try {
   const told = [];
   view.on_change = async () => { for (const tell of told) await tell(); };
   bar(document.getElementById('bar'), editor, view, handles, told);
+  path_bar(document.getElementById('path'), editor, view, told, { asked: handles.references ? { [handles.references.element]: [handles.references.attribute] } : {} });
   beside(document.getElementById('beside'), editor, view, told);
   finder(document.getElementById('find'), editor, view);
   words(document.getElementById('words'), editor, view);

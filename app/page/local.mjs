@@ -20,6 +20,7 @@ import { View } from './view.mjs';
 import { Desk, Texts } from './desk.mjs';
 import { EngineBeside } from './beside.mjs';
 import { bar } from './bar.mjs';
+import { path_bar } from './path.mjs';
 
 const said = document.getElementById('said');
 const state = document.getElementById('state');
@@ -84,6 +85,7 @@ try {
     // (who shows what the selection has is told after every command)
     const told = [];
     bar(document.getElementById('bar'), editor, view, handles, told, { history: false });
+    path_bar(document.getElementById('path'), editor, view, told, { asked: handles.references ? { [handles.references.element]: [handles.references.attribute] } : {} });
 
     // the files it was read from, and whether it differs from them
     const texts = new Texts(core, desk);
@@ -138,6 +140,8 @@ try {
     }, true);
     window.addEventListener('beforeunload', event => { if (changed) event.preventDefault(); });
     await show();
+    // (and what is told after every command, of the place the caret begins at)
+    await view.run(() => {});
     const pages = editor.description.pages.length;
     said.textContent = `${name}, set by ${stylesheet}: ${pages} page${pages === 1 ? '' : 's'}; the directory read in ${read_ms} ms, the document opened and set in ${open_ms} ms`
       + (held ? `; saved into ${texts.paths.length === 1 ? 'its file' : `its ${texts.paths.length} files`}${handles_said}`

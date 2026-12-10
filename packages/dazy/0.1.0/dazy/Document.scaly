@@ -21,14 +21,21 @@
 ;   - every attribute is declared for its element, has one of the tokens of
 ;     a declared group, the value of a #FIXED one; every #REQUIRED one is
 ;     there;
-;   - no two elements have one ID.
+;   - no two elements have one ID, and what refers to an ID (IDREF,
+;     IDREFS) refers to one an element has.
 ; A tokenized value (ID, IDREF, NAME, NMTOKEN, NUMBER, NUTOKEN, ENTITY and
 ; their lists) is its tokens with one space between them and none around
 ; them, each of the characters its kind takes -- as the parser leaves a
 ; value it has read, so that what is written is read back the same.
-; Not looked at: IDREFs and entity names against what they refer to, the
-; lengths the SGML declaration sets, and the inclusions and exclusions of
-; SGML (XML has none).
+; Not looked at: entity names against what they refer to, the lengths the
+; SGML declaration sets, and the inclusions and exclusions of SGML (XML has
+; none).
+;
+; THE CATALOGUE. The automaton that decides every step also says what a
+; place takes: `catalogue` names the elements the content of an element
+; takes at a place, with what stands before and behind it there, and
+; `least` what an element must hold to be valid -- so that one can come in
+; whole (Session `make`).
 ;
 ; A step on content that is in no document is taken as the tree takes it:
 ; what is being built need not be valid before it is put in.
@@ -75,6 +82,7 @@ use opensp.ElementType.ElementType
 use opensp.ElementType.ElementDefinition
 use opensp.ContentToken.ContentToken
 use opensp.ContentToken.MatchState
+use opensp.ContentToken.CompiledModelGroup
 use opensp.AttributeList.AttributeDefinitionList
 use opensp.Attribute.AttributeDefinition
 use opensp.Attribute.DeclaredValue
@@ -141,6 +149,13 @@ define Document
     var group: u32
     ; a command is on its way through what need not be valid
     var loose: bool
+    ; the catalogue: the paragraph preferred where a model leaves the
+    ; choice; and for every element type, by its index, what it costs to
+    ; make one with the least it must hold (0: not asked yet, -1: being
+    ; asked) and the names of what that is, parted by spaces
+    var plain: String
+    var least_cost: ref[Array[int]]
+    var least_names: ref[Array[String]]
 )
 {
     procedure make(host: ref[Page], tree: ref[Tree], dtd: ref[Dtd], syntax: ref[Syntax]) returns ref[Document]
@@ -162,6 +177,9 @@ define Document
         d.top := 0
         d.group := 0
         d.loose := false
+        d.plain := String()
+        d.least_cost := Array[int]^host()
+        d.least_names := Array[String]^host()
         d
     }
 
@@ -405,13 +423,30 @@ define Document
 
     ; The attributes an element is declared to have, a line for each: its
     ; name, a tab, a letter for each thing it is (R required, F fixed, I
-    ; an ID), a tab, and the tokens of a group, parted by spaces.
+    ; an ID, X what refers to one), a tab, and the tokens of a group,
+    ; parted by spaces.
     procedure declared(mutable this: ref[Document], e: u32) returns String
     {
-        var out StringBuilder()
         let type type_of(e)
         if type = null
-            return out.to_string()
+            return String()
+        declared_of(type)
+    }
+
+    ; ... of an element of a name, "" for a name that is not declared
+    procedure declared_named(mutable this: ref[Document], name: String) returns String
+    {
+        let type dtd.lookup_element_type(characters(name))
+        if type = null
+            return String()
+        if type.undefined()
+            return String()
+        declared_of(type)
+    }
+
+    procedure declared_of(mutable this: ref[Document], type: ref[ElementType]) returns String
+    {
+        var out StringBuilder()
         let defs type.get_attribute_def()
         if defs = null
             return out.to_string()
@@ -429,6 +464,8 @@ define Document
                     out.append "F"
                 if d.is_id()
                     out.append "I"
+                if d.is_idref()
+                    out.append "X"
                 out.append "\t"
                 let tokens d.get_tokens()
                 if tokens <> null
@@ -499,6 +536,438 @@ define Document
         if type.get_index() <> wanted.get_index()
             return V_ROOT
         0
+    }
+
+    ; ---- the catalogue ----
+    ;
+    ; What the content of an element takes at a place is asked of the
+    ; automaton that decides every step: it is run over what stands before
+    ; the place, says what it could go on with, and each of those is tried
+    ; with what stands behind the place. What an element must hold to be
+    ; valid is found by the same automaton: the cheapest way through its
+    ; model to where the model is finished, every element on it counted
+    ; with what it must hold itself, and the paragraph a hand prefers
+    ; (`prefer`) counted least.
+
+    ; the paragraph preferred where a model leaves the choice
+    procedure prefer(mutable this: ref[Document], name: String)
+    {
+        if name.equals(plain)
+            return
+        let host Page.get(this as pointer[void])
+        plain := String^host(name)
+        var i: size_t 0
+        while i < least_cost.get_length()
+        {
+            least_cost.put(i, 0)
+            i := i + 1
+        }
+    }
+
+    ; whether an element of a type takes text
+    function takes_text(type: ref[ElementType]) returns bool
+    {
+        let def type.get_definition()
+        if def = null
+            return false
+        let declared def.get_declared_content()
+        if declared = DDC_EMPTY
+            return false
+        if declared <> DDC_MODEL_GROUP
+            return true
+        let model def.compiled_model_group()
+        if model = null
+            return false
+        model.contains_pcdata
+    }
+
+    ; ... an element of the tree
+    procedure takes_text_at(mutable this: ref[Document], e: u32) returns bool
+    {
+        let type type_of(e)
+        if type = null
+            return false
+        takes_text(type)
+    }
+
+    ; the automaton run on over the content of an element from a child to
+    ; the end: whether the model takes that and is finished with it
+    procedure rest(mutable this: ref[Document], mutable ms: ref[MatchState], from: u32) returns bool
+    {
+        var c from
+        while c <> NONE
+        {
+            if tree.kind_of(c) = K_TEXT
+            {
+                if ContentToken.ms_try_transition_pcdata(ms) = false
+                    return false
+            }
+            else
+            {
+                let child type_of(c)
+                if child = null
+                    return false
+                if ContentToken.ms_try_transition(ms, child) = false
+                    return false
+            }
+            c := tree.next_of(c)
+        }
+        ContentToken.ms_is_finished(ms)
+    }
+
+    ; The types of element the content of `e` takes at the unit `at`, with
+    ; what stands before it there and behind it. None for what has no
+    ; content model (EMPTY, CDATA) and for a place its content has not.
+    procedure taken_at(mutable this: ref[Document], e: u32, at: u32, mutable out: ref[Array[ref[ElementType]?]])
+    {
+        if tree.is_element(e) = false
+            return
+        if at > tree.units(e)
+            return
+        let type type_of(e)
+        if type = null
+            return
+        let def type.get_definition()
+        if def = null
+            return
+        if def.get_declared_content() <> DDC_MODEL_GROUP
+            return
+        let scratch Page.allocate_page()
+        let ms ContentToken.make_match_state(scratch, def.compiled_model_group())
+        ; what stands before the place (a text the place is in: its first
+        ; part here, the rest of it behind)
+        var c tree.first_of(e)
+        var u: u32 0
+        var good true
+        while (c <> NONE) && good
+        {
+            if u >= at
+                break
+            if tree.kind_of(c) = K_TEXT
+            {
+                good := ContentToken.ms_try_transition_pcdata(ms)
+                if u + tree.length_of(c) > at
+                    break
+                u := u + tree.length_of(c)
+            }
+            else
+            {
+                let child type_of(c)
+                if child = null
+                    good := false
+                else
+                    good := ContentToken.ms_try_transition(ms, child)
+                u := u + 1
+            }
+            c := tree.next_of(c)
+        }
+        if good
+        {
+            var possible Array[ref[ElementType]?]()
+            ContentToken.ms_possible_transitions(ms, &possible)
+            var i: size_t 0
+            while i < possible.get_length()
+            {
+                let t possible[i]
+                if t <> null
+                {
+                    var seen t.undefined()
+                    var k: size_t 0
+                    while k < out.get_length()
+                    {
+                        let o out[k]
+                        if o <> null
+                        {
+                            if o.get_index() = t.get_index()
+                                seen := true
+                        }
+                        k := k + 1
+                    }
+                    if seen = false
+                    {
+                        let trial ContentToken.ms_copy(scratch, ms)
+                        if ContentToken.ms_try_transition(trial, t)
+                        {
+                            if rest(trial, c)
+                                out.add(t)
+                        }
+                    }
+                }
+                i := i + 1
+            }
+        }
+        scratch.deallocate_extensions()
+        Page.release_page(scratch)
+    }
+
+    ; What it costs to make an element of a type with the least it must
+    ; hold: 2 for an element (1 for the preferred paragraph) and what the
+    ; elements it must hold cost. 100000 and more: there is no such least
+    ; (it would have to hold itself).
+    procedure cost_of(mutable this: ref[Document], type: ref[ElementType]) returns int
+    {
+        let index type.get_index()
+        while least_cost.get_length() <= index
+        {
+            least_cost.add(0)
+            least_names.add(String())
+        }
+        let known least_cost[index]
+        if known > 0
+            return known
+        if known < 0
+            return 100000
+        least_cost.put(index, 0 - 1)
+        var own: int 2
+        if Load.utf8(type.get_name()).equals(plain)
+            own := 1
+        var names String()
+        var sum: int 0
+        let def type.get_definition()
+        var model: ref[CompiledModelGroup]? null
+        if def <> null
+        {
+            if def.get_declared_content() = DDC_MODEL_GROUP
+                model := def.compiled_model_group()
+        }
+        if model <> null
+        {
+            ; the states of the automaton reached, what each cost to reach
+            ; and by which elements; the cheapest not looked at yet is
+            ; looked at next, and the first that is finished is the answer
+            let scratch Page.allocate_page()
+            var states Array[ref[MatchState]]()
+            var costs Array[int]()
+            var paths Array[String]()
+            var closed Array[bool]()
+            states.add(ContentToken.make_match_state(scratch, model))
+            costs.add(0)
+            paths.add(String())
+            closed.add(false)
+            var found false
+            var rounds: int 0
+            while rounds < 96
+            {
+                rounds := rounds + 1
+                var best: size_t 0
+                var has false
+                var k: size_t 0
+                while k < states.get_length()
+                {
+                    if closed[k] = false
+                    {
+                        var better has = false
+                        if has
+                            better := costs[k] < costs[best]
+                        if better
+                        {
+                            best := k
+                            has := true
+                        }
+                    }
+                    k := k + 1
+                }
+                if has = false
+                    break
+                if ContentToken.ms_is_finished(states[best])
+                {
+                    names := paths[best]
+                    sum := costs[best]
+                    found := true
+                    break
+                }
+                closed.put(best, true)
+                var possible Array[ref[ElementType]?]()
+                ContentToken.ms_possible_transitions(states[best], &possible)
+                var i: size_t 0
+                while i < possible.get_length()
+                {
+                    let t possible[i]
+                    var usable t <> null
+                    if usable
+                        usable := t.undefined() = false
+                    if usable
+                    {
+                        let next ContentToken.ms_copy(scratch, states[best])
+                        if ContentToken.ms_try_transition(next, t)
+                        {
+                            let cost costs[best] + cost_of(t as ref[ElementType])
+                            var path StringBuilder()
+                            path.append(paths[best])
+                            if paths[best].get_length() > 0
+                                path.append " "
+                            path.append(Load.utf8(t.get_name()))
+                            var known_state false
+                            var j: size_t 0
+                            while j < states.get_length()
+                            {
+                                if ContentToken.ms_equals(states[j], next)
+                                {
+                                    known_state := true
+                                    if cost < costs[j]
+                                    {
+                                        costs.put(j, cost)
+                                        paths.put(j, path.to_string())
+                                        closed.put(j, false)
+                                    }
+                                    break
+                                }
+                                j := j + 1
+                            }
+                            if known_state = false
+                            {
+                                states.add(next)
+                                costs.add(cost)
+                                paths.add(path.to_string())
+                                closed.add(false)
+                            }
+                        }
+                    }
+                    i := i + 1
+                }
+            }
+            scratch.deallocate_extensions()
+            Page.release_page(scratch)
+            if found = false
+                sum := 100000
+        }
+        if own + sum >= 100000
+        {
+            ; (not kept: what was asked in a circle may have another answer)
+            least_cost.put(index, 0)
+            return 100000
+        }
+        let host Page.get(this as pointer[void])
+        least_names.put(index, String^host(names))
+        least_cost.put(index, own + sum)
+        own + sum
+    }
+
+    ; the element type of a name that is declared, null for another
+    procedure named(mutable this: ref[Document], name: String) returns ref[ElementType]?
+    {
+        let type dtd.lookup_element_type(characters(name))
+        if type = null
+            return null
+        if type.undefined()
+            return null
+        type
+    }
+
+    ; What an element of a name must hold to be valid: the names of its
+    ; children in their order, parted by spaces; "" for one that need hold
+    ; nothing, for a name that is not declared and for one that has no such
+    ; least.
+    procedure least(mutable this: ref[Document], name: String) returns String
+    {
+        let type named(name)
+        if type = null
+            return String()
+        if cost_of(type) >= 100000
+            return String()
+        least_names[type.get_index()]
+    }
+
+    ; the attributes an element of a type must have, parted by spaces
+    procedure required_of(mutable this: ref[Document], type: ref[ElementType]) returns String
+    {
+        var out StringBuilder()
+        let defs type.get_attribute_def()
+        if defs = null
+            return out.to_string()
+        var i: size_t 0
+        while i < defs.size()
+        {
+            let d defs.def(i)
+            if d <> null
+            {
+                if d.get_ad_kind() = DADK_REQUIRED
+                {
+                    if out.get_length() > 0
+                        out.append " "
+                    out.append(Load.utf8(d.get_name()))
+                }
+            }
+            i := i + 1
+        }
+        out.to_string()
+    }
+
+    ; whether an element of a name, made with the least it must hold, can
+    ; not be valid: it has no such least, or an element in it must have an
+    ; attribute (which nobody gives it; what the element itself must have,
+    ; who makes it says)
+    procedure lacking(mutable this: ref[Document], name: String, depth: int) returns bool
+    {
+        let type named(name)
+        if type = null
+            return true
+        if (cost_of(type) >= 100000) || (depth > 32)
+            return true
+        let names least_names[type.get_index()]
+        let n names.get_length()
+        var i: size_t 0
+        while i < n
+        {
+            var j i
+            while j < n
+            {
+                if (names.get(j) as u32) = 0x20
+                    break
+                j := j + 1
+            }
+            if j > i
+            {
+                var child StringBuilder()
+                var k i
+                while k < j
+                {
+                    child.append((names.get(k) as u32) as char)
+                    k := k + 1
+                }
+                let inner named(child.to_string())
+                if inner = null
+                    return true
+                if required_of(inner).get_length() > 0
+                    return true
+                if lacking(child.to_string(), depth + 1)
+                    return true
+            }
+            i := j + 1
+        }
+        false
+    }
+
+    ; The catalogue of a place: the elements the content of `e` takes at
+    ; the unit `at`, a line for each in the order of the model -- its name,
+    ; a tab, a letter for each thing that is true of it (t: it takes text,
+    ; m: it can be made here with the least it must hold), a tab, and the
+    ; attributes it must have, parted by spaces.
+    procedure catalogue(mutable this: ref[Document], e: u32, at: u32) returns String
+    {
+        var out StringBuilder()
+        var taken Array[ref[ElementType]?]()
+        taken_at(e, at, &taken)
+        var i: size_t 0
+        while i < taken.get_length()
+        {
+            let t taken[i]
+            if t <> null
+            {
+                let name Load.utf8(t.get_name())
+                out.append(name)
+                out.append "\t"
+                if takes_text(t)
+                    out.append "t"
+                if lacking(name, 0) = false
+                    out.append "m"
+                out.append "\t"
+                out.append(required_of(t))
+                out.append "\n"
+            }
+            i := i + 1
+        }
+        out.to_string()
     }
 
     ; ---- IDs ----

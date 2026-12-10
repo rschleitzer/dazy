@@ -620,9 +620,41 @@ define Session
         blocks.add(n)
     }
 
+    ; The first place for text in an element that takes none itself, where
+    ; that place is an element without content (a note that holds an empty
+    ; paragraph and nothing before it): that element, NONE otherwise.
+    procedure stood_in(mutable this: ref[Session], e: u32) returns u32
+    {
+        if document.takes_text_at(e) || (document.protection_of(e) <> P_FREE)
+            return NONE
+        var c tree.first_of(e)
+        while c <> NONE
+        {
+            if tree.kind_of(c) = K_ELEMENT
+            {
+                if document.takes_text_at(c)
+                {
+                    if (tree.first_of(c) = NONE) && (document.protection_of(c) = P_FREE)
+                        return c
+                    return NONE
+                }
+                ; (what is declared EMPTY is no place: on to what follows it)
+                if tree.first_of(c) <> NONE
+                    return stood_in(c)
+            }
+            else
+                return NONE
+            c := tree.next_of(c)
+        }
+        NONE
+    }
+
     ; The element at an index of the order of the document makes a
     ; paragraph -- the engine set one for it: its name is one of those that
     ; do (`block`). 1 if it has no content, 0 if it has, -1 for no element.
+    ; And 2 + an index: it has content but takes no text itself, and the
+    ; first place for text in it is the element at that index, which has no
+    ; content -- the paragraph the engine set is where that one shows.
     procedure block_at(mutable this: ref[Session], at: u32) returns i32
     {
         let found element_node(at)
@@ -642,6 +674,9 @@ define Session
             blocks.add(n)
         if tree.first_of(e) = NONE
             return 1
+        let inner stood_in(e)
+        if inner <> NONE
+            return 2 + element_index(inner)
         0
     }
 
@@ -4372,6 +4407,146 @@ define Session
         if tree.is_element(n) = false
             return String()
         document.declared(n)
+    }
+
+    ; ... and those an element of a name is declared to have
+    procedure declared_named(mutable this: ref[Session], name: String) returns String
+        document.declared_named(name)
+
+    ; ---- the catalogue ----
+    ;
+    ; What may come in at a place, and an element that comes in whole. A
+    ; place is a holder and a unit of its content, as a step has it: the
+    ; caret, or before an element the caret is in, or behind it.
+
+    ; the paragraph preferred where a content model leaves the choice of
+    ; what an element is made with
+    procedure prefer(mutable this: ref[Session], name: String)
+        document.prefer(name)
+
+    ; the elements the document takes at a place (see Document
+    ; `catalogue`); "" for a place it has not
+    procedure catalogue(mutable this: ref[Session], holder: u32, at: u32) returns String
+    {
+        if tree.is_element(holder) = false
+            return String()
+        if tree.in_document(holder) = false
+            return String()
+        document.catalogue(holder, at)
+    }
+
+    ; an element of a name with the least it must hold, in no document yet
+    procedure made(mutable this: ref[Session], name: String, depth: int) returns u32
+    {
+        let e tree.element(name)
+        let names document.least(name)
+        var i: u32 0
+        while depth < 32
+        {
+            let child word_at(names, i)
+            if child.get_length() = 0
+                break
+            tree.add_node(e, made(child, depth + 1))
+            i := i + 1
+        }
+        e
+    }
+
+    ; the first element in an element, or that element, that takes text
+    ; and holds no element -- and is open to the user; NONE without one
+    procedure first_text_place(mutable this: ref[Session], e: u32) returns u32
+    {
+        ; (not in what comes and goes as a whole, or is closed)
+        if document.protection_of(e) <> P_FREE
+            return NONE
+        var holds false
+        var c tree.first_of(e)
+        while c <> NONE
+        {
+            if tree.kind_of(c) = K_ELEMENT
+            {
+                holds := true
+                let found first_text_place(c)
+                if found <> NONE
+                    return found
+            }
+            c := tree.next_of(c)
+        }
+        if holds
+            return NONE
+        if document.takes_text_at(e)
+            return e
+        NONE
+    }
+
+    ; An element of a name comes in at a place, with the least it must
+    ; hold to be valid and with the attributes given (`attributes`: a line
+    ; for each, its name, a tab, its value). The caret goes into the first
+    ; place for text it has, behind it where it has none. 1 taken, 0
+    ; refused (the document does not take it there, or not so) and nothing
+    ; has changed.
+    procedure make(mutable this: ref[Session], holder: u32, at: u32, name: String, attributes: String) returns i32
+    {
+        if tree.is_element(holder) = false
+            return refuse(holder, R_NODE, 0)
+        if (tree.in_document(holder) = false) || (at > tree.units(holder))
+            return refuse(holder, R_RANGE, 0)
+        let e made(name, 0)
+        let n attributes.get_length()
+        var i: size_t 0
+        while i < n
+        {
+            var tab i
+            while tab < n
+            {
+                let c attributes.get(tab) as u32
+                if (c = 0x09) || (c = 0x0A)
+                    break
+                tab := tab + 1
+            }
+            var end tab
+            while end < n
+            {
+                if (attributes.get(end) as u32) = 0x0A
+                    break
+                end := end + 1
+            }
+            if (tab > i) && (tab < end)
+                tree.attribute(e, tree.intern(part(attributes, i, tab)), true, part(attributes, tab + 1, end), 0)
+            i := end + 1
+        }
+        let f tree.fragment()
+        tree.add_node(f, e)
+        if take(Step(S_REPLACE, holder, at, at, f, NONE, 0, false, String()), false) = 0
+            return 0
+        var to first_text_place(e)
+        var offset: u32 0
+        if to = NONE
+        {
+            to := tree.parent_of(e)
+            offset := tree.offset_of(e) + 1
+        }
+        kept_node.put(0, to)
+        kept_offset.put(0, offset)
+        kept_node.put(1, to)
+        kept_offset.put(1, offset)
+        1
+    }
+
+    ; how many elements an element is with those in it; 0 for what is none
+    procedure element_span(this: ref[Session], n: u32) returns i32
+    {
+        if tree.is_element(n) = false
+            return 0
+        var count: i32 1
+        var c tree.first_of(n)
+        while c <> NONE
+        {
+            if tree.kind_of(c) = K_ELEMENT
+                count := count + element_span(c)
+            c := tree.next_of(c)
+        }
+        count
     }
 
     ; How many bytes of the document as it is written (`xml` of node 0)

@@ -247,6 +247,8 @@ await round('opened');
   await worked('and gone', () => editor.undo());
   await worked('a row under the first of the body', () => editor.insert_row(1), '<entry>A paragraph.</entry></row><row><entry/><entry/></row>');
   await worked('the Tab key', () => editor.tab(1));
+  // (a row of cells without content: the paragraph the rule of the row set is where its first cell shows)
+  check(await editor.caret() !== null, 'the caret shows in the first cell of a row that has nothing in it yet');
   await worked('typed in its first cell', () => editor.insert('row'), '</row><row><entry>row</entry><entry/></row>');
   await worked('the row gone', () => editor.delete_row());
   // the Enter key in a cell: two paragraphs in it; and in one of those, as in any paragraph
@@ -261,6 +263,7 @@ await round('opened');
   written = await worked('a table of two rows and three columns', () => editor.insert_table(2, 3),
     '<para>Before the list.</para><informaltable><tgroup cols="3"><tbody><row><entry/><entry/><entry/></row><row><entry/><entry/><entry/></row></tbody></tgroup></informaltable><itemizedlist>');
   check(written.includes('      <informaltable>\n        <tgroup cols="3">\n          <tbody>\n            <row>\n              <entry/>\n'), 'a table that comes in is written in lines, each element one step further in');
+  check(await editor.caret() !== null, 'the caret shows in the first cell of a table that came in');
   await worked('typed in its first cell', () => editor.insert('one'), '<tbody><row><entry>one</entry><entry/>');
   await editor.undo(); await editor.undo();
   check(await file() === original, 'taken back: the file as it was');
@@ -338,9 +341,90 @@ await round('opened');
   check(await file() === original, 'taken back: the file as it was');
 }
 
+// ---- the elements seen: the extent of each, and the catalogue ----
+{
+  const original = await file();
+  // every element: the characters of it that are set lie in its extent,
+  // and no character of an element outside it does
+  const g = editor.geometry, n = await core.elements();
+  let framed = 0, shown = 0;
+  for (let e = 0; e < n; e++) {
+    const node = await core.element_node(e), span = await core.element_span(node), name = await core.name(node);
+    const boxes = await editor.extent(node);
+    let set = 0, out = 0, strangers = 0;
+    for (const [i, runs] of g.runs) {
+      const own = i >= e && i < e + span;
+      for (const run of runs) {
+        const l = g.lines[run.line];
+        if (own) {
+          set++;
+          if (!boxes.some(b => b.page === l.page && run.xs[0] >= b.x - 1 && run.xs[run.count] <= b.x + b.width + 1 && l.top >= b.top - 1 && l.top + l.height <= b.top + b.height + 1)) out++;
+        } else {
+          const x = (run.xs[0] + run.xs[run.count]) / 2, y = l.top + l.height / 2;
+          if (boxes.some(b => b.page === l.page && x > b.x && x < b.x + b.width && y > b.top && y < b.top + b.height)) strangers++;
+        }
+      }
+    }
+    check(out === 0, `the extent of ${name} (${e}): ${out} of its ${set} runs are not in it`);
+    check(strangers === 0, `the extent of ${name} (${e}): ${strangers} runs of other elements are in it`);
+    check(set === 0 || boxes.length > 0, `${name} (${e}) is set and has no extent`);
+    if (boxes.length > 0) shown++;
+    if (set > 0) framed++;
+  }
+  check(framed > 60 && shown >= framed, `few elements have an extent: ${shown} (${framed} with characters) of ${n}`);
+  // a reference, whose text the stylesheet writes, has one all the same
+  {
+    let reference = -1;
+    for (let e = 0; e < n && reference < 0; e++) if (await core.name(await core.element_node(e)) === 'xref') reference = await core.element_node(e);
+    const boxes = reference < 0 ? [] : await editor.extent(reference);
+    check(boxes.length === 1 && boxes[0].width > 0, `a reference has an extent: ${JSON.stringify(boxes)}`);
+  }
+
+  // the catalogue: in a paragraph what stands in a line; behind it what
+  // stands among paragraphs
+  const para = await caret('Before the list.', 6);
+  let offered = await editor.catalogue();
+  const of = name => offered.find(o => o.name === name);
+  check(of('emphasis')?.text && of('emphasis')?.made && !of('para') && !of('note'), `at the caret in a paragraph: ${offered.map(o => o.name).join(' ')}`);
+  check(of('xref') && of('xref').required.join() === 'linkend' && !of('xref').text, `a reference must have what it refers to: ${JSON.stringify(of('xref'))}`);
+  const behind = { node: para, side: 'behind' };
+  offered = await editor.catalogue(behind);
+  check(of('para')?.made && of('note')?.made && of('itemizedlist')?.made && !of('emphasis') && !of('title'), `behind a paragraph: ${offered.map(o => o.name).join(' ')}`);
+  check(of('figure') && !of('figure').made && of('informaltable') && !of('informaltable').made, 'a figure and a table are taken there, and not made by the catalogue');
+  check((await editor.declared_named('xref')).find(a => a.name === 'linkend')?.refers === true, 'what a reference refers to is declared so');
+  // an element comes in with the least it must hold, the caret in it
+  let written = await worked('a note behind a paragraph', () => editor.make('note', { where: behind }), '<para>Before the list.</para><note><para/></note>');
+  check(await editor.caret() !== null, 'the caret shows in the note');
+  written = await worked('typed in it', () => editor.insert('Mind this.'), '<note><para>Mind this.</para></note>');
+  check(/\n( +)<para>Before the list\.<\/para>\n\1<note>\n\1  <para>Mind this\.<\/para>\n\1<\/note>\n/.test(written), 'a note that comes in is written in lines, as what stands beside it');
+  const note = await core.parent(await saying('Mind this.'));
+  check((await editor.extent(note)).length === 1, 'the note has an extent');
+  await worked('a list before the note', () => editor.make('orderedlist', { where: { node: note, side: 'before' } }), '<orderedlist><listitem><para/></listitem></orderedlist><note>');
+  await worked('typed in its item', () => editor.insert('One.'), '<orderedlist><listitem><para>One.</para></listitem></orderedlist><note>');
+  // what takes text is a mark at the caret: over what is typed next ...
+  await caret('Before the list.', 6);
+  check(await editor.mark_named('keycap'), 'a mark the handles do not name, with nothing selected');
+  await worked('typed as that', () => editor.insert('K'), '<para>Before<keycap>K</keycap> the list.</para>');
+  // ... and over what is selected
+  await caret(para, 0, 6);
+  await worked('over what is selected', () => editor.mark_named('subscript'), '<para><subscript>Before</subscript><keycap>K</keycap> the list.</para>');
+  // a reference: not without the attribute it must have
+  await caret('One.', 4);
+  check(!await editor.make('xref'), 'a reference without what it refers to is refused');
+  check(!await editor.make('xref', { attributes: { linkend: 'nowhere' } }), 'a reference to what is not there is refused');
+  await worked('a reference with it', () => editor.make('xref', { attributes: { linkend: 'second' } }), '<para>One.<xref linkend="second"/></para>');
+  await worked('typed behind it', () => editor.insert('!'), '<xref linkend="second"/>!</para>');
+  // not what the document does not take there
+  check(!await editor.make('para'), 'a paragraph in a paragraph is refused');
+  check(!await editor.make('chapter', { where: behind }), 'a chapter among paragraphs is refused');
+  while (await core.can_undo()) await editor.undo();
+  await round('taken back');
+  check(await file() === original, 'taken back: the file as it was');
+}
+
 if (failures.length > 0) {
   console.log(`dazy-docbook: FAIL (${failures.length} of ${checks} checks)`);
   for (const f of failures) console.log('  ' + f);
   process.exit(1);
 }
-console.log(`dazy-docbook: PASS (${checks} checks; ${rounds} times the document valid, written, read by a second core as the same and its file set as the pages shown: a heading, lists whose items hold paragraphs, text that keeps its lines, sections, a table as CALS has it, marks told by an attribute and marks in marks, a reference, a list of terms)`);
+console.log(`dazy-docbook: PASS (${checks} checks; ${rounds} times the document valid, written, read by a second core as the same and its file set as the pages shown: a heading, lists whose items hold paragraphs, text that keeps its lines, sections, a table as CALS has it, marks told by an attribute and marks in marks, a reference, a list of terms, the extent of every element, the catalogue)`);

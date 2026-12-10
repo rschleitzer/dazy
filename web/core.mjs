@@ -33,6 +33,14 @@ export const KIND = { DOCUMENT: 0, ELEMENT: 1, TEXT: 2, FRAGMENT: 3 };
 // what a rule makes of an element
 export const LOCKED = 1, ATOMIC = 2;
 
+// the lines Document `declared` writes
+function declared_lines(said) {
+  return said.split('\n').filter(line => line).map(line => {
+    const [name, flags, tokens] = line.split('\t');
+    return { name, required: flags.includes('R'), fixed: flags.includes('F'), id: flags.includes('I'), refers: flags.includes('X'), tokens: tokens ? tokens.split(' ') : null };
+  });
+}
+
 export class Core {
   constructor(module, { env = {}, cwd = '/', files = new MemoryFiles() } = {}) {
     this.files = files;
@@ -44,9 +52,20 @@ export class Core {
     return this.library.memory_bytes();
   }
 
-  // a routine that answers a number; `texts` are laid into the library's
-  // memory for the call, each as its address and its length behind `numbers`
-  async #ask(routine, numbers = [], texts = []) {
+  // ONE QUESTION AFTER THE OTHER. An answer that takes more than one call
+  // (a text: where it lies, then how long it is; a step, then what it
+  // crossed) is one thing, whoever else asks meanwhile: what is asked
+  // waits its turn here.
+  #turn = Promise.resolve();
+  #one(asked) {
+    const answer = this.#turn.then(asked);
+    this.#turn = answer.catch(() => {});
+    return answer;
+  }
+
+  // a call of the library; `texts` are laid into its memory for the call,
+  // each as its address and its length behind `numbers`
+  async #call(routine, numbers = [], texts = []) {
     await this.library.ready();
     const laid = texts.flatMap(t => { const p = this.library.put(t); return [p.at, p.length]; });
     const { value, status, stderr } = await this.library.call(routine, ...numbers, ...laid);
@@ -54,11 +73,23 @@ export class Core {
     return value;
   }
 
+  // a routine that answers a number
+  #ask(routine, numbers = [], texts = []) {
+    return this.#one(() => this.#call(routine, numbers, texts));
+  }
+
+  // what the call before said, as text
+  async #text() {
+    const at = await this.#call('dazy_said');
+    return this.library.text(at, await this.#call('dazy_length'));
+  }
+
   // a routine that answers text
-  async #said(routine, numbers = [], texts = []) {
-    const at = await this.#ask(routine, numbers, texts);
-    const length = await this.#ask('dazy_length');
-    return this.library.text(at, length);
+  #said(routine, numbers = [], texts = []) {
+    return this.#one(async () => {
+      const at = await this.#call(routine, numbers, texts);
+      return this.library.text(at, await this.#call('dazy_length'));
+    });
   }
 
   // Opens the document at `path` (a file of `files`): `declaration` the SGML
@@ -67,12 +98,14 @@ export class Core {
   // status 0: open. 1: the parser had something to say (`messages`), 2: no
   // DTD, 3: no document element, 4: not valid. A document that was open is
   // closed either way.
-  async open(path, { declaration = '', encoding = 'XML' } = {}) {
-    await this.library.ready();
-    const d = this.library.put(declaration), e = this.library.put(encoding), p = this.library.put(path);
-    const { value, status, stderr } = await this.library.call('dazy_open', d.at, d.length, e.at, e.length, p.at, p.length);
-    if (status !== 0) throw new Error(`dazy_open ended the library: ${status}${stderr ? '\n' + stderr : ''}`);
-    return { status: value, messages: stderr };
+  open(path, { declaration = '', encoding = 'XML' } = {}) {
+    return this.#one(async () => {
+      await this.library.ready();
+      const d = this.library.put(declaration), e = this.library.put(encoding), p = this.library.put(path);
+      const { value, status, stderr } = await this.library.call('dazy_open', d.at, d.length, e.at, e.length, p.at, p.length);
+      if (status !== 0) throw new Error(`dazy_open ended the library: ${status}${stderr ? '\n' + stderr : ''}`);
+      return { status: value, messages: stderr };
+    });
   }
   async close() { await this.#ask('dazy_close'); }
 
@@ -110,16 +143,16 @@ export class Core {
   async file_changed(file) { return await this.#ask('dazy_file_changed', [file]) === 1; }
   // ... as the bytes a file is written with (a text made of them and
   // written again has lost a byte order mark)
-  async file_bytes(file = 0) {
-    const at = await this.#ask('dazy_file', [file]);
-    return this.library.bytes(at, await this.#ask('dazy_length')).slice();
+  file_bytes(file = 0) {
+    return this.#one(async () => {
+      const at = await this.#call('dazy_file', [file]);
+      return this.library.bytes(at, await this.#call('dazy_length')).slice();
+    });
   }
   // the value of an attribute, null for an element without it
-  async attribute(node, name) {
-    if (await this.#ask('dazy_attribute', [node], [name]) !== 1) return null;
-    // the value is what that call said
-    const at = await this.#ask('dazy_said');
-    return this.library.text(at, await this.#ask('dazy_length'));
+  attribute(node, name) {
+    // (the value is what that call said)
+    return this.#one(async () => await this.#call('dazy_attribute', [node], [name]) === 1 ? this.#text() : null);
   }
 
   // ---- islands ----
@@ -252,14 +285,20 @@ export class Core {
   // the element at an index of the order of the document makes a paragraph
   // (the engine marks those it set one for); true if it has no content
   async block_at(element) { return await this.#ask('dazy_block_at', [element]) === 1; }
+  // ... and what the core says of it: 1 it has no content; 0 it has; 2 + an
+  // index: it has content but takes no text itself, and the first place
+  // for text in it is the element at that index, which has no content
+  block_told(element) { return this.#ask('dazy_block_at', [element]); }
   // The place kept in a slot one step on: over a character, or with `word`
   // to the beginning of the next word (back: of the word before).
   // { moved, crossed } -- crossed the code of the character the first step
   // crossed, 0xFFFC for an element without content, 0x0A for the boundary
   // between two paragraphs.
-  async move(slot, forward, word = false) {
-    const moved = await this.#ask('dazy_move', [slot, forward ? 1 : 0, word ? 1 : 0]) === 1;
-    return { moved, crossed: moved ? await this.#ask('dazy_crossed') : -1 };
+  move(slot, forward, word = false) {
+    return this.#one(async () => {
+      const moved = await this.#call('dazy_move', [slot, forward ? 1 : 0, word ? 1 : 0]) === 1;
+      return { moved, crossed: moved ? await this.#call('dazy_crossed') : -1 };
+    });
   }
   // the place kept in a slot to the beginning of its paragraph (from there:
   // of the one before), or forward to the beginning of the next
@@ -292,12 +331,12 @@ export class Core {
   // the value such a mark has over what is selected (with nothing selected,
   // of what is typed at the caret): the value, null for none anywhere,
   // undefined where it is not the same all over
-  async mark_value(name, attribute) {
-    const state = await this.#ask('dazy_mark_value', [], [name, attribute]);
-    if (state === 0) return null;
-    if (state !== 1) return undefined;
-    const at = await this.#ask('dazy_said');
-    return this.library.text(at, await this.#ask('dazy_length'));
+  mark_value(name, attribute) {
+    return this.#one(async () => {
+      const state = await this.#call('dazy_mark_value', [], [name, attribute]);
+      if (state === 0) return null;
+      return state === 1 ? this.#text() : undefined;
+    });
   }
 
   // ---- attributes of paragraphs ----
@@ -384,15 +423,38 @@ export class Core {
 
   // ---- beside the page ----
   // The attributes an element is declared to have: [{ name, required,
-  // fixed, id, tokens }] -- `tokens` the values of a group, null for an
-  // attribute that takes text.
-  async declared(node) {
-    const said = await this.#said('dazy_declared', [node]);
+  // fixed, id, refers, tokens }] -- `tokens` the values of a group, null for an
+  // attribute that takes text; `refers`: its value is the ID of an element.
+  async declared(node) { return declared_lines(await this.#said('dazy_declared', [node])); }
+  // ... and those an element of a name is declared to have
+  async declared_named(name) { return declared_lines(await this.#said('dazy_declared_named', [], [name])); }
+
+  // ---- the catalogue ----
+  // the paragraph preferred where a content model leaves the choice of
+  // what an element is made with
+  prefer(name) { return this.#ask('dazy_prefer', [], [name]); }
+  // What the document takes at a unit of an element's content, with what
+  // stands before and behind it there, in the order of the content model:
+  // [{ name, text, made, required }] -- `text`: it takes text; `made`: it
+  // can be made there with the least it must hold; `required`: the
+  // attributes it must have.
+  async catalogue(holder, at) {
+    const said = await this.#said('dazy_catalogue', [holder, at]);
     return said.split('\n').filter(line => line).map(line => {
-      const [name, flags, tokens] = line.split('\t');
-      return { name, required: flags.includes('R'), fixed: flags.includes('F'), id: flags.includes('I'), tokens: tokens ? tokens.split(' ') : null };
+      const [name, flags, required] = line.split('\t');
+      return { name, text: flags.includes('t'), made: flags.includes('m'), required: required ? required.split(' ') : [] };
     });
   }
+  // An element of a name comes in there, with the least it must hold to
+  // be valid and with attributes ({ name: value }); the caret goes into the
+  // first place for text it has, behind it where it has none. False where
+  // the document does not take it.
+  async make(holder, at, name, attributes = {}) {
+    const lines = Object.entries(attributes).map(([n, v]) => `${n}\t${v}\n`).join('');
+    return await this.#ask('dazy_make', [holder, at], [name, lines]) === 1;
+  }
+  // how many elements an element is with those in it
+  element_span(node) { return this.#ask('dazy_element_span', [node]); }
   // how many bytes (UTF-8) of the document as it is written (`xml()`)
   // stand before a node of it, -1 for a node that is not in it
   source_from(node) { return this.#ask('dazy_source_from', [node]); }

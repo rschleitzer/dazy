@@ -209,6 +209,7 @@ export class Editor {
     const opened = await this.core.open(path, { declaration: this.declaration });
     if (opened.status !== 0) return opened;
     if (this.table) await this.core.cell(this.table.cell);
+    if (this.plain) await this.core.prefer(this.plain);
     for (const name of this.islands) await this.core.island(name);
     for (const name of this.blocks) await this.core.block(name);
     await this.set();
@@ -232,14 +233,23 @@ export class Editor {
     // what makes a paragraph the stylesheet decides: the engine marks the
     // elements one was made for, and the core is told; those of them
     // without content are lines of their own all the same (Geometry)
-    const seen = new Set(), bare = new Set();
+    const seen = new Set(), bare = new Set(), stood = new Map();
     for (const page of this.description.pages)
       for (const [element, , , paragraph] of page.marks || []) {
         if (paragraph !== 1 || seen.has(element)) continue;
         seen.add(element);
-        if (await this.core.block_at(element)) bare.add(element);
+        const told = await this.core.block_told(element);
+        if (told === 1) bare.add(element);
+        else if (told >= 2) stood.set(element, told - 2);
       }
-    this.geometry = new Geometry(this.description, { bare });
+    // (a paragraph set for an element that holds an empty one and nothing
+    // before it -- a note with a paragraph that is still to be written --
+    // is where that empty one shows, unless it has a paragraph itself)
+    for (const [element, inner] of stood) {
+      if (seen.has(inner)) stood.delete(element);
+      else await this.core.block_at(inner);
+    }
+    this.geometry = new Geometry(this.description, { bare, stood });
     // (and the elements a paragraph was made for in a mode, where their
     // characters have their place)
     for (const element of this.geometry.moded) if (!seen.has(element)) await this.core.block_at(element);
@@ -1237,8 +1247,109 @@ export class Editor {
     return true;
   }
 
+  // THE EXTENT of an element on the pages: the boxes { page, x, top,
+  // width, height } it takes there (see Geometry `extent`) -- for whoever
+  // shows where an element begins and ends without putting anything into
+  // the text. Of an element none of whose characters is set: what the
+  // stylesheet wrote where it begins (the text of a reference), and for
+  // one the page shows nothing of a box of no width where it begins --
+  // or, where the page does not say where it begins, what lies between
+  // the characters before and behind it. None for what is not in the
+  // document.
+  async extent(node) {
+    if (await this.core.kind(node) !== 1 || !await this.core.in_document(node)) return [];
+    await this.fresh();
+    const first = await this.core.element_index(node);
+    if (first < 0) return [];
+    const boxes = this.geometry.extent(first, first + await this.core.element_span(node) - 1);
+    if (boxes.length > 0) return boxes;
+    const made = this.geometry.made(first);
+    if (made) return [made];
+    const mark = this.geometry.mark(first), any = this.geometry.box(this.geometry.line_beside(-1, 1));
+    if (mark) return [{ page: mark.page, x: mark.x, top: mark.y, width: 0, height: any ? any.height : 12000 }];
+    // (the page does not say where it begins -- an element set in a mode:
+    // between the character before it and the one behind it)
+    const parent = await this.core.parent(node), offset = await this.core.offset(node);
+    const edge = async (at, after) => {
+      const e = await this.core.edge(parent, at, after);
+      return e.kind !== 1 ? null : e.side === 0 ? this.geometry.left(e.element, e.own) : this.geometry.right(e.element, e.own);
+    };
+    const from = await edge(offset, false), to = await edge(offset + 1, true);
+    const at = from ?? to;
+    if (!at) return [];
+    const box = this.geometry.box(at.line);
+    const end = !from ? at.x : to && to.line === from.line && to.x >= from.x ? to.x : Math.max(from.x, box.x + box.width);
+    return [{ page: box.page, x: at.x, top: box.top, width: end - at.x, height: box.height }];
+  }
+
+  // ---- the catalogue ----
+  //
+  // What the document takes at a place, asked of the DTD's own automaton,
+  // and an element of it that comes in. A place (`where`) is the caret
+  // ('caret'), or { node, side }: before an element or behind it ('before',
+  // 'behind') -- an element the caret is in, as `path` names them.
+
+  async #where(where) {
+    if (where === 'caret') {
+      const focus = await this.core.kept(FOCUS);
+      return focus ? { holder: focus.holder, at: focus.at } : null;
+    }
+    const { node, side } = where ?? {};
+    if (await this.core.kind(node) !== 1 || !await this.core.in_document(node)) return null;
+    const holder = await this.core.parent(node), at = await this.core.offset(node);
+    if (await this.core.kind(holder) !== 1) return null;
+    return { holder, at: side === 'before' ? at : at + 1 };
+  }
+
+  // The elements the document takes at a place, with what stands before
+  // and behind it there, in the order of the content model: [{ name,
+  // text, made, required }] -- `text`: it takes text (at the caret it is a
+  // mark: `mark_named`); `made`: `make` can make it there; `required`: the
+  // attributes it must be made with.
+  async catalogue(where = 'caret') {
+    const place = await this.#where(where);
+    return place ? this.core.catalogue(place.holder, place.at) : [];
+  }
+
+  // An element of the catalogue comes in at a place, with the least it
+  // must hold to be valid -- where its content model leaves a choice, the
+  // paragraph of these documents (`paragraph`) -- and with `attributes`
+  // ({ name: value }). The caret goes into the first place for text it
+  // has, or behind it. False where the document does not take it so.
+  async make(name, { where = 'caret', attributes = {} } = {}) {
+    const place = await this.#where(where);
+    if (!place) return false;
+    this.column = null;
+    this.typing = false;
+    await this.core.group();
+    if (!await this.core.make(place.holder, place.at, name, attributes)) return false;
+    await this.#changed();
+    this.bound = 'after';
+    return true;
+  }
+
+  // A mark by the name of its element, for one the handles do not name
+  // (what the catalogue offers in a line of text): laid over what is
+  // selected or taken from it, and with nothing selected what is typed
+  // next has it (see `toggle`).
+  async mark_named(name) {
+    const handle = `<${name}>`;
+    this.marks[handle] ??= name;
+    return this.toggle(handle);
+  }
+
+  // the paragraph the caret is in: its node, -1 for none
+  async block_here() {
+    const focus = await this.core.kept(FOCUS);
+    return focus ? this.core.block_of(focus.holder) : -1;
+  }
+
+  // the attributes an element of a name is declared to have: [{ name,
+  // required, fixed, id, refers, tokens }]
+  declared_named(name) { return this.core.declared_named(name); }
+
   // The attributes an element is declared to have, with the value it has
-  // for each (null: none): [{ name, value, required, fixed, id, tokens }]
+  // for each (null: none): [{ name, value, required, fixed, id, refers, tokens }]
   // -- `tokens` the values a group takes, null for one that takes text.
   async attributes_of(node) {
     const out = [];
