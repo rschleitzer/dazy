@@ -21,6 +21,7 @@ import { Desk, Texts, Watch, is_read } from './desk.mjs';
 import { EngineBeside } from './beside.mjs';
 import { bar } from './bar.mjs';
 import { path_bar } from './path.mjs';
+import { tree_panel } from './tree.mjs';
 import { words } from './words.mjs';
 import { finder } from './find.mjs';
 
@@ -77,7 +78,9 @@ try {
     // (what is in no language of its own is in the one `?language=` names,
     // or the handles; without either, in that of the first dictionary)
     const spelling = { ...(handles.spelling ?? {}), ...(asked.get('language') ? { rest: asked.get('language') } : {}) };
-    const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration, ...handles, spelling });
+    // (the arrow keys rest between elements on their way out of a paragraph,
+    // unless the handles say otherwise: here the structure is edited with the text)
+    const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration, stops: true, ...handles, spelling });
     started = performance.now();
     const opened = await editor.open(name);
     if (opened.status !== 0) throw new Error(`${name} is not opened (${opened.status})\n${opened.messages}`);
@@ -95,6 +98,28 @@ try {
     const told = [];
     bar(document.getElementById('bar'), editor, view, handles, told, { history: false });
     path_bar(document.getElementById('path'), editor, view, told, { asked: handles.references ? { [handles.references.element]: [handles.references.attribute] } : {} });
+
+    // THE STRUCTURE beside the pages (the button shows and hides it; a
+    // window too narrow for both begins without it)
+    const structure = document.getElementById('structure'), structure_button = document.getElementById('structure-button');
+    tree_panel(document.getElementById('tree'), editor, view, told);
+    const structured = on => {
+      structure.hidden = !on;
+      document.body.classList.toggle('with-structure', on);
+      structure_button.setAttribute('aria-pressed', String(on));
+      try { localStorage.setItem('dazy-structure', on ? '1' : '0'); } catch { /* a page that may keep nothing */ }
+    };
+    let kept_structure = null;
+    try { kept_structure = localStorage.getItem('dazy-structure'); } catch { /* as above */ }
+    structured(kept_structure !== null ? kept_structure === '1' : window.innerWidth >= 1100);
+    structure_button.disabled = false;
+    structure_button.addEventListener('mousedown', event => event.preventDefault());
+    structure_button.addEventListener('click', () => { structured(structure.hidden); view.run(() => {}); view.input.focus({ preventScroll: true }); });
+    // (it begins under the bar, however many rows that has)
+    const top_bar = document.getElementById('top');
+    const under = () => document.documentElement.style.setProperty('--top', top_bar.getBoundingClientRect().height + 'px');
+    under();
+    if (typeof ResizeObserver === 'function') new ResizeObserver(under).observe(top_bar);
 
     // the files it was read from, and whether it differs from them
     const texts = new Texts(core, desk);

@@ -361,8 +361,10 @@ the document, and is taken back as one. Ctrl+F is given to whoever shows
 the editor (`on_find`); the sample page has a bar for it.
 
 Beside the page the editor answers three things a structured document is
-asked: its structure (`outline`, the elements in their order and depth;
-`path`, those the caret is in; `go_to`, the caret into one of them), the
+asked: its structure (`outline`, the elements in their order and depth --
+or level by level, `core.children`: the elements one element holds, each
+with how it begins; `path`, those the caret is in; `go_to`, the caret into
+one of them), the
 attributes an element is declared to have, with their values and, for a
 group, the tokens it takes (`attributes_of`, `set_attribute_of` -- the DTD
 decides here too), and the document as it is written, with the element of
@@ -388,18 +390,94 @@ page: the elements the caret is in by name, the frame of the one the
 pointer is over, a card of the one clicked -- its attributes as its
 declaration takes each, a list for a group and for what refers to an ID,
 and what may come in before and behind it -- and "insert", the catalogue of
-the caret, narrowed by what is typed. Held by a test that at every place of
+the caret and of the places before and behind its paragraph, narrowed by
+what is typed (the Enter key takes the element of the name typed before
+one that only has it in its name: `title`, not `subtitle`). Held by a test that at every place of
 a document tries every element its DTD declares: what the catalogue offers
 comes in and leaves the document valid, what it does not offer is refused
 (`Check.test_catalogue`: 253 places, 36 elements); and through the editor
 (`tests/web/docbook.mjs`): of every element the characters that are set lie
 in its extent and no other element's do, and what comes in is written,
-read again and set as the pages shown. Not here: tags in the text, and
-boundaries drawn where two places look alike; an element that must hold one
-which must have an attribute is named and not made (a figure, whose
-picture must name its file); what comes in is the least, not what a hand
-would want (a row has one cell); the document's structure as a tree is in
-the sample page alone, and is all of it at once.
+read again and set as the pages shown. Not here: tags in the text; an
+element that must hold one which must have an attribute is named and not
+made (a figure, whose picture must name its file); what comes in is the
+least, not what a hand would want (a row has one cell).
+
+**The caret stands between elements, too.** A place in an element that
+takes no text -- before the first paragraph of a section, between two
+items of a list, behind the last chapter of a book -- is where a tag would
+stand if the page showed tags, and where an element comes in. No character
+shows such a place and no step over characters rests there; the caret is
+put there by name. `leave` takes it out of what it is in, to the place
+before that or behind it: from text out of the paragraph, from there out of
+the element around (Alt+Up and Alt+Down; on a Mac with the Command key
+too). There the arrow keys are steps among the elements, over ONE TAG --
+into the element that begins there, out of the one that ends --: left and
+right, and up and down, which come into a paragraph on its first line or
+its last, at the x a run of such steps keeps. The key of the larger step
+with up or down (Ctrl; Option on a Mac) is a step over a whole element,
+and with the Shift key up and down select elements one after the other. The page shows the place as a line across
+it, in the white between what stands before and what stands behind -- of
+the places that share one white (the end of a paragraph, of its item, of
+the list, the beginning of the next section) each at its own height, in
+the order of the document, and as wide as the element it is in --, with
+the two tags it stands between written before the line: the only tags the
+page ever shows, and they take no room. `caret()` says it
+(`{ page, x, top, width, between: { within, before, behind } }`), and
+`between()` the place. **An editor given `stops` rests there by the arrow
+keys alone**: a step left or right out of a paragraph, and a step down
+out of its last line or up out of its first, does not go into the next
+one at once but to the place behind it, or before it, and on from there
+over one tag at a time -- into the next paragraph in two steps where the
+two stand side by side, in more where elements end and begin between
+them. (A step with the Shift key, a step over a word and the keys that
+erase go on as ever, and so do the steps up and down among the cells of a
+table; the application has `stops`, the sample page not.)
+**What the document takes there is shown at once**, the catalogue of the
+place in a card under the caret for as long as the caret is there
+(`web/path.mjs`): it takes no key until it is asked to -- the arrows go on
+moving the caret, and it follows --, the Enter key puts the keys into its
+field, a click on a name takes that element, the Escape key sends it away
+until the caret stands elsewhere. An element chosen comes in whole, also
+one that takes text. Text typed there never becomes text of the document:
+it narrows the catalogue, and the Enter key takes the name that is marked
+there: the best of what is left, the only one where one is left, or the
+one the arrows down and up have marked -- "p", "a", Enter is a paragraph (`View.on_between`; without a page that
+shows a catalogue such text is refused and says why, and the Enter key
+begins the handles' `paragraph`). The key that erases
+selects the element before the caret, or behind it, and pressed again
+takes it, if the document can lose it -- an element with no character in
+it has nothing to show as selected and goes at once. For who is told the screen the
+place is said in words ("Between title and para, in sect1"). **The
+structure is a tree beside the pages** (`web/tree.mjs`): a row for an
+element with how it begins (of a section its heading), opened a level at a
+time -- a book of a megabyte is a dozen rows until one is opened --, and
+BETWEEN the rows the places between elements: the pointer over one shows a
+line, a click puts the caret there. A click on a row puts the caret into
+the element, a double click selects it as a whole, the pointer over it
+draws its extent on the pages; the other button of the pointer opens a
+menu for the element -- select it, or take it out of the document with
+all that is in it (`erase_element`: one thing to take back; what the
+document cannot lose stays, and the page says why). The tree follows the caret: what the caret
+is in is opened and marked, and what was opened to follow it closes behind
+it. Held by the package's tests (`Check.test_between`: every place of a
+document of DocBook's shape gone through over one tag at a time and back
+the same way, 1362 of them, 90 between elements), through the editor
+(`tests/web/docbook.mjs`: every place between elements has room on a page,
+under the place before it, and its catalogue is that of the place; what is
+typed, entered, erased and selected there is written, read again and set
+as the pages shown), and among the keys drawn by chance for the two
+engines (`tests/web/keys.mjs`). In a book of 314 pages a step between
+elements is on the screen in 10 ms, as a step in text is. Not here: a
+click on the page puts the caret into text, never between elements; the
+card under the caret lies over what the page shows there (over the lines
+above the caret where the window has no room under it);
+elements selected as a whole are copied as their text, and nothing puts an
+element with its tags in again, or wraps what is selected in another; the
+tree takes no key, and does not show what is selected; paragraphs
+without content take no room on the page, so that several of them, and
+the places between them, show at one height (the path and the tree tell
+them apart).
 
 A document may have parts that are written as texts of their own: a host
 names the elements that are such islands (`islands`), and with the caret in
@@ -594,10 +672,12 @@ made of the old: when the hand has rested for seven tenths of a second the
 whole document is set behind it, and says what they are (`Editor.loose`,
 `settle`). Held against each other, in `tests/web/keys.mjs`: 400 commands
 drawn by chance given to an editor whose engine keeps and to one whose
-engine sets the whole document every time -- the pages of 263 keys set
-from what was kept were the pages of the whole document every time, before
-it was set, and the places kept with the pages were after every command
-those of every page worked out anew. A step taken back or taken again is
+engine sets the whole document every time -- the pages of 208 keys set
+from what was kept, and of 37 changes that were more than text, were the
+pages of the whole document 302 times of 305 before it was set (the three:
+a mark laid in a heading, see below) and every time after it, and the
+places kept with the pages were after every command those of every page
+worked out anew. A step taken back or taken again is
 such a key where it is text of one run that comes back -- the characters
 typed since the hand last rested go back in a tenth of a second and not in
 eight. And a key that changes more than text -- the Enter key, a mark, an
@@ -615,7 +695,9 @@ has, in the places it kept of them and in what it knows of the
 paragraphs. The Enter key in that book is on the screen in a fifth of a
 second, where it took nine tenths. Such pages, too, are what they are
 until the hand rests: the number of an item behind one that came in, and
-the table of contents, are the old ones till then. Not here: that fifth
+the table of contents, are the old ones till then -- and so is a heading
+a mark was laid in, where the rule of its section sets the heading (text
+typed into one is there at once). Not here: that fifth
 of a second is the document written and read whole, and the layout from
 the first page; one key in some
 hundreds makes a line more that moves lines to other pages, and takes twice
@@ -642,7 +724,9 @@ the IDs the document has, and comes in with the one chosen; a reference,
 an equation and a picture come and go as a whole. Under the bar the
 elements the caret is in are named, each with its frame, its attributes and
 what may come in beside it, and with them the catalogue of the caret: any
-of DocBook's elements comes in where the document takes it. For the
+of DocBook's elements comes in where the document takes it. Beside the
+pages stands the structure as a tree (the button "structure" shows and
+hides it), with the places between the elements in it. For the
 spelling the handles say that `xml:lang` and `lang` name the language of a
 part, that fifty elements hold what is no text of a language (`code`,
 `literal`, `programlisting`, `filename`, the productions of a grammar, an

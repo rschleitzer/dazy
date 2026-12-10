@@ -2203,6 +2203,9 @@ define Session
         ; cost the number of paragraphs each time.)
         let last_block block_of(h2)
         var there (last_block <> NONE) && (block_of(h) = last_block)
+        ; (from a place between elements the first step goes INTO a
+        ; paragraph: no paragraph has ended there)
+        var into block_of(h) = NONE
         var more true
         while more
         {
@@ -2228,7 +2231,10 @@ define Session
                 else
                 {
                     if crossed = 0x0A
-                        out.append(0x0A as char)
+                    {
+                        if into = false
+                            out.append(0x0A as char)
+                    }
                     else if crossed = 0xFFFC
                     {
                         var e: u32 NONE
@@ -2251,6 +2257,7 @@ define Session
                     }
                     else
                         Tree.write_character(&out, crossed)
+                    into := false
                     h := nh
                     at := nat
                 }
@@ -5642,6 +5649,367 @@ define Session
         kept_node.put(1, to)
         kept_offset.put(1, offset)
         1
+    }
+
+    ; ---- between elements ----
+    ;
+    ; A place in an element that takes no text is BETWEEN ELEMENTS: before
+    ; the first of those it holds, between two of them, behind the last --
+    ; where a tag would stand if the page showed tags. No character shows
+    ; such a place, and a step of a caret over characters (`advance`) never
+    ; rests in one; it is where an element comes in (`catalogue`, `make`).
+    ; A place kept goes there by steps of its own: over ONE tag, or over a
+    ; whole element.
+
+    ; whether the places in a node are between elements: it is an element
+    ; of the document that takes no text
+    procedure between(mutable this: ref[Session], n: u32) returns bool
+    {
+        if tree.is_element(n) = false
+            return false
+        if tree.in_document(n) = false
+            return false
+        document.takes_text_at(n) = false
+    }
+
+    ; whether a step over the tag an element begins or ends with goes INTO
+    ; the element: not into one that comes and goes as a whole, and not
+    ; into one that is declared to hold nothing
+    procedure goes_into(mutable this: ref[Session], e: u32) returns bool
+    {
+        if tree.is_element(e) = false
+            return false
+        if document.protection_of(e) = P_ATOMIC
+            return false
+        document.holds_nothing_at(e) = false
+    }
+
+    ; The place kept in a slot one step on (or back) among the elements.
+    ; With `deep` the step is over ONE TAG: into the element that begins
+    ; behind the place (to its beginning; back: into the one that ends
+    ; before it, to its end), or out of the holder where that ends. Without
+    ; it the step is over a WHOLE element -- and out of the holder where
+    ; that ends, too. An element that is not gone into (`goes_into`) is one
+    ; step either way. False, and the place stays, where the step would
+    ; leave the document element.
+    procedure step_between(mutable this: ref[Session], slot: u32, forward: bool, deep: bool) returns bool
+    {
+        if slot >= PLACES
+            return false
+        let h kept_node[slot as size_t]
+        let at kept_offset[slot as size_t]
+        if h = NONE
+            return false
+        var to h
+        var place at
+        var beside: u32 NONE
+        var kind: i32 0 - 1
+        if forward
+            kind := unit(h, at, &beside)
+        else if at > 0
+            kind := unit(h, at - 1, &beside)
+        var into false
+        if deep && (kind = (K_ELEMENT as i32))
+            into := goes_into(beside)
+        if kind < 0
+        {
+            ; the holder ends here: out of it
+            if tree.is_element(h) = false
+                return false
+            to := tree.parent_of(h)
+            if tree.is_element(to) = false
+                return false
+            place := tree.offset_of(h)
+            if forward
+                place := place + 1
+        }
+        else if into
+        {
+            to := beside
+            place := 0
+            if forward = false
+                place := tree.units(beside)
+        }
+        else if forward
+            place := at + 1
+        else
+            place := at - 1
+        kept_node.put(slot as size_t, to)
+        kept_offset.put(slot as size_t, place)
+        true
+    }
+
+    ; The place kept in a slot out of what it is in, to the nearest place
+    ; between elements: before the element it is in, or with `behind`
+    ; behind it -- of a place in text, before or behind the element
+    ; outermost of those around it that take text. False, and the place
+    ; stays, where that would leave the document element.
+    procedure leave(mutable this: ref[Session], slot: u32, behind: bool) returns bool
+    {
+        if slot >= PLACES
+            return false
+        var h kept_node[slot as size_t]
+        if h = NONE
+            return false
+        while tree.is_element(h)
+        {
+            let to tree.parent_of(h)
+            if tree.is_element(to) = false
+                return false
+            if between(to)
+            {
+                var place tree.offset_of(h)
+                if behind
+                    place := place + 1
+                kept_node.put(slot as size_t, to)
+                kept_offset.put(slot as size_t, place)
+                return true
+            }
+            h := to
+        }
+        false
+    }
+
+    ; How many tags stand between a place and the nearest thing a page
+    ; shows in a direction: text, or an element that comes and goes as a
+    ; whole. An element declared to hold nothing is two tags and shows
+    ; nothing. (For who shows a place between elements where the page has
+    ; room for several: the fewer tags before it, the nearer it is to what
+    ; stands before.) 0 for a place in text.
+    procedure tags(mutable this: ref[Session], holder: u32, place: u32, forward: bool) returns i32
+    {
+        var h holder
+        var at place
+        var n: i32 0
+        while tree.is_element(h)
+        {
+            if document.takes_text_at(h)
+                break
+            var beside: u32 NONE
+            var kind: i32 0 - 1
+            if forward
+                kind := unit(h, at, &beside)
+            else if at > 0
+                kind := unit(h, at - 1, &beside)
+            n := n + 1
+            if kind = (K_ELEMENT as i32)
+            {
+                if document.protection_of(beside) = P_ATOMIC
+                    break
+                if document.holds_nothing_at(beside)
+                {
+                    n := n + 1
+                    if forward
+                        at := at + 1
+                    else
+                        at := at - 1
+                }
+                else
+                {
+                    h := beside
+                    at := 0
+                    if forward = false
+                        at := tree.units(beside)
+                }
+            }
+            else
+            {
+                at := tree.offset_of(h)
+                if forward
+                    at := at + 1
+                h := tree.parent_of(h)
+            }
+        }
+        n
+    }
+
+    ; A place between elements, said for who shows it: "" for a place
+    ; that is none; else, parted by tabs, the name of the holder, the name
+    ; of the element that ends before the place ("" at the beginning of
+    ; the holder) and of the one that begins behind it ("" at its end), how
+    ; many tags stand before the place and behind it (`tags`), and three
+    ; numbers of the order of the document: the index of the holder, how
+    ; many elements it is with those in it, and the index of the first
+    ; element behind the place (at the end of the holder: of the first
+    ; behind the holder).
+    procedure place_between(mutable this: ref[Session], holder: u32, at: u32) returns String
+    {
+        var out StringBuilder()
+        if between(holder) = false
+            return out.to_string()
+        if at > tree.units(holder)
+            return out.to_string()
+        let first element_index(holder)
+        ; (how many it is with those in it: up to the last element in it,
+        ; found down its last elements -- not counted, a book has thousands)
+        var deepest holder
+        var more true
+        while more
+        {
+            more := false
+            var c tree.last_of(deepest)
+            while c <> NONE
+            {
+                if tree.is_element(c)
+                {
+                    deepest := c
+                    more := true
+                    break
+                }
+                c := tree.prev_of(c)
+            }
+        }
+        let span (element_index(deepest) - first) + 1
+        var behind first + span
+        out.append(tree.name_of(holder))
+        out.append "\t"
+        var e: u32 NONE
+        if at > 0
+        {
+            if unit(holder, at - 1, &e) = (K_ELEMENT as i32)
+                out.append(tree.name_of(e))
+        }
+        out.append "\t"
+        if unit(holder, at, &e) = (K_ELEMENT as i32)
+        {
+            out.append(tree.name_of(e))
+            behind := element_index(e)
+        }
+        out.append "\t"
+        out.append(tags(holder, at, false) as size_t)
+        out.append "\t"
+        out.append(tags(holder, at, true) as size_t)
+        out.append "\t"
+        out.append(first as size_t)
+        out.append "\t"
+        out.append(span as size_t)
+        out.append "\t"
+        out.append(behind as size_t)
+        out.to_string()
+    }
+
+    ; How a node begins: its first characters, in the order of the
+    ; document, behind the `count` that are written already and up to
+    ; `most` in all -- white space as one space, and none before the first
+    ; character. How many are written then.
+    procedure begins(this: ref[Session], n: u32, most: u32, count: u32, mutable out: ref[StringBuilder]) returns u32
+    {
+        var have count
+        var spaced have = 0
+        var c tree.first_of(n)
+        while (c <> NONE) && (have < most)
+        {
+            if tree.kind_of(c) = K_TEXT
+            {
+                let l tree.length_of(c)
+                var i: u32 0
+                while (i < l) && (have < most)
+                {
+                    let ch tree.character_at(c, i)
+                    if is_space(ch) || (ch < 0x20)
+                    {
+                        if spaced = false
+                        {
+                            Tree.write_character(out, 0x20)
+                            have := have + 1
+                            spaced := true
+                        }
+                    }
+                    else
+                    {
+                        Tree.write_character(out, ch)
+                        have := have + 1
+                        spaced := false
+                    }
+                    i := i + 1
+                }
+            }
+            else if tree.first_of(c) = NONE
+            {
+                ; (an element without content parts words: a line break)
+                if spaced = false
+                {
+                    Tree.write_character(out, 0x20)
+                    have := have + 1
+                    spaced := true
+                }
+            }
+            else
+            {
+                have := begins(c, most, have, out)
+                spaced := false
+            }
+            c := tree.next_of(c)
+        }
+        have
+    }
+
+    ; the first element that takes text which an element is or has in it,
+    ; in the order of the document; NONE without one
+    procedure speaks(mutable this: ref[Session], e: u32) returns u32
+    {
+        if tree.is_element(e) = false
+            return NONE
+        if document.takes_text_at(e)
+            return e
+        var c tree.first_of(e)
+        while c <> NONE
+        {
+            let found speaks(c)
+            if found <> NONE
+                return found
+            c := tree.next_of(c)
+        }
+        NONE
+    }
+
+    ; THE STRUCTURE, level by level: the elements a node holds (the
+    ; document: its one element), a line for each in their order -- its
+    ; number, a tab, its name, a tab, a letter for each thing that is true
+    ; of it (e: it holds elements; t: it takes text; w: it comes and goes
+    ; as a whole; l: the user may not change it), a tab, and how it begins:
+    ; the first characters (`begins`, at most `most`) of the first element
+    ; in it that takes text -- of a section its heading, of a list its
+    ; first item. "" for what holds none.
+    procedure children(mutable this: ref[Session], n: u32, most: u32) returns String
+    {
+        var out StringBuilder()
+        if tree.is_holder(n) = false
+            return out.to_string()
+        var c tree.first_of(n)
+        while c <> NONE
+        {
+            if tree.is_element(c)
+            {
+                out.append(c as size_t)
+                out.append "\t"
+                out.append(tree.name_of(c))
+                out.append "\t"
+                var holds false
+                var g tree.first_of(c)
+                while g <> NONE
+                {
+                    if tree.is_element(g)
+                        holds := true
+                    g := tree.next_of(g)
+                }
+                if holds
+                    out.append "e"
+                if document.takes_text_at(c)
+                    out.append "t"
+                if document.protection_of(c) = P_ATOMIC
+                    out.append "w"
+                if locked_at(c)
+                    out.append "l"
+                out.append "\t"
+                let first speaks(c)
+                if first <> NONE
+                    begins(first, most, 0, &out)
+                out.append "\n"
+            }
+            c := tree.next_of(c)
+        }
+        out.to_string()
     }
 
     ; how many elements an element is with those in it; 0 for what is none

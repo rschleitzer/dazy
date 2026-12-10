@@ -5466,6 +5466,152 @@ define Check
         0
     }
 
+    ; Between elements: a place goes over one tag at a time through every
+    ; place of a document of DocBook's shape, and back the same way; over
+    ; whole elements; out of what it is in; the tags beside a place are
+    ; counted; and the structure is said level by level.
+    procedure test_between() returns int io
+    {
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "tests/data/docbook.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        s.block("para")
+        s.block("title")
+        s.prefer("para")
+        if s.protect("inlineequation", "", "", 2) = false
+            return 2
+        let file s.file_text(0)
+        let book s.element_node(0) as u32
+        ; every place there is: those of every element that is gone into
+        var expected: u32 0
+        var k: u32 0
+        while k < (s.element_count() as u32)
+        {
+            let e s.element_node(k) as u32
+            if (s.atom(e) < 0) && s.goes_into(e)
+                expected := expected + (s.units(e) as u32) + 1
+            k := k + 1
+        }
+        ; from before the first element of the book, over one tag at a time
+        if s.keep(2, book, 0, true) = false
+            return 3
+        var holders Array[u32]()
+        var places Array[u32]()
+        var among: u32 0
+        var more true
+        while more
+        {
+            let h s.kept_holder(2) as u32
+            holders.add(h)
+            places.add(s.kept_at(2) as u32)
+            if s.between(h)
+                among := among + 1
+            more := s.step_between(2, true, true)
+        }
+        let n holders.get_length()
+        if (n as u32) <> expected
+        {
+            print "`n as int` places gone through, `expected as int` there are"
+            return 4
+        }
+        if (holders[n - 1] <> book) || (places[n - 1] <> (s.units(book) as u32))
+            return 5
+        ; ... and back the same way
+        var i n - 1
+        more := true
+        while more
+        {
+            if ((s.kept_holder(2) as u32) <> holders[i]) || ((s.kept_at(2) as u32) <> places[i])
+                return 6
+            more := s.step_between(2, false, true)
+            if more
+            {
+                if i = 0
+                    return 7
+                i := i - 1
+            }
+        }
+        if i <> 0
+            return 8
+        print "`n as int` places gone through over one tag at a time and back, `among as int` of them between elements"
+        if (among < 60) || ((among as size_t) >= n)
+            return 9
+        ; out of a paragraph: behind it, and from there before the section
+        let para saying(s, "Before the list.")
+        let sect s.parent(para) as u32
+        if s.keep(2, para, 3, true) = false
+            return 10
+        if (s.leave(2, true) = false) || ((s.kept_holder(2) as u32) <> sect) || (s.kept_at(2) <> (s.offset(para) + 1))
+            return 11
+        ; the tags beside that place: the paragraph's end before it; a
+        ; list, an item and a paragraph begin behind it
+        if (s.tags(sect, s.kept_at(2) as u32, false) <> 1) || (s.tags(sect, s.kept_at(2) as u32, true) <> 3) || (s.tags(para, 3, true) <> 0)
+            return 12
+        ; over whole elements to the end of the section, and out of it
+        var steps: u32 0
+        while (s.kept_holder(2) as u32) = sect
+        {
+            if s.step_between(2, true, false) = false
+                return 13
+            steps := steps + 1
+        }
+        let chapter s.parent(sect) as u32
+        if (steps <> ((s.units(sect) - s.offset(para)) as u32)) || ((s.kept_holder(2) as u32) <> chapter) || (s.kept_at(2) <> (s.offset(sect) + 1))
+            return 14
+        if (s.leave(2, false) = false) || ((s.kept_holder(2) as u32) <> book) || (s.kept_at(2) <> s.offset(chapter))
+            return 15
+        ; out of a mark in a heading: out of the heading, for a place in
+        ; the heading beside the mark is a place in text
+        let mark saying(s, "DocBook's")
+        if s.keep(2, mark, 2, true) = false
+            return 16
+        if (s.leave(2, true) = false) || ((s.kept_holder(2) as u32) <> book) || (s.kept_at(2) <> 1)
+            return 17
+        ; not out of the document element
+        if s.keep(2, book, 0, true) = false
+            return 18
+        if s.leave(2, false) || s.step_between(2, false, true) || s.step_between(2, false, false)
+            return 19
+        ; a paragraph comes in between two elements, and what is typed is in it
+        s.keep(0, sect, (s.offset(para) + 1) as u32, true)
+        s.keep(1, sect, (s.offset(para) + 1) as u32, true)
+        s.group()
+        if s.type("x") <> 0
+            return 20
+        if s.make(sect, (s.offset(para) + 1) as u32, "para", "") <> 1
+            return 21
+        if s.type("x") <> 1
+            return 22
+        if s.xml(0).contains("<para>Before the list.</para><para>x</para>") = false
+            return 23
+        s.undo()
+        let r file_is(s, file, 24)
+        if r <> 0
+            return r
+        ; the structure, level by level
+        let top s.children(0, 40)
+        if top.contains("\tbook\te\tA book of DocBook's shape\n") = false
+        {
+            print top
+            return 25
+        }
+        let level s.children(sect, 16)
+        if (level.contains("\tpara\tt\tBefore the list.\n") = false) || (level.contains("\titemizedlist\te\tThe first item.\n") = false) || (level.contains("\tsect2\te\tA section in a s\n") = false)
+        {
+            print level
+            return 26
+        }
+        if s.children(para, 16).get_length() <> 0
+            return 27
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
+        0
+    }
+
     procedure test_random_docbook() returns int io
     {
         var seed: u64 1

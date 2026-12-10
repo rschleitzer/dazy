@@ -31,6 +31,21 @@
 // typing; 'after': the one behind it, as after a click on a character's
 // left half).
 //
+// BETWEEN ELEMENTS. A place in an element that takes no text -- before the
+// first paragraph of a section, between two items of a list, behind the
+// last chapter of a book -- is where a tag would stand if the page showed
+// tags. The page shows none, and no step over characters rests there; the
+// caret is put there by name (`leave`: out of what it is in; `go_between`),
+// and there a step is a step over ONE TAG -- left and right, and up and
+// down, which come into a paragraph on its first line or its last
+// (`step`, `line`); the larger step up or down is one over a whole element
+// (`paragraph`). `caret()` says where the page
+// has room for such a place and which tags it stands between; what the
+// document takes there is `catalogue()`. Text typed there is refused -- it
+// is no text of the document: a page that shows the catalogue narrows it
+// by what is typed (View `on_between`) --, and the Enter key begins the
+// paragraph of these documents there.
+//
 // THE SELECTION is two places: the anchor and the caret. Every movement is
 // a map from a place to a place, and takes `extend`: without it the anchor
 // goes where the caret goes, with it (the Shift key) the anchor stays. No
@@ -62,9 +77,19 @@ const DECODER = new TextDecoder();
 const WHITE = new Set([0x20, 0x09, 0x0A, 0x0D]);
 
 export class Editor {
-  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [], enter = {}, blocks = [], verbatim = [], inline = {}, sections = null, entries = null, references = null, spelling = null }) {
+  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [], enter = {}, blocks = [], verbatim = [], inline = {}, sections = null, entries = null, references = null, spelling = null, stops = false }) {
     this.core = core;
     this.engine = engine;
+    // THE ARROW KEYS REST BETWEEN ELEMENTS (`stops`): a step left or right
+    // out of a paragraph, and a step down out of its last line or up out
+    // of its first, does not go into the next one at once -- it rests at
+    // the place between the elements first, and goes on from there over
+    // one tag at a time (see BETWEEN ELEMENTS above). For who edits the
+    // structure of a document with the text; without it such a step is
+    // into the next paragraph, as a text alone is edited. A step that
+    // extends the selection, a step over a word and the keys that erase
+    // never rest there.
+    this.stops = stops;
     // What these documents say of their languages, for the spelling (see
     // `dictionary`): `language` the attributes that say what language a
     // part is in ('xml:lang'), `rest` the language of what says none, and
@@ -557,9 +582,21 @@ export class Editor {
 
   // where the caret is to be drawn: { page, x, top, height }, null where the
   // page does not show it
+  // Of a caret between elements: { page, x, top, width, height: 0, between:
+  // { within, before, behind } } -- a line across the page where such a
+  // place has room (Geometry `gap`), and the names of the element it is
+  // in, of the one that ends before it and of the one that begins behind
+  // it ('' at an end of the element it is in).
   async caret() {
     const focus = await this.core.kept(FOCUS);
     if (!focus) return null;
+    const place = await this.core.place_between(focus.holder, focus.at);
+    if (place) {
+      await this.fresh();
+      const side = place.before === place.behind ? null : place.behind === '' ? 'under' : place.before === '' ? 'over' : null;
+      const gap = this.geometry.gap(place.next, { before: place.tags_before, behind: place.tags_behind, first: place.first, last: place.first + place.span - 1, side });
+      return gap ? { ...gap, height: 0, between: { within: place.within, before: place.before, behind: place.behind } } : null;
+    }
     const edge = await this.#shown(focus.holder, focus.at);
     if (!edge) return null;
     if (edge.mark) {
@@ -906,7 +943,29 @@ export class Editor {
         return this.#moved(false, direction > 0 ? 'before' : 'after');
       }
     }
-    const { moved } = word ? await this.core.move(FOCUS, direction > 0, true) : await this.#step_on(direction > 0);
+    // (between elements: over one tag)
+    if (!word && await this.#among()) {
+      if (!await this.core.step_between(FOCUS, direction > 0, true)) {
+        if (!extend) await this.#collapse();
+        return false;
+      }
+      return this.#moved(extend, direction > 0 ? 'after' : 'before');
+    }
+    const start = this.stops && !word && !extend ? await this.core.kept(FOCUS) : null;
+    const { moved, crossed } = word ? await this.core.move(FOCUS, direction > 0, true) : await this.#step_on(direction > 0);
+    // (with `stops`: out of a paragraph the step rests between the
+    // elements -- behind the paragraph, or before it -- where the
+    // paragraph stands among elements; not where the step went into a
+    // paragraph that stands IN this one)
+    if (start && (!moved || crossed === 0x0A)) {
+      const block = await this.core.block_of(start.holder);
+      const parent = block >= 0 ? await this.core.parent(block) : -1;
+      let within = false;
+      if (moved) for (let node = (await this.core.kept(FOCUS)).holder; node >= 0 && !within; node = await this.core.parent(node)) within = node === block;
+      if (parent >= 0 && !within && await this.core.between(parent) && await this.core.atom(parent) < 0
+        && await this.core.keep(FOCUS, parent, await this.core.offset(block) + (direction > 0 ? 1 : 0), true))
+        return this.#moved(false, 'after');
+    }
     if (!moved) {
       if (!extend) await this.#collapse();
       return false;
@@ -919,8 +978,11 @@ export class Editor {
 
   // to the beginning of the paragraph (from there: of the one before), or
   // of the next one
+  // Between elements: over a whole element, and out of the one the caret
+  // is in where that ends.
   async paragraph(direction, { extend = false } = {}) {
     this.column = null;
+    if (await this.#among()) return this.#over(direction, extend);
     if (!await this.core.move_block(FOCUS, direction > 0)) {
       if (!extend) await this.#collapse();
       return false;
@@ -930,7 +992,33 @@ export class Editor {
 
   // A line up (-1) or down (1), to the character nearest to where the run
   // of such steps began; `lines` at once for a page up or down.
+  // Between elements a step up or down is one over ONE TAG, as a step left
+  // or right is -- but into a paragraph it comes on the first line (up: on
+  // the last), at the x the run keeps; with `extend` it is over a whole
+  // element, which is selected so. And with `stops` a step out of the last
+  // line of a paragraph (up: out of its first) rests between the elements
+  // first: behind the paragraph, or before it.
   async line(direction, { extend = false, lines = 1 } = {}) {
+    if (lines === 1 && await this.#among()) {
+      if (extend) { this.column = null; return this.#over(direction, true); }
+      await this.fresh();
+      if (this.column === null) this.column = (await this.caret())?.x ?? null;
+      const column = this.column;
+      if (!await this.core.step_between(FOCUS, direction > 0, true)) {
+        await this.#collapse();
+        return false;
+      }
+      await this.#moved(false, direction > 0 ? 'after' : 'before');
+      // (into text: to the edge of that line nearest to the x -- of a line
+      // that is the element's own, or the caret stays at its end)
+      const focus = await this.core.kept(FOCUS);
+      if (column !== null && !await this.core.between(focus.holder)) {
+        const at = await this.#caret_line(), block = await this.core.block_of(focus.holder);
+        const own = block >= 0 ? this.geometry.block_lines.get(await this.core.element_index(block)) ?? [] : [];
+        if (at >= 0 && own.includes(at)) await this.#go(this.geometry.edge_at(at, column), false);
+      }
+      return true;
+    }
     await this.fresh();
     const edge = await this.#caret_edge();
     let line = await this.#caret_line();
@@ -939,6 +1027,18 @@ export class Editor {
     // command forgets it)
     if (this.column === null) this.column = edge.x;
     const column = this.column;
+    // (with `stops`: out of the paragraph, where it stands among elements
+    // and not beside another paragraph in a row of a table)
+    if (this.stops && !extend && lines === 1) {
+      const g = this.geometry, here = g.lines[line].paragraph, beyond = g.line_vertical(line, direction, column);
+      if (here >= 0 && !g.row_of.has(here) && (beyond < 0 || g.lines[beyond].paragraph !== here)) {
+        const block = await this.core.block_of((await this.core.kept(FOCUS)).holder);
+        const parent = block >= 0 ? await this.core.parent(block) : -1;
+        if (parent >= 0 && await this.core.between(parent) && await this.core.atom(parent) < 0
+          && await this.core.keep(FOCUS, parent, await this.core.offset(block) + (direction > 0 ? 1 : 0), true))
+          return this.#moved(false, 'after');
+      }
+    }
     let moved = false;
     for (let i = 0; i < lines; i++) {
       const next = this.geometry.line_vertical(line, direction, column);
@@ -1011,6 +1111,8 @@ export class Editor {
     // (a selection is never made while a run of typing goes on: every
     // movement ends the run)
     if (!this.typing) await this.core.group();
+    // (between elements the document takes no text, and none is made room
+    // for: what comes in there is chosen -- `catalogue`, `make`)
     if (!await this.core.type(text)) return false;
     this.typing = true;
     if (this.pending.size > 0 || this.waiting.size > 0) await this.#mark_typed(Array.from(text).length);
@@ -1466,6 +1568,93 @@ export class Editor {
     return [{ page: box.page, x: at.x, top: box.top, width: end - at.x, height: box.height }];
   }
 
+  // ---- between elements ----
+
+  // between elements, a step over a whole element (and out of the one
+  // the caret is in where that ends)
+  async #over(direction, extend) {
+    if (!await this.core.step_between(FOCUS, direction > 0, false)) {
+      if (!extend) await this.#collapse();
+      return false;
+    }
+    return this.#moved(extend, direction > 0 ? 'after' : 'before');
+  }
+
+  // whether the caret is between elements
+  async #among() {
+    const focus = await this.core.kept(FOCUS);
+    return !!focus && this.core.between(focus.holder);
+  }
+
+  // The caret's place where it is between elements: { holder, at, within,
+  // before, behind } -- the element it is in (a node) and the unit of its
+  // content it stands before; and the names of that element, of the one
+  // that ends before the caret and of the one that begins behind it (''
+  // at an end of the element it is in). null for a caret in text.
+  async between() {
+    const focus = await this.core.kept(FOCUS);
+    const place = focus ? await this.core.place_between(focus.holder, focus.at) : null;
+    return place ? { holder: focus.holder, at: focus.at, within: place.within, before: place.before, behind: place.behind } : null;
+  }
+
+  // The caret out of what it is in, to the nearest place between
+  // elements: behind the element it is in (direction 1) or before it (-1)
+  // -- from text, the paragraph; from a place between elements, the
+  // element around it. False where that would leave the document element.
+  async leave(direction, { extend = false } = {}) {
+    this.column = null;
+    if (!await this.core.leave(FOCUS, direction > 0)) {
+      if (!extend) await this.#collapse();
+      return false;
+    }
+    return this.#moved(extend, 'after');
+  }
+
+  // The caret to a place between elements: before the unit `at` of the
+  // content of an element (a node) that takes no text. False for any
+  // other place, and for one in what comes and goes as a whole.
+  async go_between(node, at) {
+    if (!await this.core.between(node) || await this.core.atom(node) >= 0) return false;
+    if (!await this.core.keep(FOCUS, node, at, true)) return false;
+    this.column = null;
+    return this.#moved(false, 'after');
+  }
+
+  // An element selected as a whole, the caret before it -- as a hand
+  // selects it to take it away. False for what is no element of the
+  // document, and for the document element.
+  async select_element(node) {
+    if (await this.core.kind(node) !== 1 || !await this.core.in_document(node)) return false;
+    const parent = await this.core.parent(node), offset = await this.core.offset(node);
+    if (await this.core.kind(parent) !== 1) return false;
+    await this.core.keep(ANCHOR, parent, offset + 1, true);
+    await this.core.keep(FOCUS, parent, offset, true);
+    this.column = null;
+    return this.#moved(true, 'after');
+  }
+
+  // whether an element has a character in it, its own or of what it holds
+  async #says(node) {
+    for (let child = await this.core.first(node); child >= 0; child = await this.core.next(child)) {
+      if (await this.core.kind(child) !== 1) { if (await this.core.characters(child) > 0) return true; }
+      else if (await this.#says(child)) return true;
+    }
+    return false;
+  }
+
+  // An element taken out of the document, with all that is in it: one
+  // thing to take back, the caret where it stood. False where the document
+  // cannot lose it (the heading of a section, something that is referred
+  // to) or the user may not change it -- the selection is as it was then.
+  async erase_element(node) {
+    const { anchor, focus } = await this.selection();
+    if (!await this.select_element(node)) return false;
+    if (await this.erase(-1)) return true;
+    if (focus) await this.core.keep(FOCUS, focus.holder, focus.at, true);
+    if (anchor) await this.core.keep(ANCHOR, anchor.holder, anchor.at, true);
+    return false;
+  }
+
   // ---- the catalogue ----
   //
   // What the document takes at a place, asked of the DTD's own automaton,
@@ -1642,6 +1831,16 @@ export class Editor {
     const focus = await this.core.kept(FOCUS);
     if (!focus) return false;
     if (!await this.selected()) {
+      // (between elements: the element before the caret, or behind it, is
+      // selected -- the key pressed again takes it. One that says nothing
+      // has nothing to show as selected: it goes at once)
+      if (await this.#among()) {
+        const beside = await this.core.unit(focus.holder, direction < 0 ? focus.at - 1 : focus.at);
+        if (beside.kind !== 1) return false;
+        if (!await this.#says(beside.node)) return this.erase_element(beside.node);
+        if (!await this.core.step_between(FOCUS, direction > 0, false)) return false;
+        return this.#moved(true, direction > 0 ? 'before' : 'after');
+      }
       if (direction < 0 && !word && focus.at > 0 && this.dissolving.size > 0) {
         const before = await this.core.unit(focus.holder, focus.at - 1);
         if (before.kind === 1 && await this.core.atom(before.node) === before.node && this.dissolving.has(await this.core.name(before.node)))
@@ -1687,6 +1886,15 @@ export class Editor {
     this.column = null;
     this.typing = false;
     if (!await this.core.kept(FOCUS)) return false;
+    // (between elements: a paragraph comes in there)
+    if (!await this.selected() && await this.#among()) {
+      const focus = await this.core.kept(FOCUS);
+      await this.core.group();
+      if (!this.plain || !await this.core.make(focus.holder, focus.at, this.plain, {})) return false;
+      await this.#changed();
+      this.bound = 'after';
+      return true;
+    }
     const item = await this.#item();
     if (item >= 0 && await this.core.units(item) === 0 && await this.#all_of_item(item)) return this.#leave_list();
     // (an item that holds paragraphs: the paragraph two, and the item two
@@ -1793,7 +2001,10 @@ export class Editor {
     const nothing = { text: '', start: 0, end: 0, backward: false, breaks: [] };
     const { anchor, focus } = await this.selection();
     if (!focus) return nothing;
-    const block = await this.core.block_of(focus.holder);
+    // (between elements the caret is in no paragraph -- though the element
+    // it is in may be one the engine made a paragraph for, a section for
+    // its number: that would be the whole section read)
+    const block = await this.core.between(focus.holder) ? -1 : await this.core.block_of(focus.holder);
     if (block < 0) return nothing;
     // the lines the two ends show in: an end where a line was broken is
     // read in its line
@@ -1969,7 +2180,7 @@ export class Editor {
   async select(start, end, { backward = false } = {}) {
     const reading = await this.reading();
     const focus = await this.core.kept(FOCUS);
-    if (!focus || await this.core.block_of(focus.holder) < 0) return false;
+    if (!focus || await this.core.between(focus.holder) || await this.core.block_of(focus.holder) < 0) return false;
     const limit = offset => Math.max(0, Math.min(reading.text.length, offset));
     const counted = offset => Array.from(reading.text.slice(0, offset)).length - reading.breaks.filter(b => b < offset).length;
     const from = limit(backward ? end : start), to = limit(backward ? start : end);
@@ -2032,7 +2243,7 @@ export class Editor {
   // spelled as the dictionary has it, which page it is. For whoever is
   // told the screen instead of seeing it (view.mjs says it then):
   //
-  //   { page, pages, paragraph, locked, atom, misspelled, wrong_before }
+  //   { page, pages, paragraph, locked, atom, misspelled, wrong_before, between }
   //
   // page         the page the caret shows on (0 the first; -1: on none)
   // paragraph    the node of the caret's paragraph (-1 outside of all)
@@ -2045,6 +2256,8 @@ export class Editor {
   //              the word that is being typed
   // wrong_before the misspelled word of the paragraph that ends last
   //              before the caret: { word, start }
+  // between      the caret's place where it is between elements (see
+  //              `between`), null in text
   //
   // null without a caret.
   async standing() {
@@ -2052,9 +2265,9 @@ export class Editor {
     const focus = await core.kept(FOCUS);
     if (!focus) return null;
     const caret = await this.caret();
-    const block = await core.block_of(focus.holder);
+    const block = await core.between(focus.holder) ? -1 : await core.block_of(focus.holder);
     const out = { page: caret ? caret.page : -1, pages: this.description.pages.length, paragraph: block,
-      locked: await core.locked(focus.holder), atom: null, misspelled: null, wrong_before: null };
+      locked: await core.locked(focus.holder), atom: null, misspelled: null, wrong_before: null, between: await this.between() };
     const chosen = await this.#atom_selected();
     const node = chosen >= 0 ? chosen : await this.selected() ? -1 : await this.#atom_beside(focus, true);
     if (node >= 0) {

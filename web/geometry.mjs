@@ -604,6 +604,70 @@ export class Geometry {
     return { page: l.page, x: mark.x, top: l.top, width: to - mark.x, height: l.height };
   }
 
+  // WHERE A PLACE BETWEEN ELEMENTS HAS ROOM. The page shows no such place:
+  // it is where a tag would stand. The elements of an index below `next`
+  // stand before it, those from `next` on behind it; so it lies between
+  // the last line that shows one of the first and the first line that
+  // shows one of the others -- in the white between the two, and there as
+  // many parts down as tags stand before the place (`before`) of all that
+  // stand between the two lines (`before` + `behind`): of the places that
+  // share one white, each has its own height, in the order of the
+  // document (a white too narrow for them is taken to be wider). Where
+  // the two lines are not one under the other (a page ends between them,
+  // they stand side by side), the place is under the one or over the
+  // other: as `side` says ('under' for the end of an element, 'over' for
+  // its beginning), else whichever fewer tags part it from. Across the
+  // page it is as wide as the element it is in (`first` to `last`, the
+  // indexes of that element and of those in it) is on that page.
+  // { page, x, top, width }; null for pages without a line.
+  gap(next, { before = 1, behind = 1, first = -1, last = -1, side = null } = {}) {
+    const lines = this.lines, STEP = 1500, LEAST = 800;
+    const shows = (l, from, to) => (l.empty !== undefined && l.empty >= from && l.empty < to) || l.runs.some(r => r.element >= from && r.element < to);
+    let below = -1;
+    for (let i = 0; i < lines.length && below < 0; i++) if (this.#has(lines[i]) && shows(lines[i], next, Infinity)) below = i;
+    let above = -1;
+    for (let i = (below < 0 ? lines.length : below) - 1; i >= 0 && above < 0; i--) if (this.#has(lines[i]) && shows(lines[i], -Infinity, next)) above = i;
+    if (above < 0 && below < 0) return null;
+    // (a line of a row of paragraphs side by side: the row's band)
+    const band = i => {
+      const l = lines[i], row = this.row_of.get(l.paragraph);
+      return row && row.page === l.page && row.first >= 0 ? { page: l.page, top: row.top, bottom: row.bottom, row } : { page: l.page, top: l.top, bottom: l.top + l.height, row: null };
+    };
+    const a = above < 0 ? null : band(above), b = below < 0 ? null : band(below);
+    const ka = Math.max(1, before), kb = Math.max(1, behind);
+    const one_row = !!a && !!b && a.row !== null && a.row === b.row;
+    let page, top, beside;
+    if (a && b && a.page === b.page && !one_row && b.top >= a.bottom) {
+      page = a.page;
+      const white = Math.max(b.top - a.bottom, LEAST * (ka + kb));
+      top = (a.bottom + b.top - white) / 2 + white * ka / (ka + kb);
+      beside = ka <= kb ? above : below;
+    } else if (a && !one_row && (!b || side === 'under' || (side !== 'over' && ka <= kb))) {
+      page = a.page;
+      top = a.bottom + STEP * ka;
+      beside = above;
+    } else {
+      page = b.page;
+      top = b.top - STEP * kb;
+      beside = below;
+    }
+    top = Math.max(0, Math.min(this.description.pages[page].height, top));
+    // (as wide as the lines of that page that are the element's alone)
+    let x = lines[beside].x, width = lines[beside].width;
+    if (first >= 0 && !one_row) {
+      let left = Infinity, right = -Infinity;
+      const take = l => {
+        if (!this.#has(l) || !shows(l, first, last + 1) || shows(l, -Infinity, first) || shows(l, last + 1, Infinity)) return;
+        left = Math.min(left, l.x, l.at ?? l.x);
+        right = Math.max(right, l.x + l.width);
+      };
+      for (let i = beside; i >= 0 && lines[i].page === page; i--) take(lines[i]);
+      for (let i = beside + 1; i < lines.length && lines[i].page === page; i++) take(lines[i]);
+      if (right > left) { x = left; width = right - left; }
+    }
+    return { page, x, top, width: Math.max(width, 24000) };
+  }
+
   // the box of a line (an index into the lines in reading order)
   box(line) {
     const l = this.lines[line];

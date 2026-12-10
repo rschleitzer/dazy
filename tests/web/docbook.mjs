@@ -480,9 +480,169 @@ await round('opened');
   check(await file() === original, 'taken back: the file as it was');
 }
 
+// ---- between elements: the caret where a tag would stand ----
+{
+  const tags = b => `${b.before ? `</${b.before}>` : `<${b.within}>`}|${b.behind ? `<${b.behind}>` : `</${b.within}>`}`;
+  // from before the first element of the book over one tag at a time, and
+  // out of every paragraph behind it: each place between elements has
+  // room on a page, a line across it, under the place before it
+  const book = await core.element_node(0);
+  check(await editor.go_between(book, 0), 'the caret goes before the first element of the book');
+  let places = 0, last = null;
+  const order = [];
+  for (let i = 0; i < 2000; i++) {
+    const between = await editor.between();
+    if (!between) {
+      if (!await editor.leave(1)) break;
+      continue;
+    }
+    places++;
+    const shown = await editor.caret();
+    check(shown !== null && !!shown.between && shown.height === 0 && shown.width > 0, `the place ${tags(between)} shows on no page`);
+    check((await editor.path()).at(-1)?.node === between.holder, `the path at ${tags(between)} does not end with what the caret is in`);
+    // (two cells side by side: the place between them is beside the first, not under it)
+    const beside = between.within === 'row' && between.before !== '';
+    if (shown && last && !beside && (shown.page < last.page || (shown.page === last.page && shown.top < last.top - 1))) order.push(tags(between));
+    if (shown && !beside) last = shown;
+    // what the document takes there is what it takes before the element behind it
+    if (between.behind !== '') {
+      const behind = (await core.unit(between.holder, between.at)).node;
+      check(JSON.stringify(await editor.catalogue()) === JSON.stringify(await editor.catalogue({ node: behind, side: 'before' })), `the catalogue at ${tags(between)} is not that of the place`);
+    }
+    if (!await editor.step(1)) break;
+  }
+  check(places >= 80, `${places} places between elements gone through`);
+  check(order.length === 0, `places shown over the place before them: ${order.join(' ')}`);
+  const end = await editor.between();
+  check(end && end.holder === book && end.behind === '', 'the last of them is the end of the book');
+
+  // out of a paragraph: behind it; and from there before its section
+  const para = await caret('Before the list.', 3);
+  const sect = await core.parent(para);
+  check(await editor.leave(1), 'out of a paragraph');
+  let here = await editor.between();
+  check(here && here.holder === sect && tags(here) === '</para>|<itemizedlist>', `behind the paragraph: ${here && tags(here)}`);
+  check((await editor.standing()).between?.within === 'sect1' && (await editor.reading()).text === '', 'said so to who is told the screen, and no text is read there');
+  check(await editor.leave(-1) && tags(await editor.between()) === '</note>|<sect1>', 'and out of the section, before it');
+  // the larger step is one over a whole element, a step left or right one over a tag
+  check(await editor.paragraph(1) && tags(await editor.between()) === '</sect1>|</chapter>', 'the larger step down goes over the section');
+  check(await editor.step(-1) && tags(await editor.between()) === '</sect2>|</sect1>', 'a step left goes into it, over its end tag');
+  check(await editor.paragraph(-1) && tags(await editor.between()) === '</itemizedlist>|<sect2>', 'the larger step up over the section in it');
+  // a step up or down is one over a tag too, and comes into a paragraph
+  // on its last line, or its first, at the x the steps keep
+  await caret('Before the list.', 9);
+  const kept_x = (await editor.caret()).x;
+  check(await editor.leave(1) && await editor.line(-1) && await editor.between() === null && (await core.kept(1)).holder === para, 'a step up from behind a paragraph is into it');
+  check((await core.kept(1)).at === 0, `at the x of the place it came from, the beginning of its line: ${(await core.kept(1)).at}`);
+  await caret('Before the list.', 9);
+  // (a caret put by the test: the x a run of steps kept is of no run now)
+  editor.column = null;
+  editor.stops = true;
+  check(await editor.line(1) && tags(await editor.between()) === '</para>|<itemizedlist>', `with stops a step down out of a paragraph's last line rests behind it: ${tags(await editor.between() ?? { within: 'text', before: '', behind: '' })}`);
+  check(await editor.line(-1) && (await core.kept(1)).holder === para && Math.abs((await editor.caret()).x - kept_x) < 1500, 'and a step up from there comes back to where it was, in its line');
+  check(await editor.line(-1) && tags(await editor.between()) === '</title>|<para>', 'a step up out of its first line rests before it');
+  check(await editor.line(-1) && await core.own_text((await core.kept(1)).holder) === 'Lists, whose items hold paragraphs', 'and the next one is into the heading');
+  editor.stops = false;
+
+  // text typed between two elements is no text of the document: refused,
+  // and said why (a page narrows what it offers there by it)
+  await editor.go_between(sect, await core.offset(para) + 1);
+  const refused = await core.refusals();
+  check(!await editor.insert('Typed') && await core.refusals() > refused && await file() === original && await editor.between() !== null, 'text typed between a paragraph and a list is refused, and the caret stays');
+  // the Enter key begins a paragraph there, and what is typed then is in it
+  await worked('the Enter key between two elements', () => editor.enter(), '<para>Before the list.</para><para/><itemizedlist>');
+  check(await editor.between() === null, 'the caret is in the paragraph');
+  await worked('typed in it', () => editor.insert('Typed there.'), '<para>Typed there.</para><itemizedlist>');
+  await editor.undo();
+  await editor.undo();
+  check(await file() === original, 'taken back: the file as it was');
+  // (not where the document takes no paragraph)
+  const list = await core.next(para);
+  await editor.go_between(list, 1);
+  check(!await editor.enter() && await file() === original, 'the Enter key between two items makes nothing');
+  // an element of the catalogue comes in there whole, though it takes text
+  check((await editor.catalogue()).map(o => o.name).join() === 'listitem', `between two items: ${(await editor.catalogue()).map(o => o.name).join(' ')}`);
+  await worked('an item between two items', () => editor.make('listitem'), '</listitem><listitem><para/></listitem><listitem>');
+  await editor.undo();
+
+  // the key that erases selects the element beside the caret first, and takes it then
+  const second = await saying('Its second paragraph.');
+  await editor.go_between(await core.parent(second), await core.offset(second) + 1);
+  check(await editor.erase(-1) && await editor.selected() && await file() === original, 'the backspace key behind a paragraph selects it');
+  check(await editor.copy() === 'Its second paragraph.', `what is selected: ${JSON.stringify(await editor.copy())}`);
+  check((await editor.selection_boxes()).length > 0, 'and the page shows it selected');
+  await worked('pressed again', () => editor.erase(-1), '<para>The second item, of two paragraphs.</para><orderedlist>');
+  check(tags(await editor.between()) === '</para>|<orderedlist>', 'the caret stands where it stood');
+  await editor.undo();
+  // (what the document may not lose stays)
+  const title = await saying('Lists, whose items hold paragraphs');
+  await editor.go_between(sect, 1);
+  check(await editor.erase(-1) && !await editor.erase(-1) && await file() === original && await core.in_document(title), 'the heading of a section is selected, and not taken');
+  // the key that erases takes an element that says nothing at once: there is nothing to show as selected
+  await editor.go_between(sect, await core.offset(para) + 1);
+  await editor.make('note');
+  await editor.leave(1);
+  await editor.leave(1);
+  check(tags(await editor.between()) === '</note>|<itemizedlist>', `behind a note without a character: ${tags(await editor.between())}`);
+  await worked('the backspace key behind an element that says nothing', () => editor.erase(-1), '<para>Before the list.</para><itemizedlist>');
+  check(await file() === original && !await editor.selected() && tags(await editor.between()) === '</para>|<itemizedlist>', 'it is gone, and the caret stands where it stood');
+  await editor.undo();
+  await editor.go_between(sect, await core.offset(para) + 1);
+  check(tags(await editor.between()) === '</para>|<note>', `before it: ${tags(await editor.between())}`);
+  await worked('and the key that erases forward before it', () => editor.erase(1), '<para>Before the list.</para><itemizedlist>');
+  await editor.undo();
+  await editor.undo();
+  check(await file() === original, 'taken back: the file as it was');
+  // an element taken out as a whole: one that came in without content, and not one the document cannot lose
+  await editor.go_between(sect, await core.offset(para) + 1);
+  await editor.enter();
+  const bare = (await core.kept(1)).holder;
+  await worked('an element without content taken out', () => editor.erase_element(bare), '<para>Before the list.</para><itemizedlist>');
+  check(await file() === original && tags(await editor.between()) === '</para>|<itemizedlist>', 'the file as it was, the caret where the element stood');
+  await caret('Before the list.', 3);
+  check(!await editor.erase_element(title) && await core.in_document(title) && !await editor.selected() && (await core.kept(1)).at === 3, 'a heading is not taken out, and the caret stays where it was');
+  await editor.undo();
+  await editor.undo();
+  // an element selected as a whole, and elements one after the other with the Shift key
+  const note = await core.parent(await saying('A note'));
+  check(await editor.select_element(note) && (await editor.copy()).startsWith('A note') && tags(await editor.between()) === '</para>|<note>', 'a note selected as a whole, the caret before it');
+  await editor.go_between(sect, 1);
+  check(await editor.line(1, { extend: true }) && await editor.line(1, { extend: true }), 'two steps down with the Shift key');
+  check((await editor.copy()).startsWith('Before the list.\nThe first item.'), `select a paragraph and the list behind it: ${JSON.stringify((await editor.copy()).slice(0, 40))}`);
+  await worked('and the key that erases takes both', () => editor.erase(-1), '<title>Lists, whose items hold paragraphs</title><sect2');
+  await editor.undo();
+  await round('taken back');
+  check(await file() === original, 'taken back: the file as it was');
+
+  // with `stops` the arrow keys rest between elements on their way out
+  // of a paragraph, and go on over one tag at a time
+  editor.stops = true;
+  await caret('Before the list.', 16);
+  const walked = [];
+  for (let i = 0; i < 4; i++) { check(await editor.step(1), 'a step right out of a paragraph'); const b = await editor.between(); walked.push(b ? tags(b) : 'text'); }
+  check(walked.join(' ') === '</para>|<itemizedlist> <itemizedlist>|<listitem> <listitem>|<para> text', `the steps from the end of a paragraph into the list behind it: ${walked.join(' ')}`);
+  check((await core.kept(1)).at === 0 && await core.own_text((await core.kept(1)).holder) === 'The first item.', 'and the last of them is into the first item');
+  check(await editor.step(-1) && tags(await editor.between()) === '<listitem>|<para>', 'a step left out of it rests before it');
+  // (a step that extends the selection goes on into the next paragraph, as ever)
+  await caret('Before the list.', 16);
+  check(await editor.step(1, { extend: true }) && await editor.between() === null && await editor.copy() === '\n', 'with the Shift key the step is over the end of the paragraph');
+  // (and the key that erases at the end of a paragraph takes the boundary, not an element)
+  await caret('The second item, of two paragraphs.', 35);
+  await worked('the key that erases at the end of a paragraph', () => editor.erase(1), '<para>The second item, of two paragraphs.Its second paragraph.</para>');
+  await editor.undo();
+  check(await file() === original, 'taken back: the file as it was');
+  editor.stops = false;
+
+  // the structure, level by level
+  const levels = await core.children(0);
+  check(levels.length === 1 && levels[0].name === 'book' && levels[0].holds && levels[0].begins === "A book of DocBook's shape", `the document holds its one element: ${JSON.stringify(levels)}`);
+  const in_sect = await core.children(sect);
+  check(in_sect.map(c => c.name).join() === 'title,para,itemizedlist,sect2' && in_sect[1].text && !in_sect[1].holds && in_sect[2].begins === 'The first item.', `the elements of a section: ${JSON.stringify(in_sect)}`);
+}
+
 if (failures.length > 0) {
   console.log(`dazy-docbook: FAIL (${failures.length} of ${checks} checks)`);
   for (const f of failures) console.log('  ' + f);
   process.exit(1);
 }
-console.log(`dazy-docbook${kept ? ' (an engine that keeps)' : ''}: PASS (${kept ? `the document set whole ${editor.settings} times and ${editor.keys} keys from the pages kept -- their pages those of the whole document ${loose_same} times of ${loose_same + loose_other} before it was set; ` : ''}${checks} checks; ${rounds} times the document valid, written, read by a second core as the same and its file set as the pages shown: a heading, lists whose items hold paragraphs, text that keeps its lines, sections, a table as CALS has it, marks told by an attribute and marks in marks, a reference, a list of terms, the extent of every element, the catalogue, spelling by the language of a part)`);
+console.log(`dazy-docbook${kept ? ' (an engine that keeps)' : ''}: PASS (${kept ? `the document set whole ${editor.settings} times and ${editor.keys} keys from the pages kept -- their pages those of the whole document ${loose_same} times of ${loose_same + loose_other} before it was set; ` : ''}${checks} checks; ${rounds} times the document valid, written, read by a second core as the same and its file set as the pages shown: a heading, lists whose items hold paragraphs, text that keeps its lines, sections, a table as CALS has it, marks told by an attribute and marks in marks, a reference, a list of terms, the extent of every element, the catalogue, spelling by the language of a part, the caret between elements)`);

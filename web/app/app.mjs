@@ -21,6 +21,7 @@ import { Editor, prolog_of } from './editor.mjs';
 import { View } from './view.mjs';
 import { bar } from './bar.mjs';
 import { path_bar } from './path.mjs';
+import { tree_panel } from './tree.mjs';
 import { words } from './words.mjs';
 import { finder } from './find.mjs';
 
@@ -47,23 +48,13 @@ function beside(element, editor, view, told) {
     return { details, body };
   };
   const structure = section('structure', true), attributes = section('attributes', true), source = section('source', false);
+  // (the structure: a tree, asked level by level, that follows the caret)
+  tree_panel(structure.body, editor, view, told);
   // which element of the path the attributes are shown of: so many up from the innermost
   let up = 0, last = '';
   told.push(async () => {
-    const path = await editor.path(), here = new Set(path.map(p => p.node));
+    const path = await editor.path();
     if (path.map(p => p.node).join() !== last) { up = 0; last = path.map(p => p.node).join(); }
-    if (structure.details.open) {
-      structure.body.replaceChildren();
-      for (const { node, name, depth } of await editor.outline()) {
-        const line = document.createElement('div');
-        line.className = 'element' + (here.has(node) ? ' here' : '');
-        line.style.paddingLeft = depth * 14 + 'px';
-        line.textContent = name;
-        line.addEventListener('mousedown', event => event.preventDefault());
-        line.addEventListener('click', () => { view.run(() => editor.go_to(node)); view.input.focus({ preventScroll: true }); });
-        structure.body.appendChild(line);
-      }
-    }
     if (attributes.details.open) {
       attributes.body.replaceChildren();
       const crumbs = document.createElement('div');

@@ -1188,6 +1188,54 @@ procedure dazy_make(holder: i32, at: i32, name: pointer[u8], length: i32, attrib
     session.make(holder as u32, at as u32, given(name, length), given(attributes, attributes_length))
 }
 
+; ---- between elements ----
+
+; whether the places in a node are between elements (it is an element of
+; the document that takes no text): 1, else 0
+procedure dazy_between(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.between(node as u32)
+        return 1
+    0
+}
+
+; the place kept in a slot one step on or back among the elements: over
+; one tag (deep), or over a whole element; 1 moved, 0 where the step would
+; leave the document element
+procedure dazy_step_between(slot: i32, forward: i32, deep: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.step_between(slot as u32, forward <> 0, deep <> 0)
+        return 1
+    0
+}
+
+; the place kept in a slot out of what it is in, to the place before that
+; or behind it; 1 moved, 0 where that would leave the document element
+procedure dazy_leave(slot: i32, behind: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.leave(slot as u32, behind <> 0)
+        return 1
+    0
+}
+
+; a place between elements, said for who shows it (Session
+; `place_between`); "" for a place that is none
+procedure dazy_place_between(holder: i32, at: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.place_between(holder as u32, at as u32))
+}
+
+; the elements a node holds, a line for each (Session `children`)
+procedure dazy_children(node: i32, most: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.children(node as u32, most as u32))
+}
+
 ; how many elements an element is with those in it
 procedure dazy_element_span(node: i32) returns i32 mutable session extern {
     if session = null

@@ -35,6 +35,18 @@
 // element that comes and goes as a whole at the caret is asked for with F2
 // or Alt+Enter (`on_atom`).
 //
+// BETWEEN ELEMENTS (see editor.mjs) the caret is a line across the page,
+// where the page has room for such a place, with the two tags it stands
+// between written at its beginning -- the only tags the page ever shows,
+// and they take no room. There the arrow keys step over tags -- up and
+// down into a paragraph on its first line or its last --, with the key of
+// the larger step up and down over whole elements; the Enter key asks for what the
+// document takes there (`on_between`), and what is typed narrows what is
+// offered -- it never becomes text there. An editor
+// with `stops` rests there on its way from one paragraph into the next,
+// by the arrow keys alone. Alt+Up and Alt+Down (on a Mac with the Command key too) put
+// the caret there from anywhere: before what it is in, or behind it.
+//
 // WHAT THE PAGES SAY is beside every canvas as elements nobody sees
 // (blocks.mjs): a page is a group with its name, and in it its text as
 // paragraphs in the order it is read, a heading where `roles` names one,
@@ -101,9 +113,19 @@ export function carried(said, now) {
 // and what belongs to it, made a text. This one is English; whoever shows
 // the editor says it in its user's language, and what an element is
 // called there. Kinds: 'page' { page, pages }; 'locked' and 'unlocked' {};
-// 'atom' { node, name, text, attributes, selected }; 'misspelled' { word }.
+// 'atom' { node, name, text, attributes, selected }; 'misspelled' { word };
+// 'between' { within, before, behind } (the caret between elements: the
+// names of the element it is in, of the one before it and of the one
+// behind it, '' at an end).
 // A kind that is given no text ('') is not said.
 export function announced(kind, details) {
+  if (kind === 'between') {
+    const { within, before, behind } = details;
+    if (before && behind) return `Between ${before} and ${behind}, in ${within}`;
+    if (behind) return `At the beginning of ${within}, before ${behind}`;
+    if (before) return `At the end of ${within}, behind ${before}`;
+    return `In ${within}, which holds nothing`;
+  }
   if (kind === 'page') return `Page ${details.page} of ${details.pages}`;
   if (kind === 'locked') return 'Locked';
   if (kind === 'unlocked') return 'Not locked';
@@ -202,6 +224,13 @@ export class View {
     // is selected then, and the screen is up to date (a field asks for
     // what it is to say there, and `editor.fill` gives it that)
     this.on_atom = null;
+    // called for the Enter key with the caret between elements, with the
+    // place (Editor `between`) and { x, y } (where it shows in the window):
+    // whoever shows the editor offers what the document takes there
+    // (without it the key begins a paragraph). And for text typed there,
+    // with `typed`: it narrows what is offered (without it such text is
+    // refused).
+    this.on_between = null;
     this.wrong = [];
     this.squiggles = [];
     globalThis.addEventListener?.('mouseup', () => { this.dragging = false; });
@@ -212,6 +241,16 @@ export class View {
 
     this.caret = document.createElement('div');
     this.caret.className = 'dazy-caret';
+    // the caret between elements: a line across the page, and the two
+    // tags it stands between
+    this.gap = document.createElement('div');
+    this.gap.className = 'dazy-gap';
+    this.gap_line = document.createElement('div');
+    this.gap_line.className = 'dazy-gap-line';
+    this.gap_tags = document.createElement('div');
+    this.gap_tags.className = 'dazy-gap-tags';
+    this.gap.appendChild(this.gap_line);
+    this.gap.appendChild(this.gap_tags);
     this.input = document.createElement('textarea');
     this.input.className = 'dazy-input';
     this.input.setAttribute('autocapitalize', 'off');
@@ -336,9 +375,19 @@ export class View {
     const now = this.input.value;
     const change = difference(this.said, now);
     this.said = { text: now, start: this.input.selectionStart, end: this.input.selectionEnd, backward: false, breaks: carried(this.said, now) };
-    // (a line feed that comes in as text -- from a voice, from a key of
-    // the browser -- is a space: the Enter key is the view's)
-    if (change) this.run(() => this.editor.retype(change.before, change.after, change.text.replace(/[\r\n]/g, ' ')));
+    if (!change) return;
+    // (between elements what is typed is no text of the document: whoever
+    // offers what comes in there is given it, to narrow that)
+    let place = null;
+    this.run(async () => {
+      if (this.on_between && change.before === 0 && change.after === 0) {
+        place = await this.editor.between();
+        if (place) return true;
+      }
+      // (a line feed that comes in as text -- from a voice, from a key of
+      // the browser -- is a space: the Enter key is the view's)
+      return this.editor.retype(change.before, change.after, change.text.replace(/[\r\n]/g, ' '));
+    }).then(() => { if (place) this.on_between?.({ ...place, typed: change.text.trim(), keyboard: true }); });
   }
 
   // The text area has another selection than it was given, and the same
@@ -388,14 +437,16 @@ export class View {
     const say = (kind, details) => { const text = this.announce(kind, details); if (text) lines.push(text); };
     const key = word => (word ? `${now.paragraph} ${word.start} ${word.word}` : '');
     const atom = now.atom ? `${now.atom.node} ${now.atom.selected} ${now.atom.text}` : '';
+    const between = now.between ? `${now.between.holder} ${now.between.at}` : '';
     const word = key(now.misspelled), before = key(now.wrong_before), wrong = this.wrong.length;
     if (was && now.page >= 0 && was.page >= 0 && now.page !== was.page) say('page', { page: now.page + 1, pages: now.pages });
     if (now.locked !== (was ? was.locked : false)) say(now.locked ? 'locked' : 'unlocked', {});
+    if (now.between && between !== (was ? was.between : '')) say('between', now.between);
     if (now.atom && atom !== (was ? was.atom : '')) say('atom', now.atom);
     if (now.misspelled) { if (word !== (was ? was.word : '')) say('misspelled', now.misspelled); }
     // a word that has just become one more misspelled word behind the caret
     else if (was && now.wrong_before && wrong === was.wrong + 1 && before !== was.before) say('misspelled', now.wrong_before);
-    this.stood = { page: now.page, locked: now.locked, atom, word, before, wrong };
+    this.stood = { page: now.page, locked: now.locked, atom, word, before, wrong, between };
     if (lines.length === 0) return;
     // (an element of its own for every saying: the same words are said again)
     this.spoken?.remove();
@@ -466,8 +517,23 @@ export class View {
     const larger = MAC ? event.altKey : event.ctrlKey;
     const far = MAC && event.metaKey;
     const extend = event.shiftKey;
+    // (out of what the caret is in, to the place before it or behind it)
+    const out = MAC ? event.altKey && event.metaKey && !event.ctrlKey : event.altKey && !event.ctrlKey && !event.metaKey;
+    // The Enter key between elements: what the document takes there is
+    // asked for (`on_between`); in text it is the Enter key.
+    if (key === 'Enter' && !event.shiftKey && !event.altKey && !command && this.on_between) {
+      event.preventDefault();
+      let place = null;
+      this.run(async () => { place = await editor.between(); return place ? true : editor.enter(); }).then(() => {
+        if (!place) return;
+        const box = this.gap_line.getBoundingClientRect();
+        this.on_between?.({ ...place, x: box.left, y: box.bottom, keyboard: true });
+      });
+      return;
+    }
     let run = null;
-    if (key === 'ArrowLeft') run = () => far ? editor.line_edge(false, { extend }) : editor.step(-1, { word: larger, extend });
+    if (out && (key === 'ArrowUp' || key === 'ArrowDown')) run = () => editor.leave(key === 'ArrowDown' ? 1 : -1, { extend });
+    else if (key === 'ArrowLeft') run = () => far ? editor.line_edge(false, { extend }) : editor.step(-1, { word: larger, extend });
     else if (key === 'ArrowRight') run = () => far ? editor.line_edge(true, { extend }) : editor.step(1, { word: larger, extend });
     else if (key === 'ArrowUp') run = () => far ? editor.document_edge(false, { extend }) : larger ? editor.paragraph(-1, { extend }) : editor.line(-1, { extend });
     else if (key === 'ArrowDown') run = () => far ? editor.document_edge(true, { extend }) : larger ? editor.paragraph(1, { extend }) : editor.line(1, { extend });
@@ -744,28 +810,41 @@ export class View {
     this.caret_box = caret && this.frames[caret.page] ? caret : null;
     if (!this.caret_box) {
       this.caret.remove();
+      this.gap.remove();
       return;
     }
     const frame = this.frames[caret.page].frame, k = this.#k;
-    if (this.caret.parentNode !== frame) frame.appendChild(this.caret);
-    this.caret.style.left = caret.x * k + 'px';
-    this.caret.style.top = caret.top * k + 'px';
-    this.caret.style.height = caret.height * k + 'px';
+    // (in text a bar as high as its line; between elements a line across
+    // the page with the two tags it stands between)
+    const shown = caret.between ? this.gap : this.caret, blinks = caret.between ? this.gap_line : this.caret;
+    (caret.between ? this.caret : this.gap).remove();
+    if (shown.parentNode !== frame) frame.appendChild(shown);
+    shown.style.left = caret.x * k + 'px';
+    shown.style.top = caret.top * k + 'px';
+    if (caret.between) {
+      const { within, before, behind } = caret.between;
+      shown.style.width = caret.width * k + 'px';
+      const tags = `${before ? `</${before}>` : `<${within}>`}\u2038${behind ? `<${behind}>` : `</${within}>`}`;
+      if (this.gap_tags.textContent !== tags) this.gap_tags.textContent = tags;
+      // (the tags before the line, in the margin and beyond the page if
+      // need be; behind the line where the window has no room before it)
+      this.gap_tags.classList.toggle('dazy-gap-behind', this.gap_tags.offsetWidth + 8 > frame.offsetLeft + caret.x * k);
+    } else shown.style.height = caret.height * k + 'px';
     // the text area at the caret (an input method opens its window there),
     // in the coordinates of the container
     this.input.style.left = frame.offsetLeft + caret.x * k + 'px';
     this.input.style.top = frame.offsetTop + caret.top * k + 'px';
-    this.input.style.height = caret.height * k + 'px';
+    this.input.style.height = (caret.height || 12000) * k + 'px';
     // a caret that has moved is brought into view
     const at = `${caret.page}:${caret.x}:${caret.top}`;
     if (at !== this.caret_at) {
       this.caret_at = at;
-      this.caret.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      shown.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     // the blinking begins anew with every move
-    this.caret.style.animation = 'none';
-    void this.caret.offsetWidth;
-    this.caret.style.animation = '';
+    blinks.style.animation = 'none';
+    void blinks.offsetWidth;
+    blinks.style.animation = '';
     await this.#tell();
   }
 }

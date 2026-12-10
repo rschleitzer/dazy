@@ -81,7 +81,7 @@ const said = g => JSON.stringify({
 let kept_pages = 0, worked_pages = 0;
 
 for (let k = 0; k < count && failed === 0; k++) {
-  const what = draw(46);
+  const what = draw(50);
   let name, command;
   if (what < 6) {
     const lines = plain.geometry.lines.map((l, i) => i).filter(i => plain.geometry.lines[i].runs.length > 0);
@@ -99,7 +99,10 @@ for (let k = 0; k < count && failed === 0; k++) {
   else if (what < 40) { name = 'a word erased'; command = e => e.erase(-1, { word: true }); }
   else if (what < 43) { name = 'typed and taken back'; command = async e => { await e.insert('q'); return e.undo(); }; }
   else if (what < 45) { name = 'taken back and again'; command = async e => { if (!await e.undo()) return false; return e.redo(); }; }
-  else { name = 'taken back twice'; command = async e => { await e.undo(); return e.undo(); }; }
+  else if (what < 46) { name = 'taken back twice'; command = async e => { await e.undo(); return e.undo(); }; }
+  // (the caret between elements: out of what it is in, and there over a
+  // whole element -- what is typed, erased or entered next is done there)
+  else { const d = draw(2) ? 1 : -1; name = 'out of an element or over one'; command = async e => (await e.between() ? e.paragraph(d) : e.leave(d)); }
   done[name] = (done[name] ?? 0) + 1;
   const at = `key ${k + 1}, ${name}`;
   const a = await command(keeps), b = await command(plain);

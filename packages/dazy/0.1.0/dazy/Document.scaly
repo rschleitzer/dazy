@@ -590,6 +590,19 @@ define Document
         takes_text(type)
     }
 
+    ; ... and whether one is declared to hold nothing (EMPTY), or is not
+    ; declared at all
+    procedure holds_nothing_at(mutable this: ref[Document], e: u32) returns bool
+    {
+        let type type_of(e)
+        if type = null
+            return true
+        let def type.get_definition()
+        if def = null
+            return true
+        def.get_declared_content() = DDC_EMPTY
+    }
+
     ; the automaton run on over the content of an element from a child to
     ; the end: whether the model takes that and is finished with it
     procedure rest(mutable this: ref[Document], mutable ms: ref[MatchState], from: u32) returns bool

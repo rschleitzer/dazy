@@ -520,6 +520,49 @@ export class Core {
     const lines = Object.entries(attributes).map(([n, v]) => `${n}\t${v}\n`).join('');
     return await this.#ask('dazy_make', [holder, at], [name, lines]) === 1;
   }
+  // ---- between elements ----
+  // A place in an element that takes no text is between elements: where
+  // a tag would stand if the page showed tags. No step of a caret over
+  // characters (`move`) rests there; these do.
+  // whether the places in a node are such places
+  async between(node) { return await this.#ask('dazy_between', [node]) === 1; }
+  // The place kept in a slot one step on or back among the elements: with
+  // `deep` over ONE TAG -- into the element that begins there, or out of
+  // the holder where that ends --, without it over a whole element. An
+  // element that comes and goes as a whole, or is declared to hold
+  // nothing, is one step either way. False where the step would leave
+  // the document element.
+  async step_between(slot, forward, deep) { return await this.#ask('dazy_step_between', [slot, forward ? 1 : 0, deep ? 1 : 0]) === 1; }
+  // the place kept in a slot out of what it is in: before the element it
+  // is in, or behind it -- from text, the outermost of those around it
+  // that take text
+  async leave(slot, behind) { return await this.#ask('dazy_leave', [slot, behind ? 1 : 0]) === 1; }
+  // A place between elements, for who shows it: { within, before, behind,
+  // tags_before, tags_behind, first, span, next } -- the names of the
+  // holder, of the element that ends before the place and of the one that
+  // begins behind it ('' at an end of the holder); how many tags stand
+  // between the place and the nearest thing a page shows, each way; and,
+  // in the order of the document, the index of the holder, how many
+  // elements it is with those in it, and the index of the first element
+  // behind the place. null for a place that is none.
+  async place_between(holder, at) {
+    const said = await this.#said('dazy_place_between', [holder, at]);
+    if (said === '') return null;
+    const [within, before, behind, tags_before, tags_behind, first, span, next] = said.split('\t');
+    return { within, before, behind, tags_before: Number(tags_before), tags_behind: Number(tags_behind), first: Number(first), span: Number(span), next: Number(next) };
+  }
+  // THE STRUCTURE, level by level: the elements a node holds (node 0, the
+  // document: its one element), [{ node, name, holds, text, whole, locked,
+  // begins }] -- `holds`: it holds elements; `text`: it takes text;
+  // `whole`: it comes and goes as a whole; `begins`: the first characters
+  // (at most `most`) of the first element in it that takes text.
+  async children(node, most = 48) {
+    const said = await this.#said('dazy_children', [node, most]);
+    return said.split('\n').filter(line => line).map(line => {
+      const [number, name, flags, begins] = line.split('\t');
+      return { node: Number(number), name, holds: flags.includes('e'), text: flags.includes('t'), whole: flags.includes('w'), locked: flags.includes('l'), begins: (begins ?? '').trim() };
+    });
+  }
   // how many elements an element is with those in it
   element_span(node) { return this.#ask('dazy_element_span', [node]); }
   // how many bytes (UTF-8) of the document as it is written (`xml()`)

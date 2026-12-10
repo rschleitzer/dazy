@@ -17,12 +17,25 @@
 //    an ID), and the catalogue of the place before it and of the place
 //    behind it. The frame stays while the card is open.
 //  - "insert" is THE CATALOGUE of the caret: what the document takes
-//    there, and behind the paragraph the caret is in. What takes text is,
-//    at the caret, a mark (over what is selected, or over what is typed
-//    next); anything else comes in with the least it must hold. An element
+//    there, and before and behind the paragraph the caret is in. What is
+//    typed narrows it, and the Enter key takes the best of what is left:
+//    the element of that name before one that begins with it. What takes
+//    text is, at the caret, a mark (over what is selected, or over what is
+//    typed next); anything else comes in with the least it must hold. An element
 //    that must have an attribute asks for it first; one the catalogue
 //    cannot make (an element it must hold must have an attribute) is
 //    named and cannot be chosen.
+//  - BETWEEN ELEMENTS (Editor `between`) the row ends with the two tags
+//    the caret stands between, and THE CATALOGUE OF THAT PLACE IS SHOWN AT
+//    ONCE, under the caret, for as long as the caret is there: every
+//    element of it comes in whole, none is a mark. It takes no key until
+//    it is asked to -- the arrows go on moving the caret, and it follows --:
+//    the Enter key puts the keys into its field, and so does text typed
+//    there, which narrows it (View `on_between`): nothing typed between
+//    elements becomes text. In the field the Enter key takes the name
+//    that is marked -- the best of what is left --, and the arrows down
+//    and up mark another. A click on a name takes that element. The Escape key sends it away until the
+//    caret stands elsewhere.
 // The row keeps the keys where they are; a card and a list take them
 // while they are open (the Escape key closes them) and give them back.
 const STYLE = `
@@ -31,6 +44,7 @@ const STYLE = `
 .dazy-path button:hover, .dazy-path button[aria-expanded="true"] { border-color: #b5b5bd; background: #fff; }
 .dazy-path .dazy-insert { border-color: #b5b5bd; background: #fff; margin-left: 8px; font-family: system-ui, sans-serif; }
 .dazy-path span { color: #999; }
+.dazy-path .dazy-place { margin-left: 6px; padding: 0 4px; color: #8a2414; background: #fff; border: 1px solid #e2b5ad; border-radius: 3px; }
 .dazy-card { position: fixed; z-index: 20; min-width: 15em; max-width: 26em; max-height: 70vh; overflow: auto; padding: 8px; background: #fff; border: 1px solid #bbb; border-radius: 6px; box-shadow: 0 2px 12px rgba(0, 0, 0, .22); font: 13px system-ui, sans-serif; color: #222; }
 .dazy-card h4 { margin: 6px 0 3px; font: 600 12px system-ui, sans-serif; color: #666; }
 .dazy-card h4:first-child { margin-top: 0; }
@@ -45,6 +59,9 @@ const STYLE = `
 .dazy-card .row button { font-family: system-ui, sans-serif; }
 .dazy-card button:disabled { color: #aaa; border-color: #ddd; }
 .dazy-card .said { margin-top: 6px; color: #a14a00; }
+.dazy-card:focus-within .entries button.chosen { background: #cfdcf8; border-color: #6d8fe0; }
+.dazy-card.dazy-offer { box-shadow: 0 1px 7px rgba(0, 0, 0, .2); }
+.dazy-card.dazy-offer:not(:focus-within) { max-height: 11.5em; }
 .dazy-extent { outline: 1.5px solid rgba(206, 60, 40, .85); outline-offset: 2px; border-radius: 2px; background: rgba(206, 60, 40, .05); }
 `;
 
@@ -78,25 +95,47 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
     // (the keys go back to the text, whoever closed what was open)
     if (focus) view.input.focus({ preventScroll: true });
   };
+  // Where what is open stands: under what it belongs to. What belongs to
+  // the caret between elements goes with it as the window is scrolled --
+  // over the caret where the window has no room under it, and out of
+  // sight with it.
+  const put = () => {
+    if (!open) return;
+    const box = open.anchor.getBoundingClientRect(), card = open.card;
+    card.style.left = Math.max(4, Math.min(box.left, window.innerWidth - 340)) + 'px';
+    if (open.anchor !== view.gap) { card.style.top = Math.max(4, Math.min(box.bottom + 3, window.innerHeight - 260)) + 'px'; return; }
+    const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top')) || 0;
+    const under = box.bottom + 7, over = box.top - 7 - card.offsetHeight;
+    card.style.top = (under + card.offsetHeight > window.innerHeight && over >= bar ? over : under) + 'px';
+    card.style.visibility = box.bottom < bar || box.top > window.innerHeight ? 'hidden' : '';
+  };
   const card_under = (anchor, node) => {
     close(false);
     const card = document.createElement('div');
     card.className = 'dazy-card';
-    const box = anchor.getBoundingClientRect();
-    card.style.left = Math.max(4, Math.min(box.left, window.innerWidth - 340)) + 'px';
-    card.style.top = box.bottom + 3 + 'px';
     document.body.appendChild(card);
     anchor.setAttribute('aria-expanded', 'true');
-    open = { card, anchor, node };
+    // (`offered`: the place between elements it was shown for of itself;
+    // `narrow` and `show`: the field that narrows a catalogue in it)
+    open = { card, anchor, node, offered: '', narrow: null, show: null };
+    put();
     view.point_at(node);
     return card;
   };
+  // the place between elements a hand sent the catalogue away from: it is
+  // not shown again until the caret stands elsewhere
+  let dismissed = '';
+  const place_of = between => (between ? `${between.holder}:${between.at}:${between.before}:${between.behind}` : '');
+  const here_of = between => (between.before && between.behind ? `between ${between.before} and ${between.behind}`
+    : between.behind ? `before ${between.behind}, in ${between.within}` : between.before ? `behind ${between.before}, in ${between.within}` : `in ${between.within}`);
   document.addEventListener('mousedown', event => {
     if (open && !open.card.contains(event.target) && !open.anchor.contains(event.target)) close(false);
   });
   document.addEventListener('keydown', event => {
-    if (open && event.key === 'Escape') { event.preventDefault(); close(); }
+    if (open && event.key === 'Escape') { event.preventDefault(); dismissed = open.offered; close(); }
   }, true);
+  window.addEventListener('scroll', () => { if (open && open.anchor === view.gap) put(); }, true);
+  window.addEventListener('resize', put);
   const heading = (card, text) => { const h = document.createElement('h4'); h.textContent = text; card.appendChild(h); return h; };
   const say = (card, text) => {
     let said = card.querySelector('.said');
@@ -123,7 +162,10 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
     const take = async attributes => {
       let done = false;
       await view.run(async () => {
-        done = where === 'caret' && entry.text && Object.keys(attributes).length === 0 ? await editor.mark_named(entry.name) : await editor.make(entry.name, { where, attributes });
+        // (at a caret in text, what takes text is a mark; between elements
+        // everything comes in whole)
+        const mark = where === 'caret' && entry.text && Object.keys(attributes).length === 0 && !await editor.between();
+        done = mark ? await editor.mark_named(entry.name) : await editor.make(entry.name, { where, attributes });
       });
       if (done) close();
       else say(card, `the document does not take ${entry.name} there`);
@@ -162,22 +204,39 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
   };
 
   // The catalogues of some places, in a card: a field that narrows them
-  // by what is typed, and under every place the elements it takes.
-  const list = async (card, places) => {
-    const found = [];
-    await view.run(async () => { for (const place of places) found.push({ ...place, entries: await editor.catalogue(place.where) }); });
+  // by what is typed, and under every place the elements it takes
+  // (`found`: the places, each with its `entries`). The keys go into the
+  // field -- unless `focus` is false: then they stay where they are until
+  // the card is asked to take them. `typed`: what the field begins with.
+  const fill = (card, found, { focus = true, typed = '' } = {}) => {
     card.replaceChildren();
     const narrow = document.createElement('input');
-    narrow.placeholder = 'an element';
+    narrow.placeholder = focus ? 'an element' : 'type the name of an element';
+    narrow.value = typed;
     card.appendChild(narrow);
     const lists = document.createElement('div');
     card.appendChild(lists);
+    // the names that can be taken, in the order they are shown, and the
+    // one the Enter key takes: marked, and moved by the arrow keys
+    let names = [], chosen = -1;
+    const mark = () => {
+      names.forEach((b, i) => b.classList.toggle('chosen', i === chosen));
+      const b = names[chosen];
+      if (!b) return;
+      const around = card.getBoundingClientRect(), box = b.getBoundingClientRect();
+      if (box.bottom > around.bottom - 4) card.scrollTop += box.bottom - around.bottom + 4;
+      else if (box.top < around.top + 4) card.scrollTop -= around.top + 4 - box.top;
+    };
     const show = () => {
       lists.replaceChildren();
       const wanted = narrow.value.trim().toLowerCase();
-      let first = null, any = false;
+      // (the name that IS what was typed before those that begin with it,
+      // those before the ones that only have it in them: "title" is not
+      // "subtitle")
+      const rank = e => (e.name.toLowerCase() === wanted ? 0 : e.name.toLowerCase().startsWith(wanted) ? 1 : 2);
+      let first = null, best = 3, any = false;
       for (const { title, where, entries } of found) {
-        const fitting = entries.filter(e => e.name.toLowerCase().includes(wanted)).sort((a, b) => a.name.localeCompare(b.name));
+        const fitting = entries.filter(e => e.name.toLowerCase().includes(wanted)).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
         if (fitting.length === 0) continue;
         any = true;
         heading(lists, title);
@@ -191,19 +250,40 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
           if (!entry.made) b.title = 'not made here: an element it must hold must have an attribute';
           b.addEventListener('click', () => choose(card, entry, where));
           box.appendChild(b);
-          if (!first && entry.made) first = b;
+          // (what the Enter key takes: the best of them, in the first place that has it)
+          if (entry.made && rank(entry) < best) { first = b; best = rank(entry); }
         }
         lists.appendChild(box);
       }
       if (!any) heading(lists, found.some(f => f.entries.length > 0) ? 'no such element there' : 'the document takes no element there');
-      return first;
+      names = [...lists.querySelectorAll('button:not(:disabled)')];
+      chosen = names.indexOf(first);
+      mark();
     };
     narrow.addEventListener('input', show);
-    // (the key goes no further: what it chose may be asking for attributes
-    // in this card before the key has left it)
-    narrow.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); show()?.click(); } });
+    // The Enter key takes the name that is marked -- the best of what is
+    // left, the only one where one is left --, the arrows down and up mark
+    // the next one and the one before. (The key goes no further: what it
+    // chose may be asking for attributes in this card before the key has
+    // left it.)
+    narrow.addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); names[chosen]?.click(); }
+      else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && names.length > 0) {
+        event.preventDefault();
+        event.stopPropagation();
+        chosen = (chosen + (event.key === 'ArrowDown' ? 1 : names.length - 1)) % names.length;
+        mark();
+      }
+    });
     show();
-    narrow.focus();
+    if (open && open.card === card) { open.narrow = narrow; open.show = show; }
+    put();
+    if (focus) narrow.focus();
+  };
+  const list = async (card, places, options) => {
+    const found = [];
+    await view.run(async () => { for (const place of places) found.push({ ...place, entries: await editor.catalogue(place.where) }); });
+    if (open && open.card === card) fill(card, found, options);
   };
 
   // the card of an element of the path
@@ -268,21 +348,50 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
     card.appendChild(row);
   };
 
-  insert.addEventListener('mousedown', event => event.preventDefault());
-  insert.addEventListener('click', async () => {
-    if (open && open.anchor === insert) { close(); return; }
-    const card = card_under(insert, null);
-    let block = -1, name = '';
-    await view.run(async () => { block = await editor.block_here(); if (block >= 0) name = (await editor.path()).find(p => p.node === block)?.name ?? ''; });
+  // the catalogue of the caret, in a card under `anchor`
+  const offer = async (anchor, options) => {
+    if (open && open.anchor === anchor) { close(); return; }
+    const card = card_under(anchor, null);
+    let block = -1, name = '', between = null;
+    await view.run(async () => {
+      between = await editor.between();
+      block = between ? -1 : await editor.block_here();
+      if (block >= 0) name = (await editor.path()).find(p => p.node === block)?.name ?? '';
+    });
     if (!open || open.card !== card) return;
-    await list(card, [{ title: 'at the caret', where: 'caret' }, ...(block >= 0 && name ? [{ title: `behind ${name}`, where: { node: block, side: 'behind' } }] : [])]);
-  });
+    await list(card, [{ title: between ? here_of(between) : 'at the caret', where: 'caret' }, ...(block >= 0 && name ? [{ title: `before ${name}`, where: { node: block, side: 'before' } }, { title: `behind ${name}`, where: { node: block, side: 'behind' } }] : [])], options);
+  };
+  insert.addEventListener('mousedown', event => event.preventDefault());
+  insert.addEventListener('click', () => offer(insert));
+  // The Enter key between elements, and text typed there: the keys go
+  // into the catalogue that is shown under
+  // the caret (and it is shown, if a hand had sent it away).
+  view.on_between = ({ typed = '' } = {}) => {
+    if (open && open.anchor === view.gap && open.narrow) {
+      open.narrow.value = typed;
+      open.show();
+      open.narrow.focus();
+    } else if (!open) offer(view.gap, { typed });
+  };
 
   // after every command: the elements the caret is in
   let last = '';
   told.push(async () => {
-    const path = await editor.path(), key = path.map(p => `${p.node}:${p.name}`).join('/');
+    const path = await editor.path(), between = await editor.between();
+    const tags = between ? `${between.before ? `</${between.before}>` : `<${between.within}>`}\u2038${between.behind ? `<${between.behind}>` : `</${between.within}>`}` : '';
+    const key = path.map(p => `${p.node}:${p.name}`).join('/') + (between ? ` ${between.at} ${tags}` : '');
     insert.hidden = path.length === 0;
+    // BETWEEN ELEMENTS what the document takes there is shown at once,
+    // under the caret; it goes when the caret does.
+    const at = place_of(between);
+    if (at !== dismissed) dismissed = '';
+    if (open && open.offered && open.offered !== at) close(open.card.contains(document.activeElement));
+    if (!open && between && at !== dismissed && view.gap.isConnected) {
+      const card = card_under(view.gap, null);
+      card.classList.add('dazy-offer');
+      open.offered = at;
+      fill(card, [{ title: here_of(between), where: 'caret', entries: await editor.catalogue() }], { focus: false });
+    }
     if (key === last) return;
     last = key;
     // (a card of an element the caret has left closes; and the frame of a
@@ -303,5 +412,12 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
       b.addEventListener('click', () => { if (open && open.node === node) close(); else card_of(b, node, name); });
       crumbs.appendChild(b);
     });
+    if (between) {
+      const place = document.createElement('span');
+      place.className = 'dazy-place';
+      place.textContent = tags;
+      place.title = 'the caret is between elements: the Enter key offers what comes in here';
+      crumbs.appendChild(place);
+    }
   });
 }
