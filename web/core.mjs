@@ -276,6 +276,26 @@ export class Core {
     return holder < 0 ? null : { holder, at: await this.#ask('dazy_kept_at', [slot]) };
   }
 
+  // WHAT CHANGED since `typed_begin`: null for nothing, 'more', or -- the
+  // text of ONE run of an element's own characters (its text between two
+  // of its child elements, or between one and an end of it) and nothing
+  // else -- { element, from, count, text }: the element by its number in
+  // the order of the document, the own characters of it before the run,
+  // how many the run had before, and the run as it is now. What an engine
+  // that keeps the pages it set is told, to set a key from them.
+  typed() {
+    return this.#one(async () => {
+      const state = await this.#call('dazy_typed');
+      if (state === 0) return null;
+      if (state !== 1) return 'more';
+      const element = await this.#call('dazy_typed_element'), from = await this.#call('dazy_typed_from'), count = await this.#call('dazy_typed_before');
+      const at = await this.#call('dazy_typed_text');
+      const text = this.library.text(at, await this.#call('dazy_length'));
+      return element < 0 || from < 0 ? 'more' : { element, from, count, text };
+    });
+  }
+  typed_begin() { return this.#ask('dazy_typed_begin'); }
+
   // ---- origins ----
   // how many elements the document has
   elements() { return this.#ask('dazy_elements'); }

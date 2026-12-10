@@ -136,7 +136,8 @@ node tests/web/book.mjs <core-dir> <engine-dir> <directory> <document> <styleshe
 -- every run of its pages against the document, every character at its one
 place, and what opening and setting it take. A book of a megabyte and three
 hundred pages is opened in a tenth of a second and set in nine tenths: for
-such a document the page cannot be set anew for every stroke of a key.
+such a document the page cannot be set anew for every stroke of a key, and
+in the application it is not (below).
 Where a line too wide for its cell lies over the cell beside it, a point is
 in both; and in a table whose cells are not the paragraphs' own elements a
 point is in the line nearest to it, not in the cell whose column it is in.
@@ -558,15 +559,35 @@ says none; without it that is the first dictionary's.
 
 A book is held so: of its pages only those near what the window shows are
 drawn (a book has hundreds, and the picture of one is megabytes). The
-engine runs in a worker beside the page, so a setting -- nine tenths of a
-second for 313 pages -- holds up neither the keys nor the window; and a
+engine runs in a worker beside the page, so a setting -- seven tenths of a
+second for 314 pages -- holds up neither the keys nor the window; and a
 hand that types faster than a page is set does not wait for the pages
 between: what is typed is in the document at once, and the page is set for
-the last key of a run (twenty keys in a second and a half are three
-settings of that book, and the page is right 1.2 s after the last). A
-click, a step up or down, anything that reads the page waits for the page
-of the document as it stands. Not here: the page shows what is typed a
-setting late.
+the last key of a run. A click, a step up or down, anything that reads the
+page waits for the page of the document as it stands.
+
+And not the whole book is set for a key. The engine is kept as dazzle's
+`Session` keeps it: the stylesheet is read once; the pages are said one
+by one, and only those that are other than they were are read, their
+places found and drawn; and where nothing changed since the pages were set
+but the text of one run of an element -- the core says so (`typed`) -- the
+engine sets the key from the pages it kept, without the stylesheet and
+without the document. A character typed into that book of 314 pages is on
+the screen 85 to 100 ms later (37 of them the engine's), where it was
+1.1 s; twenty keys in a second and a half are one setting of a key. Such
+pages are what they are if the stylesheet makes of the new text what it
+made of the old: when the hand has rested for seven tenths of a second the
+whole document is set behind it, and says what they are (`Editor.loose`,
+`settle`). Held against each other, in `tests/web/keys.mjs`: 400 commands
+drawn by chance given to an editor whose engine keeps and to one whose
+engine sets the whole document every time -- the pages of 263 keys set
+from what was kept were the pages of the whole document every time, before
+it was set. Not here: a key that changes more than text -- the Enter key,
+a mark, an element that comes or goes, a step taken back -- is a setting
+of the whole document, 0.7 to 0.9 s in that book; the places of all pages
+are found again for every key (most of what the page itself takes for one);
+a text shown where the stylesheet makes a string of it (a title in the
+contents of some stylesheets) follows when the hand rests.
 
 For DocBook the application has handles of its own
 (`app/handles/docbook.json`; a file `dazy.json` beside a document, or
@@ -640,20 +661,25 @@ held (Ctrl+Shift+V) what is put in is the text.
 
 It needs Scaly 0.2.38 or newer: the tests of the package call `print`, and
 the session has a method named `unwrap`. And an engine built from a dazzle
-of 2026-12-08 or newer (the one that names a cell made by the rule of its
-row), which says with every line the paragraph it was made for (without it
+of 2026-12-10 or newer (the one whose `web/engine.mjs` has a `Session`:
+the application and two of the tests keep the engine with it), which says
+with every line the paragraph it was made for (without it
 the editor knows no paragraphs) -- also for a paragraph made in a mode, a
 heading, and for one filled with what a descendant holds, a cell of
 DocBook's tables --, whether the line is set again, and with every mark
 where it is among the lines (without them text that is shown more than
 once has no place the editor could tell).
 
-The page is set anew, all of it, for every stroke of a key -- or for the
-last of a run of them, where they come faster than a setting.
-`node tests/web/long.mjs <core-dir> <engine-dir> tests/data` prints what
-that costs in letters of ten to a thousand paragraphs, and where the time
-goes: about 4 ms a stroke for five small pages, 25 ms for a thousand lines,
-two thirds of it the engine.
+With an engine that sets the whole document every time (dazzle's `Engine`:
+the sample page, most of the tests) the page is set anew, all of it, for
+every stroke of a key -- or for the last of a run of them, where they come
+faster than a setting. `node tests/web/long.mjs <core-dir> <engine-dir>
+tests/data` prints what that costs in letters of ten to a thousand
+paragraphs, and where the time goes: about 4 ms a stroke for five small
+pages, 25 ms for a thousand lines, two thirds of it the engine. An editor
+given an engine that keeps what it made (one with `set` and `type`, as
+dazzle's `Session` and the application's worker) asks it for the pages
+that are other, and for a key set from the pages kept.
 
 ```sh
 tests/run.sh        # needs an installed Scaly, and dazzle's package opensp

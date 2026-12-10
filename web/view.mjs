@@ -676,7 +676,12 @@ export class View {
         this.faces = await load_fonts(description, this.bytes_of);
         this.images = await load_images(description, this.bytes_of);
       }
+      // (an engine that keeps its pages says which are other than they
+      // were: the others stay as they are drawn)
+      const changed = this.editor.changed;
+      this.editor.changed = new Set();
       description.pages.forEach((page, index) => {
+        if (changed && !changed.has(index) && this.frames[index]) return;
         const f = this.#frame(index);
         f.frame.setAttribute('aria-label', this.page_label(index + 1, description.pages.length));
         // the room of the page, drawn or not; what it shows is of the setting before

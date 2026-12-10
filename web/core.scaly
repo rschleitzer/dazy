@@ -352,6 +352,49 @@ procedure dazy_refused_reason() returns i32 mutable session extern {
     session.refused_reason()
 }
 
+; WHAT CHANGED since `dazy_typed_begin`: 0 nothing, 1 the text of ONE run
+; of an element's own characters (its text between two of its child
+; elements, or between one and an end of it) and nothing else, 2 more --
+; an element that came or went, an attribute, a step taken back, a
+; character that ends a line. For 1: the element (its number in the order
+; of the document), the own characters of it before the run, how many the
+; run had before it was changed, and the run as it is now. That is what
+; an engine that keeps the pages it set asks, to set a key from them.
+procedure dazy_typed() returns i32 mutable session extern {
+    if session = null
+        return 2
+    session.typed()
+}
+
+procedure dazy_typed_begin() mutable session extern {
+    if session <> null
+        session.typed_begin()
+}
+
+procedure dazy_typed_element() returns i32 mutable session extern {
+    if session = null
+        return 0 - 1
+    session.typed_element()
+}
+
+procedure dazy_typed_from() returns i32 mutable session extern {
+    if session = null
+        return 0 - 1
+    session.typed_from()
+}
+
+procedure dazy_typed_before() returns i32 mutable session extern {
+    if session = null
+        return 0 - 1
+    session.typed_before()
+}
+
+procedure dazy_typed_text() returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.typed_text())
+}
+
 ; how many times something was refused since the document was opened
 procedure dazy_refused_count() returns i32 mutable session extern {
     if session = null

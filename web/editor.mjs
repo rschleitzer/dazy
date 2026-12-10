@@ -57,6 +57,7 @@ export function prolog_of(text) {
   return start < 0 ? '' : text.slice(0, start);
 }
 
+const DECODER = new TextDecoder();
 // what a page sets as a space, where it does not keep lines and blanks
 const WHITE = new Set([0x20, 0x09, 0x0A, 0x0D]);
 
@@ -197,6 +198,16 @@ export class Editor {
     // with the next setting.
     this.hurry = null;
     this.stale = false;
+    // with an engine that keeps its pages: the numbers of the pages that
+    // are other since the screen last looked (null: all of them), whether
+    // the pages are those of keys set from what it kept, and how many
+    // times the whole document was set and a key from what was kept
+    this.changed = null;
+    this.loose = false;
+    this.synced = false;
+    this.settings = 0;
+    this.keys = 0;
+    this.blocks_told = null;
   }
 
   // the page of the document as it stands: set now if it is not
@@ -214,6 +225,7 @@ export class Editor {
   // Core.open answers; status 0: the document is set and the caret stands
   // before its first character.
   async open(path) {
+    this.synced = false;
     const opened = await this.core.open(path, { declaration: this.declaration });
     if (opened.status !== 0) return opened;
     if (this.table) await this.core.cell(this.table.cell);
@@ -230,41 +242,136 @@ export class Editor {
     return opened;
   }
 
-  // the document as it stands, set
-  async set() {
+  // The document as it stands, set.
+  //
+  // WITH AN ENGINE THAT KEEPS what it made (dazzle's `Session`: it has
+  // `set` and `type`) not everything is done for every key:
+  //  - the pages come one by one, and only those that are other than they
+  //    were are read (`changed`: their numbers since the screen last
+  //    looked, null for all of them);
+  //  - where nothing changed since the pages were set but the text of one
+  //    run of an element (the core says so: `typed`), the engine sets the
+  //    key from the pages it kept, without the stylesheet. That is what
+  //    the pages are if the stylesheet makes of the new text what it made
+  //    of the old -- `loose` then, until the whole document is set again
+  //    (`settle`, for whoever knows that the hand rests; any change that
+  //    is more than text does it by itself).
+  async set({ whole = false } = {}) {
     this.stale = false;
+    const keeps = typeof this.engine.set === 'function';
+    if (keeps && this.synced && !whole) {
+      const typed = await this.core.typed();
+      if (typed !== null && typed !== 'more') {
+        const set = await this.engine.type(typed.element, typed.from, typed.count, typed.text);
+        if (set.status === 0) {
+          await this.core.typed_begin();
+          this.loose = true;
+          this.keys++;
+          await this.#take(set, false);
+          return;
+        }
+        if (set.status !== 'whole') {
+          this.synced = false;
+          throw new Error(`the engine did not set the key: status ${set.status}\n${set.stderr}`);
+        }
+      }
+    }
+    // (until the pages are those of the document as it is now, no key is
+    // set from what the engine kept)
+    this.synced = false;
+    await this.core.typed_begin();
     const xml = await this.core.xml();
     this.text = xml;
     this.engine.files.write(`${this.work}/dazy-document.xml`, this.prolog + xml + '\n');
-    const args = ['-t', 'canvas', '--origins', '-o', 'dazy-document.json', '-d', this.stylesheet, ...this.more];
+    const args = ['-t', 'canvas', '--origins', ...(keeps ? ['--apart'] : []), '-o', 'dazy-document.json', '-d', this.stylesheet, ...this.more];
     if (this.declaration) args.push(this.declaration);
     args.push('dazy-document.xml');
+    this.loose = false;
+    this.settings++;
+    if (keeps) {
+      const set = await this.engine.set(args);
+      if (set.status !== 0 || set.stderr) throw new Error(`the engine did not set the document: status ${set.status}\n${set.stderr}`);
+      await this.#take(set, true);
+      return;
+    }
     const { status, stderr } = await this.engine.run(args);
     if (status !== 0 || stderr) throw new Error(`the engine did not set the document: status ${status}\n${stderr}`);
     this.description = JSON.parse(this.engine.files.text(`${this.work}/dazy-document.json`));
-    // what makes a paragraph the stylesheet decides: the engine marks the
-    // elements one was made for, and the core is told; those of them
-    // without content are lines of their own all the same (Geometry)
-    const seen = new Set(), bare = new Set(), stood = new Map();
-    for (const page of this.description.pages)
+    this.changed = null;
+    await this.#placed(this.description.pages, true);
+  }
+
+  // The whole document set, if the pages are those of keys set from what
+  // the engine kept: what the stylesheet makes of the text as it is now.
+  async settle() {
+    if (this.loose || this.stale) await this.set({ whole: true });
+  }
+
+  // The stylesheet is another (a file of it was written): read again, and
+  // the document set with it.
+  async restyle() {
+    if (typeof this.engine.renew === 'function') await this.engine.renew();
+    await this.set({ whole: true });
+  }
+
+  // what an engine that keeps its pages said of a setting: what the pages
+  // share, how many there are, and those that are other than they were
+  async #take(set, whole) {
+    const head = JSON.parse(set.head);
+    const pages = this.description ? this.description.pages : [];
+    const other = [];
+    for (const [number, bytes] of set.changed) {
+      pages[number] = JSON.parse(DECODER.decode(bytes));
+      // (a page of the description, as one that came with all the others)
+      delete pages[number].page;
+      other.push(pages[number]);
+      if (this.changed) this.changed.add(number);
+    }
+    if (pages.length !== set.count) {
+      pages.length = set.count;
+      this.changed = null;
+    }
+    this.description = { ...head, pages };
+    this.synced = true;
+    await this.#placed(whole ? pages : other, whole);
+  }
+
+  // The places of the pages: what makes a paragraph the stylesheet
+  // decides -- the engine marks the elements one was made for, and the
+  // core is told (of the pages given: all of them, or those that are
+  // other); those of them without content are lines of their own all the
+  // same (Geometry).
+  async #placed(pages, whole) {
+    if (whole) this.blocks_told = { seen: new Set(), bare: new Set(), stood: new Map(), moded: new Set() };
+    const { seen, bare, stood, moded } = this.blocks_told;
+    const asked = new Set(), newly = [];
+    for (const page of pages)
       for (const [element, , , paragraph] of page.marks || []) {
-        if (paragraph !== 1 || seen.has(element)) continue;
+        if (paragraph !== 1 || asked.has(element)) continue;
+        asked.add(element);
         seen.add(element);
         const told = await this.core.block_told(element);
+        bare.delete(element);
+        stood.delete(element);
         if (told === 1) bare.add(element);
-        else if (told >= 2) stood.set(element, told - 2);
+        else if (told >= 2) { stood.set(element, told - 2); newly.push(element); }
       }
     // (a paragraph set for an element that holds an empty one and nothing
     // before it -- a note with a paragraph that is still to be written --
     // is where that empty one shows, unless it has a paragraph itself)
-    for (const [element, inner] of stood) {
+    for (const element of newly) {
+      const inner = stood.get(element);
       if (seen.has(inner)) stood.delete(element);
       else await this.core.block_at(inner);
     }
     this.geometry = new Geometry(this.description, { bare, stood });
     // (and the elements a paragraph was made for in a mode, where their
     // characters have their place)
-    for (const element of this.geometry.moded) if (!seen.has(element)) await this.core.block_at(element);
+    for (const element of this.geometry.moded) {
+      if (seen.has(element) || moded.has(element)) continue;
+      moded.add(element);
+      await this.core.block_at(element);
+    }
     if (this.on_set) this.on_set(this);
   }
 
@@ -273,6 +380,8 @@ export class Editor {
   // the same text, so its pages are those pages.
   async pdf() {
     await this.fresh();
+    // (after keys set from what the engine kept, its file is the document of before)
+    this.engine.files.write(`${this.work}/dazy-document.xml`, this.prolog + await this.core.xml() + '\n');
     const args = ['-t', 'pdf', '-o', 'dazy-document.pdf', '-d', this.stylesheet, ...this.more];
     if (this.declaration) args.push(this.declaration);
     args.push('dazy-document.xml');

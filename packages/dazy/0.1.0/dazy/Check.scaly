@@ -3521,6 +3521,97 @@ define Check
         "29\nHaustor\nphase\nwachs\nachsel\nHass/n\nVor-\n-tür\nWort/xN\nQY/N\niPod\nmüßig/w\nmal/R\nHaus/j\nTür/Nj\ntür/Noz\nArbeit/Njk\narbeit/Nozk\ngehen/E\nmachen/EGT\nlachen/T\nkomm/hQ\nStraße/N\nkg/w\nHausarbeit/dN\nE-Mail\nAbs.\nund\nUS\nKind\tpo:noun\n"
 
     ; A dictionary is read, and a word is right or not as its rules have it.
+    ; What changed since it was last asked: the text of ONE run of an
+    ; element's own characters and nothing else, or more.
+    procedure test_typed() returns int io
+    {
+        var folder String("/tmp/dazy-test-docbook")
+        Directory.create(folder)
+        File.write_from_string("/tmp/dazy-test-docbook/docbook.dtd", File.read_to_string("tests/data/docbook.dtd"))
+        File.write_from_string("/tmp/dazy-test-docbook/typed.xml", "<?xml version=\"1.0\"?>\n<!DOCTYPE book SYSTEM \"docbook.dtd\">\n<book><title>T</title><chapter><title>C</title><para>one <emphasis>two</emphasis> three</para><para>four</para></chapter></book>\n")
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-docbook/typed.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        ; book 0, title 1, chapter 2, title 3, para 4, emphasis 5, para 6
+        let para s.element_node(4) as u32
+        let emphasis s.element_node(5) as u32
+        let last s.element_node(6) as u32
+        s.typed_begin()
+        if s.typed() <> 0
+            return 2
+        ; a character into the first run: "one " before the emphasis
+        if s.replace_text(false, para, 2, 2, "X") <> 1
+            return 3
+        if (s.typed() <> 1) || (s.typed_element() <> 4) || (s.typed_from() <> 0) || (s.typed_before() <> 4)
+            return 4
+        if s.typed_text().equals("onXe ") = false
+            return 5
+        ; another change of the same run: still one, and the run as it was at first
+        if s.replace_text(false, para, 0, 1, "") <> 1
+            return 6
+        if (s.typed() <> 1) || (s.typed_before() <> 4) || (s.typed_text().equals("nXe ") = false)
+            return 7
+        ; the run behind the emphasis too: more than one
+        if s.replace_text(false, para, 5, 5, "Y") <> 1
+            return 8
+        if s.typed() <> 2
+            return 9
+        ; from now on: that run alone -- its characters begin behind the first run's
+        s.typed_begin()
+        if s.replace_text(false, para, 6, 6, "Z") <> 1
+            return 10
+        if (s.typed() <> 1) || (s.typed_element() <> 4) || (s.typed_from() <> 4) || (s.typed_before() <> 7)
+            return 11
+        if s.typed_text().equals("YZ three") = false
+            return 12
+        ; the end of the first run, before the emphasis, is the first run's
+        s.typed_begin()
+        if s.replace_text(false, para, 4, 4, "!") <> 1
+            return 13
+        if (s.typed() <> 1) || (s.typed_from() <> 0) || (s.typed_before() <> 4) || (s.typed_text().equals("nXe !") = false)
+            return 14
+        ; text of the emphasis is its own
+        s.typed_begin()
+        if s.replace_text(false, emphasis, 3, 3, "s") <> 1
+            return 15
+        if (s.typed() <> 1) || (s.typed_element() <> 5) || (s.typed_from() <> 0) || (s.typed_before() <> 3) || (s.typed_text().equals("twos") = false)
+            return 16
+        ; a second element: more
+        if s.replace_text(false, last, 0, 0, "a") <> 1
+            return 17
+        if s.typed() <> 2
+            return 18
+        ; what is more than text: an element taken out with the text around it
+        s.typed_begin()
+        if s.replace_text(false, para, 3, 8, "") <> 1
+            return 19
+        if s.typed() <> 2
+            return 20
+        ; an attribute; an end of a line; a step taken back
+        s.typed_begin()
+        if (s.set_attribute(false, last, "lang", "de") <> 1) || (s.typed() <> 2)
+            return 21
+        s.typed_begin()
+        if (s.replace_text(false, last, 0, 0, "a\nb") <> 1) || (s.typed() <> 2)
+            return 22
+        s.typed_begin()
+        if (s.replace_text(false, last, 0, 0, "c") <> 1) || (s.typed() <> 1)
+            return 23
+        if (s.undo() < 1) || (s.typed() <> 2)
+            return 24
+        ; an element split
+        s.typed_begin()
+        if (s.split(false, last, 1) <> 1) || (s.typed() <> 2)
+            return 25
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
+        0
+    }
+
     procedure test_spell() returns int io
     {
         let anchor String("x")

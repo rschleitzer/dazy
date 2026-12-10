@@ -25,6 +25,11 @@
 # written, read by a second core as the same, its file set as the pages
 # shown.
 #
+# With an engine that keeps what it made (dazzle's Session): docbook.mjs
+# once more, and tests/web/keys.mjs -- the same keys drawn by chance given
+# to an editor with such an engine and to one whose engine sets the whole
+# document every time, their pages held against each other.
+#
 # The engine: DAZZLE_WEB names a directory with engine.wasm, engine.mjs,
 # library.mjs and wasi.mjs (what dazzle's web/build.sh dazzle <dir> writes);
 # without it the engine is built from the dazzle the package opensp under
@@ -85,4 +90,9 @@ files=$?
 # the commands of a hand over a document of DocBook's shape
 "$NODE" --no-warnings tests/web/docbook.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
 docbook=$?
-[ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ]
+# ... and again with an engine that keeps what it made
+"$NODE" --no-warnings tests/web/docbook.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json kept
+kept=$?
+"$NODE" --no-warnings tests/web/keys.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
+keys=$?
+[ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ]

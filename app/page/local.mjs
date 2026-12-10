@@ -14,7 +14,7 @@
 // The bar of buttons is made from them.
 import { MemoryFiles } from './wasi.mjs';
 import { Core, LOCKED, ATOMIC, REFUSED, INVALID } from './core.mjs';
-import { Engine } from './engine.mjs';
+import { Session } from './engine.mjs';
 import { Editor, prolog_of } from './editor.mjs';
 import { View } from './view.mjs';
 import { Desk, Texts, Watch, is_read } from './desk.mjs';
@@ -63,7 +63,7 @@ try {
     const engine_given = { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work' };
     const engine = typeof Worker === 'function' && asked.get('engine') !== 'here'
       ? new EngineBeside(engine_module, { ...engine_given, files })
-      : new Engine(engine_module, { ...engine_given, files: new MemoryFiles(files) });
+      : new Session(engine_module, { ...engine_given, files: new MemoryFiles(files) });
     const text = new TextDecoder().decode(files['/work/' + name]);
     const handles_name = asked.get('handles') ?? name.replace(/[^/]*$/, 'dazy.json');
     let handles = {}, handles_said = '';
@@ -99,7 +99,7 @@ try {
     // the files it was read from, and whether it differs from them
     const texts = new Texts(core, desk);
     const held = await texts.begin();
-    let changed = false, saving = false;
+    let changed = false, saving = false, resting = 0;
     // (what was said stays until the next key or button: `said_now`)
     let said_now = false;
     const save_button = document.getElementById('save'), undo_button = document.getElementById('undo'), redo_button = document.getElementById('redo');
@@ -138,6 +138,11 @@ try {
       }
       await show();
       for (const tell_one of told) await tell_one();
+      // The pages of keys set from what the engine kept are what they are
+      // if the stylesheet makes of the new text what it made of the old:
+      // when the hand rests, the whole document is set, behind it.
+      clearTimeout(resting);
+      if (editor.loose) resting = setTimeout(() => { if (editor.loose && view.waiting === 0) view.run(() => editor.settle()); }, 700);
     };
     save_button.addEventListener('mousedown', event => event.preventDefault());
     save_button.addEventListener('click', () => { save(); view.input.focus({ preventScroll: true }); });
@@ -239,9 +244,11 @@ try {
       try {
         if (whole) {
           editor.prolog = prolog_of(new TextDecoder().decode(files['/work/' + name]));
+          // (a file of the stylesheet may be among them)
+          if (engine.renew) await engine.renew();
           if ((await editor.open(name)).status !== 0) return false;
           await settle();
-        } else await editor.set();
+        } else await editor.restyle();
       } catch (error) {
         console.error(error);
         return false;

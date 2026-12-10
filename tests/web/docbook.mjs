@@ -15,7 +15,10 @@ import { join, resolve, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 
-const [core_dir, engine_dir, root, handles_path] = process.argv.slice(2).map(p => resolve(p));
+const [core_dir, engine_dir, root, handles_path] = process.argv.slice(2, 6).map(p => resolve(p));
+// 'kept': the editor's engine keeps what it made (dazzle's Session) -- the
+// stylesheet read once, the pages one by one, a key set from the pages kept
+const kept = process.argv[6] === 'kept';
 if (!handles_path) {
   console.log('usage: node docbook.mjs <core-dir> <engine-dir> <data-dir> <handles.json>');
   process.exit(2);
@@ -23,7 +26,7 @@ if (!handles_path) {
 const load = (dir, name) => import(pathToFileURL(join(dir, name)).href);
 const { Core } = await load(core_dir, 'core.mjs');
 const core_wasi = await load(core_dir, 'wasi.mjs');
-const { Engine } = await load(engine_dir, 'engine.mjs');
+const { Engine, Session } = await load(engine_dir, 'engine.mjs');
 const engine_wasi = await load(engine_dir, 'wasi.mjs');
 const { Editor, prolog_of } = await load(core_dir, 'editor.mjs');
 
@@ -47,7 +50,10 @@ const core = new Core(core_module, { cwd: '/work', files: new core_wasi.MemoryFi
 const engine_files = new engine_wasi.MemoryFiles(files);
 const engine = new Engine(await WebAssembly.compile(readFileSync(join(engine_dir, 'engine.wasm'))),
   { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: engine_files });
-const editor = new Editor({ core, engine, prolog: prolog_of(source), stylesheet: 'docbook.dsl', declaration: 'xml.dcl', ...handles });
+const editors = kept
+  ? new Session(await WebAssembly.compile(readFileSync(join(engine_dir, 'engine.wasm'))), { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: new engine_wasi.MemoryFiles(files) })
+  : engine;
+const editor = new Editor({ core, engine: editors, prolog: prolog_of(source), stylesheet: 'docbook.dsl', declaration: 'xml.dcl', ...handles });
 const opened = await editor.open('docbook.xml');
 if (opened.status !== 0) {
   console.log(`dazy-docbook: FAIL -- docbook.xml is not opened: status ${opened.status}\n${opened.messages}`);
@@ -75,6 +81,9 @@ async function caret(said, at = 0, to = at) {
   await core.keep(1, node, to, true);
   return node;
 }
+// with an engine that keeps: how often the pages of keys set from what it
+// kept were those of the whole document, and how often not before it was set
+let loose_same = 0, loose_other = 0;
 // the pages of a text, as the engine sets it
 async function pages_of(name, content) {
   engine_files.write('/work/' + name, content);
@@ -93,8 +102,15 @@ async function round(what) {
   const same = again.status === 0 && await second.xml() === await xml();
   check(same, `${what}: the file written is not read as the document${again.status ? ` (status ${again.status}: ${again.messages})` : ''}`);
   if (!same && failures.length < 3) failures.push(written);
-  const shown = JSON.stringify(editor.description);
+  let shown = JSON.stringify({ ...editor.description, version: 1 });
   const of_file = JSON.stringify(JSON.parse(await pages_of('written.xml', written)));
+  // (pages of keys set from what the engine kept: what the stylesheet
+  // makes of the text as it is now comes with the whole document set)
+  if (editor.loose) {
+    if (shown === of_file) loose_same++; else loose_other++;
+    await editor.settle();
+    shown = JSON.stringify({ ...editor.description, version: 1 });
+  }
   check(shown === of_file, `${what}: the pages of the file written are not the pages shown`);
   return written;
 }
@@ -469,4 +485,4 @@ if (failures.length > 0) {
   for (const f of failures) console.log('  ' + f);
   process.exit(1);
 }
-console.log(`dazy-docbook: PASS (${checks} checks; ${rounds} times the document valid, written, read by a second core as the same and its file set as the pages shown: a heading, lists whose items hold paragraphs, text that keeps its lines, sections, a table as CALS has it, marks told by an attribute and marks in marks, a reference, a list of terms, the extent of every element, the catalogue, spelling by the language of a part)`);
+console.log(`dazy-docbook${kept ? ' (an engine that keeps)' : ''}: PASS (${kept ? `the document set whole ${editor.settings} times and ${editor.keys} keys from the pages kept -- their pages those of the whole document ${loose_same} times of ${loose_same + loose_other} before it was set; ` : ''}${checks} checks; ${rounds} times the document valid, written, read by a second core as the same and its file set as the pages shown: a heading, lists whose items hold paragraphs, text that keeps its lines, sections, a table as CALS has it, marks told by an attribute and marks in marks, a reference, a list of terms, the extent of every element, the catalogue, spelling by the language of a part)`);

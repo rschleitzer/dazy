@@ -1,0 +1,110 @@
+// tests/web/keys.mjs -- keys typed with an engine that keeps what it made
+// (dazzle's Session: the stylesheet read once, the pages one by one, a key
+// set from the pages kept), held against the same keys with an engine that
+// sets the whole document every time.
+//
+//   node keys.mjs <core-dir> <engine-dir> <data-dir> <handles.json> [keys]
+//
+// Two editors over tests/data/docbook.xml, one with each engine, are given
+// the same commands drawn by chance: a click somewhere in the text, a
+// character, a word, a character erased before the caret and behind it,
+// a step of the caret, and now and then the Enter key, a mark and a step
+// taken back. Checked after every one:
+//  - the two documents are the same;
+//  - where the pages of the one that keeps are not those of keys set from
+//    what was kept, they are the pages of the other, every one, and the
+//    carets stand at the same place;
+//  - where they are (`loose`), the whole document set (`settle`) makes
+//    them the pages of the other -- and how often they were that before is
+//    counted and said.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, resolve, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import process from 'node:process';
+
+const [core_dir, engine_dir, root, handles_path] = process.argv.slice(2, 6).map(p => resolve(p));
+const count = Number(process.argv[6] ?? 400);
+if (!handles_path) {
+  console.log('usage: node keys.mjs <core-dir> <engine-dir> <data-dir> <handles.json> [keys]');
+  process.exit(2);
+}
+const load = (dir, name) => import(pathToFileURL(join(dir, name)).href);
+const { Core } = await load(core_dir, 'core.mjs');
+const core_wasi = await load(core_dir, 'wasi.mjs');
+const { Engine, Session } = await load(engine_dir, 'engine.mjs');
+const engine_wasi = await load(engine_dir, 'wasi.mjs');
+const { Editor, prolog_of } = await load(core_dir, 'editor.mjs');
+
+const files = {};
+(function walk(dir) {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) walk(path);
+    else files['/work/' + relative(root, path)] = readFileSync(path);
+  }
+})(root);
+const handles = JSON.parse(readFileSync(handles_path, 'utf8'));
+const source = new TextDecoder().decode(files['/work/docbook.xml']);
+const core_module = await WebAssembly.compile(readFileSync(join(core_dir, 'core.wasm')));
+const engine_module = await WebAssembly.compile(readFileSync(join(engine_dir, 'engine.wasm')));
+const given = { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work' };
+async function editor_with(engine) {
+  const core = new Core(core_module, { cwd: '/work', files: new core_wasi.MemoryFiles(files) });
+  const editor = new Editor({ core, engine, prolog: prolog_of(source), stylesheet: 'docbook.dsl', declaration: 'xml.dcl', ...handles });
+  const opened = await editor.open('docbook.xml');
+  if (opened.status !== 0) throw new Error(`docbook.xml is not opened: status ${opened.status}\n${opened.messages}`);
+  return editor;
+}
+const keeps = await editor_with(new Session(engine_module, { ...given, files: new engine_wasi.MemoryFiles(files) }));
+const plain = await editor_with(new Engine(engine_module, { ...given, files: new engine_wasi.MemoryFiles(files) }));
+
+const failures = [];
+let failed = 0, checks = 0;
+const check = (ok, text) => { checks++; if (!ok) { failed++; if (failures.length < 10) failures.push(text); } };
+let seed = 20261210;
+const draw = below => { seed = (seed * 48271) % 2147483647; return seed % below; };
+const pages_of = editor => editor.description.pages.map(page => JSON.stringify(page));
+const other_pages = () => { const a = pages_of(keeps), b = pages_of(plain), out = []; for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) out.push(i + 1); return out; };
+const LETTERS = 'etaoinshrdlu', WORDS = [' and more', 'here ', ' of it', 'x', ' a word '];
+let loose_same = 0, loose_other = 0, done = {};
+
+for (let k = 0; k < count && failed === 0; k++) {
+  const what = draw(40);
+  let name, command;
+  if (what < 6) {
+    const lines = plain.geometry.lines.map((l, i) => i).filter(i => plain.geometry.lines[i].runs.length > 0);
+    const line = plain.geometry.lines[lines[draw(lines.length)]];
+    const x = line.x + Math.floor(line.width * draw(100) / 100), y = line.top + line.height / 2;
+    name = 'a click'; command = e => e.click(line.page, x, y);
+  } else if (what < 20) { const ch = LETTERS[draw(LETTERS.length)]; name = 'a character'; command = e => e.insert(ch); }
+  else if (what < 24) { const word = WORDS[draw(WORDS.length)]; name = 'a word'; command = e => e.insert(word); }
+  else if (what < 29) { name = 'erased before'; command = e => e.erase(-1); }
+  else if (what < 32) { name = 'erased behind'; command = e => e.erase(1); }
+  else if (what < 36) { const d = draw(2) ? 1 : -1; name = 'a step'; command = e => e.step(d); }
+  else if (what < 37) { name = 'the Enter key'; command = e => e.enter(); }
+  else if (what < 38) { name = 'a mark'; command = async e => { await e.step(1, { word: true, extend: true }); return e.toggle('italic'); }; }
+  else if (what < 39) { name = 'taken back'; command = e => e.undo(); }
+  else { name = 'a word erased'; command = e => e.erase(-1, { word: true }); }
+  done[name] = (done[name] ?? 0) + 1;
+  const at = `key ${k + 1}, ${name}`;
+  const a = await command(keeps), b = await command(plain);
+  check(a === b, `${at}: taken by one editor and not by the other (${a}, ${b})`);
+  await keeps.fresh();
+  await plain.fresh();
+  check(await keeps.core.xml() === await plain.core.xml(), `${at}: the documents are not the same`);
+  if (keeps.loose) {
+    if (other_pages().length === 0) loose_same++; else loose_other++;
+    // every few keys, and before a click: the whole document, as when a hand rests
+    if (draw(4) === 0) await keeps.settle();
+  }
+  if (!keeps.loose) {
+    const other = other_pages();
+    check(other.length === 0, `${at}: pages ${other.join(' ')} are not those of the whole document`);
+    check(JSON.stringify(await keeps.caret()) === JSON.stringify(await plain.caret()), `${at}: the carets stand apart (${JSON.stringify(await keeps.caret())}, ${JSON.stringify(await plain.caret())})`);
+  }
+}
+await keeps.settle();
+check(other_pages().length === 0, 'at the end: the pages are not those of the whole document');
+
+if (failed) { console.log(`dazy-keys: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
+console.log(`dazy-keys: PASS (${checks} checks; ${count} commands -- ${Object.entries(done).map(([n, c]) => `${c} ${n}`).join(', ')} -- given to an editor whose engine keeps and to one whose engine sets the whole document: ${keeps.keys} keys set from the pages kept, the document set whole ${keeps.settings} times against ${plain.settings}; the pages of keys were those of the whole document ${loose_same} times of ${loose_same + loose_other} before it was set, and after it every time)`);
