@@ -165,30 +165,57 @@ export class Core {
 
   // ---- spelling ----
   // Reads a dictionary from two of `files`: the rules (.aff) and the words
-  // (.dic), as the free spelling dictionaries are written. 0: read; 1 its
-  // encoding, 2 the way its flags are written is not read here, 3 its flags
-  // are numbered sets, 4 no word in it. It stays when a document is closed.
-  spell_load(rules, words) { return this.#ask('dazy_spell_load', [], [rules, words]); }
-  // how many words it has (-2: no dictionary)
-  spell_words() { return this.#ask('dazy_spell_words'); }
+  // (.dic), as the free spelling dictionaries are written -- for a
+  // `language` ('de', 'en-US'), or with '' for whatever is in no other
+  // dictionary's language. 0: read; 1 its encoding, 2 the way its flags are
+  // written is not read here, 3 its flags are numbered sets, 4 no word in
+  // it. One read before for that language is given up. The dictionaries
+  // stay when a document is closed; each has a number, in the order they
+  // were first read (0, 1, ...).
+  spell_load(rules, words, language = '') { return this.#ask('dazy_spell_load', [], [rules, words, language]); }
+  // how many dictionaries are read
+  spell_count() { return this.#ask('dazy_spell_count'); }
+  // how many words one has (-2: no such dictionary)
+  spell_words(dictionary = 0) { return this.#ask('dazy_spell_words', [dictionary]); }
   // what its rules ask that is not understood here (the names of the lines)
-  async spell_unknown() { return (await this.#said('dazy_spell_unknown')).split('\n').filter(name => name !== ''); }
-  // whether a word is spelled as the dictionary has it
-  async spell_check(word) { return await this.#ask('dazy_spell_check', [], [word]) === 1; }
+  async spell_unknown(dictionary = 0) { return (await this.#said('dazy_spell_unknown', [dictionary])).split('\n').filter(name => name !== ''); }
+  // whether a word is spelled as a dictionary has it
+  async spell_check(word, dictionary = 0) { return await this.#ask('dazy_spell_check', [dictionary], [word]) === 1; }
+  // What the open document says of its languages (told anew for every
+  // document that is opened): an attribute of this name says what language
+  // a part is in (`xml:lang`) ...
+  spell_language_attribute(name) { return this.#ask('dazy_spell_language_attribute', [], [name]); }
+  // ... what says none is in this language ...
+  spell_language(name) { return this.#ask('dazy_spell_language', [], [name]); }
+  // ... and the text of elements of this name is not looked at
+  spell_skip(name) { return this.#ask('dazy_spell_skip', [], [name]); }
+  // What is written as no word of a language is, is not looked at:
+  // 'capitals' a word all in capitals (DTD), 'mixed' one with a capital
+  // behind a small letter (DocBook, lineWidth). (What has a digit or an
+  // underscore never is.)
+  spell_ignore(how) { return this.#ask('dazy_spell_ignore', [{ capitals: 1, mixed: 2 }[how] ?? 0]); }
 
-  // the words of the open document that are not spelled as the dictionary
-  // has them: [{ from: { holder, at }, to: { holder, at } }], the places
-  // before a word's first character and behind its last
+  // The words of the open document that are not spelled as the dictionary
+  // of their language has them: [{ from: { holder, at }, to: { holder, at },
+  // dictionary, first, last }] -- the places before a word's first
+  // character and behind its last, the number of the dictionary, and the
+  // edges that show the word on a page: { element, own } of its first and
+  // of its last character (null where there is none). A text in a language
+  // no dictionary is for is not looked at: the dictionary whose language
+  // is the text's, else one that is the same up to the first hyphen, else
+  // the one for any language; a text that says no language is held against
+  // the first.
   async spell_wrong() {
     const said = await this.#said('dazy_spell_wrong');
     return said.split('\n').filter(line => line !== '').map(line => {
-      const [fh, fa, th, ta] = line.split(' ').map(Number);
-      return { from: { holder: fh, at: fa }, to: { holder: th, at: ta } };
+      const [fh, fa, th, ta, dictionary, e1, o1, e2, o2] = line.split(' ').map(Number);
+      return { from: { holder: fh, at: fa }, to: { holder: th, at: ta }, dictionary,
+        first: e1 < 0 ? null : { element: e1, own: o1 }, last: e2 < 0 ? null : { element: e2, own: o2 } };
     });
   }
   // the words that might be meant by one that is wrong, the likeliest first
-  async spell_suggest(word) { return (await this.#said('dazy_spell_suggest', [], [word])).split('\n').filter(w => w !== ''); }
-  // a word of the user's: right from now on
+  async spell_suggest(word, dictionary = 0) { return (await this.#said('dazy_spell_suggest', [dictionary], [word])).split('\n').filter(w => w !== ''); }
+  // a word of the user's: right from now on, in every dictionary
   async spell_add(word) { return await this.#ask('dazy_spell_add', [], [word]) === 1; }
 
   // ---- steps ----

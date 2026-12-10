@@ -121,6 +121,16 @@ const elsewhere = await new Promise(done => {
 });
 check(elsewhere === 403, `a request that names another host is not answered (${elsewhere})`);
 
+// ---- a dictionary the program was started with ----
+{
+  check(JSON.stringify(config.dictionaries) === '["en"]', `the languages there are dictionaries for are said: ${JSON.stringify(config.dictionaries)}`);
+  const { rules, words } = await desk.dictionary('en');
+  check(new TextDecoder().decode(words).startsWith('47\n') && new TextDecoder().decode(rules).includes('SFX S Y 3'), 'its two files are read, from where the machine keeps them');
+  check(await status('/dictionary/fr.aff') === 404 && await status('/dictionary/en.xml') === 404 && await status('/dictionary/en') === 404 && await status('/dictionary/..%2Fletter.aff') === 404,
+    'no other language, no other file');
+  check(await status('/dictionary/en.aff', { method: 'PUT', headers: { 'X-Dazy': '1' }, body: 'x' }) !== 204, 'a dictionary is not written');
+}
+
 // ---- the letter: typed, saved ----
 const on_disk = name => readFileSync(join(directory, name), 'utf8');
 const letter_before = on_disk('letter.xml');

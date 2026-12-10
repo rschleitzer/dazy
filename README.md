@@ -73,7 +73,7 @@ builds both:
 
 ```sh
 app/build.sh <dir>
-<dir>/dazy <directory> <document> <stylesheet> [declaration]
+<dir>/dazy [--dictionary <language>=<path without .aff and .dic>]... <directory> <document> <stylesheet> [declaration]
 ```
 
 It says an address of this machine; a browser opens the document there.
@@ -419,10 +419,38 @@ changed about, too many, missing or wrong, two words; compounds only where no
 word of the list is near): the sample page shows them in the context menu,
 takes the one chosen as one thing to take back, and keeps a word the user
 calls right. An answer is remembered, so a text asked about with every
-keystroke costs next to nothing. No dictionary of a language is in this
-repository: only the small one of the sample letter (`tests/data/letter.aff`,
-`letter.dic`); `DAZY_DICTIONARY=<path> web/app/build.sh` builds the page with
-one of yours. What a file asks that is not understood is named, not passed
+keystroke costs next to nothing. There may be several dictionaries, each for
+a language (`dictionary(rules, words, language)`): a word is held against
+the one whose language its part of the document says -- with an attribute
+the host names (`xml:lang`), the nearest around it; `de` and `de-DE` are
+one language where no dictionary is nearer --, a part that says none against
+the first, and a part in a language no dictionary is for is not looked at.
+Not looked at either: what begins or ends in an element the host names (what
+is written in no language of people: code, the name of a file, a listing);
+what has a digit or an underscore; and, where the host says so, a word all
+in capitals or with a capital behind a small letter (DTD, DTDs, DocBook) --
+a word with hyphens is then right when its other parts are (LLVM-based). An
+apostrophe before a word or behind it is a quotation mark and no part of it,
+and what is somebody's (Wirth's) is right if the somebody is. A word the
+user calls right is right in every language. No dictionary of a language is
+in this repository, and none is given out with dazy: only the small one of
+the sample letter (`tests/data/letter.aff`, `letter.dic`);
+`DAZY_DICTIONARY=<path> web/app/build.sh` builds the sample page with one of
+yours, and the application is started with those of the machine (below).
+The free dictionaries have licences of their own, which whoever gives one
+out with a program reads: the English lists made from SCOWL may be used,
+changed and given out with their notices kept; the German one (igerman98)
+is under the GNU General Public License, version 2 or 3. Held against both
+(a dictionary of 50 000 words is read in 20 ms, one of 260 000 in 100 ms; a
+book of a megabyte is looked through in 30 ms, in a browser 60 ms with the
+marks drawn): of 628 places marked in a standard of 313 pages one was a
+slip of the pen -- the rest its own terms, and words a list of that size
+has not, which is what the user's own words are for. Not here: grammar; a
+word that is right and meant otherwise; the spelling of one country told
+from another's but by the dictionary given; what a dictionary asks to be
+read otherwise before it is looked up (ICONV, but for the typographic
+apostrophe) and its rules for numbers written with letters (COMPOUNDRULE)
+are named as not understood. What a file asks that is not understood is named, not passed
 over (`spell_unknown`). `tests/web/spell.mjs` holds words, or the word lists
 laid out as the tests of the file format are, against a dictionary, and asks
 it for suggestions.
@@ -477,6 +505,18 @@ program listens on 127.0.0.1 alone and answers only a request that names it
 by that address; it writes only for its own page, only a file that is
 there, and reaches nothing whose name begins with a dot.
 
+Spelling in the application: it is started with the dictionaries of the
+machine, each for its language (`dazy --dictionary en=/path/en_US
+--dictionary de=/path/de_DE ...`: the two files `/path/en_US.aff` and
+`.dic`), which lie where the machine keeps them, not in the directory, and
+are handed to the page to read and not to write. What is not spelled as the
+dictionary of its language has it is marked; the other button of the
+pointer on a marked word shows what might be meant, and "is right". A word
+called right is kept while the page is open -- and written into `dazy.words`
+beside the document, a word a line, if that file is there: it is read with
+the next document of the directory. `?language=` names the language of what
+says none; without it that is the first dictionary's.
+
 A book is held so: of its pages only those near what the window shows are
 drawn (a book has hundreds, and the picture of one is megabytes). The
 engine runs in a worker beside the page, so a setting -- nine tenths of a
@@ -509,7 +549,12 @@ the IDs the document has, and comes in with the one chosen; a reference,
 an equation and a picture come and go as a whole. Under the bar the
 elements the caret is in are named, each with its frame, its attributes and
 what may come in beside it, and with them the catalogue of the caret: any
-of DocBook's elements comes in where the document takes it. The document
+of DocBook's elements comes in where the document takes it. For the
+spelling the handles say that `xml:lang` and `lang` name the language of a
+part, that fifty elements hold what is no text of a language (`code`,
+`literal`, `programlisting`, `filename`, the productions of a grammar, an
+equation ...), and that abbreviations and names made of words are not
+looked at. The document
 type is the whole of DocBook and decides as ever; the handles say which of
 its answers a key means. Held two ways. The commands of a hand drawn by chance over a
 document of DocBook's shape (`tests/data/docbook.xml`, with a DTD of three

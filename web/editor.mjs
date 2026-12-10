@@ -61,9 +61,17 @@ export function prolog_of(text) {
 const WHITE = new Set([0x20, 0x09, 0x0A, 0x0D]);
 
 export class Editor {
-  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [], enter = {}, blocks = [], verbatim = [], inline = {}, sections = null, entries = null, references = null }) {
+  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [], enter = {}, blocks = [], verbatim = [], inline = {}, sections = null, entries = null, references = null, spelling = null }) {
     this.core = core;
     this.engine = engine;
+    // What these documents say of their languages, for the spelling (see
+    // `dictionary`): `language` the attributes that say what language a
+    // part is in ('xml:lang'), `rest` the language of what says none, and
+    // `skip` the elements whose text is not looked at -- what is written
+    // in no language of people: code, the name of a file. `ignore`: what
+    // is no word by how it is written -- 'capitals' (DTD), 'mixed'
+    // (DocBook, lineWidth).
+    this.spelling = { language: [], rest: '', skip: [], ignore: [], ...(spelling ?? {}) };
     this.prolog = prolog;
     this.stylesheet = stylesheet;
     this.declaration = declaration;
@@ -210,6 +218,10 @@ export class Editor {
     if (opened.status !== 0) return opened;
     if (this.table) await this.core.cell(this.table.cell);
     if (this.plain) await this.core.prefer(this.plain);
+    for (const name of this.spelling.language) await this.core.spell_language_attribute(name);
+    if (this.spelling.rest) await this.core.spell_language(this.spelling.rest);
+    for (const name of this.spelling.skip) await this.core.spell_skip(name);
+    for (const how of this.spelling.ignore) await this.core.spell_ignore(how);
     for (const name of this.islands) await this.core.island(name);
     for (const name of this.blocks) await this.core.block(name);
     await this.set();
@@ -449,28 +461,37 @@ export class Editor {
 
   // A dictionary the words of the document are held against: two files of
   // the core's, the rules (.aff) and the words (.dic), as the free spelling
-  // dictionaries are written. 0 when it is read (see Core.spell_load); what
-  // of its rules is not understood, `core.spell_unknown()` says.
-  dictionary(rules, words) { return this.core.spell_load(rules, words); }
+  // dictionaries are written -- for a `language` ('de', 'en-US'), or for
+  // whatever is in no other dictionary's language (''). 0 when it is read
+  // (see Core.spell_load); what of its rules is not understood,
+  // `core.spell_unknown(number)` says. There may be several: a word is
+  // held against the dictionary of the language its part of the document
+  // says (see `spelling`), a part that says none against the first, and a
+  // part in a language no dictionary is for is not looked at.
+  dictionary(rules, words, language = '') { return this.core.spell_load(rules, words, language); }
 
   // The words that are not spelled as the dictionary has them, each with
-  // the places before and behind it and the boxes that show it on the page:
-  // [{ from, to, boxes }]. Not the word that is being typed: the one a run
-  // of typing has its caret in or at an end of.
+  // the places before and behind it, its dictionary and the boxes that
+  // show it on the page: [{ from, to, dictionary, boxes }]. Not the word
+  // that is being typed: the one a run of typing has its caret in or at an
+  // end of. And not a word the pages do not show.
   async misspellings() {
+    await this.fresh();
     const keep = this.bound;
     this.bound = 'after';
     const focus = this.typing ? await this.core.kept(FOCUS) : null;
     const caret = focus ? await this.#shown(focus.holder, focus.at) : null;
-    const found = [];
+    this.bound = keep;
+    const found = [], g = this.geometry;
+    const before = (p, q) => p.line < q.line || (p.line === q.line && p.x <= q.x);
     for (const word of await this.core.spell_wrong()) {
-      const a = await this.#shown(word.from.holder, word.from.at), b = await this.#shown(word.to.holder, word.to.at);
-      if (!a || !b || a.mark || b.mark) continue;
-      const before = (p, q) => p.line < q.line || (p.line === q.line && p.x <= q.x);
+      // (where its first and its last character stand, the core has said)
+      const a = word.first ? g.left(word.first.element, word.first.own) : null;
+      const b = word.last ? g.right(word.last.element, word.last.own) : null;
+      if (!a || !b) continue;
       if (caret && !caret.mark && before(a, caret) && before(caret, b)) continue;
       found.push({ ...word, boxes: this.#boxes(a, b) });
     }
-    this.bound = keep;
     return found;
   }
 
@@ -486,7 +507,7 @@ export class Editor {
       await this.core.keep(FOCUS, wrong.to.holder, wrong.to.at, false);
       this.bound = 'before';
       const word = await this.copy();
-      return { word, suggestions: await this.core.spell_suggest(word) };
+      return { word, suggestions: await this.core.spell_suggest(word, wrong.dictionary) };
     }
     return null;
   }

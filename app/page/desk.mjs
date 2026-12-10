@@ -32,7 +32,8 @@ export class Desk {
     return answer.json();
   }
 
-  // what the server was started with: { document, stylesheet, declaration }
+  // what the server was started with: { document, stylesheet, declaration,
+  // dictionaries } -- the last the languages it has dictionaries for
   config() { return this.#asked('/config'); }
 
   // the files of the directory: [[path, bytes], ...]
@@ -44,6 +45,17 @@ export class Desk {
     const answer = await fetch(this.#file(path), { cache: 'no-store' });
     if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
     return new Uint8Array(await answer.arrayBuffer());
+  }
+
+  // the two files of a dictionary the server was started with, by its
+  // language: { rules, words } as bytes
+  async dictionary(language) {
+    const read = async ending => {
+      const answer = await fetch(`${this.base}/dictionary/${encodeURIComponent(language)}.${ending}`);
+      if (!answer.ok) throw new Error(`the dictionary ${language}.${ending}: ${answer.status}`);
+      return new Uint8Array(await answer.arrayBuffer());
+    };
+    return { rules: await read('aff'), words: await read('dic') };
   }
 
   // a file written; true when it is

@@ -422,9 +422,51 @@ await round('opened');
   check(await file() === original, 'taken back: the file as it was');
 }
 
+// ---- spelling: the language of a part, and what is not looked at ----
+{
+  const original = await file();
+  check(await editor.dictionary('letter.aff', 'letter.dic', 'en') === 0, 'a dictionary for English is read');
+  const skipped = new Set(handles.spelling.skip);
+  const within = async node => { const names = []; for (let n = node; await core.kind(n) === 1; n = await core.parent(n)) names.push(await core.name(n)); return names; };
+  const wrong_words = async () => {
+    const out = [];
+    for (const m of await editor.misspellings()) {
+      await core.keep(0, m.from.holder, m.from.at, true);
+      await core.keep(1, m.to.holder, m.to.at, false);
+      out.push({ ...m, word: await editor.copy(), within: await within(m.to.holder) });
+    }
+    return out;
+  };
+  let wrong = await wrong_words();
+  check(wrong.length > 40, `the words the small dictionary has not are named: ${wrong.length}`);
+  check(wrong.every(w => w.boxes.length > 0 && w.dictionary === 0), 'each with its boxes on the page and its dictionary');
+  const in_skipped = wrong.filter(w => w.within.some(name => skipped.has(name)));
+  check(in_skipped.length === 0, `nothing in what is not looked at: ${in_skipped.map(w => `${w.word} in ${w.within[0]}`).join(', ')}`);
+  // a paragraph in another language is not looked at ...
+  const para = await saying('Before the list.');
+  const of_para = list => list.filter(w => w.from.holder === para);
+  const before = of_para(wrong).map(w => w.word).join(' ');
+  check(before === 'Before list', `the words of a paragraph that are not in the dictionary: ${before}`);
+  await worked('a paragraph said to be in another language', () => editor.set_attribute_of(para, 'lang', 'de'), '<para lang="de">Before the list.</para>');
+  wrong = await wrong_words();
+  check(of_para(wrong).length === 0, 'a paragraph in a language no dictionary is for is not looked at');
+  // ... until there is a dictionary for its language: held against that one
+  check(await editor.dictionary('letter.aff', 'letter.dic', 'de-DE') === 0 && await core.spell_count() === 2, 'a second dictionary, for German');
+  wrong = await wrong_words();
+  check(of_para(wrong).map(w => w.word).join(' ') === before && of_para(wrong).every(w => w.dictionary === 1), 'and its words are held against the dictionary of their language');
+  check(wrong.filter(w => w.from.holder !== para).every(w => w.dictionary === 0), 'the rest against the first');
+  // a word called right is right in every language
+  check(await editor.learn('Before'), 'a word of the user\'s');
+  wrong = await wrong_words();
+  check(of_para(wrong).map(w => w.word).join(' ') === 'list' && !wrong.some(w => w.word === 'Before'), 'is right wherever it stands');
+  await editor.undo();
+  await round('taken back');
+  check(await file() === original, 'taken back: the file as it was');
+}
+
 if (failures.length > 0) {
   console.log(`dazy-docbook: FAIL (${failures.length} of ${checks} checks)`);
   for (const f of failures) console.log('  ' + f);
   process.exit(1);
 }
-console.log(`dazy-docbook: PASS (${checks} checks; ${rounds} times the document valid, written, read by a second core as the same and its file set as the pages shown: a heading, lists whose items hold paragraphs, text that keeps its lines, sections, a table as CALS has it, marks told by an attribute and marks in marks, a reference, a list of terms, the extent of every element, the catalogue)`);
+console.log(`dazy-docbook: PASS (${checks} checks; ${rounds} times the document valid, written, read by a second core as the same and its file set as the pages shown: a heading, lists whose items hold paragraphs, text that keeps its lines, sections, a table as CALS has it, marks told by an attribute and marks in marks, a reference, a list of terms, the extent of every element, the catalogue, spelling by the language of a part)`);

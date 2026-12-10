@@ -89,6 +89,16 @@ define Session
     var cells: ref[Array[u32]]
     ; the names of the elements that are islands (`island`)
     var islands: ref[Array[u32]]
+    ; spelling: the names of the attributes that say what language a part
+    ; is in (`language_attribute`), the names of the elements whose text is
+    ; not looked at (`unspelled`), and the language of what says none
+    var language_names: ref[Array[u32]]
+    var unspelled_names: ref[Array[u32]]
+    var language_else: String
+    ; ... and what is no word of a language by how it is written
+    ; (`unspelled_written`): all in capitals, a capital behind a small letter
+    var unspelled_capitals: bool
+    var unspelled_mixed: bool
 
     ; the files the document was read from, on a page of their own
     var source_page: ref[Page]
@@ -151,7 +161,7 @@ define Session
         let source_page Page.allocate_page()
         let source Source.read(source_page, t, dtd, path)
         status := 0
-        Session^home(page, d, t, 0, 0, NONE, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), source_page, source)
+        Session^home(page, d, t, 0, 0, NONE, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, source_page, source)
     }
 
     ; the pages of the session go back; the one it was opened on is its
@@ -4093,8 +4103,9 @@ define Session
 
     ; Whether a word of the text is right: as it stands, or with the dot or
     ; the hyphen that stands behind it or the hyphen before it (an
-    ; abbreviation, a word that waits for its second half) -- and a word in
-    ; apostrophes without them.
+    ; abbreviation, a word that waits for its second half) -- a word that
+    ; says whose something is ('s) if the word before that is right, and a
+    ; word in apostrophes without them.
     procedure spelled(mutable this: ref[Session], mutable spell: ref[Spell], word: ref[Array[u32]], dot: bool, hyphen: bool, before: bool) returns bool
     {
         if spell.known(word)
@@ -4129,6 +4140,22 @@ define Session
             if spell.known(&led)
                 return true
         }
+        ; what is somebody's (Wirth's): right if the somebody is
+        if n > 2
+        {
+            if (word[n - 2] = 0x27) && ((word[n - 1] = 0x73) || (word[n - 1] = 0x53))
+            {
+                var owner Array[u32]()
+                var i: size_t 0
+                while i < (n - 2)
+                {
+                    owner.add(word[i])
+                    i := i + 1
+                }
+                if spell.known(&owner)
+                    return true
+            }
+        }
         ; without the apostrophes around it
         var from: size_t 0
         while (from < n) && (word[from] = 0x27)
@@ -4151,13 +4178,272 @@ define Session
         false
     }
 
-    ; The words of the document that are not spelled as a dictionary has
-    ; them: a line for each, the place before its first character and the
-    ; place behind its last (holder, offset, holder, offset). A word is
-    ; letters -- through the elements that begin and end in it, with the
-    ; hyphens between its letters --, not what has a digit, not one letter,
-    ; and nothing of what the user may not change.
-    procedure misspelled(mutable this: ref[Session], mutable spell: ref[Spell]) returns String
+    ; an attribute of this name says what language a part is in (`xml:lang`)
+    procedure language_attribute(mutable this: ref[Session], name: String)
+    {
+        let n tree.intern(name)
+        var i: size_t 0
+        while i < language_names.get_length()
+        {
+            if language_names[i] = n
+                return
+            i := i + 1
+        }
+        language_names.add(n)
+    }
+
+    ; the text of elements of this name is not looked at for its spelling
+    ; (what is written in another language than any: code, a file's name)
+    procedure unspelled(mutable this: ref[Session], name: String)
+    {
+        let n tree.intern(name)
+        var i: size_t 0
+        while i < unspelled_names.get_length()
+        {
+            if unspelled_names[i] = n
+                return
+            i := i + 1
+        }
+        unspelled_names.add(n)
+    }
+
+    ; What is written so is not looked at: 1 a word all in capitals (an
+    ; abbreviation: DTD), 2 a word with a capital behind a small letter (a
+    ; name made of words: DocBook, a name of a program's: lineWidth).
+    procedure unspelled_written(mutable this: ref[Session], how: u32)
+    {
+        if how = 1
+            unspelled_capitals := true
+        if how = 2
+            unspelled_mixed := true
+    }
+
+    ; whether a word is one of those (see `unspelled_written`)
+    function written_so(this: ref[Session], word: ref[Array[u32]]) returns bool
+    {
+        var n word.get_length()
+        var capitals unspelled_capitals
+        var mixed false
+        var letters: size_t 0
+        ; (several of them: DTDs)
+        if capitals && (n > 2)
+        {
+            if (word[n - 1] = 0x73) && Spell.is_upper(word[n - 2])
+                n := n - 1
+        }
+        var i: size_t 0
+        while i < n
+        {
+            let c word[i]
+            if Spell.is_upper(c)
+            {
+                letters := letters + 1
+                if i > 0
+                {
+                    if Spell.is_lower(word[i - 1])
+                        mixed := true
+                }
+            }
+            else if Spell.is_lower(c)
+            {
+                letters := letters + 1
+                capitals := false
+            }
+            i := i + 1
+        }
+        if capitals && (letters > 1)
+            return true
+        unspelled_mixed && mixed
+    }
+
+    ; Whether a word with hyphens in it is right part by part, a part
+    ; being right also when it is written as no word is (LLVM-based).
+    procedure right_in_parts(mutable this: ref[Session], mutable spell: ref[Spell], word: ref[Array[u32]]) returns bool
+    {
+        let n word.get_length()
+        var parted false
+        var part Array[u32]()
+        var i: size_t 0
+        while i <= n
+        {
+            var ends i = n
+            if ends = false
+                ends := word[i] = 0x2D
+            if ends
+            {
+                if i < n
+                    parted := true
+                if part.get_length() > 1
+                {
+                    if written_so(&part) = false
+                    {
+                        if spell.known(&part) = false
+                            return false
+                    }
+                }
+                part.clear()
+            }
+            else
+                part.add(word[i])
+            i := i + 1
+        }
+        parted
+    }
+
+    ; the language of what no attribute says a language of
+    procedure language(mutable this: ref[Session], name: String)
+    {
+        let host Page.get(this as pointer[void])
+        language_else := String^host(name)
+    }
+
+    ; the language a place is in: what the nearest element around it says
+    ; with one of the attributes that say it, else the language of the rest
+    procedure language_at(this: ref[Session], h: u32) returns String
+    {
+        var e h
+        while (e <> NONE) && (e <> 0)
+        {
+            if tree.is_element(e)
+            {
+                var i: size_t 0
+                while i < language_names.get_length()
+                {
+                    let index tree.attribute_index(e, language_names[i])
+                    if index <> NONE
+                        return tree.attribute_value_of(tree.attribute_at(e, index))
+                    i := i + 1
+                }
+            }
+            e := tree.parent_of(e)
+        }
+        language_else
+    }
+
+    ; whether a place is in an element whose text is not looked at
+    function unspelled_at(this: ref[Session], h: u32) returns bool
+    {
+        var e h
+        while (e <> NONE) && (e <> 0)
+        {
+            if tree.is_element(e)
+            {
+                let n tree.name_number(e)
+                var i: size_t 0
+                while i < unspelled_names.get_length()
+                {
+                    if unspelled_names[i] = n
+                        return true
+                    i := i + 1
+                }
+            }
+            e := tree.parent_of(e)
+        }
+        false
+    }
+
+    ; a letter of a language's name as it is compared: small, and an
+    ; underscore a hyphen
+    function language_letter(c: u32) returns u32
+    {
+        if (c >= 0x41) && (c <= 0x5A)
+            return c + 0x20
+        if c = 0x5F
+            return 0x2D
+        c
+    }
+
+    ; How a dictionary's language fits the language of a text: 2 they are
+    ; the same, 1 they are the same up to the first hyphen (`de` and
+    ; `de-DE`, `en-GB` and `en_US`), 0 they are not.
+    function language_fit(a: String, b: String) returns int
+    {
+        let n a.get_length()
+        let m b.get_length()
+        var i: size_t 0
+        var same true
+        while true
+        {
+            var ca: u32 0x2D
+            var cb: u32 0x2D
+            if i < n
+                ca := language_letter(a.get(i) as u32)
+            if i < m
+                cb := language_letter(b.get(i) as u32)
+            if ca <> cb
+                return 0
+            if ca = 0x2D
+                break
+            i := i + 1
+        }
+        ; the same up to the first hyphen: and behind it?
+        if n <> m
+            return 1
+        while i < n
+        {
+            if language_letter(a.get(i) as u32) <> language_letter(b.get(i) as u32)
+                same := false
+            i := i + 1
+        }
+        if same
+            return 2
+        1
+    }
+
+    ; The dictionary a language is spelled by, of those given (each for a
+    ; language, "" for any): the one whose language is the same, else one
+    ; that is the same up to the first hyphen, else one for any language.
+    ; For a text that says no language: the first. -1: none -- a text in a
+    ; language no dictionary is for is not looked at.
+    function dictionary_for(text: String, languages: ref[Array[String]]) returns int
+    {
+        if languages.get_length() = 0
+            return 0 - 1
+        if text.get_length() = 0
+            return 0
+        var best: int 0 - 1
+        var fit: int 0
+        var any: int 0 - 1
+        var i: size_t 0
+        while i < languages.get_length()
+        {
+            if languages[i].get_length() = 0
+            {
+                if any < 0
+                    any := i as int
+            }
+            else
+            {
+                let f language_fit(text, languages[i])
+                if f > fit
+                {
+                    fit := f
+                    best := i as int
+                }
+            }
+            i := i + 1
+        }
+        if best >= 0
+            return best
+        any
+    }
+
+    ; The words of the document that are not spelled as the dictionary of
+    ; their language has them (`spells`, each for the language of the same
+    ; index in `languages`): a line for each -- the place before its first
+    ; character and the place behind its last (holder, offset, holder,
+    ; offset), the index of the dictionary, and the edges that show it on a
+    ; page: the element and own character of its first and of its last
+    ; character (indexes in the order of the document; -1 where there is
+    ; none). A word is letters -- through the elements that begin and end
+    ; in it, with the hyphens and apostrophes between its letters --, not
+    ; what has a digit or an underscore, not one letter, not what is
+    ; written as no word is (`unspelled_written`), nothing of what the user
+    ; may not change, nothing that
+    ; begins or ends in an element whose text is not looked at
+    ; (`unspelled`), and nothing in a language no dictionary is for. With
+    ; `places` a line is the two places alone.
+    procedure misspelled(mutable this: ref[Session], mutable spells: ref[Array[ref[Spell]]], languages: ref[Array[String]], places: bool) returns String
     {
         var out StringBuilder()
         var word Array[u32]()
@@ -4168,10 +4454,16 @@ define Session
         var wa: u32 0
         var eh: u32 0
         var ea: u32 0
+        ; what its first character is in (the place before it may be
+        ; outside: before the element the word begins in)
+        var fh: u32 0
         var digit false
         ; what stood before the word, and before that
         var last: u32 0x0A
         var before false
+        ; the holder last asked about: its dictionary (-1: not looked at)
+        var asked: u32 NONE
+        var chosen: int 0 - 1
         var going true
         while going
         {
@@ -4189,16 +4481,32 @@ define Session
                 if sort_of(advance(&ph, &pat, true)) = 1
                     sort := 1
             }
+            if c = 0x27
+            {
+                ; an apostrophe too, and only there: one before a word or
+                ; behind it is a quotation mark
+                sort := 0
+                if word.get_length() > 0
+                {
+                    var ph nh
+                    var pat nat
+                    let next advance(&ph, &pat, true)
+                    if (sort_of(next) = 1) && (next <> 0x27) && (next <> 0x2019)
+                        sort := 1
+                }
+            }
             if sort = 1
             {
                 if word.get_length() = 0
                 {
                     wh := h
                     wa := at
+                    fh := nh
                     digit := false
                     before := last = 0x2D
                 }
-                if (c >= 0x30) && (c <= 0x39)
+                ; (what has a digit or an underscore is a name, no word)
+                if ((c >= 0x30) && (c <= 0x39)) || (c = 0x5F)
                     digit := true
                 word.add(c)
                 eh := nh
@@ -4208,18 +4516,66 @@ define Session
             {
                 if word.get_length() > 1
                 {
-                    if (digit = false) && (locked_at(wh) = false)
+                    if digit = false
                     {
-                        if spelled(spell, &word, c = 0x2E, c = 0x2D, before) = false
+                        if fh <> asked
                         {
-                            out.append(wh as size_t)
-                            out.append " "
-                            out.append(wa as size_t)
-                            out.append " "
-                            out.append(eh as size_t)
-                            out.append " "
-                            out.append(ea as size_t)
-                            out.append "\n"
+                            asked := fh
+                            chosen := 0 - 1
+                            if (locked_at(wh) = false) && (unspelled_at(fh) = false)
+                                chosen := dictionary_for(language_at(fh), languages)
+                        }
+                        var looked chosen >= 0
+                        if looked && (eh <> fh)
+                            looked := unspelled_at(eh) = false
+                        if looked && (unspelled_capitals || unspelled_mixed)
+                            looked := written_so(&word) = false
+                        var right true
+                        if looked
+                        {
+                            right := spelled(spells[chosen as size_t], &word, c = 0x2E, c = 0x2D, before)
+                            if (right = false) && (unspelled_capitals || unspelled_mixed)
+                                right := right_in_parts(spells[chosen as size_t], &word)
+                        }
+                        if looked
+                        {
+                            if right = false
+                            {
+                                out.append(wh as size_t)
+                                out.append " "
+                                out.append(wa as size_t)
+                                out.append " "
+                                out.append(eh as size_t)
+                                out.append " "
+                                out.append(ea as size_t)
+                                var side: u32 0
+                                if places
+                                    side := 2
+                                else
+                                {
+                                    out.append " "
+                                    out.append(chosen as size_t)
+                                }
+                                while side < 2
+                                {
+                                    var kind: i32 0
+                                    if side = 0
+                                        kind := edge(wh, wa, true)
+                                    else
+                                        kind := edge(eh, ea, false)
+                                    if kind = 1
+                                    {
+                                        out.append " "
+                                        out.append(element_index(edge_node) as size_t)
+                                        out.append " "
+                                        out.append(edge_own as size_t)
+                                    }
+                                    else
+                                        out.append " -1 0"
+                                    side := side + 1
+                                }
+                                out.append "\n"
+                            }
                         }
                     }
                 }

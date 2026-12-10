@@ -21,6 +21,7 @@ package dazy 0.1.0
 
 use scaly.memory.Page
 use scaly.os.File
+use scaly.containers.Array
 use dazy.Session.Session
 use dazy.Spell.Spell
 
@@ -30,9 +31,16 @@ define Said (var text: String)
 mutable home: pointer[Page] null
 mutable session: ref[Session]? null
 mutable out: pointer[Page] null
-; the dictionary words are held against: it stays when a document is closed
-mutable spell_home: pointer[Page] null
-mutable speller: ref[Spell]? null
+; the dictionaries words are held against, each for a language ("": for
+; whatever is in no other's): they stay when a document is closed
+define Dictionaries
+(
+    var spells: ref[Array[ref[Spell]]]
+    var homes: ref[Array[pointer[Page]]]
+    var languages: ref[Array[String]]
+)
+mutable shelf_home: pointer[Page] null
+mutable shelf: ref[Dictionaries]? null
 mutable said: ref[Said]? null
 ; the node of the unit last asked for
 mutable unit_node: i32 0 - 1
@@ -896,18 +904,27 @@ procedure dazy_island_edge(slot: i32, end: i32) returns i32 mutable session exte
 
 ; ---- spelling ----
 
-; Reads a dictionary: `rules` the path of its .aff file, `words` that of
-; its .dic file. 0 when it is read; 1 its encoding, 2 the way its flags are
-; written is not read here, 3 its flags are numbered sets, 4 no word in it.
-; A dictionary that was read is given up either way.
-procedure dazy_spell_load(rules: pointer[u8], rules_length: i32, words: pointer[u8], words_length: i32) returns i32 mutable spell_home, speller extern {
-    if spell_home <> null
+; Reads a dictionary for a language: `rules` the path of its .aff file,
+; `words` that of its .dic file, `language` what it is for ("": whatever
+; is in no other's language). 0 when it is read; 1 its encoding, 2 the way
+; its flags are written is not read here, 3 its flags are numbered sets, 4
+; no word in it. A dictionary that was read for that language is given up
+; either way.
+procedure dazy_spell_load(rules: pointer[u8], rules_length: i32, words: pointer[u8], words_length: i32, language: pointer[u8], language_length: i32) returns i32 mutable shelf_home, shelf extern {
+    if shelf = null
     {
-        let old spell_home
-        old.deallocate_extensions()
-        Page.release_page(old)
-        spell_home := null
-        speller := null
+        let made Page.allocate_page() as pointer[Page]
+        shelf_home := made
+        shelf := Dictionaries^made(Array[ref[Spell]]^made(), Array[pointer[Page]]^made(), Array[String]^made())
+    }
+    let name given(language, language_length)
+    var at shelf.languages.get_length()
+    var i: size_t 0
+    while i < shelf.languages.get_length()
+    {
+        if shelf.languages[i].equals(name)
+            at := i
+        i := i + 1
     }
     let page Page.allocate_page() as pointer[Page]
     var status: i32 0
@@ -918,57 +935,122 @@ procedure dazy_spell_load(rules: pointer[u8], rules_length: i32, words: pointer[
         Page.release_page(page)
         return status
     }
-    spell_home := page
-    speller := loaded
+    if at < shelf.languages.get_length()
+    {
+        let old shelf.homes[at]
+        old.deallocate_extensions()
+        Page.release_page(old)
+        shelf.spells.put(at, loaded as ref[Spell])
+        shelf.homes.put(at, page)
+        return 0
+    }
+    let keeps shelf_home
+    shelf.spells.add(loaded as ref[Spell])
+    shelf.homes.add(page)
+    shelf.languages.add(String^keeps(name))
     0
 }
 
-; how many words the dictionary has, -2 without one
-procedure dazy_spell_words() returns i32 mutable speller extern {
-    if speller = null
-        return 0 - 2
-    speller.words() as i32
+; how many dictionaries are read
+procedure dazy_spell_count() returns i32 mutable shelf extern {
+    if shelf = null
+        return 0
+    shelf.spells.get_length() as i32
 }
 
-; what the dictionary's rules ask that is not understood here: a name a line
-procedure dazy_spell_unknown() returns pointer[u8] mutable speller, out, said extern {
-    if speller = null
+; how many words a dictionary has, -2 without it
+procedure dazy_spell_words(dictionary: i32) returns i32 mutable shelf extern {
+    if (shelf = null) || (dictionary < 0)
+        return 0 - 2
+    if (dictionary as size_t) >= shelf.spells.get_length()
+        return 0 - 2
+    shelf.spells[dictionary as size_t].words() as i32
+}
+
+; what a dictionary's rules ask that is not understood here: a name a line
+procedure dazy_spell_unknown(dictionary: i32) returns pointer[u8] mutable shelf, out, said extern {
+    if (shelf = null) || (dictionary < 0)
         return say(String())
-    say(speller.not_understood_names())
+    if (dictionary as size_t) >= shelf.spells.get_length()
+        return say(String())
+    say(shelf.spells[dictionary as size_t].not_understood_names())
 }
 
-; whether a word is spelled as the dictionary has it: 1, 0, -2 without a dictionary
-procedure dazy_spell_check(word: pointer[u8], length: i32) returns i32 mutable speller extern {
-    if speller = null
+; whether a word is spelled as a dictionary has it: 1, 0, -2 without it
+procedure dazy_spell_check(dictionary: i32, word: pointer[u8], length: i32) returns i32 mutable shelf extern {
+    if (shelf = null) || (dictionary < 0)
         return 0 - 2
-    if speller.check_text(given(word, length))
+    if (dictionary as size_t) >= shelf.spells.get_length()
+        return 0 - 2
+    if shelf.spells[dictionary as size_t].check_text(given(word, length))
         return 1
     0
 }
 
-; the words of the document that are not spelled as the dictionary has
-; them, a line for each: holder, offset (before its first character),
-; holder, offset (behind its last)
-procedure dazy_spell_wrong() returns pointer[u8] mutable session, speller, out, said extern {
-    if (session = null) || (speller = null)
+; an attribute of this name says what language a part of the open document is in
+procedure dazy_spell_language_attribute(name: pointer[u8], length: i32) mutable session extern {
+    if session = null
+        return
+    session.language_attribute(given(name, length))
+}
+
+; the language of what says none
+procedure dazy_spell_language(name: pointer[u8], length: i32) mutable session extern {
+    if session = null
+        return
+    session.language(given(name, length))
+}
+
+; the text of elements of this name is not looked at
+procedure dazy_spell_skip(name: pointer[u8], length: i32) mutable session extern {
+    if session = null
+        return
+    session.unspelled(given(name, length))
+}
+
+; what is written so is not looked at: 1 all in capitals, 2 a capital
+; behind a small letter
+procedure dazy_spell_ignore(how: i32) mutable session extern {
+    if session = null
+        return
+    session.unspelled_written(how as u32)
+}
+
+; the words of the document that are not spelled as the dictionary of
+; their language has them, a line for each: holder, offset (before its
+; first character), holder, offset (behind its last), the dictionary, and
+; the element and own character of its first and of its last character
+procedure dazy_spell_wrong() returns pointer[u8] mutable session, shelf, out, said extern {
+    if (session = null) || (shelf = null)
         return say(String())
-    say(session.misspelled(speller as ref[Spell]))
+    say(session.misspelled(shelf.spells, shelf.languages, false))
 }
 
 ; the words that might be meant by one that is wrong, a line each, the likeliest first
-procedure dazy_spell_suggest(word: pointer[u8], length: i32) returns pointer[u8] mutable speller, out, said extern {
-    if speller = null
+procedure dazy_spell_suggest(dictionary: i32, word: pointer[u8], length: i32) returns pointer[u8] mutable shelf, out, said extern {
+    if (shelf = null) || (dictionary < 0)
         return say(String())
-    say(speller.suggest_text(given(word, length)))
+    if (dictionary as size_t) >= shelf.spells.get_length()
+        return say(String())
+    say(shelf.spells[dictionary as size_t].suggest_text(given(word, length)))
 }
 
-; a word of the user's: right from now on (1), 0 when there is no room, -2 without a dictionary
-procedure dazy_spell_add(word: pointer[u8], length: i32) returns i32 mutable speller extern {
-    if speller = null
+; a word of the user's: right from now on in every dictionary (1), 0 when
+; one has no room, -2 without a dictionary
+procedure dazy_spell_add(word: pointer[u8], length: i32) returns i32 mutable shelf extern {
+    if shelf = null
         return 0 - 2
-    if speller.add_text(given(word, length))
-        return 1
-    0
+    if shelf.spells.get_length() = 0
+        return 0 - 2
+    var done: i32 1
+    var i: size_t 0
+    while i < shelf.spells.get_length()
+    {
+        if shelf.spells[i].add_text(given(word, length)) = false
+            done := 0
+        i := i + 1
+    }
+    done
 }
 
 ; ---- beside the page ----

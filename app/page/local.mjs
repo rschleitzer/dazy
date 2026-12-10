@@ -21,6 +21,7 @@ import { Desk, Texts } from './desk.mjs';
 import { EngineBeside } from './beside.mjs';
 import { bar } from './bar.mjs';
 import { path_bar } from './path.mjs';
+import { words } from './words.mjs';
 
 const said = document.getElementById('said');
 const state = document.getElementById('state');
@@ -72,7 +73,10 @@ try {
       handles = await (await fetch('handles/docbook.json')).json();
       handles_said = '; handles: DocBook\'s';
     }
-    const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration, ...handles });
+    // (what is in no language of its own is in the one `?language=` names,
+    // or the handles; without either, in that of the first dictionary)
+    const spelling = { ...(handles.spelling ?? {}), ...(asked.get('language') ? { rest: asked.get('language') } : {}) };
+    const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration, ...handles, spelling });
     started = performance.now();
     const opened = await editor.open(name);
     if (opened.status !== 0) throw new Error(`${name} is not opened (${opened.status})\n${opened.messages}`);
@@ -148,6 +152,49 @@ try {
         : `\nNOT SAVED IN PLACE: the files are not held -- ${WHY[texts.why.why] ?? texts.why.why}${texts.why.path ? ` (${texts.why.path}, byte ${texts.why.at})` : ''}`);
     // for a look from the console
     globalThis.dazy = { editor, view, core, engine, desk, texts, save };
+
+    // SPELLING: the dictionaries the program was started with, each for its
+    // language (they lie where the machine keeps them, not in the
+    // directory), read when the document is shown -- a large one takes a
+    // moment. And the user's own words: a file `dazy.words` beside the
+    // documents, a word a line, if there is one; a word called right is
+    // written into it.
+    const own = 'dazy.words';
+    const listed = bytes => new TextDecoder().decode(bytes).split('\n').map(line => line.trim()).filter(line => line !== '');
+    const learned = async word => {
+      if (!files['/work/' + own]) return;
+      // (the file as it lies there now: another page may have written a word)
+      const now = listed(await desk.read(own));
+      if (!now.includes(word)) await desk.write(own, new TextEncoder().encode([...now, word].join('\n') + '\n'));
+    };
+    words(document.getElementById('words'), editor, view, { learned });
+    const spelled = [];
+    for (const language of config.dictionaries ?? []) {
+      said.textContent = `${said.textContent.split('\nspelling')[0]}\nspelling: reading the dictionary for ${language}`;
+      try {
+        const started = performance.now();
+        const { rules, words: list } = await desk.dictionary(language);
+        core.files.write(`/work/.dazy-${language}.aff`, rules);
+        core.files.write(`/work/.dazy-${language}.dic`, list);
+        let status = -1, count = 0, unknown = [];
+        await view.run(async () => {
+          const number = await core.spell_count();
+          status = await editor.dictionary(`.dazy-${language}.aff`, `.dazy-${language}.dic`, language);
+          if (status === 0) { count = await core.spell_words(number); unknown = await core.spell_unknown(number); }
+        });
+        spelled.push(status !== 0 ? `${language} is not read (${status})`
+          : `${language} (${count} words, ${Math.round(performance.now() - started)} ms${unknown.length ? `; not understood: ${unknown.join(' ')}` : ''})`);
+      } catch (error) {
+        spelled.push(`${language}: ${error.message}`);
+      }
+    }
+    let kept = 0;
+    if (spelled.length > 0 && files['/work/' + own]) {
+      const mine = listed(files['/work/' + own]);
+      await view.run(async () => { for (const word of mine) if (await core.spell_add(word)) kept++; });
+    }
+    if (spelled.length > 0)
+      said.textContent = `${said.textContent.split('\nspelling')[0]}\nspelling: ${spelled.join(', ')}${files['/work/' + own] ? `; ${kept} words of your own (${own})` : `; words you call right are kept while the page is open (a file ${own} beside the document keeps them)`}`;
   }
 } catch (error) {
   said.textContent = String(error && error.message || error);

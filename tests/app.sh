@@ -28,7 +28,8 @@ if [ "$rc" -eq 3 ]; then echo "dazy-app: SKIP (no wasi-sdk: set WASI_SDK)"; exit
 if [ "$rc" -ne 0 ]; then echo "dazy-app: FAIL (build)"; tail -8 "$WORK/build.log"; exit 1; fi
 
 mkdir -p "$WORK/texts" && cp tests/data/* "$WORK/texts/" || exit 1
-"$WORK/app/dazy" "$WORK/texts" letter.xml letter.dsl xml.dcl > "$WORK/serve.log" 2>&1 &
+mkdir -p "$WORK/elsewhere" && cp tests/data/letter.aff tests/data/letter.dic "$WORK/elsewhere/" || exit 1
+"$WORK/app/dazy" --dictionary "en=$WORK/elsewhere/letter" "$WORK/texts" letter.xml letter.dsl xml.dcl > "$WORK/serve.log" 2>&1 &
 server=$!
 address=""
 for _ in $(seq 1 50); do

@@ -3697,6 +3697,134 @@ define Check
         0
     }
 
+    ; a line of what is not spelled right: a word from..to in the element
+    ; at an index, by a dictionary
+    procedure wrong_line(mutable s: ref[Session], index: u32, from: u32, to: u32, dictionary: u32, mutable out: ref[StringBuilder])
+    {
+        let node s.element_node(index) as size_t
+        out.append(node)
+        out.append " "
+        out.append(from as size_t)
+        out.append " "
+        out.append(node)
+        out.append " "
+        out.append(to as size_t)
+        out.append " "
+        out.append(dictionary as size_t)
+        out.append " "
+        out.append(index as size_t)
+        out.append " "
+        out.append(from as size_t)
+        out.append " "
+        out.append(index as size_t)
+        out.append " "
+        out.append((to - 1) as size_t)
+        out.append "\n"
+    }
+
+    ; A text in two languages: a word is held against the dictionary of
+    ; the language its part says, or the rest's; what is in a language no
+    ; dictionary is for is not looked at, and nothing that begins or ends
+    ; in an element whose text is not looked at.
+    procedure test_spell_languages() returns int io
+    {
+        var folder String("/tmp/dazy-test-docbook")
+        Directory.create(folder)
+        File.write_from_string("/tmp/dazy-test-docbook/docbook.dtd", File.read_to_string("tests/data/docbook.dtd"))
+        File.write_from_string("/tmp/dazy-test-docbook/spelling.xml", "<?xml version=\"1.0\"?>\n<!DOCTYPE book SYSTEM \"docbook.dtd\">\n<book><title>und Haus</title><chapter lang=\"de\"><title>Haus und Tür</title><para>Haus und door</para><para lang=\"en-GB\">go and Haus <code>xyzzy</code> and <filename>Haus</filename>pre and pre<code>fix</code></para><para lang=\"fr\">quelque chose</para></chapter><chapter><title>go and stop</title><para>und go</para><para>DTD and DTDs and DocBook and line_width and go's and ‘go’ and LLVM-go and stop</para></chapter></book>\n")
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-docbook/spelling.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        s.block("para")
+        s.block("title")
+        let german Spell.load(home, spell_rules(), spell_words(), &status)
+        let english Spell.load(home, "SET UTF-8\n", "3\ngo\nand\nstop\n", &status)
+        if (german = null) || (english = null)
+            return 2
+        var spells Array[ref[Spell]]()
+        spells.add(german as ref[Spell])
+        spells.add(english as ref[Spell])
+        var languages Array[String]()
+        languages.add("de-DE")
+        languages.add("en")
+        ; how a language fits a dictionary's
+        if (Session.language_fit("de", "de-DE") <> 1) || (Session.language_fit("en_US", "en-us") <> 2) || (Session.language_fit("en-GB", "en_US") <> 1)
+            return 3
+        if (Session.language_fit("de", "den") <> 0) || (Session.language_fit("d", "de") <> 0) || (Session.language_fit("DE", "de") <> 2)
+            return 4
+        if (Session.dictionary_for("en-GB", &languages) <> 1) || (Session.dictionary_for("de", &languages) <> 0) || (Session.dictionary_for("fr", &languages) <> (0 - 1)) || (Session.dictionary_for("", &languages) <> 0)
+            return 5
+        ; nothing said: all of it is held against the first dictionary
+        var all StringBuilder()
+        wrong_line(s, 4, 9, 13, 0, &all)
+        wrong_line(s, 5, 0, 2, 0, &all)
+        if s.misspelled(&spells, &languages, false).contains(all.to_string()) = false
+            return 6
+        ; the language of a part, the language of the rest, what is not looked at
+        s.language_attribute("lang")
+        s.language("en")
+        s.unspelled("code")
+        s.unspelled("filename")
+        var wrong StringBuilder()
+        wrong_line(s, 1, 0, 3, 1, &wrong)
+        wrong_line(s, 1, 4, 8, 1, &wrong)
+        wrong_line(s, 4, 9, 13, 0, &wrong)
+        wrong_line(s, 5, 7, 11, 1, &wrong)
+        wrong_line(s, 12, 0, 3, 1, &wrong)
+        ; (as it stands when the lines of the last paragraph are not in it yet)
+        let rest_right wrong.to_string()
+        wrong_line(s, 13, 0, 3, 1, &wrong)
+        wrong_line(s, 13, 8, 12, 1, &wrong)
+        wrong_line(s, 13, 17, 24, 1, &wrong)
+        wrong_line(s, 13, 62, 69, 1, &wrong)
+        let found s.misspelled(&spells, &languages, false)
+        if found.equals(wrong.to_string()) = false
+        {
+            print found
+            print "expected:"
+            print(wrong.to_string())
+            return 7
+        }
+        ; What is written as no word is, is not looked at: all in capitals
+        ; (and several of them), a capital behind a small letter; and a word
+        ; with hyphens is right when its other parts are. What has an
+        ; underscore never was, an apostrophe before or behind a word is no
+        ; part of it, and what is somebody's is right if the somebody is.
+        s.unspelled_written(1)
+        s.unspelled_written(2)
+        let written s.misspelled(&spells, &languages, false)
+        if written.equals(rest_right) = false
+        {
+            print written
+            return 9
+        }
+        ; a dictionary for any language takes what is in no other's
+        languages.put(1, String())
+        s.language("")
+        let rest s.misspelled(&spells, &languages, false)
+        var french StringBuilder()
+        wrong_line(s, 9, 0, 7, 1, &french)
+        if rest.contains(french.to_string()) = false
+            return 8
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
+        0
+    }
+
+    ; the words of a document a dictionary has not, as their places
+    procedure wrong_by(mutable s: ref[Session], d: ref[Spell]) returns String
+    {
+        var spells Array[ref[Spell]]()
+        spells.add(d)
+        var languages Array[String]()
+        languages.add(String())
+        s.misspelled(&spells, &languages, true)
+    }
+
     ; The words of a document that a dictionary does not have, with their places.
     procedure test_spell_text() returns int io
     {
@@ -3746,11 +3874,11 @@ define Check
         body.append(second)
         body.append " 68\n"
         wrong.append(body.to_string())
-        if s.misspelled(d).equals(wrong.to_string()) = false
+        if wrong_by(s, d).equals(wrong.to_string()) = false
             return 10
         ; what the user may not change is not looked at
         s.protect("head", "", "", 1)
-        if s.misspelled(d).equals(body.to_string()) = false
+        if wrong_by(s, d).equals(body.to_string()) = false
             return 11
         ; a word of the user's is right from then on, also where it was answered before
         var word Array[u32]()
@@ -3771,7 +3899,7 @@ define Check
         less.append " 39 "
         less.append(second)
         less.append " 49\n"
-        if s.misspelled(d).equals(less.to_string()) = false
+        if wrong_by(s, d).equals(less.to_string()) = false
             return 13
         ; what was answered is answered again as it was, for every word its own (more words than are remembered)
         var round: u32 0
@@ -3807,7 +3935,7 @@ define Check
         least.append " 39 "
         least.append(second)
         least.append " 49\n"
-        if s.misspelled(d).equals(least.to_string()) = false
+        if wrong_by(s, d).equals(least.to_string()) = false
             return 15
         0
     }

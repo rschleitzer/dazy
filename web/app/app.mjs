@@ -21,6 +21,7 @@ import { Editor, prolog_of } from './editor.mjs';
 import { View } from './view.mjs';
 import { bar } from './bar.mjs';
 import { path_bar } from './path.mjs';
+import { words } from './words.mjs';
 
 const said = document.getElementById('said');
 const asked = new URLSearchParams(location.search);
@@ -143,56 +144,6 @@ function beside(element, editor, view, told) {
       source.body.replaceChildren(xml.slice(0, from), mark, xml.slice(to));
     }
   });
-}
-
-// The context menu on a misspelled word: what might be meant, and the word
-// into the user's own words (kept for the page's lifetime here; a host
-// that keeps them longer gives them again with `editor.learn`). Asked for
-// by a key (`keyboard`) the menu takes the keys: the arrows go through it,
-// Enter takes an entry, Escape gives the keys back to the text.
-function words(menu, editor, view) {
-  const close = () => { menu.style.display = 'none'; };
-  const back = () => { close(); view.input.focus({ preventScroll: true }); };
-  menu.setAttribute('role', 'menu');
-  const entry = (label, command) => {
-    const button = document.createElement('button');
-    button.textContent = label;
-    button.setAttribute('role', 'menuitem');
-    // (the mouse button must not take the focus from the text)
-    button.addEventListener('mousedown', event => event.preventDefault());
-    button.addEventListener('click', () => { close(); view.run(command); view.input.focus({ preventScroll: true }); });
-    return button;
-  };
-  menu.addEventListener('keydown', event => {
-    const entries = Array.from(menu.querySelectorAll('button')), at = entries.indexOf(document.activeElement);
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); back(); }
-    else if (event.key === 'Enter' || event.key === ' ') {
-      // (taken here, so that the text, which has the keys again then, is
-      // not given the key too)
-      event.preventDefault();
-      entries[at]?.click();
-    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      entries[(at + (event.key === 'ArrowDown' ? 1 : entries.length - 1)) % entries.length]?.focus();
-    }
-  });
-  view.on_misspelled = ({ word, suggestions, x, y, keyboard }) => {
-    menu.replaceChildren();
-    for (const suggestion of suggestions) menu.appendChild(entry(suggestion, () => editor.correct(suggestion)));
-    if (suggestions.length === 0) {
-      const none = document.createElement('div');
-      none.className = 'none';
-      none.textContent = 'no suggestion';
-      menu.appendChild(none);
-    }
-    menu.append(document.createElement('hr'), entry(`"${word}" is right`, () => editor.learn(word)));
-    menu.style.left = x + 'px';
-    menu.style.top = y + 'px';
-    menu.style.display = 'block';
-    if (keyboard) menu.querySelector('button')?.focus();
-  };
-  document.addEventListener('mousedown', event => { if (!menu.contains(event.target)) close(); });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
 }
 
 // An element that comes and goes as a whole is a field here: asked for (a

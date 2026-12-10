@@ -1,6 +1,6 @@
 ; app/serve.scaly -- the editor at a directory of this machine.
 ;
-;   dazy-serve [--port n] --page <page-dir> <directory> [document [stylesheet [declaration]]]
+;   dazy-serve [--port n] [--dictionary <language>=<path>]... --page <page-dir> <directory> [document [stylesheet [declaration]]]
 ;
 ; A text that lies in files is edited where it lies: this program serves
 ; the editor's page to a browser of this machine and is that page's hands
@@ -16,6 +16,12 @@
 ;   GET /tree              the files of the directory: [["path", bytes], ...]
 ;   GET /file/<path>       one of them
 ;   PUT /file/<path>       one of them written: the body is the file
+;   GET /dictionary/<language>.aff, .dic
+;                          a dictionary named when it was started
+;                          (--dictionary de=/path/to/de_DE reads
+;                          /path/to/de_DE.aff and .dic): the two files of
+;                          a spelling dictionary, which lie where the
+;                          machine keeps them, not in the directory
 ;
 ; WHO IS ANSWERED. It listens on 127.0.0.1 alone. A request is answered
 ; only if it names this machine by that address (its Host field): a page of
@@ -56,6 +62,10 @@ define Desk
     stylesheet: String
     declaration: String
     port: int
+    ; the dictionaries: their languages, a space behind each, and their
+    ; paths without .aff and .dic, a line each
+    languages: String
+    dictionaries: String
 )
 
 ; the desk, as an address: stored before the server starts its threads and
@@ -167,7 +177,21 @@ procedure config(req: ref[Request], mutable res: ref[Response])
     quoted(d.stylesheet, &out)
     out.append ",\"declaration\":"
     quoted(d.declaration, &out)
-    out.append "}"
+    out.append ",\"dictionaries\":["
+    var from: size_t 0
+    var i: size_t 0
+    while i < d.languages.get_length()
+    {
+        if d.languages.get(i) = 32
+        {
+            if from > 0
+                out.append("," as char)
+            quoted(d.languages.as_slice().subslice(from, i), &out)
+            from := i + 1
+        }
+        i := i + 1
+    }
+    out.append "]}"
     let body out.to_string()
     res.send("application/json", body)
 }
@@ -235,6 +259,75 @@ procedure file_read(req: ref[Request], mutable res: ref[Response]) mutable stati
     serve_file(req, res, desk().root, rel)
 }
 
+; a file of a dictionary named when the program was started: <language>.aff
+; or <language>.dic
+procedure dictionary(req: ref[Request], mutable res: ref[Response]) mutable static_cache
+{
+    let d desk()
+    let decoded percent_decode(req.param("name"), false)
+    let asked decoded.as_slice()
+    if asked.length < 5
+    {
+        refuse(res, 404)
+        return
+    }
+    let language asked.subslice(0, asked.length - 4)
+    let ending asked.subslice(asked.length - 4, asked.length)
+    if ending.equals(".aff") = false and ending.equals(".dic") = false
+    {
+        refuse(res, 404)
+        return
+    }
+    ; which of the languages it is, and with that which of the paths
+    let languages d.languages.as_slice()
+    let paths d.dictionaries.as_slice()
+    var at: size_t 0
+    var from: size_t 0
+    var line: size_t 0
+    var i: size_t 0
+    while i < languages.length
+    {
+        if languages[i] = 32
+        {
+            if languages.subslice(from, i).equals(language)
+            {
+                ; the path of that line, parted into its directory and its name
+                var begin: size_t 0
+                var seen: size_t 0
+                var j: size_t 0
+                while j < paths.length
+                {
+                    if paths[j] = 10
+                    {
+                        if seen = line
+                        {
+                            var cut j
+                            while cut > begin and paths[cut - 1] <> 47
+                                cut := cut - 1
+                            var name StringBuilder()
+                            name.append(paths.subslice(cut, j))
+                            name.append(ending)
+                            var folder paths.subslice(begin, cut)
+                            if cut = begin
+                                folder := "."
+                            let file name.to_string()
+                            serve_file(req, res, folder, file.as_slice())
+                            return
+                        }
+                        seen := seen + 1
+                        begin := j + 1
+                    }
+                    j := j + 1
+                }
+            }
+            line := line + 1
+            from := i + 1
+        }
+        i := i + 1
+    }
+    refuse(res, 404)
+}
+
 ; one file of the directory written: only by this server's page, and only
 ; a file that is there
 procedure file_write(req: ref[Request], mutable res: ref[Response])
@@ -268,7 +361,7 @@ procedure file_write(req: ref[Request], mutable res: ref[Response])
 
 procedure usage() returns int
 {
-    print "usage: dazy-serve [--port n] --page <page-dir> <directory> [document [stylesheet [declaration]]]"
+    print "usage: dazy-serve [--port n] [--dictionary <language>=<path without .aff and .dic>]... --page <page-dir> <directory> [document [stylesheet [declaration]]]"
     2
 }
 
@@ -278,6 +371,8 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
     var port 0
     var page: Slice[u8] ""
     var given Array[Slice[u8]]()
+    var languages StringBuilder()
+    var dictionaries StringBuilder()
     var i: size_t 0
     while i < args.length
     {
@@ -292,6 +387,21 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
         {
             page := args[i]
             i := i + 1
+        }
+        else if a.equals("--dictionary") and i < args.length
+        {
+            ; <language>=<path>
+            let named args[i]
+            i := i + 1
+            var at: size_t 0
+            while at < named.length and named[at] <> 61
+                at := at + 1
+            if at = 0 or at + 1 >= named.length
+                return usage()
+            languages.append(named.subslice(0, at))
+            languages.append(" " as char)
+            dictionaries.append(named.subslice(at + 1, named.length))
+            dictionaries.append("\n" as char)
         }
         else
             given.add(a)
@@ -320,7 +430,7 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
         stylesheet := String(given[2])
     if given.get_length() > 3
         declaration := String(given[3])
-    let d &Desk^home(String^home(root), String^home(page), String^home(document), String^home(stylesheet), String^home(declaration), l.port())
+    let d &Desk^home(String^home(root), String^home(page), String^home(document), String^home(stylesheet), String^home(declaration), l.port(), String^home(languages.to_string()), String^home(dictionaries.to_string()))
     scaly_atomic_store_u64(&desk_at, d as u64)
     var app Router.create(Page.allocate_page())
     app.before("", &guard)
@@ -329,6 +439,7 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
     app.get("/tree", &tree)
     app.get("/file/{path...}", &file_read)
     app.put("/file/{path...}", &file_write)
+    app.get("/dictionary/{name}", &dictionary)
     app.get("/{path...}", &page_file)
     let server start(app, l)
     print "dazy: http://127.0.0.1:`l.port()`/"
