@@ -597,10 +597,14 @@ drawn by chance given to an editor whose engine keeps and to one whose
 engine sets the whole document every time -- the pages of 263 keys set
 from what was kept were the pages of the whole document every time, before
 it was set, and the places kept with the pages were after every command
-those of every page worked out anew. Not here: a key that changes more
-than text -- the Enter key, a mark, an element that comes or goes, a step
-taken back -- is a setting of the whole document, 0.7 to 0.9 s in that
-book; a text shown
+those of every page worked out anew. A step taken back or taken again is
+such a key where it is text of one run that comes back -- the characters
+typed since the hand last rested go back in a tenth of a second and not in
+eight. Not here: a key that changes more than text -- the Enter key, a
+mark, an element that comes or goes, and such a step taken back -- is a
+setting of the whole document, 0.7 to 0.9 s in that book; one key in some
+hundreds makes a line more that moves lines to other pages, and takes twice
+as long as the others (127 ms where 17 pages are other); a text shown
 where the stylesheet makes a string of it (a title in the contents of some
 stylesheets) follows when the hand rests.
 

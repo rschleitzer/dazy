@@ -1161,28 +1161,47 @@ define Session
             return refuse(inverse.node, inverse.from, inverse.to)
         carry(s, inverse)
         stale := true
+        changed_by(s.node, run, count)
+        1
+    }
+
+    ; A step was taken, or taken back, or taken again: what it was to the
+    ; text, as `typed_run_of` said of it BEFORE (a run of the holder, with
+    ; the characters the run had then; NONE for a step that is more).
+    procedure changed_by(mutable this: ref[Session], holder: u32, run: u32, count: u32)
+    {
         ; (for the spelling: the text of one element, whichever run of it)
         if run = NONE
             spell_changed := 2
         else if spell_changed = 0
         {
             spell_changed := 1
-            spell_holder := s.node
+            spell_holder := holder
         }
-        else if spell_changed = 1 && spell_holder <> s.node
+        else if spell_changed = 1 && spell_holder <> holder
             spell_changed := 2
         if run = NONE
             typed_state := 2
         else if typed_state = 0
         {
             typed_state := 1
-            typed_holder := s.node
+            typed_holder := holder
             typed_run := run
             typed_count := count
         }
-        else if typed_state = 1 && (typed_holder <> s.node || typed_run <> run)
+        else if typed_state = 1 && (typed_holder <> holder || typed_run <> run)
             typed_state := 2
-        1
+    }
+
+    ; what the step is to a text, seen before it is taken back or again,
+    ; and said
+    procedure changes_by(mutable this: ref[Session], s: Step)
+    {
+        let run typed_run_of(s)
+        var count: u32 0
+        if run <> NONE
+            count := run_length(s.node, run)
+        changed_by(s.node, run, count)
     }
 
     ; A step that changes nothing but the text of one run of an element:
@@ -6198,7 +6217,24 @@ define Session
     ; the last group taken back; how many steps that were
     procedure undo(mutable this: ref[Session]) returns i32
     {
-        let n document.undo()
+        ; (step by step: what each is to the text is seen before it goes
+        ; -- a character taken back is the text of one run changed, as a
+        ; character typed is)
+        var n: u32 0
+        if document.can_undo()
+        {
+            let g document.group_back()
+            var more true
+            while more
+            {
+                changes_by(document.step_back())
+                document.undo_one()
+                n := n + 1
+                more := document.can_undo()
+                if more
+                    more := document.group_back() = g
+            }
+        }
         var k: size_t 0
         while k < (n as size_t)
         {
@@ -6209,8 +6245,6 @@ define Session
         if n > 0
         {
             stale := true
-            typed_state := 2
-            spell_changed := 2
             into_block(0)
             into_block(1)
         }
@@ -6280,7 +6314,21 @@ define Session
     ; the group last taken back, taken again
     procedure redo(mutable this: ref[Session]) returns i32
     {
-        let n document.redo()
+        var n: u32 0
+        if document.can_redo()
+        {
+            let g document.group_forth()
+            var more true
+            while more
+            {
+                changes_by(document.step_forth())
+                document.redo_one()
+                n := n + 1
+                more := document.can_redo()
+                if more
+                    more := document.group_forth() = g
+            }
+        }
         var k: size_t 0
         while k < (n as size_t)
         {
@@ -6291,8 +6339,6 @@ define Session
         if n > 0
         {
             stale := true
-            typed_state := 2
-            spell_changed := 2
             into_block(0)
             into_block(1)
         }

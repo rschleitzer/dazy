@@ -3598,10 +3598,21 @@ define Check
         if (s.replace_text(false, last, 0, 0, "a\nb") <> 1) || (s.typed() <> 2)
             return 22
         s.typed_begin()
+        s.group()
         if (s.replace_text(false, last, 0, 0, "c") <> 1) || (s.typed() <> 1)
             return 23
-        if (s.undo() < 1) || (s.typed() <> 2)
+        ; a character taken back is the text of that run again, and taken
+        ; again; with a step that is more beside it in what goes back, more
+        if (s.undo() <> 1) || (s.typed() <> 1) || (s.typed_text().equals("a\nbafour") = false)
             return 24
+        s.typed_begin()
+        if (s.redo() <> 1) || (s.typed() <> 1) || (s.typed_text().equals("ca\nbafour") = false)
+            return 26
+        s.typed_begin()
+        if (s.undo() < 1) || (s.undo() < 1) || (s.typed() <> 2)
+            return 27
+        if (s.redo() < 1) || (s.redo() < 1)
+            return 28
         ; an element split
         s.typed_begin()
         if (s.split(false, last, 1) <> 1) || (s.typed() <> 2)

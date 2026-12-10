@@ -8,8 +8,8 @@
 // Two editors over tests/data/docbook.xml, one with each engine, are given
 // the same commands drawn by chance: a click somewhere in the text, a
 // character, a word, a character erased before the caret and behind it,
-// a step of the caret, and now and then the Enter key, a mark and a step
-// taken back. Checked after every one:
+// a step of the caret, steps taken back and taken again, and now and then
+// the Enter key and a mark. Checked after every one:
 //  - the two documents are the same;
 //  - where the pages of the one that keeps are not those of keys set from
 //    what was kept, they are the pages of the other, every one, and the
@@ -81,7 +81,7 @@ const said = g => JSON.stringify({
 let kept_pages = 0, worked_pages = 0;
 
 for (let k = 0; k < count && failed === 0; k++) {
-  const what = draw(40);
+  const what = draw(46);
   let name, command;
   if (what < 6) {
     const lines = plain.geometry.lines.map((l, i) => i).filter(i => plain.geometry.lines[i].runs.length > 0);
@@ -96,7 +96,10 @@ for (let k = 0; k < count && failed === 0; k++) {
   else if (what < 37) { name = 'the Enter key'; command = e => e.enter(); }
   else if (what < 38) { name = 'a mark'; command = async e => { await e.step(1, { word: true, extend: true }); return e.toggle('italic'); }; }
   else if (what < 39) { name = 'taken back'; command = e => e.undo(); }
-  else { name = 'a word erased'; command = e => e.erase(-1, { word: true }); }
+  else if (what < 40) { name = 'a word erased'; command = e => e.erase(-1, { word: true }); }
+  else if (what < 43) { name = 'typed and taken back'; command = async e => { await e.insert('q'); return e.undo(); }; }
+  else if (what < 45) { name = 'taken back and again'; command = async e => { if (!await e.undo()) return false; return e.redo(); }; }
+  else { name = 'taken back twice'; command = async e => { await e.undo(); return e.undo(); }; }
   done[name] = (done[name] ?? 0) + 1;
   const at = `key ${k + 1}, ${name}`;
   const a = await command(keeps), b = await command(plain);

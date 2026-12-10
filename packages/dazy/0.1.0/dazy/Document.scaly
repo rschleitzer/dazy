@@ -1528,6 +1528,36 @@ define Document
     function done_count(this: Document) returns size_t
         done
 
+    ; The same one step at a time, for whoever looks at a step before it
+    ; is taken: the group and the step `undo` takes back next (where
+    ; `can_undo`), and that step taken back; and for `redo` (where
+    ; `can_redo`).
+    function group_back(this: Document) returns u32
+        groups[done - 1]
+
+    function step_back(this: Document) returns Step
+        back[done - 1]
+
+    procedure undo_one(mutable this: ref[Document])
+    {
+        let again tree.apply(back[done - 1])
+        forth.put(done - 1, again)
+        done := done - 1
+    }
+
+    function group_forth(this: Document) returns u32
+        groups[done]
+
+    function step_forth(this: Document) returns Step
+        forth[done]
+
+    procedure redo_one(mutable this: ref[Document])
+    {
+        let inverse tree.apply(forth[done])
+        back.put(done, inverse)
+        done := done + 1
+    }
+
     ; The steps taken since `mark` steps were done are taken back and
     ; forgotten: a command of several steps that could not be finished.
     ; (What could be taken again before the command began is forgotten
