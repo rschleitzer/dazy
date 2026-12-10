@@ -674,8 +674,9 @@ whole document is set behind it, and says what they are (`Editor.loose`,
 drawn by chance given to an editor whose engine keeps and to one whose
 engine sets the whole document every time -- the pages of 208 keys set
 from what was kept, and of 37 changes that were more than text, were the
-pages of the whole document 302 times of 305 before it was set (the three:
-a mark laid in a heading, see below) and every time after it, and the
+pages of the whole document 304 times of 305 before it was set (the one:
+a mark laid in the heading of a chapter, whose line in the table of
+contents is the old one till then, see below) and every time after it, and the
 places kept with the pages were after every command those of every page
 worked out anew. A step taken back or taken again is
 such a key where it is text of one run that comes back -- the characters
@@ -688,16 +689,17 @@ stand in another now; every other element is the one it was), and the
 engine sets the changed document with what it kept of the one before --
 that element is styled by itself, with what its rule found when it was
 styled last, no rule of an element around it is evaluated, and what did
-not change in it is taken as it was made. And the pages behind it, which
+not change in it is taken as it was made (a title, which the rule of its
+section sets as the heading, in a mode: the section is styled so, and a
+mark laid in a heading is on the page with the key). And the pages behind it, which
 are the same but for the indexes of their elements, are not said by the
 engine and not read again: the editor moves the indexes in the pages it
 has, in the places it kept of them and in what it knows of the
 paragraphs. The Enter key in that book is on the screen in a fifth of a
 second, where it took nine tenths. Such pages, too, are what they are
-until the hand rests: the number of an item behind one that came in, and
-the table of contents, are the old ones till then -- and so is a heading
-a mark was laid in, where the rule of its section sets the heading (text
-typed into one is there at once). Not here: that fifth
+until the hand rests: the number of an item behind one that came in, the
+table of contents, and what refers to a heading from elsewhere, are the
+old ones till then. Not here: that fifth
 of a second is the document written and read whole, and the layout from
 the first page; one key in some
 hundreds makes a line more that moves lines to other pages, and takes twice
@@ -780,8 +782,9 @@ held (Ctrl+Shift+V) what is put in is the text.
 It needs Scaly 0.2.38 or newer: the tests of the package call `print`, and
 the session has a method named `unwrap`. And an engine built from a dazzle
 of 2026-12-10 or newer (the one whose `Session` of `web/engine.mjs` has
-`change`, and answers `shift` to it: the application and two of the
-tests keep the engine with it), which says
+`change`, answers `shift` to it, and sets a section again where its
+title changed: the application and two of the tests keep the engine with
+it), which says
 with every line the paragraph it was made for (without it
 the editor knows no paragraphs) -- also for a paragraph made in a mode, a
 heading, and for one filled with what a descendant holds, a cell of

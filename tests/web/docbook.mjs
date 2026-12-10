@@ -93,7 +93,7 @@ async function pages_of(name, content) {
 }
 // The round: valid, written, read by a second core as the same document,
 // and the file's pages are the pages shown.
-async function round(what) {
+async function round(what, at_once = false) {
   rounds++;
   check(await core.valid(), `${what}: the document is not valid`);
   const written = await file();
@@ -108,6 +108,9 @@ async function round(what) {
   // makes of the text as it is now comes with the whole document set)
   if (editor.loose) {
     if (shown === of_file) loose_same++; else loose_other++;
+    // (`at_once`: what this step changed is shown nowhere else, so the
+    // pages are to be those of the whole document before it is set)
+    if (at_once) check(shown === of_file, `${what}: not on the pages before the whole document is set`);
     await editor.settle();
     shown = JSON.stringify({ ...editor.description, version: 1 });
   }
@@ -115,10 +118,10 @@ async function round(what) {
   return written;
 }
 // a command, and the round behind it
-async function worked(what, command, expected) {
+async function worked(what, command, expected, at_once = false) {
   const taken = await command();
   check(taken, `${what}: not taken`);
-  const written = await round(what);
+  const written = await round(what, at_once);
   if (expected !== undefined) {
     const now = await xml();
     check(now.includes(expected), `${what}: the document has no ${expected}`);
@@ -298,6 +301,12 @@ await round('opened');
   now = await editor.marks_now();
   check(now.bold === false && now.italic === true, `emphasis without the role is italic and not bold: ${JSON.stringify(now)}`);
   await worked('and off', () => editor.toggle('italic'), '<para>Before the list.</para>');
+  // ... and in a heading, which is not made by the rule of its title but
+  // by the rule of the section, with the title in a mode: an engine that
+  // keeps sets the section again for it, not the title by itself
+  await caret('A section in a section', 2, 9);
+  await worked('italic in a heading', () => editor.toggle('italic'), '<title>A <emphasis>section</emphasis> in a section</title>', true);
+  await worked('and taken back', () => editor.undo(), '<title>A section in a section</title>', true);
   // the emphasis the document has with a role is bold
   const strong = await saying('Strong');
   await caret(strong, 1, 4);
