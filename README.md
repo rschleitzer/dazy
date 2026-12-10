@@ -572,9 +572,14 @@ by one, and only those that are other than they were are read, their
 places found and drawn; and where nothing changed since the pages were set
 but the text of one run of an element -- the core says so (`typed`) -- the
 engine sets the key from the pages it kept, without the stylesheet and
-without the document. A character typed into that book of 314 pages is on
-the screen 85 to 100 ms later (37 of them the engine's), where it was
-1.1 s; twenty keys in a second and a half are one setting of a key. Such
+without the document. And the places of a page -- its lines, the edges of
+the characters in them, where its elements begin -- are kept with the page
+and found again only for a page that is other; what is decided across
+pages (which showing of a text is its place, the lines of an element, the
+rows of cells) is put together from them for every key. A character typed
+into that book of 314 pages is on the screen 51 ms later -- 37 of them the
+engine's, 14 the page's -- where it was 1.1 s; twenty keys in a second and
+a half are one setting of a key. Such
 pages are what they are if the stylesheet makes of the new text what it
 made of the old: when the hand has rested for seven tenths of a second the
 whole document is set behind it, and says what they are (`Editor.loose`,
@@ -582,12 +587,14 @@ whole document is set behind it, and says what they are (`Editor.loose`,
 drawn by chance given to an editor whose engine keeps and to one whose
 engine sets the whole document every time -- the pages of 263 keys set
 from what was kept were the pages of the whole document every time, before
-it was set. Not here: a key that changes more than text -- the Enter key,
-a mark, an element that comes or goes, a step taken back -- is a setting
-of the whole document, 0.7 to 0.9 s in that book; the places of all pages
-are found again for every key (most of what the page itself takes for one);
-a text shown where the stylesheet makes a string of it (a title in the
-contents of some stylesheets) follows when the hand rests.
+it was set, and the places kept with the pages were after every command
+those of every page worked out anew. Not here: a key that changes more
+than text -- the Enter key, a mark, an element that comes or goes, a step
+taken back -- is a setting of the whole document, 0.7 to 0.9 s in that
+book; with a dictionary every word of the document is held against it
+again for every key (50 ms more in that book: 112 ms a key); a text shown
+where the stylesheet makes a string of it (a title in the contents of some
+stylesheets) follows when the hand rests.
 
 For DocBook the application has handles of its own
 (`app/handles/docbook.json`; a file `dazy.json` beside a document, or

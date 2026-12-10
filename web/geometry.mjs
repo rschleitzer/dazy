@@ -75,8 +75,117 @@ function advance(description, op, n) {
   return Math.trunc(sum * op[4] / units) + spacing * n;
 }
 
+// WHAT A PAGE GIVES BY ITSELF IS KEPT WITH THE PAGE. An editor whose engine
+// says only the pages that are other than they were (dazzle's Session)
+// hands the same page objects again for the pages that stayed; what such a
+// page gives -- its lines, the runs in them with the edges of their
+// characters, its marks -- was worked out when it was first seen and is
+// taken again (`PARTS`, by the page object). What is decided across pages
+// is decided anew every time, from those parts: which showing of a text is
+// its place, the lines an element has, the rows. So a Geometry made for a
+// key costs what one page costs and a walk over the others. A geometry
+// made before from the same page objects is not to be asked any more: the
+// lines are the same objects. `fresh` works every page out and keeps
+// nothing (a second geometry beside the first, to hold it against).
+const PARTS = new WeakMap();
+
+// What page p gives. The questions it asks of what is not the page's --
+// whether an element is a paragraph without content (`bare`), which empty
+// element shows in its paragraph (`stood`), whether that one had its place
+// on a page before (`placed`) -- are kept with their answers (`asked`):
+// the part is that page's as long as they are answered so.
+function part_of(page, p, bare, stood, placed) {
+  const asked = [];
+  const is_bare = element => { const answer = bare.has(element); asked.push(0, element, answer ? 1 : 0); return answer; };
+  const inner_of = element => { const answer = stood.get(element); asked.push(1, element, answer ?? -1); return answer; };
+  const was_placed = element => { const answer = placed.has(element); asked.push(2, element, answer ? 1 : 0); return answer; };
+  const lines_of = page.lines || [], marks = page.marks || [];
+  // the paragraphs that begin at one height: cells of a row, if they begin
+  // at more than one x (which of them are in a row already is another
+  // page's to say)
+  const begun = new Map();
+  for (const [element, x, y, paragraph] of marks) {
+    if (paragraph !== 1) continue;
+    if (!begun.has(y)) begun.set(y, []);
+    if (!begun.get(y).some(c => c.element === element)) begun.get(y).push({ element, x });
+  }
+  // the bare paragraphs of this page the engine made no line for, in the
+  // order of the document
+  const waiting = [];
+  for (const [element, x, y, paragraph] of marks) {
+    if (paragraph === 1 && is_bare(element) && !lines_of.some(l => l[6] === element)
+      && !waiting.some(b => b.element === element)) waiting.push({ element, x, y });
+    // (an element whose paragraph an empty one in it shows in, and no line of it)
+    const inner = paragraph === 1 ? inner_of(element) : undefined;
+    if (inner !== undefined && !was_placed(inner) && !lines_of.some(l => l[6] === element)
+      && !waiting.some(b => b.element === inner)) waiting.push({ element: inner, x, y });
+  }
+  const lines = [], runs = [], shown = new Map();
+  // one of them becomes a line: before the first line of a paragraph that
+  // comes behind it in the document
+  const put = (b, height) => {
+    lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: b.y + height, runs: [], others: [], literal: 0, paragraph: b.element, made_for_paragraph: b.element, moded: -1, empty: b.element, at: b.x, made: true, made_for: b.element, beside: height < 0, bare: undefined, stood: undefined });
+  };
+  lines_of.forEach((l, index) => {
+    const [x, top, width, height, baseline, line_runs, paragraph, , moded = -1] = l;
+    while (waiting.length > 0 && paragraph >= 0 && waiting[0].element < paragraph) put(waiting.shift(), height);
+    // (`others`: what is set in it that is no place of the document --
+    // text the stylesheet wrote, and the showings of a text that are
+    // not its place: { x, width }; the first `literal` of them the
+    // stylesheet's)
+    // (every line has every field: a line's are written again for every
+    // geometry it is in)
+    const line = { page: p, line: index, x, top, width, height, baseline, runs: [], others: [], literal: 0, paragraph, made_for_paragraph: paragraph, moded, empty: undefined, at: undefined, made: false, made_for: -1, beside: false, bare: undefined, stood: undefined };
+    const at = lines.length;
+    lines.push(line);
+    // a bare paragraph with a line: the caret stands behind what the
+    // stylesheet set there (in the first such line it has)
+    if (paragraph >= 0 && is_bare(paragraph)) line.bare = paragraph;
+    // the last line of a paragraph an empty element shows in, where
+    // that line sets no character of the document
+    const inner = paragraph >= 0 ? inner_of(paragraph) : undefined;
+    if (inner !== undefined && line_runs.every(r => r[5] < 0 || r[4] < 1)) line.stood = inner;
+    for (const [rx, rwidth, op, char, count, element, offset, mode] of line_runs) {
+      if (element < 0 || count < 1) { line.others.push({ x: rx, width: rwidth }); continue; }
+      const run = { element, own: offset, count, line: at, local: at, x: rx, width: rwidth, op: op >= 0 ? page.ops[op] : null, char, mode: mode === 1, again: l[7] === 1, xs: null, taken: 0 };
+      runs.push(run);
+      if (!shown.has(element)) shown.set(element, []);
+      shown.get(element).push(run);
+    }
+    line.literal = line.others.length;
+  });
+  // (behind the last line: as high as the line beside them -- the last of
+  // this page, or of the pages before, which those say)
+  const beside = lines.length > 0 ? lines[lines.length - 1].height : -1;
+  while (waiting.length > 0) put(waiting.shift(), beside);
+  // where the elements begin in the reading order, as the marks say: in a
+  // line of this page (its place among `lines`), or behind the last
+  const here = [];
+  lines.forEach((l, i) => { if (l.line >= 0) here[l.line] = i; });
+  const starts = [];
+  for (const [element, x, , , line, within] of marks) {
+    if (line === undefined) continue;
+    starts.push([element, x, line < here.length ? here[line] : -1, within === 1]);
+  }
+  // where an element begins on this page: { page, x, y }, as its first mark says
+  const begins = new Map();
+  for (const [element, x, y] of marks) if (!begins.has(element)) begins.set(element, { page: p, x, y });
+  return { p, lines, runs, shown, begun, begins, starts, asked, base: -1 };
+}
+
+// whether what a part asked is answered as it was
+function still(part, bare, stood, placed) {
+  const asked = part.asked;
+  for (let i = 0; i < asked.length; i += 3) {
+    const element = asked[i + 1];
+    const answer = asked[i] === 0 ? (bare.has(element) ? 1 : 0) : asked[i] === 1 ? (stood.get(element) ?? -1) : (placed.has(element) ? 1 : 0);
+    if (answer !== asked[i + 2]) return false;
+  }
+  return true;
+}
+
 export class Geometry {
-  constructor(description, { bare = new Set(), stood = new Map() } = {}) {
+  constructor(description, { bare = new Set(), stood = new Map(), fresh = false } = {}) {
     this.description = description;
     // the lines in reading order: { page, line, x, top, width, height, baseline, runs }
     // (the runs of a line are those that are places: of text shown more
@@ -102,89 +211,100 @@ export class Geometry {
     this.row_of = new Map();
     // element -> every run that shows it, in reading order
     const shown = new Map();
-    let order = 0;
     // element -> where it begins in the reading order, as its first mark
     // says: { line, x } -- a line of this.lines, or half a line before it
     const starts = new Map();
+    // (the edges of a run's characters follow from the units of its font)
+    const units = description.fonts.map(font => font.units).join();
+    // how many pages were worked out, and how many taken as they were
+    this.worked = 0;
+    this.kept = 0;
+    // (a run is taken as a place in THIS geometry)
+    this.taking = {};
+    const parts = [];
     description.pages.forEach((page, p) => {
-      const begun = new Map();
-      for (const [element, x, y, paragraph] of page.marks || []) {
-        if (paragraph !== 1 || this.row_of.has(element)) continue;
-        if (!begun.has(y)) begun.set(y, []);
-        if (!begun.get(y).some(c => c.element === element)) begun.get(y).push({ element, x });
+      let part = fresh ? null : PARTS.get(page);
+      if (part && (part.p !== p || part.units !== units || !still(part, bare, stood, this.empties))) part = null;
+      if (part) this.kept++;
+      else {
+        part = part_of(page, p, bare, stood, this.empties);
+        part.units = units;
+        if (!fresh) PARTS.set(page, part);
+        this.worked++;
       }
-      for (const [top, cells] of begun) {
+      parts.push(part);
+      // the cells of rows: those that are in no row of a page before
+      const rows = [];
+      for (const [top, all] of part.begun) {
+        const cells = all.filter(c => !this.row_of.has(c.element));
         if (new Set(cells.map(c => c.x)).size < 2) continue;
-        const row = { page: p, top, cells: cells.sort((a, b) => a.x - b.x), first: -1, last: -1, bottom: top };
+        rows.push({ page: p, top, cells: cells.sort((a, b) => a.x - b.x), first: -1, last: -1, bottom: top });
+      }
+      for (const row of rows) {
         this.rows.push(row);
-        for (const c of cells) this.row_of.set(c.element, row);
+        for (const c of row.cells) this.row_of.set(c.element, row);
       }
-      // the bare paragraphs of this page the engine made no line for, in
-      // the order of the document
-      const waiting = [];
-      for (const [element, x, y, paragraph] of page.marks || []) {
-        if (!this.marks.has(element)) this.marks.set(element, { page: p, x, y });
-        if (paragraph === 1 && bare.has(element) && !(page.lines || []).some(l => l[6] === element)
-          && !waiting.some(b => b.element === element)) waiting.push({ element, x, y });
-        // (an element whose paragraph an empty one in it shows in, and no line of it)
-        const inner = paragraph === 1 ? stood.get(element) : undefined;
-        if (inner !== undefined && !this.empties.has(inner) && !(page.lines || []).some(l => l[6] === element)
-          && !waiting.some(b => b.element === inner)) waiting.push({ element: inner, x, y });
-      }
-      // one of them becomes a line: before the first line of a paragraph
-      // that comes behind it in the document
-      const put = (b, height) => {
-        this.empties.set(b.element, this.lines.length);
-        this.lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: b.y + height, runs: [], others: [], paragraph: b.element, empty: b.element, at: b.x, made: true });
-      };
-      (page.lines || []).forEach((l, index) => {
-        const [x, top, width, height, baseline, runs, paragraph, , moded = -1] = l;
-        while (waiting.length > 0 && paragraph >= 0 && waiting[0].element < paragraph) put(waiting.shift(), height);
-        // (`others`: what is set in it that is no place of the document --
-        // text the stylesheet wrote, and the showings of a text that are
-        // not its place: { x, width })
-        const line = { page: p, line: index, x, top, width, height, baseline, runs: [], others: [], paragraph, moded };
+      for (const [element, mark] of part.begins) if (!this.marks.has(element)) this.marks.set(element, mark);
+      // its lines among all, and what of them is said across pages
+      const base = this.lines.length;
+      const height_before = base > 0 ? this.lines[base - 1].height : 12000;
+      for (const line of part.lines) {
         const at = this.lines.length;
         this.lines.push(line);
-        // a bare paragraph with a line: the caret stands behind what the
-        // stylesheet set there
-        if (paragraph >= 0 && bare.has(paragraph) && !this.empties.has(paragraph)) {
-          line.empty = paragraph;
-          line.at = x + width;
-          this.empties.set(paragraph, at);
+        line.runs.length = 0;
+        line.others.length = line.literal;
+        line.paragraph = line.made_for_paragraph;
+        if (line.made) {
+          // (a line the engine did not make, on a page without a line: as
+          // high as the last line before the page)
+          if (line.beside) { line.height = height_before; line.baseline = line.top + height_before; }
+          line.empty = line.made_for;
+          line.at = line.x;
+          this.empties.set(line.made_for, at);
+          continue;
         }
-        // the last line of a paragraph an empty element shows in, where
-        // that line sets no character of the document
-        const inner = paragraph >= 0 ? stood.get(paragraph) : undefined;
-        if (inner !== undefined && runs.every(r => r[5] < 0 || r[4] < 1)) {
-          const before = this.empties.get(inner);
-          if (before !== undefined) { delete this.lines[before].empty; delete this.lines[before].at; }
-          line.empty = inner;
-          line.at = x + width;
-          this.empties.set(inner, at);
+        line.empty = undefined;
+        line.at = undefined;
+        if (line.bare !== undefined && !this.empties.has(line.bare)) {
+          line.empty = line.bare;
+          line.at = line.x + line.width;
+          this.empties.set(line.bare, at);
         }
-        for (const [rx, rwidth, op, char, count, element, offset, mode] of runs) {
-          if (element < 0 || count < 1) { line.others.push({ x: rx, width: rwidth }); continue; }
-          const run = { element, own: offset, count, line: at, x: rx, width: rwidth, op: op >= 0 ? page.ops[op] : null, char, mode: mode === 1, again: l[7] === 1, order: order++ };
-          if (!shown.has(element)) shown.set(element, []);
-          shown.get(element).push(run);
+        if (line.stood !== undefined) {
+          const before = this.empties.get(line.stood);
+          if (before !== undefined) { this.lines[before].empty = undefined; this.lines[before].at = undefined; }
+          line.empty = line.stood;
+          line.at = line.x + line.width;
+          this.empties.set(line.stood, at);
         }
-      });
-      const beside = this.lines.length > 0 ? this.lines[this.lines.length - 1].height : 12000;
-      while (waiting.length > 0) put(waiting.shift(), beside);
-      // (the lines of this page among all: by their number on the page)
-      const here = [];
-      this.lines.forEach((l, i) => { if (l.page === p && l.line >= 0) here[l.line] = i; });
-      for (const [element, x, , , line, within] of page.marks || []) {
-        if (line === undefined || starts.has(element)) continue;
-        const at = line < here.length ? here[line] : this.lines.length;
-        if (within === 1 && at < this.lines.length) this.within.set(element, at);
-        starts.set(element, within === 1 ? { line: at, x } : { line: at - 0.5, x: 0 });
+      }
+      if (part.base !== base) {
+        part.base = base;
+        for (const run of part.runs) run.line = base + run.local;
+      }
+      for (const [element, runs] of part.shown) {
+        const all = shown.get(element);
+        if (!all) shown.set(element, runs);
+        // (an element on a second page: a list of its own, the pages' stay)
+        else if (all.joined) for (const run of runs) all.push(run);
+        else { const joined = all.concat(runs); joined.joined = true; shown.set(element, joined); }
+      }
+      for (const [element, x, local, within] of part.starts) {
+        if (starts.has(element)) continue;
+        const at = local >= 0 ? base + local : this.lines.length;
+        if (within && at < this.lines.length) this.within.set(element, at);
+        starts.set(element, within ? { line: at, x } : { line: at - 0.5, x: 0 });
       }
     });
     this.#place(shown, starts);
-    for (const runs of shown.values()) for (const run of runs) if (!run.xs) this.lines[run.line].others.push({ x: run.x, width: run.width });
-    for (const line of this.lines) line.runs.sort((a, b) => a.order - b.order);
+    // the runs of the lines, in the order they are set in: those that are
+    // places, and the others
+    const taking = this.taking, lines = this.lines;
+    for (const part of parts)
+      for (const run of part.runs) {
+        if (run.taken === taking) lines[run.line].runs.push(run);
+        else lines[run.line].others.push({ x: run.x, width: run.width });
+      }
     // A paragraph made in a mode (a heading, which a stylesheet for books
     // sets in its place and in the contents): the element it was made for
     // has it where characters of the document have their place in its
@@ -195,7 +315,6 @@ export class Geometry {
       line.paragraph = line.moded;
       this.moded.add(line.moded);
     }
-    for (const runs of this.runs.values()) runs.sort((a, b) => a.own - b.own);
     this.lines.forEach((l, i) => {
       if (!(l.paragraph >= 0) || !this.#has(l)) return;
       if (!this.block_lines.has(l.paragraph)) this.block_lines.set(l.paragraph, []);
@@ -214,18 +333,25 @@ export class Geometry {
     const before = (a, b) => a.line < b.line || (a.line === b.line && a.x < b.x);
     const take = showing => {
       for (const run of showing.runs) {
-        // the edges of its characters, the count + 1 of them
-        run.xs = [];
-        if (run.op) {
-          const base = advance(this.description, run.op, run.char);
-          for (let i = 0; i <= run.count; i++) run.xs.push(run.x + advance(this.description, run.op, run.char + i) - base);
-        } else {
-          for (let i = 0; i <= run.count; i++) run.xs.push(run.x + Math.round(run.width * i / run.count));
+        // the edges of its characters, the count + 1 of them (worked out
+        // once for a run: they are the page's)
+        if (!run.xs) {
+          run.xs = [];
+          if (run.op) {
+            const base = advance(this.description, run.op, run.char);
+            for (let i = 0; i <= run.count; i++) run.xs.push(run.x + advance(this.description, run.op, run.char + i) - base);
+          } else {
+            for (let i = 0; i <= run.count; i++) run.xs.push(run.x + Math.round(run.width * i / run.count));
+          }
         }
-        this.lines[run.line].runs.push(run);
-        if (!this.runs.has(run.element)) this.runs.set(run.element, []);
-        this.runs.get(run.element).push(run);
+        run.taken = this.taking;
       }
+      // the element's runs, in the order of its own characters (as they
+      // are set, most of the time: then they are the showing's)
+      const runs = showing.runs;
+      let ordered = true;
+      for (let i = 1; i < runs.length && ordered; i++) ordered = runs[i - 1].own <= runs[i].own;
+      this.runs.set(runs[0].element, ordered ? runs : runs.slice().sort((a, b) => a.own - b.own));
     };
     // how the places were found, in elements: shown once; shown again only
     // in lines set again; one showing not in a mode; the one between its
@@ -235,45 +361,58 @@ export class Geometry {
     // their neighbours, with the showings one of which it is
     const begins = new Map(), waiting = new Map();
     for (const [element, runs] of shown) {
-      const showings = [];
-      let last = null;
-      for (const run of runs) {
-        if (!last || run.own < last.own + last.count || run.again !== last.again)
-          showings.push({ runs: [], again: run.again, mode: true, line: run.line, x: run.x });
-        const showing = showings[showings.length - 1];
-        showing.runs.push(run);
-        if (!run.mode) showing.mode = false;
-        last = run;
+      // (of an element shown on one page alone, what its showings are is
+      // that page's, and kept with it: `placed`)
+      let placed = runs.joined ? undefined : runs.placed;
+      if (placed) for (const showing of placed.left) showing.line = showing.runs[0].line;
+      else {
+        const showings = [];
+        let last = null;
+        for (const run of runs) {
+          if (!last || run.own < last.own + last.count || run.again !== last.again)
+            showings.push({ runs: [], again: run.again, mode: true, line: run.line, x: run.x });
+          const showing = showings[showings.length - 1];
+          showing.runs.push(run);
+          if (!run.mode) showing.mode = false;
+          last = run;
+        }
+        let left = showings.filter(s => !s.again);
+        if (left.length === 0) left = [showings[0]];
+        const plain = left.filter(s => !s.mode);
+        const how = left.length === 1 ? (showings.length === 1 ? 'once' : 'again') : plain.length === 1 ? 'plain' : null;
+        if (plain.length > 0) left = plain;
+        placed = { left, how };
+        if (!runs.joined) runs.placed = placed;
       }
-      let left = showings.filter(s => !s.again);
-      if (left.length === 0) left = [showings[0]];
-      const plain = left.filter(s => !s.mode);
-      if (left.length === 1) this.found[showings.length === 1 ? 'once' : 'again']++;
-      else if (plain.length === 1) this.found.plain++;
-      if (plain.length > 0) left = plain;
-      if (left.length === 1) {
-        take(left[0]);
-        begins.set(element, left[0]);
-      } else waiting.set(element, left);
+      if (placed.how) this.found[placed.how]++;
+      if (placed.left.length === 1) {
+        take(placed.left[0]);
+        begins.set(element, placed.left[0]);
+      } else waiting.set(element, placed.left);
     }
     if (waiting.size === 0) return;
     // in the order of the document: where what stands before an element
     // begins, and where the next behind it does that does not wait itself
+    // (elements are numbered in that order: the neighbours are looked for
+    // from the element outward, among those that begin somewhere)
+    let highest = -1;
+    for (const element of starts.keys()) if (element > highest) highest = element;
+    for (const element of shown.keys()) if (element > highest) highest = element;
     const begin = element => starts.get(element) ?? begins.get(element);
-    const order = [...new Set([...starts.keys(), ...begins.keys(), ...waiting.keys()])].sort((a, b) => a - b);
-    const behind = new Array(order.length).fill(null);
-    for (let i = order.length - 1, next = null; i >= 0; i--) {
-      behind[i] = next;
-      if (!waiting.has(order[i])) next = begin(order[i]);
-    }
-    let front = null;
-    order.forEach((element, i) => {
+    const chosen_for = new Map();
+    for (const element of [...waiting.keys()].sort((a, b) => a - b)) {
       const showings = waiting.get(element);
-      if (!showings) {
-        front = begin(element);
-        return;
+      let front = null, back = null;
+      for (let e = element - 1; e >= 0; e--) {
+        if (waiting.has(e)) { front = chosen_for.get(e); break; }
+        const at = begin(e);
+        if (at) { front = at; break; }
       }
-      const back = behind[i];
+      for (let e = element + 1; e <= highest; e++) {
+        if (waiting.has(e)) continue;
+        const at = begin(e);
+        if (at) { back = at; break; }
+      }
       const between = showings.filter(s => (!front || before(front, s)) && (!back || before(s, back)));
       this.found[between.length > 0 ? 'between' : 'nearest']++;
       let chosen;
@@ -285,8 +424,8 @@ export class Geometry {
       }
       take(chosen);
       begins.set(element, chosen);
-      front = chosen;
-    });
+      chosen_for.set(element, chosen);
+    }
   }
 
   // the paragraph of a row whose column an x is in: the last that begins

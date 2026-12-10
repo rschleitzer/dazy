@@ -34,6 +34,7 @@ const core_wasi = await load(core_dir, 'wasi.mjs');
 const { Engine, Session } = await load(engine_dir, 'engine.mjs');
 const engine_wasi = await load(engine_dir, 'wasi.mjs');
 const { Editor, prolog_of } = await load(core_dir, 'editor.mjs');
+const { Geometry } = await load(core_dir, 'geometry.mjs');
 
 const files = {};
 (function walk(dir) {
@@ -67,6 +68,17 @@ const pages_of = editor => editor.description.pages.map(page => JSON.stringify(p
 const other_pages = () => { const a = pages_of(keeps), b = pages_of(plain), out = []; for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) out.push(i + 1); return out; };
 const LETTERS = 'etaoinshrdlu', WORDS = [' and more', 'here ', ' of it', 'x', ' a word '];
 let loose_same = 0, loose_other = 0, done = {};
+// A geometry, written out: what it says of the lines, the places and the
+// paragraphs. The editor's is made of what its pages gave when they were
+// first seen; one made of every page anew must say the same.
+const said = g => JSON.stringify({
+  lines: g.lines.map(l => [l.page, l.line, l.x, l.top, l.width, l.height, l.baseline, l.paragraph, l.empty ?? null, l.at ?? null, l.made ?? false,
+    l.runs.map(r => [r.element, r.own, r.count, r.line, r.xs]), l.others]),
+  runs: [...g.runs].sort((a, b) => a[0] - b[0]).map(([e, runs]) => [e, runs.map(r => [r.own, r.count, r.line])]),
+  marks: [...g.marks].sort((a, b) => a[0] - b[0]), within: [...g.within].sort((a, b) => a[0] - b[0]), empties: [...g.empties].sort((a, b) => a[0] - b[0]),
+  blocks: [...g.block_lines].sort((a, b) => a[0] - b[0]), rows: g.rows.map(r => [r.page, r.top, r.cells, r.first, r.last, r.bottom]), moded: [...g.moded].sort((a, b) => a - b), found: g.found,
+});
+let kept_pages = 0, worked_pages = 0;
 
 for (let k = 0; k < count && failed === 0; k++) {
   const what = draw(40);
@@ -92,6 +104,11 @@ for (let k = 0; k < count && failed === 0; k++) {
   await keeps.fresh();
   await plain.fresh();
   check(await keeps.core.xml() === await plain.core.xml(), `${at}: the documents are not the same`);
+  // (asked of the editor's first: one made beside it takes nothing of it)
+  const has = said(keeps.geometry);
+  kept_pages += keeps.geometry.kept;
+  worked_pages += keeps.geometry.worked;
+  check(has === said(new Geometry(keeps.description, { ...keeps.blocks_told, fresh: true })), `${at}: the places kept with the pages are not those of every page worked out anew`);
   if (keeps.loose) {
     if (other_pages().length === 0) loose_same++; else loose_other++;
     // every few keys, and before a click: the whole document, as when a hand rests
@@ -107,4 +124,4 @@ await keeps.settle();
 check(other_pages().length === 0, 'at the end: the pages are not those of the whole document');
 
 if (failed) { console.log(`dazy-keys: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-keys: PASS (${checks} checks; ${count} commands -- ${Object.entries(done).map(([n, c]) => `${c} ${n}`).join(', ')} -- given to an editor whose engine keeps and to one whose engine sets the whole document: ${keeps.keys} keys set from the pages kept, the document set whole ${keeps.settings} times against ${plain.settings}; the pages of keys were those of the whole document ${loose_same} times of ${loose_same + loose_other} before it was set, and after it every time)`);
+console.log(`dazy-keys: PASS (${checks} checks; ${count} commands -- ${Object.entries(done).map(([n, c]) => `${c} ${n}`).join(', ')} -- given to an editor whose engine keeps and to one whose engine sets the whole document: ${keeps.keys} keys set from the pages kept, the document set whole ${keeps.settings} times against ${plain.settings}; the pages of keys were those of the whole document ${loose_same} times of ${loose_same + loose_other} before it was set, and after it every time; the places of ${kept_pages} pages taken as they were kept and of ${worked_pages} worked out, each time what every page worked out anew says)`);
