@@ -89,6 +89,56 @@ function advance(description, op, n) {
 // nothing (a second geometry beside the first, to hold it against).
 const PARTS = new WeakMap();
 
+// A page that is as it was BUT FOR THE INDEXES of its elements: where
+// `now` elements stand from the element `at` on in place of `was`, an
+// engine that keeps its pages says only the pages that are other, and of
+// every other page an element of the index `at + was` or more has
+// `now - was` more -- in the marks, in the lines (the element of the
+// paragraph, and of one made in a mode), in the runs, and in a link that
+// names where it goes by its element. (One of those that went is on no
+// such page; a link alone can name it, and names none then: -1.) What
+// was kept of the page's places (`PARTS`) is moved with it: everything
+// in a part that is an element.
+const LINE_ELEMENTS = ['paragraph', 'made_for_paragraph', 'moded', 'empty', 'made_for', 'bare', 'stood'];
+export function shift_page(page, { at, was, now }) {
+  const from = at + was, by = now - was;
+  let touched = false, gone = false;
+  const moved = e => {
+    if (e >= from) { touched = true; return e + by; }
+    if (e >= at) { touched = gone = true; return -1; }
+    return e;
+  };
+  for (const mark of page.marks || []) mark[0] = moved(mark[0]);
+  for (const line of page.lines || []) {
+    line[6] = moved(line[6]);
+    if (line.length > 8) line[8] = moved(line[8]);
+    for (const run of line[5]) run[5] = moved(run[5]);
+  }
+  const places = touched, went = gone;
+  for (const op of page.ops) {
+    if (op[0] !== 'link') continue;
+    const name = op[op.length - 1];
+    if (typeof name === 'string' && /^#e:\d+$/.test(name)) op[op.length - 1] = '#e:' + moved(Number(name.slice(3)));
+  }
+  const part = PARTS.get(page);
+  if (!part || !places) return;
+  // (an element that went, on a page that was not said: not to be -- the
+  // part is made anew of what the page says now)
+  if (went) { PARTS.delete(page); return; }
+  const on = e => typeof e === 'number' && e >= from ? e + by : e;
+  for (const line of part.lines) for (const name of LINE_ELEMENTS) line[name] = on(line[name]);
+  for (const run of part.runs) run.element = on(run.element);
+  part.shown = new Map(Array.from(part.shown, ([element, runs]) => [on(element), runs]));
+  for (const cells of part.begun.values()) for (const cell of cells) cell.element = on(cell.element);
+  part.begins = new Map(Array.from(part.begins, ([element, where]) => [on(element), where]));
+  for (const start of part.starts) start[0] = on(start[0]);
+  const asked = part.asked;
+  for (let i = 0; i < asked.length; i += 3) {
+    asked[i + 1] = on(asked[i + 1]);
+    if (asked[i] === 1) asked[i + 2] = on(asked[i + 2]);
+  }
+}
+
 // What page p gives. The questions it asks of what is not the page's --
 // whether an element is a paragraph without content (`bare`), which empty
 // element shows in its paragraph (`stood`), whether that one had its place

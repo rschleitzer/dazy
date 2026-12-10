@@ -608,12 +608,16 @@ stand in another now; every other element is the one it was), and the
 engine sets the changed document with what it kept of the one before --
 that element is styled by itself, with what its rule found when it was
 styled last, no rule of an element around it is evaluated, and what did
-not change in it is taken as it was made. The Enter key in that book is
-on the screen in a third of a second, where it took nine tenths. Such
-pages, too, are what they are until the hand rests: the number of an item
-behind one that came in, and the table of contents, are the old ones till
-then. Not here: that third of a second is the document read and the
-pages behind the change written and read anew; one key in some
+not change in it is taken as it was made. And the pages behind it, which
+are the same but for the indexes of their elements, are not said by the
+engine and not read again: the editor moves the indexes in the pages it
+has, in the places it kept of them and in what it knows of the
+paragraphs. The Enter key in that book is on the screen in a fifth of a
+second, where it took nine tenths. Such pages, too, are what they are
+until the hand rests: the number of an item behind one that came in, and
+the table of contents, are the old ones till then. Not here: that fifth
+of a second is the document written and read whole, and the layout from
+the first page; one key in some
 hundreds makes a line more that moves lines to other pages, and takes twice
 as long as the others (127 ms where 17 pages are other); a text shown
 where the stylesheet makes a string of it (a title in the contents of some
@@ -692,7 +696,7 @@ held (Ctrl+Shift+V) what is put in is the text.
 It needs Scaly 0.2.38 or newer: the tests of the package call `print`, and
 the session has a method named `unwrap`. And an engine built from a dazzle
 of 2026-12-10 or newer (the one whose `Session` of `web/engine.mjs` has
-`change`, and answers `resumed` to it: the application and two of the
+`change`, and answers `shift` to it: the application and two of the
 tests keep the engine with it), which says
 with every line the paragraph it was made for (without it
 the editor knows no paragraphs) -- also for a paragraph made in a mode, a

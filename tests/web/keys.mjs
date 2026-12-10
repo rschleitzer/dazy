@@ -112,6 +112,10 @@ for (let k = 0; k < count && failed === 0; k++) {
   kept_pages += keeps.geometry.kept;
   worked_pages += keeps.geometry.worked;
   check(has === said(new Geometry(keeps.description, { ...keeps.blocks_told, fresh: true })), `${at}: the places kept with the pages are not those of every page worked out anew`);
+  // (and where the two editors have the same pages, the same places: what
+  // one kept of the pages and of the paragraphs is what the other, which
+  // reads every page anew, has)
+  if (other_pages().length === 0) check(has === said(plain.geometry), `${at}: the places are not those of the editor whose engine sets the whole document`);
   if (keeps.loose) {
     if (other_pages().length === 0) loose_same++; else loose_other++;
     // every few keys, and before a click: the whole document, as when a hand rests

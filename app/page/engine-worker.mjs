@@ -36,7 +36,7 @@ self.onmessage = async ({ data }) => {
     const answer = data.set ? await session.set(data.set) : data.change ? await session.change(...data.change) : await session.type(...data.type);
     // (the pages that are other: copies, the session holds its own)
     const changed = (answer.changed ?? []).map(([number, bytes]) => [number, bytes.slice()]);
-    self.postMessage({ id: data.id, status: answer.status, stderr: answer.stderr ?? '', head: answer.head ?? '', count: answer.count ?? 0, changed }, changed.map(([, bytes]) => bytes.buffer));
+    self.postMessage({ id: data.id, status: answer.status, stderr: answer.stderr ?? '', head: answer.head ?? '', count: answer.count ?? 0, changed, shift: answer.shift ?? null }, changed.map(([, bytes]) => bytes.buffer));
   } catch (error) {
     self.postMessage({ id: data.id, status: -1, stderr: String(error && error.message || error), wrote: {}, head: '', count: 0, changed: [] });
   }

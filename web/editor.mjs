@@ -36,7 +36,7 @@
 // goes where the caret goes, with it (the Shift key) the anchor stays. No
 // movement is written twice for that, and none can exist without its
 // selecting form.
-import { Geometry } from './geometry.mjs';
+import { Geometry, shift_page } from './geometry.mjs';
 import { from_html, to_html } from './clipboard.mjs';
 
 // the places the editor keeps in the core: the two ends of the selection,
@@ -348,6 +348,19 @@ export class Editor {
     const head = JSON.parse(set.head);
     const pages = this.description ? this.description.pages : [];
     const other = [];
+    // (elements came or went: the pages not said are as they were but for
+    // the indexes of the elements behind the change -- and so is what was
+    // asked of the core about the elements a paragraph was made for)
+    if (set.shift && !whole) {
+      const said = new Set(set.changed.map(([number]) => number));
+      for (let i = 0; i < pages.length && i < set.count; i++) if (!said.has(i)) shift_page(pages[i], set.shift);
+      const { at, was, now } = set.shift;
+      const moved = e => e >= at + was ? e + now - was : e >= at ? -1 : e;
+      const told = this.blocks_told, stood = new Map();
+      for (const [element, inner] of told.stood) if (moved(element) >= 0 && moved(inner) >= 0) stood.set(moved(element), moved(inner));
+      const of = set => new Set(Array.from(set, moved).filter(e => e >= 0));
+      this.blocks_told = { seen: of(told.seen), bare: of(told.bare), stood, moded: of(told.moded) };
+    }
     for (const [number, bytes] of set.changed) {
       pages[number] = JSON.parse(DECODER.decode(bytes));
       // (a page of the description, as one that came with all the others)
