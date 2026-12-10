@@ -456,9 +456,10 @@ BETWEEN the rows the places between elements: the pointer over one shows a
 line, a click puts the caret there. A click on a row puts the caret into
 the element, a double click selects it as a whole, the pointer over it
 draws its extent on the pages; the other button of the pointer opens a
-menu for the element -- select it, or take it out of the document with
-all that is in it (`erase_element`: one thing to take back; what the
-document cannot lose stays, and the page says why). The tree follows the caret: what the caret
+menu for the element -- select it, lay an element around it, take its
+tags away, or take it out of the document with all that is in it
+(`erase_element`: one thing to take back; what the document cannot lose
+stays, and the page says why). The tree follows the caret: what the caret
 is in is opened and marked, and what was opened to follow it closes behind
 it. Held by the package's tests (`Check.test_between`: every place of a
 document of DocBook's shape gone through over one tag at a time and back
@@ -468,12 +469,44 @@ under the place before it, and its catalogue is that of the place; what is
 typed, entered, erased and selected there is written, read again and set
 as the pages shown), and among the keys drawn by chance for the two
 engines (`tests/web/keys.mjs`). In a book of 314 pages a step between
-elements is on the screen in 10 ms, as a step in text is. Not here: a
+elements is on the screen in 10 ms, as a step in text is.
+
+**Elements go into a new element, and tags go.** Elements selected as
+wholes -- between elements with the Shift key, or one by its row in the
+tree -- are laid into an element that comes in their place: a paragraph
+into a note, a paragraph and the list behind it into a section. What can
+be laid around them the DTD's automaton says, as it says the catalogue
+(`wrappers()`: the element the document takes there in their place and
+whose own content takes them -- alone, or behind what it must hold before
+them, the title of a section; an element that would have to hold
+something BEHIND them is none of these: DocBook's list takes a paragraph
+before its items and is no list around that paragraph). With elements
+selected, that is what the card under the caret shows, named with what
+comes in with it ("sect2 + title"), narrowed and taken as the catalogue
+is; `wrap_in(name)` lays it around them, as one thing to take back -- the
+caret goes into the first place for text of what came in with it, and
+where nothing came in the new element is selected. The other way:
+`unwrap_element(node)` takes the tags of an element away, and what it
+held stands in its place, selected -- where the document takes that there
+(the tags of a section do not go: its title would stand among
+paragraphs). Both are in the card of an element of the path ("wrap in",
+"unwrap") and in the menu of its row in the tree. Held by the package's
+tests (`Check.test_around`), through the editor (`tests/web/docbook.mjs`:
+written, read again, and set as the pages shown -- with an engine that
+keeps, at once) and among the keys drawn by chance. In the book of 314
+pages a note around a paragraph is on the screen in a fifth of a second,
+and what can be laid around a selection is asked in 10 to 20 ms. Not
+here: an element that needs more than itself around them -- a list around
+paragraphs is two, the list and an item for each; the handles' "bullets"
+does that --, and one a hand would want with more than the DTD demands
+(DocBook 5's section comes without a title: its DTD asks for none).
+
+Not here: a
 click on the page puts the caret into text, never between elements; the
 card under the caret lies over what the page shows there (over the lines
 above the caret where the window has no room under it);
 elements selected as a whole are copied as their text, and nothing puts an
-element with its tags in again, or wraps what is selected in another; the
+element with its tags in again; the
 tree takes no key, and does not show what is selected; paragraphs
 without content take no room on the page, so that several of them, and
 the places between them, show at one height (the path and the tree tell
@@ -672,11 +705,13 @@ made of the old: when the hand has rested for seven tenths of a second the
 whole document is set behind it, and says what they are (`Editor.loose`,
 `settle`). Held against each other, in `tests/web/keys.mjs`: 400 commands
 drawn by chance given to an editor whose engine keeps and to one whose
-engine sets the whole document every time -- the pages of 208 keys set
-from what was kept, and of 37 changes that were more than text, were the
-pages of the whole document 304 times of 305 before it was set (the one:
-a mark laid in the heading of a chapter, whose line in the table of
-contents is the old one till then, see below) and every time after it, and the
+engine sets the whole document every time -- the pages of 210 keys set
+from what was kept, and of 41 changes that were more than text, were the
+pages of the whole document 276 times of 304 before it was set (the
+others, each counted for every key until the document was set: the line
+of a chapter in the table of contents and the page it names, the number
+of an item behind one that came in, the text of a reference to a heading
+that changed, see below) and every time after it, and the
 places kept with the pages were after every command those of every page
 worked out anew. A step taken back or taken again is
 such a key where it is text of one run that comes back -- the characters

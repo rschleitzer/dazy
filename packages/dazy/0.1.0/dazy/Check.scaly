@@ -5612,6 +5612,122 @@ define Check
         0
     }
 
+    ; Around elements: what the document type lets be laid around whole
+    ; children of an element -- with the least it must hold besides --, an
+    ; element laid around them, and the tags of an element taken away.
+    procedure test_around() returns int io
+    {
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "tests/data/docbook.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        s.block("para")
+        s.block("title")
+        s.prefer("para")
+        let file s.file_text(0)
+        let was s.xml(0)
+        let para saying(s, "Before the list.")
+        let sect s.parent(para) as u32
+        let at s.offset(para) as u32
+        ; a paragraph of a section: a note takes it, and the section takes
+        ; a note there
+        var offered s.wrappers(sect, at, at + 1)
+        if offered.equals("note\tm\t\t\t\n") = false
+        {
+            print offered
+            return 2
+        }
+        ; the paragraph and the list behind it: a section deeper, which
+        ; must have a title before them
+        offered := s.wrappers(sect, at, at + 2)
+        if offered.equals("sect2\tm\t\ttitle\t\n") = false
+        {
+            print offered
+            return 3
+        }
+        ; nothing around the title of a section, around a piece of a text,
+        ; around nothing
+        if s.wrappers(sect, 0, 1).get_length() <> 0
+            return 4
+        if s.wrappers(para, 2, 5).get_length() <> 0
+            return 5
+        if s.wrappers(sect, at, at).get_length() <> 0
+            return 6
+        ; ... and around all the text of a paragraph, what is a mark there
+        if s.wrappers(para, 0, s.units(para) as u32).contains("emphasis\ttm\t\t\t\n") = false
+        {
+            print(s.wrappers(para, 0, s.units(para) as u32))
+            return 7
+        }
+        ; the note around the paragraph: selected as a whole
+        s.group()
+        if s.wrap_in(sect, at, at + 1, "note", "") <> 1
+            return 8
+        if s.xml(0).contains("<para>Before the list.</para></note><itemizedlist>") = false
+            return 9
+        if s.valid() <> 0
+            return 10
+        let note s.parent(para) as u32
+        if s.name(note).equals("note") = false
+            return 11
+        if ((s.kept_holder(0) as u32) <> sect) || ((s.kept_at(0) as u32) <> (at + 1)) || ((s.kept_holder(1) as u32) <> sect) || ((s.kept_at(1) as u32) <> at)
+            return 12
+        ; its tags taken away again: the paragraph where it was, selected
+        s.group()
+        if s.unwrap_element(note) <> 1
+            return 13
+        if s.xml(0).equals(was) = false
+            return 14
+        if ((s.kept_holder(0) as u32) <> sect) || ((s.kept_at(0) as u32) <> (at + 1)) || ((s.kept_at(1) as u32) <> at)
+            return 15
+        s.undo()
+        s.undo()
+        if s.file_text(0).equals(file) = false
+            return 16
+        ; a section around the paragraph and the list: its title comes in
+        ; with it, and the caret is in the title
+        s.group()
+        if s.wrap_in(sect, at, at + 2, "sect2", "") <> 1
+            return 17
+        if s.xml(0).contains("<sect2><title/><para>Before the list.</para><itemizedlist>") = false
+        {
+            print(s.xml(sect))
+            return 18
+        }
+        if s.valid() <> 0
+            return 19
+        if s.type("New") <> 1
+            return 20
+        if s.xml(0).contains("<sect2><title>New</title><para>Before the list.</para>") = false
+            return 21
+        s.undo()
+        if s.file_text(0).equals(file) = false
+        {
+            s.undo()
+            if s.file_text(0).equals(file) = false
+                return 22
+        }
+        ; what the document does not take: refused, and nothing changed
+        if s.wrap_in(sect, at, at + 1, "sect2", "") <> 0
+            return 23
+        if s.wrap_in(sect, 0, 1, "note", "") <> 0
+            return 24
+        ; a section's tags cannot go where its title would stand among
+        ; paragraphs
+        if s.unwrap_element(s.parent(saying(s, "A section in a section")) as u32) <> 0
+            return 25
+        if s.unwrap_element(s.element_node(0) as u32) <> 0
+            return 26
+        if s.file_text(0).equals(file) = false
+            return 27
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
+        0
+    }
+
     procedure test_random_docbook() returns int io
     {
         var seed: u64 1

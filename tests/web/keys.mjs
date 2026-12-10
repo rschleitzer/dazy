@@ -81,7 +81,7 @@ const said = g => JSON.stringify({
 let kept_pages = 0, worked_pages = 0;
 
 for (let k = 0; k < count && failed === 0; k++) {
-  const what = draw(50);
+  const what = draw(52);
   let name, command;
   if (what < 6) {
     const lines = plain.geometry.lines.map((l, i) => i).filter(i => plain.geometry.lines[i].runs.length > 0);
@@ -102,7 +102,29 @@ for (let k = 0; k < count && failed === 0; k++) {
   else if (what < 46) { name = 'taken back twice'; command = async e => { await e.undo(); return e.undo(); }; }
   // (the caret between elements: out of what it is in, and there over a
   // whole element -- what is typed, erased or entered next is done there)
-  else { const d = draw(2) ? 1 : -1; name = 'out of an element or over one'; command = async e => (await e.between() ? e.paragraph(d) : e.leave(d)); }
+  else if (what < 50) { const d = draw(2) ? 1 : -1; name = 'out of an element or over one'; command = async e => (await e.between() ? e.paragraph(d) : e.leave(d)); }
+  // (around elements: the element behind a caret between elements, or the
+  // paragraph of a caret in text, goes into the first element the
+  // document takes around it -- or the tags go, of the element behind the
+  // caret or of what the paragraph is in, where the document takes that)
+  else {
+    const tags = draw(3) === 0;
+    name = tags ? 'tags taken away' : 'an element laid around one';
+    command = async e => {
+      const between = await e.between();
+      if (between) {
+        if (tags) { const behind = await e.core.unit(between.holder, between.at); return behind.kind === 1 ? e.unwrap_element(behind.node) : false; }
+        if (!await e.paragraph(1, { extend: true })) return false;
+      } else {
+        const block = await e.block_here();
+        if (block < 0) return false;
+        if (tags) return e.unwrap_element(await e.core.parent(block));
+        if (!await e.select_element(block)) return false;
+      }
+      const first = (await e.wrappers()).find(w => w.made && w.required.length === 0);
+      return first ? e.wrap_in(first.name) : false;
+    };
+  }
   done[name] = (done[name] ?? 0) + 1;
   const at = `key ${k + 1}, ${name}`;
   const a = await command(keeps), b = await command(plain);

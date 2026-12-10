@@ -36,6 +36,13 @@
 //    that is marked -- the best of what is left --, and the arrows down
 //    and up mark another. A click on a name takes that element. The Escape key sends it away until the
 //    caret stands elsewhere.
+//  - AROUND ELEMENTS: where elements are selected as wholes (Editor
+//    `elements_selected`) what is shown under the caret is what can be
+//    laid AROUND them -- a note around a paragraph, a section around
+//    paragraphs, named with what comes in with it ("sect2 + title") --,
+//    narrowed and taken the same way. The card of an element has the same
+//    for that element ("wrap in"), and "unwrap": its tags go, what it
+//    holds stays.
 // The row keeps the keys where they are; a card and a list take them
 // while they are open (the Escape key closes them) and give them back.
 const STYLE = `
@@ -58,6 +65,7 @@ const STYLE = `
 .dazy-card .row { display: flex; gap: 4px; margin-top: 6px; }
 .dazy-card .row button { font-family: system-ui, sans-serif; }
 .dazy-card button:disabled { color: #aaa; border-color: #ddd; }
+.dazy-card .entries button i { font-style: normal; color: #888; }
 .dazy-card .said { margin-top: 6px; color: #a14a00; }
 .dazy-card:focus-within .entries button.chosen { background: #cfdcf8; border-color: #6d8fe0; }
 .dazy-card.dazy-offer { box-shadow: 0 1px 7px rgba(0, 0, 0, .2); }
@@ -128,6 +136,11 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
   const place_of = between => (between ? `${between.holder}:${between.at}:${between.before}:${between.behind}` : '');
   const here_of = between => (between.before && between.behind ? `between ${between.before} and ${between.behind}`
     : between.behind ? `before ${between.behind}, in ${between.within}` : between.before ? `behind ${between.before}, in ${between.within}` : `in ${between.within}`);
+  // the elements selected as wholes, said in words, and the list of what
+  // can be laid around them
+  const around_of = picked => (picked.to - picked.from === 1 ? `around ${picked.first}` : `around ${picked.to - picked.from} elements, ${picked.first} to ${picked.last}`);
+  const NO_WRAPPER = 'the document takes no element around that';
+  const wrappers_of = async picked => [{ title: around_of(picked), where: { around: 'selection' }, entries: await editor.wrappers() }];
   document.addEventListener('mousedown', event => {
     if (open && !open.card.contains(event.target) && !open.anchor.contains(event.target)) close(false);
   });
@@ -165,10 +178,12 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
         // (at a caret in text, what takes text is a mark; between elements
         // everything comes in whole)
         const mark = where === 'caret' && entry.text && Object.keys(attributes).length === 0 && !await editor.between();
-        done = mark ? await editor.mark_named(entry.name) : await editor.make(entry.name, { where, attributes });
+        // (`around`: it is laid around elements, with what it must hold besides)
+        done = where.around ? await editor.wrap_in(entry.name, { around: where.around, attributes })
+          : mark ? await editor.mark_named(entry.name) : await editor.make(entry.name, { where, attributes });
       });
       if (done) close();
-      else say(card, `the document does not take ${entry.name} there`);
+      else say(card, `the document does not take ${entry.name} ${where.around ? 'around that' : 'there'}`);
     };
     // (what it must have by its declaration, and what the page asks for)
     const wanted = [...new Set([...entry.required, ...(asked[entry.name] ?? [])])];
@@ -177,7 +192,7 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
     await view.run(async () => { declared = await editor.declared_named(entry.name); });
     const targets = editor.targets();
     card.replaceChildren();
-    heading(card, 'insert').insertAdjacentHTML('beforeend', ' ');
+    heading(card, where.around ? 'wrap in' : 'insert').insertAdjacentHTML('beforeend', ' ');
     const name = document.createElement('span');
     name.className = 'name';
     name.textContent = entry.name;
@@ -193,7 +208,7 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
     const row = document.createElement('div'), go = document.createElement('button');
     row.className = 'row';
     go.type = 'button';
-    go.textContent = 'insert';
+    go.textContent = where.around ? 'wrap' : 'insert';
     const send = () => take(Object.fromEntries(fields.map(([n, input]) => [n, input.value]).filter(([n, value]) => value !== '' || entry.required.includes(n))));
     go.addEventListener('click', send);
     for (const [, input] of fields) input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); send(); } });
@@ -207,8 +222,9 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
   // by what is typed, and under every place the elements it takes
   // (`found`: the places, each with its `entries`). The keys go into the
   // field -- unless `focus` is false: then they stay where they are until
-  // the card is asked to take them. `typed`: what the field begins with.
-  const fill = (card, found, { focus = true, typed = '' } = {}) => {
+  // the card is asked to take them. `typed`: what the field begins with;
+  // `none`: what is said where no place takes anything.
+  const fill = (card, found, { focus = true, typed = '', none = 'the document takes no element there' } = {}) => {
     card.replaceChildren();
     const narrow = document.createElement('input');
     narrow.placeholder = focus ? 'an element' : 'type the name of an element';
@@ -246,6 +262,9 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
           const b = document.createElement('button');
           b.type = 'button';
           b.textContent = entry.name;
+          // (what comes in with one that is laid around elements)
+          const with_it = [...(entry.before ?? []), ...(entry.behind ?? [])];
+          if (with_it.length > 0) { const more = document.createElement('i'); more.textContent = ` + ${with_it.join(', ')}`; b.appendChild(more); }
           b.disabled = !entry.made;
           if (!entry.made) b.title = 'not made here: an element it must hold must have an attribute';
           b.addEventListener('click', () => choose(card, entry, where));
@@ -255,7 +274,7 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
         }
         lists.appendChild(box);
       }
-      if (!any) heading(lists, found.some(f => f.entries.length > 0) ? 'no such element there' : 'the document takes no element there');
+      if (!any) heading(lists, found.some(f => f.entries.length > 0) ? 'no such element there' : none);
       names = [...lists.querySelectorAll('button:not(:disabled)')];
       chosen = names.indexOf(first);
       mark();
@@ -346,19 +365,44 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
       row.appendChild(b);
     }
     card.appendChild(row);
+    // ... what can be laid around it, and its tags taken away
+    const second = document.createElement('div');
+    second.className = 'row';
+    const wrap = document.createElement('button'), unwrap = document.createElement('button');
+    wrap.type = unwrap.type = 'button';
+    wrap.textContent = 'wrap in …';
+    unwrap.textContent = 'unwrap';
+    unwrap.title = 'its tags go, what it holds stays';
+    wrap.addEventListener('click', async () => {
+      let entries = [];
+      await view.run(async () => { entries = await editor.wrappers({ node }); });
+      if (open && open.card === card) fill(card, [{ title: `around ${name}`, where: { around: { node } }, entries }], { none: NO_WRAPPER });
+    });
+    unwrap.addEventListener('click', async () => {
+      let done = false;
+      await view.run(async () => { done = await editor.unwrap_element(node); });
+      if (done) close();
+      else if (open && open.card === card) say(card, `the document does not take what ${name} holds in its place`);
+    });
+    second.append(wrap, unwrap);
+    card.appendChild(second);
   };
 
   // the catalogue of the caret, in a card under `anchor`
   const offer = async (anchor, options) => {
     if (open && open.anchor === anchor) { close(); return; }
     const card = card_under(anchor, null);
-    let block = -1, name = '', between = null;
+    let block = -1, name = '', between = null, around = null;
     await view.run(async () => {
       between = await editor.between();
+      // (elements selected as wholes: what can be laid around them)
+      const picked = between ? await editor.elements_selected() : null;
+      if (picked) around = await wrappers_of(picked);
       block = between ? -1 : await editor.block_here();
       if (block >= 0) name = (await editor.path()).find(p => p.node === block)?.name ?? '';
     });
     if (!open || open.card !== card) return;
+    if (around) { fill(card, around, { ...options, none: NO_WRAPPER }); return; }
     await list(card, [{ title: between ? here_of(between) : 'at the caret', where: 'caret' }, ...(block >= 0 && name ? [{ title: `before ${name}`, where: { node: block, side: 'before' } }, { title: `behind ${name}`, where: { node: block, side: 'behind' } }] : [])], options);
   };
   insert.addEventListener('mousedown', event => event.preventDefault());
@@ -383,14 +427,21 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
     insert.hidden = path.length === 0;
     // BETWEEN ELEMENTS what the document takes there is shown at once,
     // under the caret; it goes when the caret does.
-    const at = place_of(between);
+    // (with elements selected as wholes: what can be laid around them)
+    const picked = between ? await editor.elements_selected() : null;
+    const at = place_of(between) + (picked ? ` ${picked.from}-${picked.to}` : '');
     if (at !== dismissed) dismissed = '';
     if (open && open.offered && open.offered !== at) close(open.card.contains(document.activeElement));
     if (!open && between && at !== dismissed && view.gap.isConnected) {
-      const card = card_under(view.gap, null);
-      card.classList.add('dazy-offer');
-      open.offered = at;
-      fill(card, [{ title: here_of(between), where: 'caret', entries: await editor.catalogue() }], { focus: false });
+      // (where nothing can be laid around what is selected, nothing is
+      // shown of itself: the Enter key asks, and is told so)
+      const found = picked ? await wrappers_of(picked) : [{ title: here_of(between), where: 'caret', entries: await editor.catalogue() }];
+      if (!picked || found[0].entries.length > 0) {
+        const card = card_under(view.gap, null);
+        card.classList.add('dazy-offer');
+        open.offered = at;
+        fill(card, found, { focus: false, none: picked ? NO_WRAPPER : undefined });
+      }
     }
     if (key === last) return;
     last = key;

@@ -1188,6 +1188,34 @@ procedure dazy_make(holder: i32, at: i32, name: pointer[u8], length: i32, attrib
     session.make(holder as u32, at as u32, given(name, length), given(attributes, attributes_length))
 }
 
+; ---- around elements ----
+
+; what can be laid around the units from..to of a holder: lines of name,
+; tab, flags (t, m), tab, the attributes it must have, tab, what it must
+; hold before them, tab, what behind them
+procedure dazy_wrappers(holder: i32, from: i32, to: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.wrappers(holder as u32, from as u32, to as u32))
+}
+
+; those units go into a new element of a name, with attributes (lines of
+; name, tab, value) and with the least it must hold besides: 1 taken, 0
+; refused
+procedure dazy_wrap_in(holder: i32, from: i32, to: i32, name: pointer[u8], length: i32, attributes: pointer[u8], attributes_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.wrap_in(holder as u32, from as u32, to as u32, given(name, length), given(attributes, attributes_length))
+}
+
+; the tags of an element go, what it holds stays and is selected: 1
+; taken, 0 refused
+procedure dazy_unwrap_element(element: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.unwrap_element(element as u32)
+}
+
 ; ---- between elements ----
 
 ; whether the places in a node are between elements (it is an element of

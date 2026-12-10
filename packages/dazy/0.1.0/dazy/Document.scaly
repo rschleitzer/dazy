@@ -632,10 +632,16 @@ define Document
     ; what stands before it there and behind it. None for what has no
     ; content model (EMPTY, CDATA) and for a place its content has not.
     procedure taken_at(mutable this: ref[Document], e: u32, at: u32, mutable out: ref[Array[ref[ElementType]?]])
+        taken_over(e, at, at, out)
+
+    ; ... and those it takes IN THE PLACE of its units from `at` to `to`,
+    ; which are whole children: with what stands before them and what
+    ; stands behind them. None where a text is cut by either end.
+    procedure taken_over(mutable this: ref[Document], e: u32, at: u32, to: u32, mutable out: ref[Array[ref[ElementType]?]])
     {
         if tree.is_element(e) = false
             return
-        if at > tree.units(e)
+        if (to < at) || (to > tree.units(e))
             return
         let type type_of(e)
         if type = null
@@ -674,6 +680,25 @@ define Document
             }
             c := tree.next_of(c)
         }
+        ; where what stands behind begins: at the place, or behind the
+        ; children that are to make room
+        var behind c
+        if good && (to > at)
+        {
+            good := u = at
+            while (behind <> NONE) && good
+            {
+                if u >= to
+                    break
+                if tree.kind_of(behind) = K_TEXT
+                    u := u + tree.length_of(behind)
+                else
+                    u := u + 1
+                behind := tree.next_of(behind)
+            }
+            if u <> to
+                good := false
+        }
         if good
         {
             var possible Array[ref[ElementType]?]()
@@ -701,7 +726,7 @@ define Document
                         let trial ContentToken.ms_copy(scratch, ms)
                         if ContentToken.ms_try_transition(trial, t)
                         {
-                            if rest(trial, c)
+                            if rest(trial, behind)
                                 out.add(t)
                         }
                     }
@@ -977,6 +1002,286 @@ define Document
                 out.append "\t"
                 out.append(required_of(t))
                 out.append "\n"
+            }
+            i := i + 1
+        }
+        out.to_string()
+    }
+
+    ; ---- what can be laid around elements ----
+    ;
+    ; An element is laid around children of another where the content of
+    ; that one takes it in their place (`taken_over`) and its own content
+    ; takes them -- alone, or behind the least it must hold BEFORE them: a
+    ; title before the paragraphs of a section. That least is the cheapest
+    ; way through its model to where it takes the children and is finished
+    ; with them, found as `cost_of` finds the least an element holds. An
+    ; element that would have to hold something BEHIND them is not one to
+    ; lay around them: a list takes a paragraph before its items, and is
+    ; no list around that paragraph.
+
+    ; the child of an element that begins at a unit of its content; NONE
+    ; where none does (the end, or a place in a text)
+    procedure begins_at(mutable this: ref[Document], e: u32, at: u32) returns u32
+    {
+        var u: u32 0
+        var c tree.first_of(e)
+        while c <> NONE
+        {
+            if u >= at
+                break
+            if tree.kind_of(c) = K_TEXT
+                u := u + tree.length_of(c)
+            else
+                u := u + 1
+            c := tree.next_of(c)
+        }
+        if u <> at
+            return NONE
+        c
+    }
+
+    ; Whether an element of a type can hold the children from `first` to
+    ; (not with) `stop` as the last of what it holds, and with what
+    ; before them: "" where its model does not take them so; else the
+    ; names of what it must hold before them, parted by spaces, and a tab
+    ; (behind which what it must hold behind them would stand: nothing).
+    procedure around(mutable this: ref[Document], type: ref[ElementType], first: u32, stop: u32) returns String
+    {
+        let def type.get_definition()
+        if def = null
+            return String()
+        if def.get_declared_content() <> DDC_MODEL_GROUP
+            return String()
+        let model def.compiled_model_group()
+        if model = null
+            return String()
+        ; the states of the automaton reached, each before the children
+        ; or behind them (`passed`), what each cost to reach and by which
+        ; elements; the cheapest not looked at yet is looked at next, and
+        ; the first behind the children that is finished is the answer.
+        ; (Not far: what must come in before them is a title, not a
+        ; chapter -- a few elements, and no more looked at than that.)
+        let scratch Page.allocate_page()
+        var states Array[ref[MatchState]]()
+        var costs Array[int]()
+        var befores Array[String]()
+        var passed Array[bool]()
+        var closed Array[bool]()
+        states.add(ContentToken.make_match_state(scratch, model))
+        costs.add(0)
+        befores.add(String())
+        passed.add(false)
+        closed.add(false)
+        var answer StringBuilder()
+        var found false
+        var rounds: int 0
+        while rounds < 24
+        {
+            rounds := rounds + 1
+            var best: size_t 0
+            var has false
+            var k: size_t 0
+            while k < states.get_length()
+            {
+                if closed[k] = false
+                {
+                    var better has = false
+                    if has
+                        better := costs[k] < costs[best]
+                    if better
+                    {
+                        best := k
+                        has := true
+                    }
+                }
+                k := k + 1
+            }
+            if has = false
+                break
+            if costs[best] > 6
+                break
+            closed.put(best, true)
+            if passed[best]
+            {
+                if ContentToken.ms_is_finished(states[best])
+                {
+                    answer.append(befores[best])
+                    answer.append "\t"
+                    found := true
+                    break
+                }
+            }
+            var possible Array[ref[ElementType]?]()
+            ; (behind the children nothing comes in)
+            if passed[best] = false
+                ContentToken.ms_possible_transitions(states[best], &possible)
+            ; (one more than the elements it could go on with: the children)
+            let n possible.get_length()
+            var i: size_t 0
+            while (i <= n) && (passed[best] = false)
+            {
+                let next ContentToken.ms_copy(scratch, states[best])
+                var usable false
+                var cost costs[best]
+                var over false
+                var name String()
+                if i < n
+                {
+                    let t possible[i]
+                    usable := t <> null
+                    if usable
+                        usable := t.undefined() = false
+                    if usable
+                        usable := ContentToken.ms_try_transition(next, t)
+                    if usable
+                    {
+                        cost := cost + cost_of(t as ref[ElementType])
+                        name := Load.utf8(t.get_name())
+                    }
+                }
+                else
+                {
+                    usable := true
+                    over := true
+                    var c first
+                    while (c <> stop) && (c <> NONE) && usable
+                    {
+                        if tree.kind_of(c) = K_TEXT
+                            usable := ContentToken.ms_try_transition_pcdata(next)
+                        else
+                        {
+                            let child type_of(c)
+                            if child = null
+                                usable := false
+                            else
+                                usable := ContentToken.ms_try_transition(next, child)
+                        }
+                        c := tree.next_of(c)
+                    }
+                }
+                if usable
+                {
+                    var before StringBuilder()
+                    before.append(befores[best])
+                    if name.get_length() > 0
+                    {
+                        if befores[best].get_length() > 0
+                            before.append " "
+                        before.append(name)
+                    }
+                    var known_state false
+                    var j: size_t 0
+                    while j < states.get_length()
+                    {
+                        var same passed[j] = over
+                        if same
+                            same := ContentToken.ms_equals(states[j], next)
+                        if same
+                        {
+                            known_state := true
+                            if cost < costs[j]
+                            {
+                                costs.put(j, cost)
+                                befores.put(j, before.to_string())
+                                closed.put(j, false)
+                            }
+                            break
+                        }
+                        j := j + 1
+                    }
+                    if known_state = false
+                    {
+                        states.add(next)
+                        costs.add(cost)
+                        befores.add(before.to_string())
+                        passed.add(over)
+                        closed.add(false)
+                    }
+                }
+                i := i + 1
+            }
+        }
+        scratch.deallocate_extensions()
+        Page.release_page(scratch)
+        if found = false
+            return String()
+        answer.to_string()
+    }
+
+    ; What can be laid around the units from..to of the content of `e`,
+    ; which are whole children: a line for each element, in the order of
+    ; the model of `e` -- its name, a tab, a letter for each thing that is
+    ; true of it (t: it takes text, m: it can be made so, with the least
+    ; it must hold besides), a tab, the attributes it must have, a tab,
+    ; what it must hold before the children, parted by spaces, and a tab
+    ; (behind it what it must hold behind them: nothing, see `around`).
+    procedure wrappers(mutable this: ref[Document], e: u32, from: u32, to: u32) returns String
+    {
+        var out StringBuilder()
+        if to <= from
+            return out.to_string()
+        var taken Array[ref[ElementType]?]()
+        taken_over(e, from, to, &taken)
+        let first begins_at(e, from)
+        if first = NONE
+            return out.to_string()
+        let stop begins_at(e, to)
+        var i: size_t 0
+        while i < taken.get_length()
+        {
+            let t taken[i]
+            if t <> null
+            {
+                let with around(t, first, stop)
+                let n with.get_length()
+                if n > 0
+                {
+                    ; (what comes in with it must be made by nobody's word:
+                    ; no attribute it must have, and a least of its own)
+                    var made true
+                    var a: size_t 0
+                    while a < n
+                    {
+                        var b a
+                        while b < n
+                        {
+                            let ch with.get(b) as u32
+                            if (ch = 0x20) || (ch = 0x09)
+                                break
+                            b := b + 1
+                        }
+                        if b > a
+                        {
+                            var word StringBuilder()
+                            var k a
+                            while k < b
+                            {
+                                word.append((with.get(k) as u32) as char)
+                                k := k + 1
+                            }
+                            let inner named(word.to_string())
+                            if inner = null
+                                made := false
+                            else if required_of(inner).get_length() > 0
+                                made := false
+                            else if lacking(word.to_string(), 1)
+                                made := false
+                        }
+                        a := b + 1
+                    }
+                    out.append(Load.utf8(t.get_name()))
+                    out.append "\t"
+                    if takes_text(t)
+                        out.append "t"
+                    if made
+                        out.append "m"
+                    out.append "\t"
+                    out.append(required_of(t))
+                    out.append "\t"
+                    out.append(with)
+                    out.append "\n"
+                }
             }
             i := i + 1
         }

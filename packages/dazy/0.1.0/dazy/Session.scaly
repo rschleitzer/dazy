@@ -5651,6 +5651,201 @@ define Session
         1
     }
 
+    ; ---- around elements ----
+    ;
+    ; What stands in an element as whole children of it -- elements
+    ; selected between elements -- goes into a new element in their place:
+    ; a paragraph into a note, paragraphs into a section. And the other
+    ; way: the tags of an element go, and what it holds stays.
+
+    ; the elements that can be laid around the units from..to of a holder
+    ; (see Document `wrappers`); "" where there is none
+    procedure wrappers(mutable this: ref[Session], holder: u32, from: u32, to: u32) returns String
+    {
+        if tree.is_element(holder) = false
+            return String()
+        if tree.in_document(holder) = false
+            return String()
+        document.wrappers(holder, from, to)
+    }
+
+    ; The units from..to of a holder go into a new element of a name, with
+    ; the attributes given (as `make` takes them) and with the least it
+    ; must hold besides. The caret goes into the first place for text of
+    ; what came in with it -- the title of a section --; where there is
+    ; none, the new element is selected as a whole. 1 taken; 0 refused
+    ; (the document does not take that element around them) and nothing
+    ; has changed.
+    procedure wrap_in(mutable this: ref[Session], holder: u32, from: u32, to: u32, name: String, attributes: String) returns i32
+    {
+        if tree.is_element(holder) = false
+            return refuse(holder, R_NODE, 0)
+        if tree.in_document(holder) = false
+            return refuse(holder, R_RANGE, 0)
+        if (from >= to) || (to > tree.units(holder))
+            return refuse(holder, R_RANGE, 0)
+        ; its line among what can be laid around them: what it must hold
+        ; before them and behind them
+        let lines document.wrappers(holder, from, to)
+        var before String()
+        var behind String()
+        var known false
+        let n lines.get_length()
+        var i: size_t 0
+        while (i < n) && (known = false)
+        {
+            var end i
+            while end < n
+            {
+                if (lines.get(end) as u32) = 0x0A
+                    break
+                end := end + 1
+            }
+            var field: u32 0
+            var mine false
+            var start i
+            var j i
+            while j <= end
+            {
+                var cut j = end
+                if cut = false
+                    cut := (lines.get(j) as u32) = 0x09
+                if cut
+                {
+                    if field = 0
+                        mine := part(lines, start, j).equals(name)
+                    if mine
+                    {
+                        known := true
+                        if field = 3
+                            before := part(lines, start, j)
+                        if field = 4
+                            behind := part(lines, start, j)
+                    }
+                    field := field + 1
+                    start := j + 1
+                }
+                j := j + 1
+            }
+            i := end + 1
+        }
+        if known = false
+            return refuse(holder, R_NAME, 0)
+        let inner document.begins_at(holder, from)
+        if inner = NONE
+            return refuse(holder, R_RANGE, 0)
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        let mark document.done_count()
+        document.loosen()
+        var done wrap(false, holder, from, to, name)
+        var w: u32 NONE
+        var place: u32 NONE
+        if done = 1
+        {
+            w := tree.parent_of(inner)
+            if (w = NONE) || (w = holder)
+                done := 0
+        }
+        ; its attributes
+        let an attributes.get_length()
+        var ai: size_t 0
+        while (ai < an) && (done = 1)
+        {
+            var tab ai
+            while tab < an
+            {
+                let c attributes.get(tab) as u32
+                if (c = 0x09) || (c = 0x0A)
+                    break
+                tab := tab + 1
+            }
+            var end tab
+            while end < an
+            {
+                if (attributes.get(end) as u32) = 0x0A
+                    break
+                end := end + 1
+            }
+            if (tab > ai) && (tab < end)
+                done := set_attribute(false, w, part(attributes, ai, tab), part(attributes, tab + 1, end))
+            ai := end + 1
+        }
+        ; what it must hold before them, and behind them
+        var k: u32 0
+        while done = 1
+        {
+            let child word_at(before, k)
+            if child.get_length() = 0
+                break
+            let e made(child, 0)
+            let f tree.fragment()
+            tree.add_node(f, e)
+            done := take(Step(S_REPLACE, w, k, k, f, NONE, 0, false, String()), false)
+            if (done = 1) && (place = NONE)
+                place := first_text_place(e)
+            k := k + 1
+        }
+        k := 0
+        while done = 1
+        {
+            let child word_at(behind, k)
+            if child.get_length() = 0
+                break
+            let e made(child, 0)
+            let f tree.fragment()
+            tree.add_node(f, e)
+            let at tree.units(w)
+            done := take(Step(S_REPLACE, w, at, at, f, NONE, 0, false, String()), false)
+            if (done = 1) && (place = NONE)
+                place := first_text_place(e)
+            k := k + 1
+        }
+        if arrive(done, mark, n0, o0, n1, o1) = 0
+            return 0
+        if place <> NONE
+        {
+            kept_node.put(0, place)
+            kept_offset.put(0, 0)
+            kept_node.put(1, place)
+            kept_offset.put(1, 0)
+        }
+        else
+        {
+            kept_node.put(0, holder)
+            kept_offset.put(0, from + 1)
+            kept_node.put(1, holder)
+            kept_offset.put(1, from)
+        }
+        1
+    }
+
+    ; The tags of an element go: what it holds stands in its place, and is
+    ; selected. 1 taken; 0 refused (the document does not take what it
+    ; holds there, or it is the document's element) and nothing has
+    ; changed.
+    procedure unwrap_element(mutable this: ref[Session], e: u32) returns i32
+    {
+        if tree.is_element(e) = false
+            return refuse(e, R_NODE, 0)
+        if tree.in_document(e) = false
+            return refuse(e, R_NODE, 0)
+        let holder tree.parent_of(e)
+        if tree.is_element(holder) = false
+            return refuse(e, R_NODE, 0)
+        let at tree.offset_of(e)
+        let n tree.units(e)
+        if unwrap(false, e) = 0
+            return 0
+        kept_node.put(0, holder)
+        kept_offset.put(0, at + n)
+        kept_node.put(1, holder)
+        kept_offset.put(1, at)
+        1
+    }
+
     ; ---- between elements ----
     ;
     ; A place in an element that takes no text is BETWEEN ELEMENTS: before

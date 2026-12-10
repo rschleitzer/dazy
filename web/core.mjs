@@ -520,6 +520,32 @@ export class Core {
     const lines = Object.entries(attributes).map(([n, v]) => `${n}\t${v}\n`).join('');
     return await this.#ask('dazy_make', [holder, at], [name, lines]) === 1;
   }
+  // ---- around elements ----
+  // What can be laid around the units from..to of an element's content,
+  // which are whole children of it, in the order of its content model:
+  // [{ name, text, made, required, before, behind }] -- as `catalogue`
+  // says them, and `before`, `behind`: the names of what the element must
+  // hold besides, before those children and behind them (the title of a
+  // section).
+  async wrappers(holder, from, to) {
+    const said = await this.#said('dazy_wrappers', [holder, from, to]);
+    return said.split('\n').filter(line => line).map(line => {
+      const [name, flags, required, before, behind] = line.split('\t');
+      return { name, text: flags.includes('t'), made: flags.includes('m'), required: required ? required.split(' ') : [],
+        before: before ? before.split(' ') : [], behind: behind ? behind.split(' ') : [] };
+    });
+  }
+  // Those units go into a new element of a name, with attributes and with
+  // the least it must hold besides; the caret goes into the first place
+  // for text of what came in with it, and where there is none the new
+  // element is selected. False where the document does not take it.
+  async wrap_in(holder, from, to, name, attributes = {}) {
+    const lines = Object.entries(attributes).map(([n, v]) => `${n}\t${v}\n`).join('');
+    return await this.#ask('dazy_wrap_in', [holder, from, to], [name, lines]) === 1;
+  }
+  // The tags of an element go: what it holds stands in its place, and is
+  // selected. False where the document does not take that.
+  async unwrap_element(node) { return await this.#ask('dazy_unwrap_element', [node]) === 1; }
   // ---- between elements ----
   // A place in an element that takes no text is between elements: where
   // a tag would stand if the page showed tags. No step of a caret over

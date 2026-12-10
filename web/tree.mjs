@@ -14,9 +14,12 @@
 //    selects what it means to take away. The pointer over a row draws the
 //    element's extent over the pages (View `point_at`).
 //  - The other button of the pointer on a row opens a menu for the
-//    element: select it, or take it out of the document with all that is
-//    in it (`erase_element`; what the document cannot lose stays, and the
-//    page says why).
+//    element: select it, lay an element around it ("wrap in": it is
+//    selected, and the page offers under the caret what the document
+//    takes around it), take its tags away ("unwrap": what it holds
+//    stays), or take it out of the document with all that is in it
+//    (`erase_element`). What the document does not take stays as it is,
+//    and the page says why.
 //  - BETWEEN the rows of an element that takes no text lie the places
 //    between elements: before its first element, between two, behind its
 //    last. The pointer over one shows a line there, and a click puts the
@@ -78,12 +81,17 @@ export function tree_panel(element, editor, view, told, { most = 48 } = {}) {
     const name = document.createElement('div');
     name.textContent = item.name;
     menu.appendChild(name);
-    for (const [label, command] of [['select', () => editor.select_element(item.node)], ['delete', () => editor.erase_element(item.node)]]) {
+    // ("wrap in": the element is selected, and what can be laid around it
+    // is asked for where the page offers it -- under the caret)
+    let offered = false;
+    const wrap = async () => { offered = await editor.select_element(item.node) && !!await editor.elements_selected(); return offered; };
+    for (const [label, command, then] of [['select', () => editor.select_element(item.node)], ['wrap in …', wrap, () => { if (offered) view.on_between?.(); }],
+      ['unwrap', () => editor.unwrap_element(item.node)], ['delete', () => editor.erase_element(item.node)]]) {
       const choice = document.createElement('button');
       choice.type = 'button';
       choice.textContent = label;
       choice.addEventListener('mousedown', event => event.preventDefault());
-      choice.addEventListener('click', () => { no_menu(); view.run(command); back(); });
+      choice.addEventListener('click', () => { no_menu(); const ran = view.run(command); back(); if (then) ran.then(then); });
       menu.appendChild(choice);
     }
     document.body.appendChild(menu);

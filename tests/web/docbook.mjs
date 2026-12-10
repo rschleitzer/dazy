@@ -623,6 +623,48 @@ await round('opened');
   await round('taken back');
   check(await file() === original, 'taken back: the file as it was');
 
+  // AROUND ELEMENTS: an element selected as a whole goes into a new
+  // element -- what the document takes around it there is asked of the
+  // DTD -- and the new one is selected
+  check(await editor.elements_selected() === null, 'nothing is selected as a whole');
+  check(await editor.select_element(para), 'a paragraph selected as a whole');
+  let picked = await editor.elements_selected();
+  check(picked && picked.holder === sect && picked.to - picked.from === 1 && picked.first === 'para' && picked.last === 'para', `the paragraph is what is selected: ${JSON.stringify(picked)}`);
+  let around = await editor.wrappers();
+  check(around.map(w => w.name).join() === 'note' && around[0].made && around[0].before.length === 0 && around[0].behind.length === 0, `a note can be laid around a paragraph of a section, and nothing else: ${JSON.stringify(around)}`);
+  check(!await editor.wrap_in('sect2') && await file() === original, 'a section is not laid around the paragraph alone');
+  await worked('a note around the paragraph', () => editor.wrap_in('note'), '<note><para>Before the list.</para></note><itemizedlist>', true);
+  picked = await editor.elements_selected();
+  check(picked && picked.first === 'note' && picked.to - picked.from === 1 && tags(await editor.between()) === '</title>|<note>', `the note is selected, the caret before it: ${JSON.stringify(picked)}`);
+  // ... and its tags go again: what it held stands there, selected
+  const laid = await core.parent(para);
+  await worked('its tags taken away', () => editor.unwrap_element(laid), '<title>Lists, whose items hold paragraphs</title><para>Before the list.</para><itemizedlist>', true);
+  picked = await editor.elements_selected();
+  check(picked && picked.first === 'para' && picked.to - picked.from === 1, `the paragraph is selected again: ${JSON.stringify(picked)}`);
+  await editor.undo();
+  await editor.undo();
+  check(await file() === original, 'both taken back: the file as it was');
+  // the paragraph and the list behind it: a section, which comes with its
+  // title -- and the caret is in the title
+  await editor.go_between(sect, 1);
+  await editor.line(1, { extend: true });
+  await editor.line(1, { extend: true });
+  around = await editor.wrappers();
+  check(around.map(w => w.name).join() === 'sect2' && around[0].made && around[0].before.join() === 'title' && around[0].behind.length === 0, `a section can be laid around the paragraph and the list, with a title: ${JSON.stringify(around)}`);
+  await worked('a section around both', () => editor.wrap_in('sect2'), '<sect2><title/><para>Before the list.</para><itemizedlist>');
+  check(await editor.between() === null && await core.name((await core.kept(1)).holder) === 'title' && !await editor.selected(), 'the caret is in the title that came with it');
+  await worked('its heading typed', () => editor.insert('Laid around'), '<sect2><title>Laid around</title><para>Before the list.</para>');
+  await editor.undo();
+  await worked('the section taken back', () => editor.undo(), '<title>Lists, whose items hold paragraphs</title><para>Before the list.</para><itemizedlist>');
+  check(await file() === original, 'taken back: the file as it was');
+  // one element named, whatever is selected; and what the document does not take
+  around = await editor.wrappers({ node: para });
+  check(around.map(w => w.name).join() === 'note', `the same asked of the paragraph by its node: ${JSON.stringify(around)}`);
+  check((await editor.wrappers({ node: title })).length === 0, 'nothing is laid around the title of a section');
+  const deeper = await core.parent(await saying('A section in a section'));
+  const refusals = await core.refusals();
+  check(!await editor.unwrap_element(deeper) && await core.refusals() > refusals && await file() === original, 'the tags of a section do not go where its title would stand among paragraphs, and it is said why');
+
   // with `stops` the arrow keys rest between elements on their way out
   // of a paragraph, and go on over one tag at a time
   editor.stops = true;
@@ -654,4 +696,4 @@ if (failures.length > 0) {
   for (const f of failures) console.log('  ' + f);
   process.exit(1);
 }
-console.log(`dazy-docbook${kept ? ' (an engine that keeps)' : ''}: PASS (${kept ? `the document set whole ${editor.settings} times and ${editor.keys} keys from the pages kept -- their pages those of the whole document ${loose_same} times of ${loose_same + loose_other} before it was set; ` : ''}${checks} checks; ${rounds} times the document valid, written, read by a second core as the same and its file set as the pages shown: a heading, lists whose items hold paragraphs, text that keeps its lines, sections, a table as CALS has it, marks told by an attribute and marks in marks, a reference, a list of terms, the extent of every element, the catalogue, spelling by the language of a part, the caret between elements)`);
+console.log(`dazy-docbook${kept ? ' (an engine that keeps)' : ''}: PASS (${kept ? `the document set whole ${editor.settings} times and ${editor.keys} keys from the pages kept -- their pages those of the whole document ${loose_same} times of ${loose_same + loose_other} before it was set; ` : ''}${checks} checks; ${rounds} times the document valid, written, read by a second core as the same and its file set as the pages shown: a heading, lists whose items hold paragraphs, text that keeps its lines, sections, a table as CALS has it, marks told by an attribute and marks in marks, a reference, a list of terms, the extent of every element, the catalogue, spelling by the language of a part, the caret between elements, elements laid around elements)`);

@@ -44,7 +44,9 @@
 // document takes there is `catalogue()`. Text typed there is refused -- it
 // is no text of the document: a page that shows the catalogue narrows it
 // by what is typed (View `on_between`) --, and the Enter key begins the
-// paragraph of these documents there.
+// paragraph of these documents there. Elements selected as wholes there
+// go into a new element (`wrappers`, `wrap_in`), and the tags of an
+// element go (`unwrap_element`).
 //
 // THE SELECTION is two places: the anchor and the caret. Every movement is
 // a map from a place to a place, and takes `extend`: without it the anchor
@@ -1653,6 +1655,80 @@ export class Editor {
     if (focus) await this.core.keep(FOCUS, focus.holder, focus.at, true);
     if (anchor) await this.core.keep(ANCHOR, anchor.holder, anchor.at, true);
     return false;
+  }
+
+  // ---- around elements ----
+  //
+  // Elements selected as wholes -- between elements, with the Shift key
+  // or by `select_element` -- go into a new element in their place: a
+  // paragraph into a note, paragraphs into a section. What can be laid
+  // around them the DTD's automaton says, as it says the catalogue; and
+  // the other way the tags of an element go and what it holds stays.
+  // `around` is 'selection', or { node }: one element, whatever is
+  // selected.
+
+  // The elements selected as wholes: { holder, from, to, first, last } --
+  // the element they are in (a node), the units of its content they are,
+  // and the names of the first and the last of them. null where nothing
+  // is selected so.
+  async elements_selected() {
+    const { anchor, focus } = await this.selection();
+    if (!anchor || !focus || anchor.holder !== focus.holder || anchor.at === focus.at) return null;
+    if (!await this.core.between(focus.holder)) return null;
+    const from = Math.min(anchor.at, focus.at), to = Math.max(anchor.at, focus.at);
+    const name = async at => { const unit = await this.core.unit(focus.holder, at); return unit.kind === 1 ? this.core.name(unit.node) : ''; };
+    return { holder: focus.holder, from, to, first: await name(from), last: await name(to - 1) };
+  }
+
+  async #around(around) {
+    if (around === 'selection') return this.elements_selected();
+    const { node } = around ?? {};
+    if (await this.core.kind(node) !== 1 || !await this.core.in_document(node)) return null;
+    const holder = await this.core.parent(node), from = await this.core.offset(node);
+    if (await this.core.kind(holder) !== 1) return null;
+    return { holder, from, to: from + 1 };
+  }
+
+  // What can be laid around them, in the order of the content model of
+  // what they are in: [{ name, text, made, required, before, behind }] --
+  // as `catalogue` says them, and what the element must hold besides,
+  // before them and behind them (names: the title of a section).
+  async wrappers(around = 'selection') {
+    const range = await this.#around(around);
+    return range ? this.core.wrappers(range.holder, range.from, range.to) : [];
+  }
+
+  // They go into a new element of that name, with `attributes` and with
+  // the least it must hold besides: one thing to take back. The caret
+  // goes into the first place for text of what came in with it (the
+  // title); where there is none, the new element is selected as a whole.
+  // False where the document does not take it around them.
+  async wrap_in(name, { around = 'selection', attributes = {} } = {}) {
+    const range = await this.#around(around);
+    if (!range) return false;
+    this.column = null;
+    this.typing = false;
+    this.pending.clear(); this.waiting.clear();
+    await this.core.group();
+    if (!await this.core.wrap_in(range.holder, range.from, range.to, name, attributes)) return false;
+    // (the selection is the core's: the new element, or a caret in its title)
+    this.bound = 'after';
+    await this.#renew();
+    return true;
+  }
+
+  // The tags of an element go: what it holds stands in its place, and is
+  // selected. False where the document does not take what it holds there
+  // (a section's title among paragraphs), and for the document element.
+  async unwrap_element(node) {
+    this.column = null;
+    this.typing = false;
+    this.pending.clear(); this.waiting.clear();
+    await this.core.group();
+    if (!await this.core.unwrap_element(node)) return false;
+    this.bound = 'after';
+    await this.#renew();
+    return true;
   }
 
   // ---- the catalogue ----
