@@ -419,8 +419,16 @@ dictionary says is often written for what, related characters, a character
 changed about, too many, missing or wrong, two words; compounds only where no
 word of the list is near): the sample page shows them in the context menu,
 takes the one chosen as one thing to take back, and keeps a word the user
-calls right. An answer is remembered, so a text asked about with every
-keystroke costs next to nothing. There may be several dictionaries, each for
+calls right. An answer is remembered, and so are the words that are not
+right: after a step that changed nothing but the text of one element only
+the words around it are looked up again -- from the end of a paragraph
+before the paragraph it is in to the first one behind it, which no word
+reaches across --, after anything else all of them (a step that is more
+than text, a step taken back, a dictionary or a word of the user's more,
+another rule). In a book of a megabyte that is 5 ms for a key where every
+word looked up is 30 to 50; a test gives 900 commands drawn by chance and
+holds the words kept against every word looked up after each. There may be
+several dictionaries, each for
 a language (`dictionary(rules, words, language)`): a word is held against
 the one whose language its part of the document says -- with an attribute
 the host names (`xml:lang`), the nearest around it; `de` and `de-DE` are
@@ -578,7 +586,8 @@ and found again only for a page that is other; what is decided across
 pages (which showing of a text is its place, the lines of an element, the
 rows of cells) is put together from them for every key. A character typed
 into that book of 314 pages is on the screen 51 ms later -- 37 of them the
-engine's, 14 the page's -- where it was 1.1 s; twenty keys in a second and
+engine's, 14 the page's; 55 ms with a dictionary of its language -- where it
+was 1.1 s; twenty keys in a second and
 a half are one setting of a key. Such
 pages are what they are if the stylesheet makes of the new text what it
 made of the old: when the hand has rested for seven tenths of a second the
@@ -591,8 +600,7 @@ it was set, and the places kept with the pages were after every command
 those of every page worked out anew. Not here: a key that changes more
 than text -- the Enter key, a mark, an element that comes or goes, a step
 taken back -- is a setting of the whole document, 0.7 to 0.9 s in that
-book; with a dictionary every word of the document is held against it
-again for every key (50 ms more in that book: 112 ms a key); a text shown
+book; a text shown
 where the stylesheet makes a string of it (a title in the contents of some
 stylesheets) follows when the hand rests.
 

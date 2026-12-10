@@ -112,6 +112,24 @@ define Session
     ; (`unspelled_written`): all in capitals, a capital behind a small letter
     var unspelled_capitals: bool
     var unspelled_mixed: bool
+    ; THE WORDS NOT SPELLED RIGHT, KEPT (`misspelled`), on a page of their
+    ; own that is made anew with them: nine numbers a word, in the order
+    ; of the document -- the place before it and the place behind it, the
+    ; index of its dictionary, the element and own character of its first
+    ; and of its last character (NONE and 0 without one). With them what
+    ; decided besides the document (`spell_marks`: how many names make
+    ; paragraphs, how often a rule of the spelling or of the protection
+    ; was said, and of every dictionary which it is and how many words it
+    ; has), and what the document did since: 0 nothing, 1 the text of ONE
+    ; element changed (`spell_holder`), 2 more.
+    var spell_page: ref[Page]
+    var spell_words: ref[Array[u32]]
+    var spell_marks: ref[Array[size_t]]
+    var spell_has: bool
+    var spell_changed: u32
+    var spell_holder: u32
+    var spell_rules: u32
+    var spell_last: u32
 
     ; the files the document was read from, on a page of their own
     var source_page: ref[Page]
@@ -171,10 +189,11 @@ define Session
             i := i + 1
         }
         let index_page Page.allocate_page()
+        let spell_page Page.allocate_page()
         let source_page Page.allocate_page()
         let source Source.read(source_page, t, dtd, path)
         status := 0
-        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, source_page, source)
+        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source)
     }
 
     ; the pages of the session go back; the one it was opened on is its
@@ -185,6 +204,8 @@ define Session
         Page.release_page(page)
         index_page.deallocate_extensions()
         Page.release_page(index_page)
+        spell_page.deallocate_extensions()
+        Page.release_page(spell_page)
         source_page.deallocate_extensions()
         Page.release_page(source_page)
     }
@@ -1140,6 +1161,16 @@ define Session
             return refuse(inverse.node, inverse.from, inverse.to)
         carry(s, inverse)
         stale := true
+        ; (for the spelling: the text of one element, whichever run of it)
+        if run = NONE
+            spell_changed := 2
+        else if spell_changed = 0
+        {
+            spell_changed := 1
+            spell_holder := s.node
+        }
+        else if spell_changed = 1 && spell_holder <> s.node
+            spell_changed := 2
         if run = NONE
             typed_state := 2
         else if typed_state = 0
@@ -1507,6 +1538,7 @@ define Session
         kept_offset.put(1, o1)
         stale := true
         typed_state := 2
+        spell_changed := 2
         0
     }
 
@@ -4399,6 +4431,7 @@ define Session
     ; an attribute of this name says what language a part is in (`xml:lang`)
     procedure language_attribute(mutable this: ref[Session], name: String)
     {
+        spell_rules := spell_rules + 1
         let n tree.intern(name)
         var i: size_t 0
         while i < language_names.get_length()
@@ -4414,6 +4447,7 @@ define Session
     ; (what is written in another language than any: code, a file's name)
     procedure unspelled(mutable this: ref[Session], name: String)
     {
+        spell_rules := spell_rules + 1
         let n tree.intern(name)
         var i: size_t 0
         while i < unspelled_names.get_length()
@@ -4430,6 +4464,7 @@ define Session
     ; name made of words: DocBook, a name of a program's: lineWidth).
     procedure unspelled_written(mutable this: ref[Session], how: u32)
     {
+        spell_rules := spell_rules + 1
         if how = 1
             unspelled_capitals := true
         if how = 2
@@ -4511,6 +4546,7 @@ define Session
     ; the language of what no attribute says a language of
     procedure language(mutable this: ref[Session], name: String)
     {
+        spell_rules := spell_rules + 1
         let host Page.get(this as pointer[void])
         language_else := String^host(name)
     }
@@ -4661,12 +4697,225 @@ define Session
     ; begins or ends in an element whose text is not looked at
     ; (`unspelled`), and nothing in a language no dictionary is for. With
     ; `places` a line is the two places alone.
+    ;
+    ; NOT EVERY WORD OF THE DOCUMENT IS LOOKED UP FOR EVERY KEY. The words
+    ; found are kept (`spell_words`). Where nothing changed since but the
+    ; text of one element, only the words around it are looked up again:
+    ; from the end of a paragraph before the paragraph that element is in
+    ; to the first one behind it -- no word reaches across such an end,
+    ; and what is asked of the characters beside a word stops there too.
+    ; The words kept before and behind are as they were: their places are
+    ; in other elements, and the elements of the document are those they
+    ; were. After anything else -- a step that is more than text, a step
+    ; taken back, a dictionary or a word of the user's more, another rule,
+    ; another name that makes paragraphs -- all words are looked up.
     procedure misspelled(mutable this: ref[Session], mutable spells: ref[Array[ref[Spell]]], languages: ref[Array[String]], places: bool) returns String
     {
+        spell_look(spells, languages)
         var out StringBuilder()
+        var i: size_t 0
+        while i < spell_words.get_length()
+        {
+            out.append(spell_words[i] as size_t)
+            out.append " "
+            out.append(spell_words[i + 1] as size_t)
+            out.append " "
+            out.append(spell_words[i + 2] as size_t)
+            out.append " "
+            out.append(spell_words[i + 3] as size_t)
+            if places = false
+            {
+                out.append " "
+                out.append(spell_words[i + 4] as size_t)
+                var side: size_t 0
+                while side < 2
+                {
+                    if spell_words[i + 5 + (side * 2)] = NONE
+                        out.append " -1 0"
+                    else
+                    {
+                        out.append " "
+                        out.append(spell_words[i + 5 + (side * 2)] as size_t)
+                        out.append " "
+                        out.append(spell_words[i + 6 + (side * 2)] as size_t)
+                    }
+                    side := side + 1
+                }
+            }
+            out.append "\n"
+            i := i + 9
+        }
+        out.to_string()
+    }
+
+    ; the words kept are given up: all are looked up when next asked
+    procedure spell_forget(mutable this: ref[Session])
+    {
+        spell_has := false
+    }
+
+    ; how many words were looked up again when last asked: all (0), or
+    ; those around the one element whose text had changed (1), or none,
+    ; because nothing had changed (2)
+    function spell_looked(this: Session) returns i32
+        spell_last as i32
+
+    ; what decides over a word besides the document, said in numbers
+    procedure spell_marks_now(this: ref[Session], spells: ref[Array[ref[Spell]]], languages: ref[Array[String]], mutable marks: ref[Array[size_t]])
+    {
+        marks.add(blocks.get_length())
+        marks.add(spell_rules as size_t)
+        marks.add(languages.get_length())
+        var i: size_t 0
+        while i < spells.get_length()
+        {
+            marks.add((spells[i] as pointer[void]) as size_t)
+            marks.add(spells[i].words())
+            i := i + 1
+        }
+    }
+
+    ; the first word kept that begins at a place or behind it
+    function spell_first(this: Session, h: u32, at: u32) returns size_t
+    {
+        var low: size_t 0
+        var high spell_words.get_length() / 9
+        while low < high
+        {
+            let middle (low + high) / 2
+            if order(spell_words[middle * 9], spell_words[(middle * 9) + 1], h, at) < 0
+                low := middle + 1
+            else
+                high := middle
+        }
+        low
+    }
+
+    ; the words kept made what `misspelled` says of the document as it is
+    procedure spell_look(mutable this: ref[Session], mutable spells: ref[Array[ref[Spell]]], languages: ref[Array[String]])
+    {
+        var marks Array[size_t]()
+        spell_marks_now(spells, languages, &marks)
+        var same spell_has && (marks.get_length() = spell_marks.get_length())
+        var m: size_t 0
+        while same && (m < marks.get_length())
+        {
+            if marks[m] <> spell_marks[m]
+                same := false
+            m := m + 1
+        }
+        if same && (spell_changed = 0)
+        {
+            spell_last := 2
+            return
+        }
+        ; around the element whose text changed: the paragraph it is in
+        ; (or the element itself, in no paragraph), from the end of a
+        ; paragraph before it to the first one behind it
+        var around same && (spell_changed = 1)
+        var b spell_holder
+        if around
+            around := tree.is_node(b) && tree.in_document(b) && (b <> 0)
+        var sh: u32 0
+        var sa: u32 0
+        var ph: u32 0
+        var pa: u32 0
+        if around
+        {
+            var e b
+            while (e <> NONE) && (e <> 0)
+            {
+                if is_block(e)
+                {
+                    b := e
+                    break
+                }
+                e := tree.parent_of(e)
+            }
+            ph := tree.parent_of(b)
+            pa := tree.offset_of(b) + 1
+            sh := ph
+            sa := pa - 1
+            var back: u32 0
+            while (back <> 0x0A) && (back <> NONE)
+                back := advance(&sh, &sa, false)
+            ; (nothing before it: from where the document begins)
+            if back = NONE
+            {
+                sh := 0
+                sa := 0
+            }
+        }
+        var found Array[u32]()
+        var fh: u32 0
+        var fa: u32 0
+        let ended spell_walk(spells, languages, sh, sa, around, ph, pa, &found, &fh, &fa)
+        ; the words on a page of their own: those kept before, those found,
+        ; those kept behind
+        let fresh Page.allocate_page()
+        let words Array[u32]^fresh()
+        let kept Array[size_t]^fresh()
+        var first: size_t 0
+        var rest spell_words.get_length()
+        if around
+        {
+            first := spell_first(sh, sa) * 9
+            if ended = false
+                rest := spell_first(fh, fa) * 9
+        }
+        var i: size_t 0
+        if around
+        {
+            while i < first
+            {
+                words.add(spell_words[i])
+                i := i + 1
+            }
+        }
+        i := 0
+        while i < found.get_length()
+        {
+            words.add(found[i])
+            i := i + 1
+        }
+        if around
+        {
+            i := rest
+            while i < spell_words.get_length()
+            {
+                words.add(spell_words[i])
+                i := i + 1
+            }
+        }
+        m := 0
+        while m < marks.get_length()
+        {
+            kept.add(marks[m])
+            m := m + 1
+        }
+        spell_page.deallocate_extensions()
+        Page.release_page(spell_page)
+        spell_page := fresh
+        spell_words := words
+        spell_marks := kept
+        spell_has := true
+        spell_changed := 0
+        spell_last := 0
+        if around
+            spell_last := 1
+    }
+
+    ; The words not spelled right from a place on, each as its nine numbers
+    ; (see `spell_words`): to the end of the document, or with `stop` to
+    ; the first end of a paragraph at or behind the place (eh, ea) -- where
+    ; it came to stand then is said (`fh`, `fa`), and false; true where the
+    ; document ended. The place it begins at is one a word does not reach
+    ; across: where the document begins, or the end of a paragraph.
+    procedure spell_walk(mutable this: ref[Session], mutable spells: ref[Array[ref[Spell]]], languages: ref[Array[String]], sh: u32, sa: u32, stop: bool, eh_stop: u32, ea_stop: u32, mutable found: ref[Array[u32]], mutable fh_out: ref[u32], mutable fa_out: ref[u32]) returns bool
+    {
         var word Array[u32]()
-        var h: u32 0
-        var at: u32 0
+        var h sh
+        var at sa
         ; where the word began and where it ends so far
         var wh: u32 0
         var wa: u32 0
@@ -4682,6 +4931,7 @@ define Session
         ; the holder last asked about: its dictionary (-1: not looked at)
         var asked: u32 NONE
         var chosen: int 0 - 1
+        var ended true
         var going true
         while going
         {
@@ -4759,21 +5009,12 @@ define Session
                         {
                             if right = false
                             {
-                                out.append(wh as size_t)
-                                out.append " "
-                                out.append(wa as size_t)
-                                out.append " "
-                                out.append(eh as size_t)
-                                out.append " "
-                                out.append(ea as size_t)
+                                found.add(wh)
+                                found.add(wa)
+                                found.add(eh)
+                                found.add(ea)
+                                found.add(chosen as u32)
                                 var side: u32 0
-                                if places
-                                    side := 2
-                                else
-                                {
-                                    out.append " "
-                                    out.append(chosen as size_t)
-                                }
                                 while side < 2
                                 {
                                     var kind: i32 0
@@ -4781,18 +5022,21 @@ define Session
                                         kind := edge(wh, wa, true)
                                     else
                                         kind := edge(eh, ea, false)
+                                    var element: i32 0 - 1
                                     if kind = 1
+                                        element := element_index(edge_node)
+                                    if element >= 0
                                     {
-                                        out.append " "
-                                        out.append(element_index(edge_node) as size_t)
-                                        out.append " "
-                                        out.append(edge_own as size_t)
+                                        found.add(element as u32)
+                                        found.add(edge_own)
                                     }
                                     else
-                                        out.append " -1 0"
+                                    {
+                                        found.add(NONE)
+                                        found.add(0)
+                                    }
                                     side := side + 1
                                 }
-                                out.append "\n"
                             }
                         }
                     }
@@ -4800,12 +5044,23 @@ define Session
                 word.clear()
                 if c = NONE
                     going := false
+                else if stop && (c = 0x0A)
+                {
+                    ; the end of a paragraph, at or behind where to stop
+                    if order(nh, nat, eh_stop, ea_stop) >= 0
+                    {
+                        fh_out := nh
+                        fa_out := nat
+                        ended := false
+                        going := false
+                    }
+                }
             }
             last := c
             h := nh
             at := nat
         }
-        out.to_string()
+        ended
     }
 
     ; ---- what is selected, with what it is in ----
@@ -5914,6 +6169,7 @@ define Session
     ; to the user: kind 1 locked, 2 atomic. False for another kind.
     procedure protect(mutable this: ref[Session], name: String, attribute: String, value: String, kind: i32) returns bool
     {
+        spell_rules := spell_rules + 1
         if kind = 1
         {
             document.protect(name, attribute, value, P_LOCKED)
@@ -5954,6 +6210,7 @@ define Session
         {
             stale := true
             typed_state := 2
+            spell_changed := 2
             into_block(0)
             into_block(1)
         }
@@ -6035,6 +6292,7 @@ define Session
         {
             stale := true
             typed_state := 2
+            spell_changed := 2
             into_block(0)
             into_block(1)
         }
@@ -6057,6 +6315,7 @@ define Session
         source.moved(tree)
         stale := true
         typed_state := 2
+        spell_changed := 2
     }
 
     ; ---- origins ----

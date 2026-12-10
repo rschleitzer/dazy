@@ -3906,6 +3906,139 @@ define Check
         0
     }
 
+    ; The words not spelled right are kept, and after a step that changed
+    ; the text of one element only those around it are looked up again:
+    ; after steps drawn by chance over a document of DocBook's shape, what
+    ; is said from the words kept is what is said with every word looked
+    ; up -- also after a rule, a dictionary's word and a name that makes
+    ; paragraphs more.
+    procedure test_spell_kept() returns int io
+    {
+        var folder String("/tmp/dazy-test-docbook")
+        Directory.create(folder)
+        File.write_from_string("/tmp/dazy-test-docbook/docbook.dtd", File.read_to_string("tests/data/docbook.dtd"))
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "tests/data/docbook.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        s.block("para")
+        s.block("title")
+        s.block("programlisting")
+        s.block("term")
+        s.block("entry")
+        s.cell("entry")
+        s.protect("xref", "", "", 2)
+        s.protect("inlineequation", "", "", 2)
+        let loaded Spell.load(home, "SET UTF-8\n", "8\nthe\nand\nof\na\nis\nword\nit\nin\n", &status)
+        if loaded = null
+            return 2
+        var english loaded as ref[Spell]
+        var spells Array[ref[Spell]]()
+        spells.add(english)
+        var languages Array[String]()
+        languages.add(String())
+        var seed: u64 20261210
+        var around: u32 0
+        var all: u32 0
+        var none: u32 0
+        var most: size_t 0
+        var round: u32 0
+        while round < 900
+        {
+            let e s.element_node(draw(&seed, s.element_count() as u32)) as u32
+            let u s.units(e) as u32
+            let at draw(&seed, u + 1)
+            var from at
+            if draw(&seed, 4) = 0
+                from := draw(&seed, u + 1)
+            s.keep(0, e, from, false)
+            s.keep(1, e, at, false)
+            s.group()
+            let op draw(&seed, 40)
+            if op < 16
+            {
+                let what draw(&seed, 8)
+                if what = 0
+                    s.type("xy")
+                else if what = 1
+                    s.type(" ")
+                else if what = 2
+                    s.type("a-b")
+                else if what = 3
+                    s.type("it's ")
+                else if what = 4
+                    s.type(". ")
+                else if what = 5
+                    s.type("word")
+                else if what = 6
+                    s.type("-")
+                else
+                    s.type("Q")
+            }
+            else if op < 22
+                s.erase()
+            else if op = 22
+                s.break_block()
+            else if op = 23
+                s.mark("emphasis")
+            else if op = 24
+                s.unmark("emphasis")
+            else if op = 25
+                s.mark("code")
+            else if op = 26
+                s.undo()
+            else if op = 27
+                s.redo()
+            else if op = 28
+            {
+                ; two keys at two places before the words are asked for
+                s.type("zz")
+                let e2 s.element_node(draw(&seed, s.element_count() as u32)) as u32
+                let at2 draw(&seed, (s.units(e2) as u32) + 1)
+                s.keep(0, e2, at2, false)
+                s.keep(1, e2, at2, false)
+                s.group()
+                s.type("qq ")
+            }
+            ; (what decides besides the document, now and then)
+            if round = 300
+                s.unspelled("code")
+            if round = 450
+                english.add_text("xy")
+            if round = 600
+                s.block("member")
+            if round = 750
+                s.protect("emphasis", "", "", 1)
+            let kept s.misspelled(&spells, &languages, false)
+            let how s.spell_looked()
+            s.spell_forget()
+            let whole s.misspelled(&spells, &languages, false)
+            if kept.equals(whole) = false
+            {
+                print "round `round as int`, command `op as int`, looked up `how as int`: the words kept are not the words of the document"
+                return 3
+            }
+            if how = 1
+                around := around + 1
+            else if how = 2
+                none := none + 1
+            else
+                all := all + 1
+            if whole.get_length() > most
+                most := whole.get_length()
+            round := round + 1
+        }
+        print "the words not spelled right asked for after each of 900 commands: `around as int` times those around one element looked up again, `none as int` times none, `all as int` times all -- each time what every word looked up says"
+        if (around < 150) || (none < 50) || (all < 50) || (most < 500)
+            return 4
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
+        0
+    }
+
     ; the words of a document a dictionary has not, as their places
     procedure wrong_by(mutable s: ref[Session], d: ref[Spell]) returns String
     {
