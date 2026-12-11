@@ -1731,6 +1731,35 @@ export class Editor {
     return true;
   }
 
+  // ---- the files of the document ----
+  //
+  // A document of many files is one document here; a file that is ONE
+  // element -- a chapter in a file of its own -- is known as that
+  // (`core.children` says it of a row, `core.file_of` of an element), and
+  // goes where its element goes. These two are no steps of the document:
+  // it is the same before and behind them, nothing takes them back but
+  // the other, and no page is set. `on_files` is called where the
+  // document has a file more or one less: a host that saves the files
+  // counts them anew.
+
+  // An element becomes a file of its own, `name` from where the document
+  // lies ('chapters/intro.xml'). 0 done, else why not (Core.file_split).
+  async file_split(node, name) {
+    const why = await this.core.file_split(node, name);
+    if (why === 0 && this.on_files) await this.on_files();
+    return why;
+  }
+
+  // The file an element is stops being one: the element stands in the
+  // file around it. 0 done, else why not.
+  async file_join(node) {
+    const file = await this.core.file_of(node);
+    if (file < 0) return 1;
+    const why = await this.core.file_join(file);
+    if (why === 0 && this.on_files) await this.on_files();
+    return why;
+  }
+
   // ---- the catalogue ----
   //
   // What the document takes at a place, asked of the DTD's own automaton,

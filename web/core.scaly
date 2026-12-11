@@ -259,6 +259,40 @@ procedure dazy_file(file: i32) returns pointer[u8] mutable session, out, said ex
     say(session.file_text(file as u32))
 }
 
+; the file an element is, where it is all a file of the document holds (a
+; chapter in a file of its own); -1 for none
+procedure dazy_file_of(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.file_of(node as u32)
+}
+
+; a file of the document as it is named from where the document lies
+procedure dazy_file_name(file: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.file_name(file as u32))
+}
+
+; An element becomes a file of its own, named from where the document
+; lies; a reference stands in its place and the document's own file
+; declares it. 0 done; 1 no element that can be one; 2 the files are not
+; held; 3 it is a file already; 4 no name of a file there; 5 there is such
+; a file; 6 the files written so are not read as the document.
+procedure dazy_file_split(node: i32, name: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.file_split(node as u32, given(name, length)) as i32
+}
+
+; A file of the document stops being one: what it holds is written where
+; the reference to it stood. 0 done; else as above.
+procedure dazy_file_join(file: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.file_join(file as u32) as i32
+}
+
 ; 1 if a file would be written other than it was read, else 0
 procedure dazy_file_changed(file: i32) returns i32 mutable session extern {
     if session = null

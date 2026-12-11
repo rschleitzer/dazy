@@ -30,6 +30,7 @@
 
 use scaly.memory.Page
 use scaly.containers.Array
+use scaly.os.File
 use opensp.ParserState.ParserState
 use dazy.Tree.Tree
 use dazy.Tree.Step
@@ -55,6 +56,15 @@ define O_PARSER: i32 1      ; the parser had something to say (it said it on the
 define O_DTD: i32 2         ; a document without a DTD
 define O_EMPTY: i32 3       ; no document element
 define O_INVALID: i32 4     ; not valid as the steps understand it
+
+; why an element does not become a file of its own, or a file does not stop
+; being one (file_split, file_join)
+define FS_NOT: u32 1        ; no element of the document that can be a file, or no file of it
+define FS_HELD: u32 2       ; the files the document was read from are not held
+define FS_IS: u32 3         ; it is a file already
+define FS_NAME: u32 4       ; no name of a file where the document lies
+define FS_THERE: u32 5      ; there is such a file
+define FS_FAILED: u32 6     ; the files written so are not read as the document
 
 define Session
 (
@@ -272,6 +282,194 @@ define Session
         if i >= source.files()
             return false
         source.written(i).equals(source.read_of(i)) = false
+    }
+
+    ; ---- a file more, a file less ----
+
+    ; where the document's own file lies: its path up to the name
+    function directory(this: Session) returns String
+    {
+        let own source.path_of(0)
+        let slash own.last_index_of(0x2F)
+        if slash < 0
+            return String()
+        own.substring(0, (slash as size_t) + 1)
+    }
+
+    ; a file of the document as it is named from where the document lies
+    function file_name(this: Session, i: u32) returns String
+    {
+        if i >= source.files()
+            return String()
+        let path source.path_of(i)
+        let from directory()
+        if (from.get_length() > 0) and path.starts_with(from)
+            return path.substring(from.get_length(), path.get_length() - from.get_length())
+        if path.starts_with("./")
+            return path.substring(2, path.get_length() - 2)
+        path
+    }
+
+    ; The file an element is, where it is all a file of the document holds
+    ; -- a chapter in a file of its own: such an element goes with its
+    ; file wherever it goes. -1 for none.
+    function file_of(this: Session, n: u32) returns i32
+    {
+        if tree.is_node(n) = false
+            return 0 - 1
+        let g source.file_of(n)
+        if g = 0
+            return 0 - 1
+        g as i32
+    }
+
+    ; whether a file of the document is named so from where it lies: no
+    ; path out of that directory, and nothing a declaration cannot say
+    function names_file(system: String) returns bool
+    {
+        let n system.get_length()
+        if n = 0
+            return false
+        var part: size_t 0
+        var dots: size_t 0
+        var i: size_t 0
+        while i <= n
+        {
+            var c: u8 0x2F
+            if i < n
+                c := system.get(i)
+            if c = 0x2F
+            {
+                ; (no part that is empty, and none that is dots alone)
+                if (part = 0) or (dots = part)
+                    return false
+                part := 0
+                dots := 0
+            }
+            else
+            {
+                if (c < 0x20) or (c = 0x22) or (c = 0x26) or (c = 0x3C) or (c = 0x3E) or (c = 0x5C) or (c = 0x25) or (c = 0x7F)
+                    return false
+                part := part + 1
+                if c = 0x2E
+                    dots := dots + 1
+            }
+            i := i + 1
+        }
+        true
+    }
+
+    ; the name an entity gets that is the file `system`: the file's name
+    ; without what stands behind its last dot, in the characters a name
+    ; has -- and with a number behind it where one of that name is declared
+    function entity_named(this: Session, system: String) returns String
+    {
+        var from: size_t 0
+        let slash system.last_index_of(0x2F)
+        if slash >= 0
+            from := (slash as size_t) + 1
+        var to system.get_length()
+        let dot system.last_index_of(0x2E)
+        if (dot >= 0) and ((dot as size_t) > from)
+            to := dot as size_t
+        var base StringBuilder()
+        var i from
+        while i < to
+        {
+            let c system.get(i)
+            let letter ((c >= 0x41) and (c <= 0x5A)) or ((c >= 0x61) and (c <= 0x7A)) or (c = 0x5F) or (c >= 0x80)
+            let other ((c >= 0x30) and (c <= 0x39)) or (c = 0x2D) or (c = 0x2E)
+            if (i = from) and (letter = false)
+                base.append "file-"
+            if letter or other
+                base.append(system.substring(i, 1))
+            else
+                base.append "-"
+            i := i + 1
+        }
+        let name base.to_string()
+        if source.declares(name) = false
+            return name
+        var k 2
+        while true
+        {
+            var next StringBuilder()
+            next.append(name)
+            next.append "-"
+            next.append(k as size_t)
+            let tried next.to_string()
+            if source.declares(tried) = false
+                return tried
+            k := k + 1
+        }
+        name
+    }
+
+    ; the files as they are read again (Source.again) are the document's
+    ; from here on
+    procedure sourced(mutable this: ref[Session], fresh: ref[Page], next: ref[Source]) returns u32
+    {
+        if next.why <> 0
+        {
+            fresh.deallocate_extensions()
+            Page.release_page(fresh)
+            return FS_FAILED
+        }
+        source_page.deallocate_extensions()
+        Page.release_page(source_page)
+        source_page := fresh
+        source := next
+        0
+    }
+
+    ; AN ELEMENT BECOMES A FILE OF ITS OWN, named `system` from where the
+    ; document lies: in its place stands a reference to that file, and the
+    ; document's own file declares it. An element among elements: not the
+    ; document element, and none that stands in text. The document is the same -- this is
+    ; no step of it, and nothing is taken back with it; `file_join` is its
+    ; way back. 0 done; else why not (FS_).
+    procedure file_split(mutable this: ref[Session], n: u32, system: String) returns u32
+    {
+        if source.why <> 0
+            return FS_HELD
+        var fits tree.is_node(n)
+        if fits
+            fits := tree.is_element(n) and tree.in_document(n)
+        if fits
+            fits := tree.parent_of(n) <> 0
+        ; (in what takes text a file's last line end would be text)
+        if fits
+            fits := document.takes_text_at(tree.parent_of(n)) = false
+        if fits = false
+            return FS_NOT
+        if source.file_of(n) <> 0
+            return FS_IS
+        if names_file(system) = false
+            return FS_NAME
+        var joined StringBuilder()
+        joined.append(directory())
+        joined.append(system)
+        let path joined.to_string()
+        var asked path
+        if source.has_file(path) or File.exists(asked)
+            return FS_THERE
+        let name entity_named(system)
+        let fresh Page.allocate_page()
+        sourced(fresh, source.again(fresh, n, name, system, path, 0))
+    }
+
+    ; A FILE OF THE DOCUMENT STOPS BEING ONE: what it holds is written
+    ; where the reference to it stood, and its declaration goes out of the
+    ; document's own file, where it stands there. The file itself is not
+    ; touched: it lies where it lay and is no part of the document.
+    procedure file_join(mutable this: ref[Session], file: u32) returns u32
+    {
+        if source.why <> 0
+            return FS_HELD
+        if (file = 0) or (file >= source.files())
+            return FS_NOT
+        let fresh Page.allocate_page()
+        sourced(fresh, source.again(fresh, NONE, String(), String(), String(), file))
     }
 
     ; ---- the document, read ----
@@ -6165,7 +6363,9 @@ define Session
     ; as a whole; l: the user may not change it), a tab, and how it begins:
     ; the first characters (`begins`, at most `most`) of the first element
     ; in it that takes text -- of a section its heading, of a list its
-    ; first item. "" for what holds none.
+    ; first item; and for an element that is a file of its own (file_of) a
+    ; tab, the number of that file, a tab and its name. "" for what holds
+    ; none.
     procedure children(mutable this: ref[Session], n: u32, most: u32) returns String
     {
         var out StringBuilder()
@@ -6200,6 +6400,15 @@ define Session
                 let first speaks(c)
                 if first <> NONE
                     begins(first, most, 0, &out)
+                ; ... and the file it is, where it is one
+                let file file_of(c)
+                if file > 0
+                {
+                    out.append "\t"
+                    out.append(file as size_t)
+                    out.append "\t"
+                    out.append(file_name(file as u32))
+                }
                 out.append "\n"
             }
             c := tree.next_of(c)

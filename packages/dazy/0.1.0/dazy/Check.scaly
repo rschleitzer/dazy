@@ -4521,6 +4521,223 @@ define Check
         0
     }
 
+    ; one file of a document as it is written now, held against what it
+    ; must be
+    procedure named_file_is(mutable s: ref[Session], name: String, expected: String, what: int) returns int io
+    {
+        var i: u32 0
+        while i < s.file_count()
+        {
+            if s.file_name(i).equals(name)
+            {
+                let now s.file_text(i)
+                if now.equals(expected)
+                    return 0
+                print "the file `name`, case `what`:"
+                print now
+                print "expected:"
+                print expected
+                return what
+            }
+            i := i + 1
+        }
+        print "no file `name`, case `what`"
+        what
+    }
+
+    ; A book of chapters that are files: a file that is one element goes
+    ; where its element goes, and what comes in behind it comes in behind
+    ; the reference to it; an element becomes a file of its own, and a
+    ; file stops being one.
+    procedure test_source_modules() returns int io
+    {
+        let home Page.allocate_page()
+        let main String("<?xml version=\"1.0\"?>\n<!DOCTYPE book [\n<!ELEMENT book (title, (chapter|part)+)>\n<!ELEMENT part (chapter+)>\n<!ELEMENT chapter (title, para+, sect*)>\n<!ELEMENT sect (title, para+)>\n<!ELEMENT title (#PCDATA)>\n<!ELEMENT para (#PCDATA)>\n  <!ENTITY one SYSTEM \"dazy-test-book/one.xml\">\n  <!ENTITY two SYSTEM \"dazy-test-book/two.xml\">\n]>\n<book>\n  <title>Files</title>\n  &one;\n  &two;\n</book>\n")
+        let one String("<!-- the first -->\n<chapter>\n  <title>One</title>\n  <para>Its text.</para>\n</chapter>\n")
+        let two String("<chapter>\n  <title>Two</title>\n  <para>Its text.</para>\n  <sect>\n    <title>In two</title>\n    <para>Deeper.</para>\n  </sect>\n</chapter>\n")
+        File.write_from_string("/tmp/dazy-test-book.xml", main)
+        var parts String("/tmp/dazy-test-book")
+        Directory.create(parts)
+        File.write_from_string("/tmp/dazy-test-book/one.xml", one)
+        File.write_from_string("/tmp/dazy-test-book/two.xml", two)
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-book.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        if (s.source_why() <> 0) or (s.file_count() <> 3)
+            return 2
+        let book s.element_node(0) as u32
+        let c1 s.element_node(2) as u32
+        let c2 s.element_node(5) as u32
+        let sect s.element_node(8) as u32
+        ; the chapters are files, the book and the section are none
+        if (s.file_of(book) <> (0 - 1)) or (s.file_of(c1) <> 1) or (s.file_of(c2) <> 2) or (s.file_of(sect) <> (0 - 1))
+            return 3
+        if s.file_name(1).equals("dazy-test-book/one.xml") = false
+        {
+            print(s.file_name(1))
+            return 4
+        }
+        ; ... and the rows of the structure say so
+        let rows s.children(book, 8)
+        if (rows.contains("\ttitle\tt\tFiles\n") = false) or (rows.contains("\tchapter\te\tOne\t1\tdazy-test-book/one.xml\n") = false) or (rows.contains("\tchapter\te\tTwo\t2\tdazy-test-book/two.xml\n") = false)
+        {
+            print(s.children(book, 8))
+            return 5
+        }
+        let was s.xml(0)
+        ; both chapters laid into a part: the references stand in the part,
+        ; and the files are what they were
+        s.group()
+        if s.wrap_in(book, 1, 3, "part", "") <> 1
+            return 10
+        var r named_file_is(s, "dazy-test-book.xml", with(main, "  &one;\n  &two;\n", "  <part>\n    &one;\n    &two;\n  </part>\n"), 11)
+        if r <> 0
+            return r
+        if s.file_changed(1) or s.file_changed(2)
+            return 12
+        s.undo()
+        if s.file_changed(0) or s.file_changed(1) or s.file_changed(2)
+            return 13
+        ; a chapter that comes in behind the first is in the book's file,
+        ; behind the reference
+        s.group()
+        if s.make(book, 2, "chapter", "") <> 1
+            return 20
+        r := named_file_is(s, "dazy-test-book.xml", with(main, "  &one;\n", "  &one;\n  <chapter>\n    <title/>\n    <para/>\n  </chapter>\n"), 21)
+        if r <> 0
+            return r
+        if s.file_changed(1) or s.file_changed(2)
+            return 22
+        s.undo()
+        ; a chapter taken out: the reference stays, to a file that holds
+        ; no element
+        s.group()
+        if s.replace_text(false, book, 1, 2, "") <> 1
+            return 30
+        if s.file_changed(0) or s.file_changed(2)
+            return 31
+        r := named_file_is(s, "dazy-test-book/one.xml", "<!-- the first -->\n\n", 32)
+        if r <> 0
+            return r
+        s.undo()
+        if s.file_changed(1)
+            return 33
+        ; what cannot be a file, and what is one
+        if (s.file_split(book, "x.xml") <> 1) or (s.file_split(c1, "x.xml") <> 3)
+            return 40
+        if (s.file_split(sect, "../x.xml") <> 4) or (s.file_split(sect, "/x.xml") <> 4) or (s.file_split(sect, "a//b.xml") <> 4) or (s.file_split(sect, "a\"b.xml") <> 4) or (s.file_split(sect, "") <> 4)
+            return 41
+        if s.file_split(sect, "dazy-test-book/one.xml") <> 5
+            return 42
+        ; THE SECTION A FILE OF ITS OWN: a reference in its place, the
+        ; declaration behind the others and indented as they are, and the
+        ; document is the same
+        if s.file_split(sect, "dazy-test-book/in two.xml") <> 0
+            return 50
+        if (s.source_why() <> 0) or (s.file_count() <> 4)
+            return 51
+        if s.xml(0).equals(was) = false
+            return 52
+        r := named_file_is(s, "dazy-test-book.xml", with(main, "two.xml\">\n", "two.xml\">\n  <!ENTITY in-two SYSTEM \"dazy-test-book/in two.xml\">\n"), 53)
+        if r <> 0
+            return r
+        r := named_file_is(s, "dazy-test-book/two.xml", "<chapter>\n  <title>Two</title>\n  <para>Its text.</para>\n  &in-two;\n</chapter>\n", 54)
+        if r <> 0
+            return r
+        r := named_file_is(s, "dazy-test-book/in two.xml", "<sect>\n    <title>In two</title>\n    <para>Deeper.</para>\n  </sect>\n", 55)
+        if r <> 0
+            return r
+        if s.file_of(sect) <> 3
+            return 56
+        ; a character typed in it is in that file, and taken back
+        let deeper s.element_node(10) as u32
+        s.group()
+        if s.replace_text(false, deeper, 0, 0, "X") <> 1
+            return 57
+        r := named_file_is(s, "dazy-test-book/in two.xml", "<sect>\n    <title>In two</title>\n    <para>XDeeper.</para>\n  </sect>\n", 58)
+        if r <> 0
+            return r
+        s.undo()
+        ; a second of that name is another entity
+        let p2 s.element_node(7) as u32
+        if s.file_split(p2, "in two.xml") <> 0
+            return 59
+        r := named_file_is(s, "dazy-test-book/two.xml", "<chapter>\n  <title>Two</title>\n  &in-two-2;\n  &in-two;\n</chapter>\n", 60)
+        if r <> 0
+            return r
+        ; ... AND NO FILE ANY MORE, both: every file is what it was read as
+        if (s.file_join(s.file_of(p2) as u32) <> 0) or (s.file_join(s.file_of(sect) as u32) <> 0)
+            return 61
+        if (s.file_count() <> 3) or (s.xml(0).equals(was) = false)
+            return 62
+        r := named_file_is(s, "dazy-test-book.xml", main, 63)
+        if r <> 0
+            return r
+        r := named_file_is(s, "dazy-test-book/two.xml", two, 64)
+        if r <> 0
+            return r
+        ; a chapter's file laid into the book's: with what it held before
+        ; the chapter, and without its declaration
+        if s.file_join(1) <> 0
+            return 70
+        r := named_file_is(s, "dazy-test-book.xml", with(with(main, "  <!ENTITY one SYSTEM \"dazy-test-book/one.xml\">\n", ""), "  &one;\n", "  <!-- the first -->\n<chapter>\n  <title>One</title>\n  <para>Its text.</para>\n</chapter>\n"), 71)
+        if r <> 0
+            return r
+        if (s.file_count() <> 2) or (s.file_of(c1) <> (0 - 1)) or (s.file_of(c2) <> 1)
+            return 72
+        ; a new chapter made a file, and the chapter taken back: the file
+        ; is referred to, and holds no element
+        s.group()
+        if s.make(book, 2, "chapter", "") <> 1
+            return 80
+        let made s.element_node(5) as u32
+        if s.file_split(made, "three.xml") <> 0
+            return 81
+        r := named_file_is(s, "three.xml", "<chapter>\n  <title/>\n  <para/>\n</chapter>\n", 82)
+        if r <> 0
+            return r
+        s.undo()
+        r := named_file_is(s, "three.xml", "\n", 83)
+        if r <> 0
+            return r
+        s.redo()
+        r := named_file_is(s, "three.xml", "<chapter>\n  <title/>\n  <para/>\n</chapter>\n", 84)
+        if r <> 0
+            return r
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
+        ; a file that begins as a file may -- with a text declaration: that
+        ; is no part of what it holds, and does not go into the file around
+        ; it; and an element that stands in text becomes no file
+        let home2 Page.allocate_page()
+        let main2 String("<?xml version=\"1.0\"?>\n<!DOCTYPE book [\n<!ELEMENT book (title, chapter+)>\n<!ELEMENT chapter (title, para+)>\n<!ELEMENT title (#PCDATA)>\n<!ELEMENT para (#PCDATA|em)*>\n<!ELEMENT em (#PCDATA)>\n<!ENTITY c SYSTEM \"dazy-test-book/declared.xml\">\n]>\n<book>\n  <title>T</title>\n  &c;\n</book>\n")
+        File.write_from_string("/tmp/dazy-test-book2.xml", main2)
+        File.write_from_string("/tmp/dazy-test-book/declared.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<chapter>\n  <title>C</title>\n  <para>A <em>word</em>.</para>\n</chapter>\n")
+        let opened2 Session.open(home2, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-book2.xml", &status)
+        if opened2 = null
+            return 90
+        var s2 opened2 as ref[Session]
+        if (s2.source_why() <> 0) or (s2.file_count() <> 2)
+            return 91
+        let chapter s2.element_node(2) as u32
+        if s2.file_of(chapter) <> 1
+            return 92
+        if s2.file_split(s2.element_node(5) as u32, "em.xml") <> 1
+            return 93
+        if s2.file_join(1) <> 0
+            return 94
+        r := named_file_is(s2, "dazy-test-book2.xml", with(with(main2, "<!ENTITY c SYSTEM \"dazy-test-book/declared.xml\">\n", ""), "  &c;\n", "  <chapter>\n  <title>C</title>\n  <para>A <em>word</em>.</para>\n</chapter>\n"), 95)
+        if r <> 0
+            return r
+        s2.close()
+        home2.deallocate_extensions()
+        Page.release_page(home2)
+        0
+    }
+
     ; what the catalogue of a place says of a name: 0 it is not there, else
     ; 1, and 2 more if it can be made, 4 more if it must have an attribute
     procedure offered(catalogue: String, name: String) returns int

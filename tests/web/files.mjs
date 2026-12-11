@@ -23,7 +23,9 @@
 // and of the document of three files: a character typed in a file of an
 // entity is in that file; a reference to an entity whose text changed is
 // that text; an element taken out takes its line with it; an element that
-// comes in begins a line as its neighbours do.
+// comes in begins a line as its neighbours do; a file that is one element
+// is said to be that, an element becomes a file of its own and is none
+// again, and every file is then as it was read.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -263,7 +265,35 @@ if (d) {
   await changed('a character in a marked section', async () => core.replace_text(await element('item', 1), 5, 6, 'c'),
     { 'three.xml': letter.replace('<![CDATA[a < b]]>', 'c &lt; b') });
   if (file('first.xml') < 0 || file('second.xml') < 0) fail(`the files of the entities are ${d.paths.join(', ')}`);
+
+  // a file that is one element is that element's: the second part is one
+  // paragraph; the first holds two, and is no element's
+  if (await core.file_of(p3) !== file('second.xml') || await core.file_of(p1) !== -1 || await core.file_of(p2) !== -1 || await core.file_of(list) !== -1)
+    fail(`the files the elements are: ${await core.file_of(p1)}, ${await core.file_of(p2)}, ${await core.file_of(p3)}, ${await core.file_of(list)}`);
+  const rows = await core.children(await element('letter'));
+  if (rows.map(row => row.file_name).join('|') !== '|||parts/second.xml|') fail(`the rows say the files: ${JSON.stringify(rows.map(row => [row.name, row.file, row.file_name]))}`);
+  // the list becomes a file of its own, and is none again
+  const xml = await core.xml();
+  const refused = [await core.file_split(await element('letter'), 'x.xml'), await core.file_split(p3, 'x.xml'), await core.file_split(list, '../x.xml'), await core.file_split(list, 'parts/first.xml')];
+  if (refused.join() !== '1,3,4,5') fail(`what does not become a file says why: ${refused.join()}`);
+  if (await core.file_split(list, 'parts/the list.xml') !== 0) fail('the list does not become a file');
+  else {
+    const names = [], now = [];
+    for (let i = 0, n = await core.file_count(); i < n; i++) { names.push(await core.file_name(i)); now.push(await core.file(i)); }
+    if (names.join() !== 'three.xml,parts/first.xml,parts/second.xml,parts/the list.xml') fail(`the files of the letter are ${names.join()}`);
+    const expected = letter.replace('<!ENTITY who "dazy">\n', '<!ENTITY who "dazy">\n<!ENTITY the-list SYSTEM "parts/the list.xml">\n').replace(/<list>[^]*<\/list>/, '&the-list;');
+    if (now[0] !== expected) fail(`the letter with its list in a file is\n${now[0]}\nand not\n${expected}`);
+    if (now[3] !== '<list>\n    <item mark="1">one</item>\n    <item mark="2">two, <![CDATA[a < b]]></item>\n  </list>\n') fail(`the file of the list is\n${now[3]}`);
+    if (now[1] !== first || now[2] !== second) fail('the other files are not what they were');
+    if (await core.xml() !== xml || !(await core.source()).held || await core.file_of(list) !== 3) fail('the document is not the same, or its files are not held');
+    await core.group();
+    await core.replace_text(await element('item', 0), 0, 0, 'N');
+    if ((await core.file(3)).includes('<item mark="1">None</item>') === false || await core.file(0) !== expected) fail('a character typed in the list is not in its file alone');
+    await core.undo();
+    if (await core.file_join(3) !== 0) fail('the file of the list does not stop being one');
+    await as_read(d, 'the list a file of its own and none again');
+  }
 }
 
 if (failed) { console.log(`dazy-files: FAIL -- ${failed}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-files: PASS (the letter, the book and a letter of three files written as they were read; a character typed ${total} times, each one line of one file; eight changes, each what it is in the files)`);
+console.log(`dazy-files: PASS (the letter, the book and a letter of three files written as they were read; a character typed ${total} times, each one line of one file; eight changes, each what it is in the files; an element a file of its own, and none again)`);

@@ -17,9 +17,13 @@
 ;                          written (ms)], ...]
 ;   GET /file/<path>       one of them
 ;   PUT /file/<path>       one of them written: the body is the file
+;   PUT /new/<path>        a file that is NOT there made, with the
+;                          directories above it: a part of a document
+;                          that became a file of its own. A file that is
+;                          there is never written this way (409)
 ;   PUT /pdf/<path>?at=n   the PDF of a document of the directory, written
-;                          beside it under its name (book.xml: book.pdf)
-;                          -- the one file the page makes. It comes in
+;                          beside it under its name (book.xml: book.pdf).
+;                          It comes in
 ;                          pieces: `at` is where the piece begins, 0 the
 ;                          first, and a piece that does not go on where
 ;                          the file ends is refused
@@ -41,8 +45,10 @@
 ; WHAT IS REACHED. The files under the directory, by paths that do not
 ; climb out of it; nothing whose name, or the name of a directory above
 ; it, begins with a dot (the repository's own files stay the
-; repository's). Only a file that is there is written: the page saves what
-; it read, it makes no file.
+; repository's). A file that is there is written only as that file: the
+; page saves what it read. And it makes a file only where none is: a part
+; of a document that became a file of its own (/new), and a PDF beside its
+; document.
 
 package scaly 0.2.0
 package http 0.2.0
@@ -286,8 +292,7 @@ procedure file_read(req: ref[Request], mutable res: ref[Response]) mutable stati
 
 ; The PDF of a document, written beside it: the path names the DOCUMENT,
 ; which must be there, and what is written is the file of its name with
-; .pdf in the place of its ending -- made if it is not there, the one file
-; this program makes.
+; .pdf in the place of its ending -- made if it is not there.
 procedure pdf_write(req: ref[Request], mutable res: ref[Response])
 {
     if may_write(req) = false
@@ -460,6 +465,56 @@ procedure file_write(req: ref[Request], mutable res: ref[Response])
     refuse(res, 204)
 }
 
+; A file of the directory that is not there, made: what an element of a
+; document is written into that became a file of its own. Never a file
+; that is there -- that is written as the file it is, or not at all.
+procedure file_new(req: ref[Request], mutable res: ref[Response])
+{
+    if may_write(req) = false
+    {
+        refuse(res, 403)
+        return
+    }
+    let decoded percent_decode(req.param("path"), false)
+    let rel decoded.as_slice()
+    if reachable(rel) = false or rel.length = 0 or rel[rel.length - 1] = 47
+    {
+        refuse(res, 404)
+        return
+    }
+    let d desk()
+    var path joined(d.root, rel)
+    if File.exists(path) or Directory.exists(path)
+    {
+        refuse(res, 409)
+        return
+    }
+    ; the directories above it, as far as they are not there
+    var i: size_t 0
+    while i < rel.length
+    {
+        if rel[i] = 47
+        {
+            var above joined(d.root, rel.subslice(0, i))
+            if Directory.exists(above) = false
+            {
+                if Directory.create(above) = false
+                {
+                    refuse(res, 500)
+                    return
+                }
+            }
+        }
+        i := i + 1
+    }
+    if File.write_bytes(path, req.body) = false
+    {
+        refuse(res, 500)
+        return
+    }
+    refuse(res, 204)
+}
+
 procedure usage() returns int
 {
     print "usage: dazy-serve [--port n] [--dictionary <language>=<path without .aff and .dic>]... --page <page-dir> <directory> [document [stylesheet [declaration]]]"
@@ -540,6 +595,7 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
     app.get("/tree", &tree)
     app.get("/file/{path...}", &file_read)
     app.put("/file/{path...}", &file_write)
+    app.put("/new/{path...}", &file_new)
     app.get("/dictionary/{name}", &dictionary)
     app.put("/pdf/{path...}", &pdf_write)
     app.get("/{path...}", &page_file)

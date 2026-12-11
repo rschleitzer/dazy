@@ -122,8 +122,16 @@ try {
     if (typeof ResizeObserver === 'function') new ResizeObserver(under).observe(top_bar);
 
     // the files it was read from, and whether it differs from them
-    const texts = new Texts(core, desk);
+    // (a file that was written is laid before the libraries: they read
+    // the document from what they have when it is opened anew)
+    const texts = new Texts(core, desk, { wrote: (path, bytes) => {
+      files['/work/' + path] = bytes;
+      core.files.write('/work/' + path, bytes);
+      engine.files.write('/work/' + path, bytes);
+    } });
     const held = await texts.begin();
+    // (an element became a file of its own, or a file stopped being one)
+    editor.on_files = () => texts.renew();
     let changed = false, saving = false, resting = 0;
     // (what was said stays until the next key or button: `said_now`)
     let said_now = false;

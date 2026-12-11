@@ -7,6 +7,7 @@
 //   const texts = new Texts(core, desk);
 //   await texts.begin();                          // false: the files are not held (texts.why)
 //   await texts.save();                           // { written, moved, failed }: paths
+//   await texts.renew();                          // the document has a file more, or one less
 //
 //
 // And a file that changed in the directory under the page -- another hand
@@ -25,6 +26,8 @@ const NOT_READ = /\.(pdf|rtf|fot|esis|zip|gz|tgz|wasm|o|a|dylib|so|exe|mp4|mov)$
 export const is_read = path => !NOT_READ.test(path);
 
 export const same_bytes = (a, b) => {
+  // (null: a file that is not there)
+  if (a === null || b === null) return a === b;
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
@@ -84,6 +87,15 @@ export class Desk {
   // a file written; true when it is
   async write(path, bytes) {
     const answer = await fetch(this.#file(path), { method: 'PUT', headers: { 'X-Dazy': '1', 'Content-Type': 'application/octet-stream' }, body: bytes });
+    return answer.status === 204;
+  }
+
+  // a file that is not there made, with the directories above it -- what
+  // a part of a document is written into that became a file of its own;
+  // true when it is, false also where there is such a file
+  async make(path, bytes) {
+    const answer = await fetch(`${this.base}/new/${path.split('/').map(encodeURIComponent).join('/')}`,
+      { method: 'PUT', headers: { 'X-Dazy': '1', 'Content-Type': 'application/octet-stream' }, body: bytes });
     return answer.status === 204;
   }
 
@@ -147,16 +159,25 @@ const bytes_of = (text, mark) => {
 // directory: what the core would write of each is held against what lies
 // there, and written when it is another.
 export class Texts {
-  constructor(core, desk, { work = '/work' } = {}) {
+  // `wrote(path, bytes)` is told every file that was written: the page
+  // lays it before its libraries, which read the document again from what
+  // they have when it is opened anew.
+  constructor(core, desk, { work = '/work', wrote = null } = {}) {
     this.core = core;
     this.desk = desk;
     this.work = work;
+    this.wrote = wrote;
     this.held = false;
     this.why = null;
     this.paths = [];
     // the bytes of every file as they lie in the directory, as far as
     // this page knows: as they were read, then as they were last written
+    // -- null for a file that is not there yet: a part of the document
+    // that became a file of its own and was not saved since
     this.lying = [];
+    // files that were the document's and are not any more, with what
+    // lies there of them: they are the document's again as they lie
+    this.left = new Map();
   }
 
   // the path in the directory of a path the core names
@@ -185,11 +206,29 @@ export class Texts {
     return true;
   }
 
+  // THE DOCUMENT HAS A FILE MORE, OR ONE LESS (Core.file_split,
+  // file_join): its files are counted anew. What lies in the directory of
+  // each is what lay there; of a new one nothing lies there.
+  async renew() {
+    const lay = new Map([...this.left, ...this.paths.map((path, i) => [path, this.lying[i]])]);
+    const paths = [], lying = [];
+    const count = await this.core.file_count();
+    for (let i = 0; i < count; i++) {
+      const path = this.#path(await this.core.file_path(i));
+      paths.push(path);
+      lying.push(lay.get(path) ?? null);
+      lay.delete(path);
+    }
+    this.left = new Map([...lay].filter(([, bytes]) => bytes !== null));
+    this.paths = paths;
+    this.lying = lying;
+  }
+
   // the paths of the files that would be written
   async changed() {
     const out = [];
     for (let i = 0; i < this.paths.length; i++)
-      if (!same_bytes(await this.core.file_bytes(i), this.lying[i])) out.push(this.paths[i]);
+      if (this.lying[i] === null || !same_bytes(await this.core.file_bytes(i), this.lying[i])) out.push(this.paths[i]);
     return out;
   }
 
@@ -198,16 +237,38 @@ export class Texts {
   // it -- is left alone: `moved`. { written, moved, failed }: paths.
   async save() {
     const written = [], moved = [], failed = [];
-    for (let i = 0; i < this.paths.length; i++) {
+    // (the new files first: a file that refers to one is written when
+    // that one is there)
+    const order = this.paths.map((_, i) => i).sort((a, b) => (this.lying[a] === null ? 0 : 1) - (this.lying[b] === null ? 0 : 1));
+    let stopped = false;
+    for (const i of order) {
       const now = await this.core.file_bytes(i);
-      if (same_bytes(now, this.lying[i])) continue;
       const path = this.paths[i];
+      if (this.lying[i] === null) {
+        // a file of the document that is not there yet: made -- and where
+        // there is such a file, it is another hand's and stays
+        if (await this.desk.make(path, now)) {
+          this.lying[i] = now;
+          written.push(path);
+          if (this.wrote) this.wrote(path, now);
+        } else {
+          let there = null;
+          try { there = await this.desk.read(path); } catch { /* not there, and not made */ }
+          (there ? moved : failed).push(path);
+          // (what refers to it is not written then)
+          stopped = true;
+        }
+        continue;
+      }
+      if (same_bytes(now, this.lying[i])) continue;
+      if (stopped) { failed.push(path); continue; }
       let there;
       try { there = await this.desk.read(path); } catch { failed.push(path); continue; }
       if (!same_bytes(there, this.lying[i])) { moved.push(path); continue; }
       if (await this.desk.write(path, now)) {
         this.lying[i] = now;
         written.push(path);
+        if (this.wrote) this.wrote(path, now);
       } else failed.push(path);
     }
     return { written, moved, failed };
@@ -252,6 +313,9 @@ export class Texts {
         continue;
       }
       if (same_bytes(lies, this.lying[i])) continue;
+      // (a file this document is to make, and another hand made one of
+      // that name: neither gives way)
+      if (this.lying[i] === null) { conflicts.push(path); continue; }
       if (same_bytes(mine[i], this.lying[i])) next[path] = lies;
       else {
         const both = merge3(text_of(this.lying[i]), text_of(mine[i]), text_of(lies));

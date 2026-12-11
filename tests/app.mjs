@@ -23,7 +23,13 @@
 // the engine writes of the document as it stands has the pages shown and
 // is written beside the document, in pieces, and for no document that is
 // not there; two texts made of one are brought together line by line
-// (merge.mjs); a file written in the directory is seen and taken in -- as
+// (merge.mjs); a chapter of a book becomes a file of its own: nothing is
+// written until the book is saved, then the new file is made and the
+// book's file refers to it, and the book opens from the directory as the
+// same pages; a change in the chapter is written into its file; the file
+// taken back into the book's leaves the book's file as it was and the
+// chapter's lying where it lay; the server makes no file where one is;
+// a file written in the directory is seen and taken in -- as
 // it lies there, with what was typed here in another file or in other
 // lines of the same, not at all where both changed a line or where it is
 // no document --, a part in a new file with the document that names it,
@@ -69,8 +75,14 @@ async function open(desk, name, stylesheet, declaration) {
   t = performance.now();
   const opened = await editor.open(name);
   if (opened.status !== 0) throw new Error(`${name} is not opened (${opened.status})\n${opened.messages}`);
-  const texts = new Texts(core, desk);
+  // (as the page: a file that was written is laid before the libraries)
+  const texts = new Texts(core, desk, { wrote: (path, bytes) => {
+    files['/work/' + path] = bytes;
+    core_files.write('/work/' + path, bytes);
+    engine_files.write('/work/' + path, bytes);
+  } });
   await texts.begin();
+  editor.on_files = () => texts.renew();
   // what the page does with files that changed in the directory (local.mjs)
   const lay = async (next, whole) => {
     for (const [path, bytes] of Object.entries(next)) {
@@ -420,5 +432,56 @@ check(on_disk('parts/second.xml').length === second.length + 1 && on_disk('parts
   check(JSON.stringify(e.editor.description) !== before, 'and the pages are set by it');
 }
 
+// ---- a chapter of a book becomes a file of its own, and is none again ----
+{
+  const put = (path, body, headers = { 'X-Dazy': '1' }) => status(path, { method: 'PUT', headers, body });
+  check(await put('/new/made.xml', 'x', {}) === 403 && await put('/new/made.xml', 'x', { 'X-Dazy': '1', Origin: 'http://elsewhere.example' }) === 403, 'a file is not made without the field of the page, or from another origin');
+  check(await put('/new/letter.xml', 'x') === 409 && on_disk('letter.xml').startsWith('<?xml'), 'no file is made where one is');
+  const not_made = [await put('/new/.made', 'x'), await put('/new/sub/.made/a.xml', 'x'), await put('/new/sub%2F..%2F..%2Fmade.xml', 'x'), await put('/new/%2Ftmp%2Fmade.xml', 'x'), await put('/new/parts', 'x')];
+  check(not_made.join() === '404,404,404,404,409', `nor one whose name begins with a dot, out of the directory, or where a directory is (${not_made.join()})`);
+  check(!existsSync(join(directory, 'made.xml')) && !existsSync(join(directory, '.made')) && !existsSync(join(directory, 'sub')), 'and none of that made a file');
+  const book_before = on_disk('docbook.xml');
+  const b = await open(new Desk(base), 'docbook.xml', 'docbook.dsl', 'xml.dcl');
+  const pages = JSON.stringify(b.editor.description.pages.map(page => page.length ?? 0)), count = b.editor.description.pages.length;
+  const rows = async () => b.core.children((await b.core.children(0))[0].node);
+  const chapter = (await rows()).find(row => row.name === 'chapter');
+  check(chapter.file === -1 && (await rows()).every(row => row.file === -1), 'a book of one file: no element is a file of its own');
+  check(await b.editor.file_split(chapter.node, 'chapters/first.xml') === 0, 'a chapter becomes a file of its own');
+  const now = (await rows()).find(row => row.node === chapter.node);
+  check(now.file === 1 && now.file_name === 'chapters/first.xml', `and the structure says so: ${JSON.stringify(now)}`);
+  check(b.texts.paths.join() === 'docbook.xml,chapters/first.xml' && (await b.texts.changed()).join() === 'docbook.xml,chapters/first.xml', `the book has two files to write (${(await b.texts.changed()).join()})`);
+  check(on_disk('docbook.xml') === book_before && !existsSync(join(directory, 'chapters')), 'and nothing is written until it is saved');
+  check(!b.editor.stale && !await b.core.can_undo(), 'no page is set anew for it, and it is no step that is taken back');
+  saved = await b.texts.save();
+  check(saved.written.join() === 'chapters/first.xml,docbook.xml' && saved.moved.length + saved.failed.length === 0, `saved: the new file, then the book's (${JSON.stringify(saved)})`);
+  const book_split = on_disk('docbook.xml');
+  check(book_split.includes('<!DOCTYPE book SYSTEM "docbook.dtd" [\n  <!ENTITY first SYSTEM "chapters/first.xml">\n]>') && book_split.includes('\n  &first;\n') && !book_split.includes('<chapter id="first">'),
+    `the book's file declares the chapter's and refers to it: ${JSON.stringify(book_split.slice(0, 260))}`);
+  check(on_disk('chapters/first.xml').startsWith('<chapter id="first">\n') && on_disk('chapters/first.xml').endsWith('</chapter>\n'), 'the chapter is in its file');
+  check((await b.texts.changed()).length === 0 && (await b.texts.save()).written.length === 0, 'saved: nothing more to write');
+  // the book as it lies there now, opened by another page
+  const again = await open(new Desk(base), 'docbook.xml', 'docbook.dsl', 'xml.dcl');
+  check(again.texts.held && again.texts.paths.join() === 'docbook.xml,chapters/first.xml' && again.editor.description.pages.length === count
+    && JSON.stringify(again.editor.description.pages.map(page => page.length ?? 0)) === pages && await again.core.xml() === await b.core.xml(),
+    `the book opens from its two files as the same document and the same pages (${again.texts.paths.join()}, ${again.editor.description.pages.length} of ${count})`);
+  // a character typed in the chapter is written into the chapter's file
+  const title = (await b.core.children(chapter.node))[0];
+  await b.editor.go_to(title.node);
+  await b.editor.insert('Q');
+  saved = await b.texts.save();
+  check(saved.written.join() === 'chapters/first.xml' && on_disk('docbook.xml') === book_split, `a change in the chapter is written into its file (${JSON.stringify(saved)})`);
+  await b.editor.undo();
+  await b.texts.save();
+  // a file of that name is there now: a second chapter does not become it
+  const second = (await rows()).filter(row => row.name === 'chapter')[1];
+  check(await b.editor.file_split(second.node, 'chapters/first.xml') === 5 && await b.editor.file_split(second.node, '../second.xml') === 4 && await b.editor.file_split(chapter.node, 'x.xml') === 3,
+    'a file that is there is not written over, a name out of the directory is none, and a file is not made a file');
+  // ... and the chapter no file of its own any more
+  check(await b.editor.file_join(chapter.node) === 0 && b.texts.paths.join() === 'docbook.xml' && (await b.texts.changed()).join() === 'docbook.xml', 'the chapter is taken back into the book\'s file');
+  saved = await b.texts.save();
+  check(saved.written.join() === 'docbook.xml' && on_disk('docbook.xml') === book_before, `saved: the book's file is what it was before (${JSON.stringify(saved)})`);
+  check(existsSync(join(directory, 'chapters', 'first.xml')), 'and the chapter\'s file lies where it lay: it is no part of the book');
+}
+
 if (failed) { console.log(`dazy-app: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-app: PASS (${checks} checks: what the server refuses; a letter read from the directory through it, set, typed into and saved where it lies; a file another hand wrote left alone; keys that do not wait for their pages; a letter of three files saved into the file that changed; the PDF written beside the text; files that changed in the directory taken in, with what was changed here, and left alone where both changed the same lines)`);
+console.log(`dazy-app: PASS (${checks} checks: what the server refuses; a letter read from the directory through it, set, typed into and saved where it lies; a file another hand wrote left alone; keys that do not wait for their pages; a letter of three files saved into the file that changed; the PDF written beside the text; a chapter made a file of its own and taken back; files that changed in the directory taken in, with what was changed here, and left alone where both changed the same lines)`);

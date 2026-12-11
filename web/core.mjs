@@ -141,6 +141,23 @@ export class Core {
   // a file as it is to be written for the document as it stands
   file(file = 0) { return this.#said('dazy_file', [file]); }
   async file_changed(file) { return await this.#ask('dazy_file_changed', [file]) === 1; }
+  // A FILE THAT IS ONE ELEMENT -- a chapter in a file of its own -- goes
+  // where its element goes. The file an element is: its number, -1 for
+  // an element that is none.
+  file_of(node) { return this.#ask('dazy_file_of', [node]); }
+  // a file as it is named from where the document lies
+  file_name(file) { return this.#said('dazy_file_name', [file]); }
+  // An element becomes a file of its own, `name` from where the document
+  // lies ('chapters/intro.xml'): a reference stands in its place and the
+  // document's own file declares it. No step of the document -- nothing
+  // takes it back but `file_join`. The files are counted anew after it.
+  // 0 done, else why not: 1 no element that can be a file, 2 the files
+  // are not held, 3 it is a file already, 4 no name of a file there, 5
+  // there is such a file, 6 the files written so are not the document.
+  file_split(node, name) { return this.#ask('dazy_file_split', [node], [name]); }
+  // A file of the document stops being one: what it holds is written
+  // where the reference to it stood, and the file lies where it lay.
+  file_join(file) { return this.#ask('dazy_file_join', [file]); }
   // ... as the bytes a file is written with (a text made of them and
   // written again has lost a byte order mark)
   file_bytes(file = 0) {
@@ -579,14 +596,17 @@ export class Core {
   }
   // THE STRUCTURE, level by level: the elements a node holds (node 0, the
   // document: its one element), [{ node, name, holds, text, whole, locked,
-  // begins }] -- `holds`: it holds elements; `text`: it takes text;
-  // `whole`: it comes and goes as a whole; `begins`: the first characters
-  // (at most `most`) of the first element in it that takes text.
+  // begins, file, file_name }] -- `holds`: it holds elements; `text`: it
+  // takes text; `whole`: it comes and goes as a whole; `begins`: the first
+  // characters (at most `most`) of the first element in it that takes
+  // text; `file`: the file it is, where it is a file of its own (-1 else),
+  // and `file_name` that file's name from where the document lies.
   async children(node, most = 48) {
     const said = await this.#said('dazy_children', [node, most]);
     return said.split('\n').filter(line => line).map(line => {
-      const [number, name, flags, begins] = line.split('\t');
-      return { node: Number(number), name, holds: flags.includes('e'), text: flags.includes('t'), whole: flags.includes('w'), locked: flags.includes('l'), begins: (begins ?? '').trim() };
+      const [number, name, flags, begins, file, file_name] = line.split('\t');
+      return { node: Number(number), name, holds: flags.includes('e'), text: flags.includes('t'), whole: flags.includes('w'), locked: flags.includes('l'), begins: (begins ?? '').trim(),
+        file: file === undefined ? -1 : Number(file), file_name: file_name ?? '' };
     });
   }
   // how many elements an element is with those in it

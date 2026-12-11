@@ -41,7 +41,9 @@ The document an editor works on, in `packages/dazy/<version>/dazy/`:
   before it that no tree has -- the line it begins and how far it is
   indented, a comment. The files are read a second time beside the tree the
   parser made of them, tag by tag and character by character, and a
-  document is written from them.
+  document is written from them. A file that is one element is known as
+  that element's; an element becomes a file of its own, and a file stops
+  being one.
 
 - `Session.scaly` — a document held open for a host: steps asked with a
   holder, offsets and a text or a name; a handful of places (a caret, the
@@ -68,8 +70,8 @@ writes.
 And the editor for the texts of this machine, in `app/`: `serve.scaly` is a
 program that serves the editor's page to a browser of this machine and is
 that page's hands at one directory -- it says what files are in it, hands
-them out, and writes one back --, `page/` is the page, and `build.sh`
-builds both:
+them out, writes one back, and makes one where none is --, `page/` is the
+page, and `build.sh` builds both:
 
 ```sh
 app/build.sh <dir>
@@ -614,6 +616,47 @@ element that moved out of an element which is gone goes with it. Not here:
 an element that was not read and takes text is written on one line; what
 was read stays indented as it was where it stands deeper or less deep now.
 
+**A book of many files is edited as one book, and its files stay its
+files.** A file that is ONE element -- a chapter in a file of its own,
+with nothing beside it but white space and comments -- is known as that
+element's (`file_of(node)`; the rows of `children()` say it, and the tree
+shows the file's name at the end of the row). Such a file goes where its
+element goes: chapters laid into a part stand in the part as the
+references to their files, and the files are not touched; a chapter that
+comes in behind one comes in behind the reference, in the file around it,
+not in the chapter's file. An element becomes a file of its own
+(`file_split(node, name)`, the name a path from where the document lies:
+`chapters/scope.xml`; an element among elements -- not the document
+element, and none that stands in text): a reference stands in its place, the document's own
+file declares the entity in its document type declaration -- behind the
+others and indented as they are, in a subset it gets if it had none --,
+and the element with all in it is the new file, byte for byte what it was
+where it stood. And a file stops being one (`file_join(file)`): what it
+held stands where the reference stood, and its declaration goes. The two
+are each other's way back: a chapter made a file and taken back leaves
+every file as it was read. Neither is a step of the document -- the tree
+is the same, no page is set, and nothing is taken back with it: the files
+are written as they would then be and read again beside the tree, as they
+are when a document is opened, so what the library holds afterwards is
+what it holds of a document read from those files, and it says no if they
+would not be this document. In the tree both are in the menu of a row ("a
+file of its own", which asks for the name and proposes one beside the
+files of the neighbours, and "no file of its own"). The application writes
+a new file when the document is saved -- the new file first, then the
+files that refer to it -- and never where a file of that name lies. A
+standard of a megabyte is split into its 13 chapters in a third of a
+second, and opened from its 14 files it is the same document
+(`Check.test_source_modules`, `tests/web/files.mjs`, `tests/app.mjs`). Not
+here: a file that holds more than one element, or text, is nobody's -- it
+is written as it was read, and an element of it that moves is written
+where it stands, into the file around it; an element taken out leaves its
+file referred to and holding no element; a file that stopped being one
+lies where it lay, the library deletes nothing; the element in its new
+file keeps the indentation it had where it stood; what was erased before a
+file came or went and is brought back by taking steps back is written as
+the tree writes it, not as it was read; no file is renamed, and none that
+lies there is put into a document.
+
 A text is edited where it lies (`app/`). The directory it lies in is read
 into the two libraries -- every file of it but what is large or no text: a
 book's DTD, its stylesheets with all they include, its figures --, the
@@ -622,8 +665,10 @@ that changed back where they were read from. Nothing is uploaded and
 nothing downloaded. A file another hand has written since it was read is
 not written over: that is said, and it stays as that hand left it. The
 program listens on 127.0.0.1 alone and answers only a request that names it
-by that address; it writes only for its own page, only a file that is
-there, and reaches nothing whose name begins with a dot.
+by that address; it writes only for its own page, a file that is there
+only as that file, a new one -- a part of a document that became a file of
+its own -- only where none lies, and reaches nothing whose name begins
+with a dot.
 
 A file that changes in the directory while its document is open -- another
 hand wrote it, a program did -- is noticed and taken in: when the window
@@ -652,8 +697,7 @@ its file, under its name (`book.xml`: `book.pdf`): the engine that set the
 pages shown writes it, from the same text with the same stylesheet, so its
 pages are those pages; for the book of 314 pages that is 15 MB in 1.8 s,
 byte for byte what the engine writes of the files once they are saved. It
-is the one file the program makes, and only beside a document that is
-there. Not here: the fonts of the machine -- the page sets with the
+is written only beside a document that is there. Not here: the fonts of the machine -- the page sets with the
 standard fonts, which have no file, and so does its PDF; an engine started
 on the machine with its fonts breaks other lines.
 
