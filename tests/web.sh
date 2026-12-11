@@ -28,7 +28,9 @@
 # With an engine that keeps what it made (dazzle's Session): docbook.mjs
 # once more, and tests/web/keys.mjs -- the same keys drawn by chance given
 # to an editor with such an engine and to one whose engine sets the whole
-# document every time, their pages held against each other.
+# document every time, their pages held against each other. And
+# tests/web/far.mjs: a key in the middle of a long book -- how many pages
+# the engine says for it, which is a few.
 #
 # The engine: DAZZLE_WEB names a directory with engine.wasm, engine.mjs,
 # library.mjs and wasi.mjs (what dazzle's web/build.sh dazzle <dir> writes);
@@ -95,4 +97,7 @@ docbook=$?
 kept=$?
 "$NODE" --no-warnings tests/web/keys.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
 keys=$?
-[ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ]
+# a key far into a long book
+"$NODE" --no-warnings tests/web/far.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
+far=$?
+[ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]

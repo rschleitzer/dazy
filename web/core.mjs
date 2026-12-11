@@ -158,6 +158,35 @@ export class Core {
   // A file of the document stops being one: what it holds is written
   // where the reference to it stood, and the file lies where it lay.
   file_join(file) { return this.#ask('dazy_file_join', [file]); }
+  // A file of the document is named anew, from where the document lies:
+  // its declaration says so, and the library has it under that name. What
+  // lies under the old name is the host's to move. 0 done; 7 it is not
+  // declared in the document's own file; else as `file_split`.
+  file_rename(file, name) { return this.#ask('dazy_file_rename', [file], [name]); }
+  // Whether a file is of the document as it stands: the reference to it
+  // is written. A file whose element was taken out with the reference to
+  // it is not -- it lies where it lay, and is not to be written.
+  async file_live(file) { return await this.#ask('dazy_file_live', [file]) === 1; }
+  // the file that begins before an element, where one does; -1 for none
+  file_begins(node) { return this.#ask('dazy_file_begins', [node]); }
+  // A FILE THAT LIES THERE BECOMES A PART OF THE DOCUMENT at a place
+  // between elements (unit `at` of `holder`). The library has not what the
+  // file holds, so this is no step of the document: { why: 0, files } says
+  // the files as they would be with the reference to it ({ path: text }),
+  // for a host to lay before a parser and open the document anew -- which
+  // says whether the document takes what the file holds there. Else why
+  // not: 8 there is no such file, 3 it is a part of the document, and as
+  // `file_split`.
+  file_include(holder, at, name) {
+    return this.#one(async () => {
+      const why = await this.#call('dazy_file_include', [holder, at], [name]);
+      if (why !== 0) return { why, files: {} };
+      const said = await this.#call('dazy_file_included');
+      const parts = this.library.text(said, await this.#call('dazy_length')).split('\x01'), files = {};
+      for (let i = 0; i + 1 < parts.length; i += 2) files[parts[i]] = parts[i + 1];
+      return { why, files };
+    });
+  }
   // ... as the bytes a file is written with (a text made of them and
   // written again has lost a byte order mark)
   file_bytes(file = 0) {
@@ -260,8 +289,14 @@ export class Core {
   // that command
   refusals() { return this.#ask('dazy_refused_count'); }
   // why the last step asked was refused, and the node that was in the way
+  // (`missed`, of content a declaration does not allow: { how, name, takes }
+  // -- how: 'element' not taken (its `name`), 'text' not taken, 'more'
+  // must follow, 'nothing' is held; `takes`: what the declaration takes at
+  // that place, names and 'text'. null for another reason.)
   async refusal() {
-    return { reason: await this.#ask('dazy_refused_reason'), detail: await this.#ask('dazy_refused_detail'), node: await this.#ask('dazy_refused_node') };
+    const said = (await this.#said('dazy_refused_said')).split('\t');
+    const missed = said.length < 3 ? null : { how: { e: 'element', t: 'text', m: 'more', n: 'nothing' }[said[0]] ?? '', name: said[1], takes: said[2].split(' ').filter(name => name) };
+    return { reason: await this.#ask('dazy_refused_reason'), detail: await this.#ask('dazy_refused_detail'), node: await this.#ask('dazy_refused_node'), missed };
   }
 
   // ---- rules ----
@@ -599,14 +634,16 @@ export class Core {
   // begins, file, file_name }] -- `holds`: it holds elements; `text`: it
   // takes text; `whole`: it comes and goes as a whole; `begins`: the first
   // characters (at most `most`) of the first element in it that takes
-  // text; `file`: the file it is, where it is a file of its own (-1 else),
-  // and `file_name` that file's name from where the document lies.
+  // text; `file`: the file it is, where it is a file of its own
+  // (`file_whole`), or the file that begins with it and holds more (-1 for
+  // neither), and `file_name` that file's name from where the document
+  // lies.
   async children(node, most = 48) {
     const said = await this.#said('dazy_children', [node, most]);
     return said.split('\n').filter(line => line).map(line => {
-      const [number, name, flags, begins, file, file_name] = line.split('\t');
+      const [number, name, flags, begins, file, file_name, how] = line.split('\t');
       return { node: Number(number), name, holds: flags.includes('e'), text: flags.includes('t'), whole: flags.includes('w'), locked: flags.includes('l'), begins: (begins ?? '').trim(),
-        file: file === undefined ? -1 : Number(file), file_name: file_name ?? '' };
+        file: file === undefined ? -1 : Number(file), file_name: file_name ?? '', file_whole: how === 'w' };
     });
   }
   // how many elements an element is with those in it

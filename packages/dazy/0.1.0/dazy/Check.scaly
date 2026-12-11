@@ -1713,6 +1713,12 @@ define Check
             return 40
         if (s.refused_reason() <> (R_INVALID as i32)) || (s.refused_detail() <> (V_CONTENT as i32))
             return 41
+        ; ... with what was not taken, and what the letter takes there
+        if s.refused_said().equals("t\t\thead") = false
+        {
+            print(s.refused_said())
+            return 42
+        }
         ; a node that is not there
         if s.replace_text(false, 4000, 0, 0, "x") <> 0
             return 42
@@ -4414,11 +4420,11 @@ define Check
             return r
         s.undo()
 
-        ; an attribute changed: the tag is written anew, and nothing else
+        ; an attribute changed: its value is another, in the tag as it was read
         s.group()
         if s.set_attribute(false, p2, "role", "y") <> 1
             return 40
-        r := file_is(s, with(file, "<p\n     role = \"x\"  >", "<p role=\"y\">"), 41)
+        r := file_is(s, with(file, "role = \"x\"  >", "role = \"y\"  >"), 41)
         if r <> 0
             return r
         s.undo()
@@ -4581,7 +4587,7 @@ define Check
         }
         ; ... and the rows of the structure say so
         let rows s.children(book, 8)
-        if (rows.contains("\ttitle\tt\tFiles\n") = false) or (rows.contains("\tchapter\te\tOne\t1\tdazy-test-book/one.xml\n") = false) or (rows.contains("\tchapter\te\tTwo\t2\tdazy-test-book/two.xml\n") = false)
+        if (rows.contains("\ttitle\tt\tFiles\n") = false) or (rows.contains("\tchapter\te\tOne\t1\tdazy-test-book/one.xml\tw\n") = false) or (rows.contains("\tchapter\te\tTwo\t2\tdazy-test-book/two.xml\tw\n") = false)
         {
             print(s.children(book, 8))
             return 5
@@ -4611,18 +4617,49 @@ define Check
         if s.file_changed(1) or s.file_changed(2)
             return 22
         s.undo()
-        ; a chapter taken out: the reference stays, to a file that holds
-        ; no element
+        ; a chapter taken out takes the reference to its file along, and
+        ; the file is no part of the document then: it is not written
         s.group()
         if s.replace_text(false, book, 1, 2, "") <> 1
             return 30
-        if s.file_changed(0) or s.file_changed(2)
+        if s.file_changed(2) or (s.file_live(1) = true) or (s.file_live(2) = false) or (s.file_live(0) = false)
             return 31
-        r := named_file_is(s, "dazy-test-book/one.xml", "<!-- the first -->\n\n", 32)
+        r := named_file_is(s, "dazy-test-book.xml", with(main, "  &one;\n", ""), 32)
         if r <> 0
             return r
+        ; ... and it is a part of it again as a file that lies there: the
+        ; files as they would be with it say the reference, at its place,
+        ; and no declaration more
+        if (s.file_include(book, 1, "dazy-test-book/nothing.xml") <> 8) or (s.file_include(book, 1, "dazy-test-book/two.xml") <> 3) or (s.file_include(book, 9, "dazy-test-book/one.xml") <> 1) or (s.file_include(c2, 0, "../x.xml") <> 4)
+            return 34
+        if s.file_include(book, 1, "dazy-test-book/one.xml") <> 0
+            return 35
+        var said StringBuilder()
+        said.append "/tmp/dazy-test-book.xml"
+        said.append(0x01 as char)
+        said.append(main)
+        said.append(0x01 as char)
+        if s.included.equals(said.to_string()) = false
+        {
+            print(s.included)
+            return 36
+        }
+        ; behind the last, and a file that is not declared
+        File.write_from_string("/tmp/dazy-test-book/more.xml", "<chapter>\n  <title>More</title>\n  <para>Its text.</para>\n</chapter>\n")
+        if s.file_include(book, 2, "dazy-test-book/more.xml") <> 0
+            return 37
+        var more StringBuilder()
+        more.append "/tmp/dazy-test-book.xml"
+        more.append(0x01 as char)
+        more.append(with(with(with(main, "  &one;\n", ""), "two.xml\">\n", "two.xml\">\n  <!ENTITY more SYSTEM \"dazy-test-book/more.xml\">\n"), "  &two;\n", "  &two;\n  &more;\n"))
+        more.append(0x01 as char)
+        if s.included.equals(more.to_string()) = false
+        {
+            print(s.included)
+            return 38
+        }
         s.undo()
-        if s.file_changed(1)
+        if s.file_changed(1) or (s.file_live(1) = false)
             return 33
         ; what cannot be a file, and what is one
         if (s.file_split(book, "x.xml") <> 1) or (s.file_split(c1, "x.xml") <> 3)
@@ -4678,6 +4715,25 @@ define Check
         r := named_file_is(s, "dazy-test-book/two.xml", two, 64)
         if r <> 0
             return r
+        ; A FILE NAMED ANEW: its declaration says the new name, the file is
+        ; what it was, and the document is the same
+        if (s.file_rename(0, "x.xml") <> 1) or (s.file_rename(2, "dazy-test-book/one.xml") <> 5) or (s.file_rename(2, "../x.xml") <> 4)
+            return 65
+        if s.file_rename(2, "dazy-test-book/second.xml") <> 0
+            return 66
+        if (s.file_count() <> 3) or (s.xml(0).equals(was) = false) or (s.file_of(c2) <> 2)
+            return 67
+        r := named_file_is(s, "dazy-test-book.xml", with(main, "<!ENTITY two SYSTEM \"dazy-test-book/two.xml\">", "<!ENTITY two SYSTEM \"dazy-test-book/second.xml\">"), 68)
+        if r <> 0
+            return r
+        r := named_file_is(s, "dazy-test-book/second.xml", two, 69)
+        if r <> 0
+            return r
+        if s.file_rename(2, "dazy-test-book/two.xml") <> 0
+            return 73
+        r := named_file_is(s, "dazy-test-book.xml", main, 74)
+        if r <> 0
+            return r
         ; a chapter's file laid into the book's: with what it held before
         ; the chapter, and without its declaration
         if s.file_join(1) <> 0
@@ -4699,10 +4755,13 @@ define Check
         if r <> 0
             return r
         s.undo()
-        r := named_file_is(s, "three.xml", "\n", 83)
-        if r <> 0
-            return r
+        ; (the files in the order the document enters them: the new one
+        ; before the second chapter's)
+        if s.file_live(1) or (s.file_live(2) = false)
+            return 83
         s.redo()
+        if s.file_live(1) = false
+            return 85
         r := named_file_is(s, "three.xml", "<chapter>\n  <title/>\n  <para/>\n</chapter>\n", 84)
         if r <> 0
             return r

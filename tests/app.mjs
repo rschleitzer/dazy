@@ -27,21 +27,26 @@
 // written until the book is saved, then the new file is made and the
 // book's file refers to it, and the book opens from the directory as the
 // same pages; a change in the chapter is written into its file; the file
-// taken back into the book's leaves the book's file as it was and the
-// chapter's lying where it lay; the server makes no file where one is;
+// named anew lies under its new name when the book is saved; the chapter
+// taken out takes the reference along and leaves its file alone, and the
+// file that lies there is a part of the book again -- not where the book
+// does not take it; the file taken back into the book's leaves the book's
+// file as it was and the chapter's lying where it lay; the server makes
+// and names no file where one is;
 // a file written in the directory is seen and taken in -- as
 // it lies there, with what was typed here in another file or in other
-// lines of the same, not at all where both changed a line or where it is
-// no document --, a part in a new file with the document that names it,
+// lines of the same, as it lies there where both changed a line, not at
+// all where it is no document --, a file that is gone from the directory
+// made again with the next save, a part in a new file with the document that names it,
 // and a stylesheet without the document being opened anew.
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import process from 'node:process';
 
-const [page_dir, address, directory] = process.argv.slice(2);
+const [page_dir, address, directory, fonts_directory, fonts_real] = process.argv.slice(2);
 if (!address) {
   console.log('usage: node app.mjs <page-dir> <address> [directory]');
   process.exit(2);
@@ -52,7 +57,7 @@ const { Core } = await load('core.mjs');
 const { Engine } = await load('engine.mjs');
 const wasi = await load('wasi.mjs');
 const { Editor, prolog_of } = await load('editor.mjs');
-const { Desk, Texts, Watch } = await load('desk.mjs');
+const { Desk, Texts, Watch, fonts_wanted } = await load('desk.mjs');
 const { merge3, common } = await load('merge.mjs');
 const core_module = await WebAssembly.compile(readFileSync(join(page_dir, 'core.wasm')));
 const engine_module = await WebAssembly.compile(readFileSync(join(page_dir, 'engine.wasm')));
@@ -63,14 +68,18 @@ const check = (ok, text) => { checks++; if (!ok) { failed++; if (failures.length
 const ms = t => Math.round(performance.now() - t);
 
 // a document of the directory, open and set
-async function open(desk, name, stylesheet, declaration) {
+// (`more`: files laid beside those of the directory -- fonts, as the page
+// lays those of the machine before the engine)
+async function open(desk, name, stylesheet, declaration, more = {}) {
   let t = performance.now();
   const { files } = await desk.files();
   const read_ms = ms(t);
+  Object.assign(files, more);
+  const with_fonts = Object.keys(more).some(path => path.startsWith('/fonts/'));
   if (!files['/work/' + name]) throw new Error(`${name} is not in the directory`);
   const core_files = new wasi.MemoryFiles(files), engine_files = new wasi.MemoryFiles(files);
   const core = new Core(core_module, { cwd: '/work', files: core_files });
-  const engine = new Engine(engine_module, { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: engine_files });
+  const engine = new Engine(engine_module, { env: { DAZZLE_FONTS: with_fonts ? '/fonts' : '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: engine_files });
   const editor = new Editor({ core, engine, prolog: prolog_of(new TextDecoder().decode(files['/work/' + name])), stylesheet, declaration });
   t = performance.now();
   const opened = await editor.open(name);
@@ -82,7 +91,7 @@ async function open(desk, name, stylesheet, declaration) {
     engine_files.write('/work/' + path, bytes);
   } });
   await texts.begin();
-  editor.on_files = () => texts.renew();
+  editor.on_files = how => texts.renew(how);
   // what the page does with files that changed in the directory (local.mjs)
   const lay = async (next, whole) => {
     for (const [path, bytes] of Object.entries(next)) {
@@ -167,6 +176,43 @@ check(elsewhere === 403, `a request that names another host is not answered (${e
   check(await status('/dictionary/fr.aff') === 404 && await status('/dictionary/en.xml') === 404 && await status('/dictionary/en') === 404 && await status('/dictionary/..%2Fletter.aff') === 404,
     'no other language, no other file');
   check(await status('/dictionary/en.aff', { method: 'PUT', headers: { 'X-Dazy': '1' }, body: 'x' }) !== 204, 'a dictionary is not written');
+}
+
+// ---- the fonts the program was started with ----
+if (fonts_directory) {
+  const fonts = await desk.fonts();
+  const lying = { 'Tiny.ttf': readFileSync(join(fonts_directory, 'Tiny.ttf')), 'Tiny Bold.ttf': readFileSync(join(fonts_directory, 'more', 'Tiny Bold.ttf')), 'Other.otf': readFileSync(join(fonts_directory, 'Other.otf')) };
+  check(fonts.length === 3 && fonts.every(([name, size]) => lying[name] && lying[name].length === size) && new Set(fonts.map(f => f[0])).size === 3,
+    `the font files are said, those a directory below too, and nothing that is no font: ${JSON.stringify(fonts)}`);
+  let same = true;
+  for (const [n, [name]] of fonts.entries()) { const bytes = await desk.font(n); if (bytes.length !== lying[name].length || !bytes.every((b, i) => b === lying[name][i])) same = false; }
+  check(same, 'each is read by its place in the list');
+  check(await status('/font/3') === 404 && await status('/font/x') === 404 && await status('/font/-1') === 404 && await status('/font/') === 404 && await status('/font/0%2F..%2Fnotes.txt') === 404 && await status('/font/00000000') === 404,
+    'no other place, and nothing that is no number');
+  check(await status('/font/0', { method: 'PUT', headers: { 'X-Dazy': '1' }, body: 'x' }) !== 204 && readFileSync(join(fonts_directory, fonts[0][0] === 'Tiny Bold.ttf' ? 'more' : '', fonts[0][0])).length === fonts[0][1], 'a font is not written');
+  // which of them a document is set with
+  const sheet = '(define %body-font-family% "Tiny") (make paragraph font-family-name: "Nonesuch Sans")';
+  const wanted = fonts_wanted(fonts, [sheet]);
+  check(wanted.length === 2 && wanted.every(([n, name, family]) => fonts[n][0] === name && family === 'Tiny') && wanted.some(w => w[1] === 'Tiny Bold.ttf'),
+    `the files of a family a stylesheet names, in every style: ${JSON.stringify(wanted)}`);
+  check(fonts_wanted(fonts, ['font-family-name: "Helvetica"']).length === 0 && fonts_wanted(fonts, [sheet], 3).length === 0, 'none where no stylesheet names one, and none above the size taken');
+  const machine = [['Arial Bold Italic.ttf', 9], ['Arial Unicode.ttf', 9], ['ArialHB.ttc', 9], ['Times New Roman.ttf', 9], ['Georgia.ttf', 9], ['Courier New Italic.ttf', 9], ['Apple Symbols.ttf', 9]];
+  check(JSON.stringify(fonts_wanted(machine, []).map(w => w[2])) === '["Arial","Times New Roman","Courier New","Apple Symbols"]',
+    `and the faces an engine takes where a family is missing or lacks a character, named by no stylesheet: ${JSON.stringify(fonts_wanted(machine, []).map(w => w[1]))}`);
+  // a page set with a font file (the two synthetic fonts of dazzle's tests)
+  if (fonts_real) {
+    const more = { '/work/tiny.dsl': new TextEncoder().encode(readFileSync(join(directory, 'letter.dsl'), 'utf8').replace(/"Helvetica"/g, '"Tiny"')) };
+    const plain = await open(desk, 'letter.xml', 'tiny.dsl', 'xml.dcl', more);
+    for (const [n, name] of fonts_wanted(fonts, [new TextDecoder().decode(more['/work/tiny.dsl'])])) more['/fonts/' + name] = await desk.font(n);
+    const p = await open(desk, 'letter.xml', 'tiny.dsl', 'xml.dcl', more);
+    const files_of = editor => editor.description.fonts.filter(f => !f.standard).map(f => f.file);
+    check(files_of(plain.editor).length === 0 && files_of(p.editor).includes('/fonts/Tiny.ttf'), `the pages are set with the font file laid before the engine: ${JSON.stringify(files_of(p.editor))}, and with the standard fonts without it`);
+    const line = p.editor.geometry.lines.find(l => l.runs.length > 0);
+    await p.editor.click(line.page, line.x + 1000, line.top + line.height / 2);
+    await p.editor.insert('F');
+    const bytes = await p.editor.pdf(), text = bytes ? new TextDecoder('latin1').decode(bytes) : '';
+    check(text.startsWith('%PDF-') && /\/FontFile2\b/.test(text) && !/\/FontFile2\b/.test(new TextDecoder('latin1').decode(await plain.editor.pdf())), 'and the PDF embeds it');
+  }
 }
 
 // ---- the letter: typed, saved ----
@@ -333,6 +379,7 @@ check(on_disk('parts/second.xml').length === second.length + 1 && on_disk('parts
   is(merge3(t('a', 'b', 'c', 'd', 'e'), t('a', 'c', 'd', 'e'), t('a', 'b', 'c', 'd', 'E', 'f')), t('a', 'c', 'd', 'E', 'f'), 0, 'a line gone here, one changed there');
   is(merge3(t('a', 'b'), t('a', 'x'), t('a', 'x')), t('a', 'x'), 0, 'both made the same of it');
   is(merge3(t('a', 'b', 'c'), t('a', 'x', 'c'), t('a', 'y', 'c')), t('a', 'x', 'c'), 1, 'a line both changed, each its own way, is a conflict');
+  is(merge3(t('a', 'b', 'c', 'd'), t('a', 'x', 'c', 'm'), t('a', 'y', 'c', 'd'), 'theirs'), t('a', 'y', 'c', 'm'), 1, 'asked so, a line both changed is theirs, and what one changed is kept');
   let wrong = 0;
   for (let round = 0; round < 200; round++) {
     let seed = round * 7919 + 13;
@@ -387,17 +434,34 @@ check(on_disk('parts/second.xml').length === second.length + 1 && on_disk('parts
   saved = await d.texts.save();
   check(saved.written.join() === 'three.xml' && on_disk('three.xml') === mine, `saved over what lay there: ${JSON.stringify(saved)}`);
   await watch.look();
-  // both in the same line: a conflict -- nothing is taken in, and nothing written over
+  // both in the same line: what lies there goes before what was done here
+  // -- that line is theirs, and what was typed in another is kept
   await into_line(0);
   await d.editor.insert('Q');
-  xml = await d.core.xml();
+  await into_line(-1);
+  await d.editor.insert('W');
   write('three.xml', on_disk('three.xml').replace('<head>', '<head>Theirs: '));
   const theirs = on_disk('three.xml');
   got = await taken();
-  check(got.conflicts.join() === 'three.xml' && got.taken.length === 0 && !got.opened, `a line both changed is a conflict: ${JSON.stringify(got)}`);
-  check(await d.core.xml() === xml && await d.core.can_undo(), 'the document stays as it is, with what can be taken back');
+  check(got.overruled.join() === 'three.xml' && got.taken.join() === 'three.xml' && got.opened && got.failed.length === 0, `a line both changed is taken as it lies there: ${JSON.stringify(got)}`);
+  const now = new TextDecoder().decode(await d.core.file_bytes(0));
+  check(now.includes('<head>Theirs: ') && now.split('\n').find(line => line.includes('<head>')) === theirs.split('\n').find(line => line.includes('<head>')), 'that line is theirs: what was typed in it is gone');
+  check((await d.texts.changed()).length === 1 && /W/.test(new TextDecoder().decode(await d.core.file_bytes((await d.texts.changed())[0] === 'three.xml' ? 0 : d.texts.paths.indexOf((await d.texts.changed())[0])))),
+    `and what was typed elsewhere is kept, to be saved (${(await d.texts.changed()).join()})`);
   saved = await d.texts.save();
-  check(saved.moved.join() === 'three.xml' && on_disk('three.xml') === theirs, `and what lies there is not written over: ${JSON.stringify(saved)}`);
+  check(saved.moved.length + saved.failed.length === 0 && saved.written.length === 1, `saved: ${JSON.stringify(saved)}`);
+  await watch.look();
+  // a file of the document that is gone from the directory: said, and made again with the next save
+  {
+    const lay_there = readFileSync(join(directory, 'parts', 'first.xml'));
+    rmSync(join(directory, 'parts', 'first.xml'));
+    const seen = await watch.look();
+    const gone = await d.texts.gone(seen.gone);
+    check(seen.gone.join() === 'parts/first.xml' && gone.join() === 'parts/first.xml' && (await d.texts.changed()).join() === 'parts/first.xml', `a file that is gone is seen, and is to be written (${seen.gone.join()}; ${(await d.texts.changed()).join()})`);
+    saved = await d.texts.save();
+    check(saved.written.join() === 'parts/first.xml' && readFileSync(join(directory, 'parts', 'first.xml')).equals(lay_there), `saved: it lies there again as it lay (${JSON.stringify(saved)})`);
+    await watch.look();
+  }
   // what lies there is no document: not taken in, the document as it was
   const e = await open(new Desk(base), 'three.xml', 'letter.dsl', 'xml.dcl');
   const watch_e = new Watch(desk3, await desk3.tree());
@@ -476,12 +540,56 @@ check(on_disk('parts/second.xml').length === second.length + 1 && on_disk('parts
   const second = (await rows()).filter(row => row.name === 'chapter')[1];
   check(await b.editor.file_split(second.node, 'chapters/first.xml') === 5 && await b.editor.file_split(second.node, '../second.xml') === 4 && await b.editor.file_split(chapter.node, 'x.xml') === 3,
     'a file that is there is not written over, a name out of the directory is none, and a file is not made a file');
+  // the file named anew: nothing moves until the book is saved, then the
+  // file lies under its new name and the book's file says so
+  check(await b.editor.file_rename(second.node, 'x.xml') === 1 && await b.editor.file_rename(chapter.node, 'letter.xml') === 5, 'what is no file is not named anew, and no file gets the name of one that lies there');
+  check(await b.editor.file_rename(chapter.node, 'chapters/one.xml') === 0 && b.texts.paths.join() === 'docbook.xml,chapters/one.xml' && (await b.texts.changed()).join() === 'docbook.xml,chapters/one.xml',
+    `the chapter's file is named anew (${b.texts.paths.join()}; ${(await b.texts.changed()).join()})`);
+  check(existsSync(join(directory, 'chapters', 'first.xml')) && !existsSync(join(directory, 'chapters', 'one.xml')) && on_disk('docbook.xml') === book_split, 'and lies where it lay until the book is saved');
+  saved = await b.texts.save();
+  check(saved.written.join() === 'chapters/one.xml,docbook.xml' && saved.moved.length + saved.failed.length === 0, `saved: ${JSON.stringify(saved)}`);
+  check(!existsSync(join(directory, 'chapters', 'first.xml')) && on_disk('chapters/one.xml').startsWith('<chapter id="first">') && on_disk('docbook.xml') === book_split.replace('"chapters/first.xml"', '"chapters/one.xml"'),
+    'the file lies under its new name, and the book\'s file declares it so');
+  check(await put('/move/made.xml?from=letter.xml', '', {}) === 403 && await put('/move/letter.xml?from=book.xml', '') === 409 && await put('/move/made.xml?from=nothing.xml', '') === 404
+    && await put('/move/.made?from=letter.xml', '') === 404 && await put('/move/made.xml?from=.hidden', '') === 404 && !existsSync(join(directory, 'made.xml')) && existsSync(join(directory, 'letter.xml')),
+    'the server names no file anew without the field of the page, over a file that is there, from none, or to or from a name with a dot');
+  // ... and with its first name again
+  check(await b.editor.file_rename(chapter.node, 'chapters/first.xml') === 0, 'a file is given the name again it was read under');
+  saved = await b.texts.save();
+  check(saved.written.join() === 'chapters/first.xml,docbook.xml' && existsSync(join(directory, 'chapters', 'first.xml')) && !existsSync(join(directory, 'chapters', 'one.xml')) && on_disk('docbook.xml') === book_split,
+    `saved: every file as it was before (${JSON.stringify(saved)})`);
+  // a chapter that is a file, taken out, takes the reference to its file
+  // along: the file is no part of the book then, and is not written
+  const third = (await rows()).filter(row => row.name === 'chapter')[2];
+  check(await b.editor.file_split(third.node, 'chapters/third.xml') === 0 && (await b.texts.save()).written.join() === 'chapters/third.xml,docbook.xml', 'the third chapter a file of its own, saved');
+  const book_two = on_disk('docbook.xml'), third_before = on_disk('chapters/third.xml');
+  check(await b.editor.erase_element(third.node) && (await b.texts.changed()).join() === 'docbook.xml', `a chapter that is a file, taken out: the book's file alone is another (${(await b.texts.changed()).join()})`);
+  saved = await b.texts.save();
+  check(saved.written.join() === 'docbook.xml' && on_disk('chapters/third.xml') === third_before && !on_disk('docbook.xml').includes('&third;') && on_disk('docbook.xml').includes('&first;'),
+    `saved: the reference is gone and the file lies as it lay (${JSON.stringify(saved)})`);
+  // ... and the file that lies there becomes a part of the book again:
+  // where the book does not take a chapter it does not, and the book is as it was
+  const book_of = async () => (await b.core.children(0))[0].node;
+  let got = await b.texts.include((await rows()).filter(row => row.name === 'chapter')[1].node, 0, 'chapters/third.xml', b.lay);
+  check(got.why === 9 && got.opened && (await b.texts.changed()).length === 0 && (await rows()).filter(row => row.name === 'chapter').length === 2, `a chapter is no part of a chapter: ${JSON.stringify(got)}`);
+  check((await b.texts.include(await book_of(), 3, 'chapters/nothing.xml', b.lay)).why === 8 && (await b.texts.include(await book_of(), 3, 'chapters/first.xml', b.lay)).why === 3, 'a file that is not there is none, and none that is a part of the book');
+  got = await b.texts.include(await book_of(), 3, 'chapters/third.xml', b.lay);
+  const back = (await rows()).filter(row => row.name === 'chapter');
+  check(got.why === 0 && back.length === 3 && back[2].file === 2 && back[2].file_name === 'chapters/third.xml' && (await b.texts.changed()).join() === 'docbook.xml',
+    `the file is a part of the book again, at its place: ${JSON.stringify(got)} ${JSON.stringify(back.map(row => row.file_name))} (${(await b.texts.changed()).join()})`);
+  saved = await b.texts.save();
+  // (the reference begins a line as its neighbours do: the empty line that stood before it is not made again)
+  const lines = text => text.replace(/\n\n+/g, '\n');
+  check(saved.written.join() === 'docbook.xml' && lines(on_disk('docbook.xml')) === lines(book_two) && on_disk('docbook.xml').includes('\n  &third;\n') && on_disk('chapters/third.xml') === third_before,
+    `saved: the book's file as it was with that chapter in its file, but for an empty line (${JSON.stringify(saved)})\n${on_disk('docbook.xml').slice(0, 400)}`);
+  check(await b.editor.file_join(back[2].node) === 0 && (await b.texts.save()).written.join() === 'docbook.xml' && lines(on_disk('docbook.xml')) === lines(book_split), 'and that chapter no file of its own any more: the book\'s file as before');
+  chapter.node = back[0].node;
   // ... and the chapter no file of its own any more
   check(await b.editor.file_join(chapter.node) === 0 && b.texts.paths.join() === 'docbook.xml' && (await b.texts.changed()).join() === 'docbook.xml', 'the chapter is taken back into the book\'s file');
   saved = await b.texts.save();
-  check(saved.written.join() === 'docbook.xml' && on_disk('docbook.xml') === book_before, `saved: the book's file is what it was before (${JSON.stringify(saved)})`);
+  check(saved.written.join() === 'docbook.xml' && lines(on_disk('docbook.xml')) === lines(book_before), `saved: the book's file is what it was before (${JSON.stringify(saved)})`);
   check(existsSync(join(directory, 'chapters', 'first.xml')), 'and the chapter\'s file lies where it lay: it is no part of the book');
 }
 
 if (failed) { console.log(`dazy-app: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-app: PASS (${checks} checks: what the server refuses; a letter read from the directory through it, set, typed into and saved where it lies; a file another hand wrote left alone; keys that do not wait for their pages; a letter of three files saved into the file that changed; the PDF written beside the text; a chapter made a file of its own and taken back; files that changed in the directory taken in, with what was changed here, and left alone where both changed the same lines)`);
+console.log(`dazy-app: PASS (${checks} checks: what the server refuses; the font files it was started with, said and read, and a page set with one; a letter read from the directory through it, set, typed into and saved where it lies; a file another hand wrote left alone; keys that do not wait for their pages; a letter of three files saved into the file that changed; the PDF written beside the text; a chapter made a file of its own, its file named anew, taken out with its file and brought in again, and taken back; files that changed in the directory taken in, with what was changed here, and as they lie there where both changed the same lines; a file that is gone made again)`);

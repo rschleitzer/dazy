@@ -113,6 +113,9 @@ define Source
     var m_entry: ref[Array[u32]]
     var m_root: ref[Array[u32]]
     var m_tail: ref[Array[u32]]
+    ; ... and the path it was read from when the document was opened: a
+    ; file named anew may be given that name again, where it still lies
+    var first_paths: ref[Array[String]]
 
     ; the fragments in the order of the document: the file, the bytes, the
     ; kind, how many characters of the tree stand before it and how many
@@ -180,11 +183,23 @@ define Source
     ; ... and the first of it that is written: what a file begins with as
     ; a file -- a byte order mark, a text declaration -- is not
     var join_body: u32
+    ; ... a file that is the document's from a place on (including): the
+    ; element before whose child the reference to it is written, and that
+    ; child (NONE: behind the last); the name is the last of `words`
+    var add_holder: u32
+    var add_before: u32
+    ; whether the file last written is referred to in the document as it
+    ; stands (live_of): the file, and whether the reference to it was
+    ; written
+    var entered: bool
+    var last_want: u32
+    var last_live: bool
     ; the name of the entity that is written for the element cut: the last
     var words: ref[Array[String]]
     ; files laid before the reader in place of those of the file system
     var laid_paths: ref[Array[String]]
     var laid_texts: ref[Array[String]]
+    var laid_first: ref[Array[String]]
     ; the entities declared since the parser read the document: the name,
     ; and the path of the file
     var own_names: ref[Array[String]]
@@ -204,6 +219,7 @@ define Source
         s.m_entry := Array[u32]^host()
         s.m_root := Array[u32]^host()
         s.m_tail := Array[u32]^host()
+        s.first_paths := Array[String]^host()
         s.f_file := Array[u32]^host()
         s.f_from := Array[u32]^host()
         s.f_to := Array[u32]^host()
@@ -239,9 +255,15 @@ define Source
         s.join_to := 0
         s.join_last := NONE
         s.join_body := 0
+        s.add_holder := NONE
+        s.add_before := NONE
+        s.entered := false
+        s.last_want := NONE
+        s.last_live := true
         s.words := Array[String]^host()
         s.laid_paths := Array[String]^host()
         s.laid_texts := Array[String]^host()
+        s.laid_first := Array[String]^host()
         s.own_names := Array[String]^host()
         s.own_paths := Array[String]^host()
         s
@@ -348,6 +370,7 @@ define Source
             {
                 paths.add(String^host(path))
                 contents.add(laid_texts[k])
+                first_paths.add(laid_first[k])
                 laid := true
                 break
             }
@@ -363,6 +386,7 @@ define Source
             }
             paths.add(String^host(path))
             contents.add(String^host(File.read_to_string(path)))
+            first_paths.add(String^host(path))
         }
         m_entry.add(NONE)
         m_root.add(NONE)
@@ -795,6 +819,39 @@ define Source
         v
     }
 
+    ; the path of the file an external entity is
+    function external_path(entity: ref[Entity]) returns String
+    {
+        let id entity.get_external_id()
+        var path id.get_system_id()
+        if id.has_effective_system()
+        {
+            ; what the parser read it from, named with the kind of
+            ; storage before it: <OSFILE>path
+            path := id.get_effective_system()
+            if (path.get_length() > 0) and (path.get(0) = 0x3C)
+            {
+                let behind path.index_of(0x3E)
+                if behind > 0
+                    path := path.substring((behind as size_t) + 1, path.get_length() - (behind as size_t) - 1)
+            }
+        }
+        else if (path.get_length() > 0) and (path.get(0) <> 0x2F)
+        {
+            let base entity.get_base_dir()
+            if base.get_length() > 0
+            {
+                var joined StringBuilder()
+                joined.append(base)
+                if base.get(base.get_length() - 1) <> 0x2F
+                    joined.append "/"
+                joined.append(path)
+                path := joined.to_string()
+            }
+        }
+        path
+    }
+
     ; the reference to a file, and that file
     procedure enter(mutable this: ref[Source], path: String, o: u32, from: size_t, to: size_t)
     {
@@ -876,33 +933,7 @@ define Source
                 fail(SW_ENTITY, o, from)
                 return
             }
-            let id entity.get_external_id()
-            var path id.get_system_id()
-            if id.has_effective_system()
-            {
-                ; what the parser read it from, named with the kind of
-                ; storage before it: <OSFILE>path
-                path := id.get_effective_system()
-                if (path.get_length() > 0) and (path.get(0) = 0x3C)
-                {
-                    let behind path.index_of(0x3E)
-                    if behind > 0
-                        path := path.substring((behind as size_t) + 1, path.get_length() - (behind as size_t) - 1)
-                }
-            }
-            else if (path.get_length() > 0) and (path.get(0) <> 0x2F)
-            {
-                let base entity.get_base_dir()
-                if base.get_length() > 0
-                {
-                    var joined StringBuilder()
-                    joined.append(base)
-                    if base.get(base.get_length() - 1) <> 0x2F
-                        joined.append "/"
-                    joined.append(path)
-                    path := joined.to_string()
-                }
-            }
+            let path external_path(entity)
             enter(path, o, from, to)
             return
         }
@@ -1330,6 +1361,33 @@ define Source
         m_entry[g as size_t]
     }
 
+    ; The file that begins before a node -- the reference to it stood
+    ; before the node, and the node is the first thing it holds: 0 for none.
+    function begins(this: Source, n: u32) returns u32
+    {
+        if why <> 0
+            return 0
+        if holds(n) = false
+            return 0
+        var f n_open[n as size_t]
+        let from n_lead[n as size_t]
+        while f > from
+        {
+            f := f - 1
+            if f_kind[f as size_t] = SF_ENTER
+            {
+                var g: size_t 1
+                while g < m_entry.get_length()
+                {
+                    if m_entry[g] = f
+                        return g as u32
+                    g := g + 1
+                }
+            }
+        }
+        0
+    }
+
     ; ---- writing ----
 
     ; how many files the document was read from
@@ -1344,6 +1402,10 @@ define Source
     function path_of(this: Source, o: u32) returns String
         paths[o as size_t]
 
+    ; ... and the one it was read from when the document was opened
+    function first_of(this: Source, o: u32) returns String
+        first_paths[o as size_t]
+
     ; a file as it was read
     function read_of(this: Source, o: u32) returns String
         contents[o as size_t]
@@ -1354,10 +1416,27 @@ define Source
         var out StringBuilder#()
         want := o
         target := 0
+        entered := false
         if unit_width = 0 - 2
             measure()
         node_out(0, true, false, 0 - 1, &out)
+        last_want := o
+        last_live := (o = 0) or entered
         out.to_string()
+    }
+
+    ; Whether a file is of the document as it stands: the reference to it
+    ; is written. A file whose element was taken out with the reference to
+    ; it -- a chapter in a file of its own, erased -- is not: it lies where
+    ; it lay, and whoever writes the files leaves it alone. (The element
+    ; brought back, it is the document's again.)
+    procedure live_of(mutable this: ref[Source], o: u32) returns bool
+    {
+        if o = 0
+            return true
+        ; (written anew: the document may be another than when it was last)
+        written(o)
+        last_live
     }
 
     function holds(this: Source, n: u32) returns bool
@@ -1641,13 +1720,156 @@ define Source
         out.to_string()
     }
 
+    ; The document's own file with the entity `name` declared as the file
+    ; `system`: the literal of its declaration is that. The text itself
+    ; where it is not declared there as a file.
+    function resystemed(text: String, name: String, system: String) returns String
+    {
+        let b text.as_slice()
+        let n b.length
+        let begin find(b, 0, "<!DOCTYPE")
+        if begin < 0
+            return text
+        let ends declaration(b, begin as size_t)
+        if ends < 0
+            return text
+        var j (begin as size_t) + 9
+        while j < (ends as size_t)
+        {
+            if starts(b, j, "<!--")
+            {
+                let e find(b, j + 4, "-->")
+                if e < 0
+                    return text
+                j := (e as size_t) + 3
+            }
+            else if starts(b, j, "<!ENTITY")
+            {
+                let e declaration(b, j)
+                if e < 0
+                    return text
+                var k j + 8
+                while (k < (e as size_t)) and is_space(b[k])
+                    k := k + 1
+                var named starts(b, k, name.as_slice())
+                if named
+                    named := is_space(b[k + name.get_length()])
+                if named
+                {
+                    k := k + name.get_length()
+                    while (k < (e as size_t)) and is_space(b[k])
+                        k := k + 1
+                    ; SYSTEM "file", or PUBLIC "name" "file"
+                    var skip 0
+                    if starts(b, k, "PUBLIC")
+                        skip := 1
+                    else if starts(b, k, "SYSTEM") = false
+                        return text
+                    var from: size_t 0
+                    var to: size_t 0
+                    while k < (e as size_t)
+                    {
+                        if (b[k] = 0x22) or (b[k] = 0x27)
+                        {
+                            let quote b[k]
+                            var m k + 1
+                            while (m < (e as size_t)) and (b[m] <> quote)
+                                m := m + 1
+                            if skip = 0
+                            {
+                                from := k + 1
+                                to := m
+                                break
+                            }
+                            skip := skip - 1
+                            k := m + 1
+                        }
+                        else
+                            k := k + 1
+                    }
+                    if from = 0
+                        return text
+                    var out StringBuilder#()
+                    out.append(b.subslice(0, from))
+                    out.append(system)
+                    out.append(b.subslice(to, n))
+                    return out.to_string()
+                }
+                j := e as size_t
+            }
+            else
+                j := j + 1
+        }
+        text
+    }
+
+    ; THE FILES AS THEY WOULD BE WITH A FILE MORE THAT LIES THERE: a
+    ; reference to the entity `name` in the element `holder`, before its
+    ; child `before` (NONE: behind its last), and the entity declared as
+    ; the file `system` (an empty `system`: it is declared). The files
+    ; that are other for it, each as its path, a character 1, its text and
+    ; a character 1. The tree has not what that file holds: these files are
+    ; for a parser to read, and the document it reads is opened in the
+    ; place of this one.
+    procedure including(mutable this: ref[Source], holder: u32, before: u32, name: String, system: String) returns String
+    {
+        var out StringBuilder#()
+        let host Page.get(this as pointer[void])
+        let files paths.get_length()
+        words.add(String^host(name))
+        var o: size_t 0
+        while o < files
+        {
+            add_holder := NONE
+            let plain written(o as u32)
+            add_holder := holder
+            add_before := before
+            var text written(o as u32)
+            add_holder := NONE
+            if (o = 0) and (system.get_length() > 0)
+                text := declared(text, name, system, String())
+            if text.equals(plain) = false
+            {
+                out.append(paths[o])
+                out.append(0x01 as char)
+                out.append(text)
+                out.append(0x01 as char)
+            }
+            o := o + 1
+        }
+        last_want := NONE
+        out.to_string()
+    }
+
+    ; the path of the file an entity of that name is, where one is
+    ; declared that is a file: "" for none
+    function file_of_entity(this: Source, name: String) returns String
+    {
+        var k: size_t 0
+        while k < own_names.get_length()
+        {
+            if own_names[k].equals(name)
+                return own_paths[k]
+            k := k + 1
+        }
+        let entity dtd.lookup_entity(false, Document.characters(name))
+        if entity = null
+            return String()
+        if entity.is_external() = false
+            return String()
+        external_path(entity)
+    }
+
     ; THE FILES WITH A FILE MORE OR A FILE LESS, read again beside the tree:
     ; a source on `host`, which is held (`why`) if those files are the
     ; document. `element`: the element that becomes a file (NONE: none),
     ; referred to as `name`, declared as the file `system` and found at
     ; `path`. `file`: the file that stops being one (0: none) -- what it
     ; holds stands where the reference to it stood.
-    procedure again(mutable this: ref[Source], host: ref[Page], element: u32, name: String, system: String, path: String, file: u32) returns ref[Source]
+    ; `moved`: the file that is named `system` from here on and found at
+    ; `path` (0: none) -- its declaration says so, where it stands in the
+    ; document's own file.
+    procedure again(mutable this: ref[Source], host: ref[Page], element: u32, name: String, system: String, path: String, file: u32, moved: u32) returns ref[Source]
     {
         let s bare(host, tree, dtd)
         if unit_width = 0 - 2
@@ -1660,10 +1882,18 @@ define Source
             gone := entity_of(file)
             gone_path := paths[file as size_t]
         }
+        var moved_name String()
+        if moved <> 0
+        {
+            moved_name := entity_of(moved)
+            gone_path := paths[moved as size_t]
+            s.own_names.add(String^host(moved_name))
+            s.own_paths.add(String^host(path))
+        }
         var k: size_t 0
         while k < own_names.get_length()
         {
-            if (file = 0) or (own_paths[k].equals(gone_path) = false)
+            if ((file = 0) and (moved = 0)) or (own_paths[k].equals(gone_path) = false)
             {
                 s.own_names.add(String^host(own_names[k]))
                 s.own_paths.add(String^host(own_paths[k]))
@@ -1740,9 +1970,15 @@ define Source
                     if element <> NONE
                         new_name := name
                     text := declared(text, new_name, system, gone)
+                    if moved <> 0
+                        text := resystemed(text, moved_name, system)
                 }
-                s.laid_paths.add(String^host(paths[o]))
+                if (moved <> 0) and (o = (moved as size_t))
+                    s.laid_paths.add(String^host(path))
+                else
+                    s.laid_paths.add(String^host(paths[o]))
                 s.laid_texts.add(String^host(text))
+                s.laid_first.add(String^host(first_paths[o]))
             }
             o := o + 1
         }
@@ -1750,6 +1986,7 @@ define Source
         {
             s.laid_paths.add(String^host(path))
             s.laid_texts.add(String^host(written(files as u32)))
+            s.laid_first.add(String^host(path))
         }
         cut := NONE
         join := 0
@@ -1803,6 +2040,11 @@ define Source
         let o f_file[f as size_t]
         if copy = false
             aim(o)
+        if (want as size_t) < m_entry.get_length()
+        {
+            if f = m_entry[want as size_t]
+                entered := true
+        }
         ; (the reference to a file that is none any more is not written)
         if join <> 0
         {
@@ -1883,21 +2125,26 @@ define Source
                 stands := tree.in_document(o)
             if stands
                 ; a file that is this element: the reference to it stands
-                ; where the element stands now
+                ; where the element stands now ...
                 b := m_entry[g as size_t]
             else
-            {
-                ; ... and of one that is gone the reference stays, to a
-                ; file that holds no element
-                put_range(a, b, copy, out)
-                put_range(end_of(o), m_tail[g as size_t], copy, out)
-                if copy = false
-                    aim(f_file[m_entry[g as size_t] as size_t])
-                return
-            }
+                ; ... and one that is gone takes the reference along: its
+                ; file is no part of the document then (live_of)
+                b := m_entry[g as size_t]
         }
         if blank(a, b) = false
             put_range(a, b, copy, out)
+    }
+
+    ; the reference to the entity named last (`words`), into the file that
+    ; is written here
+    procedure reference_out(mutable this: ref[Source], mutable out: ref[StringBuilder])
+    {
+        if target <> want
+            return
+        out.append "&"
+        out.append(words[words.get_length() - 1])
+        out.append ";"
     }
 
     ; An element that is all a file holds, written where it stands now and
@@ -2383,6 +2630,250 @@ define Source
             tree.write_text(n, from, to, out)
     }
 
+    ; Whether the literal of an attribute as it was read (the bytes `from`
+    ; to `to`, between its quotes) says `value`: 1, 0 -- and -1 where it
+    ; cannot be said here: it refers to an entity.
+    function literal_says(b: Slice[u8], from: size_t, to: size_t, value: String) returns int
+    {
+        var said StringBuilder()
+        var i from
+        while i < to
+        {
+            let c b[i]
+            if c = 0x26
+            {
+                var e i + 1
+                while (e < to) and (b[e] <> 0x3B)
+                    e := e + 1
+                if e >= to
+                    return 0 - 1
+                if b[i + 1] = 0x23
+                {
+                    var v: u32 0
+                    var j i + 2
+                    var hex false
+                    if b[j] = 0x78
+                    {
+                        hex := true
+                        j := j + 1
+                    }
+                    while j < e
+                    {
+                        let d b[j] as u32
+                        if hex
+                        {
+                            if (d >= 0x30) and (d <= 0x39)
+                                v := (v * 16) + (d - 0x30)
+                            else if (d >= 0x41) and (d <= 0x46)
+                                v := (v * 16) + (d - 0x37)
+                            else if (d >= 0x61) and (d <= 0x66)
+                                v := (v * 16) + (d - 0x57)
+                        }
+                        else
+                            v := (v * 10) + (d - 0x30)
+                        j := j + 1
+                    }
+                    Tree.write_character(&said, v)
+                }
+                else if starts(b, i, "&lt;")
+                    said.append "<"
+                else if starts(b, i, "&gt;")
+                    said.append ">"
+                else if starts(b, i, "&amp;")
+                    said.append "&"
+                else if starts(b, i, "&apos;")
+                    said.append "'"
+                else if starts(b, i, "&quot;")
+                    said.append "\""
+                else
+                    return 0 - 1
+                i := e + 1
+            }
+            else
+            {
+                if c = 0x0D
+                {
+                    ; (a line end is one blank, of two characters too)
+                    if ((i + 1) < to) and (b[i + 1] = 0x0A)
+                        i := i + 1
+                    said.append " "
+                }
+                else if (c = 0x0A) or (c = 0x09)
+                    said.append " "
+                else
+                    said.append(b.subslice(i, i + 1))
+                i := i + 1
+            }
+        }
+        let text said.to_string()
+        if text.equals(value)
+            return 1
+        ; (a value of names is said without the blanks around and between)
+        var packed StringBuilder()
+        var waits false
+        var begun false
+        var k: size_t 0
+        while k < text.get_length()
+        {
+            if text.get(k) = 0x20
+                waits := begun
+            else
+            {
+                if waits
+                    packed.append " "
+                waits := false
+                begun := true
+                packed.append(text.substring(k, 1))
+            }
+            k := k + 1
+        }
+        if packed.to_string().equals(value)
+            return 1
+        0
+    }
+
+    ; The start tag of an element whose attributes are other than they were
+    ; read, written as it was read where it says what is so: an attribute
+    ; that has its value is its bytes, one with another value is that
+    ; value between the quotes it had, one that is gone goes with the
+    ; white space before it, and one that came in stands behind the last.
+    ; So a tag over three lines is a tag over three lines. `closed`: it is
+    ; all of the element. False, and nothing written, where a value as
+    ; it was read cannot be held against what it is now.
+    procedure tag_again(mutable this: ref[Source], n: u32, closed: bool, mutable out: ref[StringBuilder]) returns bool
+    {
+        let f n_open[n as size_t] as size_t
+        let all contents[f_file[f] as size_t]
+        let b all.as_slice()
+        let from f_from[f] as size_t
+        let to f_to[f] as size_t
+        ; behind the name
+        var i from + 1
+        while (i < to) and (is_space(b[i]) = false) and (b[i] <> 0x3E) and (b[i] <> 0x2F)
+            i := i + 1
+        var made StringBuilder()
+        made.append(b.subslice(from, i))
+        var seen Array[u32]()
+        while i < to
+        {
+            ; white space, a name, the sign, a literal
+            let space i
+            while (i < to) and is_space(b[i])
+                i := i + 1
+            if (i >= to) or (b[i] = 0x3E) or (b[i] = 0x2F)
+            {
+                i := space
+                break
+            }
+            let name_from i
+            while (i < to) and (is_space(b[i]) = false) and (b[i] <> 0x3D)
+                i := i + 1
+            let name_to i
+            while (i < to) and (is_space(b[i]) or (b[i] = 0x3D))
+                i := i + 1
+            if i >= to
+                return false
+            let quote b[i]
+            if (quote <> 0x22) and (quote <> 0x27)
+                return false
+            let value_from i + 1
+            var value_to value_from
+            while (value_to < to) and (b[value_to] <> quote)
+                value_to := value_to + 1
+            if value_to >= to
+                return false
+            i := value_to + 1
+            ; the attribute of that name, as it is now
+            let name String(b.subslice(name_from, name_to))
+            var a tree.first_attribute(n)
+            while a <> NONE
+            {
+                if tree.name_at(tree.attribute_name_number(a)).equals(name)
+                    break
+                a := tree.next_attribute(a)
+            }
+            if a <> NONE
+            {
+                seen.add(a)
+                let value tree.attribute_value_of(a)
+                let says literal_says(b, value_from, value_to, value)
+                if says < 0
+                    return false
+                if says = 1
+                    made.append(b.subslice(space, i))
+                else
+                {
+                    made.append(b.subslice(space, value_from))
+                    var k: size_t 0
+                    while k < value.get_length()
+                    {
+                        let c value.get(k)
+                        if c = 0x26
+                            made.append "&amp;"
+                        else if c = 0x3C
+                            made.append "&lt;"
+                        else if (c = quote) and (quote = 0x22)
+                            made.append "&quot;"
+                        else if (c = quote) and (quote = 0x27)
+                            made.append "&apos;"
+                        else
+                            made.append(value.substring(k, 1))
+                        k := k + 1
+                    }
+                    made.append(b.subslice(value_to, i))
+                }
+            }
+        }
+        ; what came in
+        var a tree.first_attribute(n)
+        while a <> NONE
+        {
+            var had false
+            var k: size_t 0
+            while k < seen.get_length()
+            {
+                if seen[k] = a
+                    had := true
+                k := k + 1
+            }
+            if had = false
+            {
+                made.append " "
+                made.append(tree.name_at(tree.attribute_name_number(a)))
+                made.append "=\""
+                let value tree.attribute_value_of(a)
+                var m: size_t 0
+                while m < value.get_length()
+                {
+                    let c value.get(m)
+                    if c = 0x26
+                        made.append "&amp;"
+                    else if c = 0x3C
+                        made.append "&lt;"
+                    else if c = 0x22
+                        made.append "&quot;"
+                    else
+                        made.append(value.substring(m, 1))
+                    m := m + 1
+                }
+                made.append "\""
+            }
+            a := tree.next_attribute(a)
+        }
+        ; what stood behind the last: white space, and the end of the tag
+        var end to - 1
+        let was_closed (end > from) and (b[end - 1] = 0x2F)
+        if was_closed
+            end := end - 1
+        made.append(b.subslice(i, end))
+        if closed
+            made.append "/>"
+        else
+            made.append ">"
+        out.append(made.to_string())
+        true
+    }
+
     ; A node of the document. `here`: it stands where it was read, under
     ; the parent it was read under and behind the siblings before it.
     ; `copy`: it is written into the file that is being written, whatever
@@ -2401,12 +2892,8 @@ define Source
             var home target
             if holds(n) and here and (copy = false)
                 home := f_file[n_open[n as size_t] as size_t]
-            if home = want
-            {
-                out.append "&"
-                out.append(words[words.get_length() - 1])
-                out.append ";"
-            }
+            target := home
+            reference_out(out)
             cut_on := true
             cut_from := home
             target := cut_to
@@ -2457,6 +2944,12 @@ define Source
                 inside := at + unit_width
             while c <> NONE
             {
+                if (n = add_holder) and (c = add_before)
+                {
+                    if lined
+                        line(inside, out)
+                    reference_out(out)
+                }
                 if led(c, out) = false
                 {
                     if lined
@@ -2468,6 +2961,12 @@ define Source
                 else
                     node_out(c, false, copy, inside, out)
                 c := tree.next_of(c)
+            }
+            if (n = add_holder) and (add_before = NONE)
+            {
+                if lined
+                    line(inside, out)
+                reference_out(out)
             }
             if lined
                 line(at, out)
@@ -2486,11 +2985,17 @@ define Source
                     aim(f_file[n_open[n as size_t] as size_t])
                 if target = want
                 {
-                    tree.write_open(n, out)
-                    if one_tag and (c = NONE)
-                        out.append "/>"
-                    else
-                        out.append ">"
+                    ; its start tag with what its attributes are now, as
+                    ; it was read where they are what they were -- or,
+                    ; where that cannot be said, as the tree writes it
+                    if tag_again(n, one_tag and (c = NONE), out) = false
+                    {
+                        tree.write_open(n, out)
+                        if one_tag and (c = NONE)
+                            out.append "/>"
+                        else
+                            out.append ">"
+                    }
                 }
             }
         }
@@ -2499,6 +3004,11 @@ define Source
         var before: u32 NONE
         while c <> NONE
         {
+            if (n = add_holder) and (c = add_before)
+            {
+                between(o, before, out)
+                reference_out(out)
+            }
             var stays holds(c) and (o <> NONE)
             if stays
                 stays := n_up[c as size_t] = n
@@ -2531,6 +3041,11 @@ define Source
                     node_out(c, false, inner, stands, out)
             }
             c := tree.next_of(c)
+        }
+        if (n = add_holder) and (add_before = NONE)
+        {
+            between(o, before, out)
+            reference_out(out)
         }
         while o <> NONE
         {

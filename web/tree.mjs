@@ -21,10 +21,13 @@
 //    (`erase_element`). What the document does not take stays as it is,
 //    and the page says why.
 //  - AN ELEMENT THAT IS A FILE OF ITS OWN -- a chapter of a book of many
-//    files -- says the file's name at the end of its row. The menu of a row
-//    makes an element one ("a file of its own": it asks for the name, and
-//    says why where that cannot be), and takes a file back into the file
-//    around it ("no file of its own").
+//    files -- says the file's name at the end of its row; one a file
+//    begins with that holds more says it with dots behind. The menu of a
+//    row makes an element a file ("a file of its own": it asks for the
+//    name, and says why where that cannot be), takes a file back into the
+//    file around it ("no file of its own"), names a file anew, and brings
+//    a file that lies there in behind the element ("a file behind it":
+//    the page's, through `hands`).
 //  - BETWEEN the rows of an element that takes no text lie the places
 //    between elements: before its first element, between two, behind its
 //    last. The pointer over one shows a line there, and a click puts the
@@ -36,6 +39,8 @@
 //    between elements, the place. What was opened to follow it closes
 //    when the caret has left; what a hand opened stays open.
 // The tree takes no key: the keys stay in the text.
+import { FILE_WHY } from './editor.mjs';
+
 const STYLE = `
 .dazy-tree { font: 12px/1.5 system-ui, sans-serif; color: #222; user-select: none; -webkit-user-select: none; }
 .dazy-tree-row { display: flex; align-items: baseline; gap: 4px; padding: 0 6px 0 0; border-radius: 3px; cursor: default; white-space: nowrap; overflow: hidden; }
@@ -48,6 +53,7 @@ const STYLE = `
 .dazy-tree-row.whole .dazy-tree-name { font-style: italic; }
 .dazy-tree-file { flex: 0 1 auto; max-width: 50%; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; border: 1px solid #c9c9d2; border-radius: 3px; background: #f3f3f6; color: #555; font: 10px/1.4 ui-monospace, monospace; }
 .dazy-tree-file:empty { display: none; }
+.dazy-tree-file.more { border-style: dashed; }
 .dazy-tree-begins { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; color: #777; }
 .dazy-tree-kids { margin-left: 14px; }
 .dazy-tree-gap { position: relative; height: 5px; margin: -2px 0 -2px 14px; z-index: 1; cursor: pointer; }
@@ -64,12 +70,12 @@ const STYLE = `
 .dazy-tree-menu p { margin: 4px 0 0; color: #a3261a; font-size: 12px; max-width: 24em; white-space: normal; }
 `;
 
-// why an element does not become a file of its own, or a file does not
-// stop being one (Core.file_split)
-const WHY_NOT = { 1: 'this cannot be a file of its own', 2: 'the files of this document are not held: it is not saved in place', 3: 'it is a file of its own already',
-  4: 'no name of a file where the document lies: a path below it, without "..", quotes or &', 5: 'there is a file of that name', 6: 'the files written so would not be this document' };
-
-export function tree_panel(element, editor, view, told, { most = 48 } = {}) {
+// `hands`: what the page does for the files of a document and the editor
+// cannot -- { include(holder, at, name): a file that lies there becomes a
+// part of the document at that place, 0 or why not (FILE_WHY);
+// candidates(): the files that could }. Without them the menu has no
+// such choice.
+export function tree_panel(element, editor, view, told, { most = 48, hands = null } = {}) {
   if (!document.getElementById('dazy-tree-style')) {
     const style = document.createElement('style');
     style.id = 'dazy-tree-style';
@@ -89,7 +95,8 @@ export function tree_panel(element, editor, view, told, { most = 48 } = {}) {
   const no_menu = () => { if (menu) { menu.remove(); menu = null; } };
   document.addEventListener('mousedown', event => { if (menu && !menu.contains(event.target)) no_menu(); });
   document.addEventListener('keydown', event => { if (menu && event.key === 'Escape') { event.preventDefault(); no_menu(); back(); } }, true);
-  window.addEventListener('scroll', no_menu, true);
+  // (a menu that asks for a name stays while the page moves under it)
+  window.addEventListener('scroll', () => { if (menu && !menu.querySelector('form')) no_menu(); }, true);
   const menu_of = (item, x, y) => {
     no_menu();
     menu = document.createElement('div');
@@ -111,75 +118,97 @@ export function tree_panel(element, editor, view, told, { most = 48 } = {}) {
       choice.addEventListener('click', () => { no_menu(); const ran = view.run(command); back(); if (then) ran.then(then); });
       menu.appendChild(choice);
     }
-    // the files: an element that is one goes back into the file around
-    // it; another becomes one -- but the document element, which is the
-    // document's own file
-    if (item.file >= 0) {
+    // the files: an element that is one -- or with which one begins --
+    // goes back into the file around it, or its file is named anew;
+    // another becomes one -- but the document element, which is the
+    // document's own file; and behind an element among elements a file
+    // that lies there comes in
+    const choose = (label, run) => {
       const choice = document.createElement('button');
       choice.type = 'button';
-      choice.textContent = 'no file of its own';
+      choice.textContent = label;
       choice.addEventListener('mousedown', event => event.preventDefault());
-      choice.addEventListener('click', () => {
+      choice.addEventListener('click', run);
+      menu.appendChild(choice);
+    };
+    if (item.file >= 0) {
+      choose(item.file_whole ? 'no file of its own' : `no file ${short(item.file_name)}`, () => {
         const open = menu;
         view.run(async () => {
           const why = await editor.file_join(item.node);
           if (why === 0 || menu !== open) { if (menu === open) no_menu(); return; }
           const said = document.createElement('p');
-          said.textContent = WHY_NOT[why] ?? `not done (${why})`;
+          said.textContent = FILE_WHY[why] ?? `not done (${why})`;
           open.appendChild(said);
         });
         back();
       });
-      menu.appendChild(choice);
+      choose('name its file anew …', () => ask(item, 'the file, from where the document lies', item.file_name, item.file_name.lastIndexOf('/') + 1, name => editor.file_rename(item.node, name)));
     } else if (item.parent !== top) {
-      const choice = document.createElement('button');
-      choice.type = 'button';
-      choice.textContent = 'a file of its own …';
-      choice.addEventListener('mousedown', event => event.preventDefault());
-      choice.addEventListener('click', () => file_form(item));
-      menu.appendChild(choice);
+      choose('a file of its own …', async () => {
+        const open = menu;
+        let proposed = null;
+        await view.run(async () => { proposed = await editor.file_proposed(item.node); });
+        if (menu === open) ask(item, 'the file, from where the document lies', proposed.name, proposed.folder.length, name => editor.file_split(item.node, name));
+      });
+    }
+    if (hands?.include && item.parent !== top && !item.parent.text) {
+      choose('a file behind it …', async () => {
+        const open = menu;
+        let known = [];
+        if (hands.candidates) await view.run(async () => { known = await hands.candidates(); });
+        if (menu === open) ask(item, 'a file that lies there, from where the document lies', known.length === 1 ? known[0] : '', 0,
+          name => hands.include(item.parent.node, item.parent.children.indexOf(item) + 1, name), known);
+      });
     }
     document.body.appendChild(menu);
     menu.style.left = Math.min(x, window.innerWidth - menu.offsetWidth - 4) + 'px';
     menu.style.top = Math.min(y, window.innerHeight - menu.offsetHeight - 4) + 'px';
   };
 
-  // The name of the file an element becomes, asked for in the menu: a
-  // path from where the document lies. Proposed is a name beside the
-  // files of the elements around it, after what the element is called.
-  const file_form = async item => {
+  const short = name => name.slice(name.lastIndexOf('/') + 1);
+
+  // The name of a file, asked for in the menu: a path from where the
+  // document lies. `value` is proposed, selected from `from` to its
+  // ending; `take(name)` answers 0 or why not, which is said; `known`:
+  // names to choose from.
+  const ask = (item, text, value, from, take, known = []) => {
     const open = menu;
-    let stem = '';
-    await view.run(async () => {
-      for (const name of ['id', 'xml:id']) if (!stem) stem = (await core.attribute(item.node, name)) ?? '';
-    });
-    if (menu !== open) return;
-    // (where the files of its neighbours lie; else where the file lies it is in)
-    let beside = item.parent.children.find(child => child.file >= 0);
-    for (let above = item.parent; !beside && above && above !== top; above = above.parent) if (above.file >= 0) beside = above;
-    const folder = beside ? beside.file_name.slice(0, beside.file_name.lastIndexOf('/') + 1) : '';
-    if (!stem) stem = `${item.name}-${item.parent.children.filter(child => child.name === item.name).indexOf(item) + 1}`;
     const form = document.createElement('form'), label = document.createElement('label'), input = document.createElement('input'), said = document.createElement('p');
-    label.textContent = 'the file, from where the document lies';
+    label.textContent = text;
     input.type = 'text';
     input.spellcheck = false;
-    input.value = `${folder}${stem.replace(/[^\w.-]+/g, '-')}.xml`;
-    form.append(label, input, said);
+    input.value = value;
+    form.appendChild(label);
+    form.appendChild(input);
+    if (known.length > 0) {
+      const list = document.createElement('datalist');
+      list.id = 'dazy-tree-files';
+      for (const name of known) { const option = document.createElement('option'); option.value = name; list.appendChild(option); }
+      input.setAttribute('list', list.id);
+      form.appendChild(list);
+    }
+    form.appendChild(said);
     for (const child of [...menu.children].slice(1)) child.remove();
     menu.appendChild(form);
     input.focus();
-    input.setSelectionRange(folder.length, input.value.length - 4);
-    const take = () => {
+    input.setSelectionRange(from, Math.max(from, value.lastIndexOf('.') > from ? value.lastIndexOf('.') : value.length));
+    let taking = false;
+    const run = () => {
       const name = input.value.trim();
+      if (taking || name === '') return;
+      taking = true;
+      said.textContent = '';
       view.run(async () => {
-        const why = await editor.file_split(item.node, name);
-        if (why === 0) { if (menu === open) no_menu(); back(); } else said.textContent = WHY_NOT[why] ?? `not done (${why})`;
+        const why = await take(name);
+        taking = false;
+        if (why === 0) { if (menu === open) no_menu(); back(); } else said.textContent = FILE_WHY[why] ?? `not done (${why})`;
       });
     };
-    form.addEventListener('submit', event => { event.preventDefault(); take(); });
+    form.addEventListener('submit', event => { event.preventDefault(); run(); });
     // (the Enter key takes the name; no other key of the form reaches the page)
     input.addEventListener('keydown', event => {
-      if (event.key === 'Enter') { event.preventDefault(); take(); }
+      if (event.key === 'Enter') { event.preventDefault(); run(); }
       if (event.key !== 'Escape') event.stopPropagation();
     });
   };
@@ -236,9 +265,11 @@ export function tree_panel(element, editor, view, told, { most = 48 } = {}) {
     if (item.label.textContent !== item.name) item.label.textContent = item.name;
     if (item.begun.textContent !== item.begins) item.begun.textContent = item.begins;
     // (the file it is, where it is a file of its own)
-    // (its name at the end of the row; where it lies is said to the pointer)
-    const file = item.file >= 0 ? item.file_name : '';
-    if (item.filed.title !== file) { item.filed.textContent = file.slice(file.lastIndexOf('/') + 1); item.filed.title = file; }
+    // (its name at the end of the row; where it lies is said to the
+    // pointer -- and a file that begins here and holds more says so)
+    const file = item.file >= 0 ? item.file_name : '', shown = file ? short(file) + (item.file_whole ? '' : ' …') : '';
+    if (item.filed.title !== file || item.filed.textContent !== shown) { item.filed.textContent = shown; item.filed.title = file; }
+    item.filed.classList.toggle('more', file !== '' && !item.file_whole);
     item.row.classList.toggle('whole', item.whole);
   };
 

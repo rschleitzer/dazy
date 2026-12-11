@@ -45,6 +45,8 @@
 //    holds stays.
 // The row keeps the keys where they are; a card and a list take them
 // while they are open (the Escape key closes them) and give them back.
+import { FILE_WHY } from './editor.mjs';
+
 const STYLE = `
 .dazy-path { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; font: 12px ui-monospace, monospace; }
 .dazy-path button { font: inherit; padding: 1px 6px; border: 1px solid transparent; border-radius: 4px; background: none; color: #333; }
@@ -64,6 +66,7 @@ const STYLE = `
 .dazy-card .entries button, .dazy-card .row button { font: 12px ui-monospace, monospace; padding: 2px 7px; border: 1px solid #b5b5bd; border-radius: 4px; background: #fff; }
 .dazy-card .row { display: flex; gap: 4px; margin-top: 6px; }
 .dazy-card .row button { font-family: system-ui, sans-serif; }
+.dazy-card .row.file input { flex: 1 1 auto; min-width: 14em; font: 12px ui-monospace, monospace; padding: 2px 4px; }
 .dazy-card button:disabled { color: #aaa; border-color: #ddd; }
 .dazy-card .entries button i { font-style: normal; color: #888; }
 .dazy-card .said { margin-top: 6px; color: #a14a00; }
@@ -386,6 +389,55 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
     });
     second.append(wrap, unwrap);
     card.appendChild(second);
+    // ... and the file it is: named, named anew, none any more -- or the
+    // file it becomes
+    let file = -1, file_name = '', can = false;
+    await view.run(async () => {
+      file = await editor.core.file_of(node);
+      if (file >= 0) file_name = await editor.core.file_name(file);
+      else {
+        const parent = await editor.core.parent(node);
+        can = await editor.core.kind(parent) === 1 && await editor.core.between(parent);
+      }
+    });
+    if (!open || open.card !== card || (file < 0 && !can)) return;
+    const third = document.createElement('div');
+    third.className = 'row file';
+    const named = document.createElement('input'), make = document.createElement('button');
+    named.type = 'text';
+    named.spellcheck = false;
+    named.title = 'the file, from where the document lies';
+    make.type = 'button';
+    const done = why => { if (why === 0) close(); else if (open && open.card === card) say(card, FILE_WHY[why] ?? `not done (${why})`); };
+    const take = async () => {
+      const name = named.value.trim();
+      if (name === '' || name === file_name) return;
+      let why = 0;
+      await view.run(async () => { why = file >= 0 ? await editor.file_rename(node, name) : await editor.file_split(node, name); });
+      done(why);
+    };
+    named.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); take(); } });
+    if (file >= 0) {
+      named.value = file_name;
+      make.textContent = 'no file of its own';
+      make.addEventListener('click', async () => { let why = 0; await view.run(async () => { why = await editor.file_join(node); }); done(why); });
+      third.append(named, make);
+    } else {
+      make.textContent = 'a file of its own …';
+      make.addEventListener('click', async () => {
+        if (named.isConnected) { take(); return; }
+        let proposed = null;
+        await view.run(async () => { proposed = await editor.file_proposed(node); });
+        if (!open || open.card !== card) return;
+        named.value = proposed.name;
+        third.prepend(named);
+        make.textContent = 'make the file';
+        named.focus();
+        named.setSelectionRange(proposed.folder.length, named.value.length - 4);
+      });
+      third.append(make);
+    }
+    card.appendChild(third);
   };
 
   // the catalogue of the caret, in a card under `anchor`

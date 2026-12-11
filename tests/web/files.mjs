@@ -257,7 +257,13 @@ if (d) {
   await changed('a paragraph taken out of a file', async () => core.replace_text(await core.parent(p2), await core.offset(p2), await core.offset(p2) + 1, ''),
     { 'parts/first.xml': first.replace('\n<p>More of it.</p>', '') });
   await changed('an attribute of a tag over two lines', () => core.set_attribute(p3, 'role', 'close'),
-    { 'parts/second.xml': second.replace('<p\n   role="end">', '<p role="close">') });
+    { 'parts/second.xml': second.replace('role="end"', 'role="close"') });
+  await changed('an attribute more in a tag over two lines', () => core.set_attribute(p3, 'id', 'last'),
+    { 'parts/second.xml': second.replace('role="end"', 'role="end" id="last"') });
+  await changed('an attribute less: the white space before it goes with it', () => core.remove_attribute(p3, 'role'),
+    { 'parts/second.xml': second.replace('<p\n   role="end">', '<p>') });
+  await changed('an attribute in quotes of the other kind', async () => core.set_attribute(await element('letter'), 'id', 'l4'),
+    { 'three.xml': letter.replace("id='l3'", "id='l4'") });
   await changed('a paragraph split in the file of an entity', () => core.split(p2, 4),
     { 'parts/first.xml': first.replace('<p>More of it.</p>', '<p>More</p>\n<p> of it.</p>') });
   await changed('an item taken out', () => core.replace_text(list, 0, 1, ''),
@@ -271,7 +277,9 @@ if (d) {
   if (await core.file_of(p3) !== file('second.xml') || await core.file_of(p1) !== -1 || await core.file_of(p2) !== -1 || await core.file_of(list) !== -1)
     fail(`the files the elements are: ${await core.file_of(p1)}, ${await core.file_of(p2)}, ${await core.file_of(p3)}, ${await core.file_of(list)}`);
   const rows = await core.children(await element('letter'));
-  if (rows.map(row => row.file_name).join('|') !== '|||parts/second.xml|') fail(`the rows say the files: ${JSON.stringify(rows.map(row => [row.name, row.file, row.file_name]))}`);
+  // (the rows say both: the file an element is, and the one that begins with it and holds more)
+  if (rows.map(row => row.file_name + (row.file >= 0 && !row.file_whole ? '+' : '')).join('|') !== '|parts/first.xml+||parts/second.xml|') fail(`the rows say the files: ${JSON.stringify(rows.map(row => [row.name, row.file, row.file_name, row.file_whole]))}`);
+  if (await core.file_begins(p1) !== file('first.xml') || await core.file_begins(p2) !== -1) fail('the file that begins with an element');
   // the list becomes a file of its own, and is none again
   const xml = await core.xml();
   const refused = [await core.file_split(await element('letter'), 'x.xml'), await core.file_split(p3, 'x.xml'), await core.file_split(list, '../x.xml'), await core.file_split(list, 'parts/first.xml')];
@@ -296,4 +304,4 @@ if (d) {
 }
 
 if (failed) { console.log(`dazy-files: FAIL -- ${failed}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-files: PASS (the letter, the book and a letter of three files written as they were read; a character typed ${total} times, each one line of one file; eight changes, each what it is in the files; an element a file of its own, and none again)`);
+console.log(`dazy-files: PASS (the letter, the book and a letter of three files written as they were read; a character typed ${total} times, each one line of one file; eleven changes, each what it is in the files; an element a file of its own, and none again)`);

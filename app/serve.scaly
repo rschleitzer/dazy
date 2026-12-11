@@ -1,6 +1,6 @@
 ; app/serve.scaly -- the editor at a directory of this machine.
 ;
-;   dazy-serve [--port n] [--dictionary <language>=<path>]... --page <page-dir> <directory> [document [stylesheet [declaration]]]
+;   dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path>]... --page <page-dir> <directory> [document [stylesheet [declaration]]]
 ;
 ; A text that lies in files is edited where it lies: this program serves
 ; the editor's page to a browser of this machine and is that page's hands
@@ -21,12 +21,26 @@
 ;                          directories above it: a part of a document
 ;                          that became a file of its own. A file that is
 ;                          there is never written this way (409)
+;   PUT /move/<path>?from=<path>
+;                          a file of the directory named anew: the one
+;                          `from` names lies at <path> then, where no
+;                          file was (409 where one is, 404 without the
+;                          first). Nothing is written, and nothing is
+;                          lost
 ;   PUT /pdf/<path>?at=n   the PDF of a document of the directory, written
 ;                          beside it under its name (book.xml: book.pdf).
 ;                          It comes in
 ;                          pieces: `at` is where the piece begins, 0 the
 ;                          first, and a piece that does not go on where
 ;                          the file ends is refused
+;   GET /fonts             the font files of this machine (TrueType and
+;                          OpenType, where the systems keep their fonts):
+;                          [["name", bytes], ...] -- the page sets with
+;                          them what a program started on this machine
+;                          sets with them (--fonts <directory>: the files
+;                          of that directory in their place; --no-fonts:
+;                          none, the page sets with the standard fonts)
+;   GET /font/<n>          one of them, by its place in that list
 ;   GET /dictionary/<language>.aff, .dic
 ;                          a dictionary named when it was started
 ;                          (--dictionary de=/path/to/de_DE reads
@@ -48,7 +62,7 @@
 ; repository's). A file that is there is written only as that file: the
 ; page saves what it read. And it makes a file only where none is: a part
 ; of a document that became a file of its own (/new), and a PDF beside its
-; document.
+; document. A file is named anew only to a name no file has.
 
 package scaly 0.2.0
 package http 0.2.0
@@ -65,6 +79,8 @@ procedure fflush(stream: pointer[void]) returns i32 extern
 procedure fopen(path: pointer[const_char], mode: pointer[const_char]) returns pointer[void] extern
 procedure fwrite(data: pointer[u8], size: size_t, count: size_t, stream: pointer[void]) returns size_t extern
 procedure fclose(stream: pointer[void]) returns i32 extern
+procedure rename(from: pointer[const_char], to: pointer[const_char]) returns i32 extern
+procedure getenv(name: pointer[const_char]) returns pointer[const_char] extern
 
 ; how deep the directory is listed, and how many files of it
 define TREE_DEPTH: int 24
@@ -83,6 +99,8 @@ define Desk
     ; paths without .aff and .dic, a line each
     languages: String
     dictionaries: String
+    ; the font files of this machine: their paths, a line each
+    fonts: String
 )
 
 ; the desk, as an address: stored before the server starts its threads and
@@ -434,6 +452,140 @@ procedure dictionary(req: ref[Request], mutable res: ref[Response]) mutable stat
     refuse(res, 404)
 }
 
+; The font files under a directory -- TrueType and OpenType by their
+; endings --, as deep as `depth` directories below it: their paths, a line
+; each.
+procedure fonts_under(dir: String, depth: int, mutable out: ref[StringBuilder])
+{
+    var asked dir
+    if Directory.is_directory(asked) = false
+        return
+    let entries Directory.list(asked)
+    var i: size_t 0
+    while i < entries.get_length()
+    {
+        let e entries[i]
+        i := i + 1
+        if e.name.get_length() = 0 or e.name.get(0) = 46
+            continue
+        let path joined(dir, e.name.as_slice())
+        if e.is_directory
+        {
+            if depth > 0
+                fonts_under(path, depth - 1, out)
+        }
+        else if e.name.ends_with(".ttf") or e.name.ends_with(".TTF") or e.name.ends_with(".otf") or e.name.ends_with(".OTF")
+        {
+            out.append(path)
+            out.append(10 as char)
+        }
+    }
+}
+
+; ... where the systems keep their fonts: the places an engine started on
+; this machine looks in
+procedure fonts_of_machine(mutable out: ref[StringBuilder])
+{
+    fonts_under(String("/System/Library/Fonts/Supplemental"), 0, out)
+    fonts_under(String("/System/Library/Fonts"), 0, out)
+    fonts_under(String("/Library/Fonts"), 1, out)
+    fonts_under(String("/usr/share/fonts"), 3, out)
+    fonts_under(String("/usr/local/share/fonts"), 3, out)
+    let home getenv("HOME")
+    if home <> null
+    {
+        let h String(home)
+        fonts_under("`h`/Library/Fonts", 1, out)
+        fonts_under("`h`/.fonts", 3, out)
+        fonts_under("`h`/.local/share/fonts", 3, out)
+    }
+}
+
+; the font files of this machine: the name of each and its size
+procedure fonts_list(req: ref[Request], mutable res: ref[Response])
+{
+    let paths desk().fonts.as_slice()
+    var out StringBuilder()
+    out.append("[" as char)
+    var count 0
+    var begin: size_t 0
+    var j: size_t 0
+    while j < paths.length
+    {
+        if paths[j] = 10
+        {
+            var cut j
+            while cut > begin and paths[cut - 1] <> 47
+                cut := cut - 1
+            let whole String(paths.subslice(begin, j))
+            var st i64[4]
+            var size: i64 0
+            if scaly_eio_stat(whole.to_c_string(), 0 - 1, &st[0]) = 0
+                size := st[0]
+            if count > 0
+                out.append("," as char)
+            count := count + 1
+            out.append("[" as char)
+            quoted(paths.subslice(cut, j), &out)
+            out.append("," as char)
+            out.append(size as int)
+            out.append("]" as char)
+            begin := j + 1
+        }
+        j := j + 1
+    }
+    out.append("]" as char)
+    let body out.to_string()
+    res.send("application/json", body)
+}
+
+; one of them, by its place in that list: nothing but a font file of this
+; machine is read so
+procedure font_read(req: ref[Request], mutable res: ref[Response]) mutable static_cache
+{
+    let asked req.param("n")
+    var k: size_t 0
+    var wanted 0
+    while k < asked.length
+    {
+        if asked[k] < 48 or asked[k] > 57 or k > 6
+        {
+            refuse(res, 404)
+            return
+        }
+        wanted := wanted * 10 + ((asked[k] as int) - 48)
+        k := k + 1
+    }
+    if asked.length = 0
+    {
+        refuse(res, 404)
+        return
+    }
+    let paths desk().fonts.as_slice()
+    var seen 0
+    var begin: size_t 0
+    var j: size_t 0
+    while j < paths.length
+    {
+        if paths[j] = 10
+        {
+            if seen = wanted
+            {
+                var cut j
+                while cut > begin and paths[cut - 1] <> 47
+                    cut := cut - 1
+                let folder String(paths.subslice(begin, cut))
+                serve_file(req, res, folder, paths.subslice(cut, j))
+                return
+            }
+            seen := seen + 1
+            begin := j + 1
+        }
+        j := j + 1
+    }
+    refuse(res, 404)
+}
+
 ; one file of the directory written: only by this server's page, and only
 ; a file that is there
 procedure file_write(req: ref[Request], mutable res: ref[Response])
@@ -489,23 +641,10 @@ procedure file_new(req: ref[Request], mutable res: ref[Response])
         refuse(res, 409)
         return
     }
-    ; the directories above it, as far as they are not there
-    var i: size_t 0
-    while i < rel.length
+    if above_made(d.root, rel) = false
     {
-        if rel[i] = 47
-        {
-            var above joined(d.root, rel.subslice(0, i))
-            if Directory.exists(above) = false
-            {
-                if Directory.create(above) = false
-                {
-                    refuse(res, 500)
-                    return
-                }
-            }
-        }
-        i := i + 1
+        refuse(res, 500)
+        return
     }
     if File.write_bytes(path, req.body) = false
     {
@@ -515,9 +654,69 @@ procedure file_new(req: ref[Request], mutable res: ref[Response])
     refuse(res, 204)
 }
 
+; the directories above a path of the directory, made as far as they are
+; not there
+procedure above_made(root: String, rel: Slice[u8]) returns bool
+{
+    var i: size_t 0
+    while i < rel.length
+    {
+        if rel[i] = 47
+        {
+            var above joined(root, rel.subslice(0, i))
+            if Directory.exists(above) = false
+            {
+                if Directory.create(above) = false
+                    return false
+            }
+        }
+        i := i + 1
+    }
+    true
+}
+
+; A file of the directory named anew: a part of a document whose file got
+; another name. To a name no file has, so nothing is written over.
+procedure file_move(req: ref[Request], mutable res: ref[Response])
+{
+    if may_write(req) = false
+    {
+        refuse(res, 403)
+        return
+    }
+    let decoded percent_decode(req.param("path"), false)
+    let rel decoded.as_slice()
+    let decoded_from percent_decode(req.query_param("from"), false)
+    let from decoded_from.as_slice()
+    if reachable(rel) = false or rel.length = 0 or rel[rel.length - 1] = 47 or reachable(from) = false or from.length = 0
+    {
+        refuse(res, 404)
+        return
+    }
+    let d desk()
+    var old joined(d.root, from)
+    var path joined(d.root, rel)
+    if File.exists(old) = false or Directory.is_directory(old)
+    {
+        refuse(res, 404)
+        return
+    }
+    if File.exists(path) or Directory.exists(path)
+    {
+        refuse(res, 409)
+        return
+    }
+    if above_made(d.root, rel) = false or rename(old.to_c_string(), path.to_c_string()) <> 0
+    {
+        refuse(res, 500)
+        return
+    }
+    refuse(res, 204)
+}
+
 procedure usage() returns int
 {
-    print "usage: dazy-serve [--port n] [--dictionary <language>=<path without .aff and .dic>]... --page <page-dir> <directory> [document [stylesheet [declaration]]]"
+    print "usage: dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path without .aff and .dic>]... --page <page-dir> <directory> [document [stylesheet [declaration]]]"
     2
 }
 
@@ -529,12 +728,24 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
     var given Array[Slice[u8]]()
     var languages StringBuilder()
     var dictionaries StringBuilder()
+    var with_fonts true
+    var fonts StringBuilder()
+    var fonts_named false
     var i: size_t 0
     while i < args.length
     {
         let a args[i]
         i := i + 1
-        if a.equals("--port") and i < args.length
+        if a.equals("--no-fonts")
+            with_fonts := false
+        else if a.equals("--fonts") and i < args.length
+        {
+            ; (a directory of font files, in place of the machine's)
+            fonts_named := true
+            fonts_under(String(args[i]), 3, &fonts)
+            i := i + 1
+        }
+        else if a.equals("--port") and i < args.length
         {
             port := parse_int_prefix(args[i]) as int
             i := i + 1
@@ -586,7 +797,11 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
         stylesheet := String(given[2])
     if given.get_length() > 3
         declaration := String(given[3])
-    let d &Desk^home(String^home(root), String^home(page), String^home(document), String^home(stylesheet), String^home(declaration), l.port(), String^home(languages.to_string()), String^home(dictionaries.to_string()))
+    if with_fonts and (fonts_named = false)
+        fonts_of_machine(&fonts)
+    if with_fonts = false
+        fonts := StringBuilder()
+    let d &Desk^home(String^home(root), String^home(page), String^home(document), String^home(stylesheet), String^home(declaration), l.port(), String^home(languages.to_string()), String^home(dictionaries.to_string()), String^home(fonts.to_string()))
     scaly_atomic_store_u64(&desk_at, d as u64)
     var app Router.create(Page.allocate_page())
     app.before("", &guard)
@@ -596,7 +811,10 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
     app.get("/file/{path...}", &file_read)
     app.put("/file/{path...}", &file_write)
     app.put("/new/{path...}", &file_new)
+    app.put("/move/{path...}", &file_move)
     app.get("/dictionary/{name}", &dictionary)
+    app.get("/fonts", &fonts_list)
+    app.get("/font/{n}", &font_read)
     app.put("/pdf/{path...}", &pdf_write)
     app.get("/{path...}", &page_file)
     let server start(app, l)

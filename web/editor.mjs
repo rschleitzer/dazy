@@ -78,6 +78,13 @@ const DECODER = new TextDecoder();
 // what a page sets as a space, where it does not keep lines and blanks
 const WHITE = new Set([0x20, 0x09, 0x0A, 0x0D]);
 
+// why an element does not become a file of its own, a file does not stop
+// being one or is not named anew, or a file that lies there does not
+// become a part of the document (Core.file_split and its neighbours)
+export const FILE_WHY = { 1: 'this cannot be a file of its own, or is none', 2: 'the files of this document are not held: it is not saved in place', 3: 'it is a file of the document already',
+  4: 'no name of a file where the document lies: a path below it, without "..", quotes or &', 5: 'there is a file of that name', 6: 'the files written so would not be this document',
+  7: 'the file is not declared in the document\'s own file', 8: 'there is no such file', 9: 'the document does not take what that file holds there' };
+
 export class Editor {
   constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [], enter = {}, blocks = [], verbatim = [], inline = {}, sections = null, entries = null, references = null, spelling = null, stops = false }) {
     this.core = core;
@@ -270,6 +277,22 @@ export class Editor {
     return opened;
   }
 
+  // Whether the one run of text that changed (Core.typed) left its
+  // element without content, or was all it had: then what the engine is
+  // told to set again -- the element, as one that went and came in what
+  // it is in ({ parent, at, was, now }, as Core.changed says it). null
+  // for a text that is another text.
+  async #emptied(typed) {
+    const node = await this.core.element_node(typed.element);
+    if (node < 0) return null;
+    const first = await this.core.first(node);
+    const was_all = first >= 0 && typed.from === 0 && typed.count === 0 && await this.core.kind(first) === 3 && await this.core.next(first) < 0 && await this.core.characters(first) <= typed.text.length;
+    if (first >= 0 && !was_all) return null;
+    const parent = await this.core.parent(node);
+    if (await this.core.kind(parent) !== 1) return null;
+    return { parent: await this.core.element_index(parent), at: typed.element, was: 1, now: 1 };
+  }
+
   // The document as it stands, set.
   //
   // WITH AN ENGINE THAT KEEPS what it made (dazzle's `Session`: it has
@@ -289,7 +312,12 @@ export class Editor {
     const keeps = typeof this.engine.set === 'function';
     if (keeps && this.synced && !whole) {
       const typed = await this.core.typed();
-      if (typed !== null && typed !== 'more') {
+      // (an element that has no content any more, or had none: what a
+      // stylesheet makes of an element without content is not what it
+      // makes of one with another text -- it is styled anew, in what it
+      // is in)
+      const emptied = typed !== null && typed !== 'more' && typeof this.engine.change === 'function' ? await this.#emptied(typed) : null;
+      if (typed !== null && typed !== 'more' && emptied === null) {
         const set = await this.engine.type(typed.element, typed.from, typed.count, typed.text);
         if (set.status === 0) {
           await this.core.typed_begin();
@@ -306,7 +334,7 @@ export class Editor {
       // More than text, but the content of one element and nothing else:
       // the engine sets the changed document with what it kept of the one
       // before -- what is not in that element is taken as it was made.
-      const changed = typed === 'more' && typeof this.engine.change === 'function' ? await this.core.changed() : null;
+      const changed = emptied ?? (typed === 'more' && typeof this.engine.change === 'function' ? await this.core.changed() : null);
       if (changed !== null && changed !== 'more') {
         const xml = await this.core.xml();
         this.engine.files.write(`${this.work}/dazy-document.xml`, this.prolog + xml + '\n');
@@ -424,6 +452,13 @@ export class Editor {
         if (told === 1) bare.add(element);
         else if (told >= 2) { stood.set(element, told - 2); newly.push(element); }
       }
+    // (and what no page marks as a paragraph any more is none: an element
+    // whose content went, where the stylesheet makes none for it then)
+    if (!whole) {
+      const now = new Set();
+      for (const page of this.description.pages) for (const mark of page.marks || []) if (mark[3] === 1) now.add(mark[0]);
+      for (const element of [...seen]) if (!now.has(element)) { seen.delete(element); bare.delete(element); stood.delete(element); }
+    }
     // (a paragraph set for an element that holds an empty one and nothing
     // before it -- a note with a paragraph that is still to be written --
     // is where that empty one shows, unless it has a paragraph itself)
@@ -1740,7 +1775,27 @@ export class Editor {
   // it is the same before and behind them, nothing takes them back but
   // the other, and no page is set. `on_files` is called where the
   // document has a file more or one less: a host that saves the files
-  // counts them anew.
+  // counts them anew. (A file that lies there and becomes a part of the
+  // document is the host's to bring in -- `core.file_include` says the
+  // files as they would be, and the document is opened anew from them.)
+
+  // The name proposed for the file an element becomes: beside the files
+  // of its neighbours -- else of the file it is in --, after its id, or
+  // after its name and the how manieth of that name it is.
+  async file_proposed(node) {
+    const name = await this.core.name(node), parent = await this.core.parent(node);
+    const rows = await this.core.children(parent, 1);
+    let beside = rows.find(row => row.file >= 0 && row.file_whole)?.file_name ?? null;
+    for (let above = parent; beside === null && await this.core.kind(above) === 1; above = await this.core.parent(above)) {
+      const file = await this.core.file_of(above);
+      if (file >= 0) beside = await this.core.file_name(file);
+    }
+    const folder = beside ? beside.slice(0, beside.lastIndexOf('/') + 1) : '';
+    let stem = '';
+    for (const id of ['id', 'xml:id']) if (!stem) stem = (await this.core.attribute(node, id)) ?? '';
+    if (!stem) stem = `${name}-${rows.filter(row => row.name === name).findIndex(row => row.node === node) + 1}`;
+    return { folder, name: `${folder}${stem.replace(/[^\w.-]+/g, '-')}.xml` };
+  }
 
   // An element becomes a file of its own, `name` from where the document
   // lies ('chapters/intro.xml'). 0 done, else why not (Core.file_split).
@@ -1750,13 +1805,27 @@ export class Editor {
     return why;
   }
 
-  // The file an element is stops being one: the element stands in the
-  // file around it. 0 done, else why not.
+  // The file an element is -- or the one that begins with it -- stops
+  // being one: what it holds stands in the file around it. 0 done, else
+  // why not.
   async file_join(node) {
-    const file = await this.core.file_of(node);
+    let file = await this.core.file_of(node);
+    if (file < 0) file = await this.core.file_begins(node);
     if (file < 0) return 1;
     const why = await this.core.file_join(file);
     if (why === 0 && this.on_files) await this.on_files();
+    return why;
+  }
+
+  // ... is named anew, `name` from where the document lies: the document's
+  // own file says so. `on_files` is told the number the file had: what
+  // lies under its old name is the host's to move.
+  async file_rename(node, name) {
+    let file = await this.core.file_of(node);
+    if (file < 0) file = await this.core.file_begins(node);
+    if (file < 0) return 1;
+    const why = await this.core.file_rename(file, name);
+    if (why === 0 && this.on_files) await this.on_files({ moved: file });
     return why;
   }
 

@@ -65,6 +65,8 @@ define FS_IS: u32 3         ; it is a file already
 define FS_NAME: u32 4       ; no name of a file where the document lies
 define FS_THERE: u32 5      ; there is such a file
 define FS_FAILED: u32 6     ; the files written so are not read as the document
+define FS_DECLARED: u32 7   ; the file is not declared in the document's own file
+define FS_MISSING: u32 8    ; there is no such file
 
 define Session
 (
@@ -158,6 +160,10 @@ define Session
     ; the files the document was read from, on a page of their own
     var source_page: ref[Page]
     var source: ref[Source]
+
+    ; the files as they would be with a file more that lies there
+    ; (file_include)
+    var included: String
 )
 {
     ; The document at `path`, read as Load.parse reads it, as a session on
@@ -217,7 +223,7 @@ define Session
         let source_page Page.allocate_page()
         let source Source.read(source_page, t, dtd, path)
         status := 0
-        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, 2, NONE, 0, 0, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source)
+        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, 2, NONE, 0, 0, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source, String())
     }
 
     ; the pages of the session go back; the one it was opened on is its
@@ -296,18 +302,37 @@ define Session
         own.substring(0, (slash as size_t) + 1)
     }
 
-    ; a file of the document as it is named from where the document lies
-    function file_name(this: Session, i: u32) returns String
+    ; a path as it is named from where the document lies
+    function from_here(this: Session, path: String) returns String
     {
-        if i >= source.files()
-            return String()
-        let path source.path_of(i)
         let from directory()
         if (from.get_length() > 0) and path.starts_with(from)
             return path.substring(from.get_length(), path.get_length() - from.get_length())
         if path.starts_with("./")
             return path.substring(2, path.get_length() - 2)
         path
+    }
+
+    ; a file of the document as it is named from where the document lies
+    function file_name(this: Session, i: u32) returns String
+    {
+        if i >= source.files()
+            return String()
+        from_here(source.path_of(i))
+    }
+
+    ; the number of the file of the document that is named so from where
+    ; the document lies: 0 for none (the document's own is not asked for)
+    function file_named(this: Session, system: String) returns u32
+    {
+        var o: u32 1
+        while o < source.files()
+        {
+            if file_name(o).equals(system)
+                return o
+            o := o + 1
+        }
+        0
     }
 
     ; The file an element is, where it is all a file of the document holds
@@ -451,11 +476,11 @@ define Session
         joined.append(system)
         let path joined.to_string()
         var asked path
-        if source.has_file(path) or File.exists(asked)
+        if source.has_file(path) or (file_named(system) <> 0) or File.exists(asked)
             return FS_THERE
         let name entity_named(system)
         let fresh Page.allocate_page()
-        sourced(fresh, source.again(fresh, n, name, system, path, 0))
+        sourced(fresh, source.again(fresh, n, name, system, path, 0, 0))
     }
 
     ; A FILE OF THE DOCUMENT STOPS BEING ONE: what it holds is written
@@ -469,7 +494,134 @@ define Session
         if (file = 0) or (file >= source.files())
             return FS_NOT
         let fresh Page.allocate_page()
-        sourced(fresh, source.again(fresh, NONE, String(), String(), String(), file))
+        sourced(fresh, source.again(fresh, NONE, String(), String(), String(), file, 0))
+    }
+
+    ; A FILE OF THE DOCUMENT IS NAMED ANEW, `system` from where the document
+    ; lies: its declaration in the document's own file says so. What lies
+    ; under the old name is the host's to move; the library has the file
+    ; under its new name from here on.
+    procedure file_rename(mutable this: ref[Session], file: u32, system: String) returns u32
+    {
+        if source.why <> 0
+            return FS_HELD
+        if (file = 0) or (file >= source.files())
+            return FS_NOT
+        if names_file(system) = false
+            return FS_NAME
+        var joined StringBuilder()
+        joined.append(directory())
+        joined.append(system)
+        let path joined.to_string()
+        if source.has_file(path) or (file_named(system) <> 0)
+            return FS_THERE
+        ; (the name it was opened under is its own, where it still lies)
+        var asked path
+        if File.exists(asked) and (from_here(source.first_of(file)).equals(system) = false)
+            return FS_THERE
+        let own source.written(0)
+        if Source.resystemed(own, source.entity_of(file), system).equals(own)
+            return FS_DECLARED
+        let fresh Page.allocate_page()
+        sourced(fresh, source.again(fresh, NONE, String(), system, path, 0, file))
+    }
+
+    ; whether a file is of the document as it stands (Source.live_of): one
+    ; whose element was taken out with the reference to it is not, and is
+    ; not written
+    procedure file_live(mutable this: ref[Session], i: u32) returns bool
+    {
+        if i >= source.files()
+            return false
+        source.live_of(i)
+    }
+
+    ; the file that begins before an element, where one does: -1 for none
+    function file_begins(this: Session, n: u32) returns i32
+    {
+        if tree.is_node(n) = false
+            return 0 - 1
+        let g source.begins(n)
+        if g = 0
+            return 0 - 1
+        g as i32
+    }
+
+    ; A FILE THAT LIES THERE BECOMES A PART OF THE DOCUMENT, at a place
+    ; between elements: the unit `at` of `holder`. The library has not what
+    ; the file holds -- so this is no step: it says the files as they would
+    ; be with the reference to it (`included`: each as its path, a character
+    ; 1, its text, a character 1), and the host lays them before a parser
+    ; and opens the document anew; whether the document takes what the
+    ; file holds there the parser says. 0 said; else why not (FS_).
+    procedure file_include(mutable this: ref[Session], holder: u32, at: u32, system: String) returns u32
+    {
+        included := String()
+        if source.why <> 0
+            return FS_HELD
+        var fits tree.is_node(holder)
+        if fits
+            fits := tree.is_element(holder) and tree.in_document(holder)
+        if fits
+            fits := document.takes_text_at(holder) = false
+        if fits = false
+            return FS_NOT
+        ; the child the reference stands before
+        var before tree.first_of(holder)
+        var k: u32 0
+        while (before <> NONE) and (k < at)
+        {
+            before := tree.next_of(before)
+            k := k + 1
+        }
+        if k < at
+            return FS_NOT
+        if names_file(system) = false
+            return FS_NAME
+        var joined StringBuilder()
+        joined.append(directory())
+        joined.append(system)
+        let path joined.to_string()
+        ; (a file of the document whose reference is gone is none of it)
+        let known file_named(system)
+        if known <> 0
+        {
+            if source.live_of(known)
+                return FS_IS
+        }
+        var asked path
+        if File.exists(asked) = false
+            return FS_MISSING
+        ; the entity that is this file, where one is declared; else a new one
+        var name String()
+        var declare system
+        var from: size_t 0
+        let slash system.last_index_of(0x2F)
+        if slash >= 0
+            from := (slash as size_t) + 1
+        var to system.get_length()
+        let dot system.last_index_of(0x2E)
+        if (dot >= 0) and ((dot as size_t) > from)
+            to := dot as size_t
+        let plain system.substring(from, to - from)
+        ; (declared as this file: by the path the library has it under,
+        ; which the parser may say otherwise than it is said here)
+        var declared_so source.file_of_entity(plain).equals(path)
+        if (declared_so = false) and (known <> 0)
+            declared_so := source.entity_of(known).equals(plain)
+        if declared_so
+        {
+            name := plain
+            declare := String()
+        }
+        else
+            name := entity_named(system)
+        ; (on the page the session itself is on: it outlives the document's)
+        let home Page.get(this as pointer[void])
+        included := String^home(source.including(holder, before, name, declare))
+        if included.get_length() = 0
+            return FS_NOT
+        0
     }
 
     ; ---- the document, read ----
@@ -1856,6 +2008,18 @@ define Session
 
     function refused_node(this: Session) returns i32
         number(culprit)
+
+    ; ... and of content a declaration does not allow (V_CONTENT), what was
+    ; not taken: a letter (e: an element, t: text, m: more must follow, n:
+    ; the element holds nothing), a tab, the name of the element not taken,
+    ; a tab, and what the declaration takes at that place -- names, and
+    ; "text". "" for another reason.
+    function refused_said(this: Session) returns String
+    {
+        if (reason <> R_INVALID) or (detail <> V_CONTENT)
+            return String()
+        document.missed
+    }
 
     ; the units from..to of a holder become the text (typing: from = to;
     ; deleting: no text)
@@ -6364,8 +6528,9 @@ define Session
     ; the first characters (`begins`, at most `most`) of the first element
     ; in it that takes text -- of a section its heading, of a list its
     ; first item; and for an element that is a file of its own (file_of) a
-    ; tab, the number of that file, a tab and its name. "" for what holds
-    ; none.
+    ; tab, the number of that file, a tab, its name, a tab and "w" -- for
+    ; one a file begins with that holds more (file_begins) the same with
+    ; "b". "" for what holds none.
     procedure children(mutable this: ref[Session], n: u32, most: u32) returns String
     {
         var out StringBuilder()
@@ -6408,6 +6573,20 @@ define Session
                     out.append(file as size_t)
                     out.append "\t"
                     out.append(file_name(file as u32))
+                    out.append "\tw"
+                }
+                else
+                {
+                    ; ... or the file that begins with it and holds more
+                    let begun file_begins(c)
+                    if begun > 0
+                    {
+                        out.append "\t"
+                        out.append(begun as size_t)
+                        out.append "\t"
+                        out.append(file_name(begun as u32))
+                        out.append "\tb"
+                    }
                 }
                 out.append "\n"
             }

@@ -19,6 +19,27 @@
 // Knows no page: the tests hold it under node against a server.
 import { merge3 } from './merge.mjs';
 
+// THE FONTS OF THE MACHINE a document is set with: of the font files the
+// machine has (`fonts`: [[name, bytes], ...], Desk.fonts), those of the
+// families a stylesheet names -- a family's name stands in one of the
+// `texts` between quotes -- and of the faces an engine takes where a
+// family is missing or lacks a character. [[n, name, family], ...]: their
+// places in the list, their names and their families. A file is its family and its style ("Times
+// New Roman Bold Italic.ttf"); files larger than `limit` are left.
+const STYLE = /[ -]?(regular|bold|italic|oblique|bold[ -]?italic|bold[ -]?oblique)$/i;
+const USUAL = ['Times New Roman', 'Arial', 'Courier New', 'Liberation Serif', 'DejaVu Sans', 'DejaVu Sans Mono', 'Noto Sans', 'Noto Sans Symbols', 'Apple Symbols'];
+export function fonts_wanted(fonts, texts, limit = 12e6) {
+  const usual = new Set(USUAL.map(name => name.toLowerCase())), named = new Map(), out = [];
+  fonts.forEach(([name, size], n) => {
+    if (size > limit) return;
+    const family = name.replace(/\.[^.]*$/, '').replace(STYLE, '').replace(/-/g, ' ').trim();
+    if (family === '') return;
+    if (!named.has(family)) named.set(family, usual.has(family.toLowerCase()) || texts.some(text => text.includes(`"${family}"`)));
+    if (named.get(family)) out.push([n, name, family]);
+  });
+  return out;
+}
+
 // what is no text of a document, of a stylesheet or of what they read
 const NOT_READ = /\.(pdf|rtf|fot|esis|zip|gz|tgz|wasm|o|a|dylib|so|exe|mp4|mov)$/i;
 
@@ -84,6 +105,16 @@ export class Desk {
     return { rules: await read('aff'), words: await read('dic') };
   }
 
+  // The font files of this machine, [[name, bytes], ...], and one of them
+  // by its place in that list -- what an engine started on this machine
+  // sets with.
+  fonts() { return this.#asked('/fonts'); }
+  async font(n) {
+    const answer = await fetch(`${this.base}/font/${n}`);
+    if (!answer.ok) throw new Error(`the font ${n}: ${answer.status}`);
+    return new Uint8Array(await answer.arrayBuffer());
+  }
+
   // a file written; true when it is
   async write(path, bytes) {
     const answer = await fetch(this.#file(path), { method: 'PUT', headers: { 'X-Dazy': '1', 'Content-Type': 'application/octet-stream' }, body: bytes });
@@ -96,6 +127,14 @@ export class Desk {
   async make(path, bytes) {
     const answer = await fetch(`${this.base}/new/${path.split('/').map(encodeURIComponent).join('/')}`,
       { method: 'PUT', headers: { 'X-Dazy': '1', 'Content-Type': 'application/octet-stream' }, body: bytes });
+    return answer.status === 204;
+  }
+
+  // a file of the directory named anew, to a name no file has; true when
+  // it is
+  async move(from, path) {
+    const answer = await fetch(`${this.base}/move/${path.split('/').map(encodeURIComponent).join('/')}?from=${encodeURIComponent(from)}`,
+      { method: 'PUT', headers: { 'X-Dazy': '1' } });
     return answer.status === 204;
   }
 
@@ -178,6 +217,8 @@ export class Texts {
     // files that were the document's and are not any more, with what
     // lies there of them: they are the document's again as they lie
     this.left = new Map();
+    // files named anew and not saved since: the name each lies under
+    this.renamed = new Map();
   }
 
   // the path in the directory of a path the core names
@@ -209,8 +250,11 @@ export class Texts {
   // THE DOCUMENT HAS A FILE MORE, OR ONE LESS (Core.file_split,
   // file_join): its files are counted anew. What lies in the directory of
   // each is what lay there; of a new one nothing lies there.
-  async renew() {
+  // `moved`: the number the file had that was named anew (Core.file_rename)
+  // -- it lies under its old name until the document is saved.
+  async renew({ moved = -1 } = {}) {
     const lay = new Map([...this.left, ...this.paths.map((path, i) => [path, this.lying[i]])]);
+    const old = moved >= 0 ? this.paths[moved] : null;
     const paths = [], lying = [];
     const count = await this.core.file_count();
     for (let i = 0; i < count; i++) {
@@ -219,16 +263,32 @@ export class Texts {
       lying.push(lay.get(path) ?? null);
       lay.delete(path);
     }
+    if (old !== null && moved < paths.length) {
+      // (the files are in the order the document enters them: the one
+      // named anew has its number; named anew twice, it still lies under
+      // its first name, and with that name again it lies where it is)
+      const lies = this.renamed.get(old) ?? old;
+      this.renamed.delete(old);
+      if (paths[moved] !== lies) this.renamed.set(paths[moved], lies);
+    }
     this.left = new Map([...lay].filter(([, bytes]) => bytes !== null));
     this.paths = paths;
     this.lying = lying;
+  }
+
+  // whether a file is written: it is another than it lies there, and a
+  // part of the document as it stands -- a file whose element was taken
+  // out with the reference to it is none, and lies as it lay
+  async #to_write(i, now) {
+    if (this.lying[i] !== null && same_bytes(now, this.lying[i])) return false;
+    return this.core.file_live(i);
   }
 
   // the paths of the files that would be written
   async changed() {
     const out = [];
     for (let i = 0; i < this.paths.length; i++)
-      if (this.lying[i] === null || !same_bytes(await this.core.file_bytes(i), this.lying[i])) out.push(this.paths[i]);
+      if (await this.#to_write(i, await this.core.file_bytes(i))) out.push(this.paths[i]);
     return out;
   }
 
@@ -244,6 +304,22 @@ export class Texts {
     for (const i of order) {
       const now = await this.core.file_bytes(i);
       const path = this.paths[i];
+      if (!await this.#to_write(i, now)) continue;
+      if (this.lying[i] === null && this.renamed.has(path)) {
+        // a file named anew: what lies under its old name lies under the
+        // new one then -- if it is still what this page read or wrote
+        const lies = this.renamed.get(path), had = this.left.get(lies);
+        let there = null;
+        try { there = await this.desk.read(lies); } catch { /* gone */ }
+        if (there && had && same_bytes(there, had) && await this.desk.move(lies, path)) {
+          this.lying[i] = had;
+          this.left.delete(lies);
+          this.renamed.delete(path);
+          if (this.wrote) this.wrote(path, had);
+          if (same_bytes(now, had)) { written.push(path); continue; }
+        } else if (there && had && !same_bytes(there, had)) { moved.push(lies); stopped = true; continue; }
+        else this.renamed.delete(path);
+      }
       if (this.lying[i] === null) {
         // a file of the document that is not there yet: made -- and where
         // there is such a file, it is another hand's and stays
@@ -260,7 +336,6 @@ export class Texts {
         }
         continue;
       }
-      if (same_bytes(now, this.lying[i])) continue;
       if (stopped) { failed.push(path); continue; }
       let there;
       try { there = await this.desk.read(path); } catch { failed.push(path); continue; }
@@ -274,6 +349,43 @@ export class Texts {
     return { written, moved, failed };
   }
 
+  // A FILE THAT LIES THERE BECOMES A PART OF THE DOCUMENT, at a place
+  // between elements (unit `at` of `holder`; `name` from where the
+  // document lies). The core says the files as they would be with the
+  // reference to it; they are laid before the libraries with what was
+  // changed here and not saved, and the document is opened anew
+  // (`lay(files, true)`, as for `take_in`) -- the parser says whether it
+  // takes what the file holds there. { why, opened }: 0, or why not
+  // (FILE_WHY; 9: the document does not take it there, and is opened
+  // again as it was). What could be taken back cannot any more; the
+  // document is one that is changed, to be saved.
+  async include(holder, at, name, lay) {
+    const { why, files } = await this.core.file_include(holder, at, name);
+    if (why !== 0) return { why, opened: false };
+    const lying = new Map([...this.left, ...this.paths.map((path, i) => [path, this.lying[i]])]);
+    const next = {}, back = {};
+    const said = new Map(Object.entries(files).map(([path, text]) => [this.#path(path), text]));
+    for (let i = 0; i < this.paths.length; i++) {
+      const path = this.paths[i], mine = await this.core.file_bytes(i);
+      if (said.has(path)) {
+        next[path] = bytes_of(said.get(path).replace(/^\uFEFF/, ''), marked(mine));
+        back[path] = mine;
+      } else if (await this.#to_write(i, mine)) next[path] = back[path] = mine;
+    }
+    const restore = async () => {
+      await this.begin();
+      this.paths.forEach((path, i) => { if (lying.has(path)) this.lying[i] = lying.get(path); });
+      this.left = new Map([...lying].filter(([path, bytes]) => bytes !== null && !this.paths.includes(path)));
+    };
+    if (!await lay(next, true)) {
+      await lay(back, true);
+      await restore();
+      return { why: 9, opened: true };
+    }
+    await restore();
+    return { why: 0, opened: true };
+  }
+
   // FILES THAT CHANGED IN THE DIRECTORY, TAKEN IN. `paths` are those that
   // were written there (Watch.look). `lay(files, whole)` is the page's: it
   // lays the bytes given ({ path: bytes }) before its libraries and, with
@@ -285,18 +397,22 @@ export class Texts {
   //  - One that was changed here too is brought together with what lies
   //    there, line by line (merge3): what each hand changed is kept, and
   //    the document is then one that is changed -- a save writes it.
-  //  - Lines both changed are a conflict: nothing is taken in then, the
-  //    document stays as it is, and the file is not written over (`save`).
+  //  - WHAT LIES THERE GOES BEFORE WHAT WAS DONE HERE: where both hands
+  //    changed the same lines, those lines are taken as they lie there,
+  //    and what was typed in them is gone (`overruled`: the files it was
+  //    so in); and where the two brought together are no document that
+  //    opens, the file is taken as it lies there, whole (`dropped`).
   //  - Any other file (a stylesheet, a picture, a file the document now
   //    names) is taken as it lies there; where no file of the document
   //    changed the document stays open, and its pages are set again.
   // What was changed here in files that did not change there is carried
   // over. Where the document is opened anew, what could be taken back
-  // cannot any more. { taken, merged, conflicts, failed, opened }: paths,
-  // and whether the document was opened anew -- `failed` when what lies
-  // there now is no document, or does not set (it stays as it was).
+  // cannot any more. { taken, merged, overruled, dropped, failed, opened
+  // }: paths, and whether the document was opened anew -- `failed` when
+  // what lies there now is no document, or does not set (it stays as it
+  // was).
   async take_in(paths, lay, had = () => null) {
-    const next = {}, back = {}, there = new Map(), taken = [], merged = [], conflicts = [];
+    const next = {}, back = {}, there = new Map(), taken = [], merged = [], overruled = [];
     const mine = [];
     let whole = false;
     for (let i = 0; i < this.paths.length; i++) mine.push(await this.core.file_bytes(i));
@@ -313,44 +429,68 @@ export class Texts {
         continue;
       }
       if (same_bytes(lies, this.lying[i])) continue;
-      // (a file this document is to make, and another hand made one of
-      // that name: neither gives way)
-      if (this.lying[i] === null) { conflicts.push(path); continue; }
-      if (same_bytes(mine[i], this.lying[i])) next[path] = lies;
+      // (a file this document was to make, and another hand made one of
+      // that name: that one is the file)
+      if (this.lying[i] === null) { next[path] = lies; overruled.push(path); }
+      else if (same_bytes(mine[i], this.lying[i]) || !await this.core.file_live(i)) next[path] = lies;
       else {
-        const both = merge3(text_of(this.lying[i]), text_of(mine[i]), text_of(lies));
-        if (both.conflicts > 0) { conflicts.push(path); continue; }
+        const both = merge3(text_of(this.lying[i]), text_of(mine[i]), text_of(lies), 'theirs');
         next[path] = bytes_of(both.text, marked(lies));
-        merged.push(path);
+        if (both.conflicts > 0) overruled.push(path);
+        if (!same_bytes(next[path], lies)) merged.push(path);
       }
       there.set(path, lies);
       taken.push(path);
       whole = true;
     }
-    if (conflicts.length > 0) return { taken: [], merged: [], conflicts, failed: [], opened: false };
-    if (taken.length === 0) return { taken, merged, conflicts, failed: [], opened: false };
+    if (taken.length === 0) return { taken, merged, overruled, dropped: [], failed: [], opened: false };
     if (whole) {
       // what was changed here and not there goes along; and the way back
       for (let i = 0; i < this.paths.length; i++) {
         const path = this.paths[i];
-        if (!(path in next) && !same_bytes(mine[i], this.lying[i])) { next[path] = mine[i]; there.set(path, this.lying[i]); }
+        if (!(path in next) && await this.#to_write(i, mine[i])) { next[path] = mine[i]; there.set(path, this.lying[i]); }
         if (path in next) back[path] = mine[i];
       }
     }
     const lying = new Map(this.paths.map((path, i) => [path, this.lying[i]]));
-    if (!await lay(next, whole)) {
-      // (no document, or none that sets: as it was, with what was changed here)
-      await lay(back, whole);
-      if (whole) {
-        await this.begin();
-        this.paths.forEach((path, i) => { if (lying.has(path)) this.lying[i] = lying.get(path); });
-      }
-      return { taken: [], merged: [], conflicts: [], failed: taken, opened: whole };
-    }
-    if (whole) {
+    const opened = async () => {
       await this.begin();
       this.paths.forEach((path, i) => { if (there.has(path)) this.lying[i] = there.get(path); });
+    };
+    if (await lay(next, whole)) {
+      if (whole) await opened();
+      return { taken, merged, overruled, dropped: [], failed: [], opened: whole };
     }
-    return { taken, merged, conflicts, failed: [], opened: whole };
+    // The two hands brought together are no document: each file both
+    // changed as it lies there, whole.
+    const dropped = merged.slice();
+    if (dropped.length > 0) {
+      for (const path of dropped) next[path] = there.get(path);
+      if (await lay(next, whole)) {
+        await opened();
+        return { taken, merged: [], overruled, dropped, failed: [], opened: whole };
+      }
+    }
+    // (no document, or none that sets: as it was, with what was changed here)
+    await lay(back, whole);
+    if (whole) {
+      await this.begin();
+      this.paths.forEach((path, i) => { if (lying.has(path)) this.lying[i] = lying.get(path); });
+    }
+    return { taken: [], merged: [], overruled: [], dropped: [], failed: taken, opened: whole };
+  }
+
+  // FILES OF THE DOCUMENT THAT ARE GONE FROM THE DIRECTORY (Watch.look):
+  // the document has them, and they are made again when it is saved. The
+  // paths that are the document's.
+  async gone(paths) {
+    const out = [];
+    for (const path of paths) {
+      const i = this.paths.indexOf(path);
+      if (i < 0 || this.lying[i] === null || !await this.core.file_live(i)) continue;
+      this.lying[i] = null;
+      out.push(path);
+    }
+    return out;
   }
 }

@@ -75,7 +75,7 @@ page, and `build.sh` builds both:
 
 ```sh
 app/build.sh <dir>
-<dir>/dazy [--dictionary <language>=<path without .aff and .dic>]... <directory> <document> <stylesheet> [declaration]
+<dir>/dazy [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path without .aff and .dic>]... <directory> <document> <stylesheet> [declaration]
 ```
 
 It says an address of this machine; a browser opens the document there.
@@ -597,8 +597,12 @@ character, in its line of its file (`tests/web/files.mjs`; held so are a
 standard of a megabyte in one file and a language reference in 26). In a
 text that changed, the characters it still has are the bytes they were read
 from -- a reference stays a reference, a comment stays where it stood -- and
-what is new is written between them. An attribute that changed writes its
-start tag anew. An element that goes takes the white space before it along,
+what is new is written between them. An attribute that changed is written
+into the start tag as it was read: its value between the quotes it had,
+an attribute that is new behind the others, one that went gone with the
+white space before it -- the lines of the tag, its blanks and the
+attributes that did not change are the bytes they were read as (a tag
+with a value that refers to an entity is written anew). An element that goes takes the white space before it along,
 a comment before it stays; one that comes in begins a line as its
 neighbours do; and one that moved -- a paragraph split in two, text wrapped
 in a mark -- is the bytes it was read as, where it stands now. The library
@@ -634,14 +638,31 @@ and the element with all in it is the new file, byte for byte what it was
 where it stood. And a file stops being one (`file_join(file)`): what it
 held stands where the reference stood, and its declaration goes. The two
 are each other's way back: a chapter made a file and taken back leaves
-every file as it was read. Neither is a step of the document -- the tree
+every file as it was read. A file is named anew (`file_rename(file,
+name)`): its declaration names the new path, the reference stays as it
+is, and the application moves the file when the document is saved -- never
+onto a file that lies there. An element that is a file and is taken out
+of the document takes its reference along: the file is no part of the
+document then (`file_live`), is not written any more, and lies where it
+lay -- and the step taken back, it is a part of it again, as it was read.
+And a file that lies there comes into the document
+(`file_include(holder, at, name)`): a reference to it at a place between
+elements, declared if it was not -- the application reads the file, the
+document is opened anew with it, and it is refused where there is no such
+file, where it is a part of the document already, and where the document
+does not take there what the file holds. None of these is a step of the document -- the tree
 is the same, no page is set, and nothing is taken back with it: the files
 are written as they would then be and read again beside the tree, as they
 are when a document is opened, so what the library holds afterwards is
 what it holds of a document read from those files, and it says no if they
-would not be this document. In the tree both are in the menu of a row ("a
+would not be this document. In the tree they are in the menu of a row ("a
 file of its own", which asks for the name and proposes one beside the
-files of the neighbours, and "no file of its own"). The application writes
+files of the neighbours, "no file of its own", "name its file anew", and
+"a file behind it", which offers the files of the directory that read as
+XML); the card of an element in the path has the name of its file, to be
+written anew there, and the two commands that make and end one. A file
+that holds more than one element is shown at the element it begins with,
+its name followed by an ellipsis (`file_begins`). The application writes
 a new file when the document is saved -- the new file first, then the
 files that refer to it -- and never where a file of that name lies. A
 standard of a megabyte is split into its 13 chapters in a third of a
@@ -649,13 +670,14 @@ second, and opened from its 14 files it is the same document
 (`Check.test_source_modules`, `tests/web/files.mjs`, `tests/app.mjs`). Not
 here: a file that holds more than one element, or text, is nobody's -- it
 is written as it was read, and an element of it that moves is written
-where it stands, into the file around it; an element taken out leaves its
-file referred to and holding no element; a file that stopped being one
-lies where it lay, the library deletes nothing; the element in its new
+where it stands, into the file around it; a file that stopped being one,
+or went with its element, lies where it lay: neither the library nor the
+application deletes a file; the element in its new
 file keeps the indentation it had where it stood; what was erased before a
 file came or went and is brought back by taking steps back is written as
-the tree writes it, not as it was read; no file is renamed, and none that
-lies there is put into a document.
+the tree writes it, not as it was read; a file that is brought in is
+declared under the name of its file, and what was done before it came
+cannot be taken back.
 
 A text is edited where it lies (`app/`). The directory it lies in is read
 into the two libraries -- every file of it but what is large or no text: a
@@ -679,17 +701,21 @@ changed here too is brought together with what lies there, line by line
 (`app/page/merge.mjs`: what each hand made of what both began with) -- what
 was typed stays, the caret stays in its element, and the document is one
 that is changed, to be saved. A part in a new file comes in with the
-document that now names it. Lines both hands changed, each its own way, are
-a conflict: nothing is taken in then, that is said for as long as it is so,
-and the file is not written over; it ends when one of the two gives way. A
-stylesheet or a picture that was written is taken as it lies, and the pages
+document that now names it. Where both hands changed the same lines, each
+its own way, what lies there goes before what was typed here: those lines
+are as they lie in the directory, the rest of what was typed stays, and
+the bar says in which file that was, until the next key. Where the two
+hands brought together are no document, that file is taken whole as it
+lies there, and that is said. A file of the document that is gone from
+the directory is said, too: the document has it, and saving writes it
+again. A stylesheet or a picture that was written is taken as it lies, and the pages
 are set again without the document being opened anew. What lies there and
 is no document that opens and sets is not taken in. A chapter written into
 a book of a megabyte from outside is on its pages within three seconds, up
 to two of them the waiting for the next look. Not here: where a file of the
 document is taken in, the document is opened anew, and what was done before
-cannot be taken back any more; a file that is gone is not noticed; a
-conflict is not resolved on the page -- no "theirs" and no "mine" to
+cannot be taken back any more; what was typed into lines the other hand
+changed too is gone with them and kept nowhere -- there is no "mine" to
 choose.
 
 The PDF button writes the document as it stands -- saved or not -- beside
@@ -697,16 +723,35 @@ its file, under its name (`book.xml`: `book.pdf`): the engine that set the
 pages shown writes it, from the same text with the same stylesheet, so its
 pages are those pages; for the book of 314 pages that is 15 MB in 1.8 s,
 byte for byte what the engine writes of the files once they are saved. It
-is written only beside a document that is there. Not here: the fonts of the machine -- the page sets with the
-standard fonts, which have no file, and so does its PDF; an engine started
-on the machine with its fonts breaks other lines.
+is written only beside a document that is there.
+
+The pages are set with the fonts of the machine. The program says the font
+files that lie where the system keeps its fonts (`dazy --fonts <directory>`
+names a directory in their place, `--no-fonts` none), and the page lays
+before the engine those of the families the stylesheets of the directory
+name, and of the faces the engine takes where a family is missing or lacks
+a character -- Times New Roman, Arial, Courier New and the like --, read
+through the program and never written; the canvas draws with the same
+files. So the pages are those an engine started on this machine sets, and
+the PDF embeds the fonts: of a standard of 313 pages it is 17 MB, written
+in 1.9 s, byte for byte what `dazzle -t pdf` writes of those files on this
+machine. The line under the bar says the families taken; `?fonts=standard`
+sets with the standard fonts, which have no file, and so does a machine
+that has none of the families. Not here: a family is found by its name
+between quotes in a stylesheet and by the name of its file -- one a
+stylesheet puts together, or a file named otherwise than its family, is
+not taken; a font file of more than 12 MB is left; nothing notices a font
+that comes to the machine while the page is open.
 
 Where the directory has more than one document -- an XML file with a
 document type declaration --, the name in the bar is a list of them, and
 another one is opened in the place of this one. Ctrl+F (Cmd+F) finds and
 replaces (`web/find.mjs`, the bar of the sample page). A command the
-document does not take says why in a line: the document type does not take
-that here, something refers to what would go, this is not to be changed.
+document does not take says why in a line: which element does not take
+what there, and what it takes (`book takes no text there -- it takes
+title, subtitle, info, ...`; `Core.refusal()` has it as `missed`, from the
+automaton of the document type), that something refers to what would go,
+that this is not to be changed.
 
 Spelling in the application: it is started with the dictionaries of the
 machine, each for its language (`dazy --dictionary en=/path/en_US
@@ -749,9 +794,9 @@ made of the old: when the hand has rested for seven tenths of a second the
 whole document is set behind it, and says what they are (`Editor.loose`,
 `settle`). Held against each other, in `tests/web/keys.mjs`: 400 commands
 drawn by chance given to an editor whose engine keeps and to one whose
-engine sets the whole document every time -- the pages of 210 keys set
-from what was kept, and of 41 changes that were more than text, were the
-pages of the whole document 276 times of 304 before it was set (the
+engine sets the whole document every time -- the pages of 206 keys set
+from what was kept, and of 45 changes that were more than text, were the
+pages of the whole document 278 times of 304 before it was set (the
 others, each counted for every key until the document was set: the line
 of a chapter in the table of contents and the page it names, the number
 of an item behind one that came in, the text of a reference to a heading
@@ -760,7 +805,12 @@ places kept with the pages were after every command those of every page
 worked out anew. A step taken back or taken again is
 such a key where it is text of one run that comes back -- the characters
 typed since the hand last rested go back in a tenth of a second and not in
-eight. And a key that changes more than text -- the Enter key, a mark, an
+eight. A key that leaves an element without content, or gives an empty
+one its first character, is no such key: a stylesheet makes of an element
+without content another thing than of one with another text -- the cell
+of a table gets its paragraph from the rule of its row only while it
+holds text --, so that element is styled anew, as a change that is more
+than text. And a key that changes more than text -- the Enter key, a mark, an
 element that comes or goes, and such a step taken back -- is not the whole
 book set either: the core says what of the document is another (`changed`:
 the content of ONE element, and in it the elements that came, went or
@@ -778,7 +828,12 @@ paragraphs. The Enter key in that book is on the screen in a fifth of a
 second, where it took nine tenths. Such pages, too, are what they are
 until the hand rests: the number of an item behind one that came in, the
 table of contents, and what refers to a heading from elsewhere, are the
-old ones till then. Not here: that fifth
+old ones till then. How far a key reaches is held in a book of 168 pages
+(`tests/web/far.mjs`): a character, the Enter key in a section and in a
+chapter, the first character of a new paragraph, a mark in a paragraph
+and one in a heading, an element laid around a paragraph and its tags
+taken away, and the steps back -- the engine says one or two pages for
+each, and never the book. Not here: that fifth
 of a second is the document written and read whole, and the layout from
 the first page; one key in some
 hundreds makes a line more that moves lines to other pages, and takes twice

@@ -293,6 +293,49 @@ procedure dazy_file_join(file: i32) returns i32 mutable session extern {
     session.file_join(file as u32) as i32
 }
 
+; A file of the document is named anew, from where the document lies: its
+; declaration says so. 0 done; 7 it is not declared in the document's own
+; file; else as `dazy_file_split`.
+procedure dazy_file_rename(file: i32, name: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.file_rename(file as u32, given(name, length)) as i32
+}
+
+; the file that begins before an element, where one does; -1 for none
+procedure dazy_file_begins(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.file_begins(node as u32)
+}
+
+; 1 if a file is of the document as it stands -- the reference to it is
+; written --, else 0: a file whose element was taken out with its reference
+; is not written
+procedure dazy_file_live(file: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.file_live(file as u32)
+        return 1
+    0
+}
+
+; A file that lies there becomes a part of the document at a place between
+; elements: 0 and the files as they would then be are kept for
+; `dazy_file_included`; 8 there is no such file; else as `dazy_file_split`.
+procedure dazy_file_include(holder: i32, at: i32, name: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.file_include(holder as u32, at as u32, given(name, length)) as i32
+}
+
+; ... those files: each as its path, a character 1, its text, a character 1
+procedure dazy_file_included() returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.included)
+}
+
 ; 1 if a file would be written other than it was read, else 0
 procedure dazy_file_changed(file: i32) returns i32 mutable session extern {
     if session = null
@@ -484,6 +527,15 @@ procedure dazy_refused_node() returns i32 mutable session extern {
     if session = null
         return 0 - 2
     session.refused_node()
+}
+
+; ... and of content a declaration does not allow, what was not taken: a
+; letter, a tab, the name of the element not taken, a tab, and what the
+; declaration takes there
+procedure dazy_refused_said() returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.refused_said())
 }
 
 ; ---- rules ----

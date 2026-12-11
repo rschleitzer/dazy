@@ -15,9 +15,9 @@
 import { MemoryFiles } from './wasi.mjs';
 import { Core, LOCKED, ATOMIC, REFUSED, INVALID } from './core.mjs';
 import { Session } from './engine.mjs';
-import { Editor, prolog_of } from './editor.mjs';
+import { Editor, prolog_of, FILE_WHY } from './editor.mjs';
 import { View } from './view.mjs';
-import { Desk, Texts, Watch, is_read } from './desk.mjs';
+import { Desk, Texts, Watch, is_read, fonts_wanted } from './desk.mjs';
 import { EngineBeside } from './beside.mjs';
 import { bar } from './bar.mjs';
 import { path_bar } from './path.mjs';
@@ -61,7 +61,31 @@ try {
     const core = new Core(await WebAssembly.compileStreaming(fetch('core.wasm')), { cwd: '/work', files: new MemoryFiles(files) });
     // the engine beside the page, in a worker (?engine=here: in the page itself)
     const engine_module = await WebAssembly.compileStreaming(fetch('engine.wasm'));
-    const engine_given = { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work' };
+    // THE FONTS OF THIS MACHINE: the files of the families the stylesheets
+    // of the directory name, and of the faces the engine takes in their
+    // place, are laid before it -- the pages are then those an engine
+    // started on this machine sets, and the PDF embeds them. Without them
+    // (?fonts=standard, a server started with --no-fonts, a machine that
+    // has none of them) the standard fonts set the pages.
+    const families = [];
+    if (asked.get('fonts') !== 'standard') {
+      try {
+        const decoder = new TextDecoder();
+        const sheets = Object.keys(files).filter(path => /\.(dsl|dsssl)$/i.test(path)).map(path => decoder.decode(files[path]));
+        const wanted = fonts_wanted(await desk.fonts(), sheets);
+        let read = 0;
+        await Promise.all(wanted.map(async ([n, file]) => {
+          files['/fonts/' + file] = await desk.font(n);
+          said.textContent = `reading the fonts of this machine: ${++read} of ${wanted.length}`;
+        }));
+        for (const [, , family] of wanted) if (!families.includes(family)) families.push(family);
+      } catch (error) {
+        console.error(error);
+        for (const path of Object.keys(files)) if (path.startsWith('/fonts/')) delete files[path];
+        families.length = 0;
+      }
+    }
+    const engine_given = { env: { DAZZLE_FONTS: families.length > 0 ? '/fonts' : '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work' };
     const engine = typeof Worker === 'function' && asked.get('engine') !== 'here'
       ? new EngineBeside(engine_module, { ...engine_given, files })
       : new Session(engine_module, { ...engine_given, files: new MemoryFiles(files) });
@@ -92,7 +116,7 @@ try {
       for (const element of handles.atomic ?? []) await core.protect(ATOMIC, element);
     };
     await settle();
-    const view = new View(editor, document.getElementById('pages'), { roles: handles.roles ?? {}, bytes_of: path => files['/work/' + path] ?? null });
+    const view = new View(editor, document.getElementById('pages'), { roles: handles.roles ?? {}, bytes_of: path => files[path.startsWith('/') ? path : '/work/' + path] ?? null });
     await view.refresh();
     // (who shows what the selection has is told after every command)
     const told = [];
@@ -102,7 +126,9 @@ try {
     // THE STRUCTURE beside the pages (the button shows and hides it; a
     // window too narrow for both begins without it)
     const structure = document.getElementById('structure'), structure_button = document.getElementById('structure-button');
-    tree_panel(document.getElementById('tree'), editor, view, told);
+    // (what the page does for the files of the document: given further down)
+    const hands = { include: null, candidates: () => [] };
+    tree_panel(document.getElementById('tree'), editor, view, told, { hands });
     const structured = on => {
       structure.hidden = !on;
       document.body.classList.toggle('with-structure', on);
@@ -131,7 +157,7 @@ try {
     } });
     const held = await texts.begin();
     // (an element became a file of its own, or a file stopped being one)
-    editor.on_files = () => texts.renew();
+    editor.on_files = how => texts.renew(how);
     let changed = false, saving = false, resting = 0;
     // (what was said stays until the next key or button: `said_now`)
     let said_now = false;
@@ -196,6 +222,7 @@ try {
     await view.run(() => {});
     const pages = editor.description.pages.length;
     said.textContent = `${name}, set by ${stylesheet}: ${pages} page${pages === 1 ? '' : 's'}; the directory read in ${read_ms} ms, the document opened and set in ${open_ms} ms`
+      + `; ${families.length > 0 ? `the fonts of this machine (${families.join(', ')})` : 'the standard fonts'}`
       + (held ? `; saved into ${texts.paths.length === 1 ? 'its file' : `its ${texts.paths.length} files`}${handles_said}`
         : `\nNOT SAVED IN PLACE: the files are not held -- ${WHY[texts.why.why] ?? texts.why.why}${texts.why.path ? ` (${texts.why.path}, byte ${texts.why.at})` : ''}`);
     // finding and replacing (Ctrl+F, Cmd+F)
@@ -209,8 +236,17 @@ try {
     });
 
     // A COMMAND THE DOCUMENT DID NOT TAKE says why.
-    view.on_refused = ({ reason, detail, name: element }) => {
+    view.on_refused = ({ reason, detail, name: element, missed }) => {
       const where = element ? ` (${element})` : '';
+      // (of content the document type does not take: what, and what it takes there)
+      if (reason === REFUSED.INVALID && missed && element) {
+        const takes = missed.takes.length ? missed.takes.join(', ') : 'nothing';
+        tell(`not done: ${missed.how === 'element' ? `${element} does not take ${missed.name} there -- it takes ${takes}`
+          : missed.how === 'text' ? `${element} takes no text there -- it takes ${takes}`
+            : missed.how === 'nothing' ? `${element} holds nothing`
+              : `${element} would not be whole -- ${takes} must follow`}`, 'wrong');
+        return;
+      }
       const why = reason === REFUSED.PROTECTED ? `this is not to be changed${where}`
         : reason !== REFUSED.INVALID ? 'that cannot be done here'
           : detail === INVALID.IDREF ? `something refers to what would go${where}`
@@ -288,39 +324,74 @@ try {
       }
       return true;
     };
+    // A FILE THAT LIES THERE BECOMES A PART OF THE DOCUMENT (the menu of a
+    // row in the tree): the document is opened anew with the reference to
+    // it, and the caret goes to what came in. The files to choose from:
+    // the XML files beside the document that are no part of it.
+    const beside = name.slice(0, name.lastIndexOf('/') + 1);
+    hands.candidates = async () => {
+      const out = [];
+      for (const path of Object.keys(files).sort()) {
+        const lies = path.slice('/work/'.length);
+        if (!/\.xml$/i.test(lies) || lies === name || !lies.startsWith(beside)) continue;
+        const i = texts.paths.indexOf(lies);
+        if (i < 0 || !await core.file_live(i)) out.push(lies.slice(beside.length));
+      }
+      return out;
+    };
+    hands.include = async (holder, at, file) => {
+      if (!held) return 2;
+      const index = await core.element_index(holder);
+      const result = await texts.include(holder, at, file, lay);
+      if (result.opened) {
+        const node = await core.element_node(index);
+        const unit = node >= 0 && result.why === 0 ? await core.unit(node, at) : null;
+        if (unit && unit.kind === 1) await editor.go_to(unit.node);
+      }
+      if (result.why === 0) tell(`${file} is a part of the document now -- what was done before cannot be taken back`, 'changed');
+      // (said here too: the pages were set anew, and the menu that asked is gone)
+      else if (result.opened) tell(`not done: ${FILE_WHY[result.why] ?? result.why} (${file})`, 'wrong');
+      return result.why;
+    };
     // (a file changed here and there in the same lines is held against
     // what lies there at every look, until one of the two hands gives way)
-    let looking = false, apart = [];
+    let looking = false;
     const look = async () => {
       if (looking || saving || !held || document.visibilityState !== 'visible') return;
       looking = true;
       try {
         const seen = await watch.look();
-        const ours = [...new Set([...apart, ...seen.changed.filter(path => files['/work/' + path] !== undefined || is_read(path))])];
-        if (ours.length === 0) return;
+        const ours = seen.changed.filter(path => files['/work/' + path] !== undefined || is_read(path));
+        if (ours.length === 0 && seen.gone.length === 0) return;
         await view.run(async () => {
+          // a file of the document that is gone: said, and made again with the next save
+          const gone = await texts.gone(seen.gone);
+          if (ours.length === 0) {
+            if (gone.length > 0) tell(`gone from the directory: ${gone.join(', ')} -- the document has it, and saving writes it again`, 'wrong');
+            return;
+          }
           // (the caret stays in its element, where that is still there)
           const focus = await core.kept(1);
           const at = focus ? { index: await core.element_index(focus.holder), name: await core.name(focus.holder), at: focus.at } : null;
           const result = await texts.take_in(ours, lay, path => files['/work/' + path] ?? null);
-          if (result.opened && result.failed.length === 0 && at && at.index >= 0) {
+          // (also where what lies there was not taken: the document was opened anew as it was)
+          if (result.opened && at && at.index >= 0) {
             const node = await core.element_node(at.index);
             if (node >= 0 && await core.name(node) === at.name) {
               const place = Math.min(at.at, await core.units(node));
               if (await core.keep(1, node, place, true)) await core.keep(0, node, place, true);
             }
           }
-          const were_apart = apart.length > 0;
-          apart = result.conflicts;
-          if (result.conflicts.length > 0) {
-            const text = `changed in the directory and here, in the same lines: ${result.conflicts.join(', ')} -- not taken in, and not written over`;
-            if (state.textContent !== text) tell(text, 'wrong');
-          }
-          else if (result.failed.length > 0)
+          // what lies there goes before what was done here -- and that is said
+          const lost = [result.overruled.length ? `in ${result.overruled.join(', ')} both hands had changed the same lines: they are as they lie there, and what was typed in them is gone` : '',
+            result.dropped.length ? `${result.dropped.join(', ')} with what was changed here would be no document: taken as it lies there, and what was changed here in it is gone` : '',
+            gone.length ? `gone from the directory: ${gone.join(', ')} -- saving writes it again` : ''].filter(text => text);
+          if (result.failed.length > 0)
             tell(`what lies in the directory now is no document that opens and sets: ${result.failed.join(', ')} -- not taken in`, 'wrong');
           else if (result.taken.length > 0)
-            tell(`taken in from the directory: ${result.taken.join(', ')}${result.merged.length ? ` -- with what was changed here (${result.merged.join(', ')})` : ''}`, result.merged.length ? 'changed' : '');
-          else if (were_apart) tell(changed ? 'changed' : '', changed ? 'changed' : '');
+            tell(`taken in from the directory: ${result.taken.join(', ')}${result.merged.length ? ` -- with what was changed here (${result.merged.join(', ')})` : ''}${lost.length ? ' -- ' + lost.join('; ') : ''}`,
+              lost.length ? 'wrong' : result.merged.length ? 'changed' : '');
+          else if (gone.length > 0) tell(lost.join('; '), 'wrong');
         });
       } catch (error) {
         console.error(error);

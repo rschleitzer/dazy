@@ -132,6 +132,11 @@ define Document
     var types: ref[Array[ref[ElementType]?]]
     ; where the last thing found invalid was
     var where: u32
+    ; ... and of content its declaration does not allow, what was not
+    ; taken: a letter (e: an element, t: text, m: more must follow, n: it
+    ; holds nothing), a tab, the name of the element not taken, a tab, and
+    ; what the declaration takes at that place (names, "text")
+    var missed: String
     ; the rules of protection: the name of an element (NONE: any), the name
     ; of an attribute (NONE: none asked) and its value, and the kind
     var rule_name: ref[Array[u32]]
@@ -166,6 +171,7 @@ define Document
         d.syntax := syntax
         d.types := Array[ref[ElementType]?]^host()
         d.where := NONE
+        d.missed := String()
         d.rule_name := Array[u32]^host()
         d.rule_attribute := Array[u32]^host()
         d.rule_value := Array[String]^host()
@@ -296,7 +302,12 @@ define Document
         if declared = DDC_EMPTY
         {
             if c <> NONE
+            {
+                let home Page.get(this as pointer[void])
+                let nothing String("n\t\t")
+                missed := String^home(nothing)
                 return V_CONTENT
+            }
             return 0
         }
         if declared <> DDC_MODEL_GROUP
@@ -321,12 +332,17 @@ define Document
         let scratch Page.allocate_page()
         let ms ContentToken.make_match_state(scratch, def.compiled_model_group())
         var wrong: u32 0
+        var how String("m")
+        var which String()
         while c <> NONE
         {
             if tree.kind_of(c) = K_TEXT
             {
                 if ContentToken.ms_try_transition_pcdata(ms) = false
+                {
                     wrong := V_CONTENT
+                    how := String("t")
+                }
             }
             else
             {
@@ -337,7 +353,11 @@ define Document
                     wrong := V_UNDECLARED
                 }
                 else if ContentToken.ms_try_transition(ms, child) = false
+                {
                     wrong := V_CONTENT
+                    how := String("e")
+                    which := tree.name_of(c)
+                }
             }
             if wrong <> 0
                 break
@@ -347,6 +367,48 @@ define Document
         {
             if ContentToken.ms_is_finished(ms) = false
                 wrong := V_CONTENT
+        }
+        if wrong = V_CONTENT
+        {
+            ; what was not taken, and what the declaration takes there
+            var said StringBuilder()
+            said.append(how)
+            said.append "\t"
+            said.append(which)
+            said.append "\t"
+            var possible Array[ref[ElementType]?]()
+            ContentToken.ms_possible_transitions(ms, &possible)
+            var count 0
+            var i: size_t 0
+            while (i < possible.get_length()) and (count < 8)
+            {
+                let t possible[i]
+                var usable t <> null
+                if usable
+                    usable := t.undefined() = false
+                if usable
+                {
+                    let trial ContentToken.ms_copy(scratch, ms)
+                    usable := ContentToken.ms_try_transition(trial, t)
+                }
+                if usable
+                {
+                    if count > 0
+                        said.append " "
+                    said.append(Load.utf8(t.get_name()))
+                    count := count + 1
+                }
+                i := i + 1
+            }
+            let trial ContentToken.ms_copy(scratch, ms)
+            if ContentToken.ms_try_transition_pcdata(trial)
+            {
+                if count > 0
+                    said.append " "
+                said.append "text"
+            }
+            let home Page.get(this as pointer[void])
+            missed := String^home(said.to_string())
         }
         scratch.deallocate_extensions()
         Page.release_page(scratch)

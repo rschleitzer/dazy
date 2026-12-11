@@ -2,11 +2,13 @@
 // began with, brought together line by line.
 //
 //   const { text, conflicts } = merge3(base, mine, theirs);
+//   const { text, conflicts } = merge3(base, mine, theirs, 'theirs');
 //
 // A line both left alone holds the others in place. Between two such
 // lines: what one hand left as it was is taken as the other has it, what
 // both made the same is that -- and what both changed, each its own way,
-// is a conflict: `conflicts` counts them, and `text` has mine there.
+// is a conflict: `conflicts` counts them, and `text` has mine there -- or,
+// asked so, theirs.
 // Knows no document and no page.
 
 // the lines of a text, each with its end
@@ -58,7 +60,7 @@ export function common(a, b, limit = 6000) {
 
 const same = (p, q) => p.length === q.length && p.every((line, i) => line === q[i]);
 
-export function merge3(base, mine, theirs) {
+export function merge3(base, mine, theirs, prefer = 'mine') {
   const o = lines(base), a = lines(mine), b = lines(theirs);
   const in_mine = new Map(common(o, a)), in_theirs = new Map(common(o, b));
   const out = [];
@@ -67,7 +69,7 @@ export function merge3(base, mine, theirs) {
     const was = o.slice(io, eo), here = a.slice(ia, ea), there = b.slice(ib, eb);
     if (same(here, was)) out.push(...there);
     else if (same(there, was) || same(here, there)) out.push(...here);
-    else { conflicts++; out.push(...here); }
+    else { conflicts++; out.push(...(prefer === 'theirs' ? there : here)); }
   };
   for (let i = 0; i < o.length; i++) {
     const ja = in_mine.get(i), jb = in_theirs.get(i);
