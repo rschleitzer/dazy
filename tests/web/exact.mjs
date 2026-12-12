@@ -175,6 +175,27 @@ check(await core.xml(para) === whole, 'taken back');
   check(await core.xml(para) === whole, 'and gone with a step');
 }
 
+// ---- and so a mark of the handles, switched as a key switches it ----
+{
+  await put(editor, para, before);
+  check(await editor.toggle('italic') && (await core.xml(para)).includes('H<emphasis/><subscript>') && (await editor.caret()).ink?.slant === true && (await editor.marks_now()).italic === true,
+    `"italic" switched on with nothing selected: its element, empty, and the caret slanted -- ${await tail(editor)}`);
+  check(await editor.toggle('italic') && await core.xml(para) === whole && !await core.can_undo(), 'switched off again, it is gone');
+  await editor.toggle('bold');
+  const heavy = await editor.caret(), marks = await editor.marks_now();
+  check((await core.xml(para)).includes('H<emphasis role="strong"/><subscript>') && heavy.ink?.bold === true && heavy.ink.slant === false && marks.bold === true && marks.italic === false,
+    `"bold": the element with the attribute that makes it bold, and the caret heavier -- ${await tail(editor)} ${JSON.stringify(heavy.ink)}`);
+  await editor.insert('b'); await editor.insert('o');
+  check((await core.xml(para)).includes('H<emphasis role="strong">bo</emphasis><subscript>') && (await editor.caret()).ink.bold === true, `typed into: ${await tail(editor)}`);
+  // in it, the other mark comes in inside of it
+  await editor.toggle('italic');
+  check((await core.xml(para)).includes('<emphasis role="strong">bo<emphasis/></emphasis>') && (await editor.caret()).ink?.slant === true, `"italic" in the bold: ${await tail(editor)}`);
+  await editor.step(-1);
+  check((await core.xml(para)).includes('H<emphasis role="strong">bo</emphasis><subscript>'), 'gone with a step');
+  await editor.undo();
+  check(await core.xml(para) === whole, 'taken back');
+}
+
 // a click: in the half of a character that is the character's
 {
   const g = editor.geometry, text = await core.own_text(para);
@@ -203,9 +224,11 @@ check(await core.xml(para) === whole, 'taken back');
   await plain.undo();
   await put(plain, p, b);
   check(await plain.mark_element('emphasis') && !(await plain.core.xml(p)).includes('H<emphasis') && !await plain.core.can_undo(), 'and an element switched on there is no element until a character is typed');
+  check(await plain.toggle('italic') && await plain.toggle('bold') && !(await plain.core.xml(p)).includes('H<emphasis') && !await plain.core.can_undo(), '(nor is a mark of the handles)');
+  await plain.toggle('bold'); await plain.toggle('italic');
   await plain.insert('q');
   check((await tail(plain, p)).includes('H<emphasis>q</emphasis><subscript>2</subscript>O') && !(await plain.caret()).ink, `typed, it is there: ${await tail(plain, p)}`);
 }
 
 if (failed) { console.log(`dazy-exact: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-exact: PASS (${checks} checks: a step of the caret rests at every tag in a line; the caret as high as the text of where it is, and slanted with it; what is typed stands where the caret is, put there by the keys or by a click; an element switched on with nothing selected comes in empty, the caret slanted in an emphasis at once, and goes again where nothing is typed into it; switched on or off it holds for all that is typed; an editor that is not told so is what it was)`);
+console.log(`dazy-exact: PASS (${checks} checks: a step of the caret rests at every tag in a line; the caret as high as the text of where it is, and slanted with it; what is typed stands where the caret is, put there by the keys or by a click; an element switched on with nothing selected comes in empty, the caret slanted in an emphasis at once, and goes again where nothing is typed into it; a mark of the handles likewise, \"bold\" with its attribute and a heavier caret; switched on or off it holds for all that is typed; an editor that is not told so is what it was)`);

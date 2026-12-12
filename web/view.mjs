@@ -973,6 +973,9 @@ export class View {
       shown.style.height = (ink ? ink.height : caret.height) * k + 'px';
       const slant = ink && ink.slant ? 'skewX(-12deg)' : '';
       if (shown.style.transform !== slant) shown.style.transform = slant;
+      // (and heavier in bold text: twice as wide, about its middle still)
+      const wide = ink && ink.bold ? '3px' : '';
+      if (shown.style.width !== wide) { shown.style.width = wide; shown.style.marginLeft = wide ? '-1.5px' : ''; }
     }
     // the text area at the caret (an input method opens its window there),
     // in the coordinates of the container

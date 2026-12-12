@@ -668,7 +668,7 @@ export class Editor {
       // its mark how it sets its text, and the caret is as that text
       // would be)
       if (this.exact && edge.size > 0)
-        caret.ink = { top: edge.baseline - Math.round(edge.size * 0.84), height: Math.round(edge.size * 1.08), slant: (edge.how & 1) === 1 };
+        caret.ink = { top: edge.baseline - Math.round(edge.size * 0.84), height: Math.round(edge.size * 1.08), slant: (edge.how & 1) === 1, bold: (edge.how & 2) === 2 };
       return caret;
     }
     const box = this.geometry.box(edge.line);
@@ -681,8 +681,9 @@ export class Editor {
   }
 
   // THE SHAPE OF THE CARET where every place is its own: { top, height,
-  // slant } -- as high as the text of the element the caret is in, where
-  // that text stands (lower in a subscript), and slanted where it is. By
+  // slant, bold } -- as high as the text of the element the caret is in,
+  // where that text stands (lower in a subscript), slanted where it is
+  // and heavier where it is bold. By
   // the element's own character beside the place, the one the caret is
   // held to first; of an element with none there, by its nearest own text
   // in that line or anywhere; and by the character the caret shows at
@@ -708,7 +709,7 @@ export class Editor {
     if (!run) return null;
     const size = run.op[4], baseline = run.op[2], font = this.description.fonts[run.op[3]] ?? {};
     const names = Object.values(font).filter(value => typeof value === 'string').join(' ');
-    return { top: baseline - Math.round(size * 0.84), height: Math.round(size * 1.08), slant: /italic|oblique/i.test(names) };
+    return { top: baseline - Math.round(size * 0.84), height: Math.round(size * 1.08), slant: /italic|oblique/i.test(names), bold: /bold|black|heavy/i.test(names) };
   }
 
   // the caret and the anchor as places: { anchor: { holder, at }, focus: ... }
@@ -1257,6 +1258,24 @@ export class Editor {
     const name = handle[0] === '=' ? handle.slice(1) : this.marks[handle];
     if (!name || !await this.core.kept(FOCUS)) return false;
     if (!await this.selected()) {
+      // (Where every place is its own, a mark switched ON comes in as its
+      // element, empty, the caret in it -- with the attribute that makes
+      // it this mark, "bold" an emphasis with its role --, and the caret
+      // shows at once how its text will be set; see `mark_element`. An
+      // element by its name alone has been through this there.)
+      if (this.exact && handle[0] !== '=') {
+        const told = this.told[handle], apart = this.apart[name];
+        const hollow = await this.core.hollow();
+        if (hollow >= 0 && await this.core.name(hollow) === name
+          && (told ? told.values.includes(await this.core.attribute(hollow, told.attribute)) : !apart || await this.core.attribute(hollow, apart) === null)) {
+          await this.core.hollow_drop();
+          return this.#changed();
+        }
+        if (!this.pending.has(handle) && !await this.#has(handle) && await this.core.hollow_lay(name, told ? { [told.attribute]: told.values[0] } : {})) {
+          this.typing = false;
+          return this.#changed();
+        }
+      }
       if (!this.pending.delete(handle)) this.pending.add(handle);
       return true;
     }

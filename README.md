@@ -904,8 +904,8 @@ click puts the caret into the element of the character whose half it is
 in, what is typed stands where the caret is, and the buttons and the row
 of the path say where that is. And the caret shows it: as high as the
 text of the element it is in, where that text stands -- small and low in
-a subscript, high in a superscript, large in a heading --, and slanted
-where that text is (`caret`: `ink`). An element switched on with nothing
+a subscript, high in a superscript, large in a heading --, slanted
+where that text is and heavier where it is bold (`caret`: `ink`). An element switched on with nothing
 selected COMES IN EMPTY, the caret in it (`mark_element`;
 `Session.lay_hollow`): the engine says with the mark of an element in a
 line how it sets its text -- the size, the baseline, slanted or bold, also
@@ -915,14 +915,18 @@ is typed is in it, one thing to take back with its coming, until a step
 takes the caret out of it; and left empty it goes again as if it had never
 come -- when the caret goes elsewhere, when its button is pressed again,
 before any other change -- with nothing left to take back or to take
-again. A step that extends the selection
+again. A mark of the handles switched with its key does the same
+(`toggle`): Ctrl+I lays what the handles call italic, Ctrl+B what they
+call bold -- for DocBook an `emphasis` with the `role` that makes it
+bold --, and in bold text the caret is heavier. A step that extends the selection
 takes a character every time, and so does a step over a word. Held in
 `tests/web/exact.mjs` and by `Check.test_moves`. Not here: two places
 whose text is set alike -- a `phrase` in a paragraph -- show the same
 caret, and only the row of the path tells them apart; an element without
 a character that stands in the document has no place in it for the keys,
-as before; a mark of the handles switched with a key (what a hand calls
-bold) shows nothing until a character is typed.
+as before; a mark switched OFF with nothing selected, in an element that
+has text, is still switched for what is typed next and shows nothing
+until then.
 
 **The card of an element opens at the element** (`on_context` of a
 `View`, `card_at` of the path's bar; the application's page has it). A
