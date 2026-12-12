@@ -872,7 +872,9 @@ and the engine's message is said in the bar (`View.on_unset`), where the
 page stood with a changed document and its old pages. What a hand does to more than one element -- paragraphs the items
 of a list, a section begun, a table -- stays a command of the editor,
 and its button says the element that comes: `itemizedlist`, `sect1`,
-`varlistentry`, `informaltable`. A document of any type has this bar; one
+`varlistentry`, `informaltable`. The bar has two rows: what stands in a
+line of text -- the elements laid over text, the field for any other, a
+reference -- and under it what is done to paragraphs and around them. A document of any type has this bar; one
 with a `dazy.json` beside it, or opened with `?bar=handles`, has the bar
 out of the handles instead (`web/bar.mjs`: "bold" for an emphasis with a
 role -- for a page that keeps the document type out of sight; a host's

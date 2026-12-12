@@ -36,11 +36,17 @@
 //    which it has where it was given the elements for it (`handles`: the
 //    same the other bar is made of). Its button says the element that
 //    comes: `itemizedlist`, not "bullets".
+// TWO ROWS: what stands IN A LINE of text -- the elements laid over text,
+// the field for any other, a reference -- has a row of its own, and what
+// is done to paragraphs and around them -- a section, a list, a table --
+// the row under it.
 // A button keeps the keys where they are; the field takes them while it is
 // typed in and gives them back.
 
 const STYLE = `
 .dazy-elements { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.dazy-elements .row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; flex: 0 0 100%; }
+.dazy-elements .row:empty { display: none; }
 .dazy-elements .marks { display: contents; }
 .dazy-elements button.element, .dazy-elements input.element, .dazy-elements select.element { font: 12px ui-monospace, monospace; }
 .dazy-elements button[aria-disabled="true"] { color: #aaa; border-color: #ddd; background: #f6f6f8; }
@@ -61,7 +67,16 @@ export function element_bar(element, editor, view, told, { handles = {}, history
   element.classList.add('dazy-elements');
   const shown = [];
   const back = () => view.input.focus({ preventScroll: true });
-  const button = (label, command, pressed, into = element) => {
+  // (where a button comes in: the bar itself, then the row of what stands
+  // in a line, then the row of what is done to paragraphs)
+  let where = element;
+  const row = name => {
+    const r = document.createElement('div');
+    r.className = `row ${name}`;
+    element.appendChild(r);
+    return r;
+  };
+  const button = (label, command, pressed, into = where) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'element';
@@ -76,7 +91,7 @@ export function element_bar(element, editor, view, told, { handles = {}, history
   const apart = () => {
     const line = document.createElement('span');
     line.className = 'apart';
-    element.appendChild(line);
+    where.appendChild(line);
     return line;
   };
   if (history) {
@@ -85,9 +100,11 @@ export function element_bar(element, editor, view, told, { handles = {}, history
   }
 
   // ---- the elements the document uses in text ----
+  const in_line = row('inline'), around = row('blocks');
+  where = in_line;
   const marks = document.createElement('span');
   marks.className = 'marks';
-  element.appendChild(marks);
+  in_line.appendChild(marks);
   // (a button stays the button it is while its element is used: the
   // pointer over it does not find another under it)
   const buttons = new Map();
@@ -106,7 +123,8 @@ export function element_bar(element, editor, view, told, { handles = {}, history
   field.autocapitalize = 'off';
   known.id = `dazy-elements-${++lists}`;
   field.setAttribute('list', known.id);
-  element.append(field, known);
+  in_line.appendChild(field);
+  in_line.appendChild(known);
   const offer = () => known.replaceChildren(...[...taken].filter(name => !buttons.has(name)).sort().map(name => new Option(name, name)));
   field.addEventListener('focus', offer);
   // An element laid or taken. One that is asked for attributes when it
@@ -164,10 +182,10 @@ export function element_bar(element, editor, view, told, { handles = {}, history
       if (id !== '') view.run(() => editor.refer(id));
       back();
     });
-    element.appendChild(select);
+    in_line.appendChild(select);
   }
-  const structure = handles.sections || handles.entries || Object.keys(handles.lists ?? {}).length > 0 || handles.table;
-  if (structure) apart();
+  // ---- what is done to paragraphs and around them: the row under it ----
+  where = around;
   // a section out of the paragraph of the caret; the section of the caret deeper, less deep
   const in_section = [];
   let section = null;
