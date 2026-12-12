@@ -222,7 +222,10 @@ function part_of(page, p, bare, stood, placed) {
   }
   // where an element begins on this page: { page, x, y }, as its first mark says
   const begins = new Map();
-  for (const [element, x, y] of marks) if (!begins.has(element)) begins.set(element, { page: p, x, y });
+  // (a mark in a line says how its element sets its text: the size, the
+  // baseline of that text, 1 for slanted and 2 for bold)
+  for (const [element, x, y, , , , size, baseline, how] of marks)
+    if (!begins.has(element)) begins.set(element, size > 0 ? { page: p, x, y, size, baseline, how } : { page: p, x, y });
   return { p, lines, runs, shown, begun, begins, starts, asked, base: -1 };
 }
 

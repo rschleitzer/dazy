@@ -545,7 +545,7 @@ export class Editor {
     if (!extend) await this.core.keep(ANCHOR, holder, at, true);
     this.bound = bound;
     this.typing = false;
-    this.pending.clear(); this.waiting.clear();
+    await this.#away();
     return true;
   }
 
@@ -561,12 +561,21 @@ export class Editor {
     return edge.x > (begins.x + ends.x) / 2;
   }
 
+  // THE CARET HAS GONE ELSEWHERE: what was switched for what is typed next
+  // is forgotten, and an element laid empty for it (`mark_element`, where
+  // every place is its own) goes again as if it had never come -- the
+  // pages are set without it.
+  async #away() {
+    this.pending.clear(); this.waiting.clear();
+    if (this.exact && await this.core.hollow_drop()) await this.#renew();
+  }
+
   // after a movement of the caret that the core made: the anchor follows
   // unless the selection is extended
   async #moved(extend, bound) {
     this.bound = bound;
     this.typing = false;
-    this.pending.clear(); this.waiting.clear();
+    await this.#away();
     if (!extend) await this.#collapse();
     return true;
   }
@@ -654,7 +663,13 @@ export class Editor {
       // an element without a line: a caret as high as the page's first
       // line, from where the element begins
       const any = this.geometry.box(this.geometry.line_beside(-1, 1));
-      return { page: edge.page, x: edge.x, top: edge.y, height: any ? any.height : 12000 };
+      const caret = { page: edge.page, x: edge.x, top: edge.y, height: any ? any.height : 12000 };
+      // (an element without a character IN A LINE: the engine says with
+      // its mark how it sets its text, and the caret is as that text
+      // would be)
+      if (this.exact && edge.size > 0)
+        caret.ink = { top: edge.baseline - Math.round(edge.size * 0.84), height: Math.round(edge.size * 1.08), slant: (edge.how & 1) === 1 };
+      return caret;
     }
     const box = this.geometry.box(edge.line);
     const caret = { page: box.page, x: edge.x, top: box.top, height: box.height };
@@ -789,7 +804,7 @@ export class Editor {
       if (!wrong.boxes.some(box => box.page === page && x >= box.x && x <= box.x + box.width && y >= box.top && y <= box.top + box.height)) continue;
       this.typing = false;
       this.column = null;
-      this.pending.clear(); this.waiting.clear();
+      await this.#away();
       await this.core.keep(ANCHOR, wrong.from.holder, wrong.from.at, true);
       await this.core.keep(FOCUS, wrong.to.holder, wrong.to.at, false);
       this.bound = 'before';
@@ -1159,7 +1174,7 @@ export class Editor {
       if (!extend) await this.#collapse();
       this.bound = end ? 'before' : 'after';
       this.typing = false;
-      this.pending.clear(); this.waiting.clear();
+      await this.#away();
       return true;
     }
     const g = this.geometry;
@@ -1199,7 +1214,10 @@ export class Editor {
     if (text.length === 0 || !await this.core.kept(FOCUS)) return false;
     // (a selection is never made while a run of typing goes on: every
     // movement ends the run)
-    if (!this.typing) await this.core.group();
+    // (what is typed into an element laid empty for it is one thing with
+    // that element's coming: no group of its own, which would take the
+    // element away)
+    if (!this.typing && !(this.exact && await this.core.hollow() >= 0)) await this.core.group();
     // (between elements the document takes no text, and none is made room
     // for: what comes in there is chosen -- `catalogue`, `make`)
     if (!await this.core.type(text)) return false;
@@ -1548,7 +1566,7 @@ export class Editor {
     if (!await this.core.kept(FOCUS)) return 0;
     this.column = null;
     this.typing = false;
-    this.pending.clear(); this.waiting.clear();
+    await this.#away();
     const found = await this.core.find(text, !backward, exact, true);
     if (found > 0) this.bound = 'before';
     return found > 0 ? found : 0;
@@ -1632,7 +1650,7 @@ export class Editor {
     if (await this.core.kind(node) !== 1 || !await this.core.in_document(node)) return false;
     this.column = null;
     this.typing = false;
-    this.pending.clear(); this.waiting.clear();
+    await this.#away();
     const atom = await this.core.atom(node);
     if (atom >= 0) {
       const parent = await this.core.parent(atom), offset = await this.core.offset(atom);
@@ -2081,6 +2099,26 @@ export class Editor {
   // such an element, it is laid WITH them, in one step: what a stylesheet
   // makes of an element may need them (a link without what it links to).
   async mark_element(name, attributes = {}) {
+    // (Where every place is its own and nothing is selected, the element
+    // comes in EMPTY, the caret in it: the engine says how such an element
+    // sets its text, and the caret shows it at once -- slanted in an
+    // emphasis -- where a mark switched for what is typed next shows
+    // nothing until a character is typed. Typed into, it is the
+    // document's, one thing to take back with its text; left empty it goes
+    // again as if it had never come -- `#away`, and the core's `group`
+    // before anything else is done. Pressed again, it goes at once. One
+    // the document does not take empty there is switched as before.)
+    if (this.exact && await this.core.kept(FOCUS) && !await this.selected()) {
+      const hollow = await this.core.hollow();
+      if (hollow >= 0 && await this.core.name(hollow) === name) {
+        await this.core.hollow_drop();
+        return this.#changed();
+      }
+      if (!await this.core.marked(name) && await this.core.hollow_lay(name, attributes)) {
+        this.typing = false;
+        return this.#changed();
+      }
+    }
     const given = Object.entries(attributes);
     if (given.length === 0 || !await this.selected() || await this.core.marked(name)) return this.toggle('=' + name);
     if (!await this.core.kept(FOCUS)) return false;
@@ -2602,7 +2640,7 @@ export class Editor {
     }
     this.column = null;
     this.typing = false;
-    this.pending.clear(); this.waiting.clear();
+    await this.#away();
     // (at the end of a line the page broke, not at the beginning of the next)
     this.bound = reading.breaks.includes(to) ? 'before' : 'after';
     return true;

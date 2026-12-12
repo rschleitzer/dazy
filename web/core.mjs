@@ -428,6 +428,19 @@ export class Core {
       return { moved, crossed: moved ? await this.#call('dazy_crossed') : -1 };
     });
   }
+  // AN ELEMENT LAID EMPTY AT THE CARET for what is typed next, the caret in
+  // it (with nothing selected; one that takes text and need hold nothing):
+  // true if it was laid. While it is empty and nothing else was done it
+  // goes again as if it had never come -- `hollow_drop`, and of itself
+  // before the next group of steps begins.
+  async hollow_lay(name, attributes = {}) {
+    const lines = Object.entries(attributes).map(([n, v]) => `${n}\t${v}\n`).join('');
+    return await this.#ask('dazy_hollow_lay', [], [name, lines]) === 1;
+  }
+  // that element as long as it is empty and nothing was done since, -1
+  hollow() { return this.#ask('dazy_hollow'); }
+  // it goes again: true if one went (the document is another)
+  async hollow_drop() { return await this.#ask('dazy_hollow_drop') === 1; }
   // every place is its own from now on (true): what is typed stands where
   // the caret is kept, not where the character before it is
   exact(on = true) { return this.#ask('dazy_exact', [on ? 1 : 0]); }

@@ -129,6 +129,52 @@ await editor.insert('x'); await editor.insert('y');
 check((await tail(editor)).includes('H<subscript>2</subscript>xyO') && await at(editor) === 'para@3', `an element switched off at its end, then typed: ${await tail(editor)} ${await at(editor)}`);
 await editor.undo();
 check(await core.xml(para) === whole, 'taken back');
+// ---- an element switched on with nothing selected comes in empty ----
+// behind the H: the caret is in it, and shows how its text will be set
+{
+  await put(editor, para, before);
+  const plain = await editor.caret();
+  check(await editor.mark_element('emphasis') && (await core.xml(para)).includes('H<emphasis/><subscript>2</subscript>O') && await at(editor) === 'emphasis@0',
+    `an emphasis switched on with nothing selected is there, empty, the caret in it: ${await tail(editor)} ${await at(editor)}`);
+  const slanted = await editor.caret();
+  check(slanted && slanted.ink && slanted.ink.slant === true && plain.ink.slant === false && slanted.x === plain.x && (await editor.marks_named(['emphasis'])).emphasis === true,
+    `the caret is slanted at once, where it stood: ${JSON.stringify(slanted)} ${JSON.stringify(plain)}`);
+  // the caret goes elsewhere: the element goes as if it had never come
+  await editor.step(1);
+  check(await core.xml(para) === whole && await at(editor) === 'para@0' && !await core.can_undo() && !await core.can_redo(), `a step, and it is gone: ${await tail(editor)} ${await at(editor)}`);
+  // pressed again, it goes at once
+  await put(editor, para, before);
+  await editor.mark_element('emphasis');
+  check(await editor.mark_element('emphasis') && await core.xml(para) === whole && !await core.can_redo() && !(await editor.marks_named(['emphasis'])).emphasis, 'switched off again, it is gone');
+  // a click elsewhere
+  await editor.mark_element('emphasis');
+  const g = editor.geometry, line = g.lines[g.runs.get(await core.element_index(para)).find(r => r.op).line];
+  await editor.click(line.page, line.x + 2000, line.top + line.height / 2);
+  check(await core.xml(para) === whole && !await core.can_redo(), 'a click elsewhere, and it is gone');
+  // typed into, it is the document's, and one thing to take back with its text
+  await put(editor, para, before);
+  await editor.mark_element('emphasis');
+  await editor.insert('e'); await editor.insert('m');
+  check((await core.xml(para)).includes('H<emphasis>em</emphasis><subscript>') && await at(editor) === 'emphasis@2' && (await editor.caret()).ink.slant === true, `typed into: ${await tail(editor)}`);
+  await editor.undo();
+  check(await core.xml(para) === whole, 'taken back in one');
+  // a key that changes the document takes it away first
+  await put(editor, para, before);
+  await editor.mark_element('emphasis');
+  await editor.erase(-1);
+  check((await core.xml(para)).includes('is <subscript>2</subscript>O') && !(await core.xml(para)).includes('<emphasis/>'), `the key that erases: the element goes, then the H: ${await tail(editor)}`);
+  await editor.undo();
+  check(await core.xml(para) === whole && !await core.can_undo(), 'taken back, and nothing more to take back');
+  // one small and low
+  await put(editor, para, before + 2);
+  const full = await editor.caret();
+  await editor.mark_element('subscript');
+  const low = await editor.caret();
+  check(low.ink && full.ink && low.ink.height < full.ink.height && low.x === full.x && (await core.xml(para)).includes('O<subscript/>.'), `a subscript switched on behind the O: ${JSON.stringify(low.ink)} ${JSON.stringify(full.ink)}`);
+  await editor.step(-1);
+  check(await core.xml(para) === whole, 'and gone with a step');
+}
+
 // a click: in the half of a character that is the character's
 {
   const g = editor.geometry, text = await core.own_text(para);
@@ -154,7 +200,12 @@ check(await core.xml(para) === whole, 'taken back');
   await plain.step(-1);
   await plain.insert('q');
   check((await tail(plain, p)).includes('<subscript>2q</subscript>O') && !(await plain.caret()).ink, `typed before the O it is as the character before it: ${await tail(plain, p)}`);
+  await plain.undo();
+  await put(plain, p, b);
+  check(await plain.mark_element('emphasis') && !(await plain.core.xml(p)).includes('H<emphasis') && !await plain.core.can_undo(), 'and an element switched on there is no element until a character is typed');
+  await plain.insert('q');
+  check((await tail(plain, p)).includes('H<emphasis>q</emphasis><subscript>2</subscript>O') && !(await plain.caret()).ink, `typed, it is there: ${await tail(plain, p)}`);
 }
 
 if (failed) { console.log(`dazy-exact: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-exact: PASS (${checks} checks: a step of the caret rests at every tag in a line; the caret as high as the text of where it is, and slanted with it; what is typed stands where the caret is, put there by the keys or by a click; an element switched on or off with nothing selected holds for all that is typed; an editor that is not told so is what it was)`);
+console.log(`dazy-exact: PASS (${checks} checks: a step of the caret rests at every tag in a line; the caret as high as the text of where it is, and slanted with it; what is typed stands where the caret is, put there by the keys or by a click; an element switched on with nothing selected comes in empty, the caret slanted in an emphasis at once, and goes again where nothing is typed into it; switched on or off it holds for all that is typed; an editor that is not told so is what it was)`);

@@ -1258,6 +1258,28 @@ procedure dazy_declared_named(name: pointer[u8], length: i32) returns pointer[u8
 
 ; ---- the catalogue ----
 
+; an element of a name laid empty at the caret for what is typed next,
+; with attributes (lines of name, tab, value): 1 laid, 0 refused
+procedure dazy_hollow_lay(name: pointer[u8], length: i32, attributes: pointer[u8], attributes_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.lay_hollow(given(name, length), given(attributes, attributes_length))
+}
+
+; that element, as long as it is empty and nothing was done since; -1
+procedure dazy_hollow() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.hollow()
+}
+
+; it goes again as if it had never come: 1 gone, 0 there was none
+procedure dazy_hollow_drop() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.drop_hollow()
+}
+
 ; a step of one character that rests at the tags of the elements in a
 ; line of text: 1 moved (dazy_crossed: what it crossed, 0xFFFA for a tag)
 procedure dazy_move_resting(slot: i32, forward: i32) returns i32 mutable session, step_crossed extern {

@@ -175,6 +175,15 @@ define Session
     ; text (`move` with `rest`; `resting` while such a step is taken)
     var exact: bool
     var resting: bool
+
+    ; AN ELEMENT LAID EMPTY FOR WHAT IS TYPED NEXT (`lay_hollow`): the
+    ; element, and how many steps were done when it had come in. It is the
+    ; document's from the first character typed into it; while it is empty
+    ; and nothing else was done, it goes again as if it had never come
+    ; (`drop_hollow`) -- before the next group of steps begins, and when
+    ; the caret goes elsewhere.
+    var hollow_node: u32
+    var hollow_done: size_t
 )
 {
     ; The document at `path`, read as Load.parse reads it, as a session on
@@ -234,7 +243,7 @@ define Session
         let source_page Page.allocate_page()
         let source Source.read(source_page, t, dtd, path)
         status := 0
-        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, 2, NONE, 0, 0, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source, String(), false, false)
+        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, 2, NONE, 0, 0, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source, String(), false, false, NONE, 0)
     }
 
     ; the pages of the session go back; the one it was opened on is its
@@ -7706,7 +7715,73 @@ define Session
 
     ; what was taken so far and what comes now are two groups
     procedure group(mutable this: ref[Session])
+    {
+        ; (an element laid empty for what is typed next, and nothing typed:
+        ; it goes before anything else is done)
+        drop_hollow()
         document.next_group()
+    }
+
+    ; AN ELEMENT OF A NAME LAID EMPTY AT THE CARET, the caret in it: what
+    ; is typed next is in it, and the page shows meanwhile how such text
+    ; is set (the engine says it of the element's mark). With nothing
+    ; selected only, only where every place is its own (`exact`), and only
+    ; an element that takes text and need hold nothing; with attributes as
+    ; `make` takes them. 1 laid, 0 refused and nothing has changed.
+    procedure lay_hollow(mutable this: ref[Session], name: String, attributes: String) returns i32
+    {
+        drop_hollow()
+        ; (only where every place is its own: else what is typed at its
+        ; beginning goes on as the character before it is, outside of it)
+        if exact = false
+            return 0
+        let h kept_node[1]
+        let at kept_offset[1]
+        if (h = NONE) || (kept_node[0] <> h) || (kept_offset[0] <> at)
+            return 0
+        document.next_group()
+        let mark document.done_count()
+        if make(h, at, name, attributes) <> 1
+            return 0
+        var e: u32 NONE
+        var fits unit(h, at, &e) = (K_ELEMENT as i32)
+        if fits
+            fits := (kept_node[1] = e) && (tree.first_of(e) = NONE) && document.takes_text_at(e)
+        if fits = false
+            return give_up(mark, h, at, h, at)
+        hollow_node := e
+        hollow_done := document.done_count()
+        1
+    }
+
+    ; the element laid empty for what is typed next, as long as it is that:
+    ; empty, and nothing done since; -1 for none
+    function hollow(this: Session) returns i32
+    {
+        if hollow_node = NONE
+            return 0 - 1
+        if document.done_count() <> hollow_done
+            return 0 - 1
+        if (tree.in_document(hollow_node) = false) || (tree.first_of(hollow_node) <> NONE)
+            return 0 - 1
+        hollow_node as i32
+    }
+
+    ; It goes again, as if it had never come: taken back, and not to be
+    ; taken again. 1 gone (the document is another), 0 where there was
+    ; none, or it has text, or something was done since -- then it is the
+    ; document's.
+    procedure drop_hollow(mutable this: ref[Session]) returns i32
+    {
+        let e hollow()
+        hollow_node := NONE
+        if e < 0
+            return 0
+        if undo() < 1
+            return 0
+        document.forget_forth()
+        1
+    }
 
     function can_undo(this: Session) returns bool
         document.can_undo()

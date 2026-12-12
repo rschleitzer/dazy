@@ -1921,7 +1921,46 @@ define Check
             return 77
         if (s.undo() < 1) || (s.xml(p).equals(whole) = false)
             return 78
+        ; AN ELEMENT LAID EMPTY FOR WHAT IS TYPED NEXT, behind the b: the
+        ; caret is in it
+        s.keep(0, p, 8, true)
+        s.keep(1, p, 8, true)
+        if s.lay_hollow("i", "") <> 1
+            return 80
+        let laid s.hollow()
+        if laid < 0
+            return 81
+        if (stands(s, laid as u32, 0) = false) || (s.xml(p).contains("</b><i/>!") = false) || (s.marked("i") = false)
+            return 82
+        ; the caret goes elsewhere: it goes again as if it had never come
+        s.keep(0, p, 0, true)
+        s.keep(1, p, 0, true)
+        if (s.drop_hollow() <> 1) || (s.xml(p).equals(whole) = false) || s.can_redo() || (s.hollow() >= 0)
+            return 83
+        ; typed into, it is the document's: one thing to take back
+        s.keep(0, p, 8, true)
+        s.keep(1, p, 8, true)
+        if s.lay_hollow("i", "") <> 1
+            return 84
+        if (s.type("x") <> 1) || (s.xml(p).contains("</b><i>x</i>!") = false) || (s.hollow() >= 0) || (s.drop_hollow() <> 0)
+            return 85
+        if (s.undo() < 1) || (s.xml(p).equals(whole) = false)
+            return 86
+        ; before the next group of steps begins it goes of itself
+        s.keep(0, p, 8, true)
+        s.keep(1, p, 8, true)
+        if s.lay_hollow("i", "") <> 1
+            return 87
+        s.group()
+        if (s.xml(p).equals(whole) = false) || (stands(s, p, 8) = false)
+            return 88
+        ; one that holds nothing is not laid, and none where a session is
+        ; not told that every place is its own
+        if (s.lay_hollow("br", "") <> 0) || (s.xml(p).equals(whole) = false)
+            return 89
         s.be_exact(false)
+        if (s.lay_hollow("i", "") <> 0) || (s.xml(p).equals(whole) = false)
+            return 90
         s.keep(0, bold, 0, true)
         s.keep(1, bold, 0, true)
         if s.marked("b")

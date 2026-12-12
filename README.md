@@ -906,13 +906,23 @@ of the path say where that is. And the caret shows it: as high as the
 text of the element it is in, where that text stands -- small and low in
 a subscript, high in a superscript, large in a heading --, and slanted
 where that text is (`caret`: `ink`). An element switched on with nothing
-selected holds for all that is typed from then on, until a step takes
-the caret out of it. A step that extends the selection
+selected COMES IN EMPTY, the caret in it (`mark_element`;
+`Session.lay_hollow`): the engine says with the mark of an element in a
+line how it sets its text -- the size, the baseline, slanted or bold, also
+of one that has no character yet --, and the caret is slanted in an
+emphasis the moment its button is pressed, before anything is typed. What
+is typed is in it, one thing to take back with its coming, until a step
+takes the caret out of it; and left empty it goes again as if it had never
+come -- when the caret goes elsewhere, when its button is pressed again,
+before any other change -- with nothing left to take back or to take
+again. A step that extends the selection
 takes a character every time, and so does a step over a word. Held in
 `tests/web/exact.mjs` and by `Check.test_moves`. Not here: two places
 whose text is set alike -- a `phrase` in a paragraph -- show the same
 caret, and only the row of the path tells them apart; an element without
-a character has no place in it for the keys, as before.
+a character that stands in the document has no place in it for the keys,
+as before; a mark of the handles switched with a key (what a hand calls
+bold) shows nothing until a character is typed.
 
 **The card of an element opens at the element** (`on_context` of a
 `View`, `card_at` of the path's bar; the application's page has it). A
@@ -1049,10 +1059,12 @@ held (Ctrl+Shift+V) what is put in is the text.
 
 It needs Scaly 0.2.38 or newer: the tests of the package call `print`, and
 the session has a method named `unwrap`. And an engine built from a dazzle
-of 2026-12-10 or newer (the one whose `Session` of `web/engine.mjs` has
+of 2026-12-12 or newer (the one whose `Session` of `web/engine.mjs` has
 `change`, answers `shift` to it, and sets a section again where its
 title changed: the application and two of the tests keep the engine with
-it), which says
+it; and which says with the mark of an element in a line how that element
+sets its text: the caret in an element laid empty has its shape from
+that, and `tests/web/exact.mjs` holds it), which says
 with every line the paragraph it was made for (without it
 the editor knows no paragraphs) -- also for a paragraph made in a mode, a
 heading, and for one filled with what a descendant holds, a cell of

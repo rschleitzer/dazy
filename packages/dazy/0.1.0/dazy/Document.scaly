@@ -1962,6 +1962,12 @@ define Document
         done := done + 1
     }
 
+    ; what was taken back is not taken again: nothing of it is kept
+    procedure forget_forth(mutable this: ref[Document])
+    {
+        top := done
+    }
+
     ; The steps taken since `mark` steps were done are taken back and
     ; forgotten: a command of several steps that could not be finished.
     ; (What could be taken again before the command began is forgotten
