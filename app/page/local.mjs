@@ -251,6 +251,11 @@ try {
       }
     });
 
+    // THE LINKS OF THE PAGE ARE FOLLOWED: the line of a chapter in the
+    // table of contents with a click, a reference in a paragraph with the
+    // command key held (a plain click selects it).
+    view.links = true;
+
     // A COMMAND THE DOCUMENT DID NOT TAKE says why.
     // A command that left a document the stylesheet does not set is taken
     // back, and the engine's first message is said: an element came in

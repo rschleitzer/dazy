@@ -224,6 +224,15 @@ export class View {
     // is selected then, and the screen is up to date (a field asks for
     // what it is to say there, and `editor.fill` gives it that)
     this.on_atom = null;
+    // LINKS ARE FOLLOWED where a view is told so (`links`: a page that is
+    // the document's own -- without it a click is a click, as ever): a
+    // click with the command key on a link the stylesheet made puts the
+    // caret where the link goes, and a click without it too where the
+    // point is in no line with text of the document -- the line of a
+    // chapter in a table of contents, where a caret has no place. A
+    // reference in a paragraph is selected by a plain click, as before.
+    // The pointer is a hand where a click would follow.
+    this.links = false;
     // called for the Enter key with the caret between elements, with the
     // place (Editor `between`) and { x, y } (where it shows in the window):
     // whoever shows the editor offers what the document takes there
@@ -654,16 +663,25 @@ export class View {
         event.preventDefault();
         const [x, y] = point(event);
         this.input.focus({ preventScroll: true });
-        this.dragging = true;
+        // (a click that follows a link drags no selection behind it)
+        const follows = event.detail === 1 && !event.shiftKey && this.#follows(page, x, y, event);
+        this.dragging = !follows;
         if (event.detail === 2) this.run(() => this.editor.select_word(page, x, y));
         else if (event.detail >= 3) this.run(() => this.editor.select_paragraph(page, x, y));
         else {
-          let atom = -1;
+          let atom = -1, followed = false;
           const at = { x: event.clientX, y: event.clientY };
           this.run(async () => {
+            if (follows) followed = await this.editor.follow(page, x, y);
+            if (followed) return;
             await this.editor.click(page, x, y, event.shiftKey);
             if (this.on_atom && !event.shiftKey) atom = await this.editor.atom_at(page, x, y);
-          }).then(() => { if (atom >= 0) this.on_atom?.({ node: atom, ...at }); });
+          }).then(() => {
+            if (atom >= 0) this.on_atom?.({ node: atom, ...at });
+            // (where the link went is shown with room over it, not at the
+            // edge of the window the caret came in by)
+            if (followed) (this.caret.isConnected ? this.caret : this.gap).scrollIntoView?.({ block: 'center', inline: 'nearest' });
+          });
         }
       });
       frame.addEventListener('contextmenu', event => {
@@ -677,6 +695,11 @@ export class View {
         this.run(async () => { found = await this.editor.misspelled_at(page, x, y); }).then(() => { if (found) this.on_misspelled({ ...found, ...at }); });
       });
       frame.addEventListener('mousemove', event => {
+        if (this.links && (event.buttons & 1) === 0) {
+          const [x, y] = point(event);
+          const hand = this.#follows(page, x, y, event) ? 'pointer' : '';
+          if (frame.style.cursor !== hand) frame.style.cursor = hand;
+        }
         // (on whatever page the button went down: a selection is dragged
         // over the pages)
         if (!this.dragging || (event.buttons & 1) === 0) return;
@@ -691,6 +714,14 @@ export class View {
       this.watcher?.observe(frame);
     }
     return this.frames[index];
+  }
+
+  // whether a click at a point of a page would follow a link (see `links`),
+  // by the pages as they are read now
+  #follows(page, x, y, event) {
+    const geometry = this.links ? this.editor.geometry : null;
+    if (!geometry?.link_at(page, x, y)) return false;
+    return (MAC ? event.metaKey : event.ctrlKey) || !geometry.in_text(page, x, y);
   }
 
   #is_near(index) { return !this.watcher || this.near.has(index); }

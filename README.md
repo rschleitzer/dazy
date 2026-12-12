@@ -888,6 +888,23 @@ stylesheet is not read for it; where what is selected reaches into other
 elements, the pieces of an element laid over it come without the
 attributes asked for.
 
+**The links of the page are followed** (`links` of a `View`; the
+application's page has it). What a stylesheet makes a link -- the line of
+a chapter in the table of contents with the number of its page, a
+reference -- the engine says with its box and where it goes, and the PDF
+has it; on the page a click on the line of a table of
+contents puts the caret where the line goes, the tree beside the pages
+open there. A reference in a paragraph is text a caret stands beside: a
+click there is a click as ever, and with the command key held (Command on
+a Mac, Ctrl elsewhere) it follows. The pointer is a hand where a click
+would follow. Where the link goes is an element: the one the engine names
+by its place in the document, moved with the pages where elements came or
+went before it, or the one of an ID (`Editor.link_at`, `follow`;
+`Geometry.link_at`). Held in `tests/web/links.mjs`. Not here: a link that
+leaves the document -- an address in the web -- is not followed; no way
+back to where the caret came from; a view that is not told so follows
+nothing, and a click there is what it was.
+
 For DocBook the application has handles of its own
 (`app/handles/docbook.json`; a file `dazy.json` beside a document, or
 `?handles=`, says others): they say what a key means, and what comes in

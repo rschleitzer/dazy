@@ -571,6 +571,10 @@ export class Core {
     return (await this.#said('dazy_values_used', [], [element, attribute])).split('\n').filter(line => line);
   }
 
+  // the element of an ID (the first in the order of the document), -1
+  // without one
+  with_id(id) { return this.#ask('dazy_with_id', [], [id]); }
+
   async catalogue(holder, at) {
     const said = await this.#said('dazy_catalogue', [holder, at]);
     return said.split('\n').filter(line => line).map(line => {

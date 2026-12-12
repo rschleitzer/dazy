@@ -88,6 +88,9 @@ function advance(description, op, n) {
 // lines are the same objects. `fresh` works every page out and keeps
 // nothing (a second geometry beside the first, to hold it against).
 const PARTS = new WeakMap();
+// (and the links of a page, by the page object: the operations themselves,
+// so one that `shift_page` writes anew is read as it is now)
+const LINKS = new WeakMap();
 
 // A page that is as it was BUT FOR THE INDEXES of its elements: where
 // `now` elements stand from the element `at` on in place of `was`, an
@@ -728,6 +731,28 @@ export class Geometry {
     }
     const line = this.line_at(page, y, x);
     return line < 0 ? null : this.edge_at(line, x);
+  }
+
+  // THE LINK at a point of a page, as the stylesheet made it: { x, top,
+  // width, height, to } -- `to` as the engine names where it goes: "#e:"
+  // and the index of an element, "#" and the ID of one, or an address that
+  // leaves the document --, null where none is. Of several over one point
+  // the last the page says (the innermost).
+  link_at(page, x, y) {
+    const of = this.description.pages[page];
+    if (!of) return null;
+    let links = LINKS.get(of);
+    if (!links) LINKS.set(of, links = of.ops.filter(op => op[0] === 'link'));
+    let found = null;
+    for (const op of links)
+      if (x >= op[1] && x <= op[1] + op[3] && y >= op[2] && y <= op[2] + op[4]) found = op;
+    return found ? { x: found[1], top: found[2], width: found[3], height: found[4], to: found[found.length - 1] } : null;
+  }
+
+  // whether a point is in a line that holds text of the document: a click
+  // there puts the caret into that line
+  in_text(page, x, y) {
+    return this.lines.some(l => l.page === page && this.#has(l) && !l.made && y >= l.top && y <= l.top + l.height && x >= l.x && x <= l.x + l.width);
   }
 
   // the first and the last edge of a line

@@ -1584,6 +1584,32 @@ export class Editor {
     return true;
   }
 
+  // ---- links ----
+
+  // THE LINK at a point of a page (the description's lengths), as the
+  // stylesheet made it -- the line of a chapter in a table of contents, a
+  // reference, a page number in an index: { node, name, plain } of the
+  // element it goes to, or { address, plain } of one that leaves the
+  // document; null where none is and where its element is gone. `plain`:
+  // the point is in no line with text of the document -- a click there
+  // puts the caret nowhere near, and may as well follow.
+  async link_at(page, x, y) {
+    await this.fresh();
+    const link = this.geometry.link_at(page, x, y);
+    if (!link) return null;
+    const plain = !this.geometry.in_text(page, x, y), to = String(link.to);
+    if (!to.startsWith('#')) return { address: to, plain };
+    const node = /^#e:\d+$/.test(to) ? await this.core.element_node(Number(to.slice(3))) : await this.core.with_id(to.slice(1));
+    return node >= 0 ? { node, name: await this.core.name(node), plain } : null;
+  }
+
+  // The caret goes where the link at a point goes (see `go_to`): true if
+  // it went.
+  async follow(page, x, y) {
+    const link = await this.link_at(page, x, y);
+    return link && link.node >= 0 ? this.go_to(link.node) : false;
+  }
+
   // THE EXTENT of an element on the pages: the boxes { page, x, top,
   // width, height } it takes there (see Geometry `extent`) -- for whoever
   // shows where an element begins and ends without putting anything into

@@ -1282,6 +1282,14 @@ procedure dazy_values_used(element: pointer[u8], length: i32, attribute: pointer
     say(session.values_used(given(element, length), given(attribute, attribute_length)))
 }
 
+; the element of an ID (the first in the order of the document), -1
+; without one
+procedure dazy_with_id(id: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.with_id(given(id, length))
+}
+
 ; an element of a name comes in there with the least it must hold, and
 ; with attributes (lines of name, tab, value): 1 taken, 0 refused
 procedure dazy_make(holder: i32, at: i32, name: pointer[u8], length: i32, attributes: pointer[u8], attributes_length: i32) returns i32 mutable session extern {

@@ -33,6 +33,8 @@
 # the engine says for it, which is a few. tests/web/names.mjs: what a
 # bar out of the document type is made of -- the elements a document uses
 # in text, one laid over text by its name and taken from it.
+# tests/web/links.mjs: the links a stylesheet makes are followed -- the
+# line of a chapter in the contents, a reference.
 #
 # The engine: DAZZLE_WEB names a directory with engine.wasm, engine.mjs,
 # library.mjs and wasi.mjs (what dazzle's web/build.sh dazzle <dir> writes);
@@ -105,4 +107,7 @@ far=$?
 # the elements of the document type by their names
 "$NODE" --no-warnings tests/web/names.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
 names=$?
-[ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]
+# the links of the pages followed
+"$NODE" --no-warnings tests/web/links.mjs "$WORK/core" "$engine" tests/data
+links=$?
+[ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]

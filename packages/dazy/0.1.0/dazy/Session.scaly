@@ -5996,6 +5996,32 @@ define Session
         out.to_string()
     }
 
+    ; THE ELEMENT OF AN ID: the first in the order of the document one of
+    ; whose attributes is declared an ID and has that value, -1 without
+    ; one -- where a link of the page goes that names its end by an ID.
+    procedure with_id(mutable this: ref[Session], id: String) returns i32
+    {
+        var n tree.first_of(0)
+        while n <> NONE
+        {
+            if tree.kind_of(n) = K_ELEMENT
+            {
+                var a tree.first_attribute(n)
+                while a <> NONE
+                {
+                    if tree.attribute_value_of(a).equals(id)
+                    {
+                        if document.is_id(n, a)
+                            return n as i32
+                    }
+                    a := tree.next_attribute(a)
+                }
+            }
+            n := onward(n)
+        }
+        0 - 1
+    }
+
     ; THE VALUES AN ATTRIBUTE HAS IN THE DOCUMENT, on the elements of a
     ; name: a line each, the one that stands most often first, at most 24
     ; of them and none of more than 80 bytes -- what a hand is offered

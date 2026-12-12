@@ -4939,6 +4939,14 @@ define Check
             return 12
         if (s.used_in_text().equals(used) = false) || (s.values_used("emphasis", "role").equals("strong\n") = false)
             return 13
+        ; the element of an ID; a value that is no ID's names none
+        let lists s.with_id("lists")
+        if lists < 0
+            return 14
+        if s.xml(lists as u32).starts_with("<sect1 id=\"lists\">") = false
+            return 15
+        if (s.with_id("nothing") >= 0) || (s.with_id("strong") >= 0)
+            return 16
         0
     }
 
