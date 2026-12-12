@@ -965,7 +965,15 @@ export class View {
       // (the tags before the line, in the margin and beyond the page if
       // need be; behind the line where the window has no room before it)
       this.gap_tags.classList.toggle('dazy-gap-behind', this.gap_tags.offsetWidth + 8 > frame.offsetLeft + caret.x * k);
-    } else shown.style.height = caret.height * k + 'px';
+    } else {
+      // (where the caret says its shape -- an editor in which every place
+      // is its own --: as high as the text there, where it stands, slanted)
+      const ink = caret.ink;
+      if (ink) shown.style.top = ink.top * k + 'px';
+      shown.style.height = (ink ? ink.height : caret.height) * k + 'px';
+      const slant = ink && ink.slant ? 'skewX(-12deg)' : '';
+      if (shown.style.transform !== slant) shown.style.transform = slant;
+    }
     // the text area at the caret (an input method opens its window there),
     // in the coordinates of the container
     this.input.style.left = frame.offsetLeft + caret.x * k + 'px';

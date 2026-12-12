@@ -1258,6 +1258,30 @@ procedure dazy_declared_named(name: pointer[u8], length: i32) returns pointer[u8
 
 ; ---- the catalogue ----
 
+; a step of one character that rests at the tags of the elements in a
+; line of text: 1 moved (dazy_crossed: what it crossed, 0xFFFA for a tag)
+procedure dazy_move_resting(slot: i32, forward: i32) returns i32 mutable session, step_crossed extern {
+    if session = null
+        return 0 - 2
+    var crossed: u32 0
+    let moved session.move_on(slot as u32, forward <> 0, false, true, &crossed)
+    step_crossed := 0 - 1
+    if moved
+    {
+        step_crossed := crossed as i32
+        return 1
+    }
+    0
+}
+
+; every place is its own (1): what is typed stands where the caret is
+; kept; or as the character before it is (0), which a session begins with
+procedure dazy_exact(on: i32) mutable session extern {
+    if session = null
+        return
+    session.be_exact(on <> 0)
+}
+
 ; the paragraph preferred where a content model leaves the choice
 procedure dazy_prefer(name: pointer[u8], length: i32) mutable session extern {
     if session = null

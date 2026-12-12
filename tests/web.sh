@@ -35,6 +35,8 @@
 # in text, one laid over text by its name and taken from it.
 # tests/web/links.mjs: the links a stylesheet makes are followed -- the
 # line of a chapter in the contents, a reference.
+# tests/web/exact.mjs: every place is its own -- a step rests at the tags
+# in a line, the caret shows where it is, what is typed stands there.
 #
 # The engine: DAZZLE_WEB names a directory with engine.wasm, engine.mjs,
 # library.mjs and wasi.mjs (what dazzle's web/build.sh dazzle <dir> writes);
@@ -110,4 +112,7 @@ names=$?
 # the links of the pages followed
 "$NODE" --no-warnings tests/web/links.mjs "$WORK/core" "$engine" tests/data
 links=$?
-[ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]
+# every place its own
+"$NODE" --no-warnings tests/web/exact.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
+exact=$?
+[ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]

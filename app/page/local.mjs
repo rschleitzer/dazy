@@ -113,7 +113,7 @@ try {
     // the Enter key makes, what a list is, and what comes in from the
     // clipboard as bold.
     const pretended = (asked.get('bar') ?? handles.bar ?? (files['/work/' + handles_name] ? 'handles' : 'elements')) === 'handles';
-    const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration, stops: true, ...handles, spelling });
+    const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration, stops: true, exact: true, ...handles, spelling });
     started = performance.now();
     const opened = await editor.open(name);
     if (opened.status !== 0) throw new Error(`${name} is not opened (${opened.status})\n${opened.messages}`);

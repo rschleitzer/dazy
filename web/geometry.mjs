@@ -749,6 +749,12 @@ export class Geometry {
     return found ? { x: found[1], top: found[2], width: found[3], height: found[4], to: found[found.length - 1] } : null;
   }
 
+  // the run that sets an own character of an element at its place, null
+  // for a character no run sets
+  run_of(element, own) {
+    return (this.runs.get(element) ?? []).find(r => own >= r.own && own < r.own + r.count) ?? null;
+  }
+
   // THE CHARACTER of the document a point of a page is in: { element, own }
   // -- the element whose own character it is, and which of them --, null
   // where the point is in none (white, text the document does not have).

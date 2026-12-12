@@ -419,6 +419,18 @@ export class Core {
       return { moved, crossed: moved ? await this.#call('dazy_crossed') : -1 };
     });
   }
+  // ... a step of one character that RESTS AT THE TAGS of the elements in
+  // a line of text: into such an element or out of it and no further
+  // (crossed: 0xFFFA, and no character)
+  move_resting(slot, forward) {
+    return this.#one(async () => {
+      const moved = await this.#call('dazy_move_resting', [slot, forward ? 1 : 0]) === 1;
+      return { moved, crossed: moved ? await this.#call('dazy_crossed') : -1 };
+    });
+  }
+  // every place is its own from now on (true): what is typed stands where
+  // the caret is kept, not where the character before it is
+  exact(on = true) { return this.#ask('dazy_exact', [on ? 1 : 0]); }
   // the place kept in a slot to the beginning of its paragraph (from there:
   // of the one before), or forward to the beginning of the next
   async move_block(slot, forward) { return await this.#ask('dazy_move_block', [slot, forward ? 1 : 0]) === 1; }

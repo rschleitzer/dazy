@@ -1859,6 +1859,74 @@ define Check
         if (s.move(1, false, false, &crossed) = false) || (crossed <> 0x72) || (stands(s, italic, 5) = false)
             return 26
 
+        ; A STEP THAT RESTS AT TAGS: from the end of the i out of it, out of
+        ; the b, and then over the "!" -- three places at one point of the
+        ; page, each a caret can be put at
+        s.keep(1, italic, 6, true)
+        if (s.move_on(1, true, false, true, &crossed) = false) || (crossed <> C_TAG) || (stands(s, bold, 6) = false)
+            return 60
+        if (s.move_on(1, true, false, true, &crossed) = false) || (crossed <> C_TAG) || (stands(s, p, 8) = false)
+            return 61
+        if (s.move_on(1, true, false, true, &crossed) = false) || (crossed <> 0x21) || (stands(s, p, 9) = false)
+            return 62
+        ; and back: the "!", into the b at its end, into the i at its end, the "r"
+        if (s.move_on(1, false, false, true, &crossed) = false) || (crossed <> 0x21) || (stands(s, p, 8) = false)
+            return 63
+        if (s.move_on(1, false, false, true, &crossed) = false) || (crossed <> C_TAG) || (stands(s, bold, 6) = false)
+            return 64
+        if (s.move_on(1, false, false, true, &crossed) = false) || (crossed <> C_TAG) || (stands(s, italic, 6) = false)
+            return 65
+        if (s.move_on(1, false, false, true, &crossed) = false) || (crossed <> 0x72) || (stands(s, italic, 5) = false)
+            return 66
+        ; into the b over its tag, then over its first character; and out again before it
+        s.keep(1, p, 7, true)
+        if (s.move_on(1, true, false, true, &crossed) = false) || (crossed <> C_TAG) || (stands(s, bold, 0) = false)
+            return 67
+        if (s.move_on(1, true, false, true, &crossed) = false) || (crossed <> 0x64) || (stands(s, bold, 1) = false)
+            return 68
+        s.keep(1, bold, 0, true)
+        if (s.move_on(1, false, false, true, &crossed) = false) || (crossed <> C_TAG) || (stands(s, p, 7) = false)
+            return 69
+        ; a paragraph is entered no further than the paragraph, and a step
+        ; that does not rest is what it was
+        s.keep(1, head, 9, true)
+        if (s.move_on(1, true, false, true, &crossed) = false) || (crossed <> 0x0A) || (stands(s, p, 0) = false)
+            return 70
+        s.keep(1, italic, 6, true)
+        if (s.move(1, true, false, &crossed) = false) || (crossed <> 0x21) || (stands(s, p, 9) = false)
+            return 71
+        ; WHERE EVERY PLACE IS ITS OWN, what is typed stands where the caret
+        ; is kept: behind the b it is not in the b, at the beginning of the
+        ; b it is -- and as the character before it is where a session is
+        ; not told so
+        let whole s.xml(p)
+        s.keep(0, p, 8, true)
+        s.keep(1, p, 8, true)
+        if s.marked("b") = false
+            return 72
+        s.be_exact(true)
+        if s.marked("b")
+            return 73
+        s.group()
+        if (s.type("x") <> 1) || (s.xml(p).contains("</b>x!") = false)
+            return 74
+        if s.undo() < 1
+            return 75
+        s.keep(0, bold, 0, true)
+        s.keep(1, bold, 0, true)
+        if s.marked("b") = false
+            return 76
+        s.group()
+        if (s.type("y") <> 1) || (s.xml(p).contains("<b>ydear") = false)
+            return 77
+        if (s.undo() < 1) || (s.xml(p).equals(whole) = false)
+            return 78
+        s.be_exact(false)
+        s.keep(0, bold, 0, true)
+        s.keep(1, bold, 0, true)
+        if s.marked("b")
+            return 79
+
         ; words: "Hello" | ", " | "dear " | "reader" | "!" (the break) | "A " ... -- a sign is a word of its own
         s.keep(1, p, 0, true)
         if (s.move(1, true, true, &crossed) = false) || (stands(s, p, 5) = false)

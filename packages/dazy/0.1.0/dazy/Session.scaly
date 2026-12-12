@@ -45,6 +45,10 @@ define PLACES: u32 8
 ; what a step of a caret says it crossed (`advance`) when that was an
 ; element that comes and goes as a whole
 define C_ATOM: u32 0xFFF9
+; ... and when it was the tag an element in a line of text begins or ends
+; with: no character, the place is the other side of that tag (a step
+; that rests at tags, see `exact`)
+define C_TAG: u32 0xFFFA
 
 ; why a command was refused that would take a cell of a table apart or
 ; out of its row (the reason of a refusal, beside the tree's and the
@@ -164,6 +168,13 @@ define Session
     ; the files as they would be with a file more that lies there
     ; (file_include)
     var included: String
+
+    ; EVERY PLACE IS ITS OWN (`be_exact`): what is typed stands where the
+    ; caret is kept, not where the character before it is (`settle`), and
+    ; a step of the caret may rest at the tags of the elements in a line of
+    ; text (`move` with `rest`; `resting` while such a step is taken)
+    var exact: bool
+    var resting: bool
 )
 {
     ; The document at `path`, read as Load.parse reads it, as a session on
@@ -223,7 +234,7 @@ define Session
         let source_page Page.allocate_page()
         let source Source.read(source_page, t, dtd, path)
         status := 0
-        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, 2, NONE, 0, 0, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source, String())
+        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, 2, NONE, 0, 0, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source, String(), false, false)
     }
 
     ; the pages of the session go back; the one it was opened on is its
@@ -1193,7 +1204,10 @@ define Session
     ; goes as a whole, with all that is in it (C_ATOM); or the boundary
     ; between two paragraphs (0x0A) -- then the place is the end of the
     ; paragraph before or the beginning of the one behind, and no character
-    ; is crossed. NONE where the document ends: the place stays.
+    ; is crossed. NONE where the document ends: the place stays. While a
+    ; step RESTS AT TAGS (`resting`), the tag an element in a line of text
+    ; begins or ends with is a thing of its own to cross (C_TAG): the step
+    ; goes into such an element, or out of it, and no further.
     procedure advance(this: ref[Session], mutable holder: ref[u32], mutable place: ref[u32], forward: bool) returns u32
     {
         var h holder
@@ -1257,12 +1271,29 @@ define Session
                         return 0x0A
                     return 0xFFFC
                 }
+                ; (a step that rests at tags: into a paragraph that
+                ; begins or ends with an element in its line the step
+                ; goes no further than the paragraph ...)
+                if resting && boundary && (makes = false)
+                {
+                    holder := h
+                    place := at
+                    return 0x0A
+                }
                 if makes
                     boundary := true
                 h := beside
                 at := 0
                 if forward = false
                     at := tree.units(beside)
+                ; (... and over the tag of an element in a line it goes
+                ; into the element, and no further)
+                if resting && (makes = false)
+                {
+                    holder := h
+                    place := at
+                    return C_TAG
+                }
                 ; a paragraph without content: the caret stands in it
                 if makes && (tree.first_of(h) = NONE)
                 {
@@ -1276,12 +1307,21 @@ define Session
                 ; the holder ends here: on, beside it
                 if tree.kind_of(h) <> K_ELEMENT
                     return NONE
+                let ends_line is_block(h) = false
                 if is_block(h)
                     boundary := true
                 at := tree.offset_of(h)
                 if forward
                     at := at + 1
                 h := tree.parent_of(h)
+                ; (a step that rests at tags: out of an element in a line,
+                ; and no further)
+                if resting && ends_line && (boundary = false) && (h <> NONE)
+                {
+                    holder := h
+                    place := at
+                    return C_TAG
+                }
             }
         }
         NONE
@@ -1292,6 +1332,14 @@ define Session
     ; the document ends. `crossed` is what the first step crossed (advance).
     procedure move(mutable this: ref[Session], slot: u32, forward: bool, word: bool, mutable crossed: ref[u32]) returns bool
     {
+        move_on(slot, forward, word, false, &crossed)
+    }
+
+    ; ... and with `rest`, a step of one character rests at the tags of the
+    ; elements in a line of text (C_TAG crossed): every place there is one
+    ; a caret can be put at with the keys.
+    procedure move_on(mutable this: ref[Session], slot: u32, forward: bool, word: bool, rest: bool, mutable crossed: ref[u32]) returns bool
+    {
         crossed := NONE
         if slot >= PLACES
             return false
@@ -1299,7 +1347,9 @@ define Session
         var at kept_offset[slot as size_t]
         if h = NONE
             return false
+        resting := rest && (word = false)
         let first advance(&h, &at, forward)
+        resting := false
         if first = NONE
             return false
         crossed := first
@@ -2452,6 +2502,13 @@ define Session
         1
     }
 
+    ; every place is its own from now on, or as the character before it is
+    ; again (see `exact`)
+    procedure be_exact(mutable this: ref[Session], on: bool)
+    {
+        exact := on
+    }
+
     ; an element text is typed into where a caret stands at its end or its
     ; beginning: one that makes no paragraph, has content, and is the user's
     function open_inline(this: Session, e: u32) returns bool
@@ -2468,8 +2525,13 @@ define Session
     ; is typed there goes on as the character BEFORE it is: into the element
     ; that ends there, not into the one that begins there -- but into that
     ; where a paragraph begins with it.
+    ; Not so where a session is told that every place is its own (`exact`):
+    ; a caret is put at each of them there, and shows which it is at.
     procedure settle(this: ref[Session], mutable holder: ref[u32], mutable place: ref[u32])
     {
+        ; (where every place is its own, it is the one that was kept)
+        if exact
+            return
         ; out of the elements that begin here
         while (place = 0) && tree.is_element(holder) && (is_block(holder) = false)
         {

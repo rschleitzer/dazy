@@ -890,6 +890,30 @@ stylesheet is not read for it; where what is selected reaches into other
 elements, the pieces of an element laid over it come without the
 attributes asked for.
 
+**Every place in a line is its own, for an editor that is told so**
+(`exact`; the application's is). Where an element in a line of text
+begins or ends, one point of the page is more than one place of the
+document: behind the 2 of H<sub>2</sub>O in its `subscript`, and before
+the O outside of it. An editor not told so puts the caret at one of them
+and types as the character before the caret is -- which is what a hand
+knows from a word processor, and no way to type before the O without a
+button. One that is: a step of the caret rests at every tag in the line
+-- behind the H, into the subscript, over the 2, out of it, over the O
+(`Session.move_on`: a tag is a thing to cross, as a character is) --, a
+click puts the caret into the element of the character whose half it is
+in, what is typed stands where the caret is, and the buttons and the row
+of the path say where that is. And the caret shows it: as high as the
+text of the element it is in, where that text stands -- small and low in
+a subscript, high in a superscript, large in a heading --, and slanted
+where that text is (`caret`: `ink`). An element switched on with nothing
+selected holds for all that is typed from then on, until a step takes
+the caret out of it. A step that extends the selection
+takes a character every time, and so does a step over a word. Held in
+`tests/web/exact.mjs` and by `Check.test_moves`. Not here: two places
+whose text is set alike -- a `phrase` in a paragraph -- show the same
+caret, and only the row of the path tells them apart; an element without
+a character has no place in it for the keys, as before.
+
 **The card of an element opens at the element** (`on_context` of a
 `View`, `card_at` of the path's bar; the application's page has it). A
 click with the other button on a page puts the caret there and opens the

@@ -89,7 +89,7 @@ export const FILE_WHY = { 1: 'this cannot be a file of its own, or is none', 2: 
   7: 'the file is not declared in the document\'s own file', 8: 'there is no such file', 9: 'the document does not take what that file holds there' };
 
 export class Editor {
-  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [], enter = {}, blocks = [], verbatim = [], inline = {}, sections = null, entries = null, references = null, spelling = null, stops = false }) {
+  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [], enter = {}, blocks = [], verbatim = [], inline = {}, sections = null, entries = null, references = null, spelling = null, stops = false, exact = false }) {
     this.core = core;
     this.engine = engine;
     // THE ARROW KEYS REST BETWEEN ELEMENTS (`stops`): a step left or right
@@ -102,6 +102,16 @@ export class Editor {
     // extends the selection, a step over a word and the keys that erase
     // never rest there.
     this.stops = stops;
+    // EVERY PLACE IS ITS OWN (`exact`): where an element in a line of text
+    // begins or ends, a point of the page is more than one place of the
+    // document -- behind the 2 of H2O in its subscript, and before the O
+    // outside of it. An editor that is not told so puts the caret at one
+    // of them, whichever a step comes to, and types as the character
+    // before the caret is. One that is: a step of the caret rests at every
+    // tag there (`step`), what is typed stands where the caret is, and the
+    // caret shows where that is by its shape -- as high as the text there,
+    // where it stands, slanted where that is (`caret`: `ink`).
+    this.exact = exact;
     // What these documents say of their languages, for the spelling (see
     // `dictionary`): `language` the attributes that say what language a
     // part is in ('xml:lang'), `rest` the language of what says none, and
@@ -268,6 +278,7 @@ export class Editor {
     if (opened.status !== 0) return opened;
     if (this.table) await this.core.cell(this.table.cell);
     if (this.plain) await this.core.prefer(this.plain);
+    if (this.exact) await this.core.exact(true);
     for (const name of this.spelling.language) await this.core.spell_language_attribute(name);
     if (this.spelling.rest) await this.core.spell_language(this.spelling.rest);
     for (const name of this.spelling.skip) await this.core.spell_skip(name);
@@ -646,7 +657,43 @@ export class Editor {
       return { page: edge.page, x: edge.x, top: edge.y, height: any ? any.height : 12000 };
     }
     const box = this.geometry.box(edge.line);
-    return { page: box.page, x: edge.x, top: box.top, height: box.height };
+    const caret = { page: box.page, x: edge.x, top: box.top, height: box.height };
+    if (this.exact) {
+      const ink = await this.#ink(focus.holder, focus.at, edge);
+      if (ink) caret.ink = ink;
+    }
+    return caret;
+  }
+
+  // THE SHAPE OF THE CARET where every place is its own: { top, height,
+  // slant } -- as high as the text of the element the caret is in, where
+  // that text stands (lower in a subscript), and slanted where it is. By
+  // the element's own character beside the place, the one the caret is
+  // held to first; of an element with none there, by its nearest own text
+  // in that line or anywhere; and by the character the caret shows at
+  // where the element has no text of its own at all.
+  async #ink(holder, at, edge) {
+    const g = this.geometry, index = await this.core.element_index(holder);
+    // (a run of white space has no text of the page to say how it is set)
+    let run = null, near = -1;
+    for (const after of this.bound === 'before' ? [false, true] : [true, false]) {
+      const e = await this.core.edge(holder, at, after);
+      if (e.kind !== 1 || e.element !== index) continue;
+      if (near < 0) near = e.own;
+      const found = g.run_of(e.element, e.own);
+      if (found && found.op) { run = found; break; }
+    }
+    if (!run) {
+      // its nearest own text that is set: in the line of the caret first
+      const own = (g.runs.get(index) ?? []).filter(r => r.op);
+      const far = r => (r.line === edge.line ? 0 : 1e9) + (near < 0 ? 0 : near < r.own ? r.own - near : near >= r.own + r.count ? near - (r.own + r.count - 1) : 0);
+      for (const r of own) if (!run || far(r) < far(run)) run = r;
+      if (!run) { const shown = g.run_of(edge.element, edge.own); if (shown && shown.op) run = shown; }
+    }
+    if (!run) return null;
+    const size = run.op[4], baseline = run.op[2], font = this.description.fonts[run.op[3]] ?? {};
+    const names = Object.values(font).filter(value => typeof value === 'string').join(' ');
+    return { top: baseline - Math.round(size * 0.84), height: Math.round(size * 1.08), slant: /italic|oblique/i.test(names) };
   }
 
   // the caret and the anchor as places: { anchor: { holder, at }, focus: ... }
@@ -918,9 +965,9 @@ export class Editor {
   // between the two characters of a line end. In text that keeps its lines
   // (`verbatim`) only the two characters of a line end are one. Answers
   // what the core's first step answered.
-  async #step_on(forward) {
+  async #step_on(forward, rest = false) {
     const start = await this.core.kept(FOCUS);
-    const first = await this.core.move(FOCUS, forward, false);
+    const first = rest ? await this.core.move_resting(FOCUS, forward) : await this.core.move(FOCUS, forward, false);
     if (!first.moved || !WHITE.has(first.crossed)) return first;
     const block = await this.core.block_of(start.holder);
     let here = await this.core.kept(FOCUS);
@@ -992,7 +1039,9 @@ export class Editor {
       return this.#moved(extend, direction > 0 ? 'after' : 'before');
     }
     const start = this.stops && !word && !extend ? await this.core.kept(FOCUS) : null;
-    const { moved, crossed } = word ? await this.core.move(FOCUS, direction > 0, true) : await this.#step_on(direction > 0);
+    // (where every place is its own, a step that does not extend rests at
+    // the tags of the elements in the line)
+    const { moved, crossed } = word ? await this.core.move(FOCUS, direction > 0, true) : await this.#step_on(direction > 0, this.exact && !extend);
     // (with `stops`: out of a paragraph the step rests between the
     // elements -- behind the paragraph, or before it -- where the
     // paragraph stands among elements; not where the step went into a
@@ -1167,6 +1216,18 @@ export class Editor {
     await this.core.keep(ANCHOR, focus.holder, focus.at - count, false);
     for (const handle of this.pending) await this.#put(handle, !await this.#has(handle));
     for (const [handle, given] of this.waiting) await this.#value(this.values[handle], given);
+    // (where every place is its own, the caret goes on IN what was just
+    // typed: behind its last character, in the element that has it now --
+    // in the element laid over it, or outside of the one it was taken
+    // from. Nothing else says so there: text does not go on as the
+    // character before it.)
+    if (this.exact) {
+      const now = await this.core.kept(FOCUS), last = await this.core.edge(now.holder, now.at, false);
+      if (last.kind === 1) {
+        const holder = await this.core.element_node(last.element), at = await this.core.own_place(holder, last.own + 1, false);
+        if (holder >= 0 && at >= 0) await this.core.keep(FOCUS, holder, at, true);
+      }
+    }
     await this.#collapse();
   }
 

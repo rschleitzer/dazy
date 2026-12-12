@@ -1,0 +1,160 @@
+// tests/web/exact.mjs -- every place is its own: where an element in a
+// line of text begins or ends, a point of the page is more than one place
+// of the document, and an editor that is told so (`exact`) puts the caret
+// at each of them with the keys, shows by the caret's shape which it is
+// at, and types where the caret is.
+//
+//   node exact.mjs <core-dir> <engine-dir> <data-dir> <handles.json>
+//
+// The book of DocBook's shape: "water is H<subscript>2</subscript>O".
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, resolve, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const [core_dir, engine_dir, root, handles_path] = process.argv.slice(2, 6).map(p => resolve(p));
+if (!handles_path) {
+  console.log('usage: node exact.mjs <core-dir> <engine-dir> <data-dir> <handles.json>');
+  process.exit(2);
+}
+const load = (dir, name) => import(pathToFileURL(join(dir, name)).href);
+const { Core } = await load(core_dir, 'core.mjs');
+const core_wasi = await load(core_dir, 'wasi.mjs');
+const { Engine } = await load(engine_dir, 'engine.mjs');
+const engine_wasi = await load(engine_dir, 'wasi.mjs');
+const { Editor, prolog_of } = await load(core_dir, 'editor.mjs');
+
+const failures = [];
+let checks = 0, failed = 0;
+const check = (held, text) => { checks++; if (!held) { failed++; if (failures.length < 12) failures.push(text); } };
+
+const files = {};
+(function walk(dir) {
+  for (const name of readdirSync(dir)) {
+    if (name.startsWith('.')) continue;
+    const path = join(dir, name), s = statSync(path);
+    if (s.isDirectory()) walk(path);
+    else files['/work/' + relative(root, path)] = readFileSync(path);
+  }
+})(root);
+const handles = JSON.parse(readFileSync(handles_path, 'utf8'));
+const source = new TextDecoder().decode(files['/work/docbook.xml']);
+const core_module = await WebAssembly.compile(readFileSync(join(core_dir, 'core.wasm')));
+const engine_module = await WebAssembly.compile(readFileSync(join(engine_dir, 'engine.wasm')));
+async function editor_given(given) {
+  const core = new Core(core_module, { cwd: '/work', files: new core_wasi.MemoryFiles(files) });
+  const engine = new Engine(engine_module, { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: new engine_wasi.MemoryFiles(files) });
+  const editor = new Editor({ core, engine, prolog: prolog_of(source), stylesheet: 'docbook.dsl', declaration: 'xml.dcl', ...given });
+  const opened = await editor.open('docbook.xml');
+  if (opened.status !== 0) {
+    console.log(`dazy-exact: FAIL -- docbook.xml is not opened: status ${opened.status}\n${opened.messages}`);
+    process.exit(1);
+  }
+  return editor;
+}
+const editor = await editor_given({ ...handles, exact: true }), core = editor.core;
+
+
+// the paragraph with H<subscript>2</subscript>O, and the places in it
+async function water(of) {
+  for (let e = 0, n = await of.core.elements(); e < n; e++) {
+    const node = await of.core.element_node(e);
+    if (await of.core.name(node) === 'para' && (await of.core.xml(node)).includes('H<subscript>2</subscript>O')) return node;
+  }
+  return -1;
+}
+const para = await water(editor), sub = (await core.children(para)).find(c => c.name === 'subscript').node;
+const before = await core.offset(sub), whole = await core.xml(para);
+const put = async (of, holder, at, bound = 'after') => { await of.core.keep(0, holder, at, true); await of.core.keep(1, holder, at, true); of.bound = bound; };
+const at = async of => { const { focus } = await of.selection(); return `${await of.core.name(focus.holder)}@${focus.holder === para ? focus.at - before : focus.at}`; };
+const walk = async (of, direction, steps) => { const seen = []; for (let i = 0; i < steps; i++) { await of.step(direction); seen.push(await at(of)); } return seen.join(' '); };
+const tail = async (of, node = para) => (await of.core.xml(node)).slice(-70);
+
+// ---- a step rests at every tag ----
+await put(editor, para, before);
+let seen = await walk(editor, 1, 4);
+check(seen === 'subscript@0 subscript@1 para@1 para@2', `behind the H, four steps on: into the subscript, over the 2, out of it, over the O -- ${seen}`);
+seen = await walk(editor, -1, 4);
+check(seen === 'para@1 subscript@1 subscript@0 para@0', `and back the same places: ${seen}`);
+// (a step that extends the selection takes a character every time)
+await put(editor, para, before);
+await editor.step(1, { extend: true });
+check(await at(editor) === 'subscript@1' && await editor.copy() === '2', `a step with the Shift key takes the 2: ${await at(editor)}`);
+
+// ---- the element's button says where the caret is, and the caret shows it ----
+const shape = async (holder, place, bound) => { await put(editor, holder, place, bound); return { ...(await editor.caret()), sub: (await editor.marks_named(['subscript'])).subscript }; };
+const inside = await shape(sub, 1, 'before'), outside = await shape(para, before + 1, 'before');
+check(inside.sub === true && outside.sub === false, 'behind the 2 in the subscript, and before the O outside of it: two places');
+check(inside.x === outside.x && inside.ink && outside.ink && inside.ink.height < outside.ink.height && outside.ink.height < outside.height,
+  `one point of the page, and the caret as high as the text of where it is: ${JSON.stringify(inside.ink)} ${JSON.stringify(outside.ink)}`);
+const begins = await shape(sub, 0, 'after'), stands = await shape(para, before, 'after');
+check(begins.sub === true && stands.sub === false && begins.x === stands.x && begins.ink.height < stands.ink.height, 'and so before the 2 in the subscript, and behind the H outside of it');
+{
+  // slanted in an emphasis the stylesheet sets so, upright beside it
+  let emphasis = -1;
+  for (let e = 0, n = await core.elements(); e < n && emphasis < 0; e++) { const node = await core.element_node(e); if (await core.name(node) === 'emphasis' && await core.attribute(node, 'role') === null && await core.name(await core.parent(node)) === 'para') emphasis = node; }
+  const around = await core.parent(emphasis);
+  const slanted = await shape(emphasis, await core.units(emphasis), 'before'), upright = await shape(around, await core.offset(emphasis) + 1, 'before');
+  check(slanted.ink?.slant === true && upright.ink?.slant === false, `the caret is slanted where the text is: ${JSON.stringify(slanted.ink)} ${JSON.stringify(upright.ink)}`);
+}
+
+// ---- what is typed stands where the caret is ----
+const typed = async (holder, place, text) => { await put(editor, holder, place); await editor.insert(text); const now = await tail(editor); await editor.undo(); return now; };
+check((await typed(para, before, 'a')).includes('Ha<subscript>2</subscript>O'), 'behind the H');
+check((await typed(sub, 0, 'b')).includes('H<subscript>b2</subscript>O'), 'at the beginning of the subscript');
+check((await typed(sub, 1, 'c')).includes('H<subscript>2c</subscript>O'), 'at its end');
+check((await typed(para, before + 1, 'd')).includes('H<subscript>2</subscript>dO'), 'before the O');
+check(await core.xml(para) === whole, 'each taken back');
+// reached by the keys, and typed
+await put(editor, para, before);
+await walk(editor, 1, 3);
+await editor.insert('x'); await editor.insert('y');
+check((await tail(editor)).includes('H<subscript>2</subscript>xyO') && await at(editor) === 'para@3', `three steps on from behind the H, then typed: ${await tail(editor)}`);
+await editor.undo();
+// an element switched on with nothing selected: everything typed from then
+// on is in it, not its first character alone -- and out of it with a step
+await put(editor, para, before);
+await editor.mark_element('emphasis');
+await editor.insert('e'); await editor.insert('m'); await editor.insert('p');
+check((await tail(editor)).includes('H<emphasis>emp</emphasis><subscript>2</subscript>O') && await at(editor) === 'emphasis@3' && (await editor.marks_named(['emphasis'])).emphasis === true,
+  `an element switched on, then three characters typed: ${await tail(editor)} ${await at(editor)}`);
+await editor.step(1);
+await editor.insert('x');
+check((await tail(editor)).includes('<emphasis>emp</emphasis>x<subscript>'), `a step out of it, and typed: ${await tail(editor)}`);
+await editor.undo(); await editor.undo();
+check(await core.xml(para) === whole, 'taken back');
+// and one switched off at its end: what is typed is behind it, all of it
+await put(editor, sub, 1, 'before');
+await editor.mark_element('subscript');
+await editor.insert('x'); await editor.insert('y');
+check((await tail(editor)).includes('H<subscript>2</subscript>xyO') && await at(editor) === 'para@3', `an element switched off at its end, then typed: ${await tail(editor)} ${await at(editor)}`);
+await editor.undo();
+check(await core.xml(para) === whole, 'taken back');
+// a click: in the half of a character that is the character's
+{
+  const g = editor.geometry, text = await core.own_text(para);
+  const two = g.runs.get(await core.element_index(sub))[0], o = g.runs.get(await core.element_index(para)).find(r => r.op && text.slice(r.own, r.own + r.count).startsWith('O.')), line = g.lines[two.line];
+  const y = line.top + line.height / 2;
+  await editor.click(line.page, two.xs[1] - 300, y);
+  const first = await at(editor);
+  await editor.click(line.page, o.xs[0] + 300, y);
+  check(first === 'subscript@1' && await at(editor) === 'para@1', `a click in the right half of the 2, and one in the left half of the O: ${first} ${await at(editor)}`);
+  await editor.insert('z');
+  check((await tail(editor)).includes('</subscript>zO'), `typed where the click put the caret: ${await tail(editor)}`);
+  await editor.undo();
+}
+
+// ---- an editor that is not told so is what it was ----
+{
+  const plain = await editor_given(handles), p = await water(plain), s = (await plain.core.children(p)).find(c => c.name === 'subscript').node, b = await plain.core.offset(s);
+  const where = async () => { const { focus } = await plain.selection(); return `${await plain.core.name(focus.holder)}@${focus.holder === p ? focus.at - b : focus.at}`; };
+  await put(plain, p, b);
+  await plain.step(1); const one = await where();
+  await plain.step(1); const two = await where();
+  check(one === 'subscript@1' && two === 'para@2', `two steps over the 2 and the O: ${one} ${two}`);
+  await plain.step(-1);
+  await plain.insert('q');
+  check((await tail(plain, p)).includes('<subscript>2q</subscript>O') && !(await plain.caret()).ink, `typed before the O it is as the character before it: ${await tail(plain, p)}`);
+}
+
+if (failed) { console.log(`dazy-exact: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
+console.log(`dazy-exact: PASS (${checks} checks: a step of the caret rests at every tag in a line; the caret as high as the text of where it is, and slanted with it; what is typed stands where the caret is, put there by the keys or by a click; an element switched on or off with nothing selected holds for all that is typed; an editor that is not told so is what it was)`);
