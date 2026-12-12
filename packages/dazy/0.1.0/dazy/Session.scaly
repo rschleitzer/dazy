@@ -5915,6 +5915,167 @@ define Session
         document.catalogue(holder, at)
     }
 
+    ; the node behind `n` in the order of the document: what it holds
+    ; first, else the next beside it or beside the nearest element around
+    ; it that has one; NONE behind the last
+    function onward(this: Session, n: u32) returns u32
+    {
+        if tree.kind_of(n) = K_ELEMENT
+        {
+            let down tree.first_of(n)
+            if down <> NONE
+                return down
+        }
+        var at n
+        while (at <> NONE) and (at <> 0)
+        {
+            let sibling tree.next_of(at)
+            if sibling <> NONE
+                return sibling
+            at := tree.parent_of(at)
+        }
+        NONE
+    }
+
+    ; THE ELEMENTS THE DOCUMENT USES IN TEXT -- those that stand in an
+    ; element which takes text --, and how often each does: a line for
+    ; each name (the name, a tab, the count, a tab, t where it takes text
+    ; itself), in the order in which the names were first met. What a
+    ; document type takes in a paragraph is
+    ; more than a hand looks through; what a document uses of it is what
+    ; its writer knows.
+    procedure used_in_text(mutable this: ref[Session]) returns String
+    {
+        var counts Array[u32]()
+        var texts Array[bool]()
+        var i: u32 0
+        while i < tree.name_count()
+        {
+            counts.add(0)
+            texts.add(false)
+            i := i + 1
+        }
+        var n tree.first_of(0)
+        while n <> NONE
+        {
+            if tree.kind_of(n) = K_ELEMENT
+            {
+                let around tree.parent_of(n)
+                if tree.is_element(around)
+                {
+                    if document.takes_text_at(around)
+                    {
+                        let number tree.name_number(n) as size_t
+                        if number < counts.get_length()
+                        {
+                            if counts[number] = 0
+                                texts.put(number, document.takes_text_at(n))
+                            counts.put(number, counts[number] + 1)
+                        }
+                    }
+                }
+            }
+            n := onward(n)
+        }
+        var out StringBuilder()
+        i := 0
+        while (i as size_t) < counts.get_length()
+        {
+            if counts[i as size_t] > 0
+            {
+                out.append(tree.name_at(i))
+                out.append "\t"
+                out.append(counts[i as size_t] as int)
+                out.append "\t"
+                if texts[i as size_t]
+                    out.append "t"
+                out.append "\n"
+            }
+            i := i + 1
+        }
+        out.to_string()
+    }
+
+    ; THE VALUES AN ATTRIBUTE HAS IN THE DOCUMENT, on the elements of a
+    ; name: a line each, the one that stands most often first, at most 24
+    ; of them and none of more than 80 bytes -- what a hand is offered
+    ; where the declaration takes any text (the `role` of an `emphasis`).
+    procedure values_used(mutable this: ref[Session], element: String, attribute: String) returns String
+    {
+        var values Array[String]()
+        var counts Array[u32]()
+        var name: u32 NONE
+        var i: u32 0
+        while i < tree.name_count()
+        {
+            if tree.name_at(i).equals(attribute)
+                name := i
+            i := i + 1
+        }
+        if name = NONE
+            return String()
+        let home Page.get(this as pointer[void])
+        var n tree.first_of(0)
+        while n <> NONE
+        {
+            if tree.kind_of(n) = K_ELEMENT
+            {
+                if tree.name_of(n).equals(element)
+                {
+                    let index tree.attribute_index(n, name)
+                    if index <> NONE
+                    {
+                        let value tree.attribute_value_of(tree.attribute_at(n, index))
+                        if (value.get_length() > 0) and (value.get_length() <= 80)
+                        {
+                            var k: size_t 0
+                            var known false
+                            while k < values.get_length()
+                            {
+                                if values[k].equals(value)
+                                {
+                                    counts.put(k, counts[k] + 1)
+                                    known := true
+                                    break
+                                }
+                                k := k + 1
+                            }
+                            if (known = false) and (values.get_length() < 24)
+                            {
+                                values.add(String^home(value))
+                                counts.add(1)
+                            }
+                        }
+                    }
+                }
+            }
+            n := onward(n)
+        }
+        var out StringBuilder()
+        var said: size_t 0
+        while said < values.get_length()
+        {
+            ; (the one most used of those not said yet)
+            var best: size_t 0
+            var most: u32 0
+            var k: size_t 0
+            while k < values.get_length()
+            {
+                if counts[k] > most
+                {
+                    most := counts[k]
+                    best := k
+                }
+                k := k + 1
+            }
+            out.append(values[best])
+            out.append "\n"
+            counts.put(best, 0)
+            said := said + 1
+        }
+        out.to_string()
+    }
+
     ; an element of a name with the least it must hold, in no document yet
     procedure made(mutable this: ref[Session], name: String, depth: int) returns u32
     {

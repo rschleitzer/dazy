@@ -1172,7 +1172,7 @@ export class Editor {
   // nothing selected the document does not change: what is typed next has
   // the mark the other way.
   async toggle(handle) {
-    const name = this.marks[handle];
+    const name = handle[0] === '=' ? handle.slice(1) : this.marks[handle];
     if (!name || !await this.core.kept(FOCUS)) return false;
     if (!await this.selected()) {
       if (!this.pending.delete(handle)) this.pending.add(handle);
@@ -1189,6 +1189,8 @@ export class Editor {
   // whether all that is selected has a mark (with nothing selected: what
   // is typed at the caret would have it)
   async #has(handle) {
+    // (an element by its name alone, see `mark_element`)
+    if (handle[0] === '=') return this.core.marked(handle.slice(1));
     const name = this.marks[handle], told = this.told[handle];
     if (told) return told.values.includes(await this.core.mark_value(name, told.attribute));
     if (!await this.core.marked(name)) return false;
@@ -1198,6 +1200,7 @@ export class Editor {
   // a mark laid over what is selected, or taken from it; whether the
   // document changed
   async #put(handle, on) {
+    if (handle[0] === '=') return on ? this.core.mark(handle.slice(1)) : this.core.unmark(handle.slice(1));
     const name = this.marks[handle], told = this.told[handle];
     if (told) return this.core.mark_attribute(name, told.attribute, on ? told.values[0] : null);
     if (!on) return this.core.unmark(name);
@@ -1547,6 +1550,17 @@ export class Editor {
     return out;
   }
 
+  // The ONE element that is all that is selected -- an element just laid
+  // over a word, one selected as a whole: { node, name }, null where what
+  // is selected is anything else. (The caret is in what holds it, and
+  // `path` does not name it.)
+  async element_selected() {
+    const { anchor, focus } = await this.selection();
+    if (!anchor || !focus || anchor.holder !== focus.holder || Math.abs(anchor.at - focus.at) !== 1) return null;
+    const unit = await this.core.unit(focus.holder, Math.min(anchor.at, focus.at));
+    return unit.kind === 1 ? { node: unit.node, name: await this.core.name(unit.node) } : null;
+  }
+
   // The caret into an element: to its beginning -- of one that holds
   // paragraphs, to the beginning of the first of them; one that comes and
   // goes as a whole is selected.
@@ -1884,6 +1898,52 @@ export class Editor {
     this.marks[handle] ??= name;
     return this.toggle(handle);
   }
+
+  // AN ELEMENT BY ITS NAME ALONE, for a bar that names the elements of
+  // the document type themselves: laid over what is selected, or taken
+  // from it where all of it is in one -- whatever attributes that one has;
+  // with nothing selected, what is typed next is in it, or no longer.
+  // (A mark of the handles is more than its element where two of them
+  // share one -- an `emphasis` is "italic" only without the role that
+  // makes it "bold" --, and `mark_named` goes by them. This does not.)
+  // With `attributes` ({ name: value }) and text selected that is not in
+  // such an element, it is laid WITH them, in one step: what a stylesheet
+  // makes of an element may need them (a link without what it links to).
+  async mark_element(name, attributes = {}) {
+    const given = Object.entries(attributes);
+    if (given.length === 0 || !await this.selected() || await this.core.marked(name)) return this.toggle('=' + name);
+    if (!await this.core.kept(FOCUS)) return false;
+    this.typing = false;
+    await this.core.group();
+    if (!await this.core.mark(name)) return false;
+    // (one element where the selection was in one run of text; where it
+    // reached into other elements the pieces come without the attributes)
+    const whole = await this.element_selected();
+    if (whole && whole.name === name) for (const [attribute, value] of given) await this.core.set_attribute(whole.node, attribute, value);
+    await this.set();
+    return true;
+  }
+
+  // Which of the elements of these names all that is selected is in (with
+  // nothing selected: what is typed next would be in): { name: true | false }.
+  async marks_named(names) {
+    const selected = await this.selected(), now = {};
+    for (const name of names) now[name] = await this.#has('=' + name) !== (!selected && this.pending.has('=' + name));
+    return now;
+  }
+
+  // The elements the document uses in text -- those that stand in an
+  // element which takes text --, each with how often it does and whether
+  // it takes text itself: [{ name, count, text }]. And the values an
+  // attribute has in the document on the elements of a name, the one
+  // that stands most often first.
+  used() { return this.core.used(); }
+  values_used(element, attribute) { return this.core.values_used(element, attribute); }
+
+  // The elements a section made here would be one of (`section`): one
+  // name, or those of the levels from the first on; [] where the editor
+  // was given none.
+  async section_names() { return this.sections ? [...await this.#ladder()] : []; }
 
   // the paragraph the caret is in: its node, -1 for none
   async block_here() {

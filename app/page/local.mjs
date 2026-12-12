@@ -20,6 +20,7 @@ import { View } from './view.mjs';
 import { Desk, Texts, Watch, is_read, fonts_wanted } from './desk.mjs';
 import { EngineBeside } from './beside.mjs';
 import { bar } from './bar.mjs';
+import { element_bar } from './elements.mjs';
 import { path_bar } from './path.mjs';
 import { tree_panel } from './tree.mjs';
 import { words } from './words.mjs';
@@ -104,6 +105,14 @@ try {
     const spelling = { ...(handles.spelling ?? {}), ...(asked.get('language') ? { rest: asked.get('language') } : {}) };
     // (the arrow keys rest between elements on their way out of a paragraph,
     // unless the handles say otherwise: here the structure is edited with the text)
+    // THE BAR IS OUT OF THE DOCUMENT TYPE: its buttons are elements, by
+    // their names. A bar out of the handles -- what a hand calls them,
+    // "bold" for an emphasis with a role -- is for a document that has
+    // handles of its own beside it, or asks for it (`"bar": "handles"` in
+    // them, ?bar=handles). The handles are the editor's either way: what
+    // the Enter key makes, what a list is, and what comes in from the
+    // clipboard as bold.
+    const pretended = (asked.get('bar') ?? handles.bar ?? (files['/work/' + handles_name] ? 'handles' : 'elements')) === 'handles';
     const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration, stops: true, ...handles, spelling });
     started = performance.now();
     const opened = await editor.open(name);
@@ -120,8 +129,15 @@ try {
     await view.refresh();
     // (who shows what the selection has is told after every command)
     const told = [];
-    bar(document.getElementById('bar'), editor, view, handles, told, { history: false });
-    path_bar(document.getElementById('path'), editor, view, told, { asked: handles.references ? { [handles.references.element]: [handles.references.attribute] } : {} });
+    // (the attributes an element is asked for when it comes in, though its
+    // declaration does not demand them: `asked` of the handles, and what
+    // a reference refers to)
+    const asked_for = { ...(handles.asked ?? {}), ...(handles.references ? { [handles.references.element]: [handles.references.attribute] } : {}) };
+    const bar_told = [];
+    const path = path_bar(document.getElementById('path'), editor, view, told, { asked: asked_for, used: !pretended, selected: !pretended, over: !pretended });
+    if (pretended) bar(document.getElementById('bar'), editor, view, handles, bar_told, { history: false });
+    else element_bar(document.getElementById('bar'), editor, view, bar_told, { handles, history: false, path });
+    told.push(...bar_told);
 
     // THE STRUCTURE beside the pages (the button shows and hides it; a
     // window too narrow for both begins without it)
@@ -236,6 +252,13 @@ try {
     });
 
     // A COMMAND THE DOCUMENT DID NOT TAKE says why.
+    // A command that left a document the stylesheet does not set is taken
+    // back, and the engine's first message is said: an element came in
+    // without what its rule needs (a link without what it links to).
+    view.on_unset = ({ messages, back }) => {
+      const first = (messages.split('\n').find(line => line.trim()) ?? '').replace(/^dazzle:/, '');
+      tell(`not done: the stylesheet does not set the document so${first ? ` -- ${first}` : ''}${back ? '' : ' (and the step is not taken back)'}`, 'wrong');
+    };
     view.on_refused = ({ reason, detail, name: element, missed }) => {
       const where = element ? ` (${element})` : '';
       // (of content the document type does not take: what, and what it takes there)

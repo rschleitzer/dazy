@@ -1266,6 +1266,22 @@ procedure dazy_catalogue(holder: i32, at: i32) returns pointer[u8] mutable sessi
     say(session.catalogue(holder as u32, at as u32))
 }
 
+; the elements the document uses in text, a line each: name, tab, how
+; often it stands in an element that takes text, tab, t if it takes text
+procedure dazy_used() returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.used_in_text())
+}
+
+; the values an attribute has on the elements of a name, a line each,
+; the one that stands most often first
+procedure dazy_values_used(element: pointer[u8], length: i32, attribute: pointer[u8], attribute_length: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.values_used(given(element, length), given(attribute, attribute_length)))
+}
+
 ; an element of a name comes in there with the least it must hold, and
 ; with attributes (lines of name, tab, value): 1 taken, 0 refused
 procedure dazy_make(holder: i32, at: i32, name: pointer[u8], length: i32, attributes: pointer[u8], attributes_length: i32) returns i32 mutable session extern {

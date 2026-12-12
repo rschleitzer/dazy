@@ -9,6 +9,20 @@
 // `asked`: { element: [attribute, ...] } -- attributes an element is asked
 // for when it comes in although its declaration does not demand them (what
 // a reference refers to, where the DTD leaves it more than one way).
+// `used`: in the card of an element, an attribute the document uses on
+// elements of that name has its field at once, and where it takes any
+// text it offers the values it has there (Editor `values_used`) -- the
+// `role` of an `emphasis` is chosen among those the document knows.
+// `over`: an element that takes text and is asked for attributes is laid
+// over what is selected WITH them (Editor `mark_element`), where without
+// this it comes in at the caret, empty.
+// What is given back: { asks(name), take(anchor, name) } -- whether an
+// element is asked for attributes when it comes in, and that element of
+// the caret's catalogue taken as "insert" takes it, the card under
+// `anchor` (false where the document does not take it there).
+// `selected`: where ONE element is all that is selected -- an element
+// just laid over a word -- the row names it behind those it is in (Editor
+// `element_selected`), and its card is a click away.
 //
 //  - The pointer over a name: that element's EXTENT is drawn over the
 //    pages (View `point_at`), a frame around what it takes there.
@@ -76,7 +90,9 @@ const STYLE = `
 .dazy-extent { outline: 1.5px solid rgba(206, 60, 40, .85); outline-offset: 2px; border-radius: 2px; background: rgba(206, 60, 40, .05); }
 `;
 
-export function path_bar(element, editor, view, told, { asked = {} } = {}) {
+let offers = 0;
+
+export function path_bar(element, editor, view, told, { asked = {}, used = false, selected = false, over = false } = {}) {
   if (!document.getElementById('dazy-path-style')) {
     const style = document.createElement('style');
     style.id = 'dazy-path-style';
@@ -181,8 +197,11 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
         // (at a caret in text, what takes text is a mark; between elements
         // everything comes in whole)
         const mark = where === 'caret' && entry.text && Object.keys(attributes).length === 0 && !await editor.between();
+        // (`over`: with attributes, too, it is laid over what is selected)
+        const laid = over && where === 'caret' && entry.text && !mark && !await editor.between() && await editor.selected();
         // (`around`: it is laid around elements, with what it must hold besides)
         done = where.around ? await editor.wrap_in(entry.name, { around: where.around, attributes })
+          : laid ? await editor.mark_element(entry.name, attributes)
           : mark ? await editor.mark_named(entry.name) : await editor.make(entry.name, { where, attributes });
       });
       if (done) close();
@@ -312,7 +331,12 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
   const card_of = async (anchor, node, name) => {
     const card = card_under(anchor, node);
     let attributes = [];
-    await view.run(async () => { attributes = await editor.attributes_of(node); });
+    await view.run(async () => {
+      attributes = await editor.attributes_of(node);
+      // (the values each has in the document on elements of this name --
+      // but for what names the element, which no two have alike)
+      if (used) for (const a of attributes) a.known = a.id || a.fixed ? [] : await editor.values_used(name, a.name);
+    });
     if (!open || open.card !== card) return;
     const targets = editor.targets();
     const title = document.createElement('div');
@@ -328,6 +352,13 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
       span.title = declared.name;
       const input = field(declared, declared.value, targets);
       input.disabled = declared.fixed;
+      if (input.tagName === 'INPUT' && (declared.known ?? []).length > 0) {
+        const values = document.createElement('datalist');
+        values.id = `dazy-path-values-${++offers}`;
+        values.replaceChildren(...declared.known.map(value => new Option(value, value)));
+        input.setAttribute('list', values.id);
+        label.appendChild(values);
+      }
       input.addEventListener('change', async () => {
         const value = input.value === '' ? null : input.value;
         let done = false;
@@ -344,8 +375,10 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
       shown.appendChild(label);
       return input;
     };
-    const rest = attributes.filter(a => a.value === null && !a.required);
-    for (const declared of attributes) if (declared.value !== null || declared.required) add(declared);
+    // (an attribute the document uses on such elements has its field at once)
+    const at_once = a => a.value !== null || a.required || (a.known ?? []).length > 0;
+    const rest = attributes.filter(a => !at_once(a));
+    for (const declared of attributes) if (at_once(declared)) add(declared);
     if (rest.length > 0) {
       const more = document.createElement('select');
       more.appendChild(new Option('an attribute …', ''));
@@ -474,6 +507,9 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
   let last = '';
   told.push(async () => {
     const path = await editor.path(), between = await editor.between();
+    // (the one element that is all that is selected, behind those it is in)
+    const whole = selected ? await editor.element_selected() : null;
+    if (whole && !path.some(p => p.node === whole.node)) path.push(whole);
     const tags = between ? `${between.before ? `</${between.before}>` : `<${between.within}>`}\u2038${between.behind ? `<${between.behind}>` : `</${between.within}>`}` : '';
     const key = path.map(p => `${p.node}:${p.name}`).join('/') + (between ? ` ${between.at} ${tags}` : '');
     insert.hidden = path.length === 0;
@@ -523,4 +559,15 @@ export function path_bar(element, editor, view, told, { asked = {} } = {}) {
       crumbs.appendChild(place);
     }
   });
+  return {
+    asks: name => (asked[name] ?? []).length > 0,
+    take: async (anchor, name) => {
+      let entry;
+      await view.run(async () => { entry = (await editor.catalogue('caret')).find(found => found.name === name); });
+      if (!entry) return false;
+      const card = card_under(anchor, null);
+      await choose(card, entry, 'caret');
+      return true;
+    },
+  };
 }

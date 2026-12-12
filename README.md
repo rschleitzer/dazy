@@ -841,18 +841,67 @@ as long as the others (127 ms where 17 pages are other); a text shown
 where the stylesheet makes a string of it (a title in the contents of some
 stylesheets) follows when the hand rests.
 
+**The application's bar is out of the document type: every button is an
+element, by the name its declaration gives it** (`web/elements.mjs`). A
+document type takes more in a paragraph than a hand looks through --
+DocBook 147 elements, 83 of them with text --, so the buttons are the
+elements the document USES in text, the one used most first (`used()`: 20
+in a language reference, 9 in a standard), and a field beside them takes
+any other by its name, narrowed while it is typed and taken with the Enter
+key or by a click on its name in the list; an element taken so is
+one the document uses, and has its button. A button lays its element over
+what is selected, or takes it from it -- the element alone, whatever its
+attributes (`mark_element`); with nothing selected, what is typed next is
+in it. It is pressed where the caret is in such an element, and it cannot
+be pressed where the document does not take the element: that is asked of
+the document type's automaton at the caret after every command (in an
+`emphasis` no `programlisting`, between elements none of them). What an
+element is besides its name are its attributes, and they are set in the
+card of the element: an attribute the document uses on such elements has
+its field there at once, and offers the values it has in the document
+(`values_used`) -- an `emphasis` is made strong by its `role`, chosen
+among those the document knows; no button stands for an element with a
+value. An element that is nothing without an attribute is asked for it
+before it is laid, and laid with it in one step (`asked` of the handles:
+an `olink` for `targetdoc`, `targetptr` and `localinfo`, a `link` for its
+`linkend`); and the one element that is all that is selected -- the one
+just laid over a word -- is named in the row below with those it is in,
+its card a click away. A command that leaves a document the stylesheet
+does not set -- a link without what its rule links by -- is taken back,
+and the engine's message is said in the bar (`View.on_unset`), where the
+page stood with a changed document and its old pages. What a hand does to more than one element -- paragraphs the items
+of a list, a section begun, a table -- stays a command of the editor,
+and its button says the element that comes: `itemizedlist`, `sect1`,
+`varlistentry`, `informaltable`. A document of any type has this bar; one
+with a `dazy.json` beside it, or opened with `?bar=handles`, has the bar
+out of the handles instead (`web/bar.mjs`: "bold" for an emphasis with a
+role -- for a page that keeps the document type out of sight; a host's
+bar is that one, and nothing of it changed). Held through the editor in
+`tests/web/names.mjs` and by `Check.test_used`. Not here: an element
+that stands in text and takes none (a reference, an equation) has no
+button -- it comes in through the catalogue of the caret, a reference
+through its list; the
+field offers what the document takes at the caret, not what it takes over
+all that is selected; what a stylesheet needs of an element is known only
+when it has refused it -- the handles name what to ask for, the
+stylesheet is not read for it; where what is selected reaches into other
+elements, the pieces of an element laid over it come without the
+attributes asked for.
+
 For DocBook the application has handles of its own
 (`app/handles/docbook.json`; a file `dazy.json` beside a document, or
-`?handles=`, says others), and a bar of what they name. The paragraph is
+`?handles=`, says others): they say what a key means, and what comes in
+from the clipboard as bold. The paragraph is
 `para`. A heading, `title`, a term and a cell are paragraphs whatever the
 pages say, and the Enter key in a heading, of which the document takes no
 second, makes of what stands behind the caret the paragraph under it. The
 lists are DocBook's, whose items hold paragraphs; the sections are
 `sect1` to `sect5`, or `section` in `section`, whichever the caret is in;
 the table is CALS'; `variablelist` is the list of terms; `programlisting`,
-`screen`, `literallayout` and `synopsis` keep their lines. `emphasis` is
+`screen`, `literallayout` and `synopsis` keep their lines. To the handles `emphasis` is
 italic, and bold with the role `strong` or `bold` -- a mark told by the
-value of an attribute, of which a text has one --; `code`, `literal` and
+value of an attribute, of which a text has one --; in a bar out of the
+handles `code`, `literal` and
 `replaceable` are buttons, and eighteen more of DocBook's inline elements a
 list to choose from (the one the selection has is shown): a mark is laid
 in a mark where the document takes it. A reference (`xref`) is chosen from

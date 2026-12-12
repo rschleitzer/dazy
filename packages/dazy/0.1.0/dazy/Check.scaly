@@ -4891,6 +4891,57 @@ define Check
         0
     }
 
+    ; What a document uses of its type: the elements that stand in text,
+    ; each with how often and whether it takes text itself, and the values
+    ; an attribute has on the elements of a name -- as the tree stands,
+    ; after a step and after that step is taken back.
+    procedure test_used() returns int io
+    {
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "tests/data/docbook.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        let used s.used_in_text()
+        if (used.contains("emphasis\t3\tt\n") = false) || (used.contains("literal\t4\tt\n") = false) || (used.contains("keycap\t1\tt\n") = false)
+            return 2
+        ; a reference stands in text and takes none
+        if used.contains("xref\t4\t\n") = false
+            return 3
+        ; what stands in no text is not among them
+        if used.contains("sect1\t") || used.contains("chapter\t") || used.contains("title\t") || used.contains("listitem\t")
+            return 4
+        if s.values_used("emphasis", "role").equals("strong\n") = false
+            return 5
+        ; the one that stands most often first
+        if s.values_used("xref", "linkend").equals("lists\nsecond\npicture\n") = false
+            return 6
+        if (s.values_used("para", "role").get_length() <> 0) || (s.values_used("nothing", "role").get_length() <> 0) || (s.values_used("emphasis", "nothing").get_length() <> 0)
+            return 7
+        ; an element laid over text is one more, with its value; and the
+        ; step taken back, one less
+        let para saying(s, "Before the list.")
+        s.group()
+        s.keep(0, para, 0, true)
+        s.keep(1, para, 6, true)
+        if s.mark_attribute("emphasis", "role", true, "bold") <> 1
+            return 8
+        ; (of two that stand as often, the one that stands first)
+        if (s.used_in_text().contains("emphasis\t4\tt\n") = false) || (s.values_used("emphasis", "role").equals("bold\nstrong\n") = false)
+            return 9
+        s.group()
+        if s.mark("keycap") <> 1
+            return 10
+        if s.used_in_text().contains("keycap\t2\tt\n") = false
+            return 11
+        if (s.undo() < 1) || (s.undo() < 1)
+            return 12
+        if (s.used_in_text().equals(used) = false) || (s.values_used("emphasis", "role").equals("strong\n") = false)
+            return 13
+        0
+    }
+
     ; The catalogue: what the document takes at a place is what comes in
     ; there, everywhere in a document of DocBook's shape; an element comes
     ; in with the least it must hold, the caret in it.

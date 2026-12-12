@@ -557,6 +557,20 @@ export class Core {
   // [{ name, text, made, required }] -- `text`: it takes text; `made`: it
   // can be made there with the least it must hold; `required`: the
   // attributes it must have.
+  // The elements the document uses in text -- those that stand in an
+  // element which takes text --, each with how often it does and whether
+  // it takes text itself: [{ name, count, text }], in the order in which
+  // the names were first met.
+  async used() {
+    const said = await this.#said('dazy_used');
+    return said.split('\n').filter(line => line).map(line => { const [name, count, flags = ''] = line.split('\t'); return { name, count: Number(count), text: flags.includes('t') }; });
+  }
+  // The values an attribute has in the document on the elements of a
+  // name, the one that stands most often first (at most 24).
+  async values_used(element, attribute) {
+    return (await this.#said('dazy_values_used', [], [element, attribute])).split('\n').filter(line => line);
+  }
+
   async catalogue(holder, at) {
     const said = await this.#said('dazy_catalogue', [holder, at]);
     return said.split('\n').filter(line => line).map(line => {

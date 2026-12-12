@@ -361,7 +361,21 @@ export class View {
       }
       return done;
     };
-    this.busy = this.busy.then(asked).finally(() => { this.waiting--; }).then(() => {
+    // (and a command that left a document the engine does not set -- the
+    // stylesheet stops at an element it was given without what it needs
+    // -- is taken back, and that is said to whoever listens: `on_unset`,
+    // with the engine's messages. Without a listener it is an error as
+    // any other.)
+    const kept = !this.on_unset ? asked : async () => {
+      try { return await asked(); } catch (error) {
+        if (!/^the engine did not set/.test(error?.message ?? '')) throw error;
+        let back = false;
+        try { back = await this.editor.undo(); } catch (again) { console.error(again); }
+        this.on_unset({ messages: error.message.split('\n').slice(1).join('\n').trim(), back });
+        return false;
+      }
+    };
+    this.busy = this.busy.then(kept).finally(() => { this.waiting--; }).then(() => {
       if (this.waiting > 0 && Date.now() - this.shown_at < this.patience) return undefined;
       return this.refresh().then(() => { this.shown_at = Date.now(); return this.on_change?.(this); });
     }).catch(error => { console.error(error); });
