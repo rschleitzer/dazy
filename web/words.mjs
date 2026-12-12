@@ -7,13 +7,15 @@
 // click with the other button, or the menu key at it). `learned(word)` is
 // called when the user calls a word right: the editor holds it right for
 // as long as its dictionaries are loaded, and who shows the editor keeps
-// it longer.
+// it longer. `more({ word, x, y })` gives what else the menu offers there,
+// [{ label, open }] -- what belongs to the element the word is in --, each
+// a line of its own under the others; `open` is called when it is taken.
 
 // The context menu on a misspelled word: what might be meant, and the word
 // into the user's own words. Asked for by a key (`keyboard`) the menu takes
 // the keys: the arrows go through it, Enter takes an entry, Escape gives
 // the keys back to the text.
-export function words(menu, editor, view, { learned = null } = {}) {
+export function words(menu, editor, view, { learned = null, more = null } = {}) {
   const close = () => { menu.style.display = 'none'; };
   const back = () => { close(); view.input.focus({ preventScroll: true }); };
   menu.setAttribute('role', 'menu');
@@ -39,7 +41,8 @@ export function words(menu, editor, view, { learned = null } = {}) {
       entries[(at + (event.key === 'ArrowDown' ? 1 : entries.length - 1)) % entries.length]?.focus();
     }
   });
-  view.on_misspelled = ({ word, suggestions, x, y, keyboard }) => {
+  view.on_misspelled = async ({ word, suggestions, x, y, keyboard }) => {
+    const others = more ? await more({ word, x, y }) : [];
     menu.replaceChildren();
     for (const suggestion of suggestions) menu.appendChild(entry(suggestion, () => editor.correct(suggestion)));
     if (suggestions.length === 0) {
@@ -49,6 +52,15 @@ export function words(menu, editor, view, { learned = null } = {}) {
       menu.appendChild(none);
     }
     menu.append(document.createElement('hr'), entry(`"${word}" is right`, async () => { if (await editor.learn(word) && learned) await learned(word); }));
+    if (others.length > 0) menu.appendChild(document.createElement('hr'));
+    for (const { label, open } of others) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.setAttribute('role', 'menuitem');
+      button.addEventListener('mousedown', event => event.preventDefault());
+      button.addEventListener('click', () => { close(); open(); });
+      menu.appendChild(button);
+    }
     menu.style.left = x + 'px';
     menu.style.top = y + 'px';
     menu.style.display = 'block';

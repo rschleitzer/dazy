@@ -1241,6 +1241,14 @@ procedure dazy_declared(node: i32) returns pointer[u8] mutable session, out, sai
     say(session.declared(node as u32))
 }
 
+; the value an attribute of an element is declared with (a default, a
+; fixed value), "" for none
+procedure dazy_declared_value(node: i32, name: pointer[u8], length: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.declared_value(node as u32, given(name, length)))
+}
+
 ; ... and those an element of a name is declared to have
 procedure dazy_declared_named(name: pointer[u8], length: i32) returns pointer[u8] mutable session, out, said extern {
     if session = null
@@ -1288,6 +1296,14 @@ procedure dazy_with_id(id: pointer[u8], length: i32) returns i32 mutable session
     if session = null
         return 0 - 2
     session.with_id(given(id, length))
+}
+
+; the first place for text in an element: the element itself where its
+; declaration takes text, else the first in it that does, -1 for none
+procedure dazy_first_for_text(node: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.first_for_text(node as u32)
 }
 
 ; an element of a name comes in there with the least it must hold, and

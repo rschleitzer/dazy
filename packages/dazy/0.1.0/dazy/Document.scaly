@@ -495,6 +495,30 @@ define Document
         declared_of(type)
     }
 
+    ; The value an attribute of an element is DECLARED with -- the one it
+    ; has where the document says none: a default, a fixed value --, ""
+    ; for an attribute declared with none and for one that is not declared
+    ; (a namespace a document type lays down is such a value).
+    procedure declared_value(mutable this: ref[Document], e: u32, name: String) returns String
+    {
+        let type type_of(e)
+        if type = null
+            return String()
+        let defs type.get_attribute_def()
+        if defs = null
+            return String()
+        let i defs.attribute_index(characters(name))
+        if i < 0
+            return String()
+        let d defs.def(i as size_t)
+        if d = null
+            return String()
+        let value d.get_default_value()
+        if value = null
+            return String()
+        Load.utf8(value.get_string())
+    }
+
     ; ... of an element of a name, "" for a name that is not declared
     procedure declared_named(mutable this: ref[Document], name: String) returns String
     {

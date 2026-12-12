@@ -130,6 +130,13 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
     if (!open) return;
     const box = open.anchor.getBoundingClientRect(), card = open.card;
     card.style.left = Math.max(4, Math.min(box.left, window.innerWidth - 340)) + 'px';
+    // (asked for where the pointer was: under it, and over it where the
+    // window has no room under it -- not on what was pointed at)
+    if (open.anchor.pointer) {
+      const under = box.bottom + 6, over = box.top - 6 - card.offsetHeight;
+      card.style.top = Math.max(4, under + card.offsetHeight > window.innerHeight && over >= 4 ? over : under) + 'px';
+      return;
+    }
     if (open.anchor !== view.gap) { card.style.top = Math.max(4, Math.min(box.bottom + 3, window.innerHeight - 260)) + 'px'; return; }
     const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top')) || 0;
     const under = box.bottom + 7, over = box.top - 7 - card.offsetHeight;
@@ -328,7 +335,9 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
   };
 
   // the card of an element of the path
-  const card_of = async (anchor, node, name) => {
+  // (`focus`: the keys go into the first of its fields -- a card asked for
+  // at the element itself, with the other button or the menu key)
+  const card_of = async (anchor, node, name, { focus = false } = {}) => {
     const card = card_under(anchor, node);
     let attributes = [];
     await view.run(async () => {
@@ -391,6 +400,7 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
       });
       card.appendChild(more);
     }
+    if (focus) card.querySelector('label input:not(:disabled), label select:not(:disabled), select')?.focus();
     const row = document.createElement('div');
     row.className = 'row';
     for (const side of ['before', 'behind']) {
@@ -422,6 +432,7 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
     });
     second.append(wrap, unwrap);
     card.appendChild(second);
+    put();
     // ... and the file it is: named, named anew, none any more -- or the
     // file it becomes
     let file = -1, file_name = '', can = false;
@@ -471,6 +482,7 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
       third.append(make);
     }
     card.appendChild(third);
+    put();
   };
 
   // the catalogue of the caret, in a card under `anchor`
@@ -544,7 +556,8 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
       b.type = 'button';
       b.textContent = name;
       b.setAttribute('aria-expanded', String(!!open && open.node === node));
-      if (open && open.node === node) open.anchor = b;
+      // (a card asked for where the pointer was stays there)
+      if (open && open.node === node && !open.anchor.pointer) open.anchor = b;
       b.addEventListener('mousedown', event => event.preventDefault());
       b.addEventListener('mouseenter', () => { if (!open) view.point_at(node); });
       b.addEventListener('mouseleave', () => { if (!open) view.point_at(null); });
@@ -567,6 +580,25 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
       if (!entry) return false;
       const card = card_under(anchor, null);
       await choose(card, entry, 'caret');
+      return true;
+    },
+    // THE ELEMENT AT THE CARET: the innermost the caret is in, or the one
+    // element that is all that is selected -- { node, name }, null
+    // without one.
+    here: async () => {
+      let found = null;
+      await view.run(async () => { found = await editor.element_selected() ?? (await editor.path()).at(-1) ?? null; });
+      return found;
+    },
+    // ITS CARD WHERE THE POINTER IS ({ x, y } in the window): what the
+    // row's card of that element is, opened at the element itself -- the
+    // keys in the first of its attributes. False without an element.
+    card_at: async ({ x, y }) => {
+      let found = null;
+      await view.run(async () => { found = await editor.element_selected() ?? (await editor.path()).at(-1) ?? null; });
+      if (!found) return false;
+      const anchor = { pointer: true, getBoundingClientRect: () => ({ left: x, right: x, top: y, bottom: y, width: 0, height: 0 }), setAttribute() {}, contains: () => false };
+      await card_of(anchor, found.node, found.name, { focus: true });
       return true;
     },
   };

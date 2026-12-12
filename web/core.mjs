@@ -545,6 +545,9 @@ export class Core {
   // fixed, id, refers, tokens }] -- `tokens` the values of a group, null for an
   // attribute that takes text; `refers`: its value is the ID of an element.
   async declared(node) { return declared_lines(await this.#said('dazy_declared', [node])); }
+  // the value an attribute of an element is declared with -- a default, a
+  // fixed value: what it has where the document says none --, "" for none
+  declared_value(node, name) { return this.#said('dazy_declared_value', [node], [name]); }
   // ... and those an element of a name is declared to have
   async declared_named(name) { return declared_lines(await this.#said('dazy_declared_named', [], [name])); }
 
@@ -574,6 +577,9 @@ export class Core {
   // the element of an ID (the first in the order of the document), -1
   // without one
   with_id(id) { return this.#ask('dazy_with_id', [], [id]); }
+  // the first place for text in an element: the element itself where its
+  // declaration takes text, else the first in it that does, -1 for none
+  first_for_text(node) { return this.#ask('dazy_first_for_text', [node]); }
 
   async catalogue(holder, at) {
     const said = await this.#said('dazy_catalogue', [holder, at]);

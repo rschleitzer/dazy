@@ -5889,6 +5889,15 @@ define Session
         document.declared(n)
     }
 
+    ; the value an attribute of an element is declared with (a default, a
+    ; fixed value), "" for none
+    procedure declared_value(mutable this: ref[Session], n: u32, name: String) returns String
+    {
+        if tree.is_element(n) = false
+            return String()
+        document.declared_value(n, name)
+    }
+
     ; ... and those an element of a name is declared to have
     procedure declared_named(mutable this: ref[Session], name: String) returns String
         document.declared_named(name)
@@ -6016,6 +6025,34 @@ define Session
                     }
                     a := tree.next_attribute(a)
                 }
+            }
+            n := onward(n)
+        }
+        0 - 1
+    }
+
+    ; THE FIRST PLACE FOR TEXT in an element: the element itself where its
+    ; declaration takes text, else the first in it, in the order of the
+    ; document, whose declaration does -- the title of a section, whatever
+    ; a document type calls it; -1 where nothing in it takes text.
+    procedure first_for_text(mutable this: ref[Session], e: u32) returns i32
+    {
+        if tree.is_element(e) = false
+            return 0 - 1
+        if tree.in_document(e) = false
+            return 0 - 1
+        var n e
+        while n <> NONE
+        {
+            if n <> e
+            {
+                if under(n, e) = false
+                    return 0 - 1
+            }
+            if tree.kind_of(n) = K_ELEMENT
+            {
+                if document.takes_text_at(n)
+                    return n as i32
             }
             n := onward(n)
         }

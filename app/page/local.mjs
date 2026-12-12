@@ -253,8 +253,17 @@ try {
 
     // THE LINKS OF THE PAGE ARE FOLLOWED: the line of a chapter in the
     // table of contents with a click, a reference in a paragraph with the
-    // command key held (a plain click selects it).
+    // command key held (a plain click selects it). With the command key a
+    // click goes where the document says the text leads, too: to what an
+    // attribute refers to, and to an address -- which is opened beside
+    // this page if it is one of the web or of mail, and only said else.
     view.links = true;
+    view.on_address = ({ address }) => {
+      if (/^(https?:\/\/|mailto:)/i.test(address)) {
+        window.open(address, '_blank', 'noopener,noreferrer');
+        tell(`opened ${address}`);
+      } else tell(`the text leads to ${address} -- not opened: no address of the web`, 'wrong');
+    };
 
     // A COMMAND THE DOCUMENT DID NOT TAKE says why.
     // A command that left a document the stylesheet does not set is taken
@@ -452,7 +461,13 @@ try {
         if (await desk.write(own, bytes)) files['/work/' + own] = bytes;
       }
     };
-    words(document.getElementById('words'), editor, view, { learned });
+    // THE CARD OF AN ELEMENT AT THE ELEMENT: a click with the other button
+    // (the menu key at the caret) opens the card of the element there --
+    // its attributes, what comes in before and behind it -- where the
+    // pointer is; on a misspelled word it is a line of that word's menu.
+    view.on_context = at => path.card_at(at);
+    const more = async at => { const here = await path.here(); return here ? [{ label: `${here.name} …`, open: () => path.card_at(at) }] : []; };
+    words(document.getElementById('words'), editor, view, { learned, more });
     const spelled = [];
     for (const language of config.dictionaries ?? []) {
       said.textContent = `${said.textContent.split('\nspelling')[0]}\nspelling: reading the dictionary for ${language}`;

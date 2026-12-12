@@ -4947,6 +4947,15 @@ define Check
             return 15
         if (s.with_id("nothing") >= 0) || (s.with_id("strong") >= 0)
             return 16
+        ; the first place for text in an element: the title of a section,
+        ; a paragraph itself, none in a reference
+        let place s.first_for_text(lists as u32)
+        if place < 0
+            return 17
+        if (s.xml(place as u32).starts_with("<title>") = false) || (s.parent(place as u32) <> lists)
+            return 18
+        if s.first_for_text(para) <> (para as i32)
+            return 19
         0
     }
 

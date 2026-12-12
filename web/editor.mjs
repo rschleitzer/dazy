@@ -59,6 +59,9 @@ import { from_html, to_html } from './clipboard.mjs';
 // the places the editor keeps in the core: the two ends of the selection,
 // and one to look around with
 const ANCHOR = 0, FOCUS = 1, SCOUT = 2;
+// XLink's namespace, and an address as it is written in running text
+const XLINK = 'http://www.w3.org/1999/xlink';
+const ADDRESS = /\b(?:https?:\/\/|mailto:)[^\s<>"]+/g;
 
 // in the text of a paragraph (`reading`): what stands for an element
 // without content, and the hyphen a line may be broken at
@@ -1603,11 +1606,92 @@ export class Editor {
     return node >= 0 ? { node, name: await this.core.name(node), plain } : null;
   }
 
-  // The caret goes where the link at a point goes (see `go_to`): true if
+  // The caret goes where the link at a point goes: to the first place for
+  // text in that element -- the beginning of the heading of a section, by
+  // what the document type declares to take text, not by a name --, and
+  // where nothing in it takes text to the element (see `go_to`). True if
   // it went.
   async follow(page, x, y) {
     const link = await this.link_at(page, x, y);
-    return link && link.node >= 0 ? this.go_to(link.node) : false;
+    return link && link.node >= 0 ? this.go_into(link.node) : false;
+  }
+
+  // the caret to the first place for text in an element, and to the
+  // element where nothing in it takes text (see `go_to`)
+  async go_into(node) {
+    const place = await this.core.first_for_text(node);
+    return this.go_to(place >= 0 ? place : node);
+  }
+
+  // WHERE A POINT OF A PAGE LEADS, for a hand that asks (a click with the
+  // command key): { node, name, by } of an element of the document, or
+  // { address, by } of what leaves it; null where it leads nowhere.
+  //  - 'page': the link the stylesheet made there (`link_at`);
+  // and where it made none, by the DOCUMENT -- the character under the
+  // point, the element it is in and those around that one as far as they
+  // take text:
+  //  - 'reference': an attribute the document type declares to refer to
+  //    an ID (IDREF, IDREFS -- the first ID in it an element has);
+  //  - 'href': XLink's -- an attribute `href` whose prefix stands for
+  //    XLink's namespace, in the document or by the document type; a
+  //    value that begins with # is the element of that ID;
+  //  - 'text': an address written in the text there (http, https, mailto).
+  // No name of an element or an attribute of a document type is in it.
+  async leads_at(page, x, y) {
+    const link = await this.link_at(page, x, y);
+    if (link) return { ...link, by: 'page' };
+    const at = this.geometry.character_at(page, x, y);
+    if (!at) return null;
+    const inner = await this.core.element_node(at.element);
+    if (inner < 0) return null;
+    const found = await this.#refers(inner);
+    if (found) return found;
+    const text = await this.core.own_text(inner);
+    for (const match of text.matchAll(ADDRESS)) {
+      const address = match[0].replace(/[.,;:!?)\]}'"\u201d\u2019]+$/, '');
+      if (at.own >= match.index && at.own < match.index + address.length) return { address, by: 'text' };
+    }
+    for (let node = await this.core.parent(inner); node >= 0 && await this.core.kind(node) === 1 && !await this.core.between(node); node = await this.core.parent(node)) {
+      const around = await this.#refers(node);
+      if (around) return around;
+    }
+    return null;
+  }
+
+  // what an element refers to by its attributes (see `leads_at`), null
+  // for one that refers to nothing
+  async #refers(node) {
+    const declared = await this.core.declared(node);
+    for (const d of declared) {
+      if (!d.refers) continue;
+      const value = await this.core.attribute(node, d.name);
+      for (const id of (value ?? '').split(/\s+/).filter(id => id !== '')) {
+        const to = await this.core.with_id(id);
+        if (to >= 0) return { node: to, name: await this.core.name(to), by: 'reference' };
+      }
+    }
+    for (const d of declared) {
+      const prefix = /^([^:]+):href$/.exec(d.name)?.[1];
+      if (!prefix) continue;
+      const value = await this.core.attribute(node, d.name);
+      if (value === null || value === '' || await this.#namespace(node, prefix) !== XLINK) continue;
+      if (!value.startsWith('#')) return { address: value, by: 'href' };
+      const to = await this.core.with_id(value.slice(1));
+      if (to >= 0) return { node: to, name: await this.core.name(to), by: 'href' };
+    }
+    return null;
+  }
+
+  // the namespace a prefix stands for at an element: what the element or
+  // one around it says (`xmlns:` and the prefix), else what the document
+  // type declares it with there; null for a prefix that stands for none
+  async #namespace(node, prefix) {
+    const name = `xmlns:${prefix}`;
+    for (let e = node; e >= 0 && await this.core.kind(e) === 1; e = await this.core.parent(e)) {
+      const said = await this.core.attribute(e, name) ?? await this.core.declared_value(e, name);
+      if (said) return said;
+    }
+    return null;
   }
 
   // THE EXTENT of an element on the pages: the boxes { page, x, top,

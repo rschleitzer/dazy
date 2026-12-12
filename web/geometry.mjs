@@ -749,6 +749,22 @@ export class Geometry {
     return found ? { x: found[1], top: found[2], width: found[3], height: found[4], to: found[found.length - 1] } : null;
   }
 
+  // THE CHARACTER of the document a point of a page is in: { element, own }
+  // -- the element whose own character it is, and which of them --, null
+  // where the point is in none (white, text the document does not have).
+  character_at(page, x, y) {
+    for (const l of this.lines) {
+      if (l.page !== page || y < l.top || y > l.top + l.height) continue;
+      for (const r of l.runs) {
+        if (r.count === 0 || x < r.xs[0] || x >= r.xs[r.count]) continue;
+        let i = 0;
+        while (i + 1 < r.count && x >= r.xs[i + 1]) i++;
+        return { element: r.element, own: r.own + i };
+      }
+    }
+    return null;
+  }
+
   // whether a point is in a line that holds text of the document: a click
   // there puts the caret into that line
   in_text(page, x, y) {

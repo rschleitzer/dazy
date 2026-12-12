@@ -888,6 +888,21 @@ stylesheet is not read for it; where what is selected reaches into other
 elements, the pieces of an element laid over it come without the
 attributes asked for.
 
+**The card of an element opens at the element** (`on_context` of a
+`View`, `card_at` of the path's bar; the application's page has it). A
+click with the other button on a page puts the caret there and opens the
+card of the innermost element it is in, where the pointer is -- over it
+where the window has no room under it --, with the keys in the first of
+its attributes: on a `uri`, the address is typed and taken with the Enter
+key. The menu key and Shift+F10 open it at the caret. It is the card the
+row of the path opens: the attributes, what comes in before and behind
+the element, what can be laid around it, its file. On a misspelled word
+the menu is that word's, and its last line is the element's (`more` of
+`words`). Not here: the card of an element further out is opened from the
+row; a card opened so does not close when a value is taken -- the Escape
+key or a click elsewhere closes it; a view that is not listened to has
+the browser's menu there, as before.
+
 **The links of the page are followed** (`links` of a `View`; the
 application's page has it). What a stylesheet makes a link -- the line of
 a chapter in the table of contents with the number of its page, a
@@ -900,10 +915,37 @@ a Mac, Ctrl elsewhere) it follows. The pointer is a hand where a click
 would follow. Where the link goes is an element: the one the engine names
 by its place in the document, moved with the pages where elements came or
 went before it, or the one of an ID (`Editor.link_at`, `follow`;
-`Geometry.link_at`). Held in `tests/web/links.mjs`. Not here: a link that
-leaves the document -- an address in the web -- is not followed; no way
-back to where the caret came from; a view that is not told so follows
-nothing, and a click there is what it was.
+`Geometry.link_at`). The caret is put at the first place for text in it:
+in the element itself where its declaration takes text, else in the first
+in it whose declaration does -- at the beginning of the heading of a
+section, by what the document type declares and by no name
+(`first_for_text`). Held in `tests/web/links.mjs` and by
+`Check.test_used`.
+
+**And with the command key a click goes where the DOCUMENT says a text
+leads**, where the stylesheet made no link of it (`Editor.leads_at`) --
+by what a document type declares and by two things that belong to no
+document type, with no name of an element or an attribute in it. The
+character under the pointer, the element it is in and those around that
+one as far as they take text are asked, the innermost first: an attribute
+declared to refer to an ID (IDREF, IDREFS) leads to the element of that
+ID; XLink's `href` -- an attribute `href` whose prefix stands for XLink's
+namespace, said in the document or laid down by the document type
+(`declared_value`) -- leads to its address, or, where it begins with #,
+to the element of that ID; and an address written in the text itself
+(http, https, mailto) leads there, as in an editor of programs. While the
+key is held, the pointer is a hand where a click would lead and a line
+beside it says where: the address, or the element. An address is the
+page's to open (`on_address` of a `View`): the application opens one of
+the web or of mail beside itself and says so, and only says any other.
+Held in `tests/web/links.mjs`. Not here: what only a document type's own
+meaning makes a link -- DocBook's `olink`, whose `targetdoc` and
+`targetptr` are text to the document type and need a table of documents
+kept outside the document; a `uri` whose text is an address without its
+scheme; an element that refers and has no text of its own under the
+pointer (a reference the stylesheet made no link of); no way back to
+where the caret came from; a view that is not told so follows nothing,
+and a click there is what it was.
 
 For DocBook the application has handles of its own
 (`app/handles/docbook.json`; a file `dazy.json` beside a document, or

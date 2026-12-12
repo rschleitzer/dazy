@@ -33,7 +33,8 @@
 // WITHOUT A POINTER: the menu of a misspelled word opens for the word the
 // caret is in with the menu key or Shift+F10 (`on_misspelled`), and the
 // element that comes and goes as a whole at the caret is asked for with F2
-// or Alt+Enter (`on_atom`).
+// or Alt+Enter (`on_atom`). Anywhere else the menu key asks for what belongs
+// to the element the caret is in (`on_context`), where a page listens.
 //
 // BETWEEN ELEMENTS (see editor.mjs) the caret is a line across the page,
 // where the page has room for such a place, with the two tags it stands
@@ -224,6 +225,14 @@ export class View {
     // is selected then, and the screen is up to date (a field asks for
     // what it is to say there, and `editor.fill` gives it that)
     this.on_atom = null;
+    // called for the context menu anywhere else on a page -- a click with
+    // the other button, or the menu key and Shift+F10 at the caret
+    // (`keyboard: true`) --, with { x, y } (the pointer, or the caret, in
+    // the window): the caret was put where the pointer is, and whoever
+    // shows the editor shows what belongs to the element there (without
+    // it the menu is the browser's). On a misspelled word the menu is
+    // `on_misspelled`'s.
+    this.on_context = null;
     // LINKS ARE FOLLOWED where a view is told so (`links`: a page that is
     // the document's own -- without it a click is a click, as ever): a
     // click with the command key on a link the stylesheet made puts the
@@ -232,7 +241,14 @@ export class View {
     // chapter in a table of contents, where a caret has no place. A
     // reference in a paragraph is selected by a plain click, as before.
     // The pointer is a hand where a click would follow.
+    // And with the command key a click goes where the DOCUMENT says the
+    // text there leads, where the stylesheet made no link of it (Editor
+    // `leads_at`): to the element an attribute refers to, to an address.
+    // An address is not the view's to open: `on_address` is told it, with
+    // { address, x, y }. While the key is held, a line at the pointer
+    // says where a click would lead.
     this.links = false;
+    this.on_address = null;
     // called for the Enter key with the caret between elements, with the
     // place (Editor `between`) and { x, y } (where it shows in the window):
     // whoever shows the editor offers what the document takes there
@@ -243,6 +259,12 @@ export class View {
     this.wrong = [];
     this.squiggles = [];
     globalThis.addEventListener?.('mouseup', () => { this.dragging = false; });
+    // (the command key going down while the pointer rests on a page, and
+    // going up: what is said of where a click would lead comes and goes)
+    const command_key = MAC ? 'Meta' : 'Control';
+    globalThis.addEventListener?.('keydown', event => { if (this.links && event.key === command_key && this.pointer) this.#lead(this.pointer); });
+    globalThis.addEventListener?.('keyup', event => { if (this.links && event.key === command_key) this.#lead(null); });
+    globalThis.addEventListener?.('blur', () => { if (this.links) this.#lead(null); });
     editor.on_set = () => { this.stale = true; };
     // a command that changed the document while the next one waits
     // already does not set the page: the last of them does (see run)
@@ -484,9 +506,16 @@ export class View {
   // where the caret is in the window and `keyboard: true`.
   #ask(event) {
     const caret = this.caret_box;
-    if (!this.on_misspelled || !caret) return false;
+    if (!caret) return false;
     const y = caret.top + caret.height / 2;
-    if (!this.wrong.some(w => w.boxes.some(b => b.page === caret.page && caret.x >= b.x && caret.x <= b.x + b.width && y >= b.top && y <= b.top + b.height))) return false;
+    if (!this.on_misspelled || !this.wrong.some(w => w.boxes.some(b => b.page === caret.page && caret.x >= b.x && caret.x <= b.x + b.width && y >= b.top && y <= b.top + b.height))) {
+      // (anywhere else: what belongs to the element the caret is in)
+      if (!this.on_context) return false;
+      event.preventDefault();
+      const box = (caret.between ? this.gap : this.caret).getBoundingClientRect();
+      this.on_context({ x: box.left, y: box.top + box.height, keyboard: true });
+      return true;
+    }
     event.preventDefault();
     if (this.asking) return true;
     this.asking = true;
@@ -664,19 +693,28 @@ export class View {
         const [x, y] = point(event);
         this.input.focus({ preventScroll: true });
         // (a click that follows a link drags no selection behind it)
-        const follows = event.detail === 1 && !event.shiftKey && this.#follows(page, x, y, event);
+        const command = MAC ? event.metaKey : event.ctrlKey;
+        const follows = this.links && event.detail === 1 && !event.shiftKey && (command || this.#follows(page, x, y, event));
         this.dragging = !follows;
+        this.#lead(null);
         if (event.detail === 2) this.run(() => this.editor.select_word(page, x, y));
         else if (event.detail >= 3) this.run(() => this.editor.select_paragraph(page, x, y));
         else {
-          let atom = -1, followed = false;
+          let atom = -1, followed = false, address = null;
           const at = { x: event.clientX, y: event.clientY };
           this.run(async () => {
-            if (follows) followed = await this.editor.follow(page, x, y);
+            if (follows) {
+              // (with the command key: where the document says it leads,
+              // too; without it only a link of the page)
+              const lead = command ? await this.editor.leads_at(page, x, y) : await this.editor.link_at(page, x, y);
+              if (lead && lead.node >= 0) followed = await this.editor.go_into(lead.node);
+              else if (lead && lead.address && this.on_address) { address = lead.address; return; }
+            }
             if (followed) return;
             await this.editor.click(page, x, y, event.shiftKey);
             if (this.on_atom && !event.shiftKey) atom = await this.editor.atom_at(page, x, y);
           }).then(() => {
+            if (address) this.on_address?.({ address, ...at });
             if (atom >= 0) this.on_atom?.({ node: atom, ...at });
             // (where the link went is shown with room over it, not at the
             // edge of the window the caret came in by)
@@ -685,20 +723,33 @@ export class View {
         }
       });
       frame.addEventListener('contextmenu', event => {
-        if (!this.on_misspelled) return;
         const [x, y] = point(event);
         // (whether a misspelled word is there is known from what was drawn)
-        if (!this.wrong.some(w => w.boxes.some(b => b.page === page && x >= b.x && x <= b.x + b.width && y >= b.top && y <= b.top + b.height))) return;
+        const wrong = !!this.on_misspelled && this.wrong.some(w => w.boxes.some(b => b.page === page && x >= b.x && x <= b.x + b.width && y >= b.top && y <= b.top + b.height));
+        if (!wrong && !this.on_context) return;
         event.preventDefault();
         const at = { x: event.clientX, y: event.clientY };
-        let found = null;
-        this.run(async () => { found = await this.editor.misspelled_at(page, x, y); }).then(() => { if (found) this.on_misspelled({ ...found, ...at }); });
+        if (wrong) {
+          let found = null;
+          this.run(async () => { found = await this.editor.misspelled_at(page, x, y); }).then(() => { if (found) this.on_misspelled({ ...found, ...at }); });
+          return;
+        }
+        // anywhere else the caret goes there, and whoever listens is told
+        // where the pointer is
+        let went = false;
+        this.input.focus({ preventScroll: true });
+        this.run(async () => { went = await this.editor.click(page, x, y); }).then(() => { if (went) this.on_context?.(at); });
       });
       frame.addEventListener('mousemove', event => {
         if (this.links && (event.buttons & 1) === 0) {
           const [x, y] = point(event);
-          const hand = this.#follows(page, x, y, event) ? 'pointer' : '';
-          if (frame.style.cursor !== hand) frame.style.cursor = hand;
+          this.pointer = { frame, page, x, y, at: { x: event.clientX, y: event.clientY } };
+          if (MAC ? event.metaKey : event.ctrlKey) this.#lead(this.pointer);
+          else {
+            this.#lead(null);
+            const hand = this.#follows(page, x, y, event) ? 'pointer' : '';
+            if (frame.style.cursor !== hand) frame.style.cursor = hand;
+          }
         }
         // (on whatever page the button went down: a selection is dragged
         // over the pages)
@@ -709,11 +760,51 @@ export class View {
         this.drag_waiting = true;
         this.run(() => { this.drag_waiting = false; return this.editor.click(page, x, y, true); });
       });
+      frame.addEventListener('mouseleave', () => { this.pointer = null; this.#lead(null); });
       this.container.appendChild(frame);
       this.frames.push({ frame, canvas, text, said: '', drawn: false });
       this.watcher?.observe(frame);
     }
     return this.frames[index];
+  }
+
+  // WHERE A CLICK WITH THE COMMAND KEY WOULD LEAD is said at the pointer
+  // while the key is held: the pointer a hand, and a line beside it with
+  // the address, or the element. `where`: { frame, page, x, y, at } of the
+  // pointer; null: nothing is said. One question waits at most, and it is
+  // asked behind the commands, without a screen brought up to date for it.
+  #lead(where) {
+    if (!where) {
+      this.lead_asked = null;
+      if (this.lead_frame) { this.lead_frame.style.cursor = ''; this.lead_frame = null; }
+      if (this.tip) this.tip.style.display = 'none';
+      return;
+    }
+    this.lead_asked = where;
+    if (this.lead_waiting) return;
+    this.lead_waiting = true;
+    this.busy = this.busy.then(async () => {
+      const asked = this.lead_asked;
+      this.lead_waiting = false;
+      if (!asked) return;
+      const lead = await this.editor.leads_at(asked.page, asked.x, asked.y);
+      // (the pointer has gone on, or the key is up: said for the next)
+      if (this.lead_asked !== asked) { if (this.lead_asked) this.#lead(this.lead_asked); return; }
+      if (this.lead_frame && this.lead_frame !== asked.frame) this.lead_frame.style.cursor = '';
+      this.lead_frame = asked.frame;
+      asked.frame.style.cursor = lead ? 'pointer' : '';
+      if (!lead) { if (this.tip) this.tip.style.display = 'none'; return; }
+      if (!this.tip) {
+        this.tip = document.createElement('div');
+        this.tip.className = 'dazy-tip';
+        Object.assign(this.tip.style, { position: 'fixed', zIndex: '30', pointerEvents: 'none', maxWidth: '40em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '2px 7px', background: '#333', color: '#fff', borderRadius: '4px', font: '12px system-ui, sans-serif' });
+        document.body.appendChild(this.tip);
+      }
+      this.tip.textContent = lead.address ?? `\u2192 ${lead.name}`;
+      this.tip.style.left = asked.at.x + 14 + 'px';
+      this.tip.style.top = asked.at.y + 18 + 'px';
+      this.tip.style.display = 'block';
+    }).catch(error => { this.lead_waiting = false; console.error(error); });
   }
 
   // whether a click at a point of a page would follow a link (see `links`),
