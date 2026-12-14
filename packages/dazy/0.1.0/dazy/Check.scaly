@@ -5066,6 +5066,42 @@ define Check
         0
     }
 
+    ; What a document type says to whoever edits its documents: the
+    ; processing instructions `ed` of its prolog, as they were written --
+    ; not another target's, not one in the document --, and the elements
+    ; it declares with what each holds.
+    procedure test_hints() returns int io
+    {
+        let home Page.allocate_page()
+        var all StringBuilder()
+        all.append "<?xml version=\"1.0\"?>\n<!DOCTYPE doc [\n<?ed-version 1?>\n<!ELEMENT doc (p+, pic?)>\n<!ELEMENT p (#PCDATA|b)*>\n"
+        all.append "<!ELEMENT b (#PCDATA)>\n<!ELEMENT pic EMPTY>\n<?ed element=\"b\" role=\"bold\"\n     tip=\"heavy\"?>\n<?other thing?>\n<?editor no?>\n]>\n"
+        all.append "<doc><p>a<b>b</b><?ed element=\"p\" tip=\"not the type's\"?></p></doc>\n"
+        File.write_from_string("/tmp/dazy-test-hints.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-hints.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        let hints s.hints()
+        ; (a line end in one is white space, and it stays one line)
+        if (hints.starts_with("ed-version 1\ned element=\"b\" role=\"bold\" ") = false) || (hints.ends_with(" tip=\"heavy\"\n") = false)
+        {
+            print hints
+            return 2
+        }
+        if hints.contains("type's") || hints.contains("other") || hints.contains("editor")
+            return 4
+        let declared s.elements_declared()
+        ; (in the order the document type comes to name them)
+        if declared.equals("doc\te\tp pic\np\tm\tb\npic\t0\t\nb\tm\t\n") = false
+        {
+            print declared
+            return 3
+        }
+        0
+    }
+
     ; The catalogue: what the document takes at a place is what comes in
     ; there, everywhere in a document of DocBook's shape; an element comes
     ; in with the least it must hold, the caret in it.

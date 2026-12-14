@@ -570,6 +570,22 @@ export class Core {
   // fixed, id, refers, tokens }] -- `tokens` the values of a group, null for an
   // attribute that takes text; `refers`: its value is the ID of an element.
   async declared(node) { return declared_lines(await this.#said('dazy_declared', [node])); }
+  // WHAT THE DOCUMENT TYPE SAYS TO WHOEVER EDITS ITS DOCUMENTS: the
+  // processing instructions of its prolog whose target is `ed` (or begins
+  // with `ed-`), each as it was written -- see web/hints.mjs for what they
+  // say
+  async hints() { return (await this.#said('dazy_hints')).split('\n').filter(line => line); }
+  // The elements the document type declares, in the order it comes to
+  // name them: [{ name, content, holds }] -- `content`: 'mixed' (text
+  // and elements), 'elements', 'empty', 'any' or 'text'; `holds`: the
+  // names its content model names.
+  async elements_declared() {
+    const kinds = { m: 'mixed', e: 'elements', 0: 'empty', a: 'any', c: 'text' };
+    return (await this.#said('dazy_elements_declared')).split('\n').filter(line => line).map(line => {
+      const [name, content, holds = ''] = line.split('\t');
+      return { name, content: kinds[content] ?? 'elements', holds: holds ? holds.split(' ') : [] };
+    });
+  }
   // the value an attribute of an element is declared with -- a default, a
   // fixed value: what it has where the document says none --, "" for none
   declared_value(node, name) { return this.#said('dazy_declared_value', [node], [name]); }

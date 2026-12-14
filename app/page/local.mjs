@@ -25,6 +25,7 @@ import { path_bar } from './path.mjs';
 import { tree_panel } from './tree.mjs';
 import { words } from './words.mjs';
 import { finder } from './find.mjs';
+import { hints_of, tips_of } from './hints.mjs';
 
 const said = document.getElementById('said');
 const state = document.getElementById('state');
@@ -100,6 +101,26 @@ try {
       handles = await (await fetch('handles/docbook.json')).json();
       handles_said = '; handles: DocBook\'s';
     }
+    // WHAT THE DOCUMENT TYPE SAYS TO WHOEVER EDITS ITS DOCUMENTS (its
+    // processing instructions `ed`, web/hints.mjs): what a hand calls its
+    // elements -- the handles they make lie UNDER those written beside
+    // the document, name by name --, and the tips a list to choose from
+    // shows. The document type is read for them before the editor is
+    // made, which opens the document again: an editor has its handles
+    // from its beginning. What is wrong with a hint is said in the
+    // console, and counted in the bar.
+    let hints = null;
+    if ((await core.open(name, { declaration })).status === 0) hints = await hints_of(core);
+    if (hints) {
+      const under = hints.handles;
+      for (const key of ['marks', 'lists', 'roles', 'asked', 'enter']) if (under[key] || handles[key]) handles[key] = { ...(under[key] ?? {}), ...(handles[key] ?? {}) };
+      handles = { ...under, ...handles };
+      const wrong = hints.errors.length + hints.warnings.length;
+      for (const line of hints.errors) console.error('hint: ' + line);
+      for (const line of [...hints.warnings, ...hints.left.map(l => 'nothing is made of ' + l)]) console.warn('hint: ' + line);
+      handles_said += `; the document type's hints${wrong > 0 ? ` (${wrong} of them to look at: the console)` : ''}`;
+    }
+    const tips = tips_of(hints);
     // (what is in no language of its own is in the one `?language=` names,
     // or the handles; without either, in that of the first dictionary)
     const spelling = { ...(handles.spelling ?? {}), ...(asked.get('language') ? { rest: asked.get('language') } : {}) };
@@ -134,9 +155,9 @@ try {
     // a reference refers to)
     const asked_for = { ...(handles.asked ?? {}), ...(handles.references ? { [handles.references.element]: [handles.references.attribute] } : {}) };
     const bar_told = [];
-    const path = path_bar(document.getElementById('path'), editor, view, told, { asked: asked_for, used: !pretended, selected: !pretended, over: !pretended });
+    const path = path_bar(document.getElementById('path'), editor, view, told, { asked: asked_for, used: !pretended, selected: !pretended, over: !pretended, tips });
     if (pretended) bar(document.getElementById('bar'), editor, view, handles, bar_told, { history: false });
-    else element_bar(document.getElementById('bar'), editor, view, bar_told, { handles, history: false, path });
+    else element_bar(document.getElementById('bar'), editor, view, bar_told, { handles, history: false, path, tips });
     told.push(...bar_told);
 
     // THE STRUCTURE beside the pages (the button shows and hides it; a

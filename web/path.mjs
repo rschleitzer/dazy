@@ -57,6 +57,12 @@
 //    narrowed and taken the same way. The card of an element has the same
 //    for that element ("wrap in"), and "unwrap": its tags go, what it
 //    holds stays.
+// `tips`: what the document type says of its elements and attributes for
+// who chooses among them (`tips_of` of web/hints.mjs) -- a name of the row
+// and of a catalogue has its tip where the pointer rests on it, a
+// catalogue says under its names the tip of the one that is marked or
+// pointed at, a card says its element's under the name, and an attribute
+// and the values it is declared to take say theirs.
 // The row keeps the keys where they are; a card and a list take them
 // while they are open (the Escape key closes them) and give them back.
 import { FILE_WHY } from './editor.mjs';
@@ -84,6 +90,8 @@ const STYLE = `
 .dazy-card button:disabled { color: #aaa; border-color: #ddd; }
 .dazy-card .entries button i { font-style: normal; color: #888; }
 .dazy-card .said { margin-top: 6px; color: #a14a00; }
+.dazy-card .tip { margin: 3px 0 4px; font: 12px system-ui, sans-serif; color: #555; }
+.dazy-card .tip:empty { display: none; }
 .dazy-card:focus-within .entries button.chosen { background: #cfdcf8; border-color: #6d8fe0; }
 .dazy-card.dazy-offer { box-shadow: 0 1px 7px rgba(0, 0, 0, .2); }
 .dazy-card.dazy-offer:not(:focus-within) { max-height: 11.5em; }
@@ -92,7 +100,7 @@ const STYLE = `
 
 let offers = 0;
 
-export function path_bar(element, editor, view, told, { asked = {}, used = false, selected = false, over = false } = {}) {
+export function path_bar(element, editor, view, told, { asked = {}, used = false, selected = false, over = false, tips = null } = {}) {
   if (!document.getElementById('dazy-path-style')) {
     const style = document.createElement('style');
     style.id = 'dazy-path-style';
@@ -182,13 +190,22 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
     said.textContent = text;
   };
 
+  // (for the tips: the elements the caret is in as they were last told,
+  // and the name of the innermost)
+  let shown_path = [], inner = null;
+
   // a field for an attribute as its declaration takes it
-  const field = (declared, value, targets) => {
+  // (`of`: the element it is an attribute of -- a value the document type
+  // has a tip for says it beside its name)
+  const field = (declared, value, targets, of = null) => {
     let input;
     if (declared.tokens || declared.refers) {
       input = document.createElement('select');
       input.appendChild(new Option('', ''));
-      for (const token of declared.tokens ?? targets.map(t => t.id)) input.appendChild(new Option(token, token));
+      for (const token of declared.tokens ?? targets.map(t => t.id)) {
+        const tip = declared.tokens && of !== null ? tips?.value(of, declared.name, token) : null;
+        input.appendChild(new Option(tip ? `${token} — ${tip}` : token, token));
+      }
       if (value !== null && ![...input.options].some(o => o.value === value)) input.appendChild(new Option(value, value));
     } else input = document.createElement('input');
     input.value = value ?? '';
@@ -229,7 +246,8 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
     const fields = wanted.map(required => {
       const label = document.createElement('label'), span = document.createElement('span');
       span.textContent = required;
-      const input = field(declared.find(d => d.name === required) ?? { name: required }, null, targets);
+      span.title = tips?.attribute(entry.name, required) ?? required;
+      const input = field(declared.find(d => d.name === required) ?? { name: required }, null, targets, entry.name);
       label.append(span, input);
       card.appendChild(label);
       return [required, input];
@@ -261,12 +279,17 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
     card.appendChild(narrow);
     const lists = document.createElement('div');
     card.appendChild(lists);
+    // (what the document type says of the name that is marked, or pointed at)
+    const tip_of = new Map(), tip_line = document.createElement('div');
+    tip_line.className = 'tip';
+    if (tips) card.appendChild(tip_line);
     // the names that can be taken, in the order they are shown, and the
     // one the Enter key takes: marked, and moved by the arrow keys
     let names = [], chosen = -1;
     const mark = () => {
       names.forEach((b, i) => b.classList.toggle('chosen', i === chosen));
       const b = names[chosen];
+      tip_line.textContent = (b && tip_of.get(b)) ?? '';
       if (!b) return;
       const around = card.getBoundingClientRect(), box = b.getBoundingClientRect();
       if (box.bottom > around.bottom - 4) card.scrollTop += box.bottom - around.bottom + 4;
@@ -274,6 +297,7 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
     };
     const show = () => {
       lists.replaceChildren();
+      tip_of.clear();
       const wanted = narrow.value.trim().toLowerCase();
       // (the name that IS what was typed before those that begin with it,
       // those before the ones that only have it in them: "title" is not
@@ -296,6 +320,14 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
           if (with_it.length > 0) { const more = document.createElement('i'); more.textContent = ` + ${with_it.join(', ')}`; b.appendChild(more); }
           b.disabled = !entry.made;
           if (!entry.made) b.title = 'not made here: an element it must hold must have an attribute';
+          // (its tip: in what the caret is in, where that is the place)
+          const tip = tips?.element(entry.name, where === 'caret' ? inner : null) ?? null;
+          if (tip) {
+            tip_of.set(b, tip);
+            if (entry.made) b.title = tip;
+            b.addEventListener('mouseenter', () => { tip_line.textContent = tip; });
+            b.addEventListener('mouseleave', () => { tip_line.textContent = tip_of.get(names[chosen]) ?? ''; });
+          }
           b.addEventListener('click', () => choose(card, entry, where));
           box.appendChild(b);
           // (what the Enter key takes: the best of them, in the first place that has it)
@@ -352,14 +384,20 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
     title.className = 'name';
     title.textContent = name;
     card.appendChild(title);
+    if (tips) {
+      const at = shown_path.findIndex(p => p.node === node);
+      const tip = tips.element(name, at > 0 ? shown_path[at - 1].name : null);
+      if (tip) { const line = document.createElement('div'); line.className = 'tip'; line.textContent = tip; card.appendChild(line); }
+    }
     if (attributes.length > 0) heading(card, 'attributes');
     const shown = document.createElement('div');
     card.appendChild(shown);
     const add = declared => {
       const label = document.createElement('label'), span = document.createElement('span');
       span.textContent = declared.name;
-      span.title = declared.name;
-      const input = field(declared, declared.value, targets);
+      const tip = tips?.attribute(name, declared.name) ?? null;
+      span.title = tip ? `${declared.name}: ${tip}` : declared.name;
+      const input = field(declared, declared.value, targets, name);
       input.disabled = declared.fixed;
       if (input.tagName === 'INPUT' && (declared.known ?? []).length > 0) {
         const values = document.createElement('datalist');
@@ -391,7 +429,7 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
     if (rest.length > 0) {
       const more = document.createElement('select');
       more.appendChild(new Option('an attribute …', ''));
-      for (const declared of rest) more.appendChild(new Option(declared.name, declared.name));
+      for (const declared of rest) { const tip = tips?.attribute(name, declared.name) ?? null; more.appendChild(new Option(tip ? `${declared.name} — ${tip}` : declared.name, declared.name)); }
       more.addEventListener('change', () => {
         const declared = rest.find(a => a.name === more.value);
         more.querySelector(`option[value="${CSS.escape(more.value)}"]`)?.remove();
@@ -519,6 +557,8 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
   let last = '';
   told.push(async () => {
     const path = await editor.path(), between = await editor.between();
+    shown_path = path;
+    inner = path.length > 0 ? path[path.length - 1].name : null;
     // (the one element that is all that is selected, behind those it is in)
     const whole = selected ? await editor.element_selected() : null;
     if (whole && !path.some(p => p.node === whole.node)) path.push(whole);
@@ -555,6 +595,8 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = name;
+      const tip = tips?.element(name, i > 0 ? path[i - 1].name : null) ?? null;
+      if (tip) b.title = tip;
       b.setAttribute('aria-expanded', String(!!open && open.node === node));
       // (a card asked for where the pointer was stays there)
       if (open && open.node === node && !open.anchor.pointer) open.anchor = b;

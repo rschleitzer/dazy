@@ -83,6 +83,7 @@ use opensp.ElementType.ElementDefinition
 use opensp.ContentToken.ContentToken
 use opensp.ContentToken.MatchState
 use opensp.ContentToken.CompiledModelGroup
+use opensp.ContentToken.CmNode
 use opensp.AttributeList.AttributeDefinitionList
 use opensp.Attribute.AttributeDefinition
 use opensp.Attribute.DeclaredValue
@@ -120,6 +121,8 @@ define DDC_CDATA: int 2
 define DDC_RCDATA: int 3
 define DDC_EMPTY: int 4
 define DADK_REQUIRED: int 0
+; a node of a content model that is a group (opensp NK_GROUP)
+define DNK_GROUP: int 1
 
 define Document
 (
@@ -648,6 +651,98 @@ define Document
             least_cost.put(i, 0)
             i := i + 1
         }
+    }
+
+    ; THE ELEMENTS THE DOCUMENT TYPE DECLARES, a line each, in the order it
+    ; comes to name them: the name, a tab, what it holds -- m: text and
+    ; elements, e: elements, 0: nothing, a: anything, c: characters alone
+    ; --, a tab, and the names of the elements its content model names,
+    ; parted by spaces. What is asked of a document type without a
+    ; document: which elements there are, and which may stand in which at
+    ; all (where in it, the automaton says of a place: `catalogue`).
+    procedure elements_declared(mutable this: ref[Document]) returns String
+    {
+        var out StringBuilder()
+        let home Page.get(this as pointer[void])
+        var i: size_t 0
+        while i < dtd.n_element_types()
+        {
+            let type dtd.get_element_type_at(i)
+            if type <> null
+            {
+                let def type.get_definition()
+                if (def <> null) && (type.undefined() = false)
+                {
+                    out.append(Load.utf8(type.get_name()))
+                    out.append "\t"
+                    let declared def.get_declared_content()
+                    var names Array[String]()
+                    if declared = DDC_EMPTY
+                        out.append "0"
+                    else if declared = DDC_ANY
+                        out.append "a"
+                    else if declared <> DDC_MODEL_GROUP
+                        out.append "c"
+                    else
+                    {
+                        let model def.compiled_model_group()
+                        var text false
+                        if model <> null
+                        {
+                            text := model.contains_pcdata
+                            if model.model_group <> null
+                                named_in(model.model_group as ref[CmNode], home, &names)
+                        }
+                        if text
+                            out.append "m"
+                        else
+                            out.append "e"
+                    }
+                    out.append "\t"
+                    var k: size_t 0
+                    while k < names.get_length()
+                    {
+                        if k > 0
+                            out.append " "
+                        out.append(names[k])
+                        k := k + 1
+                    }
+                    out.append "\n"
+                }
+            }
+            i := i + 1
+        }
+        out.to_string()
+    }
+
+    ; the names of the elements a content model names, onto `names`, each once
+    procedure named_in(this: ref[Document], n: ref[CmNode], home: ref[Page], mutable names: ref[Array[String]])
+    {
+        if n.kind = DNK_GROUP
+        {
+            if n.members = null
+                return
+            var i: size_t 0
+            while i < n.members.get_length()
+            {
+                let m n.members[i]
+                if m <> null
+                    named_in(m as ref[CmNode], home, &names)
+                i := i + 1
+            }
+            return
+        }
+        if n.element = null
+            return
+        let name Load.utf8(n.element.get_name())
+        var k: size_t 0
+        while k < names.get_length()
+        {
+            if names[k].equals(name)
+                return
+            k := k + 1
+        }
+        names.add(String^home(name))
     }
 
     ; whether an element of a type takes text

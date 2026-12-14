@@ -184,6 +184,10 @@ define Session
     ; the caret goes elsewhere.
     var hollow_node: u32
     var hollow_done: size_t
+
+    ; what the document type says to whoever edits its documents: the
+    ; processing instructions `ed` of its prolog, a line each (Load.hints)
+    var hint_lines: String
 )
 {
     ; The document at `path`, read as Load.parse reads it, as a session on
@@ -243,7 +247,7 @@ define Session
         let source_page Page.allocate_page()
         let source Source.read(source_page, t, dtd, path)
         status := 0
-        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, 2, NONE, 0, 0, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source, String(), false, false, NONE, 0)
+        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, 2, NONE, 0, 0, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source, String(), false, false, NONE, 0, String^home(Load.hints(ps)))
     }
 
     ; the pages of the session go back; the one it was opened on is its
@@ -5959,6 +5963,16 @@ define Session
             return String()
         document.declared(n)
     }
+
+    ; THE HINTS OF THE DOCUMENT TYPE: its processing instructions `ed`, a
+    ; line each, as they were written
+    function hints(this: Session) returns String
+        hint_lines
+
+    ; the elements the document type declares, with what each holds
+    ; (Document `elements_declared`)
+    procedure elements_declared(mutable this: ref[Session]) returns String
+        document.elements_declared()
 
     ; the value an attribute of an element is declared with (a default, a
     ; fixed value), "" for none

@@ -987,6 +987,75 @@ pointer (a reference the stylesheet made no link of); no way back to
 where the caret came from; a view that is not told so follows nothing,
 and a click there is what it was.
 
+**A document type says what its elements are for, and the editor reads
+it** (`web/hints.mjs`; `hints`, `elements_declared` of the core). A
+document type knows that `note` is a remark set apart, that `b` is what a
+hand calls bold and `li` the item of `ul`; it says so in processing
+instructions of its own, among its declarations --
+
+    <?ed-version 1?>
+    <?ed element="note" tip="A remark, set apart from the text"?>
+    <?ed element="title" context="figure" tip="The caption of the figure"?>
+    <?ed attlist="list" attr="type" value="ordered" tip="Numbered"?>
+    <?ed element="b" role="bold"?>
+    <?ed element="hi" attr="rend" value="sup" role="sup"?>
+    <?ed element="title" context="section" role="heading" level="depth"?>
+
+-- not in comments, which a parser hands to no one and which belong to a
+declaration only by standing beside it. The target is `ed`, what follows
+are pseudo-attributes as the XML declaration has them, and what a hint is
+about is always named -- `element`, or `attlist` with `attr`, with
+`value` for one value and `context` for the element it holds only in --,
+never where it stands; several may speak of one element. The parser
+reads them with the document type, wherever its declarations are, and
+those written in a document are not among them. A TIP (`tip`) is one line
+for who chooses: the application shows it where the pointer rests on a
+button of the bar or a name of the path, under the names of a catalogue
+for the one that is marked or pointed at, under the name in the card of
+an element, and beside an attribute and each value it is declared to
+take (`tips` of `element_bar` and `path_bar`, `tips_of`). A ROLE (`role`)
+is what a hand calls an element -- in a line `bold`, `italic`,
+`underline`, `strike`, `sub`, `sup`, `code`, `link`; of paragraphs and
+around them `paragraph`, `heading`, `list-ordered`, `list-unordered`,
+`list-item`, `quote`, `codeblock`, `table`, `row`, `cell`, `image`,
+`figure` --, by the element alone or by a value of one of its attributes;
+`level` is a heading's, a number or `depth` for the heading of what is
+nested in itself, `src` the attribute of an image that names its file,
+`icon` an icon other than the role's own, and `preferred="yes"` says
+which, where more than one is a role in one context. Out of the roles
+come THE EDITOR'S HANDLES (`handles_of`): the marks by the names of their
+roles -- so Ctrl+B lays what the document type calls bold, and what comes
+in from the clipboard as bold is that element --, the paragraph, the
+lists with their item (and whether it holds paragraphs: the document
+type says), the table, the sections with their heading and what the
+Enter key makes behind it, what keeps its lines, the headings for who
+reads the page, and the attributes a link must have. The application
+lays them UNDER the handles written beside a document, name by name.
+Every hint is HELD AGAINST THE DOCUMENT TYPE: one that names an element,
+an attribute or a value that is not declared, a context that does not
+take the element, a role or a name the vocabulary has not, or another
+version, is left out and said, a line each (`errors`); a list without an
+item, a table without a row and a row without a cell are said too; and
+more than one for a role in one context, none preferred, is a warning,
+the first taken. `catalogue_of` is all of it as one thing to write down
+-- every element with what it holds, its attributes as they are
+declared, its tips and roles --, for who wants it as JSON beside a
+document type. Held in `tests/web/hints.mjs` -- the handles the hints of
+the letter make are those written by hand for it, and an editor that has
+nothing but them makes bold, a list and a table -- and by
+`Check.test_hints`. Not here: no icon is drawn, and no bar is made of the
+roles' own icons; a role that depends on where the caret is (of several
+candidates the preferred is the role everywhere); a list told by the
+value of an attribute, and a table whose rows are not its children
+(CALS: the handles say what is between) -- both are read and checked,
+and said to be left (`left`), as `quote`, `image` and `figure` are,
+which the editor has no command for; a value of an attribute that is not
+declared as a group of names is taken as it is written; a hint written
+in SGML's own syntax is read, and none of the fixtures has one; a longer
+help than a line; and the document type is read once more for them
+before the application's editor is made, which has its handles from its
+beginning.
+
 For DocBook the application has handles of its own
 (`app/handles/docbook.json`; a file `dazy.json` beside a document, or
 `?handles=`, says others): they say what a key means, and what comes in

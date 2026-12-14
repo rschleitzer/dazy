@@ -40,6 +40,10 @@
 // the field for any other, a reference -- has a row of its own, and what
 // is done to paragraphs and around them -- a section, a list, a table --
 // the row under it.
+// `tips`: what the document type says of its elements for who chooses
+// among them (`tips_of` of web/hints.mjs): a button has its element's tip
+// where the pointer rests on it, and the list of the field says it
+// beside the name.
 // A button keeps the keys where they are; the field takes them while it is
 // typed in and gives them back.
 
@@ -57,7 +61,7 @@ const STYLE = `
 
 let lists = 0;
 
-export function element_bar(element, editor, view, told, { handles = {}, history = true, path = null } = {}) {
+export function element_bar(element, editor, view, told, { handles = {}, history = true, path = null, tips = null } = {}) {
   if (!document.getElementById('dazy-elements-style')) {
     const style = document.createElement('style');
     style.id = 'dazy-elements-style';
@@ -88,6 +92,8 @@ export function element_bar(element, editor, view, told, { handles = {}, history
     into.appendChild(b);
     return b;
   };
+  // (a button that stands for an element says that element's tip)
+  const named = (b, name) => { const tip = tips?.element(name) ?? null; if (tip) b.title = tip; return b; };
   const apart = () => {
     const line = document.createElement('span');
     line.className = 'apart';
@@ -125,7 +131,11 @@ export function element_bar(element, editor, view, told, { handles = {}, history
   field.setAttribute('list', known.id);
   in_line.appendChild(field);
   in_line.appendChild(known);
-  const offer = () => known.replaceChildren(...[...taken].filter(name => !buttons.has(name)).sort().map(name => new Option(name, name)));
+  const offer = () => known.replaceChildren(...[...taken].filter(name => !buttons.has(name)).sort().map(name => {
+    const option = new Option(name, name), tip = tips?.element(name) ?? null;
+    if (tip) option.label = tip;
+    return option;
+  }));
   field.addEventListener('focus', offer);
   // An element laid or taken. One that is asked for attributes when it
   // comes in (`path`: what `path_bar` gives back) is asked for them first,
@@ -198,13 +208,13 @@ export function element_bar(element, editor, view, told, { handles = {}, history
   // a list of terms: the paragraph a term (in an entry: a new entry), and the entry gone
   const in_entry = [];
   if (handles.entries) {
-    button(handles.entries.entry, () => editor.entry(), () => editor.in_entry());
+    named(button(handles.entries.entry, () => editor.entry(), () => editor.in_entry()), handles.entries.entry);
     in_entry.push(button('×', () => editor.leave_entry()));
     in_entry[0].title = `the ${handles.entries.entry} of the caret a paragraph again`;
   }
   // the paragraphs selected the items of a list, or paragraphs again
   for (const [handle, list] of Object.entries(handles.lists ?? {}))
-    button(list.list, () => editor.toggle_list(handle), async () => (await editor.lists_now())[handle]);
+    named(button(list.list, () => editor.toggle_list(handle), async () => (await editor.lists_now())[handle]), list.list);
   // (items that hold paragraphs go into a list in the item before, and out)
   const levels = [];
   const holding = Object.values(handles.lists ?? {}).find(list => list.holds);
@@ -218,7 +228,7 @@ export function element_bar(element, editor, view, told, { handles = {}, history
   if (handles.table) {
     // (a column is no element: it is a cell in every row)
     const table = handles.table, row = table.row, column = 'column';
-    button(`${table.around ?? table.table} 2×3`, () => editor.insert_table(2, 3));
+    named(button(`${table.around ?? table.table} 2×3`, () => editor.insert_table(2, 3)), table.around ?? table.table);
     const tool = (label, command, pressed) => tools.push(button(label, command, pressed));
     tool(row + ' ↑', () => editor.insert_row(-1));
     tool(row + ' ↓', () => editor.insert_row(1));
@@ -249,6 +259,8 @@ export function element_bar(element, editor, view, told, { handles = {}, history
         b.type = 'button';
         b.className = 'element';
         b.textContent = name;
+        const tip = tips?.element(name) ?? null;
+        if (tip) b.title = tip;
         b.addEventListener('mousedown', event => event.preventDefault());
         b.addEventListener('click', () => { if (b.getAttribute('aria-disabled') !== 'true') lay(b, name); else back(); });
         buttons.set(name, b);

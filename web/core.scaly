@@ -1249,6 +1249,22 @@ procedure dazy_declared_value(node: i32, name: pointer[u8], length: i32) returns
     say(session.declared_value(node as u32, given(name, length)))
 }
 
+; what the document type says to whoever edits its documents: the
+; processing instructions `ed` of its prolog, a line each
+procedure dazy_hints() returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.hints())
+}
+
+; the elements the document type declares, a line each: name, tab, what
+; it holds (m e 0 a c), tab, the elements its content model names
+procedure dazy_elements_declared() returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.elements_declared())
+}
+
 ; ... and those an element of a name is declared to have
 procedure dazy_declared_named(name: pointer[u8], length: i32) returns pointer[u8] mutable session, out, said extern {
     if session = null

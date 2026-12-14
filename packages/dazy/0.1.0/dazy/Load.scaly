@@ -28,6 +28,7 @@ use dazy.Tree.Tree
 define LEV_START_ELEMENT: int 0
 define LEV_END_ELEMENT: int 1
 define LEV_DATA: int 2
+define LEV_PI: int 3
 define LEV_SDATA: int 9
 
 define Load
@@ -67,6 +68,61 @@ define Load
         var conforming false
         var early_empty false
         Parser.parse_document_to_state(host, String(), String(), doc_name, String("dazy"), true, null, false, null, null, 0, 0, 0, 2, false, false, em, specs, &conforming, null, false, null, null, &early_empty, false, -1)
+    }
+
+    ; WHAT A DOCUMENT TYPE SAYS TO WHOEVER EDITS ITS DOCUMENTS: the
+    ; processing instructions of the prolog whose target is `ed`, or begins
+    ; with `ed-`, a line each, as they were written (a line end or a tab in
+    ; one is a space) -- a tip for an element, what a hand calls one.
+    ; Those in the document itself are not among them: a hint is the
+    ; document type's.
+    procedure hints(ps: ref[ParserState]) returns String
+    {
+        var out StringBuilder()
+        let events ps.get_events()
+        let n ps.n_events()
+        var i: size_t 0
+        while i < n
+        {
+            let ev events[i]
+            if ev <> null
+            {
+                if ev.event_type = LEV_START_ELEMENT
+                    break
+                if ev.event_type = LEV_PI
+                {
+                    if is_hint(ev.data)
+                    {
+                        var j: size_t 0
+                        while j < ev.data.get_size()
+                        {
+                            var c ev.data.get(j)
+                            if (c = 0x0A) || (c = 0x0D) || (c = 0x09)
+                                c := 0x20
+                            Tree.write_character(&out, c)
+                            j := j + 1
+                        }
+                        out.append "\n"
+                    }
+                }
+            }
+            i := i + 1
+        }
+        out.to_string()
+    }
+
+    ; whether a processing instruction is such a hint: its target is `ed`,
+    ; or begins with `ed-`
+    function is_hint(s: StringC) returns bool
+    {
+        if s.get_size() < 2
+            return false
+        if (s.get(0) <> 0x65) || (s.get(1) <> 0x64)
+            return false
+        if s.get_size() = 2
+            return true
+        let c s.get(2)
+        (c = 0x20) || (c = 0x09) || (c = 0x0A) || (c = 0x0D) || (c = 0x2D)
     }
 
     ; What the parser found becomes the document of `t`, which must be
