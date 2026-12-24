@@ -498,7 +498,12 @@ try {
     // (what was said stays until the next key or button: `said_now`)
     let said_now = false;
     const save_button = document.getElementById('save'), undo_button = document.getElementById('undo'), redo_button = document.getElementById('redo');
-    const tell = (text, kind = '') => { state.textContent = text; state.className = kind; said_now = true; };
+    // (`whole`: what the line says in short, in full -- for the pointer that rests on it)
+    const tell = (text, kind = '', whole = '') => { state.textContent = text; state.className = kind; state.title = whole; said_now = true; };
+    // SOME OF MANY NAMES: the line of the bar is a line, and a directory in
+    // which a hundred files changed at once must not push the pages off the
+    // screen -- the first of them, and how many more.
+    const some = (names, most = 3) => names.length <= most ? names.join(', ') : `${names.slice(0, most).join(', ')} and ${names.length - most} more`;
     for (const what of ['keydown', 'mousedown']) document.addEventListener(what, () => { said_now = false; }, true);
     const show = async () => {
       undo_button.disabled = !await core.can_undo();
@@ -515,12 +520,13 @@ try {
       await view.run(async () => { await editor.rest(); result = await texts.save(); });
       saving = false;
       if (result.moved.length > 0 || result.failed.length > 0) {
-        tell([result.written.length ? `saved ${result.written.join(', ')}` : '',
-          result.moved.length ? `NOT saved, changed in the directory since it was read: ${result.moved.join(', ')}` : '',
-          result.failed.length ? `NOT saved, the server did not write: ${result.failed.join(', ')}` : ''].filter(t => t).join('; '), 'wrong');
+        tell([result.written.length ? `saved ${some(result.written)}` : '',
+          result.moved.length ? `NOT saved, changed in the directory since it was read: ${some(result.moved, 8)}` : '',
+          result.failed.length ? `NOT saved, the server did not write: ${some(result.failed, 8)}` : ''].filter(t => t).join('; '), 'wrong',
+          [...result.written, ...result.moved, ...result.failed].join(', '));
       } else {
         changed = false;
-        tell(result.written.length ? `saved ${result.written.join(', ')}` : 'nothing to save');
+        tell(result.written.length ? `saved ${some(result.written, 6)}` : 'nothing to save', '', result.written.length > 6 ? result.written.join(', ') : '');
       }
       await show();
     };
@@ -1090,7 +1096,7 @@ try {
           // a file of the document that is gone: said, and made again with the next save
           const gone = await texts.gone(seen.gone);
           if (ours.length === 0) {
-            if (gone.length > 0) tell(`gone from the directory: ${gone.join(', ')} -- the document has it, and saving writes it again`, 'wrong');
+            if (gone.length > 0) tell(`gone from the directory: ${some(gone)} -- the document has it, and saving writes it again`, 'wrong', gone.join(', '));
             return;
           }
           // (the caret stays in its element, where that is still there)
@@ -1106,15 +1112,18 @@ try {
             }
           }
           // what lies there goes before what was done here -- and that is said
-          const lost = [result.overruled.length ? `in ${result.overruled.join(', ')} both hands had changed the same lines: they are as they lie there, and what was typed in them is gone` : '',
-            result.dropped.length ? `${result.dropped.join(', ')} with what was changed here would be no document: taken as it lies there, and what was changed here in it is gone` : '',
-            gone.length ? `gone from the directory: ${gone.join(', ')} -- saving writes it again` : ''].filter(text => text);
+          // (what was lost is named file by file, up to eight; what only came in, three)
+          const lost = [result.overruled.length ? `in ${some(result.overruled, 8)} both hands had changed the same lines: they are as they lie there, and what was typed in them is gone` : '',
+            result.dropped.length ? `${some(result.dropped, 8)} with what was changed here would be no document: taken as it lies there, and what was changed here in it is gone` : '',
+            gone.length ? `gone from the directory: ${some(gone)} -- saving writes it again` : ''].filter(text => text);
+          const every = [...result.failed, ...result.taken, ...result.overruled, ...result.dropped, ...gone];
+          const whole = every.length > 3 ? [...new Set(every)].join(', ') : '';
           if (result.failed.length > 0)
-            tell(`what lies in the directory now is no document that opens and sets: ${result.failed.join(', ')} -- not taken in`, 'wrong');
+            tell(`what lies in the directory now is no document that opens and sets: ${some(result.failed)} -- not taken in`, 'wrong', whole);
           else if (result.taken.length > 0)
-            tell(`taken in from the directory: ${result.taken.join(', ')}${result.merged.length ? ` -- with what was changed here (${result.merged.join(', ')})` : ''}${lost.length ? ' -- ' + lost.join('; ') : ''}`,
-              lost.length ? 'wrong' : result.merged.length ? 'changed' : '');
-          else if (gone.length > 0) tell(lost.join('; '), 'wrong');
+            tell(`taken in from the directory: ${some(result.taken)}${result.merged.length ? ` -- with what was changed here (${some(result.merged)})` : ''}${lost.length ? ' -- ' + lost.join('; ') : ''}`,
+              lost.length ? 'wrong' : result.merged.length ? 'changed' : '', whole);
+          else if (gone.length > 0) tell(lost.join('; '), 'wrong', whole);
         });
       } catch (error) {
         console.error(error);

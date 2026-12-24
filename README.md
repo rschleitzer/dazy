@@ -823,7 +823,12 @@ lies there, and that is said. A file of the document that is gone from
 the directory is said, too: the document has it, and saving writes it
 again. A stylesheet or a picture that was written is taken as it lies, and the pages
 are set again without the document being opened anew. What lies there and
-is no document that opens and sets is not taken in. A chapter written into
+is no document that opens and sets is not taken in. What the bar says of
+it is a line: of many files that came in at once -- a copy of the outfit
+written anew, a book made again by a script -- it names the first three and
+how many more (what was lost is named up to eight), with all of them for
+the pointer that rests on the line, and the line never grows over the
+pages. A chapter written into
 a book of a megabyte from outside is on its pages within three seconds, up
 to two of them the waiting for the next look. Not here: where a file of the
 document is taken in, the document is opened anew, and what was done before
