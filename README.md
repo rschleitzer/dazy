@@ -164,7 +164,7 @@ is --, `page/` is the page, and `build.sh` builds both:
 
 ```sh
 app/build.sh <dir>
-<dir>/dazy [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path without .aff and .dic>]... [<directory> [document [stylesheet [declaration]]]]
+<dir>/dazy [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path without .aff and .dic>]... [--hyphenation <directory of patterns>]... [<directory> [document [stylesheet [declaration]]]]
 <dir>/dazy --version
 ```
 
@@ -886,7 +886,8 @@ The settings are the program's to read and write and are not among the
 files a directory hands out. What is the machine's is not a
 directory's: the dictionaries may be named in the settings of the user
 (`settings.json` under `$XDG_CONFIG_HOME/dazy`, else `~/.config/dazy`:
-`{"dictionaries": {"de": "/path/to/de_DE"}}`), behind those named at the
+`{"dictionaries": {"de": "/path/to/de_DE"}, "hyphenation":
+["/path/to/patterns"]}`), behind those named at the
 start; there the program also keeps the directories opened last
 (`directories`, twenty) and, for the user alone, where it listens
 (`instance`). The list is one program's at a time (a directory beside
@@ -971,7 +972,76 @@ document does not take says why in a line: which element does not take
 what there, and what it takes (`book takes no text there -- it takes
 title, subtitle, info, ...`; `Core.refusal()` has it as `missed`, from the
 automaton of the document type), that something refers to what would go,
-that this is not to be changed.
+that this is not to be changed. What a declaration takes at a place is
+said with what is most likely meant first -- text, what the document has
+already, what the handles call a paragraph or a section, what holds
+paragraphs --, eight names of it and how many more there are (the whole
+list is the line's tooltip); and a command that goes a level deeper or
+less deep says why it does not: an item goes into the item before it and
+this is the first of its list, no section stands before this one, a
+section is in no section, what is selected reaches over cells of a table
+(`Editor.declined` names the command, `on_refused` is told it as `asked`).
+
+The keys are in the text from the moment a document is shown, and stay
+there: a page just loaded and a book just begun take what is typed at
+their first place, with the caret seen; the Tab key in a paragraph that
+is neither an item nor a cell does nothing (`tab_stays` of the view: a
+host's Tab goes on to the next thing of its page); a click on a button
+that is grey, or on the bar beside its buttons, the menu of a misspelled
+word asked for with the pointer and closed with the Escape key, and the
+list of references closed without a choice leave them where they were;
+and the Enter key behind the switch of the find bar finds. A page up or
+down goes as many lines as the fullest page of the document has, less
+one (it counted the lines of the FIRST page, which in a book is the title
+page: the keys went one line and the window a page -- for a host too).
+The end of the document (Ctrl+End, on a Mac Cmd+Down) is the end of its
+text, though a footnote stands under it on the last page. In the
+application, what is copied as text is as the page sets it (`flowed` of
+the editor, `Session.be_flowed`): the end of a line of the file and the
+indentation of the next are one space, none stands at the ends of a
+paragraph, text that keeps its lines keeps them, and a reference is the
+text the page shows for it (`Geometry.written`) -- as text and as HTML; a
+host's editor copies as the file has it, as before
+(`Check.test_copied_as_set`). The clipboard carries more there
+(`carries`): code, tt, kbd and samp of HTML come in as the mark `code` of
+the handles, sub and sup as theirs, and go out so; the text of a link
+comes in as the element the handles name for an address (`address`:
+DocBook's `link` with `xlink:href`) where the document type has it, and
+as text where it has not. The Enter key in a heading behind which the
+document type takes no paragraph -- the title of a book -- goes on to the
+next place for text behind it, the title of the first chapter (`onward`;
+nothing is made: a book without a chapter refuses the key as before). An
+address written out is no text of a language (`ignore`: `addresses` of
+the spelling -- the word before `://` and what follows up to the next
+white space), and a word does not reach into an element that is shown
+only by a switch (the word before an index term and the term's first
+word were one word). In a window narrower than a page the pages are
+scaled to fit, down to seven tenths, as they are beside the stylesheet.
+Held in `tests/web/walked.mjs` -- each switch against a host's editor --,
+`tests/web/notes.mjs`, `tests/web/shown.mjs`, `Check.test_copied_as_set`
+and `Check.test_spell_addresses`, and looked at in a browser. Not here: a
+link that is copied goes out as its text, without its address; a link
+over text with two marks comes in as two links; a page up or down in a
+book whose pages differ much in their lines is not the page the window
+goes.
+
+Words are parted where the stylesheet asks for it and the program has
+the patterns of the language: it is started with the directories they
+lie in (`dazy --hyphenation /path/to/patterns ...`, or `"hyphenation"`
+in the settings of the user) -- `hyph-<language>[-<country>].pat.txt` and
+the `.hyp.txt` beside it, as dazzle reads them from the directories
+`DAZZLE_HYPHENATION` names; of two files of a name the directory named
+first has it --, says them to the page (`GET /hyphenation`), and the page
+lays them before the engine and names their directory in its environment:
+the pages, and the PDF, are those the command line sets with these
+directories. The line under the bar says for which languages patterns are
+there. Of many, those of the languages the documents name (`xml:lang`,
+`lang`) are taken first, and as many of the others as 12 MB hold;
+`?hyphenation=none` sets without. No patterns are in this repository --
+each language's are somebody's work under a licence of their own --, and
+`tests/app.sh` writes a handful for a language that is none. Not here:
+patterns that come to the machine while the page is open; the spelling's
+dictionaries and the patterns know nothing of each other.
 
 Spelling in the application: it is started with the dictionaries of the
 machine, each for its language (`dazy --dictionary en=/path/en_US
@@ -1283,8 +1353,13 @@ frame of a footnote over two pages, one from the catalogue and taken
 back, the marks of misspelled words, a text found in a footnote and
 brought into the window, and the window following a step from the text
 to the foot of the page.
-Not here: up and down go by the page as it is seen, from the last line of
-the text into the footnotes under it; a command taken again leaves the
+Up and down go by the flow: a line down from the last line of the text
+of a page is the first line of the next page's text, not the footnotes
+under it, and out of a footnote the keys go as the document goes on --
+up from its first line to the line that calls it, down from its last to
+the line under that (`Geometry.line_vertical`; among cells side by side
+to the cell the column is in).
+Not here: a command taken again leaves the
 caret in the line that calls the footnote, not in the footnote the text
 came back into; a footnote in text that is shown
 more than once (a title, in the contents) is called at each showing
@@ -1359,7 +1434,10 @@ and a term are paragraphs whatever the pages say, and the Enter key in a
 caption makes a paragraph behind it. For a page that protects what comes
 and goes as a whole they say `atomic` -- a reference, and what is said
 about the document in a line of text -- and of the latter `unless_shown`:
-a whole only while the pages show nothing of it. A footnote, a remark, the
+a whole only while the pages show nothing of it (one that holds text of
+its own and no element is shown where that text is set in its line: with
+a stylesheet that shows it, it is clicked into and typed in -- it stayed
+a whole). A footnote, a remark, the
 head of a table and the title page need no handle: a footnote comes in
 from the catalogue with the paragraph it must hold and is edited at the
 foot of its page, and the stylesheet made from the document type (below)
@@ -1763,7 +1841,9 @@ beside the page.
   history -- the document one, every file of the stylesheet one --, and
   the keys take back where they are, never in the other: a key in the
   document does not take a change of the stylesheet back where nobody
-  looks. The buttons "undo" and "redo" are of whoever has the keys, and
+  looks. What is typed over a selection in the stylesheet is one step
+  with what went (it was two, and the first left a broken text). The
+  buttons "undo" and "redo" are of whoever has the keys, and
   say whose they are. What was taken back is said: in the stylesheet the
   file and the line, in the document the page, which is brought into sight
   where it is not -- and, where the stylesheet was changed AFTER what the
@@ -1812,7 +1892,8 @@ beside the page.
   paragraph and page, and where it set text in a line of another rule's
   paragraph, that text; every showing of it, a title in its heading and in
   the contents. The first is brought into sight, the line says how many
-  parts of how many pages, and the button again takes the marks away. A
+  parts of how many pages, and the button again takes the marks away --
+  wherever the caret is then, also in no rule. A
   rule that set no line itself -- the rule of a section, whose content is
   set by rules of its own -- is said so, with the number of elements it was
   taken for; a rule that can match and was never used set nothing. The

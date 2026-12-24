@@ -504,9 +504,11 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
 
   const state_button = button('save', 'Write the changed files of the stylesheet (Ctrl+S, on a Mac Cmd+S, with the caret in it)', () => save?.());
   const back_button = button('←', 'Back to where the last jump came from (Alt+←)', () => go_back());
-  const pages_button = button('on the pages', 'Mark on the pages what the rule at the caret set -- with an engine that does not say which rule set what, the elements it can be for', () => run(async () => {
+  const pages_button = button('on the pages', 'Mark on the pages what the rule at the caret set -- with an engine that does not say which rule set what, the elements it can be for; pressed again, or with the caret in no rule, the marks go', () => run(async () => {
     const rule = await sheets.form_at(current, surface.caret);
-    if (!rule) say('the caret is in no rule', 'wrong'); else on_rule?.(rule, { path: current, name: rule.name, mode: rule.mode, nth: rule.nth });
+    // (in no rule: the marks that are on the pages go all the same --
+    // `on_rule(null)` answers at once whether there were any)
+    if (!rule) { if (!on_rule?.(null, null)) say('the caret is in no rule', 'wrong'); } else on_rule?.(rule, { path: current, name: rule.name, mode: rule.mode, nth: rule.nth });
   }));
   const theirs_button = button('take what lies there', 'This file was written by another hand while it is changed here: take the file as it lies in the directory, and lose what was changed here', () => run(async () => {
     if (await sheets.take_theirs(current)) { sync(); await painted(current); say(`${current} is taken as it lies in the directory`); on_edit?.(); state(); }

@@ -47,6 +47,29 @@ export function fonts_wanted(fonts, texts, limit = 12e6) {
   return out;
 }
 
+// WHICH FILES OF PATTERNS THE ENGINE IS GIVEN (the server's list, [[name,
+// size], ...]: hyph-<language>[-<country>].pat.txt, and the .hyp.txt
+// beside it with the words parted otherwise): those of the languages the
+// texts name first (`xml:lang`, `lang`), then the others, the small ones
+// first, as long as all of them together stay under `limit` -- a machine
+// may have the patterns of eighty languages, and a book is in two.
+// [[name, language], ...]; the language as the file names it ("en-us").
+export function patterns_wanted(patterns, texts, limit = 12e6) {
+  const named = new Set();
+  for (const text of texts) for (const found of text.matchAll(/\blang\s*=\s*["']([A-Za-z]{2,3})(?:[-_][A-Za-z0-9]+)*["']/g)) named.add(found[1].toLowerCase());
+  const known = patterns.map(([name, size]) => ({ name, size, language: (/^hyph-([a-z0-9-]+)\.(?:pat|hyp)\.txt$/.exec(name) ?? [])[1] })).filter(p => p.language);
+  const first = p => (named.has(p.language.split('-')[0]) ? 0 : 1);
+  known.sort((a, b) => first(a) - first(b) || a.size - b.size || a.name.localeCompare(b.name));
+  const out = [];
+  let taken = 0;
+  for (const p of known) {
+    if (taken + p.size > limit) continue;
+    taken += p.size;
+    out.push([p.name, p.language]);
+  }
+  return out;
+}
+
 // what is no text of a document, of a stylesheet or of what they read
 const NOT_READ = /\.(pdf|rtf|fot|esis|zip|gz|tgz|wasm|o|a|dylib|so|exe|mp4|mov)$/i;
 
@@ -152,6 +175,22 @@ export class Desk {
   async font(n) {
     const answer = await fetch(`${this.base}/font/${n}`);
     if (!answer.ok) throw new Error(`the font ${n}: ${answer.status}`);
+    return new Uint8Array(await answer.arrayBuffer());
+  }
+
+  // The files of patterns words are parted by, [[name, size], ...], which
+  // the server was started with (--hyphenation) or the settings of the
+  // user name, and one of them by its name -- what an engine started on
+  // this machine reads from the directories DAZZLE_HYPHENATION names.
+  // [] from a server that has no such list.
+  async patterns() {
+    const answer = await fetch(`${this.base}/hyphenation`, { cache: 'no-store' });
+    if (!answer.ok || !(answer.headers.get('content-type') ?? '').includes('json')) return [];
+    return answer.json();
+  }
+  async pattern(name) {
+    const answer = await fetch(`${this.base}/hyphenation/${encodeURIComponent(name)}`);
+    if (!answer.ok) throw new Error(`the patterns ${name}: ${answer.status}`);
     return new Uint8Array(await answer.arrayBuffer());
   }
 

@@ -52,11 +52,12 @@ if (!names.includes('indexterm') || !(handles.atomic ?? []).includes('indexterm'
 const inline = '<!ENTITY % inline "#PCDATA|';
 let dtd = decoder.decode(files['/work/docbook.dtd']);
 if (!dtd.includes(inline)) stop('the document type of the book has no entity for what stands in a line');
-dtd = dtd.replace(inline, inline + 'indexterm|') + '<!ELEMENT indexterm (primary?, secondary?)>\n<!ELEMENT primary (#PCDATA)>\n<!ELEMENT secondary (#PCDATA)>\n';
+dtd = dtd.replace(inline, inline + 'indexterm|remark|') + '<!ELEMENT indexterm (primary?, secondary?)>\n<!ELEMENT primary (#PCDATA)>\n<!ELEMENT secondary (#PCDATA)>\n<!ELEMENT remark (#PCDATA)>\n';
 let source = decoder.decode(files['/work/docbook.xml']);
 for (const [was, now] of [
   ['Before the list.', 'Before<indexterm><primary>tides</primary></indexterm> the list.'],
   ['The first item.', 'The first<indexterm/> item.'],
+  ['Its only paragraph.', 'Its only<remark>to be said better</remark> paragraph.'],
   ['which says where the lists are:\n      <xref linkend="lists"/>', 'which says where the lists are:\n      <indexterm/><xref linkend="lists"/>'],
 ]) {
   if (!source.includes(was)) stop(`the book has not "${was}"`);
@@ -72,8 +73,9 @@ const hidden = sheet.replace(chapters, `    (process-node-list (select-elements 
     (make paragraph break-before: 'page
       (with-mode index (process-node-list (select-elements (descendants (current-node)) "primary"))))))
 (mode index (element primary (make sequence (process-children) (literal "; "))))
-(mode title`).replace(end, '(element indexterm (empty-sosofo))\n' + end);
+(mode title`).replace(end, '(element indexterm (empty-sosofo))\n(element remark (empty-sosofo))\n' + end);
 const shown = sheet.replace(end, `(element indexterm (make sequence (literal "[") (process-children) (literal "]")))
+(element remark (make sequence font-posture: 'italic (process-children)))
 (element secondary (make sequence (literal ", ") (process-children)))
 ` + end);
 files['/work/docbook.dtd'] = encoder.encode(dtd);
@@ -101,6 +103,12 @@ let are = await editor.whole_unless_shown(names);
 check(are.join() === 'indexterm' && !await editor.shows('indexterm'), `left out where it stands, an index term is a whole: ${JSON.stringify(are)}`);
 check(editor.geometry.runs.has(await core.element_index(primary)), 'the text of its part is on the pages all the same: set in a mode, behind the chapters');
 check(await core.atom(terms[0]) === terms[0] && await core.atom(primary) === terms[0] && await core.atom(terms[1]) === terms[1], 'every one of them, and what is in one');
+// (an element that holds text of its own and no element: left out too)
+check(!await editor.shows('remark'), 'a remark the stylesheet leaves out is not shown');
+// (the caret taken TO it stands behind it: nothing on the page would show
+// that it is selected, and the next key would take it away)
+check(await editor.go_to(terms[0]) && !await editor.selected() && await at() === `para@${await core.offset(terms[0]) + 1}`, `the caret taken to an index term that is left out stands behind it: ${await at()}`);
+check(await editor.go_to(reference) && await editor.selected(), 'taken to a reference, which the page shows, that is selected as ever');
 // (a step goes over it as over one thing)
 const before = await core.offset(terms[0]);
 await core.keep(0, para, before, true); await core.keep(1, para, before, true);
@@ -112,6 +120,8 @@ are = await set_with('shown.dsl');
 check(are.length === 0 && await editor.shows('indexterm'), `shown where it stands, an index term is none: ${JSON.stringify(are)}`);
 check(await core.atom(terms[0]) < 0 && await core.atom(primary) < 0 && await core.atom(terms[1]) < 0, 'none of them, with or without content');
 check(await core.atom(reference) === reference, 'a reference is a whole as ever');
+// (its own text set where it stands: shown, though no element is in it and no text of the stylesheet stands there)
+check(await editor.shows('remark'), 'a remark whose text the stylesheet sets where it stands is shown');
 {
   const g = editor.geometry, run = g.runs.get(await core.element_index(primary))?.[0], line = run ? g.lines[run.line] : null;
   check(!!line, 'the part of the index term has its place in the line');

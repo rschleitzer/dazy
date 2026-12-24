@@ -17,6 +17,12 @@
 //   from_html(html)        the paragraphs of a piece of HTML
 //   to_html(paragraphs)    ... and HTML of paragraphs
 //
+// Both take `{ more: true }` for an editor that has more to lay than the
+// three: then code, tt, kbd and samp are the mark 'code', sub and sup the
+// marks 'sub' and 'sup', and the text of an `a` with an address has that
+// address with it (a run's `href`); written, the three marks are code,
+// sub and sup. Without it they are text as before.
+//
 // `from_html` reads what programs put on a clipboard, not what a browser
 // would make of a page: tags and their style attribute, with no tree and
 // no style sheet. Bold, italic and underlined come from b, strong, i, em, u
@@ -89,8 +95,11 @@ function property(style, name) {
 
 // the marks inside an element: those around it, changed by what it is and
 // by what its style says
-function marks_in(around, tag, style) {
+function marks_in(around, tag, style, more = false) {
   const marks = new Set(around);
+  if (more && (tag === 'code' || tag === 'tt' || tag === 'kbd' || tag === 'samp')) marks.add('code');
+  if (more && tag === 'sub') { marks.add('sub'); marks.delete('sup'); }
+  if (more && tag === 'sup') { marks.add('sup'); marks.delete('sub'); }
   if (tag === 'b' || tag === 'strong') marks.add('bold');
   if (tag === 'i' || tag === 'em') marks.add('italic');
   if (tag === 'u' || tag === 'ins') marks.add('underline');
@@ -113,7 +122,8 @@ function marks_in(around, tag, style) {
 }
 
 // the paragraphs of a piece of HTML (see above)
-export function from_html(html) {
+export function from_html(html, { more = false } = {}) {
+  const known = more ? ['bold', 'italic', 'underline', 'code', 'sub', 'sup'] : ['bold', 'italic', 'underline'];
   const begins = html.indexOf('<!--StartFragment-->'), ends = html.lastIndexOf('<!--EndFragment-->');
   if (begins >= 0 && ends > begins) html = html.slice(begins + 20, ends);
   const paragraphs = [];
@@ -139,20 +149,20 @@ export function from_html(html) {
     current = null;
     line = false;
   };
-  const add = (text, marks) => {
+  const add = (text, marks, href = undefined) => {
     text = text.replace(/[ \t\r\n\f]+/g, ' ');
     const runs = begin().runs, last = runs[runs.length - 1];
     if ((!last || last.br || last.text.endsWith(' ')) && text.startsWith(' ')) text = text.slice(1);
     if (text === '') return;
-    const names = ['bold', 'italic', 'underline'].filter(name => marks.has(name));
-    if (last && !last.br && last.marks.join() === names.join()) last.text += text;
-    else runs.push({ text, marks: names });
+    const names = known.filter(name => marks.has(name));
+    if (last && !last.br && last.marks.join() === names.join() && last.href === href) last.text += text;
+    else runs.push(href === undefined ? { text, marks: names } : { text, marks: names, href });
   };
   for (const piece of pieces(html)) {
     if (piece.text !== undefined) {
       const here = top();
       if (here.unseen) { if (here.ignored !== undefined) here.ignored += decode(piece.text); continue; }
-      add(decode(piece.text), here.marks);
+      add(decode(piece.text), here.marks, here.href);
       continue;
     }
     const { tag, close, attributes } = piece;
@@ -176,7 +186,13 @@ export function from_html(html) {
     const style = style_of(attributes);
     if (tag === 'br') { begin().runs.push({ br: true }); continue; }
     if (VOID.has(tag) || attributes.trimEnd().endsWith('/')) continue;
-    const element = { tag, marks: marks_in(around.marks, tag, style), list: tag === 'ul' ? 'bullets' : tag === 'ol' ? 'numbers' : around.list, unseen: false };
+    const element = { tag, marks: marks_in(around.marks, tag, style, more), list: tag === 'ul' ? 'bullets' : tag === 'ol' ? 'numbers' : around.list, unseen: false, href: around.href };
+    // (the text of a link has its address with it)
+    if (more && tag === 'a') {
+      const to = /(?:^|\s)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attributes);
+      const address = to ? decode(to[1] ?? to[2] ?? to[3] ?? '').trim() : '';
+      if (address !== '' && !/^(javascript|data|vbscript):/i.test(address)) element.href = address;
+    }
     if (UNSEEN.has(tag) || property(style, 'display') === 'none') element.unseen = true;
     // the number or bullet a word processor writes into an item of a list
     else if (/mso-list\s*:\s*ignore/.test(style)) { element.unseen = true; element.ignored = ''; }
@@ -201,9 +217,11 @@ export function from_html(html) {
 
 const escaped = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const TAGS = { bold: 'b', italic: 'i', underline: 'u' };
+const MORE = { ...TAGS, code: 'code', sub: 'sub', sup: 'sup' };
 
 // HTML of paragraphs (see above): p, ul and ol with li, b, i, u, br
-export function to_html(paragraphs) {
+export function to_html(paragraphs, { more = false } = {}) {
+  const tags_of = more ? MORE : TAGS;
   let out = '', list = null;
   const tag_of = { bullets: 'ul', numbers: 'ol' };
   for (const paragraph of paragraphs) {
@@ -214,9 +232,20 @@ export function to_html(paragraphs) {
       list = kind;
     }
     out += kind ? '<li>' : '<p>';
-    for (const run of paragraph.runs) {
+    // (`more`: runs that are written alike are written as one -- code with
+    // a part in it that has no tag here is one piece of code)
+    let runs = paragraph.runs;
+    if (more) {
+      runs = [];
+      for (const run of paragraph.runs) {
+        const last = runs[runs.length - 1], tags = run.br ? null : (run.marks ?? []).filter(name => tags_of[name]);
+        if (last && !last.br && tags && last.marks.join() === tags.join()) last.text += run.text;
+        else runs.push(run.br ? run : { text: run.text, marks: tags });
+      }
+    }
+    for (const run of runs) {
       if (run.br) { out += '<br>'; continue; }
-      const tags = (run.marks ?? []).map(name => TAGS[name]).filter(tag => tag);
+      const tags = (run.marks ?? []).map(name => tags_of[name]).filter(tag => tag);
       out += tags.map(tag => `<${tag}>`).join('') + escaped(run.text) + tags.reverse().map(tag => `</${tag}>`).join('');
     }
     out += kind ? '</li>' : '</p>';

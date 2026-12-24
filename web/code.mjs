@@ -550,7 +550,9 @@ export class Surface {
     const last = h.done[h.done.length - 1];
     if (last && last.typing && now - last.time < 1200) {
       const p = last.changes[0];
-      if (c.gone === '' && p.gone === '' && p.text !== '' && c.text.length === 1 && c.text !== '\n' && c.from === p.from + p.text.length && !(/\s/.test(p.text[p.text.length - 1]) && !/\s/.test(c.text))) {
+      // (what was typed over a selection goes on as typing: the letters
+      // behind the first are one step with it and with what went)
+      if (c.gone === '' && p.text !== '' && c.text.length === 1 && c.text !== '\n' && c.from === p.from + p.text.length && !(/\s/.test(p.text[p.text.length - 1]) && !/\s/.test(c.text))) {
         p.text += c.text;
         last.time = now;
         return;
@@ -562,7 +564,7 @@ export class Surface {
         return;
       }
     }
-    h.done.push({ changes: [c], time: now, typing: c.text.length === 1 && c.gone === '' && c.text !== '\n' || c.text === '' && c.gone.length === 1 });
+    h.done.push({ changes: [c], time: now, typing: c.text.length === 1 && c.text !== '\n' || c.text === '' && c.gone.length === 1 });
     if (h.done.length > 5000) h.done.shift();
   }
 

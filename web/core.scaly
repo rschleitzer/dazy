@@ -1236,6 +1236,13 @@ procedure dazy_spell_ignore(how: i32) mutable session extern {
     session.unspelled_written(how as u32)
 }
 
+; a word does not reach over the tags of elements of this name
+procedure dazy_spell_apart(name: pointer[u8], length: i32) mutable session extern {
+    if session = null
+        return
+    session.spelled_apart(given(name, length))
+}
+
 ; the words of the document that are not spelled as the dictionary of
 ; their language has them, a line for each: holder, offset (before its
 ; first character), holder, offset (behind its last), the dictionary, and
@@ -1434,6 +1441,23 @@ procedure dazy_exact(on: i32) mutable session extern {
     if session = null
         return
     session.be_exact(on <> 0)
+}
+
+; what is copied as text is as the page sets it (`on` 0: as the file has
+; it): a run of white space one space, none at the ends of a paragraph, and
+; a mark (U+FFFC) for an element that goes as a whole and holds no text
+procedure dazy_flowed(on: i32) mutable session extern {
+    if session = null
+        return
+    session.be_flowed(on <> 0)
+}
+
+; the elements said by such a mark in the text last copied (dazy_selected):
+; their indexes, a line each
+procedure dazy_selected_wholes() returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.selected_wholes())
 }
 
 ; the paragraph preferred where a content model leaves the choice

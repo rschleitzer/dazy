@@ -98,6 +98,34 @@ async function round(exact) {
   }
   check(parted >= 0, `${what}: a footnote goes over two pages`);
 
+  // ---- up and down go by the flow, and the end of the document is the end of its text ----
+  {
+    let across = 0, held = true, out = true;
+    for (const [note, lines] of g().notes) {
+      const call = g().call(note), first = lines[0], last = lines[lines.length - 1], x = g().lines[first].x + 1000;
+      // (the last line of the text over the footnotes of that page: down from it is text again, or nothing)
+      const page = g().lines[first].page;
+      let text = -1;
+      g().lines.forEach((l, i) => { if (l.page === page && l.note === undefined && l.runs.length > 0) text = i; });
+      const under = text >= 0 ? g().line_vertical(text, 1, x) : -1;
+      if (under >= 0) across++;
+      if (under >= 0 && g().lines[under].note !== undefined) held = false;
+      // (out of a footnote as the document goes on: up to the line that calls it, down to the line under that)
+      // (but among cells side by side, where the line is the one of the cell the column is in)
+      const next = g().line_on(call.line, 1), rowed = l => l >= 0 && g().row_of.has(g().lines[l].paragraph);
+      if (!rowed(call.line) && g().line_vertical(first, -1, x) !== call.line) out = false;
+      if (!rowed(next) && g().line_vertical(last, 1, x) !== next) out = false;
+    }
+    check(held && across > 0, `${what}: a line down from the last line of the text of a page is the text of the next page, not the footnotes under it (${across} pages)`);
+    check(out, `${what}: a line up from the first line of a footnote is the line that calls it, a line down from its last the line under that`);
+    const tail = g().lines[g().lines.length - 1];
+    await editor.document_edge(true);
+    const end = await state();
+    check(!end.noted && !end.low, `${what}: the end of the document is the end of its text${tail.note !== undefined ? ', though a footnote stands under it on the last page' : ''}: ${JSON.stringify(end)}`);
+    await editor.document_edge(false);
+    check(!(await state()).noted, `${what}: and its beginning the beginning`);
+  }
+
   // ---- a click in a footnote, and what is typed there ----
   for (const [note, lines] of [...g().notes]) {
     const line = g().lines[lines[0]];

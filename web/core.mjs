@@ -26,7 +26,7 @@ import { Library } from './library.mjs';
 
 // why a step was refused (`refusal().reason`), and what was not valid
 // (`refusal().detail` of INVALID)
-export const REFUSED = { NODE: 1, RANGE: 2, ATTACHED: 3, INSIDE: 4, NAME: 5, SIBLING: 6, STEP: 7, INVALID: 8, PROTECTED: 9 };
+export const REFUSED = { NODE: 1, RANGE: 2, ATTACHED: 3, INSIDE: 4, NAME: 5, SIBLING: 6, STEP: 7, INVALID: 8, PROTECTED: 9, CELL: 10 };
 export const INVALID = { ROOT: 1, UNDECLARED: 2, CONTENT: 3, ATTRIBUTE: 4, VALUE: 5, REQUIRED: 6, ID: 7, IDREF: 8 };
 // the kinds of node
 export const KIND = { DOCUMENT: 0, ELEMENT: 1, TEXT: 2, FRAGMENT: 3 };
@@ -239,7 +239,13 @@ export class Core {
   // 'capitals' a word all in capitals (DTD), 'mixed' one with a capital
   // behind a small letter (DocBook, lineWidth). (What has a digit or an
   // underscore never is.)
-  spell_ignore(how) { return this.#ask('dazy_spell_ignore', [{ capitals: 1, mixed: 2 }[how] ?? 0]); }
+  // ... and 'addresses': an address written out (a word with "://" behind
+  // it, and what follows up to the next white space).
+  spell_ignore(how) { return this.#ask('dazy_spell_ignore', [{ capitals: 1, mixed: 2, addresses: 3 }[how] ?? 0]); }
+  // A word does not reach over the tags of elements of this name: what
+  // stands before one and what it begins with are two words, though no
+  // white space parts them (an index term that is shown in its line).
+  spell_apart(name) { return this.#ask('dazy_spell_apart', [], [name]); }
 
   // The words of the open document that are not spelled as the dictionary
   // of their language has them: [{ from: { holder, at }, to: { holder, at },
@@ -498,6 +504,16 @@ export class Core {
   // every place is its own from now on (true): what is typed stands where
   // the caret is kept, not where the character before it is
   exact(on = true) { return this.#ask('dazy_exact', [on ? 1 : 0]); }
+  // What is copied as text (`selected_text`) is as the page sets it from
+  // now on: a run of white space of the file -- the end of a line and the
+  // indentation of the next -- one space, none at the ends of a paragraph
+  // (but in text that keeps its lines, `keeps_lines`), and a mark (U+FFFC)
+  // for an element that comes and goes as a whole and holds no text.
+  // Without it the text is as the file has it.
+  flowed(on = true) { return this.#ask('dazy_flowed', [on ? 1 : 0]); }
+  // the elements said by such a mark in the text last asked for, in their
+  // order: their indexes
+  async selected_wholes() { return (await this.#said('dazy_selected_wholes')).split('\n').filter(line => line).map(Number); }
   // the place kept in a slot to the beginning of its paragraph (from there:
   // of the one before), or forward to the beginning of the next
   async move_block(slot, forward) { return await this.#ask('dazy_move_block', [slot, forward ? 1 : 0]) === 1; }

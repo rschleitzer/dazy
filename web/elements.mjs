@@ -227,7 +227,14 @@ export function element_bar(element, editor, view, told, { handles = {}, history
     select.title = `a reference to an element that has an ID (${handles.references.element}), placed at the caret`;
     const fill = () => select.replaceChildren(new Option(label, ''), ...editor.targets().map(({ id, element: name }) => new Option(`${id} (${name})`, id)));
     fill();
-    select.addEventListener('mousedown', fill);
+    // (the list opens by itself where the browser can do that, and the
+    // keys stay in the text: closed without a choice, nothing has moved)
+    select.addEventListener('mousedown', event => {
+      fill();
+      if (typeof select.showPicker !== 'function') return;
+      try { select.showPicker(); event.preventDefault(); } catch { /* the browser opens it its own way */ }
+    });
+    select.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); back(); } });
     select.addEventListener('change', () => {
       const id = select.value;
       select.value = '';
@@ -272,14 +279,14 @@ export function element_bar(element, editor, view, told, { handles = {}, history
     // (a column is no element: it is a cell in every row)
     const table = handles.table, row = table.row, column = 'column';
     named(button(`${table.around ?? table.table} 2×3`, () => editor.insert_table(2, 3)), table.around ?? table.table);
-    const tool = (label, command, pressed) => tools.push(button(label, command, pressed));
-    tool(row + ' ↑', () => editor.insert_row(-1));
-    tool(row + ' ↓', () => editor.insert_row(1));
-    tool(column + ' ←', () => editor.insert_column(-1));
-    tool(column + ' →', () => editor.insert_column(1));
-    tool(row + ' ×', () => editor.delete_row());
-    tool(column + ' ×', () => editor.delete_column());
-    if (table.border) tool(table.border.attribute ?? 'border', () => editor.toggle_border(), () => editor.border_now());
+    const tool = (label, title, command, pressed) => { tools.push(button(label, command, pressed)); tools[tools.length - 1].title = title; };
+    tool(row + ' ↑', `a ${row} over the one the caret is in, with as many cells`, () => editor.insert_row(-1));
+    tool(row + ' ↓', `a ${row} under the one the caret is in, with as many cells`, () => editor.insert_row(1));
+    tool(column + ' ←', 'a column before the one the caret is in: a cell in every row', () => editor.insert_column(-1));
+    tool(column + ' →', 'a column behind the one the caret is in: a cell in every row', () => editor.insert_column(1));
+    tool(row + ' ×', `the ${row} the caret is in goes, with what its cells hold`, () => editor.delete_row());
+    tool(column + ' ×', 'the column the caret is in goes: its cell in every row, with what it holds', () => editor.delete_column());
+    if (table.border) tool(table.border.attribute ?? 'border', 'the lines around the cells of the table, on or off', () => editor.toggle_border(), () => editor.border_now());
   }
 
   // After every command, INSIDE the view's turn: the editor is asked

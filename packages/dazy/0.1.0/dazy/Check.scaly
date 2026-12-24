@@ -3719,6 +3719,66 @@ define Check
         0
     }
 
+    ; COPIED AS THE PAGE SETS IT: with `be_flowed` the end of a line of the
+    ; file and the indentation behind it are one space of what is copied
+    ; as text, none stands at the beginning or the end of a paragraph, text
+    ; that keeps its lines keeps them, and an element that goes as a whole
+    ; and holds no text is a mark; without it the text is as the file has
+    ; it, which is what a host copies.
+    procedure test_copied_as_set() returns int io
+    {
+        let anchor String("x")
+        let home Page.get(anchor.get_buffer() as pointer[void])
+        var all StringBuilder()
+        all.append(prolog())
+        all.append("<letter><head>Head</head><p id=\"a\">\n  one two\n    <b>three\n  four</b> five<i></i>\n  six  seven\n</p><p>eight<br/>\n nine <i>ten</i></p><list><item mark=\"1\">one\n two</item></list></letter>\n")
+        File.write_from_string("/tmp/dazy-test-copied.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-copied.xml", &status)
+        var s opened
+        if s = null
+            return 1
+        s.block("head")
+        s.block("p")
+        s.block("item")
+        s.keeps_lines("item")
+        s.protect("i", "", "", 2)
+        let head s.element_node(1) as u32
+        let item s.element_node(8) as u32
+        s.keep(0, head, 0, true)
+        s.keep(1, item, s.units(item) as u32, true)
+        ; as the file has it
+        let raw s.selected("br")
+        if (raw.contains("two\r\n    three\r\n  four five\r\n  six  seven\r\n\n") = false) || (raw.contains("eight\n\r\n nine ten\n") = false) || (raw.contains("one\r\n two") = false)
+            return 2
+        ; as the page sets it: the mark (EF BF BC) for the element without text
+        s.be_flowed(true)
+        let shown s.selected("br")
+        let ahead String("Head\none two three four five")
+        let behind String(" six seven\neight\nnine ten\none\r\n two")
+        if (shown.contains(ahead) = false) || (shown.contains(behind) = false) || (shown.get_length() <> (ahead.get_length() + behind.get_length() + 3))
+        {
+            print "copied as the page sets it: `shown`\n"
+            return 3
+        }
+        ; (a part of a paragraph: the blank between two words, none where
+        ; what is selected ends in white space)
+        let pa s.element_node(2) as u32
+        s.keep(0, pa, 7, true)
+        s.keep(1, pa, 16, true)
+        if s.selected("").equals("two") = false
+            return 4
+        s.be_flowed(false)
+        if s.selected("br").equals(raw) || (s.selected("").equals(" two\r\n   ") = false)
+            return 5
+        s.keep(0, head, 0, true)
+        s.keep(1, item, s.units(item) as u32, true)
+        if s.selected("br").equals(raw) = false
+            return 6
+        s.close()
+        0
+    }
+
     ; A session opened, used and closed leaves nothing behind: the bytes
     ; alive after the third are those after the second.
     procedure test_session() returns int io
@@ -4393,6 +4453,61 @@ define Check
         var languages Array[String]()
         languages.add(String())
         s.misspelled(&spells, &languages, true)
+    }
+
+    ; An address written out is no text of a language where that is said
+    ; (`unspelled_written` 3), and a word does not reach over the tags of
+    ; an element that parts words (`spelled_apart`).
+    procedure test_spell_addresses() returns int io
+    {
+        let anchor String("x")
+        let home Page.get(anchor.get_buffer() as pointer[void])
+        var all StringBuilder()
+        all.append(prolog())
+        all.append "<letter><head>Haus</head><p>und<b>und</b> und https://hausx.de/hausx, und Hausx</p></letter>\n"
+        File.write_from_string("/tmp/dazy-test-spell-addresses.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-spell-addresses.xml", &status)
+        var s opened
+        if s = null
+            return 1
+        s.block("head")
+        s.block("p")
+        let loaded Spell.load(home, spell_rules(), spell_words(), &status)
+        var d loaded
+        if d = null
+            return 2
+        let p s.element_node(2) as size_t
+        ; as it was: "undund" one word, and every part of the address a word
+        var lines 0
+        let before wrong_by(s, d)
+        var i: size_t 0
+        while i < before.get_length()
+        {
+            if (before.get(i) as u8) = 0x0A
+                lines := lines + 1
+            i := i + 1
+        }
+        if lines <> 6
+        {
+            print(before)
+            return 3
+        }
+        ; with the two rules: the one word that is wrong
+        s.unspelled_written(3)
+        s.spelled_apart("b")
+        var one StringBuilder()
+        one.append(p)
+        one.append " 37 "
+        one.append(p)
+        one.append " 42\n"
+        if wrong_by(s, d).equals(one.to_string()) = false
+        {
+            print(wrong_by(s, d))
+            return 5
+        }
+        s.close()
+        0
     }
 
     ; The words of a document that a dictionary does not have, with their places.

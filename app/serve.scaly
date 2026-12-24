@@ -1,6 +1,6 @@
 ; app/serve.scaly -- the editor at a directory of this machine.
 ;
-;   dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path>]... [--page <page-dir>] [<directory> [document [stylesheet [declaration]]]]
+;   dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path>]... [--hyphenation <directory>]... [--page <page-dir>] [<directory> [document [stylesheet [declaration]]]]
 ;
 ; (--page: the files of the page; without it, the directory `page` beside
 ; the program.)
@@ -93,6 +93,16 @@
 ;                          of that directory in their place; --no-fonts:
 ;                          none, the page sets with the standard fonts)
 ;   GET /font/<n>          one of them, by its place in that list
+;   GET /hyphenation       the files of patterns words are parted by, in the
+;                          directories named when it was started
+;                          (--hyphenation <directory>) and in the
+;                          settings of the user: their names and sizes --
+;                          hyph-<language>[-<country>].pat.txt and the
+;                          .hyp.txt beside it, as the engine reads them
+;                          from the directories DAZZLE_HYPHENATION names;
+;                          of two of a name the one named first
+;   GET /hyphenation/<name>
+;                          one of them
 ;   GET /dictionary/<language>.aff, .dic
 ;                          a dictionary named when it was started
 ;                          (--dictionary de=/path/to/de_DE reads
@@ -106,7 +116,9 @@
 ; each --; `instance` -- the port and the secret of the program that
 ; runs, for the user alone to read --; and it READS `settings.json`
 ; there: {"dictionaries": {"de": "/path/to/de_DE", ...}}, the
-; dictionaries of this machine, behind those named when it is started.
+; dictionaries of this machine, behind those named when it is started,
+; and "hyphenation": ["/path/to/patterns", ...] (or one path), the
+; directories of patterns, behind those named when it is started.
 ;
 ; WHO IS ANSWERED. It listens on 127.0.0.1 alone. A request is answered
 ; only if it names this machine by that address (its Host field): a page of
@@ -200,6 +212,8 @@ define Desk
     dictionaries: String
     ; the font files of this machine: their paths, a line each
     fonts: String
+    ; the files of patterns words are parted by: their paths, a line each
+    patterns: String
     ; the key of the directory named at the start ("" without one), where
     ; the program keeps what it keeps for the user ("" where it cannot),
     ; and the secret of this run
@@ -890,6 +904,116 @@ procedure fonts_under(dir: String, depth: int, mutable out: ref[StringBuilder])
             out.append(10 as char)
         }
     }
+}
+
+; The files of patterns under a directory, not below it: hyph-*.pat.txt
+; and hyph-*.hyp.txt, their paths, a line each -- but for a name that is
+; listed already (the directory named first has it).
+procedure patterns_under(dir: String, mutable out: ref[StringBuilder])
+{
+    var asked dir
+    if Directory.is_directory(asked) = false
+        return
+    let entries Directory.list(asked)
+    var i: size_t 0
+    while i < entries.get_length()
+    {
+        let e entries[i]
+        i := i + 1
+        if e.is_directory or (e.name.starts_with("hyph-") = false)
+            continue
+        if (e.name.ends_with(".pat.txt") = false) and (e.name.ends_with(".hyp.txt") = false)
+            continue
+        ; (listed already?)
+        let so_far out.to_string()
+        let paths so_far.as_slice()
+        var known false
+        var begin: size_t 0
+        var j: size_t 0
+        while j < paths.length
+        {
+            if paths[j] = 10
+            {
+                var cut j
+                while cut > begin and paths[cut - 1] <> 47
+                    cut := cut - 1
+                if paths.subslice(cut, j).equals(e.name.as_slice())
+                    known := true
+                begin := j + 1
+            }
+            j := j + 1
+        }
+        if known
+            continue
+        out.append(joined(dir, e.name.as_slice()))
+        out.append(10 as char)
+    }
+}
+
+; the files of patterns the program has: the name of each and its size
+procedure patterns_list(req: ref[Request], mutable res: ref[Response])
+{
+    let paths desk().patterns.as_slice()
+    var out StringBuilder()
+    out.append("[" as char)
+    var count 0
+    var begin: size_t 0
+    var j: size_t 0
+    while j < paths.length
+    {
+        if paths[j] = 10
+        {
+            var cut j
+            while cut > begin and paths[cut - 1] <> 47
+                cut := cut - 1
+            let whole String(paths.subslice(begin, j))
+            var st i64[4]
+            var size: i64 0
+            if scaly_eio_stat(whole.to_c_string(), 0 - 1, &st[0]) = 0
+                size := st[0]
+            if count > 0
+                out.append("," as char)
+            count := count + 1
+            out.append("[" as char)
+            quoted(paths.subslice(cut, j), &out)
+            out.append("," as char)
+            out.append(size as int)
+            out.append("]" as char)
+            begin := j + 1
+        }
+        j := j + 1
+    }
+    out.append("]" as char)
+    let body out.to_string()
+    res.send("application/json", body)
+}
+
+; one of them, by its name: nothing but a file of that list is read so
+procedure pattern_read(req: ref[Request], mutable res: ref[Response]) mutable static_cache
+{
+    let decoded percent_decode(req.param("name"), false)
+    let asked decoded.as_slice()
+    let paths desk().patterns.as_slice()
+    var begin: size_t 0
+    var j: size_t 0
+    while j < paths.length
+    {
+        if paths[j] = 10
+        {
+            var cut j
+            while cut > begin and paths[cut - 1] <> 47
+                cut := cut - 1
+            if asked.length > 0 and paths.subslice(cut, j).equals(asked)
+            {
+                let folder String(paths.subslice(begin, cut))
+                serve_file(req, res, folder, paths.subslice(cut, j))
+                return
+            }
+            begin := j + 1
+        }
+        j := j + 1
+    }
+    refuse(res, 404)
 }
 
 ; ... where the systems keep their fonts: the places an engine started on
@@ -1606,7 +1730,7 @@ procedure program_folder() returns String
 
 procedure usage() returns int
 {
-    print "usage: dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path without .aff and .dic>]... [--page <page-dir>] [<directory> [document [stylesheet [declaration]]]]"
+    print "usage: dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path without .aff and .dic>]... [--hyphenation <directory of patterns>]... [--page <page-dir>] [<directory> [document [stylesheet [declaration]]]]"
     print "       dazy-serve --version"
     2
 }
@@ -1622,6 +1746,7 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
     var with_fonts true
     var fonts StringBuilder()
     var fonts_named false
+    var patterns StringBuilder()
     var port_named false
     var version_asked false
     var named_languages Array[Slice[u8]]()
@@ -1639,6 +1764,12 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
             ; (a directory of font files, in place of the machine's)
             fonts_named := true
             fonts_under(String(args[i]), 3, &fonts)
+            i := i + 1
+        }
+        else if a.equals("--hyphenation") and i < args.length
+        {
+            ; (a directory of patterns words are parted by)
+            patterns_under(String(args[i]), &patterns)
             i := i + 1
         }
         else if a.equals("--port") and i < args.length
@@ -1840,6 +1971,25 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
                     }
                     k := k + 1
                 }
+                ; ... and its directories of patterns, behind those named here
+                let parted parsed.value.get("hyphenation")
+                if parted.is_array()
+                {
+                    var h: size_t 0
+                    while h < parted.length()
+                    {
+                        let folder parted.item(h).as_string()
+                        if folder.get_length() > 0
+                            patterns_under(folder, &patterns)
+                        h := h + 1
+                    }
+                }
+                else
+                {
+                    let folder parted.as_string()
+                    if folder.get_length() > 0
+                        patterns_under(folder, &patterns)
+                }
             }
             else
                 print "dazy: the settings of the user are not read (`settings`)"
@@ -1853,7 +2003,7 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
     if root.get_length() > 0
         key := key_of(root.as_slice())
     let secret secret_drawn()
-    let d &Desk^home(String^home(root), String^home(page), String^home(document), String^home(stylesheet), String^home(declaration), l.port(), String^home(languages.to_string()), String^home(dictionaries.to_string()), String^home(fonts.to_string()), String^home(key), String^home(kept), String^home(secret), dazy_host_system() as int)
+    let d &Desk^home(String^home(root), String^home(page), String^home(document), String^home(stylesheet), String^home(declaration), l.port(), String^home(languages.to_string()), String^home(dictionaries.to_string()), String^home(fonts.to_string()), String^home(patterns.to_string()), String^home(key), String^home(kept), String^home(secret), dazy_host_system() as int)
     scaly_atomic_store_u64(&desk_at, d as u64)
     ; what is kept for the user: the directory named here among those
     ; opened last, and -- by a program without a port of its own, the one
@@ -1901,6 +2051,8 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
     app.put("/d/{key}/pdf/{path...}", &pdf_write)
     app.get("/dictionary/{name}", &dictionary)
     app.get("/fonts", &fonts_list)
+    app.get("/hyphenation", &patterns_list)
+    app.get("/hyphenation/{name}", &pattern_read)
     app.get("/font/{n}", &font_read)
     app.get("/{path...}", &page_file)
     let server start(app, l)

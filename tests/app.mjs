@@ -49,7 +49,7 @@ import { pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import process from 'node:process';
 
-const [page_dir, address, directory, fonts_directory, fonts_real] = process.argv.slice(2);
+const [page_dir, address, directory, fonts_directory, fonts_real, patterns_directory, patterns_more] = process.argv.slice(2);
 if (!address) {
   console.log('usage: node app.mjs <page-dir> <address> [directory]');
   process.exit(2);
@@ -60,7 +60,7 @@ const { Core } = await load('core.mjs');
 const { Engine } = await load('engine.mjs');
 const wasi = await load('wasi.mjs');
 const { Editor, prolog_of } = await load('editor.mjs');
-const { Desk, Texts, Watch, fonts_wanted } = await load('desk.mjs');
+const { Desk, Texts, Watch, fonts_wanted, patterns_wanted } = await load('desk.mjs');
 const { merge3, common } = await load('merge.mjs');
 const core_module = await WebAssembly.compile(readFileSync(join(page_dir, 'core.wasm')));
 const engine_module = await WebAssembly.compile(readFileSync(join(page_dir, 'engine.wasm')));
@@ -79,10 +79,11 @@ async function open(desk, name, stylesheet, declaration, more = {}) {
   const read_ms = ms(t);
   Object.assign(files, more);
   const with_fonts = Object.keys(more).some(path => path.startsWith('/fonts/'));
+  const with_patterns = Object.keys(more).some(path => path.startsWith('/hyphenation/'));
   if (!files['/work/' + name]) throw new Error(`${name} is not in the directory`);
   const core_files = new wasi.MemoryFiles(files), engine_files = new wasi.MemoryFiles(files);
   const core = new Core(core_module, { cwd: '/work', files: core_files });
-  const engine = new Engine(engine_module, { env: { DAZZLE_FONTS: with_fonts ? '/fonts' : '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: engine_files });
+  const engine = new Engine(engine_module, { env: { DAZZLE_FONTS: with_fonts ? '/fonts' : '', ...(with_patterns ? { DAZZLE_HYPHENATION: '/hyphenation' } : {}), SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: engine_files });
   const editor = new Editor({ core, engine, prolog: prolog_of(new TextDecoder().decode(files['/work/' + name])), stylesheet, declaration });
   t = performance.now();
   const opened = await editor.open(name);
@@ -179,6 +180,36 @@ check(elsewhere === 403, `a request that names another host is not answered (${e
   check(await status('/dictionary/fr.aff') === 404 && await status('/dictionary/en.xml') === 404 && await status('/dictionary/en') === 404 && await status('/dictionary/..%2Fletter.aff') === 404,
     'no other language, no other file');
   check(await status('/dictionary/en.aff', { method: 'PUT', headers: { 'X-Dazy': '1' }, body: 'x' }) !== 204, 'a dictionary is not written');
+}
+
+// ---- the patterns words are parted by ----
+if (patterns_directory) {
+  const patterns = await desk.patterns();
+  const lying = { 'hyph-zz.pat.txt': readFileSync(join(patterns_directory, 'hyph-zz.pat.txt')), 'hyph-zz.hyp.txt': readFileSync(join(patterns_directory, 'hyph-zz.hyp.txt')), 'hyph-yy-aa.pat.txt': readFileSync(join(patterns_more, 'hyph-yy-aa.pat.txt')) };
+  check(patterns.length === 3 && patterns.every(([name, size]) => lying[name] && lying[name].length === size) && new Set(patterns.map(p => p[0])).size === 3,
+    `the files of patterns are said -- those of the directory the program was started with and those of the settings of the user, of two of a name one, and nothing that is none: ${JSON.stringify(patterns)}`);
+  let same = patterns.length > 0;
+  for (const [name] of patterns) { const bytes = await desk.pattern(name); if (bytes.length !== lying[name].length || !bytes.every((b, i) => b === lying[name][i])) same = false; }
+  check(same, 'each is read by its name, and of two of a name the one of the directory named first');
+  check(await status('/hyphenation/notes.txt') === 404 && await status('/hyphenation/zz.pat.txt') === 404 && await status('/hyphenation/..%2Fpatterns2%2Fnotes.txt') === 404 && await status('/hyphenation/') !== 200,
+    'nothing else of those directories is read so, and nothing beside them');
+  const wanted = patterns_wanted(patterns, ['<letter xml:lang="yy-AA"><p lang="en">x</p></letter>']);
+  check(wanted.length === 3 && wanted[0][0] === 'hyph-yy-aa.pat.txt' && wanted[0][1] === 'yy-aa' && patterns_wanted(patterns, [], 8).map(w => w[0]).join() === 'hyph-yy-aa.pat.txt'
+    && patterns_wanted([['hyph-zz.pat.txt', 5], ['notes.txt', 1], ['hyph-.pat.txt', 1]], []).length === 1,
+    `the files the engine is given: those of the languages the texts name first, as many as the size taken lets in, and no file that is none: ${JSON.stringify(wanted)}`);
+  // a page set with them: the paragraphs of the letter in a narrow measure, in the language the patterns are named for
+  const sheet = readFileSync(join(directory, 'letter.dsl'), 'utf8');
+  const parted_sheet = sheet.replace('(make paragraph space-after: 5pt', "(make paragraph hyphenate?: #t language: 'ZZ quadding: 'justify end-indent: 95mm space-after: 5pt");
+  check(parted_sheet !== sheet, 'the stylesheet of the letter is as this test takes it to be');
+  const more = { '/work/parted.dsl': new TextEncoder().encode(parted_sheet) };
+  const whole = await open(desk, 'letter.xml', 'parted.dsl', 'xml.dcl', more);
+  for (const [name] of patterns_wanted(patterns, [])) more['/hyphenation/' + name] = await desk.pattern(name);
+  const parted = await open(desk, 'letter.xml', 'parted.dsl', 'xml.dcl', more);
+  // (a hyphen the engine sets at the end of a line is text of no element)
+  const hyphens = editor => editor.geometry.lines.filter(l => l.others.some(o => o.text === '-' || o.text === '\u2010')).length;
+  const said = editor => JSON.stringify(editor.description.pages);
+  check(hyphens(whole.editor) === 0 && hyphens(parted.editor) > 0 && said(whole.editor) !== said(parted.editor),
+    `words are parted where the patterns lie before the engine and their directory is named in its environment (${hyphens(parted.editor)} lines end in a hyphen), and stay whole without (${hyphens(whole.editor)})`);
 }
 
 // ---- the fonts the program was started with ----
@@ -647,4 +678,4 @@ if (directory) {
 }
 
 if (failed) { console.log(`dazy-app: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-app: PASS (${checks} checks: what the server refuses; the font files it was started with, said and read, and a page set with one; a letter read from the directory through it, set, typed into and saved where it lies; a file another hand wrote left alone; keys that do not wait for their pages; a letter of three files saved into the file that changed; the PDF written beside the text; a chapter made a file of its own, its file named anew, taken out with its file and brought in again, and taken back; files that changed in the directory taken in, with what was changed here, and as they lie there where both changed the same lines; a file that is gone made again; a stylesheet made from the document type, written into the directory and named as its own)`);
+console.log(`dazy-app: PASS (${checks} checks: what the server refuses; the font files it was started with, said and read, and a page set with one; the files of patterns words are parted by, of the directory it was started with and of the user's settings, and a page set with them; a letter read from the directory through it, set, typed into and saved where it lies; a file another hand wrote left alone; keys that do not wait for their pages; a letter of three files saved into the file that changed; the PDF written beside the text; a chapter made a file of its own, its file named anew, taken out with its file and brought in again, and taken back; files that changed in the directory taken in, with what was changed here, and as they lie there where both changed the same lines; a file that is gone made again; a stylesheet made from the document type, written into the directory and named as its own)`);

@@ -145,7 +145,7 @@ export class View {
   // its table are known without it. `blocks_wait` is how long after a
   // page was set what it says is written beside it, in milliseconds (0:
   // at once).
-  constructor(editor, container, { scale = 1.5, bytes_of = () => null, label = 'Document', page_label = (page, pages) => `Page ${page} of ${pages}`, announce = announced, roles = {}, blocks_wait = 300, patience = 1500 } = {}) {
+  constructor(editor, container, { scale = 1.5, bytes_of = () => null, label = 'Document', page_label = (page, pages) => `Page ${page} of ${pages}`, announce = announced, roles = {}, blocks_wait = 300, patience = 1500, tab_stays = false } = {}) {
     this.editor = editor;
     this.container = container;
     this.scale = scale;
@@ -154,6 +154,13 @@ export class View {
     this.announce = announce;
     this.roles = roles;
     this.blocks_wait = blocks_wait;
+    // THE TAB KEY STAYS IN THE TEXT (`tab_stays`: a page that is the
+    // document's own): where it is no command -- in a table it goes from
+    // cell to cell, in an item it makes the item deeper -- it does
+    // nothing, and the keys stay where they are. Without it the key is
+    // the browser's there and goes on to the next thing of the page that
+    // takes keys, as in any page; with it Shift+Tab still does.
+    this.tab_stays = tab_stays;
     // the timer that waits before what the pages say is written anew
     this.blocks_timer = null;
     // what the text area was given, or was last seen to hold
@@ -388,10 +395,13 @@ export class View {
     // said to whoever listens: `on_refused`, with the core's reason)
     const asked = !this.on_refused ? command : async () => {
       const core = this.editor.core, before = await core.refusals();
+      this.editor.declined = null;
       const done = await command();
       if (done === false && await core.refusals() !== before) {
         const why = await core.refusal();
-        this.on_refused({ ...why, name: why.node >= 0 && await core.kind(why.node) === 1 ? await core.name(why.node) : '' });
+        // (`asked`: which of the editor's commands it was, where the
+        // command says so -- Editor `declined`)
+        await this.on_refused({ ...why, name: why.node >= 0 && await core.kind(why.node) === 1 ? await core.name(why.node) : '', asked: this.editor.declined });
       }
       return done;
     };
@@ -605,6 +615,7 @@ export class View {
     else if (key === 'Tab' && this.in_table && !command && !event.altKey) run = () => editor.tab(event.shiftKey ? -1 : 1);
     // (in an item that holds paragraphs: one deeper, with Shift less deep)
     else if (key === 'Tab' && this.in_item && !command && !event.altKey) run = () => editor.item_level(event.shiftKey ? -1 : 1);
+    else if (key === 'Tab' && this.tab_stays && !command && !event.altKey && !event.shiftKey) { event.preventDefault(); return; }
     else if (command && lower === 'a') run = () => editor.select_all();
     else if (command && MARKS[lower] && editor.marks[MARKS[lower]]) run = () => editor.toggle(MARKS[lower]);
     else if (command && !event.shiftKey && lower === 'z') run = () => editor.undo();
@@ -614,10 +625,20 @@ export class View {
     this.run(run);
   }
 
-  // how many lines a page up or down goes: those a page of the document has
+  // How many lines a page up or down goes: those the fullest page of the
+  // document has, less one -- lines side by side (the cells of a row) one
+  // line, those of a footnote none. (Not those of the FIRST page: a book
+  // begins with a title page of two lines, and the keys went one line.)
   #lines_a_page() {
-    const lines = this.editor.geometry.lines.filter(l => l.page === 0 && l.runs.length > 0).length;
-    return Math.max(1, lines - 1);
+    const heights = new Map();
+    for (const l of this.editor.geometry.lines) {
+      if (l.runs.length === 0 || l.note !== undefined) continue;
+      if (!heights.has(l.page)) heights.set(l.page, new Set());
+      heights.get(l.page).add(l.top);
+    }
+    let most = 0;
+    for (const tops of heights.values()) most = Math.max(most, tops.size);
+    return Math.max(1, most - 1);
   }
 
   // What the elements whose names `roles` or the editor's handles know

@@ -220,6 +220,26 @@ define Session
     ; a line of the file and the indentation of the next -- is the one
     ; space a page sets it as, and is found as one
     var kept_lines: ref[Array[u32]]
+
+    ; WHAT IS COPIED AS TEXT IS AS THE PAGE SETS IT (`be_flowed`): a run of
+    ; white space of the file -- the end of a line and the indentation of
+    ; the next -- is one space, none stands at the beginning or the end of
+    ; a paragraph, and an element that comes and goes as a whole and holds
+    ; no text is said by a mark (0xFFFC) for whoever knows what the page
+    ; shows for it. Without it the text is as the file has it.
+    var flowed: bool
+    ; ... and the elements said by such a mark in what was last copied, in
+    ; their order (`selected`, `selected_wholes`)
+    var wholes: ref[Array[u32]]
+
+    ; MORE OF WHAT THE SPELLING DOES NOT LOOK AT (`unspelled_written` 3):
+    ; an address written out -- a word behind which "://" stands, and
+    ; what follows it up to the next white space --,
+    var unspelled_addresses: bool
+    ; and the names of the elements a word does not reach over
+    ; (`spelled_apart`): the last word before one and the first word in it
+    ; are two words though no white space parts them
+    var apart_names: ref[Array[u32]]
 )
 {
     ; The document at `path`, read as Load.parse reads it, as a session on
@@ -279,7 +299,7 @@ define Session
         let source_page Page.allocate_page()
         let source Source.read(source_page, t, dtd, path)
         status := 0
-        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, 2, NONE, 0, 0, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source, String(), false, false, NONE, 0, String^home(Load.hints(ps)), false, NONE, false, NONE, false, 0, NONE, 0, false, NONE, 0, false, Array[u32]^home())
+        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, 2, NONE, 0, 0, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source, String(), false, false, NONE, 0, String^home(Load.hints(ps)), false, NONE, false, NONE, false, 0, NONE, 0, false, NONE, 0, false, Array[u32]^home(), false, Array[u32]^home(), false, Array[u32]^home())
     }
 
     ; the pages of the session go back; the one it was opened on is its
@@ -2570,6 +2590,13 @@ define Session
         exact := on
     }
 
+    ; what is copied as text is as the page sets it from now on, or as the
+    ; file has it again (see `flowed`)
+    procedure be_flowed(mutable this: ref[Session], on: bool)
+    {
+        flowed := on
+    }
+
     ; an element text is typed into where a caret stands at its end or its
     ; beginning: one that makes no paragraph, has content, and is the user's
     function open_inline(this: Session, e: u32) returns bool
@@ -2669,6 +2696,7 @@ define Session
     procedure selected(mutable this: ref[Session], breaker: String) returns String
     {
         var out StringBuilder()
+        wholes.clear()
         let n0 kept_node[0]
         let n1 kept_node[1]
         if (n0 = NONE) || (n1 = NONE)
@@ -2705,6 +2733,10 @@ define Session
         var top_rank: u32 0
         var end_top: u32 NONE
         var end_rank: u32 0
+        ; (`flowed`: a run of white space crossed that is one space before
+        ; the next character; something of this paragraph was said)
+        var waits false
+        var begun false
         var more true
         while more
         {
@@ -2766,38 +2798,100 @@ define Session
                     more := false
                 else
                 {
-                    if crossed = 0x0A
+                    ; (as the page sets it: white space of the text of a
+                    ; paragraph that does not keep its lines waits -- for
+                    ; the next character, before which it is one space, or
+                    ; for the end of the paragraph, where it is none)
+                    var white false
+                    if flowed && is_white(crossed)
+                    {
+                        white := (crossed <> 0x0A) || (block_of(h) = block_of(nh))
+                        if white
+                            white := runs_as_one(nh)
+                    }
+                    if white
+                    {
+                        if begun
+                            waits := true
+                    }
+                    else if crossed = 0x0A
                     {
                         if into = false
                             out.append(0x0A as char)
-                    }
-                    else if crossed = 0xFFFC
-                    {
-                        var e: u32 NONE
-                        if nat > 0
-                            unit(nh, nat - 1, &e)
-                        if tree.is_element(e) && (breaker.get_length() > 0)
+                        ; (the boundary of two paragraphs, where the step
+                        ; left one: what waited is at its end)
+                        if block_of(h) <> block_of(nh)
                         {
-                            if tree.name_of(e).equals(breaker)
-                                out.append(0x0A as char)
+                            waits := false
+                            begun := false
                         }
                     }
-                    else if crossed = C_ATOM
-                    {
-                        ; what was crossed as a whole: all its text
-                        var e: u32 NONE
-                        if nat > 0
-                            unit(nh, nat - 1, &e)
-                        if tree.is_element(e)
-                            all_text(e, &out)
-                    }
                     else
-                        Tree.write_character(&out, crossed)
+                    {
+                        if waits
+                            out.append(0x20 as char)
+                        waits := false
+                        begun := true
+                        if crossed = 0xFFFC
+                        {
+                            var e: u32 NONE
+                            if nat > 0
+                                unit(nh, nat - 1, &e)
+                            if tree.is_element(e) && (breaker.get_length() > 0)
+                            {
+                                if tree.name_of(e).equals(breaker)
+                                {
+                                    out.append(0x0A as char)
+                                    begun := false
+                                }
+                            }
+                        }
+                        else if crossed = C_ATOM
+                        {
+                            ; what was crossed as a whole: all its text
+                            var e: u32 NONE
+                            if nat > 0
+                                unit(nh, nat - 1, &e)
+                            if tree.is_element(e)
+                            {
+                                let before out.get_length()
+                                all_text(e, &out)
+                                ; (it holds none: a mark for what the page
+                                ; shows in its place)
+                                if flowed && (out.get_length() = before)
+                                {
+                                    Tree.write_character(&out, 0xFFFC)
+                                    wholes.add(e)
+                                }
+                            }
+                        }
+                        else
+                            Tree.write_character(&out, crossed)
+                    }
                     into := false
                     h := nh
                     at := nat
                 }
             }
+        }
+        out.to_string()
+    }
+
+    ; The elements that come and go as a whole and hold no text in what
+    ; `selected` last said, each a mark there (`flowed`): their indexes in
+    ; the order of the document, a line each.
+    procedure selected_wholes(mutable this: ref[Session]) returns String
+    {
+        var out StringBuilder()
+        var i: size_t 0
+        while i < wholes.get_length()
+        {
+            if tree.in_document(wholes[i])
+            {
+                out.append(element_index(wholes[i]) as int)
+                out.append("\n")
+            }
+            i := i + 1
         }
         out.to_string()
     }
@@ -5572,6 +5666,56 @@ define Session
             unspelled_capitals := true
         if how = 2
             unspelled_mixed := true
+        if how = 3
+            unspelled_addresses := true
+    }
+
+    ; a word does not reach over the tags of elements of this name: what
+    ; stands before one and what it begins with are two words
+    procedure spelled_apart(mutable this: ref[Session], name: String)
+    {
+        let n tree.intern(name)
+        var i: size_t 0
+        while i < apart_names.get_length()
+        {
+            if apart_names[i] = n
+                return
+            i := i + 1
+        }
+        spell_rules := spell_rules + 1
+        apart_names.add(n)
+    }
+
+    ; whether a tag of such an element lies between two holders
+    function parted(this: Session, a: u32, b: u32) returns bool
+    {
+        if (apart_names.get_length() = 0) || (a = b)
+            return false
+        let c common(a, b)
+        var side 0
+        while side < 2
+        {
+            var n a
+            if side = 1
+                n := b
+            while (n <> NONE) && (n <> c) && (n <> 0)
+            {
+                if tree.is_element(n)
+                {
+                    let name tree.name_number(n)
+                    var i: size_t 0
+                    while i < apart_names.get_length()
+                    {
+                        if apart_names[i] = name
+                            return true
+                        i := i + 1
+                    }
+                }
+                n := tree.parent_of(n)
+            }
+            side := side + 1
+        }
+        false
     }
 
     ; whether a word is one of those (see `unspelled_written`)
@@ -6036,6 +6180,9 @@ define Session
         var chosen: int 0 - 1
         var ended true
         var going true
+        ; (in an address written out: nothing is a word up to the next
+        ; white space)
+        var address false
         while going
         {
             var nh h
@@ -6044,6 +6191,39 @@ define Session
             if c = 0x2019
                 c := 0x27
             var sort sort_of(c)
+            ; (a word does not reach over the tag of an element that parts
+            ; words: it ends here, and the character is looked at again)
+            var again false
+            if (sort = 1) && (word.get_length() > 0)
+            {
+                if parted(eh, nh)
+                {
+                    again := true
+                    c := 0x20
+                    sort := 2
+                }
+            }
+            if address
+            {
+                if is_white(c) || (c = NONE) || (c = 0xFFFC)
+                    address := false
+                else if sort = 1
+                    sort := 2
+            }
+            else if unspelled_addresses && (c = 0x3A) && (word.get_length() > 0)
+            {
+                ; "://" behind a word: the word is the scheme of an address
+                var ph nh
+                var pat nat
+                if advance(&ph, &pat, true) = 0x2F
+                {
+                    if advance(&ph, &pat, true) = 0x2F
+                    {
+                        address := true
+                        word.clear()
+                    }
+                }
+            }
             if (c = 0x2D) && (word.get_length() > 0)
             {
                 ; a hyphen between two letters is in the word
@@ -6160,8 +6340,11 @@ define Session
                 }
             }
             last := c
-            h := nh
-            at := nat
+            if again = false
+            {
+                h := nh
+                at := nat
+            }
         }
         ended
     }

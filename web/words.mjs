@@ -65,6 +65,10 @@ export function words(menu, editor, view, { learned = null, more = null } = {}) 
     menu.style.top = y + 'px';
     menu.style.display = 'block';
     if (keyboard) menu.querySelector('button')?.focus();
+    // (asked for with the pointer, the keys stay in the text: the other
+    // button on a page took them from it, and behind the Escape key that
+    // closes the menu what was typed went nowhere)
+    else view.input.focus({ preventScroll: true });
   };
   document.addEventListener('mousedown', event => { if (!menu.contains(event.target)) close(); });
   document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });

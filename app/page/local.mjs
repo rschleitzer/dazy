@@ -40,7 +40,7 @@ import { Core, LOCKED, ATOMIC, REFUSED, INVALID } from './core.mjs';
 import { Session } from './engine.mjs';
 import { Editor, prolog_of, FILE_WHY } from './editor.mjs';
 import { View } from './view.mjs';
-import { Desk, Texts, Watch, is_read, fonts_wanted } from './desk.mjs';
+import { Desk, Texts, Watch, is_read, fonts_wanted, patterns_wanted } from './desk.mjs';
 import { Outfit } from './outfit.mjs';
 import { EngineBeside } from './beside.mjs';
 import { bar } from './bar.mjs';
@@ -195,6 +195,16 @@ try {
     row.append(button, note);
     into.append(row);
   };
+  // whether a document of the directory is DocBook, by its document element
+  const docbook_lies = async () => {
+    try {
+      for (const [path] of (await desk.tree()).filter(([path]) => /\.xml$/i.test(path) && is_read(path))) {
+        const bytes = await desk.read(path);
+        if (is_document(bytes) && DOCBOOK.has((/<!DOCTYPE\s+([^\s>\[]+)/.exec(new TextDecoder().decode(bytes.subarray(0, 4000))) ?? [])[1])) return true;
+      }
+    } catch (error) { console.error(error); }
+    return false;
+  };
   const offer_book = into => offer(into, own => `begin a book here: book.xml, and the outfit for DocBook (version ${own.version}) in docbook/`, () => outfit.begin());
   // (a document of the directory as an address of this page)
   const document_at = path => {
@@ -270,8 +280,10 @@ try {
     }
     // (and where it has no copy of the outfit for DocBook: that laid there,
     // in a directory without anything with a book begun)
+    // (the outfit only where a document of the directory is DocBook: a
+    // memo of a document type of its own has nothing of DocBook's stylesheets)
     if (!has_xml) await offer_book(said);
-    else if (copies.length === 0) await offer(said, own => `lay the outfit for DocBook here (version ${own.version}, into docbook/): a DocBook document is then set with its stylesheets`, () => outfit.lay('docbook'));
+    else if (copies.length === 0 && await docbook_lies()) await offer(said, own => `lay the outfit for DocBook here (version ${own.version}, into docbook/): a DocBook document is then set with its stylesheets`, () => outfit.lay('docbook'));
   } else if (!name) {
     document.title = `${name_of(directory.path)} — dazy`;
   } else {
@@ -369,7 +381,29 @@ try {
         families.length = 0;
       }
     }
-    const engine_given = { env: { DAZZLE_FONTS: families.length > 0 ? '/fonts' : '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work' };
+    // THE PATTERNS WORDS ARE PARTED BY: the files the program has (it was
+    // started with --hyphenation, or the settings of the user name their
+    // directories) are laid before the engine, which reads those of the
+    // language a stylesheet says a text is in -- the pages, and the PDF,
+    // are then those an engine started on this machine with these
+    // directories in DAZZLE_HYPHENATION sets. Without any the words stay
+    // whole (?hyphenation=none: also where there are some).
+    const parted = [];
+    if (asked.get('hyphenation') !== 'none') {
+      try {
+        const decoder = new TextDecoder();
+        const texts = Object.keys(files).filter(path => /\.xml$/i.test(path)).map(path => decoder.decode(files[path]));
+        const wanted = patterns_wanted(await desk.patterns(), texts);
+        await Promise.all(wanted.map(async ([file]) => { files['/hyphenation/' + file] = await desk.pattern(file); }));
+        for (const [file, language] of wanted) if (file.endsWith('.pat.txt') && !parted.includes(language)) parted.push(language);
+        parted.sort();
+      } catch (error) {
+        console.error(error);
+        for (const path of Object.keys(files)) if (path.startsWith('/hyphenation/')) delete files[path];
+        parted.length = 0;
+      }
+    }
+    const engine_given = { env: { DAZZLE_FONTS: families.length > 0 ? '/fonts' : '', ...(parted.length > 0 ? { DAZZLE_HYPHENATION: '/hyphenation' } : {}), SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work' };
     const engine = typeof Worker === 'function' && asked.get('engine') !== 'here'
       ? new EngineBeside(engine_module, { ...engine_given, files })
       : new Session(engine_module, { ...engine_given, files: new MemoryFiles(files) });
@@ -424,6 +458,8 @@ try {
     // (what is in no language of its own is in the one `?language=` names,
     // or the handles; without either, in that of the first dictionary)
     const spelling = { ...(handles.spelling ?? {}), ...(asked.get('language') ? { rest: asked.get('language') } : {}) };
+    // (an address written out is no text of a language, whatever the handles say)
+    spelling.ignore = [...new Set([...(spelling.ignore ?? []), 'addresses'])];
     // (the arrow keys rest between elements on their way out of a paragraph,
     // unless the handles say otherwise: here the structure is edited with the text)
     // THE BAR IS OUT OF THE DOCUMENT TYPE: its buttons are elements, by
@@ -434,7 +470,7 @@ try {
     // the Enter key makes, what a list is, and what comes in from the
     // clipboard as bold.
     const pretended = (asked.get('bar') ?? handles.bar ?? (files['/work/' + handles_name] ? 'handles' : 'elements')) === 'handles';
-    const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration, stops: true, exact: true, written: true, ...handles, spelling });
+    const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration, stops: true, exact: true, written: true, flowed: true, carries: true, onward: true, ...handles, spelling });
     started = performance.now();
     const opened = await editor.open(name);
     if (opened.status !== 0) throw new Error(`${name} is not opened (${opened.status})\n${opened.messages}`);
@@ -460,7 +496,7 @@ try {
       await as_shown();
     };
     await settle();
-    const view = new View(editor, document.getElementById('pages'), { roles: handles.roles ?? {}, bytes_of: path => files[path.startsWith('/') ? path : '/work/' + path] ?? null });
+    const view = new View(editor, document.getElementById('pages'), { roles: handles.roles ?? {}, tab_stays: true, bytes_of: path => files[path.startsWith('/') ? path : '/work/' + path] ?? null });
     await view.refresh();
     // (who shows what the selection has is told after every command)
     const told = [];
@@ -667,9 +703,32 @@ try {
     await show();
     // (and what is told after every command, of the place the caret begins at)
     await view.run(() => {});
+    // THE KEYS ARE IN THE TEXT from the beginning: the caret stands at the
+    // first place of the document, and what is typed goes there -- a page
+    // just loaded took no key until a click, and a book just begun showed
+    // a white sheet without a caret.
+    if (document.activeElement === document.body || document.activeElement === null) view.input.focus({ preventScroll: true });
+    // ... and they stay there where a click takes nothing: on a button of
+    // the bar that is grey, on the bar beside its buttons (a click on
+    // nothing gave the keys to the page, and what was typed next was lost)
+    top_bar.addEventListener('mousedown', event => {
+      const on = event.target instanceof Element ? event.target : null;
+      if (!on || on.closest('#state')) return;
+      const taking = on.closest('input, select, textarea, a[href], button, [tabindex], [contenteditable="true"]');
+      if (!taking || taking.disabled) event.preventDefault();
+    });
+    // (a browser tells nobody of a click on a button that is disabled: the
+    // text lost the keys to nothing -- seen by where the pointer is)
+    view.input.addEventListener('blur', event => {
+      if (event.relatedTarget) return;
+      setTimeout(() => {
+        if (document.hasFocus() && (document.activeElement === document.body || document.activeElement === null) && top_bar.matches(':hover')) view.input.focus({ preventScroll: true });
+      });
+    });
     const pages = editor.description.pages.length;
     said.textContent = `${name}, set by ${made ? `${stylesheet}, a stylesheet made from the document type (no file yet)` : stylesheet}: ${pages} page${pages === 1 ? '' : 's'}; the directory read in ${read_ms} ms, the document opened and set in ${open_ms} ms`
       + `; ${families.length > 0 ? `the fonts of this machine (${families.join(', ')})` : 'the standard fonts'}`
+      + (parted.length > 0 ? `; words parted by the patterns for ${parted.join(', ')}, where the stylesheet asks for it` : '')
       + (held ? `; saved into ${texts.paths.length === 1 ? 'its file' : `its ${texts.paths.length} files`}${handles_said}`
         : `\nNOT SAVED IN PLACE: the files are not held -- ${WHY[texts.why.why] ?? texts.why.why}${texts.why.path ? ` (${texts.why.path}, byte ${texts.why.at})` : ''}`);
     // THE OUTFIT OF THE DIRECTORY, said: the version of each copy, what was
@@ -761,18 +820,51 @@ try {
       const first = (messages.split('\n').find(line => line.trim()) ?? '').replace(/^dazzle:/, '');
       tell(`not done: the stylesheet does not set the document so${first ? ` -- ${first}` : ''}${back ? '' : ' (and the step is not taken back)'}`, 'wrong');
     };
-    view.on_refused = ({ reason, detail, name: element, missed }) => {
+    // (what a declaration takes at a place is said with what is most
+    // likely meant first -- text, what the handles call a paragraph or a
+    // section, what takes text itself --, eight names of it, and how many
+    // more there are: the whole list is the line's tooltip)
+    let takers = null;
+    const likely = async names => {
+      if (!takers) {
+        const known = [handles.paragraph, ...(handles.blocks ?? []), handles.sections?.title, ...(handles.sections?.levels ?? []).flat(), ...Object.values(handles.lists ?? {}).flatMap(l => [l.list, l.item])].filter(n => typeof n === 'string');
+        let mixed = [], holding = [];
+        try {
+          const declared = await core.elements_declared();
+          mixed = declared.filter(e => e.content === 'mixed' || e.content === 'text').map(e => e.name);
+          holding = declared.filter(e => handles.paragraph && e.holds.includes(handles.paragraph)).map(e => e.name);
+        } catch { /* the names as they come */ }
+        takers = { known: new Map(known.map((n, i) => [n, i])), mixed: new Set(mixed), holding: new Set(holding) };
+      }
+      // (what the document has already is likelier meant than what it has not)
+      const used = new Set();
+      try { for (let i = 0, count = Math.min(await core.elements(), 1500); i < count; i++) used.add(await core.name(await core.element_node(i))); } catch { /* none known */ }
+      const rank = n => n === 'text' ? -1 : (takers.known.has(n) ? takers.known.get(n) : takers.holding.has(n) ? 1000 : takers.mixed.has(n) ? 2000 : 3000) + (used.has(n) ? 0 : 5000);
+      const all = names.map((n, i) => [n, rank(n), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(a => a[0]);
+      return { said: all.length === 0 ? 'nothing' : all.length <= 9 ? all.join(', ') : `${all.slice(0, 8).join(', ')} and ${all.length - 8} more`, whole: all.length > 9 ? all.join(', ') : '' };
+    };
+    view.on_refused = async ({ reason, detail, name: element, missed, asked: command }) => {
       const where = element ? ` (${element})` : '';
       // (of content the document type does not take: what, and what it takes there)
       if (reason === REFUSED.INVALID && missed && element) {
-        const takes = missed.takes.length ? missed.takes.join(', ') : 'nothing';
+        const { said: takes, whole } = await likely(missed.takes);
         tell(`not done: ${missed.how === 'element' ? `${element} does not take ${missed.name} there -- it takes ${takes}`
           : missed.how === 'text' ? `${element} takes no text there -- it takes ${takes}`
             : missed.how === 'nothing' ? `${element} holds nothing`
-              : `${element} would not be whole -- ${takes} must follow`}`, 'wrong');
+              : `${element} would not be whole -- ${missed.takes.length > 1 ? 'one of ' : ''}${takes} must follow`}`, 'wrong', whole ? `it takes: ${whole}` : '');
         return;
       }
+      // (a command that goes one level deeper or less deep, and why not:
+      // the core's reason is of the item or the section, or of nothing)
+      const level = {
+        'item deeper': element ? 'an item goes deeper into the item before it, and this is the first of its list' : 'the caret is in no item of a list',
+        'item out': element ? 'the item is in a list that is in no item: it cannot go less deep' : 'the caret is in no item of a list',
+        'section deeper': !element ? 'the caret is in no section' : reason === REFUSED.NAME ? `${element} is the deepest section the document type has` : `a section goes deeper into the section before it, and no ${element} stands before this one`,
+        'section out': element ? `${element} is in no section: it cannot go less deep` : 'the caret is in no section',
+      }[command];
       const why = reason === REFUSED.PROTECTED ? `this is not to be changed${where}`
+        : reason === REFUSED.CELL ? (await editor.selected() ? 'what is selected reaches over cells of a table, and a change of text stays in one cell -- rows and columns come and go with their buttons' : `a cell of a table does not become two${where}`)
+        : level ? level
         : reason !== REFUSED.INVALID ? 'that cannot be done here'
           : detail === INVALID.IDREF ? `something refers to what would go${where}`
             : detail === INVALID.ID ? `two elements cannot have one ID${where}`
@@ -913,7 +1005,15 @@ try {
       const pages = new Set(made.boxes.map(box => box.page)).size;
       return `${made.boxes.length} part${made.boxes.length === 1 ? '' : 's'} of ${pages} page${pages === 1 ? '' : 's'}`;
     };
-    const on_rule = async (rule, where) => {
+    const on_rule = (rule, where) => {
+      if (rule) return rule_asked(rule, where);
+      // (the caret of the stylesheet is in no rule: what is marked goes --
+      // answered at once, the panel's turn waits for nothing of the pages)
+      if (rule_shown.name === '' && rule_marks.length === 0) return false;
+      unmark().then(() => sheet.say('the marks are taken from the pages'), error => console.error(error));
+      return true;
+    };
+    const rule_asked = async (rule, where) => {
       const said = `${rule.name}${rule.mode ? ` in mode ${rule.mode}` : ''}`;
       if (rule_shown.name === said) { await unmark(); sheet.say('the marks are taken from the pages'); return; }
       await unmark();
@@ -962,7 +1062,12 @@ try {
       if (!sheet || (rules_seen === editor.geometry && rules_scale === view.scale)) return;
       rules_seen = editor.geometry;
       rules_scale = view.scale;
-      if (!rule_shown.id && !sheet.listed) return;
+      // (the list of what set an element is asked anew only while it is
+      // seen: with the panel hidden every key in the document asked the
+      // pages and the language server for a list nobody reads -- it is
+      // asked when the panel is shown again, `sheet_shown`)
+      const listed = sheet.listed && !sheet_root.hidden;
+      if (!rule_shown.id && !listed) return;
       clearTimeout(rules_timer);
       rules_timer = setTimeout(async () => {
         try {
@@ -971,7 +1076,7 @@ try {
             if (made && made.known && made.boxes.length > 0) mark_boxes(made.boxes);
             else { rule_shown.name = ''; rule_shown.id = null; mark_boxes([]); }
           }
-          await sheet.again();
+          if (sheet.listed && !sheet_root.hidden) await sheet.again();
         } catch (error) { console.error(error); }
       }, 120);
     };
@@ -1032,9 +1137,11 @@ try {
     // lets them be -- a page is seen whole across --, never larger than
     // they are without it and not so small that they cannot be read)
     const full_scale = view.scale;
+    // ... and in a window narrower than a page: the page was shown from
+    // its left edge on, and the window scrolled sideways.
     const fit = () => {
       const first = editor.description?.pages[0], room = document.getElementById('pages').clientWidth - 36;
-      const wanted = sheet_root.hidden || !first ? full_scale : Math.max(0.7, Math.min(full_scale, room / (first.width * 96 / 72 / 1000)));
+      const wanted = !first || room <= 0 ? full_scale : Math.max(0.7, Math.min(full_scale, room / (first.width * 96 / 72 / 1000)));
       if (Math.abs(wanted - view.scale) < 0.01) return;
       view.scale = wanted;
       // (every page is drawn anew)
@@ -1049,10 +1156,13 @@ try {
       try { localStorage.setItem('dazy-sheet', on ? '1' : '0'); } catch { /* a page that may keep nothing */ }
       if (on) start_sheet();
       else if (sheet) unmark();
+      // (a list of what set an element was not asked anew while the panel was hidden)
+      if (on && sheet && sheet.listed) setTimeout(() => { sheet.again().catch(error => console.error(error)); }, 150);
       fit();
     };
     window.addEventListener('resize', fit);
     structure_button.addEventListener('click', () => setTimeout(fit, 0));
+    fit();
     sheet_button.addEventListener('mousedown', event => event.preventDefault());
     sheet_button.addEventListener('click', () => { sheet_shown(sheet_root.hidden); if (sheet_root.hidden) view.input.focus({ preventScroll: true }); });
     // "its rules": from the element the caret is in to the rule that set
@@ -1343,7 +1453,7 @@ try {
       await view.run(async () => { for (const word of mine) if (await core.spell_add(word)) kept++; });
     }
     if (spelled.length > 0)
-      said.textContent = `${said.textContent.split('\nspelling')[0]}\nspelling: ${spelled.join(', ')}${files['/work/' + own] ? `; ${kept} words of your own (${own})` : `; words you call right are kept while the page is open (a file ${own} beside the document keeps them)`}`;
+      said.textContent = `${said.textContent.split('\nspelling')[0]}\nspelling: ${spelled.join(', ')}${files['/work/' + own] ? `; ${kept} words of your own (${own})` : `; words you call right are kept while the page is open (a file ${own} at the top of the directory keeps them)`}`;
   }
 } catch (error) {
   said.textContent = String(error && error.message || error);

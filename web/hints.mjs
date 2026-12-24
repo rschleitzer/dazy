@@ -58,7 +58,9 @@
 // Not here: a role that depends on where the caret is (of several
 // candidates the preferred is the role everywhere); a list told by the
 // value of an attribute; a table whose rows stand deeper than in an
-// element in an element of it; a list of terms whose terms are its
+// element of it (its rows are its children, or those of ONE element
+// between -- a body; a document type with more around them says which
+// element is the table by `around`); a list of terms whose terms are its
 // children (the editor's has an entry around a term and what is said of
 // it); the roles `quote`, `image` and `figure`, which the editor has no
 // command for -- all of them are read, checked and kept (`roles`, `left`).

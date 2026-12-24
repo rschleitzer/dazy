@@ -73,7 +73,19 @@ else
   printf 'a font' > "$WORK/fonts/Tiny.ttf"; printf 'a bold font' > "$WORK/fonts/more/Tiny Bold.ttf"
 fi
 printf 'another' > "$WORK/fonts/Other.otf"; printf 'no font' > "$WORK/fonts/notes.txt"
-XDG_CONFIG_HOME="$WORK/config" "$START" --port 0 --fonts "$WORK/fonts" --dictionary "en=$WORK/elsewhere/letter" "$WORK/texts" letter.xml letter.dsl xml.dcl > "$WORK/serve.log" 2>&1 &
+# (the patterns words are parted by: a handful written here for a language
+# that is none -- a break before every vowel --, one directory named when
+# the program is started and one in the settings of the user, which has a
+# file of the same name that is NOT taken, the patterns of a country and
+# a file that is none)
+mkdir -p "$WORK/patterns" "$WORK/patterns2" "$WORK/config/dazy" || exit 1
+printf '%% patterns of no language\n1a\n1e\n1i\n1o\n1u\n' > "$WORK/patterns/hyph-zz.pat.txt"
+printf '%% parted otherwise\nlet-ter\n' > "$WORK/patterns/hyph-zz.hyp.txt"
+printf '%% not taken: the directory named first has one of this name\n1x\n' > "$WORK/patterns2/hyph-zz.pat.txt"
+printf '1y\n' > "$WORK/patterns2/hyph-yy-aa.pat.txt"
+printf 'no patterns' > "$WORK/patterns2/notes.txt"; printf 'none either' > "$WORK/patterns2/zz.pat.txt"
+printf '{"hyphenation": ["%s"]}\n' "$WORK/patterns2" > "$WORK/config/dazy/settings.json"
+XDG_CONFIG_HOME="$WORK/config" "$START" --port 0 --fonts "$WORK/fonts" --hyphenation "$WORK/patterns" --dictionary "en=$WORK/elsewhere/letter" "$WORK/texts" letter.xml letter.dsl xml.dcl > "$WORK/serve.log" 2>&1 &
 server=$!
 address=""
 for _ in $(seq 1 50); do
@@ -82,7 +94,7 @@ for _ in $(seq 1 50); do
   sleep 0.1
 done
 if [ -z "$address" ]; then echo "dazy-app: FAIL (the program did not say its address)"; cat "$WORK/serve.log"; exit 1; fi
-"$NODE" --no-warnings tests/app.mjs "$APP/page" "$address" "$WORK/texts" "$WORK/fonts" "$real"
+"$NODE" --no-warnings tests/app.mjs "$APP/page" "$address" "$WORK/texts" "$WORK/fonts" "$real" "$WORK/patterns" "$WORK/patterns2"
 app=$?
 "$NODE" --no-warnings tests/open.mjs "$APP" tests/data "$WORK/open"
 open=$?

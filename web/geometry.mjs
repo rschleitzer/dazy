@@ -276,7 +276,7 @@ function part_of(page, p, bare, stood, placed) {
     // too) is not this page's to say: `lone`
     if (paragraph < 0 && moded >= 0 && l[7] !== 1 && line_runs.every(r => r[5] < 0 || r[4] < 1) && is_bare(moded)) line.lone = moded;
     for (const [rx, rwidth, op, char, count, element, offset, mode] of line_runs) {
-      if (element < 0 || count < 1) { line.others.push({ x: rx, width: rwidth }); continue; }
+      if (element < 0 || count < 1) { line.others.push({ x: rx, width: rwidth, text: op < 0 ? ' ' : count > 0 && typeof page.ops[op][6] === 'string' ? page.ops[op][6].slice(char, char + count) : '' }); continue; }
       const run = { element, own: offset, count, line: at, local: at, x: rx, width: rwidth, op: op >= 0 ? page.ops[op] : null, char, mode: mode === 1, again: l[7] === 1, xs: null, taken: 0 };
       runs.push(run);
       if (!shown.has(element)) shown.set(element, []);
@@ -459,7 +459,7 @@ export class Geometry {
     for (const part of parts)
       for (const run of part.runs) {
         if (run.taken === taking) lines[run.line].runs.push(run);
-        else lines[run.line].others.push({ x: run.x, width: run.width });
+        else lines[run.line].others.push({ x: run.x, width: run.width, text: !run.op ? ' ' : typeof run.op[6] === 'string' ? run.op[6].slice(run.char, run.char + run.count) : '' });
       }
     // A paragraph made in a mode (a heading, which a stylesheet for books
     // sets in its place and in the contents): the element it was made for
@@ -753,6 +753,15 @@ export class Geometry {
     return { page: l.page, x: mark.x, top: l.top, width: to - mark.x, height: l.height };
   }
 
+  // ... and that text itself: what the page shows for an element that
+  // sets no character of its own ('' where nothing is written for it).
+  written(element) {
+    const box = this.made(element);
+    if (!box || box.width <= 0) return '';
+    const l = this.lines[this.within.get(element)];
+    return l.others.filter(o => o.x >= box.x - 1 && o.x < box.x + box.width).sort((a, b) => a.x - b.x).map(o => o.text ?? '').join('').trim();
+  }
+
   // ... and the elements whose such text a point is in, the innermost
   // last: an element in another may begin where that one begins.
   made_at(page, x, y) {
@@ -1004,6 +1013,21 @@ export class Geometry {
     return null;
   }
 
+  // The next line up or down in the FLOW a line is in, where a page has
+  // footnotes at its foot: from the last line of the text of a page to the
+  // first of the next page's text, not into the footnotes under it; and
+  // out of a footnote as the document goes on -- up from its first line
+  // to the line that calls it, down from its last to the line under that.
+  // Without footnotes on the pages, the next line with a place.
+  #beyond(line, direction) {
+    if (this.notes.size === 0) return this.line_beside(line, direction);
+    const next = this.line_on(line, direction), note = this.lines[line].note;
+    if (next >= 0 || note === undefined) return next;
+    const call = this.call(note);
+    if (!call) return -1;
+    return direction < 0 ? call.line : this.line_on(call.line, 1);
+  }
+
   // The line over (-1) or under (+1) a line for a caret that keeps the
   // column x: the next line in reading order, but among paragraphs side
   // by side the next line of the same paragraph, then the line beyond
@@ -1017,8 +1041,8 @@ export class Geometry {
     if (row && row.first >= 0) {
       const own = this.block_lines.get(from.paragraph) ?? [], at = own.indexOf(line);
       if (at >= 0 && own[at + direction] !== undefined) return own[at + direction];
-      next = this.line_beside(direction > 0 ? row.last : row.first, direction);
-    } else next = this.line_beside(line, direction);
+      next = this.#beyond(direction > 0 ? row.last : row.first, direction);
+    } else next = this.#beyond(line, direction);
     if (next < 0) return -1;
     const there = this.row_of.get(this.lines[next].paragraph);
     if (there && there !== row) {

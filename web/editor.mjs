@@ -89,7 +89,7 @@ export const FILE_WHY = { 1: 'this cannot be a file of its own, or is none', 2: 
   7: 'the file is not declared in the document\'s own file', 8: 'there is no such file', 9: 'the document does not take what that file holds there' };
 
 export class Editor {
-  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [], enter = {}, blocks = [], verbatim = [], inline = {}, sections = null, entries = null, references = null, spelling = null, stops = false, exact = false, written = false }) {
+  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [], enter = {}, blocks = [], verbatim = [], inline = {}, sections = null, entries = null, references = null, spelling = null, stops = false, exact = false, written = false, flowed = false, carries = false, address = null, onward = false }) {
     this.core = core;
     this.engine = engine;
     // THE ARROW KEYS REST BETWEEN ELEMENTS (`stops`): a step left or right
@@ -120,13 +120,50 @@ export class Editor {
     // Without it the click is at the nearest character of the document,
     // beside the element.
     this.written = written;
+    // WHAT IS COPIED AS TEXT IS AS THE PAGE SETS IT (`flowed`): a
+    // paragraph written by hand is broken into lines in its file and
+    // indented, and the text of a copy carried those line ends and
+    // blanks -- put in as text it was three paragraphs. With it a run of
+    // white space is one space and none stands at the ends of a paragraph
+    // (text that keeps its lines, `verbatim`, keeps them), and an element
+    // that goes as a whole and holds no text -- a reference -- is copied
+    // as the text the page shows for it (`Geometry.written`), as text and
+    // as HTML. Without it what is copied is as the file has it.
+    this.flowed = flowed;
+    // THE CLIPBOARD CARRIES MORE THAN BOLD, ITALIC AND LISTS (`carries`):
+    // what comes in as code (code, tt, kbd, samp of HTML), set low or set
+    // high is the mark `code`, `sub`, `sup` of the handles where they
+    // have one, and goes out as such; and the text of a link comes in as
+    // the element the editor was given for an address -- `address`:
+    // { element, attribute }, else the mark `link` of the handles with
+    // the attribute of it that is an address -- where the document type
+    // has it and takes it there. Without it all of that is text.
+    this.carries = carries;
+    this.address = address;
+    this.address_form = undefined;
+    // THE ENTER KEY GOES ON (`onward`): in a heading behind which the
+    // document type takes no paragraph -- the title of a book, behind
+    // which its chapters stand -- it goes to the next place for text
+    // behind the heading, in what the heading is in (the title of the
+    // first chapter); nothing is made, and where nothing stands behind
+    // the heading the key is refused as before. Without it the key is
+    // refused there.
+    this.onward = onward;
+    // which command the document last refused, where the reason the core
+    // gives is told apart only by the command ('item deeper', 'item out',
+    // 'section deeper', 'section out'): for whoever says why (View
+    // `on_refused`, as `asked`). Null before every command of a view.
+    this.declined = null;
+    // (the names told to the core as elements that part words: `whole_unless_shown`)
+    this.parting = new Set();
     // What these documents say of their languages, for the spelling (see
     // `dictionary`): `language` the attributes that say what language a
     // part is in ('xml:lang'), `rest` the language of what says none, and
     // `skip` the elements whose text is not looked at -- what is written
     // in no language of people: code, the name of a file. `ignore`: what
     // is no word by how it is written -- 'capitals' (DTD), 'mixed'
-    // (DocBook, lineWidth).
+    // (DocBook, lineWidth), 'addresses' (https://example.org/a/b: the
+    // word before "://" and what follows up to the next white space).
     this.spelling = { language: [], rest: '', skip: [], ignore: [], ...(spelling ?? {}) };
     this.prolog = prolog;
     this.stylesheet = stylesheet;
@@ -286,15 +323,18 @@ export class Editor {
   // before its first character.
   async open(path) {
     this.synced = false;
+    this.address_form = undefined;
     const opened = await this.core.open(path, { declaration: this.declaration });
     if (opened.status !== 0) return opened;
     if (this.table) await this.core.cell(this.table.cell);
     if (this.plain) await this.core.prefer(this.plain);
     if (this.exact) await this.core.exact(true);
+    if (this.flowed) await this.core.flowed(true);
     for (const name of this.spelling.language) await this.core.spell_language_attribute(name);
     if (this.spelling.rest) await this.core.spell_language(this.spelling.rest);
     for (const name of this.spelling.skip) await this.core.spell_skip(name);
     for (const how of this.spelling.ignore) await this.core.spell_ignore(how);
+    for (const name of this.parting) await this.core.spell_apart(name);
     for (const name of this.islands) await this.core.island(name);
     for (const name of this.blocks) await this.core.block(name);
     for (const name of this.verbatim) await this.core.keeps_lines(name);
@@ -1363,8 +1403,12 @@ export class Editor {
       return true;
     }
     const g = this.geometry;
-    const line = end ? g.line_beside(g.lines.length, -1) : g.line_beside(-1, 1);
+    let line = end ? g.line_beside(g.lines.length, -1) : g.line_beside(-1, 1);
     if (line < 0) return false;
+    // (the end of the document is the end of its TEXT: a footnote at the
+    // foot of the last page stands behind it on the page and before it in
+    // the document)
+    for (let text = line; end && text >= 0; text = g.line_beside(text, -1)) if (g.note_of(text) === undefined) { line = text; break; }
     return this.#go(end ? g.line_end(line) : g.line_start(line), extend);
   }
 
@@ -1483,7 +1527,9 @@ export class Editor {
     for (const [handle, element] of Object.entries(this.marks)) {
       if (element !== name) continue;
       const told = this.told[handle];
-      if (!told) plain = handle;
+      // (of two handles for one element the last -- with `carries` the
+      // first: the one the clipboard has a name for, "sub" before "subscript")
+      if (!told) { if (!this.carries || plain === undefined) plain = handle; }
       else if (told.values.includes(attributes[told.attribute])) return handle;
     }
     const apart = this.apart[name];
@@ -1698,7 +1744,7 @@ export class Editor {
     if (!this.held || !await this.core.kept(FOCUS)) return false;
     this.typing = false;
     await this.core.group();
-    if (!await this.core.item_level(this.list_names, direction < 0)) return false;
+    if (!await this.core.item_level(this.list_names, direction < 0)) { this.declined = direction < 0 ? 'item out' : 'item deeper'; return false; }
     await this.set();
     return true;
   }
@@ -1788,7 +1834,7 @@ export class Editor {
     if (!this.sections || !await this.core.kept(FOCUS)) return false;
     this.typing = false;
     await this.core.group();
-    if (!await this.core.section_level(await this.#ladder(), direction < 0)) return false;
+    if (!await this.core.section_level(await this.#ladder(), direction < 0)) { this.declined = direction < 0 ? 'section out' : 'section deeper'; return false; }
     await this.set();
     return true;
   }
@@ -1960,7 +2006,11 @@ export class Editor {
     const atom = await this.core.atom(node);
     if (atom >= 0) {
       const parent = await this.core.parent(atom), offset = await this.core.offset(atom);
-      await this.core.keep(ANCHOR, parent, offset, true);
+      // (one that is a whole only while the pages show nothing of it --
+      // `whole_unless_shown` --: nothing would show that it is selected,
+      // and the next key would take it away. The caret goes behind it.)
+      const unseen = this.parting.has(await this.core.name(atom));
+      await this.core.keep(ANCHOR, parent, unseen ? offset + 1 : offset, true);
       await this.core.keep(FOCUS, parent, offset + 1, true);
       this.bound = 'before';
       return true;
@@ -2690,7 +2740,21 @@ export class Editor {
         return true;
       }
     }
-    if (!(other ? await this.core.break_paragraph_as(other) : await this.core.break_paragraph())) return false;
+    if (!(other ? await this.core.break_paragraph_as(other) : await this.core.break_paragraph())) {
+      // (a heading behind which no paragraph may stand: on to the next
+      // place for text behind it -- see `onward`)
+      if (!this.onward || !other || await this.selected()) return false;
+      for (let node = await this.core.next(block); node >= 0; node = await this.core.next(node)) {
+        if (await this.core.kind(node) !== 1) continue;
+        const to = await this.core.first_for_text(node);
+        if (to < 0 || !await this.core.keep(FOCUS, to, 0, true)) continue;
+        await this.#collapse();
+        await this.#away();
+        this.bound = 'after';
+        return true;
+      }
+      return false;
+    }
     await this.#changed();
     this.bound = 'after';
     return true;
@@ -3061,15 +3125,18 @@ export class Editor {
   // Whether the pages show an element of a name WHERE IT STANDS: an
   // element in one of them was processed there (it has a mark -- text set
   // only in a mode, as an index sets its terms, is not shown where it
-  // stands), or one without content has text of the stylesheet where it
-  // begins, and no element behind it begins at that point which the text
-  // could be for.
+  // stands), or one that holds no element has its own text set there
+  // (the place of its characters is a showing that is in no mode and in
+  // no line set again), or one without content has text of the
+  // stylesheet where it begins, and no element behind it begins at that
+  // point which the text could be for.
   async shows(name) {
     await this.fresh();
     const g = this.geometry;
     for (const { index, span } of await this.core.named(name)) {
       for (let inner = index + 1; inner < index + span; inner++) if (g.marks.has(inner)) return true;
       if (span > 1) continue;
+      if ((g.runs.get(index) ?? []).some(run => !run.mode && !run.again)) return true;
       const box = g.made(index), line = g.within.get(index);
       if (!box || box.width <= 0) continue;
       let alone = true;
@@ -3086,6 +3153,9 @@ export class Editor {
   async whole_unless_shown(names) {
     const whole = [];
     for (const name of names) {
+      // (shown, it stands in its line with no white space before it: its
+      // first word is a word of its own to the spelling)
+      if (!this.parting.has(name)) { this.parting.add(name); await this.core.spell_apart(name); }
       const shown = await this.shows(name);
       await this.core.protect_as(shown ? 0 : 2, name);
       if (!shown) whole.push(name);
@@ -3098,7 +3168,25 @@ export class Editor {
   // what is selected, as text: a line for every paragraph and every line
   // break in it ('' with nothing selected)
   async copy() {
-    return await this.selected() ? this.core.selected_text(this.line_break) : '';
+    if (!await this.selected()) return '';
+    const text = await this.core.selected_text(this.line_break);
+    if (!this.flowed || !text.includes('\uFFFC')) return text;
+    // (a mark for every element that goes as a whole and holds no text:
+    // what the page shows for it)
+    const shown = await this.#wholes_shown();
+    let next = 0;
+    return text.replace(/\uFFFC/g, () => shown[next++]?.text ?? '');
+  }
+
+  // the elements that go as a whole and hold no text in what the core
+  // last copied as text, in their order, each with the text the page shows
+  // for it: [{ name, text }]
+  async #wholes_shown() {
+    const out = [];
+    await this.fresh();
+    for (const element of await this.core.selected_wholes())
+      out.push({ name: await this.core.name(await this.core.element_node(element)), text: this.geometry.written(element) });
+    return out;
   }
 
   // ---- the clipboard, with marks ----
@@ -3124,13 +3212,31 @@ export class Editor {
     // paragraphs began; `resume`: the line goes on behind them.)
     let nested = -1, resume = false;
     const on = () => { if (resume) { current = { list: null, runs: [] }; paragraphs.push(current); resume = false; } };
+    // (`flowed`: an element that goes as a whole and holds no text is the
+    // text the page shows for it -- those of what is selected, in their
+    // order; in the tokens each is an element that ends where it began)
+    let shown = [];
+    if (this.flowed && (await this.core.selected_text(this.line_break)).includes('\uFFFC')) shown = await this.#wholes_shown();
+    let empty = null;
+    // (the paragraphs whose text does not keep its lines)
+    const flowing = new Set();
+    let keeps = false;
     for (const token of await this.core.selected_tokens()) {
+      if (shown.length > 0) {
+        if (token.close && empty !== null && empty === shown[0].name) {
+          const { text } = shown.shift();
+          if (text && current) current.runs.push({ text, marks: Array.from(new Set(open.slice(0, -1).filter(handle => handle))) });
+        }
+        empty = token.open !== undefined ? token.open : null;
+      }
       if (token.paragraph !== undefined) {
         if (current && open.length > 0 && nested < 0) nested = open.length;
         const list = Object.entries(this.lists).find(([, known]) => known.list === token.parent && known.item === token.paragraph);
         current = { list: list ? list[0] : null, runs: [] };
         paragraphs.push(current);
         resume = false;
+        keeps = this.verbatim.has(token.paragraph);
+        if (!keeps) flowing.add(current);
       } else if (!current) continue;
       else if (token.open !== undefined) {
         on();
@@ -3143,9 +3249,30 @@ export class Editor {
         if (nested >= 0 && open.length < nested) { nested = -1; resume = true; }
       } else {
         on();
+        if (!keeps) flowing.add(current);
         const marks = Array.from(new Set(open.filter(handle => handle)));
         current.runs.push({ text: token.text, marks });
       }
+    }
+    // (`flowed`: a run of white space of the file is the one space the
+    // page sets it as, and none stands at the ends of a paragraph -- but
+    // in text that keeps its lines)
+    if (this.flowed) for (const paragraph of paragraphs) {
+      if (!flowing.has(paragraph)) continue;
+      let spaced = true;
+      for (const run of paragraph.runs) {
+        if (run.br) { spaced = true; continue; }
+        run.text = run.text.replace(/[ \t\r\n]+/g, ' ');
+        if (spaced && run.text.startsWith(' ')) run.text = run.text.slice(1);
+        if (run.text !== '') spaced = run.text.endsWith(' ');
+      }
+      for (let i = paragraph.runs.length - 1; i >= 0; i--) {
+        const run = paragraph.runs[i];
+        if (run.br) break;
+        run.text = run.text.replace(/ +$/, '');
+        if (run.text !== '') break;
+      }
+      paragraph.runs = paragraph.runs.filter(run => run.br || run.text !== '');
     }
     return paragraphs;
   }
@@ -3153,7 +3280,7 @@ export class Editor {
   // ... and as HTML ('' with nothing selected)
   async copy_html() {
     const paragraphs = await this.copy_rich();
-    return paragraphs.length > 0 ? to_html(paragraphs) : '';
+    return paragraphs.length > 0 ? to_html(paragraphs, { more: this.carries }) : '';
   }
 
   // the marks of the `count` characters just typed before the caret made
@@ -3161,9 +3288,17 @@ export class Editor {
   async #marks_typed(count, wanted) {
     const focus = await this.core.kept(FOCUS);
     await this.core.keep(ANCHOR, focus.holder, focus.at - count, false);
+    // (two handles may be one element -- "sub" of the hints and
+    // "subscript" of a list to choose from: it is asked once, and wanted
+    // where one of its handles is)
+    const form = handle => `${this.marks[handle]}\t${handle in this.told ? JSON.stringify(this.told[handle]) : ''}`;
+    const asked = new Set(), want = new Set(wanted.filter(handle => handle in this.marks).map(form));
     for (const handle of Object.keys(this.marks)) {
+      const is = form(handle);
+      if (asked.has(is)) continue;
+      asked.add(is);
       const has = await this.#has(handle);
-      if (has !== wanted.includes(handle)) await this.#put(handle, !has);
+      if (has !== want.has(is)) await this.#put(handle, !has);
     }
     await this.#collapse();
   }
@@ -3200,6 +3335,7 @@ export class Editor {
         if (run.text === '' || !await this.core.type(run.text)) continue;
         any = true;
         await this.#marks_typed(Array.from(run.text).length, run.marks ?? []);
+        if (run.href && this.carries) await this.#linked(Array.from(run.text).length, run.href);
       }
       if (known && (!first || bare)) {
         if (!this.held) await this.core.list_on(known.list, known.item, this.plain, this.list_names);
@@ -3220,8 +3356,38 @@ export class Editor {
     return this.#changed();
   }
 
+  // The element an address comes in as (`carries`): { element, attribute }
+  // -- the one the editor was given, else the mark `link` of the handles
+  // with the attribute of it that is an address (href, with any prefix,
+  // or url) --, where the document type declares it so; null else.
+  async #address() {
+    if (this.address_form !== undefined) return this.address_form;
+    this.address_form = null;
+    const link = this.marks.link;
+    const element = this.address?.element ?? (typeof link === 'string' ? link : link?.element);
+    if (!element) return null;
+    const declared = await this.core.declared_named(element);
+    const attribute = this.address?.attribute ?? declared.find(d => /(^|:)href$|^url$/.test(d.name))?.name;
+    if (attribute && declared.some(d => d.name === attribute)) this.address_form = { element, attribute };
+    return this.address_form;
+  }
+
+  // the `count` characters just typed before the caret lead to an
+  // address: in the element for one, where the document takes it there
+  async #linked(count, href) {
+    const form = await this.#address();
+    if (!form) return;
+    const focus = await this.core.kept(FOCUS);
+    await this.core.keep(ANCHOR, focus.holder, focus.at - count, false);
+    if (await this.core.mark(form.element)) {
+      const whole = await this.element_selected();
+      if (!(whole && whole.name === form.element && await this.core.set_attribute(whole.node, form.attribute, href))) await this.core.unmark(form.element);
+    }
+    await this.#collapse();
+  }
+
   // HTML put in at the caret: what of it this editor has elements for
-  async paste_html(html) { return this.paste_rich(from_html(html)); }
+  async paste_html(html) { return this.paste_rich(from_html(html, { more: this.carries })); }
 
   // what is selected goes, and is the answer; null where it may not go
   async cut() {

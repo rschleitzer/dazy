@@ -100,7 +100,7 @@ const STYLE = `
 .dazy-card > select { max-width: 100%; box-sizing: border-box; }
 .dazy-card:focus-within .entries button.chosen { background: #cfdcf8; border-color: #6d8fe0; }
 .dazy-card.dazy-offer { box-shadow: 0 1px 7px rgba(0, 0, 0, .2); }
-.dazy-card.dazy-offer:not(:focus-within) { max-height: 11.5em; }
+.dazy-card.dazy-offer:not(:focus-within) { max-height: max(11.5em, min(var(--room, 11.5em), 45vh)); }
 .dazy-extent { outline: 1.5px solid rgba(206, 60, 40, .85); outline-offset: 2px; border-radius: 2px; background: rgba(206, 60, 40, .05); }
 `;
 
@@ -154,7 +154,11 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
     }
     if (open.anchor !== view.gap) { card.style.top = Math.max(4, Math.min(box.bottom + 3, window.innerHeight - 260)) + 'px'; return; }
     const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top')) || 0;
-    const under = box.bottom + 7, over = box.top - 7 - card.offsetHeight;
+    // (what is shown of itself there is as high as the window has room for
+    // on its side of the caret, up to less than half of the window: `--room`)
+    const under = box.bottom + 7, below = window.innerHeight - under - 8, above = box.top - 7 - bar - 4;
+    card.style.setProperty('--room', Math.floor(Math.max(below, above)) + 'px');
+    const over = box.top - 7 - card.offsetHeight;
     card.style.top = (under + card.offsetHeight > window.innerHeight && over >= bar ? over : under) + 'px';
     card.style.visibility = box.bottom < bar || box.top > window.innerHeight ? 'hidden' : '';
   };
