@@ -2,6 +2,7 @@
 // a document of it saved where it lies.
 //
 //   const desk = new Desk();                      // the server the page came from
+//   const desk = new Desk('', key);               // ... and ONE of the directories it has open
 //   const { files } = await desk.files();         // what a document may need, by '/work/<path>'
 //   ... a Core and an Engine over those files, the document opened ...
 //   const texts = new Texts(core, desk);
@@ -55,24 +56,57 @@ export const same_bytes = (a, b) => {
 };
 
 export class Desk {
-  constructor(base = '') {
+  // `key`: the directory this desk is at, of those the server has open
+  // ('' for the one the server was started with). What is asked of a
+  // directory is asked under it (`at`); the fonts and the dictionaries
+  // are the machine's, and the server's (`base`).
+  constructor(base = '', key = '') {
     this.base = base.replace(/\/$/, '');
+    this.key = key;
+    this.at = key ? `${this.base}/d/${encodeURIComponent(key)}` : this.base;
   }
 
-  #file(path) { return `${this.base}/file/${path.split('/').map(encodeURIComponent).join('/')}`; }
+  #file(path) { return `${this.at}/file/${path.split('/').map(encodeURIComponent).join('/')}`; }
 
-  async #asked(path) {
-    const answer = await fetch(this.base + path, { cache: 'no-store' });
+  async #asked(path, of = this.at) {
+    const answer = await fetch(of + path, { cache: 'no-store' });
     if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
     return answer.json();
   }
 
-  // what the server was started with: { document, stylesheet, declaration,
-  // dictionaries } -- the last the languages it has dictionaries for
+  // what the directory is opened with: { document, stylesheet, declaration,
+  // directory, dictionaries } -- `directory`: { key, path }, null where
+  // none is open here; the last the languages the server has
+  // dictionaries for
   config() { return this.#asked('/config'); }
 
   // the files of the directory: [[path, bytes, when it was written (ms)], ...]
   tree() { return this.#asked('/tree'); }
+
+  // WHAT THERE IS TO OPEN: { started, dialog, directories } -- the key of
+  // the directory the server was started with ('' without one), whether
+  // a directory can be asked for on this system, and the directories
+  // opened last, [{ key, path }], the last first
+  last() { return this.#asked('/desk', this.base); }
+
+  // A DIRECTORY OPENED: the user is asked for one, in the system's own
+  // dialog -- the page names no path. { key, path } of the one chosen;
+  // { none: true } where none was; { status } for anything else (501: no
+  // dialog on this system; 409: one is open already).
+  async open() {
+    const answer = await fetch(`${this.base}/open`, { method: 'PUT', headers: { 'X-Dazy': '1' } });
+    if (answer.status === 200) return answer.json();
+    return answer.status === 204 ? { none: true } : { status: answer.status };
+  }
+
+  // the settings of the directory written (its .dazy/settings.json):
+  // { document, stylesheet, declaration } -- each a file of the directory,
+  // and what is not named stays; true when it is
+  async settle(settings) {
+    const named = Object.entries(settings).filter(([, path]) => path).map(([name, path]) => `${name}=${encodeURIComponent(path)}`).join('&');
+    const answer = await fetch(`${this.at}/settings?${named}`, { method: 'PUT', headers: { 'X-Dazy': '1' } });
+    return answer.status === 204;
+  }
 
   // a file, as its bytes
   async read(path) {
@@ -87,7 +121,7 @@ export class Desk {
   async write_pdf(document, bytes, piece = 8 << 20) {
     // (in pieces: the PDF of a book is larger than the server takes at once)
     for (let at = 0; at === 0 || at < bytes.length; at += piece) {
-      const answer = await fetch(`${this.base}/pdf/${document.split('/').map(encodeURIComponent).join('/')}?at=${at}`,
+      const answer = await fetch(`${this.at}/pdf/${document.split('/').map(encodeURIComponent).join('/')}?at=${at}`,
         { method: 'PUT', headers: { 'X-Dazy': '1', 'Content-Type': 'application/pdf' }, body: bytes.subarray(at, at + piece) });
       if (answer.status !== 204) return false;
     }
@@ -108,7 +142,7 @@ export class Desk {
   // The font files of this machine, [[name, bytes], ...], and one of them
   // by its place in that list -- what an engine started on this machine
   // sets with.
-  fonts() { return this.#asked('/fonts'); }
+  fonts() { return this.#asked('/fonts', this.base); }
   async font(n) {
     const answer = await fetch(`${this.base}/font/${n}`);
     if (!answer.ok) throw new Error(`the font ${n}: ${answer.status}`);
@@ -125,7 +159,7 @@ export class Desk {
   // a part of a document is written into that became a file of its own;
   // true when it is, false also where there is such a file
   async make(path, bytes) {
-    const answer = await fetch(`${this.base}/new/${path.split('/').map(encodeURIComponent).join('/')}`,
+    const answer = await fetch(`${this.at}/new/${path.split('/').map(encodeURIComponent).join('/')}`,
       { method: 'PUT', headers: { 'X-Dazy': '1', 'Content-Type': 'application/octet-stream' }, body: bytes });
     return answer.status === 204;
   }
@@ -133,7 +167,7 @@ export class Desk {
   // a file of the directory named anew, to a name no file has; true when
   // it is
   async move(from, path) {
-    const answer = await fetch(`${this.base}/move/${path.split('/').map(encodeURIComponent).join('/')}?from=${encodeURIComponent(from)}`,
+    const answer = await fetch(`${this.at}/move/${path.split('/').map(encodeURIComponent).join('/')}?from=${encodeURIComponent(from)}`,
       { method: 'PUT', headers: { 'X-Dazy': '1' } });
     return answer.status === 204;
   }

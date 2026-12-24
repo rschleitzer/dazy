@@ -1,18 +1,61 @@
 ; app/serve.scaly -- the editor at a directory of this machine.
 ;
-;   dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path>]... --page <page-dir> <directory> [document [stylesheet [declaration]]]
+;   dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path>]... --page <page-dir> [<directory> [document [stylesheet [declaration]]]]
 ;
 ; A text that lies in files is edited where it lies: this program serves
 ; the editor's page to a browser of this machine and is that page's hands
-; at ONE directory -- it says what files are in it, hands them out, and
-; writes one back when the page saves it. Nothing is uploaded anywhere and
-; nothing is downloaded: the page works on the files, and they are written
-; in place.
+; at the directories that are OPEN -- it says what files are in one, hands
+; them out, and writes one back when the page saves it. Nothing is
+; uploaded anywhere and nothing is downloaded: the page works on the
+; files, and they are written in place.
 ;
-;   GET /                  the page (the files of <page-dir>)
-;   GET /config            what was named when it was started: the document,
+; A DIRECTORY IS OPENED as an editor of code opens one. The one named
+; when the program is started is open, and the address the program says
+; is that directory's. Without one it starts with the page of the
+; directories opened last. Another is opened by the user, never by the
+; page: the page asks for one (PUT /open) and the program shows the
+; system's dialog for a directory -- where it has one: `osascript` on a
+; Mac; DAZY_DIALOG, where it is set, is the dialog's answer, or a file
+; that holds it, for a test --,
+; or `dazy <directory>` is typed in a terminal and the program that is
+; started hands the directory to the one that runs (where it was not
+; given a port of its own) and says its address there. Each open
+; directory has a KEY, and what the page asks of it it asks under that
+; key (/d/<key>/...): two windows of a browser, two directories. The keys
+; are those of the directories opened last, which the program keeps in a
+; file of the user (below), twenty of them.
+;
+;   GET /                  the page (the files of <page-dir>); ?d=<key>
+;                          names the directory it works in, to the page
+;   GET /desk              what there is to open: {"started": the key of
+;                          the directory named at the start, "dialog":
+;                          whether a directory can be asked for here,
+;                          "directories": [{"key", "path"}, ...] those
+;                          opened last, the last first}
+;   PUT /open              a directory opened, {"key", "path"}: the one
+;                          the user chooses in the system's dialog (204:
+;                          none chosen; 501: no dialog on this system;
+;                          409: one is open), or, for a program of this
+;                          user and never for a page, the one ?path=
+;                          names -- with the field X-Dazy-Secret, which
+;                          holds what the running program wrote into a
+;                          file only this user reads
+;
+; What follows is asked of ONE directory: under /d/<key>/, or as it
+; stands here for the directory named at the start.
+;
+;   GET /config            what the directory is opened with: the document,
 ;                          its stylesheet, the SGML declaration read before
-;                          it
+;                          it -- what was named at the start before what
+;                          the directory's own settings say
+;                          (.dazy/settings.json in it: "document",
+;                          "stylesheet", "declaration") --, the languages
+;                          of the dictionaries, and "directory": its key
+;                          and its path (null: none is open here)
+;   PUT /settings?stylesheet=<path>&document=<path>&declaration=<path>
+;                          the directory's settings written: each a file
+;                          of the directory that is there, and what is
+;                          not named stays
 ;   GET /tree              the files of the directory: [["path", bytes,
 ;                          written (ms)], ...]
 ;   GET /file/<path>       one of them
@@ -44,9 +87,17 @@
 ;   GET /dictionary/<language>.aff, .dic
 ;                          a dictionary named when it was started
 ;                          (--dictionary de=/path/to/de_DE reads
-;                          /path/to/de_DE.aff and .dic): the two files of
-;                          a spelling dictionary, which lie where the
-;                          machine keeps them, not in the directory
+;                          /path/to/de_DE.aff and .dic), or in the
+;                          settings of the user: the two files of a
+;                          spelling dictionary, which lie where the
+;                          machine keeps them, not in a directory
+;
+; WHAT IT KEEPS FOR THE USER, under $XDG_CONFIG_HOME/dazy (else
+; ~/.config/dazy): `directories` -- the paths of those opened last, a line
+; each --; `instance` -- the port and the secret of the program that
+; runs, for the user alone to read --; and it READS `settings.json`
+; there: {"dictionaries": {"de": "/path/to/de_DE", ...}}, the
+; dictionaries of this machine, behind those named when it is started.
 ;
 ; WHO IS ANSWERED. It listens on 127.0.0.1 alone. A request is answered
 ; only if it names this machine by that address (its Host field): a page of
@@ -56,7 +107,10 @@
 ; and that question (a preflight) is not answered --, and whose Origin, if
 ; it has one, is this server.
 ;
-; WHAT IS REACHED. The files under the directory, by paths that do not
+; A directory is opened by its path only for a request that carries the
+; secret and no Origin: a page has neither.
+;
+; WHAT IS REACHED. The files under a directory that is open, by paths that do not
 ; climb out of it; nothing whose name, or the name of a directory above
 ; it, begins with a dot (the repository's own files stay the
 ; repository's). A file that is there is written only as that file: the
@@ -66,10 +120,12 @@
 
 package scaly 0.2.0
 package http 0.2.0
+package json 0.2.0
 
 use http.Request.Request
 use http.Response.Response
 use http.Router.Router
+use json.Value.JsonValue
 
 ; what a file is on disk (scaly/fiber/eio.c): out[0] its size; -1 when
 ; there is no file
@@ -81,10 +137,18 @@ procedure fwrite(data: pointer[u8], size: size_t, count: size_t, stream: pointer
 procedure fclose(stream: pointer[void]) returns i32 extern
 procedure rename(from: pointer[const_char], to: pointer[const_char]) returns i32 extern
 procedure getenv(name: pointer[const_char]) returns pointer[const_char] extern
+; (the system's dialog is another program, asked and read)
+procedure popen(command: pointer[const_char], mode: pointer[const_char]) returns pointer[void] extern
+procedure pclose(stream: pointer[void]) returns i32 extern
+procedure fread(mutable data: pointer[u8], size: size_t, count: size_t, stream: pointer[void]) returns size_t extern
+procedure realpath(path: pointer[const_char], mutable resolved: pointer[u8]) returns pointer[const_char] extern
+procedure chmod(path: pointer[const_char], mode: i32) returns i32 extern
 
 ; how deep the directory is listed, and how many files of it
 define TREE_DEPTH: int 24
 define TREE_FILES: int 20000
+; how many directories opened last are kept
+define LAST: int 20
 
 ; what the program was started with
 define Desk
@@ -101,7 +165,16 @@ define Desk
     dictionaries: String
     ; the font files of this machine: their paths, a line each
     fonts: String
+    ; the key of the directory named at the start ("" without one), where
+    ; the program keeps what it keeps for the user ("" where it cannot),
+    ; and the secret of this run
+    key: String
+    kept: String
+    secret: String
 )
+
+; whether the system's dialog is open (one at a time)
+shared atomic dialog_open: u64 0
 
 ; the desk, as an address: stored before the server starts its threads and
 ; read on each of them (an ordinary global would be a thread's own)
@@ -181,6 +254,188 @@ procedure quoted(s: Slice[u8], mutable out: ref[StringBuilder])
     out.append("\"" as char)
 }
 
+; ---- the directories that are open, and what is kept for the user ----
+
+; eight digits of sixteen for a number below 2^32
+procedure hex8(v: i64, mutable out: ref[StringBuilder])
+{
+    let digits: Slice[u8] "0123456789abcdef"
+    var divisor: i64 268435456
+    var rest v
+    while divisor > 0
+    {
+        out.append(digits[(rest / divisor) as size_t] as char)
+        rest := rest % divisor
+        divisor := divisor / 16
+    }
+}
+
+; THE KEY OF A DIRECTORY: its path, counted through twice -- the same
+; for the same path whenever it is asked, so an address with a key in it
+; holds as long as the directory is among those opened last
+procedure key_of(path: Slice[u8]) returns String
+{
+    var a: i64 7
+    var b: i64 11
+    var i: size_t 0
+    while i < path.length
+    {
+        a := (a * 131 + (path[i] as i64)) % 2147483629
+        b := (b * 137 + (path[i] as i64)) % 2147483587
+        i := i + 1
+    }
+    ; (and stirred, so that two paths alike but for their end have keys that are not)
+    a := (a * 48271 + b) % 2147483629
+    b := (b * 69621 + a) % 2147483587
+    a := (a * 48271 + b) % 2147483629
+    var out StringBuilder()
+    hex8(a, &out)
+    hex8(b, &out)
+    out.to_string()
+}
+
+; a text of its own out of a piece of another
+procedure text_of(piece: Slice[u8]) returns String
+{
+    var out StringBuilder()
+    out.append(piece)
+    out.to_string()
+}
+
+; a file of what is kept for the user, by its name ("" where nothing is kept)
+procedure kept_file(name: Slice[u8]) returns String
+{
+    let d desk()
+    if d.kept.get_length() = 0
+        return String()
+    joined(d.kept, name)
+}
+
+; the directories opened last: their paths, a line each, the last first
+procedure last_read() returns String
+{
+    var path kept_file("directories")
+    if path.get_length() = 0
+        return String()
+    if File.exists(path) = false
+        return String()
+    File.read_to_string(path)
+}
+
+; a directory with those above it, made as far as they are not there
+procedure directory_made(path: String) returns bool
+{
+    let whole path.as_slice()
+    var i: size_t 1
+    while i <= whole.length
+    {
+        if i = whole.length or whole[i] = 47
+        {
+            var above text_of(whole.subslice(0, i))
+            if Directory.exists(above) = false
+            {
+                if Directory.create(above) = false
+                    return false
+            }
+        }
+        i := i + 1
+    }
+    true
+}
+
+; a directory put first among those opened last
+procedure remembered(path: Slice[u8])
+{
+    let d desk()
+    if d.kept.get_length() = 0
+        return
+    let all last_read()
+    let lines all.as_slice()
+    var out StringBuilder()
+    out.append(path)
+    out.append(10 as char)
+    var count 1
+    var begin: size_t 0
+    var i: size_t 0
+    while i < lines.length
+    {
+        if lines[i] = 10
+        {
+            if i > begin and count < LAST and lines.subslice(begin, i).equals(path) = false
+            {
+                out.append(lines.subslice(begin, i))
+                out.append(10 as char)
+                count := count + 1
+            }
+            begin := i + 1
+        }
+        i := i + 1
+    }
+    if directory_made(d.kept) = false
+        return
+    ; (written beside it and laid in its place: whoever reads it reads one or the other, whole)
+    var beside kept_file("directories.new")
+    var path_of kept_file("directories")
+    if File.write_from_string(beside, out.to_string())
+        rename(beside.to_c_string(), path_of.to_c_string())
+}
+
+; the directory a key stands for ("" for a key that is none): the one
+; named at the start for no key and for its own, one of those opened
+; last for theirs
+procedure root_of(key: Slice[u8]) returns String
+{
+    let d desk()
+    if key.length = 0 or (d.key.get_length() > 0 and key.equals(d.key.as_slice()))
+        return text_of(d.root.as_slice())
+    let all last_read()
+    let lines all.as_slice()
+    var begin: size_t 0
+    var i: size_t 0
+    while i < lines.length
+    {
+        if lines[i] = 10
+        {
+            if i > begin
+            {
+                let line lines.subslice(begin, i)
+                let k key_of(line)
+                if key.equals(k.as_slice())
+                    return text_of(line)
+            }
+            begin := i + 1
+        }
+        i := i + 1
+    }
+    String()
+}
+
+; the directory a request is about
+procedure rooted(req: ref[Request]) returns String
+    root_of(req.param("key"))
+
+; a path as the system names the directory it leads to ("" where it leads to none)
+procedure directory_named(path: String) returns String
+{
+    var buffer u8[4200]
+    let named realpath(path.to_c_string(), &buffer[0])
+    if named = null
+        return String()
+    var whole String(named)
+    if Directory.is_directory(whole) = false
+        return String()
+    whole
+}
+
+; the settings a directory has of its own (.dazy/settings.json), as their text
+procedure settings_read(root: String) returns String
+{
+    var path joined(root, ".dazy/settings.json")
+    if File.exists(path) = false
+        return String()
+    File.read_to_string(path)
+}
+
 ; ---- the handlers ----
 
 ; whether a request may write: it carries the page's field, and its
@@ -211,17 +466,57 @@ procedure page_file(req: ref[Request], mutable res: ref[Response]) mutable stati
 procedure page_index(req: ref[Request], mutable res: ref[Response]) mutable static_cache
     serve_file(req, res, desk().page, "index.html")
 
-; what the program was started with
+; what a directory is opened with: what was named at the start before
+; what its own settings say
 procedure config(req: ref[Request], mutable res: ref[Response])
 {
     let d desk()
+    let root rooted(req)
+    var document String()
+    var stylesheet String()
+    var declaration String()
+    if root.get_length() > 0
+    {
+        let settings settings_read(root)
+        if settings.get_length() > 0
+        {
+            let parsed JsonValue.parse(settings.as_slice())
+            if parsed.ok()
+            {
+                document := parsed.value.get("document").as_string()
+                stylesheet := parsed.value.get("stylesheet").as_string()
+                declaration := parsed.value.get("declaration").as_string()
+            }
+        }
+        if root.equals(d.root)
+        {
+            if d.document.get_length() > 0
+                document := text_of(d.document.as_slice())
+            if d.stylesheet.get_length() > 0
+                stylesheet := text_of(d.stylesheet.as_slice())
+            if d.declaration.get_length() > 0
+                declaration := text_of(d.declaration.as_slice())
+        }
+    }
     var out StringBuilder()
     out.append "{\"document\":"
-    quoted(d.document, &out)
+    quoted(document, &out)
     out.append ",\"stylesheet\":"
-    quoted(d.stylesheet, &out)
+    quoted(stylesheet, &out)
     out.append ",\"declaration\":"
-    quoted(d.declaration, &out)
+    quoted(declaration, &out)
+    out.append ",\"directory\":"
+    if root.get_length() = 0
+        out.append "null"
+    else
+    {
+        let key key_of(root.as_slice())
+        out.append "{\"key\":"
+        quoted(key, &out)
+        out.append ",\"path\":"
+        quoted(root, &out)
+        out.append "}"
+    }
     out.append ",\"dictionaries\":["
     var from: size_t 0
     var i: size_t 0
@@ -287,10 +582,16 @@ procedure listed(root: String, rel: String, depth: int, mutable count: ref[int],
 ; the files of the directory
 procedure tree(req: ref[Request], mutable res: ref[Response])
 {
+    let root rooted(req)
+    if root.get_length() = 0
+    {
+        refuse(res, 404)
+        return
+    }
     var out StringBuilder()
     var count 0
     out.append("[" as char)
-    listed(desk().root, String(), 0, &count, &out)
+    listed(root, String(), 0, &count, &out)
     out.append("]" as char)
     let body out.to_string()
     res.send("application/json", body)
@@ -300,12 +601,13 @@ procedure tree(req: ref[Request], mutable res: ref[Response])
 procedure file_read(req: ref[Request], mutable res: ref[Response]) mutable static_cache
 {
     let rel percent_decode(req.param("path"), false)
-    if reachable(rel) = false
+    let root rooted(req)
+    if reachable(rel) = false or root.get_length() = 0
     {
         refuse(res, 404)
         return
     }
-    serve_file(req, res, desk().root, rel)
+    serve_file(req, res, root, rel)
 }
 
 ; The PDF of a document, written beside it: the path names the DOCUMENT,
@@ -320,12 +622,13 @@ procedure pdf_write(req: ref[Request], mutable res: ref[Response])
     }
     let decoded percent_decode(req.param("path"), false)
     let rel decoded.as_slice()
-    if reachable(rel) = false or rel.length = 0
+    let root rooted(req)
+    if reachable(rel) = false or rel.length = 0 or root.get_length() = 0
     {
         refuse(res, 404)
         return
     }
-    var document joined(desk().root, rel)
+    var document joined(root, rel)
     if File.exists(document) = false or Directory.is_directory(document)
     {
         refuse(res, 404)
@@ -352,7 +655,7 @@ procedure pdf_write(req: ref[Request], mutable res: ref[Response])
         refuse(res, 404)
         return
     }
-    var path joined(desk().root, beside.as_slice())
+    var path joined(root, beside.as_slice())
     ; the first piece begins the file; another goes on where it ends
     let at parse_int_prefix(req.query_param("at")) as i64
     var mode String("wb")
@@ -598,12 +901,13 @@ procedure file_write(req: ref[Request], mutable res: ref[Response])
         return
     }
     let rel percent_decode(req.param("path"), false)
-    if reachable(rel) = false
+    let root rooted(req)
+    if reachable(rel) = false or root.get_length() = 0
     {
         refuse(res, 404)
         return
     }
-    var path joined(d.root, rel)
+    var path joined(root, rel)
     if File.exists(path) = false
     {
         refuse(res, 404)
@@ -629,19 +933,19 @@ procedure file_new(req: ref[Request], mutable res: ref[Response])
     }
     let decoded percent_decode(req.param("path"), false)
     let rel decoded.as_slice()
-    if reachable(rel) = false or rel.length = 0 or rel[rel.length - 1] = 47
+    let root rooted(req)
+    if reachable(rel) = false or rel.length = 0 or rel[rel.length - 1] = 47 or root.get_length() = 0
     {
         refuse(res, 404)
         return
     }
-    let d desk()
-    var path joined(d.root, rel)
+    var path joined(root, rel)
     if File.exists(path) or Directory.exists(path)
     {
         refuse(res, 409)
         return
     }
-    if above_made(d.root, rel) = false
+    if above_made(root, rel) = false
     {
         refuse(res, 500)
         return
@@ -688,14 +992,14 @@ procedure file_move(req: ref[Request], mutable res: ref[Response])
     let rel decoded.as_slice()
     let decoded_from percent_decode(req.query_param("from"), false)
     let from decoded_from.as_slice()
-    if reachable(rel) = false or rel.length = 0 or rel[rel.length - 1] = 47 or reachable(from) = false or from.length = 0
+    let root rooted(req)
+    if reachable(rel) = false or rel.length = 0 or rel[rel.length - 1] = 47 or reachable(from) = false or from.length = 0 or root.get_length() = 0
     {
         refuse(res, 404)
         return
     }
-    let d desk()
-    var old joined(d.root, from)
-    var path joined(d.root, rel)
+    var old joined(root, from)
+    var path joined(root, rel)
     if File.exists(old) = false or Directory.is_directory(old)
     {
         refuse(res, 404)
@@ -706,7 +1010,7 @@ procedure file_move(req: ref[Request], mutable res: ref[Response])
         refuse(res, 409)
         return
     }
-    if above_made(d.root, rel) = false or rename(old.to_c_string(), path.to_c_string()) <> 0
+    if above_made(root, rel) = false or rename(old.to_c_string(), path.to_c_string()) <> 0
     {
         refuse(res, 500)
         return
@@ -714,9 +1018,421 @@ procedure file_move(req: ref[Request], mutable res: ref[Response])
     refuse(res, 204)
 }
 
+; ---- a directory opened, and what it is opened with ----
+
+; what a directory that is open is: its key and its path
+procedure opened_said(root: String, mutable res: ref[Response])
+{
+    let key key_of(root.as_slice())
+    var out StringBuilder()
+    out.append "{\"key\":"
+    quoted(key, &out)
+    out.append ",\"path\":"
+    quoted(root, &out)
+    out.append "}"
+    let body out.to_string()
+    res.send("application/json", body)
+}
+
+; whether a directory can be asked for here: the system has a dialog for
+; it (a Mac's), or the dialog's answer is given (a test)
+procedure dialog_here() returns bool
+{
+    if getenv("DAZY_DIALOG") <> null
+        return true
+    var program String("/usr/bin/osascript")
+    File.exists(program)
+}
+
+; The dialog, on a thread of its own -- it waits for the user. arg is a
+; cell of the requester: the command, a buffer, its room, and (written
+; here) how much of it was filled.
+procedure dialog_worker(mutable arg: pointer[void]) returns pointer[void]
+{
+    let cell arg as pointer[size_t]
+    let stream popen((*cell) as pointer[const_char], "r")
+    if stream = null
+        return null
+    let buffer (*(((cell as size_t) + 8) as pointer[size_t])) as pointer[u8]
+    let room *(((cell as size_t) + 16) as pointer[size_t])
+    let read fread(buffer, 1, room, stream)
+    pclose(stream)
+    *(((cell as size_t) + 24) as pointer[size_t]) := read as size_t
+    1 as pointer[void]
+}
+
+; what the user chose in the system's dialog ("": nothing)
+procedure dialog_asked() returns String
+{
+    let stand getenv("DAZY_DIALOG")
+    if stand <> null
+    {
+        ; (the answer itself, or a file that holds it: a test that opens one directory and then another)
+        var given String(stand)
+        if given.get_length() = 0 or File.exists(given) = false or Directory.is_directory(given)
+            return given
+        let held File.read_to_string(given)
+        let line held.as_slice()
+        var end: size_t 0
+        while end < line.length and line[end] <> 10 and line[end] <> 13
+            end := end + 1
+        return text_of(line.subslice(0, end))
+    }
+    var command String("/usr/bin/osascript -e 'tell me to activate' -e 'POSIX path of (choose folder with prompt \"Open a directory in dazy\")' 2>/dev/null")
+    let p Page.allocate_page_traced("dazy.dialog")
+    let cell p.allocate(32, 8) as pointer[size_t]
+    let buffer p.allocate(4096, 1) as pointer[u8]
+    *cell := command.to_c_string() as size_t
+    *(((cell as size_t) + 8) as pointer[size_t]) := buffer as size_t
+    *(((cell as size_t) + 16) as pointer[size_t]) := 4095
+    *(((cell as size_t) + 24) as pointer[size_t]) := 0
+    Io.offload(&dialog_worker, cell as pointer[void])
+    var length *(((cell as size_t) + 24) as pointer[size_t])
+    let said Slice[u8](length, buffer)
+    ; (without the line end behind the path)
+    while length > 0 and (said[length - 1] = 10 or said[length - 1] = 13 or said[length - 1] = 32)
+        length := length - 1
+    let chosen text_of(said.subslice(0, length))
+    p.deallocate_extensions()
+    Page.release_page_traced(p, "dazy.dialog")
+    chosen
+}
+
+; A DIRECTORY OPENED. Without a path: the one the user chooses in the
+; system's dialog. With one: for a program of this user, which has read
+; the secret of this run -- a page has not, and a request of a page says
+; where it comes from (its Origin), which this one must not.
+procedure directory_open(req: ref[Request], mutable res: ref[Response])
+{
+    if may_write(req) = false
+    {
+        refuse(res, 403)
+        return
+    }
+    let d desk()
+    let named percent_decode(req.query_param("path"), false)
+    var chosen String()
+    if named.get_length() > 0
+    {
+        let secret req.header("x-dazy-secret")
+        if d.secret.get_length() = 0 or secret.equals(d.secret.as_slice()) = false or req.header("origin").length > 0
+        {
+            refuse(res, 403)
+            return
+        }
+        chosen := text_of(named.as_slice())
+    }
+    else
+    {
+        if dialog_here() = false
+        {
+            refuse(res, 501)
+            return
+        }
+        if scaly_atomic_load_u64(&dialog_open) <> 0
+        {
+            refuse(res, 409)
+            return
+        }
+        scaly_atomic_store_u64(&dialog_open, 1)
+        chosen := dialog_asked()
+        scaly_atomic_store_u64(&dialog_open, 0)
+        if chosen.get_length() = 0
+        {
+            refuse(res, 204)
+            return
+        }
+    }
+    let root directory_named(chosen)
+    if root.get_length() = 0
+    {
+        refuse(res, 404)
+        return
+    }
+    remembered(root.as_slice())
+    opened_said(root, res)
+}
+
+; what there is to open: the directory named at the start, whether one
+; can be asked for, and those opened last that are still there
+procedure desk_said(req: ref[Request], mutable res: ref[Response])
+{
+    let d desk()
+    var out StringBuilder()
+    out.append "{\"started\":"
+    quoted(d.key, &out)
+    out.append ",\"dialog\":"
+    if dialog_here()
+        out.append "true"
+    else
+        out.append "false"
+    out.append ",\"directories\":["
+    let all last_read()
+    let lines all.as_slice()
+    var count 0
+    var begin: size_t 0
+    var i: size_t 0
+    while i < lines.length
+    {
+        if lines[i] = 10
+        {
+            if i > begin
+            {
+                var whole text_of(lines.subslice(begin, i))
+                if Directory.is_directory(whole)
+                {
+                    let key key_of(whole.as_slice())
+                    if count > 0
+                        out.append("," as char)
+                    count := count + 1
+                    out.append "{\"key\":"
+                    quoted(key, &out)
+                    out.append ",\"path\":"
+                    quoted(whole, &out)
+                    out.append "}"
+                }
+            }
+            begin := i + 1
+        }
+        i := i + 1
+    }
+    out.append "]}"
+    let body out.to_string()
+    res.send("application/json", body)
+}
+
+; whether a path names a file of a directory: what its settings may name
+procedure settled(root: String, rel: Slice[u8]) returns bool
+{
+    if reachable(rel) = false or rel.length = 0
+        return false
+    var path joined(root, rel)
+    if File.exists(path) = false
+        return false
+    Directory.is_directory(path) = false
+}
+
+; one of the settings, written as JSON has it
+procedure member(name: Slice[u8], value: String, mutable some: ref[bool], mutable out: ref[StringBuilder])
+{
+    if value.get_length() = 0
+        return
+    if some
+        out.append("," as char)
+    some := true
+    out.append "\n  "
+    quoted(name, out)
+    out.append ": "
+    quoted(value, out)
+}
+
+; The settings of a directory written: what the request names -- each a
+; file of the directory that is there --, and what it does not name as
+; it was.
+procedure settings_write(req: ref[Request], mutable res: ref[Response])
+{
+    if may_write(req) = false
+    {
+        refuse(res, 403)
+        return
+    }
+    let root rooted(req)
+    if root.get_length() = 0
+    {
+        refuse(res, 404)
+        return
+    }
+    var document String()
+    var stylesheet String()
+    var declaration String()
+    let settings settings_read(root)
+    if settings.get_length() > 0
+    {
+        let parsed JsonValue.parse(settings.as_slice())
+        if parsed.ok()
+        {
+            document := parsed.value.get("document").as_string()
+            stylesheet := parsed.value.get("stylesheet").as_string()
+            declaration := parsed.value.get("declaration").as_string()
+        }
+    }
+    let new_document percent_decode(req.query_param("document"), false)
+    let new_stylesheet percent_decode(req.query_param("stylesheet"), false)
+    let new_declaration percent_decode(req.query_param("declaration"), false)
+    if (new_document.get_length() > 0 and settled(root, new_document.as_slice()) = false) or (new_stylesheet.get_length() > 0 and settled(root, new_stylesheet.as_slice()) = false) or (new_declaration.get_length() > 0 and settled(root, new_declaration.as_slice()) = false)
+    {
+        refuse(res, 404)
+        return
+    }
+    if new_document.get_length() > 0
+        document := text_of(new_document.as_slice())
+    if new_stylesheet.get_length() > 0
+        stylesheet := text_of(new_stylesheet.as_slice())
+    if new_declaration.get_length() > 0
+        declaration := text_of(new_declaration.as_slice())
+    var out StringBuilder()
+    out.append "{"
+    var some false
+    member("document", document, &some, &out)
+    member("stylesheet", stylesheet, &some, &out)
+    member("declaration", declaration, &some, &out)
+    out.append "\n}\n"
+    var folder joined(root, ".dazy")
+    if Directory.exists(folder) = false
+    {
+        if Directory.create(folder) = false
+        {
+            refuse(res, 500)
+            return
+        }
+    }
+    var path joined(root, ".dazy/settings.json")
+    if File.write_from_string(path, out.to_string()) = false
+    {
+        refuse(res, 500)
+        return
+    }
+    refuse(res, 204)
+}
+
+; ---- the program that runs, asked by one that is started ----
+
+; where the program keeps what it keeps for the user ("" where it cannot)
+procedure kept_directory() returns String
+{
+    let named getenv("XDG_CONFIG_HOME")
+    if named <> null
+    {
+        let n String(named)
+        if n.get_length() > 0
+            return "`n`/dazy"
+    }
+    let home getenv("HOME")
+    if home = null
+        return String()
+    let h String(home)
+    if h.get_length() = 0
+        return String()
+    "`h`/.config/dazy"
+}
+
+; a secret for this run: thirty-two digits of sixteen the system drew
+; ("" where it draws none: then no directory is opened by its path)
+procedure secret_drawn() returns String
+{
+    let stream fopen("/dev/urandom", "rb")
+    if stream = null
+        return String()
+    var drawn u8[16]
+    let read fread(&drawn[0], 1, 16, stream)
+    fclose(stream)
+    if read <> 16
+        return String()
+    let digits: Slice[u8] "0123456789abcdef"
+    var out StringBuilder()
+    var i: size_t 0
+    while i < 16
+    {
+        out.append(digits[(drawn[i] / 16) as size_t] as char)
+        out.append(digits[(drawn[i] % 16) as size_t] as char)
+        i := i + 1
+    }
+    out.to_string()
+}
+
+; a path as an address has it
+procedure in_address(path: Slice[u8], mutable out: ref[StringBuilder])
+{
+    let digits: Slice[u8] "0123456789ABCDEF"
+    var i: size_t 0
+    while i < path.length
+    {
+        let c path[i]
+        if (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c = 45 or c = 46 or c = 95 or c = 126 or c = 47
+            out.append(c as char)
+        else
+        {
+            out.append("%" as char)
+            out.append(digits[(c / 16) as size_t] as char)
+            out.append(digits[(c % 16) as size_t] as char)
+        }
+        i := i + 1
+    }
+}
+
+; What the program that runs at `port` answers to a request of this
+; one, whole ("" where none answers): the request carries the secret.
+procedure asked_of_running(port: int, secret: Slice[u8], method: Slice[u8], target: Slice[u8]) returns String
+{
+    var host String("127.0.0.1")
+    var stream TcpStream.connect(host, port)
+    if stream.is_open() = false
+        return String()
+    var request StringBuilder()
+    request.append(method)
+    request.append " "
+    request.append(target)
+    request.append " HTTP/1.1"
+    request.append(13 as char)
+    request.append(10 as char)
+    request.append "Host: 127.0.0.1:"
+    request.append(port)
+    request.append(13 as char)
+    request.append(10 as char)
+    request.append "X-Dazy: 1"
+    request.append(13 as char)
+    request.append(10 as char)
+    request.append "X-Dazy-Secret: "
+    request.append(secret)
+    request.append(13 as char)
+    request.append(10 as char)
+    request.append "Content-Length: 0"
+    request.append(13 as char)
+    request.append(10 as char)
+    request.append "Connection: close"
+    request.append(13 as char)
+    request.append(10 as char)
+    request.append(13 as char)
+    request.append(10 as char)
+    var answer StringBuilder()
+    if stream.write_string(request.to_string())
+    {
+        var piece u8[4096]
+        var more true
+        var rounds 0
+        while more and rounds < 64
+        {
+            let n stream.read(Slice[u8](4096, &piece[0]))
+            if n > 0
+                answer.append(Slice[u8](n as size_t, &piece[0]))
+            else
+                more := false
+            rounds := rounds + 1
+        }
+    }
+    stream.close()
+    answer.to_string()
+}
+
+; the body of an answer that says 200 ("" for any other)
+procedure body_of(answer: String) returns String
+{
+    let all answer.as_slice()
+    if all.length < 12 or all.subslice(9, 12).equals("200") = false
+        return String()
+    var i: size_t 0
+    while i + 3 < all.length
+    {
+        if all[i] = 13 and all[i + 1] = 10 and all[i + 2] = 13 and all[i + 3] = 10
+            return text_of(all.subslice(i + 4, all.length))
+        i := i + 1
+    }
+    String()
+}
+
 procedure usage() returns int
 {
-    print "usage: dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path without .aff and .dic>]... --page <page-dir> <directory> [document [stylesheet [declaration]]]"
+    print "usage: dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path without .aff and .dic>]... --page <page-dir> [<directory> [document [stylesheet [declaration]]]]"
     2
 }
 
@@ -731,6 +1447,8 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
     var with_fonts true
     var fonts StringBuilder()
     var fonts_named false
+    var port_named false
+    var named_languages Array[Slice[u8]]()
     var i: size_t 0
     while i < args.length
     {
@@ -748,6 +1466,7 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
         else if a.equals("--port") and i < args.length
         {
             port := parse_int_prefix(args[i]) as int
+            port_named := true
             i := i + 1
         }
         else if a.equals("--page") and i < args.length
@@ -765,6 +1484,7 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
                 at := at + 1
             if at = 0 or at + 1 >= named.length
                 return usage()
+            named_languages.add(named.subslice(0, at))
             languages.append(named.subslice(0, at))
             languages.append(" " as char)
             dictionaries.append(named.subslice(at + 1, named.length))
@@ -773,21 +1493,19 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
         else
             given.add(a)
     }
-    if page.length = 0 or given.get_length() < 1 or given.get_length() > 4
+    if page.length = 0 or given.get_length() > 4
         return usage()
-    var root String(given[0])
-    if Directory.is_directory(root) = false
+    var root String()
+    if given.get_length() > 0
     {
-        print "dazy: `root` is no directory"
-        return 1
+        root := directory_named(String(given[0]))
+        if root.get_length() = 0
+        {
+            let said String(given[0])
+            print "dazy: `said` is no directory"
+            return 1
+        }
     }
-    var l TcpListener.listen(port)
-    if l.is_open() = false
-    {
-        print "dazy: cannot listen on port `port` of this machine"
-        return 1
-    }
-    let home Page.allocate_page()
     var document String()
     var stylesheet String()
     var declaration String()
@@ -797,25 +1515,184 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
         stylesheet := String(given[2])
     if given.get_length() > 3
         declaration := String(given[3])
+    let kept kept_directory()
+    ; A PROGRAM THAT RUNS is asked first, where this one was given no port
+    ; of its own: it opens the directory, and its address is said here --
+    ; one program, as many directories as are opened. What it wrote for
+    ; the user alone says where it listens and what to ask it with.
+    if port_named = false and kept.get_length() > 0
+    {
+        var instance joined(kept, "instance")
+        if File.exists(instance)
+        {
+            let written File.read_to_string(instance)
+            let lines written.as_slice()
+            var cut: size_t 0
+            while cut < lines.length and lines[cut] <> 10
+                cut := cut + 1
+            var end cut + 1
+            while end < lines.length and lines[end] <> 10
+                end := end + 1
+            if cut > 0 and end > cut + 1 and end <= lines.length
+            {
+                let running parse_int_prefix(lines.subslice(0, cut)) as int
+                let its_secret lines.subslice(cut + 1, end)
+                if root.get_length() > 0
+                {
+                    var target StringBuilder()
+                    target.append "/open?path="
+                    in_address(root.as_slice(), &target)
+                    let asked target.to_string()
+                    let body body_of(asked_of_running(running, its_secret, "PUT", asked.as_slice()))
+                    if body.get_length() > 0
+                    {
+                        let parsed JsonValue.parse(body.as_slice())
+                        let key parsed.value.get("key").as_string()
+                        if key.get_length() > 0
+                        {
+                            var address StringBuilder()
+                            address.append "dazy: http://127.0.0.1:"
+                            address.append(running)
+                            address.append "/?d="
+                            address.append(key)
+                            if document.get_length() > 0
+                            {
+                                address.append "&document="
+                                in_address(document.as_slice(), &address)
+                            }
+                            if stylesheet.get_length() > 0
+                            {
+                                address.append "&stylesheet="
+                                in_address(stylesheet.as_slice(), &address)
+                            }
+                            if declaration.get_length() > 0
+                            {
+                                address.append "&declaration="
+                                in_address(declaration.as_slice(), &address)
+                            }
+                            let said address.to_string()
+                            print said
+                            fflush(null)
+                            return 0
+                        }
+                    }
+                }
+                else
+                {
+                    let body body_of(asked_of_running(running, its_secret, "GET", "/desk"))
+                    if body.get_length() > 0
+                    {
+                        print "dazy: http://127.0.0.1:`running`/?open"
+                        fflush(null)
+                        return 0
+                    }
+                }
+            }
+        }
+    }
+    var l TcpListener.listen(port)
+    if l.is_open() = false
+    {
+        print "dazy: cannot listen on port `port` of this machine"
+        return 1
+    }
+    let home Page.allocate_page()
+    ; the dictionaries of this machine, by the settings of the user,
+    ; behind those named here
+    if kept.get_length() > 0
+    {
+        var settings joined(kept, "settings.json")
+        if File.exists(settings)
+        {
+            let text File.read_to_string(settings)
+            let parsed JsonValue.parse(text.as_slice())
+            if parsed.ok()
+            {
+                let known parsed.value.get("dictionaries")
+                var k: size_t 0
+                while k < known.length()
+                {
+                    let language known.key_at(k)
+                    let path known.value_at(k).as_string()
+                    var is_named false
+                    var n: size_t 0
+                    while n < named_languages.get_length()
+                    {
+                        if named_languages[n].equals(language)
+                            is_named := true
+                        n := n + 1
+                    }
+                    if is_named = false and language.length > 0 and path.get_length() > 0
+                    {
+                        languages.append(language)
+                        languages.append(" " as char)
+                        dictionaries.append(path)
+                        dictionaries.append("\n" as char)
+                    }
+                    k := k + 1
+                }
+            }
+            else
+                print "dazy: the settings of the user are not read (`settings`)"
+        }
+    }
     if with_fonts and (fonts_named = false)
         fonts_of_machine(&fonts)
     if with_fonts = false
         fonts := StringBuilder()
-    let d &Desk^home(String^home(root), String^home(page), String^home(document), String^home(stylesheet), String^home(declaration), l.port(), String^home(languages.to_string()), String^home(dictionaries.to_string()), String^home(fonts.to_string()))
+    var key String()
+    if root.get_length() > 0
+        key := key_of(root.as_slice())
+    let secret secret_drawn()
+    let d &Desk^home(String^home(root), String^home(page), String^home(document), String^home(stylesheet), String^home(declaration), l.port(), String^home(languages.to_string()), String^home(dictionaries.to_string()), String^home(fonts.to_string()), String^home(key), String^home(kept), String^home(secret))
     scaly_atomic_store_u64(&desk_at, d as u64)
+    ; what is kept for the user: the directory named here among those
+    ; opened last, and -- by a program without a port of its own, the one
+    ; a later one asks -- where it listens and its secret
+    if kept.get_length() > 0
+    {
+        if root.get_length() > 0
+            remembered(root.as_slice())
+        if port_named = false and secret.get_length() > 0 and directory_made(kept)
+        {
+            var instance joined(kept, "instance")
+            var written StringBuilder()
+            written.append(l.port())
+            written.append("\n" as char)
+            written.append(secret)
+            written.append("\n" as char)
+            ; (for the user alone, before anything is in it)
+            if File.write_from_string(instance, String())
+            {
+                chmod(instance.to_c_string(), 384)
+                File.write_from_string(instance, written.to_string())
+            }
+        }
+    }
     var app Router.create(Page.allocate_page())
     app.before("", &guard)
     app.get("/", &page_index)
+    app.get("/desk", &desk_said)
+    app.put("/open", &directory_open)
     app.get("/config", &config)
+    app.put("/settings", &settings_write)
     app.get("/tree", &tree)
     app.get("/file/{path...}", &file_read)
     app.put("/file/{path...}", &file_write)
     app.put("/new/{path...}", &file_new)
     app.put("/move/{path...}", &file_move)
+    app.put("/pdf/{path...}", &pdf_write)
+    app.get("/d/{key}/config", &config)
+    app.put("/d/{key}/settings", &settings_write)
+    app.get("/d/{key}/tree", &tree)
+    app.get("/d/{key}/file/{path...}", &file_read)
+    app.put("/d/{key}/file/{path...}", &file_write)
+    app.put("/d/{key}/new/{path...}", &file_new)
+    app.put("/d/{key}/move/{path...}", &file_move)
+    app.put("/d/{key}/pdf/{path...}", &pdf_write)
     app.get("/dictionary/{name}", &dictionary)
     app.get("/fonts", &fonts_list)
     app.get("/font/{n}", &font_read)
-    app.put("/pdf/{path...}", &pdf_write)
     app.get("/{path...}", &page_file)
     let server start(app, l)
     print "dazy: http://127.0.0.1:`l.port()`/"

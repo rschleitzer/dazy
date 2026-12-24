@@ -2,7 +2,7 @@
 # app/build.sh -- the editor for the texts of this machine, ready to start.
 #
 #   app/build.sh out-dir [scaly-binary]
-#   out-dir/dazy <directory> [document [stylesheet [declaration]]]
+#   out-dir/dazy [<directory> [document [stylesheet [declaration]]]]
 #
 # Into out-dir go the program that serves the page and reads and writes the
 # files of a directory (app/serve.scaly, as dazy-serve), a script `dazy`
@@ -43,10 +43,10 @@ cp web/geometry.mjs web/blocks.mjs web/clipboard.mjs web/editor.mjs web/view.mjs
 mkdir -p "$OUT/page/handles" && cp app/handles/*.json app/handles/*.ed "$OUT/page/handles/" || exit 1
 cat > "$OUT/dazy" <<'SH'
 #!/bin/sh
-# dazy <directory> [document [stylesheet [declaration]]] -- the editor at a
+# dazy [<directory> [document [stylesheet [declaration]]]] -- the editor at a
 # directory of this machine; it says the address to open in a browser.
 here="$(cd "$(dirname "$0")" && pwd)"
 exec "$here/dazy-serve" --page "$here/page" "$@"
 SH
 chmod +x "$OUT/dazy"
-echo "app: ready -- $OUT/dazy <directory> <document> <stylesheet>"
+echo "app: ready -- $OUT/dazy [<directory> [document [stylesheet]]]"

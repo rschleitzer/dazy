@@ -69,16 +69,17 @@ writes.
 
 And the editor for the texts of this machine, in `app/`: `serve.scaly` is a
 program that serves the editor's page to a browser of this machine and is
-that page's hands at one directory -- it says what files are in it, hands
-them out, writes one back, and makes one where none is --, `page/` is the
-page, and `build.sh` builds both:
+that page's hands at the directories that are open -- it says what files
+are in one, hands them out, writes one back, and makes one where none
+is --, `page/` is the page, and `build.sh` builds both:
 
 ```sh
 app/build.sh <dir>
-<dir>/dazy [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path without .aff and .dic>]... <directory> <document> <stylesheet> [declaration]
+<dir>/dazy [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path without .aff and .dic>]... [<directory> [document [stylesheet [declaration]]]]
 ```
 
-It says an address of this machine; a browser opens the document there.
+It says an address of this machine; a browser opens the directory there,
+or, started without one, what there is to open.
 
 The tests (`Check.scaly`) draw thousands of steps by chance. After every
 step that was taken the whole document is valid, and every so often the XML
@@ -692,6 +693,50 @@ only as that file, a new one -- a part of a document that became a file of
 its own -- only where none lies, and reaches nothing whose name begins
 with a dot.
 
+A directory is opened as an editor of code opens one, worked in, and
+another opened (`app/serve.scaly`, `app/page/local.mjs`). `dazy` without
+a directory starts with the page of what there is to open: the
+directories opened last, and "open a directory …". THE USER CHOOSES A
+DIRECTORY, NOT THE PAGE: the page asks for one and the program shows the
+system's own dialog (on a Mac; elsewhere the page says to open it from a
+terminal), and `dazy <directory>` typed in a terminal, where a program
+already runs, hands the directory to that one and says the address there
+-- as `code .` does. A path is taken only from a program of this user:
+such a request carries a secret the running program wrote into a file the
+user alone reads, and must not say that it comes from a page; what the
+page can name is a KEY, and a key stands only for a directory that was
+opened so. Every open directory has its key in the address (`?d=`), and
+what the page asks of a directory it asks under it: ONE DIRECTORY A
+WINDOW of the browser -- another is the same window going there, or a
+second beside it, each saving into its own. In a document the button with
+the directory's name shows the same list. Where something was changed
+and is not saved, LEAVING IS ASKED ABOUT FIRST, in a line of the bar:
+save and go, go without, or stay. A DIRECTORY SAYS ITSELF WHAT IT NEEDS:
+its settings (`.dazy/settings.json` in it: `document`, `stylesheet`,
+`declaration`) are read with every opening, behind what is named when
+the program is started; where no stylesheet is known the page offers the
+stylesheets of the directory and the one chosen is written there, once;
+where no document is named the one the directory has is opened, of
+several the one this browser had open there last, else each is a link.
+The settings are the program's to read and write and are not among the
+files a directory hands out. What is the machine's is not a
+directory's: the dictionaries may be named in the settings of the user
+(`settings.json` under `$XDG_CONFIG_HOME/dazy`, else `~/.config/dazy`:
+`{"dictionaries": {"de": "/path/to/de_DE"}}`), behind those named at the
+start; there the program also keeps the directories opened last
+(`directories`, twenty) and, for the user alone, where it listens
+(`instance`). A program given a port of its own (`--port`) neither asks
+the one that runs nor takes its place, and its address is the directory
+it was started with, as before. Held in `tests/open.mjs`, which starts
+the program itself, and in a browser at copies of two books. Not here:
+the dialog on a system that is no Mac; a directory taken off the list of
+those opened last (one that is gone is not shown); a document or a
+stylesheet chosen from within a document, and settings cleared -- the
+file is edited by hand; which document was open last is the browser's
+memory, by the address of the program, and gone with another port; and
+the real dialog was never driven by a test -- its answer is given there
+(`DAZY_DIALOG`).
+
 A file that changes in the directory while its document is open -- another
 hand wrote it, a program did -- is noticed and taken in: when the window
 gets the keys again, and every two seconds while it is seen (the files are
@@ -1193,7 +1238,7 @@ that are other, for a key set from the pages kept, and -- if it has
 ```sh
 tests/run.sh        # needs an installed Scaly, and dazzle's package opensp
 tests/web.sh        # also node and a wasi-sdk, and a dazzle to build the engine from
-tests/app.sh        # the same: the program of app/ started at a directory, and what its page does there
+tests/app.sh        # the same: the program of app/ started at a directory, and what its page does there; directories opened
 ```
 
 The package `opensp` is dazzle's: `packages/opensp` is a link to

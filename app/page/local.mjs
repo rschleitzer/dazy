@@ -36,26 +36,156 @@ const DOCBOOK = new Set(['book', 'article', 'chapter', 'part', 'set', 'section',
 const WHY = ['', 'a file is not read', 'markup does not end', 'a tag where the document has no such element', 'characters the document has not',
   'an entity that is not known or holds markup', 'the files end and the document does not', 'a file is read twice'];
 
+// what begins as a document does (its declaration of a document type)
+const is_document = bytes => /^\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*<!DOCTYPE\s/.test(new TextDecoder().decode(bytes.subarray(0, 4000)));
+
 try {
-  const desk = new Desk();
+  // THE DIRECTORY THE PAGE WORKS IN is one of those the server has open:
+  // the address names it by its key (?d=), and without one it is the
+  // directory the server was started with. Another is opened as an editor
+  // of code opens one -- the button with the directory's name: the user
+  // chooses it in the system's own dialog (the page names no path), or
+  // takes one of those opened last; the page goes there, or a second
+  // window does (a link opened as a browser opens one beside). What was
+  // changed and is not saved is asked about first, in a line of the bar.
+  const desk = new Desk('', asked.get('d') ?? '');
   const config = await desk.config();
-  const name = asked.get('document') ?? config.document;
+  const directory = asked.has('open') ? null : config.directory;
+  const name_of = path => path.replace(/\/+$/, '').split('/').pop() || path;
+  const address_of = key => `${location.pathname}?d=${encodeURIComponent(key)}`;
+  // (leaving: a page with a document asks first where something is not saved)
+  let leave = href => { location.href = href; };
+  // what there is to open, laid into an element: the dialog's button and
+  // the directories opened last
+  const fill_directories = async into => {
+    const { dialog, directories: last } = await desk.last();
+    const open = document.createElement('button'), note = document.createElement('span');
+    open.type = 'button';
+    open.className = 'open';
+    open.textContent = 'open a directory …';
+    note.className = 'note';
+    const no_dialog = 'this system has no dialog to choose a directory with: type  dazy <directory>  in a terminal';
+    open.addEventListener('click', async () => {
+      if (!dialog) { note.textContent = no_dialog; return; }
+      open.disabled = true;
+      note.textContent = 'choose it in the dialog of the system';
+      let opened = { status: 0 };
+      try { opened = await desk.open(); } catch (error) { console.error(error); }
+      open.disabled = false;
+      note.textContent = opened.key || opened.none ? '' : opened.status === 501 ? no_dialog : opened.status === 409 ? 'a dialog is open already' : opened.status === 404 ? 'that is no directory' : `not opened (${opened.status})`;
+      if (opened.key) leave(address_of(opened.key));
+    });
+    const heading = document.createElement('h4');
+    heading.textContent = last.length > 0 ? 'opened last' : 'no directory was opened yet';
+    into.replaceChildren(open, note, heading);
+    for (const { key, path } of last) {
+      const link = document.createElement('a'), where = document.createElement('span');
+      link.href = address_of(key);
+      link.textContent = name_of(path);
+      where.textContent = `  ${path}`;
+      link.appendChild(where);
+      const here = !!directory && key === directory.key;
+      if (here) link.setAttribute('aria-current', 'true');
+      // (as a browser opens a link beside -- another window, this one stays)
+      link.addEventListener('click', event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+        event.preventDefault();
+        if (!here) leave(link.href);
+      });
+      into.appendChild(link);
+    }
+  };
+  // the button with the directory's name, and what it opens
+  if (directory) {
+    const button = document.getElementById('directory'), panel = document.getElementById('directories');
+    button.textContent = name_of(directory.path);
+    button.title = directory.path;
+    button.hidden = false;
+    const close = () => { panel.hidden = true; button.setAttribute('aria-expanded', 'false'); };
+    button.addEventListener('mousedown', event => event.preventDefault());
+    button.addEventListener('click', async () => {
+      if (!panel.hidden) return close();
+      await fill_directories(panel);
+      const box = button.getBoundingClientRect();
+      panel.style.left = `${Math.round(box.left)}px`;
+      panel.style.top = `${Math.round(box.bottom + 4)}px`;
+      panel.hidden = false;
+      button.setAttribute('aria-expanded', 'true');
+      return undefined;
+    });
+    document.addEventListener('mousedown', event => { if (!panel.hidden && !panel.contains(event.target) && event.target !== button) close(); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && !panel.hidden) close(); });
+  }
+  let name = asked.get('document') ?? config.document;
   const stylesheet = asked.get('stylesheet') ?? config.stylesheet;
   const declaration = asked.get('declaration') ?? config.declaration;
-  if (!name || !stylesheet) {
-    // nothing named: the documents of the directory, each a link
-    const tree = await desk.tree();
-    said.textContent = stylesheet ? 'The XML files of the directory:' : 'Start with a document and its stylesheet (dazy <directory> <document> <stylesheet>), or name them: ?document=...&stylesheet=...';
-    for (const [path] of tree.filter(([path]) => /\.xml$/i.test(path)).sort()) {
-      if (!stylesheet) break;
+  // (a document of the directory as an address of this page)
+  const document_at = path => {
+    const to = new URLSearchParams(location.search);
+    to.set('document', path);
+    return `?${to}`;
+  };
+  // (which document of a directory this browser had open last: its own
+  // memory, by the directory's key -- nothing of it is written into the
+  // directory)
+  const kept_document = () => { try { return localStorage.getItem(`dazy.document.${directory.key}`) ?? ''; } catch { return ''; } };
+  if (directory && stylesheet && !name) {
+    // no document named: the one the directory has is opened, and of
+    // several each is a link
+    said.textContent = 'looking for the documents of the directory';
+    const found = [];
+    for (const [path] of (await desk.tree()).filter(([path]) => /\.xml$/i.test(path) && is_read(path)).sort())
+      if (is_document(await desk.read(path))) found.push(path);
+    // (of several, the one this browser had open here last: `kept_document`)
+    const before = kept_document();
+    if (found.length === 1) name = found[0];
+    else if (found.includes(before) && !asked.has('documents')) name = before;
+    else {
+      said.textContent = found.length > 0 ? 'The documents of the directory:' : 'The directory has no document: no XML file of it begins with the declaration of a document type.';
+      for (const path of found) {
+        const link = document.createElement('a');
+        link.href = document_at(path);
+        link.textContent = path;
+        said.appendChild(link);
+      }
+    }
+  }
+  if (!directory) {
+    // NO DIRECTORY: what there is to open
+    said.textContent = '';
+    document.title = 'dazy';
+    const start = document.getElementById('start'), heading = document.createElement('h1'), list = document.createElement('div');
+    heading.textContent = 'dazy — the editor at a directory of this machine';
+    start.replaceChildren(heading, list);
+    start.hidden = false;
+    // (the bar is a document's)
+    document.getElementById('top').hidden = true;
+    await fill_directories(list);
+  } else if (!stylesheet) {
+    // NO STYLESHEET KNOWN: those of the directory to choose from, and the
+    // one chosen is the directory's from then on (its .dazy/settings.json)
+    document.title = `${name_of(directory.path)} — dazy`;
+    const sheets = (await desk.tree()).map(([path]) => path).filter(path => /\.(dsl|dsssl)$/i.test(path))
+      .sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b));
+    said.textContent = sheets.length > 0 ? 'The stylesheet this directory is set with -- chosen once, and kept in its .dazy/settings.json:'
+      : 'The directory has no stylesheet (a file .dsl): a document is edited as the page a stylesheet makes of it.';
+    for (const path of sheets) {
       const link = document.createElement('a');
-      link.href = `?document=${encodeURIComponent(path)}&stylesheet=${encodeURIComponent(stylesheet)}${declaration ? '&declaration=' + encodeURIComponent(declaration) : ''}`;
+      link.href = '#';
       link.textContent = path;
+      link.addEventListener('click', async event => {
+        event.preventDefault();
+        if (await desk.settle({ stylesheet: path })) location.reload();
+        else said.textContent = `${path} was not kept as the directory's stylesheet`;
+      });
       said.appendChild(link);
     }
+  } else if (!name) {
+    document.title = `${name_of(directory.path)} — dazy`;
   } else {
     document.getElementById('name').textContent = name;
     document.title = `${name} — dazy`;
+    try { localStorage.setItem(`dazy.document.${directory.key}`, name); } catch { /* a browser that keeps nothing */ }
     let started = performance.now();
     const { files, left, tree } = await desk.files({ told: (read, all) => { said.textContent = `reading the directory: ${read} of ${all} files`; } });
     if (!files['/work/' + name]) throw new Error(`${name} is not in the directory${left.includes(name) ? ' as a file this page reads (too large?)' : ''}`);
@@ -260,7 +390,35 @@ try {
         save();
       }
     }, true);
-    window.addEventListener('beforeunload', event => { if (changed) event.preventDefault(); });
+    // LEAVING FOR ANOTHER DIRECTORY with something changed and not saved
+    // is asked about first -- in a line of the bar, which says what there
+    // is to do: save and go, go without, or stay.
+    let leaving = false;
+    const leave_line = document.getElementById('leave');
+    leave = href => {
+      const go = () => { leaving = true; location.href = href; };
+      if (!changed) return go();
+      const text = document.createElement('span');
+      text.textContent = 'what was changed here is not saved:';
+      leave_line.replaceChildren(text);
+      const choice = (label, command) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = label;
+        b.addEventListener('mousedown', event => event.preventDefault());
+        b.addEventListener('click', command);
+        leave_line.appendChild(b);
+      };
+      const stay = () => { leave_line.hidden = true; under(); };
+      choice('save, then go', async () => { await save(); if (changed) stay(); else go(); });
+      choice('go without saving', go);
+      choice('stay', stay);
+      leave_line.hidden = false;
+      document.getElementById('directories').hidden = true;
+      under();
+      return undefined;
+    };
+    window.addEventListener('beforeunload', event => { if (changed && !leaving) event.preventDefault(); });
     await show();
     // (and what is told after every command, of the place the caret begins at)
     await view.run(() => {});
@@ -347,7 +505,6 @@ try {
     // THE DOCUMENTS OF THE DIRECTORY: another one is opened in the place
     // of this one (what is not saved is asked about first).
     const chooser = document.getElementById('documents');
-    const is_document = bytes => /^\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*<!DOCTYPE\s/.test(new TextDecoder().decode(bytes.subarray(0, 4000)));
     const documents = Object.keys(files).map(path => path.slice('/work/'.length)).filter(path => /\.xml$/i.test(path) && is_document(files['/work/' + path])).sort();
     if (documents.length > 1) {
       for (const path of documents) chooser.appendChild(new Option(path, path));
