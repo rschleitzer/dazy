@@ -52,10 +52,9 @@
             <literal>ed-version</literal> is reported as an error.</para>
         </listitem>
       </itemizedlist>
-      <remark>Question: are hints written in the internal subset of a
-        document's own document type declaration read as hints of the
-        document type? The sources say “wherever its declarations
-        are” and test only an external DTD file.</remark>
+      <para>The internal subset of a document's own document type
+        declaration is part of its document type: a hint written there is
+        read like the others, and holds for that document.</para>
     </section>
     <section xml:id="hr-version">
       <title>The Version</title>
@@ -264,7 +263,7 @@
       type.</para>
     <para>A role is told in one of two ways:</para>
     <programlisting>&lt;?ed element="b" role="bold"?&gt;
-&lt;?ed element="hi" attr="rend" value="sup" role="sup"?&gt;</programlisting>
+&lt;?ed element="em" attr="kind" value="strong" role="bold"?&gt;</programlisting>
     <para>by the element alone, or by a value of one of its attributes.
       Several values may tell the same role; each gets a hint of its own,
       and the first is the value the editor writes when it makes such an
@@ -525,8 +524,8 @@
       <para>If two elements are the same role in the same context, the
         editor takes the one marked <code>preferred="yes"</code>. If none
         is marked, it takes the first and gives a warning:</para>
-      <programlisting>&lt;?ed element="b" role="bold"?&gt;
-&lt;?ed element="strong" role="bold" preferred="yes"?&gt;</programlisting>
+      <programlisting>&lt;?ed element="literal" role="code"?&gt;
+&lt;?ed element="code" role="code" preferred="yes"?&gt;</programlisting>
       <para>The preferred element is the role everywhere; a role cannot
         depend on where the caret stands. No warning is given for roles
         of which a document type naturally has several:
@@ -690,7 +689,7 @@ the row "R" takes no element that is a cell</screen>
             second time;</para>
         </listitem>
         <listitem>
-          <para><computeroutput>"a" and "b" are both "bold":
+          <para><computeroutput>"literal" and "code" are both "code":
             preferred="yes" says which; the first is
             taken</computeroutput>.</para>
         </listitem>

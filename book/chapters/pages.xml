@@ -2,14 +2,209 @@
   <title>How a Page Is Made</title>
   <para>The page in the editor is the work of a typesetting engine that
     reads the document and a stylesheet and lays out lines and pages; the
-    same engine writes the PDF. This chapter will follow a small document
-    through that process, from elements to paragraphs, lines and pages, so
-    that an author understands why the page looks as it does and where to
-    look when it should look different.</para>
-  <remark>To be written. Planned sections: the document, the stylesheet
-    and the engine; rules, and what a rule makes of an element; what is
-    made by the stylesheet and is not in the document (numbers, the table
-    of contents, running heads, the text of a reference); line breaking,
-    hyphenation and page breaking; fonts; why some things follow only when
-    typing pauses.</remark>
+    same engine writes the PDF. This chapter follows a small book through
+    that, so that you know why the page looks as it does, what on it is
+    yours and what is the stylesheet's, and why a few things follow only
+    when you stop typing.</para>
+  <remark>The examples of this chapter were made with the DSSSL
+    stylesheets for DocBook, version 1.79, for print. They wait to be
+    checked against the stylesheets of the outfit when those are
+    settled; what the chapter says of the editor does not depend on
+    them.</remark>
+
+  <section xml:id="pages-three">
+    <title>The Document, the Stylesheet and the Engine</title>
+    <para>Your document says what things <emphasis>are</emphasis>: this
+      is a chapter, this its title, this a paragraph, this the name of a
+      file. It says nothing about how any of it looks. The
+      <firstterm>stylesheet</firstterm> is a set of rules, one for an
+      element, each saying what the element becomes on a page: a title a
+      heading of such a size with space above it, the name of a file a
+      piece of text in a typewriter face. The
+      <firstterm>engine</firstterm> reads both, makes of your elements
+      what the rules say, breaks the paragraphs into lines and the lines
+      into pages, and writes the result: as a PDF, or as a description of
+      the pages that the editor draws.</para>
+    <para>It is one engine and one stylesheet for both. The page you
+      edit is therefore not a preview and not an imitation: it is the
+      page of the PDF, with every character where the layout put
+      it.</para>
+    <para>The consequence for editing is the one this book began with.
+      You do not choose a size for a heading; you say that a paragraph is
+      the title of a section, and the heading appears as the stylesheet
+      sets such titles. To change how all headings look, the stylesheet
+      is changed (<xref linkend="parameters"/>, <xref
+      linkend="adapting"/>).</para>
+  </section>
+
+  <section xml:id="pages-small">
+    <title>A Small Book on Its Pages</title>
+    <para>Take this book of two chapters:</para>
+    <programlisting>&lt;book xml:id="small"&gt;
+&lt;title&gt;A Small Book&lt;/title&gt;
+&lt;chapter xml:id="one"&gt;
+&lt;title&gt;The First Chapter&lt;/title&gt;
+&lt;para&gt;A paragraph, and a reference to &lt;xref linkend="two-more"/&gt;.&lt;/para&gt;
+&lt;orderedlist&gt;
+&lt;listitem&gt;&lt;para&gt;First of two.&lt;/para&gt;&lt;/listitem&gt;
+&lt;listitem&gt;&lt;para&gt;Second of two.&lt;/para&gt;&lt;/listitem&gt;
+&lt;/orderedlist&gt;
+&lt;/chapter&gt;
+&lt;chapter xml:id="two"&gt;
+&lt;title&gt;The Second Chapter&lt;/title&gt;
+&lt;para&gt;Its paragraph.&lt;/para&gt;
+&lt;section xml:id="two-more"&gt;
+&lt;title&gt;More of It&lt;/title&gt;
+&lt;para&gt;A paragraph in a section.&lt;/para&gt;
+&lt;/section&gt;
+&lt;/chapter&gt;
+&lt;/book&gt;</programlisting>
+    <para>The stylesheets make four pages of it: a title page, a second
+      page with the title, a table of contents, and a page with the two
+      chapters. The lines of the last two read</para>
+    <screen>iii
+Table of Contents
+1 The First Chapter ............ 4
+2 The Second Chapter ........... 4
+2.1 More of It ................. 4</screen>
+    <screen>4
+1 The First Chapter
+A paragraph, and a reference to Section 2.1.
+1. First of two.
+2. Second of two.
+2 The Second Chapter
+Its paragraph.
+2.1 More of It
+A paragraph in a section.</screen>
+    <para>Compare that with the document, and three kinds of text
+      appear.</para>
+  </section>
+
+  <section xml:id="pages-whose">
+    <title>Yours, the Stylesheet's, and Yours Twice</title>
+    <variablelist>
+      <varlistentry>
+        <term>Text of the document, shown once</term>
+        <listitem>
+          <para><quote>Its paragraph.</quote> Every character on the page
+            is a character of your file. The caret stands in it, you
+            select it and type over it.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Text the stylesheet makes</term>
+        <listitem>
+          <para>The numbers of the chapters and of the section, the
+            numbers of the list's items, <quote>Table of Contents</quote>,
+            the page numbers <quote>iii</quote> and <quote>4</quote>, the
+            dots and page numbers of the contents, and
+            <quote>Section 2.1</quote>: the document has an
+            <code>xref</code> there, an element without content, and the
+            stylesheet writes what it refers to. None of this is in your
+            file, so the caret never stands in it and it cannot be
+            selected. A click on it goes to the nearest text that is
+            yours. To change it you change what it is made from: the
+            order of the chapters, the target of the reference, or the
+            stylesheet.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Text of the document, shown more than once</term>
+        <listitem>
+          <para><quote>The First Chapter</quote> stands in the heading
+            and in the table of contents; the title of the book stands on
+            two pages; a stylesheet with running heads shows a title on
+            every page. The text has one place all the same, where the
+            document has it: in the heading. There the caret stands in
+            it. A search finds it once. And what you type there changes
+            every showing at the same moment.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>The lines of the table of contents are links the stylesheet
+      made: a click on one takes the caret to the heading (<xref
+      linkend="links-follow"/>).</para>
+  </section>
+
+  <section xml:id="pages-paragraphs">
+    <title>What a Paragraph Is</title>
+    <para>The stylesheet also decides what a paragraph is: an element is
+      one where a rule made a paragraph for it. That is why a title is a
+      paragraph of its own to the <keycap>Enter</keycap> key and to a
+      third click, though DocBook calls only <code>para</code> a
+      paragraph, and why the first paragraph of a list item stands behind
+      its number in one line: the stylesheet sets them so.</para>
+    <para>A plain paragraph that is still empty has no line on the page.
+      The caret stands in it all the same, where its first line will be,
+      and the page makes room with the first character. A new list item
+      is different with these stylesheets: its number appears at once,
+      but its first paragraph is set by the rule of the item, and while
+      that paragraph is empty the page has no place to show the caret in.
+      Type; the first character brings the caret back.</para>
+  </section>
+
+  <section xml:id="pages-pause">
+    <title>Why Some Things Follow When You Pause</title>
+    <para>Setting a whole book takes the engine most of a second for
+      three hundred pages, on a recent laptop. That is too long to do
+      between two keys, so while you type the editor asks for
+      less:</para>
+    <itemizedlist>
+      <listitem>
+        <para>A key that changes text is set from the pages the engine
+          kept: the new text is put wherever the old was shown, the lines
+          are broken again, and the pages that differ are drawn.</para>
+      </listitem>
+      <listitem>
+        <para>A change of structure (a paragraph split, an emphasis
+          laid, a section begun) has the stylesheet work on the one
+          paragraph or section around the change and keeps the
+          rest.</para>
+      </listitem>
+      <listitem>
+        <para>When your hand has rested for a moment, the whole book is
+          set as the stylesheet sets it.</para>
+      </listitem>
+    </itemizedlist>
+    <para>In between, the page can be behind in what the stylesheet makes
+      <emphasis>elsewhere</emphasis> of what you changed. Two examples
+      from the small book.</para>
+    <para>Type <quote> Still</quote> behind <quote>More of It</quote>.
+      The heading and the line of the contents both change with every
+      key: both show the title itself.</para>
+    <para>Now make <quote>Its paragraph.</quote> the heading of a new
+      section. On the page it becomes <quote>2.1 Its paragraph.</quote>
+      at once, while the section behind it goes on calling itself
+      <quote>2.1 More of It Still</quote> and the table of contents has
+      no line for the new one. A moment later the whole book is set, and
+      the pages read <quote>2.2 More of It Still</quote>, with both
+      sections in the contents and the reference in the first chapter
+      saying <quote>Section 2.2</quote>.</para>
+    <para>Nothing is wrong with the document in that moment, and nothing
+      is lost by typing on. Only the numbers, the contents and the texts
+      of references are those of a moment ago. The PDF is always written
+      from the document as it stands.</para>
+  </section>
+
+  <section xml:id="pages-breaks">
+    <title>Lines and Pages</title>
+    <para>Lines are broken by the engine as the stylesheet asks, and
+      pages too: what is kept with the paragraph that follows, where a
+      new page begins. You break neither by hand. A key that makes a
+      paragraph one line longer may push a line onto the next page, and
+      that line may push another: the editor draws again every page that
+      differs, and the caret stays with its text. In a long chapter this
+      is where a key costs most (<xref linkend="not-here-setting"/>).</para>
+    <para>The fonts are those the stylesheet names, taken from your
+      machine (<xref linkend="files-fonts"/>).</para>
+  </section>
+
+  <section xml:id="pages-refused">
+    <title>When the Stylesheet Does Not Set a Document</title>
+    <para>A document can be valid and still be one the stylesheet stops
+      at: the stylesheets for DocBook do not set a <code>link</code>
+      that leads nowhere. The editor does not leave you with pages of
+      another document then. The command is taken back, and the bar says
+      what the engine said (<xref linkend="inline-unset"/>).</para>
+  </section>
 </chapter>

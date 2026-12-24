@@ -1392,12 +1392,25 @@ and elements in a line, the path with its cards and the catalogue, the
 structure, paragraphs, lists, sections and tables, links, finding and
 spelling, files and the PDF, and what is not there -- and so are the
 appendices of the keys, of the hints a document type gives and of the local
-program. The parts about setting DocBook, about setting up a document type
-and about the editor in a page of one's own are an outline: a paragraph a
-chapter, and a remark that says what is to come. Not here: the document
-type and the stylesheets the book is set with -- they are laid beside it by
-hand --, and no page of it was held against the running editor step by
-step.
+program with what its build needs, and of what is not here. Written too
+are the part for whoever sets up a document type -- what the editor does
+with a document type alone, hints, handles, and what a stylesheet must do
+so that its pages can be edited, all of it on one small document type of
+the book's own --, the part for whoever puts the editor into a page of
+their own -- the pieces and the smallest page that edits, the editor
+without a screen with its commands by name, the view with what a page
+listens to and its panels, and rules, fields and files of a host, with
+what was added for the application told from what a page had before --,
+and of the part about setting DocBook the chapter on how a page is made.
+The examples of these parts were run as they are printed: every hint read
+by the reader against a document type, the handles and the commands
+through an editor under node, two pages in a browser, the stylesheets set
+and edited. An outline still, a paragraph a chapter and a remark that
+says what is to come: the chapters on DocBook's document type and
+stylesheets as a directory gets them, on their parameters and on a
+stylesheet of one's own. Not here: the document type and the stylesheets
+the book is set with -- they are laid beside it by hand --, and the part
+for an author was not held against the running editor step by step.
 
 ## License
 

@@ -2,18 +2,239 @@
   <title>What the Editor Needs to Know</title>
   <para>The editor is built for no document type in particular. It reads
     the DTD and lets it decide over every step, and it needs to be told
-    only the things a DTD cannot say: what an element is for, what an
-    author calls it, and what a key means. This chapter will give the
-    overview of the three sources of that knowledge (the hints in the
-    document type, the handles beside a document, and the stylesheet) and
-    of the order in which the application looks for them.</para>
-  <remark>To be written. Planned sections: what the DTD alone gives (the
-    catalogue, the attributes of the cards, validity after every step,
-    links by declared references); what hints add (tips, roles and their
-    icons, the editor's handles); what a handles file adds beyond the
-    hints; what the stylesheet contributes (paragraphs, links, the shape
-    of the caret); where the application looks: hints among the
-    declarations of the document type, a file dazy.json
-    beside the document, and what it lays under a DocBook document; how
-    to check a setup, and where mistakes are reported.</remark>
+    only what a DTD cannot say: what an element is for, what an author
+    calls it, and what a key means. This chapter shows how far the
+    document type alone carries, names the three other sources of that
+    knowledge, and says where the application looks for each. The three
+    chapters that follow take them one by one.</para>
+
+  <section xml:id="setup-example">
+    <title>A Document Type to Work With</title>
+    <para>This part of the book uses one small document type throughout,
+      for memos. Everything said about it was run against the editor as
+      it is written here. The DTD:</para>
+    <programlisting>&lt;!ELEMENT memo (subject, (p|ul|ol|pre|note|section)*)&gt;
+&lt;!ELEMENT section (title, (p|ul|ol|pre|note|section)*)&gt;
+&lt;!ATTLIST section id ID #IMPLIED&gt;
+&lt;!ELEMENT subject (#PCDATA)&gt;
+&lt;!ELEMENT title (#PCDATA|em|code)*&gt;
+&lt;!ELEMENT p (#PCDATA|em|code|see)*&gt;
+&lt;!ELEMENT em (#PCDATA|em|code)*&gt;
+&lt;!ATTLIST em kind (strong) #IMPLIED&gt;
+&lt;!ELEMENT code (#PCDATA)&gt;
+&lt;!ELEMENT see EMPTY&gt;
+&lt;!ATTLIST see to IDREF #REQUIRED&gt;
+&lt;!ELEMENT ul (item+)&gt;
+&lt;!ELEMENT ol (item+)&gt;
+&lt;!ELEMENT item (p|ul|ol|pre)+&gt;
+&lt;!ELEMENT pre (#PCDATA)&gt;
+&lt;!ELEMENT note (p+)&gt;
+&lt;!ATTLIST note type (remark|warning) "remark"&gt;</programlisting>
+    <para>A memo has a subject, paragraphs, two kinds of list whose items
+      hold paragraphs, text that keeps its lines, notes, and sections in
+      sections. In a line it has emphasis, which is strong with an
+      attribute, code, and a reference to a section. A document of
+      it:</para>
+    <programlisting>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;!DOCTYPE memo SYSTEM "memo.dtd"&gt;
+&lt;memo&gt;
+  &lt;subject&gt;Moving the archive&lt;/subject&gt;
+  &lt;p&gt;The archive moves to the new machine on &lt;em&gt;Friday&lt;/em&gt;. Nothing is
+    lost, but for an hour &lt;em kind="strong"&gt;nothing can be saved&lt;/em&gt;.&lt;/p&gt;
+  &lt;section id="before"&gt;
+    &lt;title&gt;Before the move&lt;/title&gt;
+    &lt;p&gt;Close what you have open and run &lt;code&gt;sync&lt;/code&gt; once.&lt;/p&gt;
+    &lt;ul&gt;
+      &lt;item&gt;
+        &lt;p&gt;Texts are copied as they are.&lt;/p&gt;
+      &lt;/item&gt;
+      &lt;item&gt;
+        &lt;p&gt;Pictures are copied last.&lt;/p&gt;
+      &lt;/item&gt;
+    &lt;/ul&gt;
+  &lt;/section&gt;
+  &lt;section id="after"&gt;
+    &lt;title&gt;After the move&lt;/title&gt;
+    &lt;p&gt;Open the archive again as &lt;see to="before"/&gt; left it.&lt;/p&gt;
+    &lt;note type="warning"&gt;
+      &lt;p&gt;Do not open it before the hour is over.&lt;/p&gt;
+    &lt;/note&gt;
+    &lt;pre&gt;$ archive open
+ready&lt;/pre&gt;
+  &lt;/section&gt;
+&lt;/memo&gt;</programlisting>
+    <para>The stylesheet that sets it, <filename>memo.dsl</filename>, is
+      the subject of <xref linkend="stylesheet"/>. For now it is enough
+      that there is one: without a stylesheet there is no page, and the
+      editor edits pages.</para>
+  </section>
+
+  <section xml:id="setup-alone">
+    <title>How Far the Document Type Alone Carries</title>
+    <para>Give the editor the memo, its DTD and its stylesheet, and
+      nothing else. A good deal works, because all of it is asked of the
+      DTD:</para>
+    <itemizedlist>
+      <listitem>
+        <para>Typing, erasing, selecting, undo. Every step is held against
+          the DTD, and a step it does not take changes nothing.</para>
+      </listitem>
+      <listitem>
+        <para>The catalogue of every place. At a caret in a paragraph of
+          the memo it offers <code>em</code>, <code>code</code> and
+          <code>see</code>; behind that paragraph <code>p</code>,
+          <code>ul</code>, <code>ol</code>, <code>pre</code>,
+          <code>note</code> and <code>section</code>, in the order of the
+          content model. A <code>note</code> taken there comes in as
+          <literal>&lt;note&gt;&lt;p/&gt;&lt;/note&gt;</literal>, with the
+          caret in its paragraph: the least a note must hold.</para>
+      </listitem>
+      <listitem>
+        <para>Elements laid over text by their names: <code>code</code>
+          over a selected word, and off again.</para>
+      </listitem>
+      <listitem>
+        <para>The path, the cards with every declared attribute, the
+          places between elements, the tree, wrapping and
+          unwrapping.</para>
+      </listitem>
+      <listitem>
+        <para>Links. What the stylesheet makes a link is followed, and so
+          is an attribute the DTD declares as a reference to an ID
+          (<literal>IDREF</literal>), as the <code>to</code> of a
+          <code>see</code> is.</para>
+      </listitem>
+      <listitem>
+        <para>The files, kept as they were read.</para>
+      </listitem>
+      <listitem>
+        <para>In the application, the bar made of the document type: a
+          button for every element the document uses in its text, and the
+          field for any other.</para>
+      </listitem>
+    </itemizedlist>
+    <para><keycap>Enter</keycap> works as far as the DTD has one answer.
+      In a paragraph it makes two paragraphs. In the paragraph of a list
+      item it makes two paragraphs <emphasis>in that item</emphasis>, not
+      two items. In a <code>pre</code> it makes a second
+      <code>pre</code>. In a <code>title</code> it is refused, and the
+      reason names the trouble exactly: a <code>section</code> takes no
+      second <code>title</code> there, it takes <code>p</code>,
+      <code>ul</code>, <code>ol</code>, <code>pre</code>,
+      <code>note</code> or <code>section</code>.</para>
+    <para>And some things do not work at all, because nothing in a DTD
+      says them:</para>
+    <itemizedlist>
+      <listitem>
+        <para><keycap>Ctrl</keycap>+<keycap>B</keycap> does nothing. Which
+          element is bold?</para>
+      </listitem>
+      <listitem>
+        <para>There is no list command, no section command, no table
+          command. Which elements are a list and its item?</para>
+      </listitem>
+      <listitem>
+        <para><keycap>Enter</keycap> between elements brings in nothing.
+          Which element is the plain paragraph?</para>
+      </listitem>
+      <listitem>
+        <para>The list of IDs for a new reference is missing. Which
+          element is a reference, and which of its attributes says where
+          it points?</para>
+      </listitem>
+      <listitem>
+        <para>Nobody is told what <code>note</code> is for.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="setup-sources">
+    <title>Four Sources</title>
+    <informaltable>
+      <tgroup cols="3">
+        <thead>
+          <row>
+            <entry>Source</entry>
+            <entry>Where it is written</entry>
+            <entry>What it says</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>The document type</entry>
+            <entry>the DTD</entry>
+            <entry>what is valid: the catalogue, the attributes and their values, what refers to an ID</entry>
+          </row>
+          <row>
+            <entry>The stylesheet</entry>
+            <entry>a DSSSL stylesheet</entry>
+            <entry>what the page looks like; with it, what is a paragraph, what is a link, how the text of an element is set (<xref linkend="stylesheet"/>)</entry>
+          </row>
+          <row>
+            <entry>Hints</entry>
+            <entry>processing instructions among the declarations of the DTD</entry>
+            <entry>what an element is for (tips), and what an author calls it (roles), from which most handles follow (<xref linkend="hints"/>)</entry>
+          </row>
+          <row>
+            <entry>Handles</entry>
+            <entry>a JSON file beside a document, or options of the editor</entry>
+            <entry>what a key and a command mean where the roles do not reach; what comes and goes as a whole or is locked; how words are checked (<xref linkend="handles"/>)</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>The order of the table is the order of work. A document type
+      with a stylesheet can be edited. Hints make it pleasant and cost a
+      line an element; they belong to the document type and travel with
+      it. A handles file is needed only for what hints cannot say, or to
+      say something else for one set of documents.</para>
+    <para>None of the four changes what is valid. Hints and handles choose
+      among the answers the DTD allows; a handle that names an element the
+      DTD does not take at a place makes a command that is refused
+      there.</para>
+  </section>
+
+  <section xml:id="setup-application">
+    <title>Where the Application Looks</title>
+    <para>When the application opens a document it puts the handles
+      together in this order.</para>
+    <orderedlist>
+      <listitem>
+        <para><emphasis>Handles written by hand.</emphasis> A file
+          <filename>dazy.json</filename> in the directory of the document;
+          or the file the address of the page names with
+          <literal>?handles=</literal>. If there is neither and the
+          document is DocBook (its <code>DOCTYPE</code> declaration names
+          <code>book</code>, <code>article</code>, <code>chapter</code>,
+          <code>part</code>, <code>set</code>, <code>section</code>,
+          <code>sect1</code>, <code>appendix</code>,
+          <code>preface</code>, <code>reference</code>,
+          <code>refentry</code>, <code>glossary</code> or
+          <code>bibliography</code> as the document element), the handles
+          for DocBook that come with the application.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Hints.</emphasis> Those of the document type. If
+          it has none and the document is DocBook, the hints for DocBook
+          that come with the application are laid under it.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>The two together.</emphasis> The handles the
+          hints make lie under those written by hand (<xref
+          linkend="hr-handles"/>).</para>
+      </listitem>
+    </orderedlist>
+    <para>Then it applies what the handles say about parts that are locked
+      and elements that come and go as a whole, and chooses its bar: the
+      bar made of the document type, or, for a document that has a
+      <filename>dazy.json</filename> beside it or whose handles say
+      <literal>"bar": "handles"</literal>, the bar made of the handles
+      (<xref linkend="handles-bar"/>).</para>
+    <para>The line under the bar tells you what was found, for
+      example</para>
+    <screen>… saved into its file; handles: dazy.json; the document type's hints</screen>
+    <para>and, if some hints have mistakes, how many; the mistakes
+      themselves are in the console of the browser (<xref
+      linkend="hr-reported"/>).</para>
+  </section>
 </chapter>

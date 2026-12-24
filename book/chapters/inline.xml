@@ -140,6 +140,33 @@
       button a second time, when you move the caret elsewhere, when you do
       anything else to the document, and before the document is saved. You
       cannot litter a document with empty elements this way.</para>
+    <para>Pressed right behind text that already is in such an element,
+      or right before it, the button lays no second element beside the
+      first: the caret goes into the one that is there, and what you type
+      continues it.</para>
+  </section>
+
+  <section xml:id="inline-part">
+    <title>Switching Off in the Middle</title>
+    <para>The button works the other way too. Put the caret into the
+      middle of a text that is a <code>command</code>, with nothing
+      selected, and press <guibutton>command</guibutton>. The element is
+      <emphasis>parted</emphasis> at the caret: it becomes two, one before
+      the caret and one behind it, and the caret stands between them, in
+      the paragraph. Caret, button and path show at once how what you type
+      next will be set, because the place it will stand in is there:</para>
+    <programlisting>&lt;emphasis role="strong"&gt;refer&lt;/emphasis&gt;X&lt;emphasis role="strong"&gt;ence&lt;/emphasis&gt;</programlisting>
+    <para>Here the bold icon was switched off in the middle of a bold
+      word and an X typed. The X and the parting are one thing to
+      undo.</para>
+    <para>A parting that is not used does not stay either. Move the caret
+      away without typing, press the button again, or undo, and the two
+      halves are one element again, with nothing left to undo. Several
+      buttons pressed one after the other make one place: a mark switched
+      on and off again leaves the document as it was.</para>
+    <para>At the <emphasis>end</emphasis> of an element's text nothing is
+      parted. Switching the mark off there simply takes the caret out of
+      the element, behind it.</para>
   </section>
 
   <section xml:id="inline-keys">
@@ -155,9 +182,18 @@
     <programlisting>&lt;emphasis role="strong"&gt;must not&lt;/emphasis&gt;</programlisting>
     <para>and that is what the bold icon and
       <keycap>Ctrl</keycap>+<keycap>B</keycap> write. A text that is
-      already marked <code>role="bold"</code> counts as bold too. Since
-      bold and italic are the same element in DocBook, told apart by one
-      attribute, a piece of text is one or the other, not both.</para>
+      already marked <code>role="bold"</code> counts as bold too.</para>
+    <para>Bold and italic are the same element in DocBook, told apart by
+      one attribute, and a text can be both: then one
+      <code>emphasis</code> lies in the other, the one without the role
+      outside, whichever you pressed first.</para>
+    <programlisting>&lt;emphasis&gt;&lt;emphasis role="strong"&gt;reference&lt;/emphasis&gt;&lt;/emphasis&gt;</programlisting>
+    <para>Each of the two is switched on and off by itself, with its key
+      or its icon, with a selection and without one. In text that is both
+      the caret is slanted and heavy; switch bold off in the middle of
+      such a word and the caret stays slanted, in the italic emphasis
+      around the two bold halves. Text copied from here to another
+      program goes out as bold and italic, and comes in as both.</para>
   </section>
 
   <section xml:id="inline-field">
@@ -233,13 +269,22 @@
           attributes that were asked for.</para>
       </listitem>
       <listitem>
-        <para>Switching a mark <emphasis>off</emphasis> with nothing
-          selected, in the middle of text that has it, works for what you
-          type next but shows nothing until you type.</para>
+        <para>The first step of the caret out of a place that was made
+          for what you type next, an empty element or a parting, takes
+          the place away and leaves the caret where it stood before the
+          button was pressed. It takes a second step to move on.</para>
       </listitem>
       <listitem>
-        <para>Bold and italic at once cannot be written in DocBook this
-          way.</para>
+        <para>While such a place lies in the document, the bar says
+          <quote>changed</quote>, although nothing is changed if you
+          leave it unused.</para>
+      </listitem>
+      <listitem>
+        <para>In a paragraph all of whose text is in elements, a
+          paragraph that is one single emphasis for example, the caret
+          between the halves of a parted mark has the shape of the
+          character it stands at, not that of the plain paragraph, which
+          shows no text of its own to take a shape from.</para>
       </listitem>
     </itemizedlist>
   </section>

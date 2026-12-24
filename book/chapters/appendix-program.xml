@@ -18,10 +18,49 @@
       the program with its page. Put that directory on your
       <code>PATH</code>, or call <command>dazy</command> by its
       path.</para>
-    <remark>To be written: what the build needs (the Scaly compiler, the
-      typesetting engine's source or a built engine, a WebAssembly
-      toolchain) in the versions current at publication, and whether a
-      ready-made package or an installer replaces this section.</remark>
+    <para>The build needs three things on the machine.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Scaly</term>
+        <listitem>
+          <para>The language the program and the core are written in,
+            installed, so that <command>scaly</command> is on the
+            <code>PATH</code>; or name the tool as the script's second
+            argument, or in the environment variable
+            <code>SCALY</code>. Version 0.2.38 or newer.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The source of dazzle</term>
+        <listitem>
+          <para>The typesetting engine, checked out beside the source of
+            dazy, in a state of 12 December 2026 or newer. Two things are
+            taken from it. The parser: after cloning dazy, make
+            <filename>packages/opensp</filename> a symbolic link to
+            <filename>packages/opensp</filename> of that checkout;
+            without it nothing builds. And the engine for the page, which
+            the script builds from the same checkout; if you have built
+            it already (dazzle's
+            <command>web/build.sh dazzle <replaceable>directory</replaceable></command>),
+            name that directory in <code>DAZZLE_WEB</code> and it is
+            copied instead.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A wasi-sdk</term>
+        <listitem>
+          <para>The C compiler for WebAssembly that both libraries of the
+            page are built with: its directory in
+            <code>WASI_SDK</code>, or installed as
+            <filename>~/opt/wasi-sdk-<replaceable>version</replaceable></filename>.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>To run the tests of the source as well you need node; the
+      examples of this book ran under version 22. A browser is needed
+      only to use the result.</para>
+    <remark>Open: whether a ready-made package or an installer will
+      replace building from the source; none exists.</remark>
   </section>
 
   <section xml:id="program-arguments">

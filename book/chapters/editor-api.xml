@@ -2,22 +2,756 @@
   <title>The Editor Without a Screen</title>
   <para>Everything an author does to a text is a command of the
     <code>Editor</code> by name, and every command can be given from a
-    program as well as from a key: a click at a point of a page, typing,
-    a step of the caret, a mark, a list, a section, an element from the
-    catalogue. This chapter will document the editor's options and its
-    commands, grouped as the first part of this book groups what they do,
-    and what each answers when the document does not take it.</para>
-  <remark>To be written. Planned sections: making an editor and its
-    options (the handles, and stops and exact);
-    opening and setting a document; the caret and the selection; typing,
-    erasing, the Enter key; marks, values and attributes of paragraphs;
-    lists, sections, terms and tables; elements that come and go as a
-    whole: place, fill, dissolve;
-    the structure: outline, path,
-    go_to, extent, between; the
-    catalogue, make, wrap_in,
-    unwrap_element; attributes of an element; finding and
-    replacing; spelling; links; the clipboard; undo, redo and
-    revoke; refusals and their reasons; running commands one
-    after the other.</remark>
+    program as well as from a key. The editor needs no browser: it runs
+    under node, which is how it is tested and how the examples of this
+    book were checked. This chapter begins with such a program and then
+    lists the editor's options, what it holds, and its commands, grouped
+    as the first part of this book groups what they do.</para>
+
+  <section xml:id="editor-api-node">
+    <title>An Editor Under Node</title>
+    <para>The memo of <xref linkend="setup-example"/> again, in a
+      directory <filename>memo</filename> beside the built pieces:</para>
+    <programlisting>import { readFileSync, writeFileSync } from 'node:fs';
+import { MemoryFiles } from './wasi.mjs';
+import { Core, REFUSED } from './core.mjs';
+import { Engine } from './engine.mjs';
+import { Editor, prolog_of } from './editor.mjs';
+
+const read = name =&gt; readFileSync(new URL(name, import.meta.url));
+const files = {};
+for (const name of ['xml.dcl', 'memo.dtd', 'memo.xml', 'memo.dsl']) files['/work/' + name] = read('memo/' + name);
+
+const core = new Core(await WebAssembly.compile(read('core.wasm')),
+  { cwd: '/work', files: new MemoryFiles(files) });
+const engine = new Engine(await WebAssembly.compile(read('engine.wasm')),
+  { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: new MemoryFiles(files) });
+const editor = new Editor({
+  core, engine, prolog: prolog_of(read('memo/memo.xml').toString()), stylesheet: 'memo.dsl', declaration: 'xml.dcl',
+  paragraph: 'p',
+  marks: { italic: 'em', bold: { element: 'em', attribute: 'kind', values: ['strong'] } },
+});
+
+const { status, messages } = await editor.open('memo.xml');
+if (status !== 0) throw new Error(messages);
+console.log('pages:', editor.description.pages.length);
+
+// a click on the subject: the second line of the first page (the first is the page number)
+const [x, top, , height] = editor.description.pages[0].lines[1];
+await editor.click(0, x, top + height / 2);
+console.log('the caret is in:', (await editor.path()).map(step =&gt; step.name).join(' &gt; '));
+
+// typing, a step with the Shift key, a mark
+await editor.insert('Re: ');
+await editor.step(1, { word: true, extend: true });
+console.log('selected:', JSON.stringify(await editor.copy()));
+console.log('italic:', await editor.toggle('italic'));
+
+// the document type decides: a subject takes no emphasis
+const { reason, missed } = await core.refusal();
+console.log('refused:', reason === REFUSED.INVALID, JSON.stringify(missed));
+console.log((await core.xml()).slice(0, 44));
+
+// taken back, and the page as a PDF
+await editor.undo();
+console.log((await core.xml()).slice(0, 40));
+writeFileSync(new URL('memo.pdf', import.meta.url), await editor.pdf());</programlisting>
+    <para>Run with node 22, it prints</para>
+    <screen>pages: 1
+the caret is in: memo &gt; subject
+selected: "Moving "
+italic: false
+refused: true {"how":"element","name":"em","takes":["text"]}
+&lt;memo&gt;&lt;subject&gt;Re: Moving the archive&lt;/subje
+&lt;memo&gt;&lt;subject&gt;Moving the archive&lt;/subje</screen>
+    <para>and writes the page as a PDF. Three things in it are worth a
+      second look. The lengths given to <code>click</code> are those of
+      the page description: thousandths of a point from the top left
+      corner of a page. A command answers <literal>true</literal> when
+      it was done and <literal>false</literal> when it was not, and
+      then the core says why. And one undo took back all of
+      <quote>Re: </quote>: a run of typing is one thing to take
+      back.</para>
+  </section>
+
+  <section xml:id="editor-api-make">
+    <title>Making an Editor</title>
+    <programlisting>new Editor({ core, engine, prolog, stylesheet, declaration, work, arguments, …handles })</programlisting>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Option</entry>
+            <entry>What it is</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>core</code>, <code>engine</code></entry>
+            <entry>The two libraries, each made with its files (<xref linkend="pieces-files"/>).</entry>
+          </row>
+          <row>
+            <entry><code>prolog</code></entry>
+            <entry>What stands before the document element, given to the engine with every setting; <code>prolog_of(text)</code> cuts it from a file's text. A property too: set it anew when the file was read again.</entry>
+          </row>
+          <row>
+            <entry><code>stylesheet</code></entry>
+            <entry>The stylesheet's path among the engine's files.</entry>
+          </row>
+          <row>
+            <entry><code>declaration</code></entry>
+            <entry>The SGML declaration read before the document, <filename>xml.dcl</filename> for XML; empty for none.</entry>
+          </row>
+          <row>
+            <entry><code>work</code></entry>
+            <entry>The engine's directory the editor writes the document into; <filename>/work</filename> unless said.</entry>
+          </row>
+          <row>
+            <entry><code>arguments</code></entry>
+            <entry>More arguments for every run of the engine, as the program dazzle takes them.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Every other option is a handle, with the name and the form it
+      has in a handles file (<xref linkend="handles"/>):
+      <code>paragraph</code>, <code>enter</code>, <code>verbatim</code>,
+      <code>line_break</code>, <code>blocks</code>, <code>marks</code>,
+      <code>inline</code>, <code>values</code>, <code>attributes</code>,
+      <code>lists</code>, <code>sections</code>, <code>entries</code>,
+      <code>table</code>, <code>references</code>,
+      <code>spelling</code>, <code>islands</code>,
+      <code>dissolving</code>, and the two switches <code>stops</code>
+      and <code>exact</code>. An editor made without any of them is the
+      one of <xref linkend="setup-alone"/>.</para>
+    <para>The entries <literal>locked</literal>, <literal>atomic</literal>,
+      <literal>roles</literal>, <literal>asked</literal> and
+      <literal>bar</literal> of a handles file are <emphasis>not</emphasis>
+      options of the editor. The first two are rules a page gives the core
+      (<xref linkend="host-rules"/>), <literal>roles</literal> is an
+      option of the view, <literal>asked</literal> of the path, and
+      <literal>bar</literal> is the application's own.</para>
+    <section xml:id="editor-api-modes">
+      <title>Two Switches: <code>stops</code> and <code>exact</code></title>
+      <para>Both are off unless given, and both were added for the
+        application, which switches them on. They change what a step of
+        the caret is, so decide early.</para>
+      <variablelist>
+        <varlistentry>
+          <term><code>stops</code></term>
+          <listitem>
+            <para>Off, a step out of a paragraph goes into the next one,
+              as in a word processor. On, it rests at the place between
+              the elements first and goes on from there over one tag at a
+              time. A step that extends the selection, a step over a
+              word and the keys that erase never rest there.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>exact</code></term>
+          <listitem>
+            <para>Where an element in a line begins or ends, one point of
+              the page is several places of the document. Off, the caret
+              is at one of them, whichever a step comes to, and what is
+              typed is typed as the character before the caret is. On,
+              every place is its own: a step rests at every tag, what is
+              typed stands where the caret is, a mark switched with
+              nothing selected is made in the document as a place for
+              what is typed next, and <code>caret()</code> says the shape
+              of the text there in <code>ink</code>.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+    </section>
+  </section>
+
+  <section xml:id="editor-api-set">
+    <title>Opening and Setting</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>open(path)</code></term>
+        <listitem>
+          <para>Opens the document, sets it, and puts the caret before
+            its first character. Answers
+            <literal>{ status, messages }</literal>: 0 open, 1 the parser
+            had something to say (in <literal>messages</literal>), 2 no
+            DTD, 3 no document element, 4 not valid. Only status 0 is a
+            document to edit. Opening again closes the document that was
+            open.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>description</code>, <code>geometry</code></term>
+        <listitem>
+          <para>The pages as the engine described them last
+            (<literal>description.pages</literal>, what
+            <filename>pages.mjs</filename> draws and <xref
+            linkend="stylesheet-report"/> explains), and the object that
+            answers questions about places on them. Both are made anew
+            or renewed by a setting; do not keep a geometry over
+            one.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>set({ whole })</code>, <code>fresh()</code></term>
+        <listitem>
+          <para>Every command that changed the document sets it; a page
+            rarely calls <code>set</code> itself. <code>fresh()</code>
+            sets the page now if a command left it for later (see
+            <code>hurry</code> below).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>settle()</code>, <code>loose</code></term>
+        <listitem>
+          <para>With an engine that keeps its pages:
+            <code>loose</code> is true while the pages are those of keys
+            set from what the engine kept, and <code>settle()</code>
+            sets the whole document then (<xref
+            linkend="pieces-engines"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>restyle()</code></term>
+        <listitem>
+          <para>The stylesheet was written anew among the engine's
+            files: it is read again and the document set with it.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>pdf()</code></term>
+        <listitem>
+          <para>The document as it stands as the bytes of a PDF, written
+            by the same engine with the same stylesheet.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>rest()</code></term>
+        <listitem>
+          <para>Takes away a place that was made in the document for
+            what is typed next and not typed into (an element laid
+            empty, a mark parted). Call it before you write the document
+            anywhere; it answers whether something went.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>on_set</code>, <code>hurry</code>, <code>stale</code>, <code>changed</code></term>
+        <listitem>
+          <para>What a view hangs on the editor; a
+            <code>View</code> sets the first two itself.
+            <code>on_set(editor)</code> is called after every setting.
+            <code>hurry()</code>, where set, answers whether another
+            command is waiting already; a command that changed the
+            document then leaves the page as it is and says so in
+            <code>stale</code>. <code>changed</code> is the set of the
+            numbers of the pages that differ since it was last emptied,
+            or null for all.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>settings</code>, <code>keys</code>, <code>changes</code></term>
+        <listitem>
+          <para>Counters: how often the whole document was set, a key
+            from the pages kept, and a change with what the engine
+            kept.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>A setting the engine refuses throws an error whose message
+      begins <quote>the engine did not set</quote> and goes on with the
+      engine's own messages (<xref linkend="stylesheet-refuses"/>). The
+      document has changed then and the pages have not.
+      <code>revoke(was, bound)</code> takes such a command back as if it
+      had not been given: nothing of it is left to take again, and the
+      selection is put back to <code>was</code>, what
+      <code>selection()</code> said before the command. A view does this
+      for a page that listens to <code>on_unset</code>.</para>
+  </section>
+
+  <section xml:id="editor-api-caret">
+    <title>The Caret and the Selection</title>
+    <para>The selection is two places, the anchor and the caret. A place
+      is <literal>{ holder, at }</literal>: a node of the core and an
+      offset in the units of its content, a character of its own text
+      counting one and a child element one. Every movement takes
+      <code>extend</code>: without it the anchor goes where the caret
+      goes, with it (the <keycap>Shift</keycap> key) the anchor
+      stays.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Command</entry>
+            <entry>What it does</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>click(page, x, y, extend)</code></entry>
+            <entry>The caret to the nearest edge of a character at a point of a page. On an element that comes and goes as a whole: that element selected.</entry>
+          </row>
+          <row>
+            <entry><code>select_word(page, x, y)</code>, <code>select_paragraph(page, x, y)</code></entry>
+            <entry>The word, the paragraph at a point: the second and the third click.</entry>
+          </row>
+          <row>
+            <entry><code>step(direction, { word, extend })</code></entry>
+            <entry>A character forward (1) or back (−1), or to the beginning of the next word or of the one before. On a selection, without <code>extend</code>, the caret goes to the end of the selection that lies in the direction.</entry>
+          </row>
+          <row>
+            <entry><code>line(direction, { extend, lines })</code></entry>
+            <entry>A line up (−1) or down (1), keeping to the x where the run of such steps began; <code>lines</code> at once for a page.</entry>
+          </row>
+          <row>
+            <entry><code>paragraph(direction, { extend })</code></entry>
+            <entry>To the beginning of the paragraph, from there of the one before; or of the next. Between elements: over a whole element.</entry>
+          </row>
+          <row>
+            <entry><code>line_edge(end, { extend })</code>, <code>document_edge(end, { extend })</code></entry>
+            <entry>To the beginning (false) or the end (true) of the line; of the document, or in an island of the island.</entry>
+          </row>
+          <row>
+            <entry><code>select_all()</code></entry>
+            <entry>Everything; in an island, everything of the island.</entry>
+          </row>
+          <row>
+            <entry><code>go_to(node)</code>, <code>go_into(node)</code></entry>
+            <entry>The caret to the beginning of an element; to the first place in it that takes text. An element that comes and goes as a whole is selected.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>What the editor says of where it stands:</para>
+    <variablelist>
+      <varlistentry>
+        <term><code>caret()</code></term>
+        <listitem>
+          <para>Where to draw the caret:
+            <literal>{ page, x, top, height }</literal>, with
+            <literal>ink: { top, height, slant, bold }</literal> where
+            the editor is exact; null where the page shows no place for
+            it. Between elements it is a line across the page,
+            <literal>{ page, x, top, width, height: 0, between: { within, before, behind } }</literal>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>selection()</code>, <code>selected()</code>, <code>selection_boxes()</code></term>
+        <listitem>
+          <para>The two places; whether they differ; and a box
+            <literal>{ page, x, top, width, height }</literal> for every
+            line the selection has a part in.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>path()</code>, <code>element_selected()</code>, <code>block_here()</code></term>
+        <listitem>
+          <para>The elements the caret is in, from the document element
+            down, <literal>[{ node, name }]</literal>; the one element
+            that is all that is selected, or null; the node of the
+            caret's paragraph, −1 for none.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>reading()</code>, <code>standing()</code></term>
+        <listitem>
+          <para>The caret's paragraph as plain text with the selection
+            as offsets in it, and what only the looks of the page say of
+            where the caret stands (locked, at an element that goes as a
+            whole, in a misspelled word, the page). A view gives both to
+            programs that read the screen; <code>select(start, end)</code>
+            and <code>retype(before, after, text)</code> are the way
+            back from a text area that showed <code>reading</code>.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="editor-api-text">
+    <title>Typing, Erasing, the Enter Key</title>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Command</entry>
+            <entry>What it does</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>insert(text)</code></entry>
+            <entry>Text typed at the caret, in the place of what is selected. Between elements it is refused.</entry>
+          </row>
+          <row>
+            <entry><code>erase(direction, { word })</code></entry>
+            <entry>What is selected goes; with nothing selected, what one step back (−1) or forward (1) crosses: a character, a word, a line break, the boundary of two paragraphs.</entry>
+          </row>
+          <row>
+            <entry><code>enter()</code></entry>
+            <entry>The <keycap>Enter</keycap> key: the paragraph becomes two at the caret, or whatever the handles say for the element the caret is in.</entry>
+          </row>
+          <row>
+            <entry><code>break_line()</code></entry>
+            <entry>A line break within the paragraph, where the editor was given an element for it.</entry>
+          </row>
+          <row>
+            <entry><code>copy()</code>, <code>copy_html()</code>, <code>copy_rich()</code></entry>
+            <entry>What is selected: as text with a line for every paragraph, as HTML, and as paragraphs of runs with their marks.</entry>
+          </row>
+          <row>
+            <entry><code>cut()</code></entry>
+            <entry>What is selected goes and is the answer; null where it may not go.</entry>
+          </row>
+          <row>
+            <entry><code>paste(text)</code>, <code>paste_html(html)</code>, <code>paste_rich(paragraphs)</code></entry>
+            <entry>Text put in at the caret, every line of it a paragraph; HTML, of which what the editor has elements for comes in.</entry>
+          </row>
+          <row>
+            <entry><code>undo()</code>, <code>redo()</code></entry>
+            <entry>The last command taken back, or taken again; false where there is none.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Copied as HTML, the memo's <quote>nothing can be saved</quote>
+      is <literal>&lt;p&gt;&lt;b&gt;nothing can be saved&lt;/b&gt;&lt;/p&gt;</literal>:
+      the clipboard carries what the handles call bold, italic and
+      underline, bullets and numbers, and knows nothing of the document
+      type.</para>
+  </section>
+
+  <section xml:id="editor-api-marks">
+    <title>Marks and Attributes of Paragraphs</title>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Command</entry>
+            <entry>What it does</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>toggle(handle)</code></entry>
+            <entry>A mark of <code>marks</code> or <code>inline</code> switched: laid over what is selected, or taken from it where all of it has it; with nothing selected, what is typed next has it the other way.</entry>
+          </row>
+          <row>
+            <entry><code>marks_now()</code></entry>
+            <entry>Which marks the selection has, or what is typed next will have: <literal>{ bold: true, italic: false }</literal>.</entry>
+          </row>
+          <row>
+            <entry><code>mark_named(name)</code></entry>
+            <entry>The same by the name of an element the handles do not name; it goes by the handles where they tell two marks of one element apart.</entry>
+          </row>
+          <row>
+            <entry><code>mark_element(name, attributes)</code>, <code>marks_named(names)</code></entry>
+            <entry>An element by its name alone, whatever attributes it has, laid with attributes in one step; and which of some names all that is selected is in. Added for the bar made of the document type.</entry>
+          </row>
+          <row>
+            <entry><code>set_value(handle, values)</code>, <code>value_now(handle)</code></entry>
+            <entry>A mark of <code>values</code> laid with a value for each of its attributes, or taken with null; and the value over what is selected: null without the mark, undefined where it is not the same all over.</entry>
+          </row>
+          <row>
+            <entry><code>set_attribute(handle, value)</code>, <code>step_attribute(handle, direction)</code>, <code>attribute_now(handle)</code></entry>
+            <entry>An attribute of <code>attributes</code> on every paragraph the selection touches: set, taken with null, a step on or back; and the value the caret's paragraph has.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+  </section>
+
+  <section xml:id="editor-api-blocks">
+    <title>Lists, Sections, Terms, Tables</title>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Command</entry>
+            <entry>What it does</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>toggle_list(handle)</code>, <code>lists_now()</code></entry>
+            <entry>Every paragraph the selection touches becomes an item of that list, or a plain paragraph again; which list they are items of.</entry>
+          </row>
+          <row>
+            <entry><code>item_level(direction)</code>, <code>in_item()</code></entry>
+            <entry>The caret's item one deeper (1) or less deep (−1), for items that hold paragraphs; whether the caret is in such an item.</entry>
+          </row>
+          <row>
+            <entry><code>section()</code>, <code>section_level(direction)</code>, <code>in_section()</code>, <code>section_names()</code></entry>
+            <entry>The caret's paragraph becomes the heading of a new section; the section one deeper or less deep; whether the caret is in one; the names a section made here could have.</entry>
+          </row>
+          <row>
+            <entry><code>entry()</code>, <code>leave_entry()</code>, <code>in_entry()</code></entry>
+            <entry>The caret's paragraph becomes a term with an empty paragraph under it, or in an entry a new entry follows; the entry dissolved into paragraphs.</entry>
+          </row>
+          <row>
+            <entry><code>insert_table(rows, columns)</code></entry>
+            <entry>A table of empty cells behind the caret's paragraph, the caret in its first cell.</entry>
+          </row>
+          <row>
+            <entry><code>insert_row(direction)</code>, <code>insert_column(direction)</code>, <code>delete_row()</code>, <code>delete_column()</code></entry>
+            <entry>A row under (1) or over (−1), a column right or left; the caret's row or column gone, the last one with the table.</entry>
+          </row>
+          <row>
+            <entry><code>tab(direction)</code>, <code>in_table()</code></entry>
+            <entry>To the next cell or the one before, its content selected; behind the last cell a row comes in.</entry>
+          </row>
+          <row>
+            <entry><code>toggle_border()</code>, <code>border_now()</code></entry>
+            <entry>The borders of the caret's table switched; whether it has them.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Each of these answers false, and changes nothing, where the
+      editor was not given the handle, where the caret is in no such
+      thing, and where the document does not take the result.</para>
+  </section>
+
+  <section xml:id="editor-api-structure">
+    <title>The Structure</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>outline()</code></term>
+        <listitem>
+          <para>The elements of the document in its order,
+            <literal>[{ node, name, depth }]</literal>. For a long
+            document ask the core level by level instead
+            (<code>core.children(node)</code>), as the tree panel
+            does.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>extent(node)</code></term>
+        <listitem>
+          <para>The boxes an element takes on the pages, to show where it
+            begins and ends without putting anything into the
+            text.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>between()</code>, <code>leave(direction, { extend })</code>, <code>go_between(node, at)</code></term>
+        <listitem>
+          <para>The caret's place where it is between elements,
+            <literal>{ holder, at, within, before, behind }</literal>,
+            null in text; the caret out of what it is in, behind it (1)
+            or before it (−1); and the caret put before the unit
+            <code>at</code> of an element that takes no text. In the
+            memo, <code>leave(1)</code> from the paragraph of the first
+            item answers</para>
+          <programlisting>{ holder: 21, at: 1, within: "item", before: "p", behind: "" }</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>catalogue(where)</code>, <code>make(name, { where, attributes })</code></term>
+        <listitem>
+          <para>What the document takes at a place, in the order of the
+            content model:
+            <literal>[{ name, text, made, required }]</literal>.
+            <code>text</code> says the element takes text (at the caret
+            in a line it is then a mark); <code>made</code> that
+            <code>make</code> can make it there with the least it must
+            hold; <code>required</code> the attributes it must be made
+            with. <code>where</code> is <literal>'caret'</literal> or
+            <literal>{ node, side }</literal> with the side
+            <literal>'before'</literal> or <literal>'behind'</literal> of
+            an element.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>select_element(node)</code>, <code>elements_selected()</code>, <code>erase_element(node)</code></term>
+        <listitem>
+          <para>An element selected as a whole; the elements selected so,
+            <literal>{ holder, from, to, first, last }</literal>; an
+            element taken out with all that is in it.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>wrappers(around)</code>, <code>wrap_in(name, { around, attributes })</code>, <code>unwrap_element(node)</code></term>
+        <listitem>
+          <para>What can be laid around the elements selected, each with
+            what must come in with it; that done; and the tags of an
+            element gone, what it holds left in its place. Around the
+            memo's paragraph <quote>Close what …</quote> the first
+            answers a <code>note</code>, and a <code>section</code> that
+            brings a <code>title</code> before it.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>attributes_of(node)</code>, <code>set_attribute_of(node, name, value)</code>, <code>declared_named(name)</code></term>
+        <listitem>
+          <para>The attributes an element is declared to have, each with
+            its value or null,
+            <literal>[{ name, value, required, fixed, id, refers, tokens }]</literal>;
+            one of them set, or taken with null; and the declaration
+            alone, by the name of an element.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>used()</code>, <code>values_used(element, attribute)</code></term>
+        <listitem>
+          <para>The elements the document uses in text, with how often;
+            the values an attribute has in the document. Added for the
+            application's bar and cards.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>source()</code></term>
+        <listitem>
+          <para>The document as it is written and where in it the
+            caret's element is:
+            <literal>{ xml, from, to }</literal>.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="editor-api-links">
+    <title>References and Links</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>targets()</code>, <code>refer(id)</code></term>
+        <listitem>
+          <para>The elements that have an ID,
+            <literal>[{ id, element }]</literal>, and a reference to one
+            of them brought in at the caret, where the editor was given
+            <code>references</code>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>link_at(page, x, y)</code>, <code>follow(page, x, y)</code></term>
+        <listitem>
+          <para>The link the stylesheet made at a point,
+            <literal>{ node, name, plain }</literal> or
+            <literal>{ address, plain }</literal>, and the caret sent
+            where it goes. <code>plain</code> says that the point is in
+            no line with text of the document.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>leads_at(page, x, y)</code></term>
+        <listitem>
+          <para>Where a point leads by the page <emphasis>or</emphasis>
+            by the document: an attribute declared to refer to an ID, an
+            <literal>href</literal> of XLink's namespace, an address
+            written in the text. <code>by</code> of the answer says
+            which.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="editor-api-find">
+    <title>Finding and Spelling</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>find(text, { backward, exact })</code></term>
+        <listitem>
+          <para>The next place the text stands at, selected: 1 found, 2
+            found after going round the end of the document, 0 not
+            found. With <code>exact</code> a capital letter is no small
+            one.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>replace(text, replacement, { exact })</code>, <code>replace_all(text, replacement, { exact })</code></term>
+        <listitem>
+          <para>The place that is selected replaced and the next found,
+            <literal>{ replaced, found }</literal>; every place replaced
+            but where the user may not change the document, how many, all
+            of it one thing to take back.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>dictionary(rules, words, language)</code></term>
+        <listitem>
+          <para>A dictionary read from two of the
+            <emphasis>core's</emphasis> files, as the free spelling
+            dictionaries are written (<filename>.aff</filename>,
+            <filename>.dic</filename>); 0 when it is read. There may be
+            several, each for a language.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>misspellings()</code>, <code>misspelled_at(page, x, y)</code>, <code>correct(word)</code>, <code>learn(word)</code></term>
+        <listitem>
+          <para>The words not spelled as the dictionary has them, with
+            the boxes that show them; the one at a point, selected, with
+            suggestions; what is selected made another word; a word
+            called right for as long as the dictionaries are loaded. A
+            page that wants to keep the user's words keeps them itself
+            and gives them again.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="editor-api-refusals">
+    <title>Refusals</title>
+    <para>A command that the document does not take answers false and
+      changes nothing. The reason is the core's:</para>
+    <programlisting>const before = await core.refusals();
+if (!await editor.enter() &amp;&amp; await core.refusals() !== before) {
+  const { reason, detail, node, missed } = await core.refusal();
+  …
+}</programlisting>
+    <para><code>refusals()</code> counts, so that asked before and after
+      a command it says whether <code>refusal()</code> is of that
+      command: false is also the answer of a command that had nothing to
+      do. <code>reason</code> is one of <code>REFUSED</code>; the two
+      that matter to a user are <literal>PROTECTED</literal> (a rule of
+      the page closes this to the user) and <literal>INVALID</literal>.
+      For the latter <code>detail</code> is one of <code>INVALID</code>
+      (<literal>CONTENT</literal>, <literal>ATTRIBUTE</literal>,
+      <literal>VALUE</literal>, <literal>REQUIRED</literal>,
+      <literal>ID</literal>, <literal>IDREF</literal> …), and for
+      content <code>missed</code> says what the declaration wanted:
+      <code>how</code> is <literal>'element'</literal> (the element
+      <code>name</code> is not taken there), <literal>'text'</literal>,
+      <literal>'more'</literal> (something must follow) or
+      <literal>'nothing'</literal>, and <code>takes</code> lists what is
+      taken at that place. The memo's refused section in a note
+      reads</para>
+    <programlisting>{ how: "element", name: "section", takes: ["p"] }</programlisting>
+    <para>A view does the counting for a page that listens to
+      <code>on_refused</code>.</para>
+  </section>
+
+  <section xml:id="editor-api-order">
+    <title>One Command After the Other</title>
+    <para>Every method that asks the libraries is asynchronous, and a
+      command is several questions. Two commands running into each other
+      find the caret where the first has not put it yet. Under node a
+      program that awaits every call never sees this. In a page keys,
+      clicks, buttons and timers all want the editor, so give every
+      command to the view:</para>
+    <programlisting>view.run(() => editor.toggle('bold'));
+
+let path = [];
+await view.run(async () => { path = await editor.path(); });</programlisting>
+    <para><code>view.run</code> runs them one after the other, brings the
+      screen up to date after the last, and tells
+      <code>on_change</code>. What it gives back is a promise for the end
+      of that turn, not the command's answer; a question is asked into a
+      variable, as in the second line. The one exception is what
+      <code>on_change</code> itself calls: it runs inside the view's
+      turn, asks the editor directly, and must not wait for
+      <code>view.run</code>, which would wait for the turn it is
+      in.</para>
+  </section>
+
+  <section xml:id="editor-api-files">
+    <title>Files</title>
+    <para><code>file_split(node, name)</code>,
+      <code>file_join(node)</code>, <code>file_rename(node, name)</code>
+      and <code>file_proposed(node)</code> make an element a file of its
+      own, undo that, rename the file, and propose a name. They answer 0
+      or a number that <code>FILE_WHY</code> of
+      <filename>editor.mjs</filename> puts into words, and tell
+      <code>on_files</code>, where a page set it, that the files of the
+      document are others now. The files themselves are the subject of
+      <xref linkend="host-files"/>.</para>
+  </section>
 </chapter>
