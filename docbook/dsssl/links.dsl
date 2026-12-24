@@ -26,13 +26,14 @@
 ;; the content alone.
 (define (linked content)
   (let ((nd (current-node)))
-    (let ((href (attr-text "xlink:href" nd)))
-      (if href
-          (link-to-address href content)
-          (let ((to (target-of (attr "linkend" nd))))
-            (if (node-list-empty? to)
-                content
-                (link-to-node to content)))))))
+    (in-language-line
+      (let ((href (attr-text "xlink:href" nd)))
+        (if href
+            (link-to-address href content)
+            (let ((to (target-of (attr "linkend" nd))))
+              (if (node-list-empty? to)
+                  content
+                  (link-to-node to content))))))))
 
 ;; ------------------------------------------------------------------- link
 

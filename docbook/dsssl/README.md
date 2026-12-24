@@ -19,6 +19,13 @@ names none.
 This is the print side, and its core: what a technical book uses. What is
 not here stands at the end.
 
+They ask the engine for what a book is set with -- blocks kept on a page,
+frames and shades, columns, pages counted through the chapters, a page said
+once in a line of the index, words parted by the patterns of a language --
+and a dazzle of 2026-12-24 or newer does it. An older one sets the same
+documents without a word and without those: what it does then is said with
+each below, and under "With an older engine".
+
 ## The files
 
 One specification, `dazy`, in `dazy.dsl`; the files by subject are entities
@@ -162,11 +169,11 @@ They are made for a page that is edited.
   marks, in columns of their own beside it.** A stylesheet cannot go
   through a listing line by line -- its text is the document's and stays
   one paragraph --, so the numbers and the marks are a table of one row
-  with the listing in the middle; the engine does not divide the row of a
-  table between two pages, so a listing of more than
-  `%linenumber-max-lines%` lines is set without them. A line that is
-  longer than the text is wide is broken where the text ends
-  (`%verbatim-wrap%`; not beside numbers or marks).
+  with the listing in the middle. A row that no page holds is divided by
+  the engine, the numbers staying beside their lines
+  (`%linenumber-max-lines%` is `#f`; a number there sets a longer listing
+  without them). A line that is longer than the text is wide is broken
+  where the text ends (`%verbatim-wrap%`; not beside numbers or marks).
 - **An index that holds no entries is made of the index terms**
   (`index.dsl`): every term of the book a line under what it is filed
   under, with the number of its page, which leads there; a range from
@@ -182,23 +189,90 @@ They are made for a page that is edited.
   side, and so are two terms that say the same `sortas`. Over what begins
   with a digit stands "Numbers", and "Symbols" over what has neither
   letter nor digit. The number of a page is the engine's to set and not a
-  stylesheet's to look at: a term that stands twice on one page has that
-  number twice, and a range on one page says it twice with the dash
-  between.
+  stylesheet's to look at: the stylesheet writes the number of every term,
+  and the engine leaves out the one that says the page before it in its
+  line again, with what stands between the two (`page-number-once?:`) --
+  a term that stands twice on a page has its page once, and a range on
+  one page is that page.
+- **An index stands in two columns under its heading**
+  (`%index-columns%`, `%index-column-sep%`; `column-set:` on the group of
+  its lines, so the heading goes across the page), an index written out in
+  the document as one made of the terms. The columns are of one height on
+  its last page where `%page-balance-columns?%` says so. In an index of
+  ONE column the word of an entry can be said again where its lines go on,
+  on the next page (`%index-repeat-primary%`): the entry is a table then
+  and its word the head, which the engine sets again -- not in columns,
+  where a table that is divided goes to the next page and not to the next
+  column.
 - **The head of a table has the line of the table's frame over it as its
-  own**: the engine draws the frame where a table begins and ends, and
-  sets the head again on every page the table goes on to -- without a
-  line over it, so the cells of the head's first row ask for it.
+  own**: the engine sets the head again on every page the table goes on
+  to, and the cells of the head's first row ask for the line over them. (A
+  dazzle of 2026-12-24 draws the frame's line there itself, and one under
+  the last row of a page: the cells' line is then the same line at the
+  same place, and it is what an older engine has.)
 - **A reference says what it is told to** (`xrefstyle`): `select: label
   title page` for pieces with a comma between them (`label`, `labelname`,
   `labelnumber`, `title`, `quotedtitle`, `page`, `Page`, `pageabbrev`),
   `template: see %t (%n), p. %p` for a text with its places filled. An
   `xreflabel` of the target is said as it stands.
-- **A listing of up to `%verbatim-keep-lines%` lines asks to stand on one
-  page** (`keep: 'page`), and every heading and every title of a formal
-  object asks to stay with what follows it (`keep-with-next?:`). The
-  engine's backend for PDF does not keep a listing whole yet: until it
-  does, a listing is divided where the page ends.
+- **What belongs together stays on one page.** A heading and the title
+  of a formal object stay with what follows them (`keep-with-next?:`), a
+  figure with its title is not divided, a reference page that is shorter
+  than a page stands on one (`%refentry-keep%`), and so does a listing of
+  up to `%verbatim-keep-lines%` lines (`keep: 'page`): where the rest of a
+  page does not hold it, it begins the next. That leaves room at the foot
+  of pages, the more the longer the listings are that are kept: the
+  default is 10 lines (a book of 520 pages with 2,300 listings, four of
+  five no longer than that, is 1 page longer by it, and 24 pages longer
+  with 30 lines); `#f` divides every listing where the page ends, as 1.79
+  does.
+- **The pages of the text begin at 1 and go on through the chapters**
+  (`%page-numbers-begin-with-text%`): the title page begins at i, the
+  first chapter -- or the page of the first part -- says that its pages
+  begin anew, and the engine goes on counting behind it. `#f`: a page
+  says its place in the book, 5 behind iv. `%page-number-restart%` begins
+  every chapter at 1 as before.
+- **Text in columns** (`%page-n-columns%`, `%page-column-sep%`,
+  `%page-balance-columns?%`; `%titlepage-n-columns%` for a title page):
+  the engine fills the columns of a page one after the other, with the
+  head, the foot and the footnotes across them. The contents and the
+  lists of titles stay in one column.
+- **A shade and a frame are a box** (`(make box display?: #t ...)`):
+  `%shade-verbatim%` lays a shade behind every listing
+  (`%shade-verbatim-color-rgb%`), `%sidebar-frame%` and `%admon-frame%`
+  put a frame around a sidebar and around a note, a tip or a warning
+  (`%frame-thickness%`; a warning's is twice as thick). What is in a box
+  stands in from its edge by its OWN indents and spaces
+  (`%frame-margin%`); the engine draws frame and shade from page to page.
+  All three are off as they come.
+- **Words are parted where a line ends, by the patterns of a language**
+  (`%hyphenation%`, off as it comes). The language is the `xml:lang` of
+  the document, and of every element that says another: a paragraph, a
+  section, a list, a quotation, a formal object, a note, and an element
+  in a line (`language:` and `country:`, from `en`, `en-US`, `de_AT`).
+  The engine reads the patterns from the directories the environment
+  variable `DAZZLE_HYPHENATION` names: `hyph-<language>-<country>.pat.txt`
+  where there is one, else `hyph-<language>.pat.txt`, with
+  `hyph-<language>.hyp.txt` for exceptions -- the text files of TeX's
+  hyph-utf8, in small letters (`hyph-en-us.pat.txt`, `hyph-de.pat.txt`).
+  NO pattern file comes with the stylesheets or with the engine: each has
+  a licence of its own. A language without a file is set whole, without a
+  word about it. A listing is never parted.
+
+      DAZZLE_HYPHENATION=$HOME/hyphenation dazzle -t pdf -o book.pdf \
+          -V '(define %hyphenation% #t)' -d <here>/dazy.dsl <here>/../xml.dcl book.xml
+
+- **With an older engine** (before 2026-12-24) the same stylesheets set
+  the same documents, and nothing is said: a listing is divided where the
+  page ends and a heading may be the last of its page, a frame is not
+  drawn and a shade lies behind each paragraph by itself, there is one
+  column, the pages behind the first chapter count on from where they are
+  in the book only with `%page-numbers-begin-with-text%` `#f` (with `#t`
+  the first chapter begins at 1 and the next at its place in the book),
+  a page is said as often as terms stand on it, no word is parted, and a
+  listing with numbers or marks that is longer than a page runs off it --
+  `%linenumber-max-lines%` `45` sets such a one without them. One before
+  `page-footnote` wants `bop-footnotes` `#f` too.
 - **The files are ASCII.** Other characters are written by their numbers
   (`\U-2014;`), and so are a less-than sign before `!`, `?`, `/` or a
   letter and an ampersand before a letter, in strings too: the files are
@@ -226,7 +300,8 @@ it did.
   `%right-margin%` `%top-margin%` `%bottom-margin%` `%header-margin%`
   `%footer-margin%` `%two-side%` `%page-number-restart%`
   `%article-page-number-restart%` `%chap-app-running-heads%`
-  `%chap-app-running-head-autolabel%`
+  `%chap-app-running-head-autolabel%` `%page-n-columns%`
+  `%titlepage-n-columns%` `%page-column-sep%` `%page-balance-columns?%`
 - *type:* `%body-font-family%` `%title-font-family%` `%mono-font-family%`
   `%admon-font-family%` `%guilabel-font-family%`
   `%refentry-name-font-family%` `%visual-acuity%` `%bf-size%`
@@ -311,7 +386,11 @@ there), a footnote stands at the foot of its page (`bop-footnotes` `#t`;
 in the order of the document (`%titlepage-in-info-order%` `#t`), no least
 room between lines is asked (`%min-leading%` `#f`; 2pt), the mark of a
 callout is a number in parentheses (`%callout-fancy-bug%` `#f`: few fonts
-have the circles), and an admonition has no picture by default as there.
+have the circles), an admonition has no picture by default as there, a
+short listing stays on one page (`%verbatim-keep-lines%` `10`; 1.79 keeps
+none), and the columns of an index are balanced only where
+`%page-balance-columns?%` says so (1.79 sets its index in two columns
+too).
 
 **New, or under another name:**
 
@@ -328,6 +407,10 @@ have the circles), and an admonition has no picture by default as there.
 | what is in `info` and on no list of a title page is set nowhere | `%titlepage-shows-rest%` (`#t`: on the back of the title page) |
 | a long line of a listing runs over the margin | `%verbatim-wrap%` (`#t`: it is broken) |
 | no index is made (a script makes one of the HTML) | `%index-file-by-letters%`, for the index made of the index terms |
+| the pages begin anew at the first chapter, always | `%page-numbers-begin-with-text%` (`#t`: i, ii before the text, then 1, 2, 3 through the chapters) |
+| the index in two columns, always | `%index-columns%`, `%index-column-sep%`, `%index-repeat-primary%` |
+| `%shade-verbatim%` of the HTML stylesheets | `%shade-verbatim%` for pages, with `%shade-verbatim-color-rgb%` |
+| a sidebar and an admonition between lines or bare | `%sidebar-frame%`, `%admon-frame%`, `%frame-thickness%`, `%frame-margin%` |
 | -- | `%math-font-family%`, `%graphic-max-height%`, `%verbatim-keep-lines%`, `%linenumber-max-lines%`, `%table-frame-default%`, `%table-rule-thickness%`, `%table-cell-margin%` |
 
 **Not here, and why:**
@@ -335,7 +418,6 @@ have the circles), and an admonition has no picture by default as there.
 | parameter of 1.79 | why not |
 | --- | --- |
 | `tex-backend` `mif-backend` `rtf-backend` `default-backend` `(print-backend)` | the stylesheets are written for one engine and branch for none |
-| `%page-n-columns%` `%titlepage-n-columns%` `%page-column-sep%` `%page-balance-columns?%` | the engine sets one column |
 | `%writing-mode%` | the engine sets from left to right |
 | `formal-object-float` | the engine has no floats |
 | `%callout-default-col%` | the marks of the areas stand in a column of their own beside the listing, not in its lines |
@@ -349,34 +431,22 @@ have the circles), and an admonition has no picture by default as there.
 ## What is not here
 
 - **HTML.** These are stylesheets for pages.
-- **Page numbers that go on behind a part numbered otherwise.** The pages
-  before the first chapter are numbered i, ii, iii; the first chapter then
-  begins on the page its sheet is, 5 behind iv
-  (`%page-number-restart%` begins every chapter at 1).
-- **What the engine does not do yet**: text in several columns, floats,
-  hyphenation, a frame around a block (a `box` is given its background
-  and no border), a listing kept on one page and a heading kept with what
-  follows it
-  (asked for, and not done), margins that change sides on a page printed
-  on both, a mark where a long line of a listing was broken, line numbers
-  and callout marks beside a listing that is longer than a page (the row
-  of a table is not divided), a page number said once for a term that
-  stands twice on a page, a matrix (`mml:mtable` is set in a row), the
-  degree of a root in the hook of its sign; a word that is wider than the
-  column of its cell and has no place to be broken at runs into the next
-  cell (a line is broken at a space and behind a hyphen, never in a word),
-  and the head of a table may stand alone at the foot of a page.
+- **What the engine does not do yet**: floats (a figure stands where it
+  is written, and is not divided), margins that change sides on a page
+  printed on both, a mark where a long line of a listing was broken, a
+  table taken from one column to the next (in columns a table that is
+  divided goes on on the next page), a matrix (`mml:mtable` is set in a
+  row), the degree of a root in the hook of its sign.
 - **`olink` resolved** (an `olink` is its content, or its `targetptr`), and
   the named styles of `xrefstyle` (only `select:` and `template:`).
 - **An index of anything but the alphabet the stylesheet knows.** The
   letters of the Latin alphabet with their marks are in their order; a
   term in another script is filed behind them, under its first letter, in
-  the order of the document. And three things of an index only the engine
-  can do: the word of an entry said again where its lines go on, on the
-  next page (a stylesheet does not know where a page ends); two columns
-  (a table of two cells is one row, and a row is not divided between
-  pages; rows of pairs would read across the page, not down it); a page
-  number once for a term that stands twice on a page.
+  the order of the document (the engine compares texts only by a language
+  a stylesheet defines). And the word of an entry is not said again where
+  its lines go on in the next COLUMN (in one column it is, see above).
+- **Patterns to part words by.** They are laid beside the engine by
+  whoever sets (see above).
 - **MathML edited on the page.** The signs of a formula are set one by one,
   each spaced by its class; a formula comes and goes as a whole. What is
   set: `math mrow mi mn mo mtext mspace mfrac msup msub msubsup msqrt
@@ -404,7 +474,15 @@ annotations and remarks on and off; `more.py` sets `more.xml` -- title
 pages, numbered listings, callouts, a reference page, a bibliography, an
 index made of the index terms, footnotes -- as it is and with one
 parameter after the other defined otherwise, and holds that the end of a
-sequence of pages costs no page; `stoppers.xml` is valid and full of what
+sequence of pages costs no page, and what the engine is asked for: a
+listing of eight lines that is never divided and a heading that is never
+the last of its page, whatever the height of the page; a listing of
+ninety lines with its numbers, divided; a shade behind a listing and a
+frame around a sidebar and a note; text and a title page in two columns;
+the index in two columns, a page said once in it, the word of an entry
+said again in one column; the pages counted i, ii, 1, 2, 3; words parted
+in a paragraph and a phrase that say the language a pattern file written
+by the test is for, and nowhere else; `stoppers.xml` is valid and full of what
 a stylesheet may stumble over. The files themselves are held to be ASCII
 and free of markup in their text (a name like that of the procedure that
 asks whether one string is before another ends in what begins a

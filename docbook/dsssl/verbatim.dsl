@@ -8,15 +8,15 @@
 ;; areas of a callout name. The stylesheet cannot go through a listing
 ;; line by line -- its text is the document's, and stays one paragraph --,
 ;; so the numbers and the marks are columns of their own beside it: a
-;; table of one row, the listing in the middle. The engine does not divide
-;; the row of a table between two pages, so a listing of more lines than
-;; %linenumber-max-lines% is set without them.
+;; table of one row, the listing in the middle. The engine divides a row
+;; that no page holds; one that does not is told by %linenumber-max-lines%
+;; to set a longer listing without them.
 
 (define (lines-kept family mono?)
   (let* ((nd (current-node))
          (count (line-count nd))
          (areas (areas-of nd))
-         (beside? (<= count %linenumber-max-lines%))
+         (beside? (or (not %linenumber-max-lines%) (<= count %linenumber-max-lines%)))
          (numbers? (and beside? (numbered? nd)))
          (marks? (and beside? (not (node-list-empty? areas)))))
     (if (or numbers? marks?)
@@ -35,11 +35,28 @@
             (if numbers?
                 (bare-cell (with-mode line-numbers (process-node-list nd)))
                 (empty-sosofo))
-            (bare-cell (listing-paragraph nd family mono? #f #f))
+            (bare-cell (listing-paragraph nd family mono? #f #f #f))
             (if marks?
                 (bare-cell (with-mode line-marks (process-node-list nd)))
                 (empty-sosofo))))
-        (listing-paragraph nd family mono? #t #t))))
+        (if %shade-verbatim%
+            ;; a shade behind it: a box, and the listing stands in from
+            ;; its edges by its own indents and spaces
+            (make box
+              display?: #t
+              box-type: 'background
+              background-color: (rgb (car %shade-verbatim-color-rgb%)
+                                     (cadr %shade-verbatim-color-rgb%)
+                                     (caddr %shade-verbatim-color-rgb%))
+              space-before: (if (first-in-item? nd) 0pt %block-sep%)
+              space-after: %block-sep%
+              keep: (if (short-listing? nd) 'page #f)
+              (listing-paragraph nd family mono? #t #t #t))
+            (listing-paragraph nd family mono? #t #t #f)))))
+
+(define (first-in-item? nd)
+  (and (member (gi (parent nd)) %marked-items%)
+       (node-list=? nd (first-block (parent nd)))))
 
 (define (bare-cell content)
   (make table-cell
@@ -54,10 +71,10 @@
 ;; The listing itself, one paragraph of the document's text. A line that
 ;; is longer than the text is wide is broken where it ends
 ;; (%verbatim-wrap%) -- not beside numbers or marks, which stand at the
-;; lines of the document.
-(define (listing-paragraph nd family mono? spaced? wrap?)
-  (let ((in-item? (and (member (gi (parent nd)) %marked-items%)
-                       (node-list=? nd (first-block (parent nd))))))
+;; lines of the document. `shaded?`: it stands in a box, in from its
+;; edges.
+(define (listing-paragraph nd family mono? spaced? wrap? shaded?)
+  (let ((in-item? (first-in-item? nd)))
     (make paragraph
       font-family-name: family
       font-size: (listing-size nd mono?)
@@ -70,9 +87,15 @@
       hyphenate?: #f
       keep: (if (short-listing? nd) 'page #f)
       start-indent: (+ (inherited-start-indent)
+                       (if shaded? %frame-margin% 0pt)
                        (* (string-length (lines-indent nd)) (if mono? 0.6 0.5) (listing-size nd mono?)))
-      space-before: (if (or in-item? (not spaced?)) 0pt %block-sep%)
-      space-after: (if spaced? %block-sep% 0pt)
+      end-indent: (+ (inherited-end-indent) (if shaded? %frame-margin% 0pt))
+      space-before: (cond (shaded? %frame-margin%)
+                          ((or in-item? (not spaced?)) 0pt)
+                          (else %block-sep%))
+      space-after: (cond (shaded? %frame-margin%)
+                         (spaced? %block-sep%)
+                         (else 0pt))
       (process-children))))
 
 ;; The factor a listing is smaller by than the text around it.

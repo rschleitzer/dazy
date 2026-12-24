@@ -13,6 +13,9 @@
 (element simpara (text-paragraph))
 
 (define (text-paragraph)
+  (in-language (text-paragraph-itself)))
+
+(define (text-paragraph-itself)
   (let* ((nd (current-node))
          (up (parent nd)))
     (cond ((begins-item? nd)
@@ -117,14 +120,31 @@
 ;; A note, a tip, an important remark: indented, under its word.
 (define (admonition)
   (let ((nd (current-node)))
-    (make display-group
-      space-before: %block-sep%
-      space-after: %block-sep%
-      start-indent: (+ (inherited-start-indent) %admon-indent%)
-      (if (or %admon-graphics% (node-list-empty? (title-of nd)))
-          (with-mode word (process-node-list nd))
-          (empty-sosofo))
-      (process-children))))
+    (in-language
+      (framed %admon-frame% %frame-thickness%
+        (make display-group
+          space-before: (if %admon-frame% %frame-margin% %block-sep%)
+          space-after: (if %admon-frame% %frame-margin% %block-sep%)
+          start-indent: (+ (inherited-start-indent) %admon-indent%)
+          end-indent: (+ (inherited-end-indent) (if %admon-frame% %frame-margin% 0pt))
+          (if (or %admon-graphics% (node-list-empty? (title-of nd)))
+              (with-mode word (process-node-list nd))
+              (empty-sosofo))
+          (process-children))))))
+
+;; A block in a frame, where one is wanted: a box around it, drawn from
+;; page to page. What is in it stands in from the frame by its own indents
+;; and by the room its first and its last paragraph ask for.
+(define (framed frame? thickness content)
+  (if frame?
+      (make box
+        display?: #t
+        box-type: 'border
+        line-thickness: thickness
+        space-before: %block-sep%
+        space-after: %block-sep%
+        content)
+      content))
 
 ;; The word over an admonition without a title is a line the stylesheet
 ;; writes: made in a mode, so that the paragraph is not the note's own (see
@@ -136,25 +156,38 @@
 ;; middle.
 (define (peril)
   (let ((nd (current-node)))
-    (make display-group
-      space-before: %block-sep%
-      space-after: %block-sep%
-      start-indent: (+ (inherited-start-indent) %admon-indent%)
-      end-indent: (+ (inherited-end-indent) %admon-indent%)
-      (make rule
-        orientation: 'horizontal
-        line-thickness: 1pt
-        space-after: %para-sep%
-        keep-with-next?: #t)
-      (if (or %admon-graphics% (node-list-empty? (title-of nd)))
-          (with-mode word (process-node-list nd))
-          (empty-sosofo))
-      (process-children)
-      (make rule
-        orientation: 'horizontal
-        line-thickness: 1pt
-        space-before: %para-sep%
-        keep-with-previous?: #t))))
+    (in-language
+      (if %admon-frame%
+          ;; in a frame, a thicker one
+          (framed #t (* 2 %frame-thickness%)
+            (make display-group
+              space-before: %frame-margin%
+              space-after: %frame-margin%
+              start-indent: (+ (inherited-start-indent) %admon-indent%)
+              end-indent: (+ (inherited-end-indent) %admon-indent%)
+              (if (or %admon-graphics% (node-list-empty? (title-of nd)))
+                  (with-mode word (process-node-list nd))
+                  (empty-sosofo))
+              (process-children)))
+          (make display-group
+            space-before: %block-sep%
+            space-after: %block-sep%
+            start-indent: (+ (inherited-start-indent) %admon-indent%)
+            end-indent: (+ (inherited-end-indent) %admon-indent%)
+            (make rule
+              orientation: 'horizontal
+              line-thickness: 1pt
+              space-after: %para-sep%
+              keep-with-next?: #t)
+            (if (or %admon-graphics% (node-list-empty? (title-of nd)))
+                (with-mode word (process-node-list nd))
+                (empty-sosofo))
+            (process-children)
+            (make rule
+              orientation: 'horizontal
+              line-thickness: 1pt
+              space-before: %para-sep%
+              keep-with-previous?: #t))))))
 
 ;; ---------------------------------------------------------- formal objects
 
@@ -209,22 +242,32 @@
   (let* ((nd (current-node))
          (heads (children-in nd '("title" "titleabbrev" "info")))
          (body (children-except nd '("title" "titleabbrev" "info"))))
+    (in-language
+      (make display-group
+        space-before: %block-sep%
+        space-after: %block-sep%
+        keep: (if (kept-whole? nd) 'page #f)
+        (object-rule nd #t)
+        (if after?
+            (sosofo-append (process-node-list body) (process-node-list heads))
+            (process-children))
+        (object-rule nd #f)))))
+
+(define (informal)
+  (in-language
     (make display-group
       space-before: %block-sep%
       space-after: %block-sep%
-      (object-rule nd #t)
-      (if after?
-          (sosofo-append (process-node-list body) (process-node-list heads))
-          (process-children))
-      (object-rule nd #f))))
+      keep: (if (kept-whole? (current-node)) 'page #f)
+      (object-rule (current-node) #t)
+      (process-children)
+      (object-rule (current-node) #f))))
 
-(define (informal)
-  (make display-group
-    space-before: %block-sep%
-    space-after: %block-sep%
-    (object-rule (current-node) #t)
-    (process-children)
-    (object-rule (current-node) #f)))
+;; Does this object stay on one page? A figure does, with its title: a
+;; picture is not divided, and its title belongs under it. (An example or
+;; a table goes over as many pages as it needs.)
+(define (kept-whole? nd)
+  (and (member (gi nd) '("figure" "informalfigure" "screenshot")) #t))
 
 ;; Has this object a line over and under it?
 (define (object-rules? nd)
@@ -260,16 +303,17 @@
 
 (define (quotation posture start end)
   (let ((nd (current-node)))
-    (make display-group
-      space-before: %block-sep%
-      space-after: %block-sep%
-      start-indent: (+ (inherited-start-indent) start)
-      end-indent: (+ (inherited-end-indent) end)
-      font-size: (* %bf-size% %smaller-size-factor%)
-      line-spacing: (leading (* %bf-size% %smaller-size-factor%))
-      font-posture: posture
-      (process-node-list (children-except nd '("attribution")))
-      (process-node-list (children-in nd '("attribution"))))))
+    (in-language
+      (make display-group
+        space-before: %block-sep%
+        space-after: %block-sep%
+        start-indent: (+ (inherited-start-indent) start)
+        end-indent: (+ (inherited-end-indent) end)
+        font-size: (* %bf-size% %smaller-size-factor%)
+        line-spacing: (leading (* %bf-size% %smaller-size-factor%))
+        font-posture: posture
+        (process-node-list (children-except nd '("attribution")))
+        (process-node-list (children-in nd '("attribution")))))))
 
 (element attribution
   (if (set-in-line? (current-node))
@@ -282,29 +326,40 @@
         (process-children))))
 
 ;; A sidebar: beside the text in spirit, between two fine lines on the
-;; page.
+;; page -- or in a frame (%sidebar-frame%).
 (element sidebar
-  (make display-group
-    space-before: %block-sep%
-    space-after: %block-sep%
-    (make rule
-      orientation: 'horizontal
-      line-thickness: 0.5pt
-      color: %rule-color%
-      space-after: %para-sep%
-      keep-with-next?: #t)
-    (make display-group
-      start-indent: (+ (inherited-start-indent) 0.8em)
-      end-indent: (+ (inherited-end-indent) 0.8em)
-      font-size: (* %bf-size% %smaller-size-factor%)
-      line-spacing: (leading (* %bf-size% %smaller-size-factor%))
-      (process-children))
-    (make rule
-      orientation: 'horizontal
-      line-thickness: 0.5pt
-      color: %rule-color%
-      space-before: %para-sep%
-      keep-with-previous?: #t)))
+  (in-language
+    (if %sidebar-frame%
+        (framed #t %frame-thickness%
+          (make display-group
+            space-before: %frame-margin%
+            space-after: %frame-margin%
+            start-indent: (+ (inherited-start-indent) 0.8em)
+            end-indent: (+ (inherited-end-indent) 0.8em)
+            font-size: (* %bf-size% %smaller-size-factor%)
+            line-spacing: (leading (* %bf-size% %smaller-size-factor%))
+            (process-children)))
+        (make display-group
+          space-before: %block-sep%
+          space-after: %block-sep%
+          (make rule
+            orientation: 'horizontal
+            line-thickness: 0.5pt
+            color: %rule-color%
+            space-after: %para-sep%
+            keep-with-next?: #t)
+          (make display-group
+            start-indent: (+ (inherited-start-indent) 0.8em)
+            end-indent: (+ (inherited-end-indent) 0.8em)
+            font-size: (* %bf-size% %smaller-size-factor%)
+            line-spacing: (leading (* %bf-size% %smaller-size-factor%))
+            (process-children))
+          (make rule
+            orientation: 'horizontal
+            line-thickness: 0.5pt
+            color: %rule-color%
+            space-before: %para-sep%
+            keep-with-previous?: #t)))))
 
 ;; --------------------------------------------------------------- footnotes
 

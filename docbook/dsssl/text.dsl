@@ -17,6 +17,71 @@
             (known-language (substring said 0 2))
             %default-language%))))
 
+;; The language and the country an element says itself (xml:lang "en",
+;; "en-US", "de_AT"), as the symbols the engine parts words by: 'EN, 'US.
+;; #f where it says none.
+(define %capitals%
+  '((#\a . #\A) (#\b . #\B) (#\c . #\C) (#\d . #\D) (#\e . #\E) (#\f . #\F) (#\g . #\G)
+    (#\h . #\H) (#\i . #\I) (#\j . #\J) (#\k . #\K) (#\l . #\L) (#\m . #\M) (#\n . #\N)
+    (#\o . #\O) (#\p . #\P) (#\q . #\Q) (#\r . #\R) (#\s . #\S) (#\t . #\T) (#\u . #\U)
+    (#\v . #\V) (#\w . #\W) (#\x . #\X) (#\y . #\Y) (#\z . #\Z)))
+
+(define (in-capitals s)
+  (list->string
+    (map (lambda (c) (let ((known (assoc c %capitals%))) (if known (cdr known) c)))
+         (string->list s))))
+
+(define (said-language-string nd)
+  (let ((own (attribute-string "xml:lang" nd)))
+    (if own own (attribute-string "lang" nd))))
+
+(define (language-symbol said)
+  (if (and said (>= (string-length said) 2))
+      (string->symbol (in-capitals (substring said 0 2)))
+      #f))
+
+(define (country-symbol said)
+  (if (and said
+           (>= (string-length said) 5)
+           (member (string-ref said 2) '(#\- #\_)))
+      (string->symbol (in-capitals (substring said 3 5)))
+      #f))
+
+;; Has this element a language of its own?
+(define (own-language? #!optional (nd (current-node)))
+  (and (gi nd) (language-symbol (said-language-string nd)) #t))
+
+;; A block, or a piece of a line, of an element that says its language:
+;; set in it -- words are parted by the patterns of the language
+;; (%hyphenation%), which is inherited by all that is in it.
+(define (in-language block)
+  (if (own-language?)
+      (make display-group
+        language: (language-symbol (said-language-string (current-node)))
+        country: (country-symbol (said-language-string (current-node)))
+        block)
+      block))
+
+(define (in-language-line piece)
+  (if (own-language?)
+      (make sequence
+        language: (language-symbol (said-language-string (current-node)))
+        country: (country-symbol (said-language-string (current-node)))
+        piece)
+      piece))
+
+;; The same of the nearest element at or above a node that says one: the
+;; language of a sequence of pages.
+(define (language-above nd)
+  (let ((said (let ((own (inherited-attribute-string "xml:lang" nd)))
+                (if own own (inherited-attribute-string "lang" nd)))))
+    (let ((symbol (language-symbol said)))
+      (if symbol symbol (language-symbol %default-language%)))))
+
+(define (country-above nd)
+  (country-symbol (let ((own (inherited-attribute-string "xml:lang" nd)))
+                    (if own own (inherited-attribute-string "lang" nd)))))
+
 (define (known-language two)
   (cond ((member two '("en" "EN" "En")) "en")
         ((member two '("de" "DE" "De")) "de")

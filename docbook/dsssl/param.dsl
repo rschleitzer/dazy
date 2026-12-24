@@ -62,11 +62,30 @@
 ;; the head of a page is the book's title.
 (define %component-pages% #t)
 
+;; Do the pages of the text begin at 1, behind the pages before it that
+;; are numbered i, ii, iii, and go on from chapter to chapter? #f: every
+;; page has the number of its place in the book (5 behind iv) -- for an
+;; engine that does not go on counting behind a sequence that began anew.
+(define %page-numbers-begin-with-text% #t)
+
 ;; Do the pages of every chapter begin at 1 again?
 (define %page-number-restart% #f)
 
 ;; Do the pages of every article of a book begin at 1 again?
 (define %article-page-number-restart% #f)
+
+;; How many columns the text of a page has.
+(define %page-n-columns% 1)
+
+;; How many columns a title page has.
+(define %titlepage-n-columns% 1)
+
+;; The room between two columns.
+(define %page-column-sep% 0.5in)
+
+;; Are the columns of the last page of a chapter, and those of an index,
+;; of one height? (It takes the engine a while for a long index.)
+(define %page-balance-columns?% #f)
 
 ;; Is the title of the chapter at the head of its pages, from the second
 ;; on?
@@ -144,8 +163,10 @@
 ;; 'justify 'center 'end.
 (define %default-quadding% 'start)
 
-;; Are words divided at the end of a line? (Asked of the engine; its
-;; backend for PDF does not divide yet.)
+;; Are words divided at the end of a line? By the patterns of the
+;; language an element says (xml:lang), which the engine reads from the
+;; directories named in DAZZLE_HYPHENATION; a language it finds no
+;; patterns for is left whole.
 (define %hyphenation% #f)
 
 ;; ==== Spacing and indents
@@ -426,10 +447,11 @@
 ;; (%verbatim-size-factor%) or its width (%verbatim-default-width%).
 (define %verbatim-wrap% #t)
 
-;; A listing of no more lines than this asks to stand on ONE page; a
-;; longer one is divided where a page ends. #f: none asks. (The engine's
-;; backend for PDF does not keep yet.)
-(define %verbatim-keep-lines% 30)
+;; A listing of no more lines than this stands on ONE page -- where the
+;; rest of a page does not hold it, it begins the next --; a longer one is
+;; divided where a page ends. #f: every listing is divided, as 1.79 does.
+;; (The larger the number, the more room is left at the feet of pages.)
+(define %verbatim-keep-lines% 10)
 
 ;; Have the lines of every program listing their numbers? (One listing
 ;; asks for its own with linenumbering="numbered".)
@@ -462,10 +484,11 @@
 ;; What stands between a line's number and the line.
 (define ($linenumber-space$) (literal "\U-00A0;"))
 
-;; A listing of more lines than this is not numbered: the numbers are a
-;; column beside the listing, and the engine does not divide the row of a
-;; table between two pages.
-(define %linenumber-max-lines% 45)
+;; A listing of more lines than this is not numbered; #f: every one is.
+;; (The numbers are a column beside the listing, a table of one row: a
+;; number here is for an engine that does not divide a row no page
+;; holds.)
+(define %linenumber-max-lines% #f)
 
 ;; Are the lines of every program listing moved in? #f, or a string: they
 ;; are moved in by as many characters as it has.
@@ -513,8 +536,8 @@
 ;; goes on?
 (define %refentry-new-page% #f)
 
-;; Does a reference page ask to stay on one page? (Asked of the engine;
-;; its backend for PDF does not keep yet.)
+;; Does a reference page stay on one page, where it is no longer than
+;; one?
 (define %refentry-keep% #t)
 
 ;; Is a cross-reference to a reference page set in italics?
@@ -525,6 +548,18 @@
 (define %refentry-xref-manvolnum% #t)
 
 ;; ==== Bibliographies and glossaries
+
+;; How many columns an index has, under its heading.
+(define %index-columns% 2)
+
+;; The room between the columns of an index.
+(define %index-column-sep% 18pt)
+
+;; Is the word of an entry of the index said again where its lines go on,
+;; on the next page? Only in an index of one column (%index-columns% 1):
+;; the entry is a table then, and the engine does not take a table from
+;; one column to the next.
+(define %index-repeat-primary% #f)
 
 ;; Is a term of an index made of the index terms filed by its letters
 ;; and digits, whatever signs stand before them ("-a" under A,
@@ -580,6 +615,28 @@
 
 ;; A picture is never higher than this.
 (define %graphic-max-height% 180mm)
+
+;; ==== Frames and shades
+
+;; Has a listing a shade behind it? (1.79 has the name for HTML.)
+(define %shade-verbatim% #f)
+
+;; The colour of that shade, as three numbers from 0 to 1 for red, green
+;; and blue.
+(define %shade-verbatim-color-rgb% '(0.94 0.94 0.94))
+
+;; Has a sidebar a frame around it? #f: a fine line over it and one under
+;; it.
+(define %sidebar-frame% #f)
+
+;; Has an admonition -- a note, a tip, a warning -- a frame around it?
+(define %admon-frame% #f)
+
+;; How thick those frames are.
+(define %frame-thickness% 0.5pt)
+
+;; The room between a frame or the edge of a shade and what is in it.
+(define %frame-margin% 4pt)
 
 ;; ==== Tables
 

@@ -45,12 +45,51 @@
     font-size: (* %bf-size% %smaller-size-factor%)
     (page-number-sosofo)))
 
-;; Do the pages of this element begin at 1 again?
-(define (restart-pages? nd)
+;; Do the pages of this element begin at 1 again? Those of the first
+;; chapter do -- of whatever is the first of its book that is numbered 1,
+;; 2, 3, behind the pages numbered i, ii --, and the pages behind them go
+;; on counting (%page-numbers-begin-with-text%); those of every chapter
+;; where %page-number-restart% says so.
+(define (restart-pages? nd format)
   (and (gi nd)
-       (own-pages? nd)
-       (or (and %page-number-restart% (member (gi nd) %components%) #t)
-           (and %article-page-number-restart% (equal? (gi nd) "article")))))
+       (or (and %page-numbers-begin-with-text%
+                (equal? format "1")
+                (first-numbered? nd))
+           (and (own-pages? nd)
+                (or (and %page-number-restart% (member (gi nd) %components%) #t)
+                    (and %article-page-number-restart% (equal? (gi nd) "article")))))))
+
+;; Is this the first of its book whose pages are numbered 1, 2, 3?
+(define (first-numbered? nd)
+  (if (equal? (gi nd) "book")
+      #t
+      (let ((book (ancestor-named nd '("book"))))
+        (and (not (node-list-empty? book))
+             (node-list=? nd (first-numbered-in (children book)))))))
+
+(define (first-numbered-in nl)
+  (let loop ((rest nl))
+    (if (node-list-empty? rest)
+        (empty-node-list)
+        (let* ((c (node-list-first rest))
+               (g (gi c)))
+          (cond ((not g) (loop (node-list-rest rest)))
+                ((member g '("part" "reference"))
+                 (if (part-page? c)
+                     c
+                     (let ((in (first-numbered-in (children c))))
+                       (if (node-list-empty? in) (loop (node-list-rest rest)) in))))
+                ((and (member g %components%) (not (front-matter? c))) c)
+                (else (loop (node-list-rest rest))))))))
+
+;; Text in several columns is the engine's: so many on a page, so far
+;; apart, the last page of a sequence with columns of one height.
+(declare-characteristic page-n-columns
+  "UNREGISTERED::James Clark//Characteristic::page-n-columns" 1)
+(declare-characteristic page-column-sep
+  "UNREGISTERED::James Clark//Characteristic::page-column-sep" 36pt)
+(declare-characteristic page-balance-columns?
+  "UNREGISTERED::James Clark//Characteristic::page-balance-columns?" #f)
 
 ;; A sequence of pages for an element: `format` is how its pages are
 ;; numbered ("1", "i"), `head` what stands at their head from the second
@@ -122,7 +161,7 @@
           ((holds-empty? (children (node-list-first rest))) #t)
           (else (loop (node-list-rest rest))))))
 
-(define (pages-for format head content #!optional (open? #t))
+(define (pages-for format head content #!optional (open? #t) (restart? #f) (columns %page-n-columns%))
   (make simple-page-sequence
     page-width: %page-width%
     page-height: %page-height%
@@ -133,7 +172,10 @@
     header-margin: %header-margin%
     footer-margin: %footer-margin%
     page-number-format: format
-    page-number-restart?: (restart-pages? (current-node))
+    page-number-restart?: (or restart? (restart-pages? (current-node) format))
+    page-n-columns: columns
+    page-column-sep: %page-column-sep%
+    page-balance-columns?: %page-balance-columns?%
     min-leading: %min-leading%
     font-family-name: %body-font-family%
     font-size: %bf-size%
@@ -142,6 +184,8 @@
     line-spacing: (leading %bf-size%)
     quadding: %default-quadding%
     hyphenate?: %hyphenation%
+    language: (language-above (current-node))
+    country: (country-above (current-node))
     start-indent: %body-start-indent%
     input-whitespace-treatment: 'collapse
     left-header: (if %two-side%
@@ -182,6 +226,11 @@
 ;; nothing set stands behind the last element without content
 ;; (open-end?). There the page it may begin is the page the next line
 ;; typed would begin too.
+;;
+;; A dazzle of 2026-12-24 puts the marks at the end of a sequence of
+;; pages on its last page by itself, and draws nothing for a rule of no
+;; length. This stays for an older one: a copy of the stylesheets may
+;; meet it, and with the newer one it is a place of no height.
 (define (pages-end)
   (make paragraph
     font-size: 0pt

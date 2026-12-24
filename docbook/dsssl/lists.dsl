@@ -147,10 +147,11 @@
 (element orderedlist (list-group))
 
 (define (list-group)
-  (make display-group
-    space-before: %para-sep%
-    space-after: %para-sep%
-    (process-children)))
+  (in-language
+    (make display-group
+      space-before: %para-sep%
+      space-after: %para-sep%
+      (process-children))))
 
 (element listitem
   (if (marked? (current-node))

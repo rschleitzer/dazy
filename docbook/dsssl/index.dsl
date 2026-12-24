@@ -19,9 +19,8 @@
 ;; "enter()" are two, side by side.
 ;;
 ;; The number of a page is something the engine sets, not something a
-;; stylesheet can look at. So a term that stands twice on one page has
-;; that number twice, and a range that begins and ends on one page says
-;; it twice with the dash between.
+;; stylesheet can look at: the stylesheet writes every number, and the
+;; engine leaves out the one that says the page before it again.
 
 ;; Has this index no entries of its own?
 (define (index-made? nd)
@@ -280,6 +279,45 @@
 
 ;; ----------------------------------------------------------------- lines
 
+;; Three things of an index are the engine's. A number that says the
+;; same page as the one before it in its line is left out, with what
+;; stands between them (page-number-once?): a term that stands twice on a
+;; page has its page once, and a range on one page is that page. The
+;; lines stand in columns under the heading (column-set, balance-columns?
+;; -- %index-columns%). And where it is wanted (%index-repeat-primary%)
+;; an entry that has lines under it is a table, its word the head: the
+;; head of a table is set again where the table goes on, on the next
+;; page. That is for an index of ONE column: in columns the engine takes
+;; a table that is divided to the next page, not to the next column, and
+;; the columns beside it stay empty. An engine that has none of the three
+;; sets the index in one column, every number as often as it comes.
+(declare-characteristic page-number-once?
+  "UNREGISTERED::Dazzle//Characteristic::page-number-once?" #f)
+(declare-characteristic column-set
+  "UNREGISTERED::Dazzle//Characteristic::column-set" "")
+(declare-characteristic balance-columns?
+  "UNREGISTERED::Dazzle//Characteristic::balance-columns?" #f)
+
+;; What stands in the columns of an index: columns of one width,
+;; %index-column-sep% between them. (The engine is told each column by
+;; the room before it and its width, in points.) Where the pages have
+;; columns themselves (%page-n-columns%) the index stands in those.
+(define (in-index-columns content)
+  (if (and (> %index-columns% 1) (= %page-n-columns% 1))
+      (make display-group
+        column-set: (index-column-set (inherited-start-indent))
+        balance-columns?: %page-balance-columns?%
+        content)
+      content))
+
+(define (index-column-set indent)
+  (let* ((width (/ (- (- %text-width% indent)
+                      (* (- %index-columns% 1) %index-column-sep%))
+                   %index-columns%))
+         (one (string-append (number->string (/ %index-column-sep% 1pt)) " " (number->string (/ width 1pt)))))
+    (let loop ((k 1) (set (string-append "0 " (number->string (/ width 1pt)))))
+      (if (= k %index-columns%) set (loop (+ k 1) (string-append set " " one))))))
+
 ;; The index of this element, made. (Lines the stylesheet writes: made in
 ;; a mode, see lib.dsl.)
 (mode index-made
@@ -288,22 +326,32 @@
            (groups (grouped (arranged (index-entries (index-scope nd) (attr-text "type" nd)) 0))))
       (make display-group
         quadding: 'start
-        (let loop ((rest groups) (before #f) (out (empty-sosofo)))
+        (let loop ((rest (by-primary groups)) (before #f) (out (empty-sosofo)))
           (if (null? rest)
               out
               (loop (cdr rest)
-                    (car (car rest))
-                    (sosofo-append out (index-group (car rest) before nd)))))))))
+                    (car (car (car rest)))
+                    (sosofo-append out (index-entry (car rest) before nd)))))))))
 
-;; The lines of one group of entries; `before` is the entry before it.
-(define (index-group group before index)
-  (let* ((e (car group))
-         (term (cadddr e))
-         (new1? (not (and before (equal? (key-text (car e)) (key-text (car before))))))
-         (new2? (or new1? (not (equal? (key-text (cadr e)) (key-text (cadr before))))))
-         (second? (not (equal? (key-text (cadr e)) "")))
-         (third? (not (equal? (key-text (caddr e)) "")))
-         (letter (key-head (car e))))
+;; The groups of one primary together: a list of lists of groups.
+(define (by-primary groups)
+  (let loop ((rest groups) (entry '()) (out '()))
+    (cond ((null? rest) (reverse (if (null? entry) out (cons (reverse entry) out))))
+          ((or (null? entry)
+               (equal? (key-text (car (car (car rest)))) (key-text (car (car (car entry))))))
+           (loop (cdr rest) (cons (car rest) entry) out))
+          (else (loop (cdr rest) (list (car rest)) (cons (reverse entry) out))))))
+
+;; An entry of the index: the line of its primary and, under it, those
+;; of its secondaries and tertiaries. `before` is the entry before it.
+(define (index-entry groups before index)
+  (let* ((first (car (car groups)))
+         (term (cadddr first))
+         (letter (key-head (car first)))
+         (alone? (equal? (key-text (cadr first)) ""))
+         (under (if alone? (cdr groups) groups))
+         (table? (and %index-repeat-primary% (= %index-columns% 1) (not (null? under))))
+         (head (made-line 0 term "primary" (if alone? (car groups) '()) index)))
     (sosofo-append
       (if (or (not before) (not (equal? letter (key-head (car before)))))
           (make paragraph
@@ -316,20 +364,43 @@
                            ((equal? letter "0") (gentext "index-numbers" index))
                            (else letter))))
           (empty-sosofo))
-      (if new1?
-          (made-line 0 term "primary" (if second? '() group) index)
-          (empty-sosofo))
-      (if (and second? new2?)
-          (made-line 1 term "secondary" (if third? '() group) index)
-          (empty-sosofo))
-      (if third?
-          (made-line 2 term "tertiary" group index)
-          (empty-sosofo)))))
+      (if table?
+          (make table
+            (make table-part
+              (make table-column column-number: 1 width: (table-unit 1))
+              (make sequence
+                label: 'header
+                (make table-row (bare-cell head)))
+              (lines-under under index #t)))
+          (sosofo-append head (lines-under under index #f))))))
+
+;; The lines under a primary: of each group its secondary where that is
+;; new, and its tertiary -- each a row of the entry's table, or a line.
+(define (lines-under groups index rows?)
+  (let loop ((rest groups) (before #f) (out (empty-sosofo)))
+    (if (null? rest)
+        out
+        (let* ((group (car rest))
+               (e (car group))
+               (term (cadddr e))
+               (new2? (not (and before (equal? (key-text (cadr e)) (key-text (cadr before))))))
+               (third? (not (equal? (key-text (caddr e)) "")))
+               (row (lambda (line) (if rows? (make table-row (bare-cell line)) line))))
+          (loop (cdr rest)
+                e
+                (sosofo-append out
+                  (if new2?
+                      (row (made-line 1 term "secondary" (if third? '() group) index))
+                      (empty-sosofo))
+                  (if third?
+                      (row (made-line 2 term "tertiary" group index))
+                      (empty-sosofo))))))))
 
 ;; One line: the text of a part of the term, and behind it the pages of
 ;; the entries and what they refer to.
 (define (made-line level term name entries index)
   (make paragraph
+    page-number-once?: #t
     space-before: 0pt
     space-after: 0pt
     start-indent: (+ (inherited-start-indent) (* level 1em) 2em)

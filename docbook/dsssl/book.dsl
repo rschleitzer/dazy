@@ -67,11 +67,16 @@
     (sosofo-append
       (if (titlepage-wanted? nd)
           (pages-for "i" (empty-sosofo) (titlepage nd)
-                         (let ((shown (titlepage-candidates nd)))
-                           (or (node-list-empty? shown) (holds-empty? shown))))
+                     (let ((shown (titlepage-candidates nd)))
+                       (or (node-list-empty? shown) (holds-empty? shown)))
+                     ;; (the pages of a book begin at i, of each book of a set)
+                     %page-numbers-begin-with-text%
+                     %titlepage-n-columns%)
           (empty-sosofo))
       (if (contents-wanted? nd)
-          (pages-for "i" (empty-sosofo) (contents nd) #f)
+          (pages-for "i" (empty-sosofo) (contents nd) #f
+                     (and %page-numbers-begin-with-text% (not (titlepage-wanted? nd)))
+                     1)
           (empty-sosofo))
       (lists-of-titles nd)
       (if (and (equal? (gi nd) "book") (not %component-pages%))
@@ -83,6 +88,15 @@
 (element part (part))
 (element reference (part))
 
+;; Has this part a page of its own before its chapters -- for its title,
+;; its contents or its introduction?
+(define (part-page? nd)
+  (and (own-pages? nd)
+       (or (titlepage-wanted? nd)
+           (contents-wanted? nd)
+           (not (node-list-empty? (children-in nd '("partintro")))))
+       #t))
+
 ;; Where components have pages of their own a part has a page for its
 ;; title, with its introduction and its contents on it or on the pages
 ;; behind it, as the parameters say; else it is a heading in the flow.
@@ -92,7 +106,7 @@
          (intro (children-in nd '("partintro")))
          (toc? (contents-wanted? nd))
          (toc-here? (and toc? (contents-on-titlepage? nd)))
-         (page? (or (titlepage-wanted? nd) toc? (not (node-list-empty? intro)))))
+         (page? (part-page? nd)))
     (if (own-pages? nd)
         (sosofo-append
           (if page?
@@ -111,7 +125,9 @@
                       (make display-group break-before: 'page (process-node-list intro))))
                 (or (holds-empty? (titlepage-candidates nd))
                     (holds-empty? intro)
-                    (and (node-list-empty? (titlepage-candidates nd)) (node-list-empty? intro))))
+                    (and (node-list-empty? (titlepage-candidates nd)) (node-list-empty? intro)))
+                #f
+                %titlepage-n-columns%)
               (empty-sosofo))
           (process-node-list (children-except nd front)))
         (make display-group
@@ -149,14 +165,23 @@
         (if (or (equal? (gi nd) "refentry") (node-list-empty? (title-of nd)))
             (with-mode heading (process-node-list nd))
             (empty-sosofo))
-        (if (equal? (gi nd) "article")
-            (sosofo-append
-              (article-head nd)
-              (process-node-list (children-except nd %division-front%)))
-            (process-children))
-        (if (and (member (gi nd) '("index" "setindex")) (index-made? nd))
-            (with-mode index-made (process-node-list nd))
-            (empty-sosofo))
+        (cond ((equal? (gi nd) "article")
+               (sosofo-append
+                 (article-head nd)
+                 (process-node-list (children-except nd %division-front%))))
+              ;; an index: its heading across the page, what it holds --
+              ;; or, where it holds no entries, what is made of the index
+              ;; terms -- in columns under it
+              ((member (gi nd) '("index" "setindex"))
+               (sosofo-append
+                 (process-node-list (children-in nd %division-front%))
+                 (in-index-columns
+                   (sosofo-append
+                     (process-node-list (children-except nd %division-front%))
+                     (if (index-made? nd)
+                         (with-mode index-made (process-node-list nd))
+                         (empty-sosofo))))))
+              (else (process-children)))
         (notes-of nd)))))
 
 ;; What stands at the head of an article: its title and what of its info

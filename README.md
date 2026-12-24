@@ -2183,11 +2183,29 @@ one's own says again, and lists the parameters.
   them, pictures, MathML, synopses, messages, a glossary, a bibliography,
   reference pages, and an index made of the index terms of the text --
   filed by their letters whatever signs stand before them, terms that
-  differ in their capitals side by side --, with page numbers that lead
-  to their places; in the PDF the links and the
-  outline; at the head of a page its chapter, at the foot its number, at
-  the outer edge for a book printed on both sides. The words the
-  stylesheets write are English or German by `xml:lang`.
+  differ in their capitals side by side, in two columns under its
+  heading, a page said once in a line though two terms stand on it --,
+  with page numbers that lead to their places; in the PDF the links and
+  the outline; at the head of a page its chapter, at the foot its number
+  -- i, ii before the text, then 1, 2, 3 through the chapters --, at the
+  outer edge for a book printed on both sides. The words the stylesheets
+  write are English or German by `xml:lang`.
+- **What belongs together stays on a page**: a heading with what follows
+  it, a figure with its title, the head of a table with its first row, a
+  reference page shorter than a page, and a listing of up to ten lines
+  (`%verbatim-keep-lines%`: a book of 520 pages with 2,300 listings is 1
+  page longer by it -- with thirty lines it is 24). A row of a table that
+  no page holds is divided, so a listing longer than a page has its line
+  numbers and the marks of its callouts beside it too.
+- **Columns, frames, shades and parted words are parameters**: the text
+  of a page and a title page in columns (`%page-n-columns%`,
+  `%titlepage-n-columns%`), the index in as many as `%index-columns%`
+  says; a shade behind a listing (`%shade-verbatim%`), a frame around a
+  sidebar and around a note (`%sidebar-frame%`, `%admon-frame%`), drawn
+  from page to page; words parted where a line ends (`%hyphenation%`) by
+  the patterns of the language the document and each of its elements say
+  in `xml:lang` -- pattern files are laid where `DAZZLE_HYPHENATION`
+  names, none comes with dazy (`docbook/dsssl/README.md` says how).
 - **A title page is two lists**, of what stands on its front and on its
   back, for a set, a book, a part, a reference and an article, under the
   names they have in 1.79: a stylesheet over these says a list again.
@@ -2215,31 +2233,30 @@ one's own says again, and lists the parameters.
   paragraph asks for under itself it stood alone on a page of a head and a
   number, whenever that room did not fit. And a line of a listing that is
   longer than the text is wide is broken, not run over the margin.
-- **The parameters are those of 1.79**: 138 of the 157 of its print
+- **The parameters are those of 1.79**: 142 of the 157 of its print
   stylesheets are here under their names and with their meaning
   (`docbook/dsssl/param.dsl`, each with a comment that says what it does);
-  the other 19 are named in `docbook/dsssl/README.md` with the reason --
-  backends, columns, floats and what else the engine does not do.
+  the other 15 are named in `docbook/dsssl/README.md` with the reason --
+  backends, floats, a writing mode and what else the engine does not do.
 - **Against the DocBook DSSSL Stylesheets 1.79**, with three books: every
-  character those show is shown; the stylesheets are 6,350 lines with two
+  character those show is shown; the stylesheets are 6,800 lines with two
   languages where those are 21,600 without their 38, and dazzle sets a
   book of 130 pages with them in 0.17 s where it takes 0.43 s with those.
 
-*Not here:* HTML; page numbers that go on behind the pages numbered i, ii,
-iii; what the engine does not do yet -- columns, floats, hyphenation, a
-frame around a block, a listing kept on one page, line numbers and callout
-marks beside a listing longer than a page, a page number said once for two
-terms of the index on one page, an index in two columns, a word wider than
-its cell broken; `olink` resolved; an index of anything but
-the Latin alphabet in its order; MathML edited on the page. Footnotes at
-the foot of the page want an engine that has `page-footnote` (a dazzle of
-2026-12-24 or newer); with an older one `bop-footnotes` `#f` sets them
-behind their chapter. The application sets a document with these
-stylesheets where its directory has a copy of them ("The outfit for
-DocBook", below) and lays none under a document of a directory that has
-not; and its handles say of an index term that it goes as a whole, so the
-parts of one that is shown are written on the page only by an editor
-whose handles do not.
+*Not here:* HTML; what the engine does not do yet -- floats, margins that
+change sides, a mark where a long line of a listing was broken, a table
+taken from one column to the next (so the word of an entry of the index is
+said again where its lines go on only in an index of one column,
+`%index-repeat-primary%`), a matrix; `olink` resolved; an index of
+anything but the Latin alphabet in its order; MathML edited on the page;
+pattern files to part words by. All of it wants a dazzle of 2026-12-24 or
+newer: an older one sets the same documents without a word, and without
+what is kept, framed, in columns, counted through, said once or parted
+(`docbook/dsssl/README.md`, "With an older engine"; one before
+`page-footnote` sets footnotes behind their chapter with `bop-footnotes`
+`#f`). The application sets a document with these stylesheets where its
+directory has a copy of them ("The outfit for DocBook", below) and lays
+none under a document of a directory that has not.
 
 ## The outfit for DocBook
 

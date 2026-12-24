@@ -172,8 +172,9 @@
 (element tasksummary (section))
 
 (define (section)
-  (make display-group
-    (process-children)))
+  (in-language
+    (make display-group
+      (process-children))))
 
 ;; A heading that is no section's: as large as its renderas says, or as
 ;; that of a section beside it.

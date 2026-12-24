@@ -94,7 +94,7 @@
                         (make display-group
                           (with-mode titles-heading (process-node-list (node-list-first those)))
                           (titles-lines those))
-                        #f))))))))
+                        #f #f 1))))))))
 
 ;; (the heading of a list of figures is made with the first figure)
 (mode titles-heading

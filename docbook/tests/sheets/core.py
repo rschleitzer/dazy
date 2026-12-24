@@ -79,7 +79,8 @@ def main():
     check(has('What the harbour is and how it is kept.', 2), 'and the abstract')
     # the pages before the first chapter are numbered in small Roman numerals
     check([page[-1][0] for page in pages[:4]] == ['i', 'ii', 'iii', 'iv'], f'the pages before the first chapter: {[page[-1][0] for page in pages[:4]]}')
-    check(pages[4][-1][0] == '5', f'the first page of the first chapter is numbered {pages[4][-1][0]}')
+    # ... and the text begins at 1 and goes on from chapter to chapter
+    check([page[-1][0] for page in pages[4:]] == ['1', '2', '3', '4'], f'the pages of the text: {[page[-1][0] for page in pages[4:]]}')
     # the contents: a line for each, and the page it names is the page it is on
     check(has('Table of Contents', 3), 'the contents have their heading')
     for entry in ['Before the First Tide', 'Chapter 1. The Water', '1.1. Tides', '1.1.1. Deep Water', '1.2. The Moles',
