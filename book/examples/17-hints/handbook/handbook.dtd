@@ -1,0 +1,43 @@
+<!ELEMENT handbook (front, keywords?, chapter+)>
+<!ELEMENT front (title, subtitle?, author*)>
+<!ELEMENT subtitle (#PCDATA)>
+<!ELEMENT author (#PCDATA)>
+<!ELEMENT keywords (keyword+)>
+<!ELEMENT keyword (#PCDATA)>
+<!ELEMENT chapter (title, (p|ul|ol|terms|note|warning|table)*, section*)>
+<!ATTLIST chapter id ID #IMPLIED>
+<!ELEMENT section (title, (p|ul|ol|terms|note|warning|table)*, section*)>
+<!ATTLIST section id ID #IMPLIED>
+<!ELEMENT title (#PCDATA|em|code|fn)*>
+<!ELEMENT p (#PCDATA|em|code|fn|see|ix)*>
+<!ELEMENT em (#PCDATA)>
+<!ELEMENT code (#PCDATA)>
+<!ELEMENT fn (p+)>
+<!ELEMENT ix (#PCDATA)>
+<!ELEMENT see EMPTY>
+<!ATTLIST see to IDREF #REQUIRED>
+<!ELEMENT ul (item+)>
+<!ELEMENT ol (item+)>
+<!ELEMENT item (p|ul|ol)+>
+<!ELEMENT terms (entry+)>
+<!ELEMENT entry (term+, def)>
+<!ELEMENT term (#PCDATA|em|code)*>
+<!ELEMENT def (p+)>
+<!ELEMENT note (caption?, p+)>
+<!ELEMENT warning (p+)>
+<!ELEMENT table (caption?, grid)>
+<!ATTLIST table id ID #IMPLIED>
+<!ELEMENT grid (col*, head?, body, foot?)>
+<!ATTLIST grid cols CDATA #REQUIRED>
+<!ELEMENT col EMPTY>
+<!ATTLIST col name NMTOKEN #IMPLIED
+              width CDATA #IMPLIED
+              align (left|center|right|justify) #IMPLIED>
+<!ELEMENT head (row+)>
+<!ELEMENT body (row+)>
+<!ELEMENT foot (row+)>
+<!ELEMENT row (cell+)>
+<!ELEMENT cell (#PCDATA|em|code)*>
+<!ATTLIST cell align (left|center|right|justify) #IMPLIED>
+<!ELEMENT caption (#PCDATA|em)*>
+<!ENTITY % ed SYSTEM "handbook.ed"> %ed;

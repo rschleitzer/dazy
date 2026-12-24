@@ -2392,13 +2392,23 @@ structure, paragraphs, lists, sections and tables, footnotes at the foot
 of their page, links, finding and spelling, files and the PDF, and what is
 not there -- and so are the
 appendices of the keys, of the hints a document type gives and of the local
-program with what its build needs, and of what is not here. Written too
+program -- how it is installed with nothing built, for which systems, what
+the installer checks and that the programs are not signed, with
+`install.sh` tried without the network on a stand-in for a release; what
+its build needs; where it keeps things on each system --, and of what is
+not here. The chapter on starting begins with the line that installs.
+Written too
 are the part for whoever sets up a document type -- what the editor does
 with a document type alone, on the pages of the stylesheet the application
 makes from it where a directory has none, what that stylesheet makes of
 the roles and how it is kept and written on, hints, handles, and what a
 stylesheet must do so that its pages can be edited, all of it on one small
-document type of the book's own --, the part for whoever puts the editor into a page of
+document type of the book's own, and the roles of a longer document
+(footnotes, references, captions, terms, remarks, the parts of a table,
+what is said about a document, a title page) on a second one, a handbook,
+with the pages the made stylesheet sets of it as a whole document, its
+parameters, and what happens when the document type goes on under an open
+document --, the part for whoever puts the editor into a page of
 their own -- the pieces and the smallest page that edits, the editor
 without a screen with its commands by name, the view with what a page
 listens to and its panels, and rules, fields and files of a host, with
@@ -2411,8 +2421,11 @@ in it that is not read from the tree; how a page is made, on the dazy
 stylesheets for DocBook with the DocBook DSSSL Stylesheets 1.79 as what
 also works; the parameters of those stylesheets,
 the list taken from `docbook/dsssl/param.dsl` and its README when the
-chapter is made, with what the switches show and hide, an index made of
-the index terms, and where a footnote stands, as examples say it; and a stylesheet of one's own over them --
+chapter is made (an example holds that the chapter has every one), with
+what the switches show and hide, how the pages are numbered, what stays on
+one page, shades and frames, text in columns, an index made of the index
+terms and set in columns, where a footnote stands, and words parted by
+pattern files the example writes itself, as examples say it; and a stylesheet of one's own over them --
 a parameter, a procedure and a rule said again, what a rule must keep so
 that its pages are still edited, and the stylesheet written beside its
 pages in the application.
@@ -2436,7 +2449,8 @@ by hand); what needs the document type of DocBook 5.0 and the 1.79
 stylesheets beside the book, an outfit with a stamp that holds, the
 language server beside the engine, a browser for the pages, or the
 application (`DAZY_APP` for one already built by `app/build.sh`; without
-it the runner builds one when the first command needs it), is
+it the runner builds one when the first command needs it), or the
+installation script with a shell and tar, is
 skipped by name where that is not there (two commands are held against
 DocBook 5.0 and 1.79: what also works). The part for an author was gone
 through in the application built from the tree, key by key and click by

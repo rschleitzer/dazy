@@ -48,6 +48,12 @@
       page. These are their lines as the engine reports them, the number
       at the foot of a page first, each line with whose text it is:</para>
     <screen>@@lines 13-pages/small-book.out 2 22@@</screen>
+    <para>The pages are counted twice. The title page and the contents
+      print i and ii, and the first chapter begins at 1: the pages of
+      the text are numbered by themselves, through the chapters, and the
+      contents name them by those numbers (<xref
+      linkend="parameters-numbers"/>). The page the output calls
+      <quote>page 3</quote>, the third of the book, prints 1.</para>
     <para>Compare that with the document, and three kinds of text
       appear.</para>
   </section>
@@ -71,8 +77,9 @@
           <para>The word <quote>Chapter</quote> with the numbers of the
             chapters, the number of the section, the numbers of the
             list's items, <quote>Table of Contents</quote>, the page
-            numbers from <quote>i</quote> to <quote>4</quote>, the dots
-            and page numbers of the contents, and
+            numbers <quote>i</quote> and <quote>ii</quote>,
+            <quote>1</quote> and <quote>2</quote>, the dots and page
+            numbers of the contents, and
             <quote>Section 2.1</quote>: the document has an
             <code>xref</code> there, an element without content, and the
             stylesheet writes what it refers to. None of this is in your
@@ -161,7 +168,9 @@
       sections in the contents and the reference in the first chapter
       saying <quote>Section 2.2</quote>. The example prints the lines
       that hold a number of a section after each of the three
-      moments, each with its page:</para>
+      moments, each with the page it is on, counted from the title
+      page (the line of the contents ends in the number that page
+      prints):</para>
     <screen>@@wlines 13-pages/pause.out 1 6@@</screen>
     <para>Nothing is wrong with the document in that moment, and nothing
       is lost by typing on. Only the numbers, the contents and the texts
@@ -180,6 +189,21 @@
       that line may push another: the editor draws again every page that
       differs, and the caret stays with its text. In a long chapter this
       is where a key costs most (<xref linkend="not-here-setting"/>).</para>
+    <para>A page does not always end where it is full. The stylesheets
+      keep together what belongs together: a heading stays with the
+      paragraph under it and goes to the next page rather than be the
+      last line of one, a figure has its title on its page, and a short
+      listing is not divided. So a line typed near the foot of a page
+      can send a whole listing, or a heading with its first paragraph,
+      to the next page, and leave some room empty where they stood. That
+      is the page as it will be printed. How short a listing must be to
+      be kept is a parameter (<xref
+      linkend="parameters-together"/>).</para>
+    <para>A word that does not fit its line goes to the next whole. The
+      stylesheets can have words parted by the patterns of their
+      language, for the engine run as a program. On the pages of the
+      application no word is parted (<xref
+      linkend="parameters-hyphenation"/>).</para>
     <para>The fonts are those the stylesheet names, taken from your
       machine (<xref linkend="files-fonts"/>).</para>
   </section>
@@ -195,6 +219,32 @@
       not leave you with pages of another document then. The command is
       taken back, and the bar says what the engine said (<xref
       linkend="inline-unset"/>).</para>
+  </section>
+
+  <section xml:id="pages-older">
+    <title>With an Older Engine</title>
+    <indexterm><primary>engine</primary><secondary>an older one</secondary></indexterm>
+    <para>Much of what this chapter said of a page, the stylesheets ask
+      of the engine: blocks kept on a page, pages counted on through the
+      chapters, footnotes at the foot, and with their parameters frames,
+      shades, columns and parted words (<xref
+      linkend="parameters"/>). The application as it is released comes
+      with an engine that does all of it. Whoever runs the engine as a
+      program, or has it in a page of their own, may have an older
+      one. The stylesheets
+      do not ask which engine reads them, and an older engine sets the
+      same documents without a word. What it sets in the place of each
+      thing, the stylesheets say in the <filename>README.md</filename>
+      that lies beside them in a copy of the outfit:</para>
+    <screen>@@exp 13-pages/older.out@@</screen>
+    <para>None of it loses a character of the document. The pages are
+      then other pages than those of this book, and three parameters
+      are there to make them sound: <code>%page-numbers-begin-with-text%</code>
+      for the numbers, <code>%linenumber-max-lines%</code> for a long
+      listing with numbered lines, and <code>bop-footnotes</code> for
+      the footnotes (<xref linkend="parameters-numbers"/>, <xref
+      linkend="parameters-numbered"/>, <xref
+      linkend="parameters-footnotes"/>).</para>
   </section>
 
   <section xml:id="pages-others">

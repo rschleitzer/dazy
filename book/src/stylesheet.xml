@@ -6,8 +6,10 @@
     which says where the text of every line comes from. A stylesheet
     written for print alone gives the editor most of what it needs
     without knowing. This chapter begins with the stylesheet nobody has
-    to write, the one the application makes from the document type, kept
-    and written on. Then it says exactly what the editor relies on, so
+    to write, the one the application makes from the document type: kept
+    and written on, what it makes of a whole document, its parameters,
+    and what happens to it when the document type goes on. Then it says
+    exactly what the editor relies on, so
     that you can tell why a place on a page of your own stylesheet can
     or cannot be clicked into, with a stylesheet for the memo of <xref
     linkend="setup-example"/>, written by hand, as the example.</para>
@@ -28,21 +30,24 @@
       settings of the directory (<xref linkend="start-settings"/>). It
       never writes over a file. From then on the file is the directory's
       stylesheet, yours to change, and it is not made again: whoever
-      adds an element to the document type afterwards writes its rule.
-      An element without a rule is still set, as its text.</para>
+      adds an element to the document type afterwards writes its rule,
+      and the application says which elements have none (<xref
+      linkend="stylesheet-type"/>).</para>
     <para>The stylesheet is written to be written on. The example makes
       it for the memo with its hints and prints how it begins, the parts
-      it has, and what it defines before its first rule:</para>
-    <screen>@@wlines 19-stylesheet/kept.out 1 43@@</screen>
-    <para>Sizes and fonts stand first, each a name with a value. Then
-      comes what the rules share, a procedure each for a heading, an
-      item, a table, with a comment that says what it does and why. Then
-      the rules, each a few lines, with the tip of the document type
-      beside a role. The elements no hint speaks of stand together at
-      the end, a line each, under a comment that shows how one of them
-      is given a rule of its own. Nothing is in the file that no rule
-      needs: a document type without a table has nothing about
-      tables.</para>
+      it has, and the names it gives a plain value:</para>
+    <screen>@@wlines 19-stylesheet/kept.out 1 54@@</screen>
+    <para>Sizes and fonts stand first, each a name with a value, and
+      behind them the parameters of the document as a whole (<xref
+      linkend="stylesheet-parameters"/>). Then comes what the rules
+      share, a procedure each for a heading, an item, a table, with a
+      comment that says what it does and why, and with the lists and
+      lengths it needs beside it. Then the rules, each a few lines, with
+      the tip of the document type beside a role. The elements no hint
+      speaks of stand together at the end, a line each, under a comment
+      that shows how one of them is given a rule of its own. Nothing is
+      in the file that no rule needs: a document type without a table
+      has nothing about tables.</para>
     <para>Two changes show the two ways of writing on it. One line at
       the top makes the text larger, and everything that is given in
       sizes of the text follows. And the <code>note</code>, which had no
@@ -55,7 +60,7 @@
     start-indent: (+ (inherited-start-indent) 8mm)
     font-posture: 'italic
     (process-children)))</programlisting>
-    <screen>@@wlines 19-stylesheet/kept.out 44 46@@</screen>
+    <screen>@@wlines 19-stylesheet/kept.out 55 57@@</screen>
     <para>The headings grew with the text, the paragraph of the note
       stands in, and it is still a paragraph of its own to the editor:
       the rule makes a group and leaves the paragraph to its own rule.
@@ -69,17 +74,390 @@
       that marks mistakes there has nothing to say of the stylesheet as
       it was made or as it was written on above, and names a mistake
       where one is typed:</para>
-    <screen>@@wlines 19-stylesheet/kept.out 47 49@@</screen>
-    <para>What the made stylesheet does not do is what you write into it
-      once it is kept. It numbers no headings, makes no table of
-      contents and no running heads, and sets no footnotes at the foot
-      of the page. It hides nothing: everything a document holds is on
-      its pages, also what is said <emphasis>about</emphasis> the
-      document. Of a table it knows the rows and the cells, not the
-      widths of its columns or a cell that spans. And whatever the roles
-      have no word for, a term with its explanation for one, is set by
-      what it holds. For DocBook there is no need for it: DocBook has
-      stylesheets of its own (<xref linkend="outfit"/>).</para>
+    <screen>@@wlines 19-stylesheet/kept.out 58 60@@</screen>
+  </section>
+
+  <section xml:id="stylesheet-whole">
+    <title>What It Makes of a Whole Document</title>
+    <indexterm><primary>stylesheet</primary><secondary>made from the document type, of a whole document</secondary></indexterm>
+    <para>The memo is one page. Where the hints say what the sections
+      of a document are, the stylesheet that is made treats the document
+      as a whole: the headings of sections are numbered, a table of
+      contents stands before the text, the title of the document runs
+      at the head of the pages, chapters begin on pages of their own,
+      footnotes stand at the foot of the page, the title page is a page
+      by itself, and what is said about the document is left out. The
+      example is the handbook of <xref linkend="hints-handbook"/>, a
+      document type with a hint for each of these things.</para>
+
+    <section xml:id="stylesheet-divisions">
+      <title>Sections, Chapters, and the Rule <code>(division)</code></title>
+      <indexterm><primary>division (in a stylesheet made from the document type)</primary></indexterm>
+      <para>The stylesheet learns the shape of a document from one kind
+        of hint, the heading with a <code>context</code>. The element
+        named there is a <emphasis>section</emphasis>. An element that
+        is no section itself and holds sections, directly or through
+        another such element, is <emphasis>what holds
+        sections</emphasis>: the document itself, and in the handbook
+        the <code>chapter</code>. Both kinds are
+        numbered, and those among them that hold elements alone and
+        have no role of their own are set by one procedure,
+        <code>(division)</code>:</para>
+      <screen>@@wlines 17-hints/roles-page.out 34 36@@</screen>
+      <para>A division that is the document makes the pages. Anywhere
+        else it is what it holds, with one exception, the chapter.</para>
+      <variablelist>
+        <varlistentry>
+          <term>What is a chapter</term>
+          <listitem>
+            <para>What holds sections and stands in an element that
+              holds sections too. The handbook's
+              <code>chapter</code> holds sections, and the
+              <code>handbook</code> holds chapters; so a chapter begins
+              on a page of its own, as a sequence of pages with its
+              heading at their head. A memo has nothing of the kind:
+              its sections stand in the document, and no element is a
+              chapter. The title of a chapter needs no hint. An element
+              that is the heading of sections and stands in what holds
+              sections is set as the heading of that, one step larger
+              than the heading of a section.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>How a section is counted</term>
+          <listitem>
+            <para>By which one it is among the elements of its name in
+              what holds it, behind the number of that: 1, 1.1, 1.1.1.
+              The document itself has no number.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+      <para>Which elements are chapters cannot always be told. A
+        document type may give the title of its chapter a level of its
+        own, and such a chapter looks exactly like the first level of
+        sections of an article. So the list of chapters is a parameter,
+        and the stylesheet says in it what it found (<xref
+        linkend="stylesheet-parameters"/>).</para>
+    </section>
+
+    <section xml:id="stylesheet-whole-pages">
+      <title>The Pages</title>
+      <para>The handbook of the last chapter fits on four pages. To see
+        what happens across pages, the example gives its table forty
+        rows:</para>
+      <screen>@@wlines 19-stylesheet/whole.out 30 44@@</screen>
+      <variablelist>
+        <varlistentry>
+          <term>The title page</term>
+          <listitem>
+            <para>is a page by itself. What follows it begins on a new
+              page: the contents, or the first chapter where there are
+              none.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>The contents</term>
+          <listitem>
+            <para>stand before the first section of the document: a
+              line for each chapter and each section down to the second
+              level, with its number, its heading and the page it
+              begins on, each a link to it.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>The head and the foot of a page</term>
+          <listitem>
+            <para>The number of the page stands at its foot. At its
+              head stands the title of the document and, in a chapter,
+              the heading of the chapter with its number. The first
+              page of a sequence has no head: the title page, and the
+              page a chapter begins on.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Footnotes</term>
+          <listitem>
+            <para>What a footnote holds stands at the foot of the page
+              it is called on, under a short line, the number before
+              its first paragraph; what does not fit there goes on at
+              the foot of the next page. The numbers count through the
+              document. A footnote sets its text anew, whatever calls
+              it: the one in the title of the handbook is no
+              title.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>A table over two pages</term>
+          <listitem>
+            <para>The rows of its head are set again where the table
+              goes on, and those of its foot stand at its end. The head
+              on the second page is the same text of the document: what
+              is typed into a cell of it shows in both.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+      <para>A heading that is shown a second time, in the contents, at
+        the head of a page, or by a reference, is taken as a string and
+        not processed again. So it is shown there without a footnote
+        that is called in it, without what is said about the document,
+        and without the marks it has in the text.</para>
+    </section>
+
+    <section xml:id="stylesheet-parameters">
+      <title>The Parameters</title>
+      <indexterm><primary>parameters</primary><secondary>of a stylesheet made from the document type</secondary></indexterm>
+      <para>Each of these things is a parameter at the head of the
+        file, behind the sizes and fonts and with a comment over it. For
+        the handbook:</para>
+      <screen>@@wlines 19-stylesheet/whole.out 2 20@@</screen>
+      <para>More names stand further down, each with the procedures
+        that use it:</para>
+      <screen>@@wlines 19-stylesheet/whole.out 22 29@@</screen>
+      <para>A parameter is changed in the file once the stylesheet is
+        kept, or in the panel of the stylesheet while it is no file yet
+        (<xref linkend="adapting-pages"/>). What each does to the
+        handbook with the long table:</para>
+      <variablelist>
+        <varlistentry>
+          <term><code>%heading-numbers%</code><indexterm><primary>%heading-numbers%</primary></indexterm></term>
+          <listitem>
+            <para>Whether the headings of sections have their numbers
+              before them. Without them the contents and the
+              references have none either.</para>
+            <screen>@@wlines 19-stylesheet/whole.out 46 47@@</screen>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>%contents-depth%</code>, <code>%contents-from%</code>, <code>%contents-title%</code><indexterm><primary>%contents-depth%</primary></indexterm><indexterm><primary>%contents-from%</primary></indexterm><indexterm><primary>%contents-title%</primary></indexterm></term>
+          <listitem>
+            <para>How deep the contents go, 0 for none; how many lines
+              they must have to be made at all; and the word over them.
+              The handbook has two chapters and four sections. With a
+              depth of 1 only the chapters would have a line, and two
+              lines are fewer than the contents begin from:</para>
+            <screen>@@wlines 19-stylesheet/whole.out 48 55@@</screen>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>%chapters%</code><indexterm><primary>%chapters%</primary></indexterm></term>
+          <listitem>
+            <para>The elements that begin on a page of their own, with
+              their heading at the head of their pages. An element
+              named here is a chapter where it stands in the document
+              itself or in another chapter, and only an element whose
+              rule is <code>(division)</code> can be named. With the
+              list empty the text of the handbook follows its contents
+              on the same page, and a page has the title of the
+              handbook alone at its head:</para>
+            <screen>@@wlines 19-stylesheet/whole.out 56 57@@</screen>
+            <para>The list is where you say what the stylesheet could
+              not tell. Give the title of the handbook's chapter a hint
+              of its own,
+              <literal>&lt;?ed element="title" context="chapter" role="heading" level="1"?&gt;</literal>,
+              and the chapter is a section of the first level to the
+              stylesheet, the sections in it begin a level below, and
+              the list is made empty. Name the chapter in it and the
+              chapters are on their own pages again:</para>
+            <screen>@@wlines 19-stylesheet/whole.out 63 67@@</screen>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>%show-meta%</code><indexterm><primary>%show-meta%</primary></indexterm></term>
+          <listitem>
+            <para>Whether what is said about the document is shown.
+              Usually it is left out. Switched on, each such element is
+              set where it stands, by what it holds, and has its place
+              on the page:</para>
+            <screen>@@wlines 19-stylesheet/whole.out 60 61@@</screen>
+            <para>The keywords are two paragraphs on the page behind
+              the title page now, before the contents, and the index
+              word stands in its line, directly behind the word it was
+              written behind.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>%numbered%</code><indexterm><primary>%numbered%</primary></indexterm></term>
+          <listitem>
+            <para>The elements that are counted: the sections and what
+              holds sections. A name taken out of the list has no number
+              and no line in the contents. Here the sections are taken
+              out, and the contents are told to begin from two
+              lines:</para>
+            <screen>@@wlines 19-stylesheet/whole.out 58 59@@</screen>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>%headings%</code><indexterm><primary>%headings%</primary></indexterm></term>
+          <listitem>
+            <para>The elements that are headings, or titles of what is
+              no section. What an element is called, in the contents,
+              at the head of a page and by a reference, is the text of
+              the first of these in it. A remark that begins with one
+              has no word written over it.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>The lengths<indexterm><primary>%contents-indent%</primary></indexterm><indexterm><primary>%item-indent%</primary></indexterm><indexterm><primary>%term-indent%</primary><secondary>of a stylesheet made from the document type</secondary></indexterm><indexterm><primary>%note-indent%</primary></indexterm><indexterm><primary>%footnote-size%</primary></indexterm><indexterm><primary>%cell-margin%</primary></indexterm></term>
+          <listitem>
+            <para><code>%contents-indent%</code> is how far a line of
+              the contents stands in for each level,
+              <code>%item-indent%</code> how far an item stands in from
+              its list and a footnote from its number,
+              <code>%term-indent%</code> what is said of a term,
+              <code>%note-indent%</code> a remark from both sides.
+              <code>%footnote-size%</code> is the size of the text at
+              the foot of the page, <code>%cell-margin%</code> the room
+              between the text of a cell and its lines. A stylesheet
+              has only those its rules need.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+    </section>
+  </section>
+
+  <section xml:id="stylesheet-type">
+    <title>When the Document Type Goes On</title>
+    <indexterm><primary>document type</primary><secondary>changed while a document is open</secondary></indexterm>
+    <indexterm><primary>stylesheet</primary><secondary>what a kept one lacks</secondary></indexterm>
+    <para>A document type that is still being written changes while its
+      documents are open. The application takes a changed file of the
+      document type in as it takes in any file that changes under it
+      (<xref linkend="files-outside"/>): a file with the ending
+      <filename>.dtd</filename>, <filename>.ent</filename>,
+      <filename>.mod</filename> or <filename>.ed</filename> that the
+      document type is read from. The document is read again with the
+      document type as it is now, and what was typed and not saved is
+      carried along. What happens to the stylesheet depends on whether
+      it is a file.</para>
+    <variablelist>
+      <varlistentry>
+        <term>The stylesheet is made and no file yet</term>
+        <listitem>
+          <para>It is made again from the document type as it is now,
+            and the line that says what was taken in says so. An element
+            that came has its rule at once. A stylesheet that was
+            written on in its panel is not made again: what was typed
+            there stays.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The stylesheet was made and kept</term>
+        <listitem>
+          <para>It is yours and is not touched. The application says
+            which elements the document type declares that the
+            stylesheet has no rule for: in a line of the bar when the
+            directory is opened, and when the document type changes
+            under the open document. No rule is written into the file
+            for you.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>The example goes through both in the application, in a
+      browser without a window. Its directory holds the handbook and no
+      stylesheet. Two words are typed into a heading and not saved;
+      then another hand writes the document type anew with an element
+      <code>motto</code>; the stylesheet is kept; and the document type
+      is written once more, with an element <code>aside</code>. At the
+      end the handbook is saved and the page loaded again:</para>
+    <screen>@@wexp 19-stylesheet/type.out@@</screen>
+    <para>An element without a rule is not lost on the page. The engine
+      sets its text where it stands, but in no paragraph of its own, so
+      the keys of paragraphs do not work in it. There are two ways out:
+      have the stylesheet made again and take the rule from there, or
+      write one. The example gives a handbook a motto under the heading
+      of a chapter and sets it three times:</para>
+    <screen>@@wlines 19-stylesheet/lacks.out 1 8@@</screen>
+    <para>Only a stylesheet that says at its head that it was made from
+      the document type is asked what it lacks; a stylesheet of another
+      hand may leave an element out on purpose. Keep the comment at the
+      head of the file if you want to be told. A rule counts in whatever
+      mode and context it is written, a rule in a comment or in a string
+      does not, and a stylesheet with a <code>default</code> rule
+      outside of any mode lacks nothing, since that rule sets every
+      element:</para>
+    <screen>@@wlines 19-stylesheet/lacks.out 9 11@@</screen>
+    <para>A page of your own has both from
+      <filename>plain.mjs</filename>: <code>plain_of(core)</code> makes
+      the stylesheet for the document type a core has open, and
+      <code>unruled(text, names)</code> says which of the names have no
+      rule in the text of a stylesheet. The application's lines are its
+      own.</para>
+    <para>Not there: when the document type changes under an open
+      document, the bar, the tips and the handles, which were made of
+      the hints when the page was opened, follow only when the page is
+      loaded again.</para>
+  </section>
+
+  <section xml:id="stylesheet-made-not">
+    <title>What the Made Stylesheet Does Not Do</title>
+    <para>What is not in the stylesheet as it is made is what you write
+      into it once it is kept.</para>
+    <itemizedlist>
+      <listitem>
+        <para>No label stands before a number (<quote>Chapter
+          1</quote>, <quote>Table 2</quote>), figures and tables are
+          not counted, and there are no lists of them.</para>
+      </listitem>
+      <listitem>
+        <para>Each element is counted among those of its name. An
+          appendix is not counted with letters, and a preface that
+          should have no number has one until its name is taken out of
+          <code>%numbered%</code>.</para>
+      </listitem>
+      <listitem>
+        <para>A heading by itself, one that begins no section, has no
+          line in the contents.</para>
+      </listitem>
+      <listitem>
+        <para>A text that is shown again is shown without the marks it
+          has in the document.</para>
+      </listitem>
+      <listitem>
+        <para>The pages do not differ left and right, and the pages
+          before the text are numbered like the others.</para>
+      </listitem>
+      <listitem>
+        <para>Cells do not span. What stands among the rows of a table
+          and is neither a row nor the description of a column is not
+          shown.</para>
+      </listitem>
+      <listitem>
+        <para>A picture whose file is not there shows nothing, and no
+          message is given. An image is known only by the role
+          <literal>image</literal> with <code>src</code>.</para>
+      </listitem>
+      <listitem>
+        <para>A link to an address is not made. The editor follows such
+          links itself (<xref linkend="links-follow"/>).</para>
+      </listitem>
+      <listitem>
+        <para>The last line of a remark is not kept with the remark
+          where a page ends.</para>
+      </listitem>
+      <listitem>
+        <para>The heading of what holds sections has one size, whatever
+          holds them: a book, a part and a chapter look alike.</para>
+      </listitem>
+      <listitem>
+        <para>Whatever the roles have no word for is set by what it
+          holds.</para>
+      </listitem>
+      <listitem>
+        <para>The stylesheet is made for the document at hand. In
+          another document of the type whose document element stands
+          only in lines there, a document that is one <code>em</code>,
+          that element is set as a piece of a line and not as a
+          paragraph.</para>
+      </listitem>
+      <listitem>
+        <para>The names of elements are written as they are. A document
+          type with names beyond ASCII gives a file that is not
+          ASCII.</para>
+      </listitem>
+    </itemizedlist>
+    <para>For DocBook the stylesheet that is made comes close to the
+      dazy stylesheets where the hints reach, and DocBook has those
+      stylesheets (<xref linkend="outfit"/>).</para>
   </section>
 
   <section xml:id="stylesheet-memo">

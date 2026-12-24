@@ -7,8 +7,11 @@
     numbered, what the table of contents lists. The dazy stylesheets for
     DocBook keep all of these in one file, <filename>param.dsl</filename>,
     each a name with a value. This chapter shows where a parameter is
-    changed, lists every one of them as that file has it, and says what
-    the switches show and hide while a book is being written.</para>
+    changed, lists every one of them as that file has it, and then goes
+    through what a book is most often asked for: what is shown while it
+    is written, how its pages are numbered, what stays on one page, shades
+    and frames, text in columns, the index, the footnotes, and words
+    parted at the end of a line.</para>
   <para>The list in this chapter and the lines of output are not typed
     into the book. The list is taken from <filename>param.dsl</filename>
     when the chapter is made, and every output is what an example gave
@@ -16,7 +19,8 @@
     in the repository); the examples are run again with the editor's
     tests and say so when a default has become another. A line of output
     that is longer than the page is wide goes on in the next line,
-    further in.</para>
+    further in. A page is named in these outputs by the number it prints
+    at its foot, not by its place in the book.</para>
 
   <section xml:id="parameters-guide">
     <title>A Guide to Try Them On</title>
@@ -39,7 +43,8 @@
       chapters called <quote>Chapter</quote> and numbered, sections
       numbered through their chapter, figures too, references in a dark
       blue. The pages before the first chapter are numbered i, ii; the
-      chapter begins on the third sheet, which is page 1.</para>
+      chapter begins on the third page of the book, which prints 1 (<xref
+      linkend="parameters-numbers"/>).</para>
     <note>
       <para>The faces named in these outputs, Times-Roman, Helvetica-Bold
         and Courier, are the standard faces of a PDF, which the examples
@@ -123,6 +128,11 @@
       group: the name of a parameter, what the file says of it, and the
       line that defines it, with its default. To change one, copy its
       line into your own stylesheet and give it another value.</para>
+    <para>The list is whole. An example reads
+      <filename>param.dsl</filename> where the stylesheets lie and this
+      chapter as it was made, and says how many parameters the file
+      defines and whether each has its entry here:</para>
+    <screen>@@wexp 14-parameters/every.out@@</screen>
 @@parameters param@@
   </section>
 
@@ -178,6 +188,156 @@
     </section>
   </section>
 
+  <section xml:id="parameters-numbers">
+    <title>How the Pages Are Numbered</title>
+    <indexterm><primary>page numbers</primary></indexterm>
+    <para>A page has its number at its foot. The pages before the text,
+      which are the title page, the contents and a preface, are numbered
+      i, ii, iii. The first chapter begins at 1, and the pages count on
+      from there through the chapters and the appendices to the end of
+      the book. In a book that has parts, it is the page of the first
+      part that begins at 1. The example gives the guide a preface, makes
+      its chapter longer than a page, and puts a second chapter and an
+      appendix behind it:</para>
+    <screen>@@wexp 14-parameters/numbers.out@@</screen>
+    <para>The contents name a page as it is numbered, so a reader finds
+      it by the number at its foot. With
+      <code>%page-numbers-begin-with-text%</code> defined
+      <code>#f</code>, a page says its place in the book instead, and the
+      first chapter begins at 4 behind iii. That is the numbering for a
+      book whose pages are counted from its first sheet, and it is the
+      one to choose for an engine that does not count on behind a chapter
+      (<xref linkend="pages-older"/>).</para>
+    <para><code>%page-number-restart%</code> begins every chapter at 1
+      again, and a preface at i. The contents then name several pages 1,
+      as the last lines of the output show: such numbers find a page only
+      together with the name of its chapter, which stands at the head of
+      a page from the second of a chapter on. The number itself stands in
+      the middle of the foot, and at the outer edge where a book is
+      printed on both sides (<xref linkend="parameters-once"/>).</para>
+  </section>
+
+  <section xml:id="parameters-together">
+    <title>What Stays on One Page</title>
+    <indexterm><primary>page breaks</primary><secondary>what stays together</secondary></indexterm>
+    <indexterm><primary>listings</primary><secondary>kept on one page</secondary></indexterm>
+    <indexterm><primary>headings</primary><secondary>kept with what follows</secondary></indexterm>
+    <para>The engine ends a page where it is full, and the stylesheets
+      say what must not be parted there. A heading is never the last line
+      of its page: it goes to the next with what follows it, and so does
+      the title over a table or an example. A figure is not divided and
+      has its title on its page. And a listing of no more lines than
+      <code>%verbatim-keep-lines%</code> says stands on one page: where
+      the rest of a page does not hold it, it begins the next. The
+      example lays paragraphs of one line before a listing, before the
+      section of the guide and before its figure, so that each comes to
+      stand at the foot of the chapter's first page:</para>
+    <screen>@@wexp 14-parameters/together.out@@</screen>
+    <para>The second line about the heading is the case to look at:
+      the page had room left for the heading alone, and the heading went
+      to the next page with its paragraph.</para>
+    <para>A listing one line longer than the parameter says is divided
+      where the page ends, and so is every listing with the parameter
+      defined <code>#f</code>. Keeping costs room: the lines a kept
+      listing would have had on the first page stay empty there. The
+      larger the number, the more room is left at the feet of pages, and
+      in a book of many listings a large number costs pages. The lines
+      counted are those of the document. A line that is longer than the
+      text is wide and goes on in the next (<code>%verbatim-wrap%</code>)
+      is counted once.</para>
+    <para>The heading and the figure have no parameter: they are kept
+      always. One more thing has: a reference page that is shorter than a
+      page stays on one (<code>%refentry-keep%</code>). And one thing is
+      not kept: the paragraph that announces a listing. Where a kept
+      listing goes to the next page, the line that ends in a colon stays
+      behind as the last of its page, as it does here and there in this
+      book. Only a paragraph before a formula goes with what it
+      announces.</para>
+    <para>For whoever edits, this means that one key can move more than
+      one line. A line typed above a kept listing at the foot of a page
+      takes the whole listing to the next page, and a line taken away
+      brings it back (<xref linkend="pages-breaks"/>).</para>
+    <section xml:id="parameters-numbered">
+      <title>A Listing Longer Than a Page</title>
+      <indexterm><primary>listings</primary><secondary>longer than a page</secondary></indexterm>
+      <indexterm><primary>listings</primary><secondary>numbered lines</secondary></indexterm>
+      <para>A listing of more lines than a page holds is divided
+        whatever the parameter says. Where its lines are numbered, by
+        <code>linenumbering="numbered"</code> on the listing or by one
+        of the parameters that number all listings of a kind, the
+        numbers are a column of their own beside the listing, and the
+        engine divides both together. Every page has the numbers of its
+        own lines:</para>
+      <screen>@@wexp 14-parameters/numbered.out@@</screen>
+      <para>The marks of the callouts of a listing stand in a column at
+        its right in the same way and are divided with it.
+        <code>%linenumber-max-lines%</code> is for an engine that does
+        not divide such a listing: one of more lines than the parameter
+        says is set without its numbers and marks, as the middle of the
+        output shows.</para>
+    </section>
+  </section>
+
+  <section xml:id="parameters-frames">
+    <title>A Shade and Frames</title>
+    <indexterm><primary>frames</primary><secondary>around a sidebar, a note</secondary></indexterm>
+    <indexterm><primary>shade behind a listing</primary></indexterm>
+    <indexterm><primary>listings</primary><secondary>a shade behind</secondary></indexterm>
+    <indexterm><primary>sidebars</primary><secondary>in a frame</secondary></indexterm>
+    <indexterm><primary>notes and warnings</primary><secondary>in a frame</secondary></indexterm>
+    <para>Three switches draw something behind a block or around it, and
+      all three are off as the stylesheets come.
+      <code>%shade-verbatim%</code> lays a shade behind a listing.
+      <code>%sidebar-frame%</code> puts a frame around a sidebar, which
+      otherwise stands between two fine lines.
+      <code>%admon-frame%</code> puts one around a note, a tip and an
+      important remark; a caution, a warning and a danger, which
+      otherwise stand between two heavier lines, get a frame twice as
+      thick. The example gives the
+      guide a warning behind its note and asks the pages what is drawn
+      around the lines of each:</para>
+    <screen>@@wexp 14-parameters/frames.out@@</screen>
+    <para>The colour of the shade is three numbers from 0 to 1, for red,
+      green and blue, as the colour of a link is.
+      <code>%frame-thickness%</code> is the thickness of the frames, and
+      <code>%frame-margin%</code> the room between a frame, or the edge
+      of a shade, and what is in it. The text in a frame keeps the
+      indents it has without one, which is why the sidebar's text stands
+      further in than the margin says, and the note's has the word
+      <quote>Note</quote> between itself and the frame. A frame and a
+      shade go on from page to page with what is in them.</para>
+    <para>One limit shows in the output: a listing whose lines are
+      numbered, or which has the marks of callouts beside it, has no
+      shade. It is set as a table with its numbers, and the shade is made
+      for a listing that stands alone.</para>
+  </section>
+
+  <section xml:id="parameters-columns">
+    <title>Text in Columns</title>
+    <indexterm><primary>columns</primary><secondary>the text of a page</secondary></indexterm>
+    <para><code>%page-n-columns%</code> says how many columns the text
+      of a page has, and <code>%page-column-sep%</code> the room between
+      two of them. The engine fills the columns of a page one after the
+      other. The head of the page, its foot and its footnotes go across
+      them, and the contents and the lists of titles stay in one column.
+      The example sets the guide with its chapter made longer than a
+      page:</para>
+    <screen>@@wexp 14-parameters/in-columns.out@@</screen>
+    <para>The last page of a chapter ends where its text ends, in
+      whatever column that is. With
+      <code>%page-balance-columns?%</code> the columns of such a page
+      are of one height. <code>%titlepage-n-columns%</code> is the same
+      number for a title page, where it is rarely wanted: the title of
+      the guide no longer fits its line.</para>
+    <para>Two limits. A picture is as wide as it says, or as wide as the
+      text of the page; it is not made to fit a column. The picture of
+      the guide's figure says no width and runs over the column beside
+      it, so in columns a picture is given its width, with
+      <code>width</code> on its <code>imagedata</code>. And a table that
+      is divided goes on on the next page, not in the next
+      column.</para>
+  </section>
+
   <section xml:id="parameters-index">
     <title>An Index</title>
     <indexterm><primary>index</primary></indexterm>
@@ -199,6 +359,41 @@
       give a range of pages, and <code>see</code> and
       <code>seealso</code> are said as such. An index whose entries are
       written out in the document is set as it is written.</para>
+    <section xml:id="parameters-index-columns">
+      <title>Its Columns, and a Page Said Once</title>
+      <indexterm><primary>index</primary><secondary>in columns</secondary></indexterm>
+      <indexterm><primary>columns</primary><secondary>of an index</secondary></indexterm>
+      <para>An index begins a page and stands in two columns under its
+        heading, which goes across the page. The index of the guide
+        above is too short to show it, so the next example files a
+        hundred terms more:</para>
+      <screen>@@wexp 14-parameters/index-columns.out@@</screen>
+      <para><code>%index-columns%</code> is the number of columns and
+        <code>%index-column-sep%</code> the room between two. An index
+        that is written out in the document stands in the same columns
+        as one made of the terms. Where the text of the pages is in
+        columns itself, the index stands in those.</para>
+      <para>The number of a page is said once in a line. A term that is
+        filed twice on one page has that page once, and a range that
+        begins and ends on one page is that page, as the line about
+        <quote>tides</quote> and <quote>low water</quote> shows. No
+        parameter decides this: the stylesheets
+        write the number of every term, and the engine leaves out the
+        one that says the page before it again.</para>
+      <para>The last page of an index ends where its entries end, the
+        first column full and the second as long as what is left. With
+        <code>%page-balance-columns?%</code> the two are of one height.
+        This book is set so. The parameter is the one for the columns of
+        a page's text, and it holds for both.</para>
+      <para>The end of the output is about an entry with more lines
+        under it than a column holds. In columns it goes on in the next
+        column or on the next page, and its word is not said again
+        there. In an index of one column
+        <code>%index-repeat-primary%</code> says it again at the head of
+        the next page. It does so only in one column, because the entry
+        is set as a table for it, and a table that is divided goes on on
+        the next page and not in the next column.</para>
+    </section>
   </section>
 
   <section xml:id="parameters-footnotes">
@@ -217,13 +412,68 @@
       foot of the page it is called on, under a short rule, and there
       it is edited (<xref linkend="blocks-footnotes"/>). With
       <code>#f</code> the footnotes of a chapter stand together behind
-      it. That is also the setting for an engine older than the day
-      footnotes at the foot of the page came into it.</para>
+      it. That is also the setting for an engine that cannot put a
+      footnote at the foot of a page (<xref
+      linkend="pages-older"/>).</para>
     <para>With footnotes at the foot of the page, a third parameter can
       print the address of every link there, for a reader of paper, in
       the place of <code>%show-ulinks%</code>, which prints it in the
       line:</para>
     <screen>@@wlines 14-parameters/footnote.out 3 4@@</screen>
+  </section>
+
+  <section xml:id="parameters-hyphenation">
+    <title>Words Parted at the End of a Line</title>
+    <indexterm><primary>hyphenation</primary></indexterm>
+    <indexterm><primary>pattern files</primary></indexterm>
+    <indexterm><primary>DAZZLE_HYPHENATION</primary></indexterm>
+    <indexterm><primary>languages</primary><secondary>the patterns of one</secondary></indexterm>
+    <para>As the stylesheets come, a word that does not fit its line goes
+      to the next whole. <code>%hyphenation%</code> lets the engine part
+      it, and the engine parts a word only where the patterns of its
+      language allow. The language is the one the document says in
+      <code>xml:lang</code>, and that of every element that says
+      another: a paragraph, a section, a list, a quotation, a note, or a
+      phrase in a line. <code>en</code>, <code>en-US</code> and
+      <code>de_AT</code> are all understood, the first two letters as the
+      language and the two behind the sign as the country.</para>
+    <para>No patterns come with the stylesheets or with the engine: the
+      patterns of a language are somebody's work under a licence of
+      their own. Whoever sets a book lays them into a directory and
+      names it in the environment variable
+      <envar>DAZZLE_HYPHENATION</envar>. The engine looks there for
+      <filename>hyph-<replaceable>language</replaceable>-<replaceable>country</replaceable>.pat.txt</filename>
+      where the text says a country, else for
+      <filename>hyph-<replaceable>language</replaceable>.pat.txt</filename>,
+      the names in small letters: <filename>hyph-en-us.pat.txt</filename>,
+      <filename>hyph-de.pat.txt</filename>. Those are the names and the
+      form of the text files of TeX's collection hyph-utf8: a pattern a
+      line, letters with a number where a word may be parted. A file
+      <filename>hyph-<replaceable>language</replaceable>.hyp.txt</filename>
+      beside it holds words that are parted otherwise, written with
+      their hyphens.</para>
+    <para>The example writes two such files itself, of a few patterns
+      each that are made up for it, and gives the guide paragraphs of
+      long words in three languages:</para>
+    <screen>@@wexp 14-parameters/parted.out@@</screen>
+    <para>Each paragraph is parted by the patterns of its own language,
+      and the phrase by those of the language it says. The paragraph in
+      a language without a file is set whole, and so is everything where
+      no directory is named. Nothing is said in either case: a book
+      whose words are not parted though the switch is on lacks its
+      pattern file, or the variable. A listing is never parted.</para>
+    <para>From a command line the two are given together:</para>
+    <programlisting>SP_ENCODING=utf-8 DAZZLE_HYPHENATION=$HOME/hyphenation \
+    dazzle -t pdf -o book.pdf -V '(define %hyphenation% #t)' \
+    -d docbook/dsssl/dazy.dsl docbook/xml.dcl book.xml</programlisting>
+    <para>That is where parted words are to be had: with the engine run
+      as a program. The application lays no pattern files before its
+      engine and has no setting for them, so on its pages, and in the
+      PDF it writes, every word is whole whatever the switch says. A
+      stylesheet with the switch on gives the two different lines, and
+      now and then different pages. Leave it off in the stylesheet the
+      book is edited with, and give it for the run that writes the PDF
+      that goes out, as the command above does.</para>
   </section>
 
   <section xml:id="parameters-179">

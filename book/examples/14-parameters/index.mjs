@@ -3,6 +3,7 @@
 // the index, where its numbers lead, and whose its text is.
 import { dazy, read, path_of } from './lab.mjs';
 import { lines } from './facts.mjs';
+import { feet } from './laid.mjs';
 
 const guide = new TextDecoder().decode(read('guide/guide.xml'))
   .replace('falls dry', 'falls dry<indexterm><primary>ports</primary><secondary>west</secondary></indexterm>')
@@ -11,9 +12,11 @@ const { core, editor, opened } = await dazy('guide.xml', { 'guide.xml': guide, '
 console.log(`opened: ${opened.status}${opened.messages.trim() === '' ? '' : ' ' + opened.messages.trim()}`);
 const all = lines(editor.description), index = all.find(l => l.text === 'Index').number;
 const shown = all.filter(l => /‹/.test(l.text)).length;
-console.log(`index terms shown where they stand: ${shown}; the index is on page ${index}, the last of ${editor.description.pages.length}:`);
+// (a page is said by the number it prints at its foot)
+const printed = feet(editor.description);
+console.log(`index terms shown where they stand: ${shown}; the index is on the last of ${editor.description.pages.length} pages, numbered ${printed[index - 1]}:`);
 const page = editor.description.pages[index - 1], links = page.ops.filter(op => op[0] === 'link');
-for (const l of all.filter(l => l.number === index && l.text !== String(index))) {
+for (const l of all.filter(l => l.number === index && l.line !== l.page.lines[0])) {
   const link = links.find(op => op[2] >= l.line[1] - 1000 && op[2] < l.line[1] + l.line[3] / 2);
   let to = '';
   if (link) {

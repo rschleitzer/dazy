@@ -19,6 +19,8 @@
 #   NODE         the node to run with (default: the one on the PATH)
 #   CHROME       the browser the pages are opened in (default: a Chrome
 #                or Chromium where one usually is)
+#   INSTALL_SH   the installation script (default: install.sh of this
+#                tree); a command that needs it finds it in DAZY_INSTALL
 #   DAZY_APP     a directory with the application already built, as
 #                app/build.sh writes it (out-dir/dazy); without it the
 #                application is built here when the first command needs
@@ -44,8 +46,9 @@
 #                    its stamp), and the files of the chapter -- with
 #                    node on the PATH, and the script in DAZY_OUTFIT.
 #                    A line `# needs: docbook`, `# needs: outfit`,
-#                    `# needs: server`, `# needs: chrome` or `# needs:
-#                    application` in it (several in one line): the
+#                    `# needs: server`, `# needs: chrome`, `# needs:
+#                    application` or `# needs: install` in it (several in
+#                    one line): the
 #                    command is SKIPPED by name where that is not there --
 #                    the document type of DocBook 5.0 and the DocBook
 #                    DSSSL Stylesheets 1.79 beside the book
@@ -55,7 +58,8 @@
 #                    hand, without a stamp) and python3, the language
 #                    server for DSSSL beside the engine, a browser, or
 #                    the application itself (the program and its page,
-#                    in DAZY_APP for the command)
+#                    in DAZY_APP for the command), or the installation
+#                    script with a shell and tar to try it with
 #   expected/        what the commands of the directory gave:
 #     name.out       what name.cmd wrote to the standard output
 #     name.err       what it wrote to the standard error (no file: nothing)
@@ -185,6 +189,9 @@ fi
 if [ -n "$chrome" ] && ! "$NODE" -e 'process.exit(typeof WebSocket === "function" ? 0 : 1)' 2>/dev/null; then chrome=; fi
 export CHROME="$chrome"
 
+# (the installation script, tried by an example without the network)
+install="${INSTALL_SH:-$ROOT/install.sh}"
+if [ -f "$install" ] && command -v tar > /dev/null 2>&1; then export DAZY_INSTALL="$install"; else install=; fi
 # (the application itself, for an example that goes through it as its user
 # does: DAZY_APP, or built here once, when the first command needs it)
 app="${DAZY_APP:-}"
@@ -231,6 +238,7 @@ pass() {
       case " $need " in *" outfit "*) if [ -z "$outfit" ]; then skipped+=("$name/$base (the outfit's stamp does not hold, or no python3: python3 docbook/outfit.py --check)"); continue; fi ;; esac
       case " $need " in *" server "*) if [ -z "$server" ]; then skipped+=("$name/$base (no language server for DSSSL beside the engine)"); continue; fi ;; esac
       case " $need " in *" chrome "*) if [ -z "$chrome" ]; then skipped+=("$name/$base (no browser, or a node without WebSocket: set CHROME)"); continue; fi ;; esac
+      case " $need " in *" install "*) if [ -z "$install" ]; then skipped+=("$name/$base (no installation script, or no tar)"); continue; fi ;; esac
       case " $need " in *" application "*) the_application; if [ -z "$app" ]; then skipped+=("$name/$base (no application: set DAZY_APP to a directory app/build.sh wrote, or SCALY to build one)"); continue; fi ;; esac
       if [ -z "$any" ]; then
         any=1

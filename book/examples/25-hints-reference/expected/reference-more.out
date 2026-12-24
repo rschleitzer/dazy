@@ -1,0 +1,92 @@
+-- the vocabulary
+names (16): element attlist attr value context tip role level src columns around width name align icon preferred
+roles in a line (11): bold italic underline strike sub sup code link break footnote reference
+  of them no marks (3): break footnote reference
+roles of paragraphs and around them (22): paragraph heading caption list-ordered list-unordered list-item list-terms term definition quote note codeblock table table-head table-foot row cell column image figure meta title-page
+-- the examples
+a footnote [handbook]: errors 0, warnings 0, left 0 | {}
+a reference [handbook]: errors 0, warnings 0, left 0 | {"references":{"element":"see","attribute":"to"},"atomic":["see"]}
+a caption [handbook]: errors 0, warnings 0, left 0 | {"paragraph":"p","blocks":["caption"],"enter":{"caption":"p"}}
+terms [handbook]: errors 0, warnings 0, left 0 | {"entries":{"list":"terms","entry":"entry","term":"term","item":"def"},"blocks":["term"]}
+two remarks [handbook]: errors 0, warnings 0, left 0 | {}
+a table whose rows stand in a body [handbook]: errors 0, warnings 0, left 0 | {"table":{"table":"grid","row":"row","cell":"cell","body":"foot"}}
+... with a head and a foot [handbook]: errors 0, warnings 0, left 0 | {"table":{"table":"grid","row":"row","cell":"cell","body":"body"}}
+... its columns counted, and an element around it [handbook]: errors 0, warnings 0, left 0 | {"table":{"table":"grid","row":"row","cell":"cell","around":"table","body":"foot","columns":"cols"}}
+... and its columns described [handbook]: errors 0, warnings 0, left 0 | {"table":{"table":"grid","row":"row","cell":"cell","body":"foot","column":"col","column_name":"name"}}
+said about the document, in a line and among the chapters [handbook]: errors 0, warnings 0, left 0 | {"atomic":["ix"],"unless_shown":["ix"]}
+a title page [handbook]: errors 0, warnings 0, left 0 | {}
+a title page in one element alone [handbook]: errors 0, warnings 0, left 0 | {}
+a list of terms whose terms are its children [handbook]: errors 0, warnings 0, left 1 | {"blocks":["term"]}
+   left: list-terms: "entry" -- no element of it holds a term and its definition (the editor's list of terms has an entry around the two)
+a table told by an attribute [handbook]: errors 0, warnings 0, left 1 | {}
+   left: table: "grid" -- its rows are neither its children nor those of an element of it, or a part of it is told by an attribute
+a table whose rows stand deeper [handbook]: errors 0, warnings 0, left 1 | {}
+   left: table: "table" -- its rows are neither its children nor those of an element of it, or a part of it is told by an attribute
+-- the errors, one hint each
+<?ed element="p" role="paragraph" columns="cols"?>
+   columns= is said of a table
+<?ed element="p" role="paragraph" around="chapter"?>
+   around= is said of a table
+<?ed element="grid" role="table" width="cols"?>
+   width= is said of a column
+<?ed element="grid" role="table" name="cols"?>
+   name= is said of a column
+<?ed element="row" role="row" align="align"?>
+   align= is said of a column or a cell
+<?ed element="grid" role="table" columns="zebra"?>
+   "grid" has no attribute "zebra"
+<?ed element="col" role="column" width="zebra"?>
+   "col" has no attribute "zebra"
+<?ed element="col" role="column" name="zebra"?>
+   "col" has no attribute "zebra"
+<?ed element="cell" role="cell" align="zebra"?>
+   "cell" has no attribute "zebra"
+<?ed element="grid" role="table" around="zebra"?>
+   no element "zebra" is declared
+<?ed element="grid" role="table" around="chapter"?>
+   "chapter" does not take "grid"
+<?ed element="cell" role="column"?>
+   a column is an element that holds nothing (EMPTY), told by its name: what it says is in its attributes
+<?ed element="col" attr="align" value="left" role="column"?>
+   a column is an element that holds nothing (EMPTY), told by its name: what it says is in its attributes
+<?ed element="col" role="reference"?>
+   a reference is an element that holds nothing (EMPTY) and has an attribute that refers to another element (IDREF), told by its name
+<?ed element="em" role="reference"?>
+   a reference is an element that holds nothing (EMPTY) and has an attribute that refers to another element (IDREF), told by its name
+<?ed element="table" role="caption"?>
+   a caption is an element that holds text
+<?ed element="entry" role="term"?>
+   a term is an element that holds text
+<?ed element="see" role="footnote"?>
+   "see" holds nothing (EMPTY), and a footnote holds text or elements
+<?ed element="see" role="note"?>
+   "see" holds nothing (EMPTY), and a note holds text or elements
+<?ed element="col" role="definition"?>
+   "col" holds nothing (EMPTY), and a definition holds text or elements
+<?ed element="col" role="title-page"?>
+   "col" holds nothing (EMPTY), and a title-page holds text or elements
+<?ed element="cell" attr="align" value="left" role="footnote"?>
+   a footnote is told by its name
+<?ed element="cell" attr="align" value="left" role="list-terms"?>
+   a list-terms is told by its name
+<?ed element="cell" attr="align" value="left" role="title-page"?>
+   a title-page is told by its name
+<?ed element="cell" attr="align" value="left" role="table-head"?>
+   a table-head is told by its name
+<?ed element="cell" attr="align" value="left" role="table-foot"?>
+   a table-foot is told by its name
+<?ed element="col" tip="x" width="width"?>
+   "width" is said of a role (role=)
+<?ed attlist="col" attr="width" tip="x" align="align"?>
+   "align" is said of an element, not of an attribute
+-- what the roles need of each other
+a head without a row [handbook]: errors 1, warnings 0, left 0 | {}
+   error: the table-head "head" takes no element that is a row
+a foot without a row [handbook]: errors 1, warnings 0, left 0 | {}
+   error: the table-foot "foot" takes no element that is a row
+a list of terms without a term [handbook]: errors 1, warnings 0, left 1 | {}
+   error: the list of terms "terms" takes no element that is a term, nor one that holds one
+   left: list-terms: "terms" -- no element of it holds a term and its definition (the editor's list of terms has an entry around the two)
+-- laid under a document type, leniently
+its own: false | errors 0, warnings 0, passed over 3 | {"table":{"table":"grid","row":"row","cell":"cell","body":"foot","columns":"cols","column":"col"}}
+the column: {"role":"column","element":"col","attribute":null,"values":[],"context":null,"level":null,"src":null,"columns":null,"around":null,"width":"width","name":null,"align":null,"icon":null,"preferred":false,"tip":null}

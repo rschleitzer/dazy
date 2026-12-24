@@ -2,26 +2,305 @@
   <title>The Local Program</title>
   <para>The application is a page and a small program that serves it and
     is its hands on the directories you open. This appendix is the
-    reference for that program: how it is built, its arguments and
-    options, the files it reads and keeps, the parameters of the page's
-    address, and what it answers and reaches.</para>
+    reference for that program: how it is installed, how it is built,
+    its arguments and options, the files it reads and keeps, the
+    parameters of the page's address, and what it answers and
+    reaches.</para>
+
+  <section xml:id="program-install">
+    <title>Installing It</title>
+    <indexterm><primary>installing</primary><secondary>the program</secondary></indexterm>
+    <indexterm><primary>release</primary></indexterm>
+    <para>The application is handed out built: an archive for each
+      system hangs on every release of the repository, and a script
+      installs the one of your machine. On macOS and Linux:</para>
+    <screen><userinput>curl -fsSL https://raw.githubusercontent.com/rschleitzer/dazy/main/install.sh | sh</userinput></screen>
+    <para>On Windows, in PowerShell:</para>
+    <screen><userinput>irm https://raw.githubusercontent.com/rschleitzer/dazy/main/install.ps1 | iex</userinput></screen>
+    <para>Neither needs the rights of an administrator, and nothing is
+      built.</para>
+
+    <section xml:id="program-install-systems">
+      <title>The Systems There Is an Archive For</title>
+      <indexterm><primary>systems</primary></indexterm>
+      <informaltable>
+        <tgroup cols="3">
+          <thead>
+            <row>
+              <entry>System</entry>
+              <entry>In the archive's name</entry>
+              <entry>It runs on</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>macOS on Apple silicon, on Intel</entry>
+              <entry><literal>darwin-arm64</literal>, <literal>darwin-x86_64</literal></entry>
+              <entry>macOS 13 and newer</entry>
+            </row>
+            <row>
+              <entry>Linux on x86-64, on arm64</entry>
+              <entry><literal>linux-x86_64</literal>, <literal>linux-aarch64</literal></entry>
+              <entry>a system with glibc 2.34 or newer: RHEL 9, Debian 12, Ubuntu 22.04 and what came after</entry>
+            </row>
+            <row>
+              <entry>Windows on x64</entry>
+              <entry><literal>windows-x86_64</literal></entry>
+              <entry>Windows 10 and newer</entry>
+            </row>
+            <row>
+              <entry>Windows on arm64</entry>
+              <entry><literal>windows-arm64</literal></entry>
+              <entry>Windows 11</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </informaltable>
+      <para>An archive is named
+        <filename>dazy-<replaceable>day</replaceable>-<replaceable>commit</replaceable>-<replaceable>system</replaceable>.tar.gz</filename>
+        (<filename>.zip</filename> for Windows), after the day and the
+        commit of the release, and has a file of the same name ending in
+        <filename>.sha256</filename> beside it. Elsewhere the program is
+        built (<xref linkend="program-build"/>).</para>
+    </section>
+
+    <section xml:id="program-install-does">
+      <title>What the Script Does</title>
+      <para>In this order, and it stops at the first step that
+        fails:</para>
+      <orderedlist>
+        <listitem>
+          <para>It asks which system and which machine this is, and
+            which release is the newest.</para>
+        </listitem>
+        <listitem>
+          <para>It fetches the archive for the system and its checksum,
+            and compares. An archive whose checksum is another, or that
+            has none, is not installed.</para>
+        </listitem>
+        <listitem>
+          <para>It unpacks the archive beside the place it will go to,
+            and starts the program in it once, to see that it runs on
+            this machine.</para>
+        </listitem>
+        <listitem>
+          <para>Only then it puts what it unpacked in the place of what
+            was installed before, and writes the command.</para>
+        </listitem>
+      </orderedlist>
+      <para>Everything goes under one directory, <filename>.dazy</filename>
+        in your home directory (on Windows
+        <filename>%USERPROFILE%\.dazy</filename>): in
+        <filename>app</filename> the archive as it unpacks, which is the
+        program <command>dazy-serve</command>, the page with the engine
+        and the outfit for DocBook, the licences and a file
+        <filename>VERSION</filename>; in <filename>bin</filename> the
+        command <command>dazy</command>
+        (<filename>dazy.cmd</filename>). Nothing else is written. The
+        line that puts <command>dazy</command> on the
+        <code>PATH</code> is said, not added to a file of yours.</para>
+      <para>This is the script for macOS and Linux run on the machine
+        this book was made on, without the network: its home directory
+        is a directory of the example's own
+        (<filename>home</filename>), and what it installs is a stand-in
+        for a release, the application as it was built for this book,
+        packed and named as an archive is, with its checksum:</para>
+      <screen>$ sh install.sh
+
+dazy-install: done: dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)
+  installed in ~/.dazy (the licences and VERSION lie in ~/.dazy/app)
+
+  Begin:      mkdir mybook &amp;&amp; ~/.dazy/bin/dazy mybook
+              open the address it says in a browser, and there: "begin a book
+                  here"
+  On PATH:    export PATH="home/.dazy/bin:$PATH"      (a line for your shell's
+      profile; then: dazy mybook)
+  Again:      this script, to take a newer release
+  Uninstall:  curl -fsSL
+      https://raw.githubusercontent.com/rschleitzer/dazy/main/install.sh | sh
+      -s -- uninstall
+-- in home/.dazy, two levels deep:
+    app
+    app/VERSION
+    app/dazy-serve
+    app/page
+    bin
+    bin/dazy
+$ home/.dazy/bin/dazy --version
+dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)</screen>
+      <para>An archive of a release has the licences in
+        <filename>app</filename> as well, and its
+        <filename>VERSION</filename> names the day and the commit of the
+        release; <userinput>dazy --version</userinput> says its first
+        line.</para>
+      <indexterm><primary>--version</primary></indexterm>
+      <para>Three variables of the environment change what the script
+        does.</para>
+      <variablelist>
+        <varlistentry>
+          <term><indexterm><primary>DAZY_PREFIX</primary></indexterm><code>DAZY_PREFIX</code></term>
+          <listitem>
+            <para>The directory to install into, in place of
+              <filename>.dazy</filename> in your home directory.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><indexterm><primary>DAZY_VERSION</primary></indexterm><code>DAZY_VERSION</code></term>
+          <listitem>
+            <para>The release to take, by its name; without it, the
+              newest.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><indexterm><primary>DAZY_INSTALL_BASE</primary></indexterm><code>DAZY_INSTALL_BASE</code></term>
+          <listitem>
+            <para>Where the archives and their checksums lie, in place
+              of the releases of the repository: a directory of the
+              machine, or an address under which they lie side by side.
+              That is how a release is installed on a machine without a
+              way out, and how the examples here run.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+    </section>
+
+    <section xml:id="program-install-newer">
+      <title>A Newer Release, an Older One, and None</title>
+      <indexterm><primary>installing</primary><secondary>a newer release</secondary></indexterm>
+      <indexterm><primary>uninstalling</primary></indexterm>
+      <para>The script run again takes the newest release, and
+        <code>DAZY_VERSION</code> names any other:</para>
+      <screen>$ home/.dazy/bin/dazy --version
+dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)
+-- a newer release lies beside it; $ sh install.sh
+dazy-install: done: dazy 2026-02-28-4567def, a stand-in for a release (SYSTEM)
+$ home/.dazy/bin/dazy --version
+dazy 2026-02-28-4567def, a stand-in for a release (SYSTEM)
+$ DAZY_VERSION=2026-01-31-0123abc sh install.sh
+dazy-install: done: dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)
+$ home/.dazy/bin/dazy --version
+dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)</screen>
+      <para>What is installed is touched only when the new archive has
+        passed every check. Here are an archive that was changed after
+        its checksum was made, one without a checksum, one that holds
+        something else, and a damaged newer one over an older one that
+        is installed:</para>
+      <screen>-- an archive that is not the one its checksum was made of:
+dazy-install: error: checksum mismatch for
+    dazy-2026-01-31-0123abc-SYSTEM.tar.gz -- the download is damaged, or not
+    the one published (nothing was installed)
+    (no home/.dazy)
+-- an archive without a checksum beside it:
+dazy-install: error: no fetched/dazy-2026-01-31-0123abc-SYSTEM.tar.gz.sha256:
+    an archive is not installed unchecked
+    (no home/.dazy)
+-- an archive that holds something else:
+dazy-install: error: the archive is not the application: no dazy-serve with
+    its page
+    (home/.dazy is empty)
+-- a damaged newer one, with an older one installed:
+dazy-install: error: checksum mismatch for
+    dazy-2026-02-28-4567def-SYSTEM.tar.gz -- the download is damaged, or not
+    the one published (nothing was installed)
+$ home/.dazy/bin/dazy --version
+dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)</screen>
+      <para>To remove the program, give the script the word
+        <userinput>uninstall</userinput> (the line that installs, ending
+        in <userinput>| sh -s -- uninstall</userinput>); on Windows set
+        <code>DAZY_UNINSTALL</code> to <literal>1</literal> before the
+        line that installs; or remove the directory by hand. What the
+        program kept for you, the directories opened last, lies
+        elsewhere (<xref linkend="program-files"/>) and stays. Here the
+        installed command is started at a new directory, stopped, and
+        the program removed:</para>
+      <screen>$ mkdir mybook &amp;&amp; home/.dazy/bin/dazy mybook
+dazy: http://127.0.0.1:PORT/
+-- the page at that address: dazy | the page of the application
+-- what the program kept for its user:
+    home/.config/dazy/directories
+    home/.config/dazy/instance
+$ sh install.sh uninstall
+dazy-install: removed from home/.dazy
+dazy-install: what the program kept for you is still there: home/.config/dazy
+    (rm -r it, if you want it gone)
+dazy-install: a line that put home/.dazy/bin on your PATH is yours to take out
+-- left in home:
+    home/.config
+    home/.config/dazy</screen>
+    </section>
+
+    <section xml:id="program-install-hand">
+      <title>By Hand, and Not Signed</title>
+      <indexterm><primary>signing</primary></indexterm>
+      <indexterm><primary>checksum</primary></indexterm>
+      <para>The archives can be fetched without the script, from the
+        releases of the repository
+        (<uri>https://github.com/rschleitzer/dazy/releases</uri>).
+        Compare the archive with its <filename>.sha256</filename>,
+        unpack it anywhere, and start
+        <userinput>dazy <replaceable>directory</replaceable></userinput>
+        in what was unpacked (<filename>dazy.cmd</filename> on
+        Windows).</para>
+      <para>The programs are not signed. No certificate of Apple's or of
+        Microsoft's says who built them; the checksum says only that an
+        archive is the one the release workflow of the repository
+        published. In practice: installed by the scripts the program
+        starts, because what <command>curl</command> and PowerShell
+        fetch is not marked as come from the web. An archive fetched
+        with a browser is marked. macOS then refuses to start the
+        program in it until the mark is taken off
+        (<userinput>xattr -dr com.apple.quarantine <replaceable>the unpacked directory</replaceable></userinput>),
+        and Windows shows a warning before the first start, which lets
+        you go on, or you take the mark off the archive with
+        <command>Unblock-File</command> before unpacking it. A scanner
+        may hold back a program it has never seen. Whoever would rather
+        not trust a program built elsewhere builds it.</para>
+    </section>
+
+    <section xml:id="program-install-run">
+      <title>What Was Run for This Book, and What Was Not</title>
+      <para>The examples above ran the script for macOS and Linux with
+        a stand-in archive, on one machine. That every archive of a
+        release installs and works on its system is not shown here; it
+        is held by the workflow that makes a release, in the repository
+        (<filename>.github/workflows/release.yml</filename>): six
+        machines that have built nothing install what was built, with
+        <filename>install.sh</filename> or
+        <filename>install.ps1</filename>, and run
+        <filename>tests/fresh.mjs</filename> under node, which goes from
+        the installed command to a book begun in an empty directory, a
+        sentence typed into it and saved, and its PDF written. The
+        script for Windows was not run for this book. And on Windows
+        and Linux the program itself is new: it is built and tried
+        there by that workflow and has not been lived with as on
+        macOS.</para>
+    </section>
+  </section>
 
   <section xml:id="program-build">
     <title>Building It</title>
     <indexterm><primary>building</primary><secondary>the program</secondary></indexterm>
     <indexterm><primary>Scaly</primary></indexterm>
     <indexterm><primary>wasi-sdk</primary></indexterm>
-    <para>The program is built from the source of dazy with one
-      script:</para>
-    <screen><userinput>app/build.sh <replaceable>directory</replaceable></userinput></screen>
+    <para>The program is built from the source of dazy and of dazzle,
+      which lie side by side, with one script:</para>
+    <screen><userinput>git clone https://github.com/rschleitzer/dazzle.git
+git clone https://github.com/rschleitzer/dazy.git
+ln -s ../../dazzle/packages/opensp dazy/packages/opensp
+cd dazy
+app/build.sh <replaceable>directory</replaceable></userinput></screen>
     <para>The script writes into
       <replaceable>directory</replaceable> the program, the page with the
       two libraries (the core that holds the document and the engine that
       sets it), and a script named <command>dazy</command> that starts
       the program with its page. Put that directory on your
       <code>PATH</code>, or call <command>dazy</command> by its
-      path.</para>
-    <para>The build needs three things on the machine.</para>
+      path. <userinput>app/build.sh --program <replaceable>directory</replaceable></userinput>
+      builds the program and its starter alone,
+      <userinput>app/build.sh --page <replaceable>directory</replaceable></userinput>
+      the page alone: the page is WebAssembly and JavaScript, the same
+      for every system, and only the program is built for each.</para>
+    <para>The build needs these things on the machine.</para>
     <variablelist>
       <varlistentry>
         <term>Scaly</term>
@@ -30,14 +309,18 @@
             installed, so that <command>scaly</command> is on the
             <code>PATH</code>; or name the tool as the script's second
             argument, or in the environment variable
-            <code>SCALY</code>. Version 0.2.38 or newer.</para>
+            <code>SCALY</code>. Version 0.2.38 or newer. The program
+            has a few lines of C for what each system answers its own
+            way (the package <filename>packages/dazyhost</filename>),
+            so a C compiler is needed beside it.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
         <term>The source of dazzle</term>
         <listitem>
           <para>The typesetting engine, checked out beside the source of
-            dazy, in a state of 12 December 2026 or newer. Two things are
+            dazy, at the commit the file <filename>tools/pins</filename>
+            of dazy names or a newer one. Two things are
             taken from it. The parser: after cloning dazy, make
             <filename>packages/opensp</filename> a symbolic link to
             <filename>packages/opensp</filename> of that checkout;
@@ -49,8 +332,8 @@
             copied instead. The same checkout gives the language server
             for DSSSL, with which the application shows a stylesheet
             beside its pages (<xref linkend="adapting-pages"/>): the
-            script builds it where that dazzle has one (a state of 24
-            December 2026 or newer; in a directory named in
+            script builds it where that dazzle has one (in a directory
+            named in
             <code>DAZZLE_WEB</code> it is dazzle's
             <command>web/build.sh dssslls <replaceable>directory</replaceable></command>).
             Without it the application has no button for the
@@ -66,19 +349,36 @@
             <filename>~/opt/wasi-sdk-<replaceable>version</replaceable></filename>.</para>
         </listitem>
       </varlistentry>
+      <varlistentry>
+        <term>python3</term>
+        <listitem>
+          <para>For the script that writes the outfit for DocBook into
+            the page (<xref linkend="outfit"/>). Without it the
+            application is built without an outfit, and says nothing of
+            one.</para>
+        </listitem>
+      </varlistentry>
     </variablelist>
     <para>To run the tests of the source as well you need node; the
       examples of this book ran under version 22. A browser is needed
       only to use the result.</para>
-    <remark>Open: whether a ready-made package or an installer will
-      replace building from the source; none exists.</remark>
+    <para>What a release holds is made by
+      <filename>tools/release.sh</filename>, on the system it runs on:
+      the page, the program for that system, the archive packed, unpacked
+      again and tested as it was unpacked. It builds with dazzle and the
+      package for PDF at the commits <filename>tools/pins</filename>
+      names and stops at others, so that every archive of a release is
+      built from the same sources; the file <filename>VERSION</filename>
+      in an archive says them.</para>
+    <indexterm><primary>tools/release.sh</primary></indexterm>
+    <indexterm><primary>tools/pins</primary></indexterm>
   </section>
 
   <section xml:id="program-arguments">
     <title>Arguments and Options</title>
     <indexterm><primary>dazy (the program)</primary><secondary>arguments and options</secondary></indexterm>
     <screen><userinput>dazy [--port <replaceable>n</replaceable>] [--fonts <replaceable>directory</replaceable>]... [--no-fonts]
-     [--dictionary <replaceable>language</replaceable>=<replaceable>path</replaceable>]...
+     [--dictionary <replaceable>language</replaceable>=<replaceable>path</replaceable>]... [--page <replaceable>directory</replaceable>]
      [<replaceable>directory</replaceable> [<replaceable>document</replaceable> [<replaceable>stylesheet</replaceable> [<replaceable>declaration</replaceable>]]]]</userinput></screen>
     <variablelist>
       <varlistentry>
@@ -138,6 +438,32 @@
         </listitem>
       </varlistentry>
     </variablelist>
+    <para>Two more are not about a directory.</para>
+    <variablelist>
+      <varlistentry>
+        <term><option>--version</option></term>
+        <listitem>
+          <para>Say what this program is, and end: the first line of the
+            file <filename>VERSION</filename> beside it, which an archive
+            of a release has, or that it was built from its
+            sources.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--page</option> <replaceable>directory</replaceable></term>
+        <listitem>
+          <para>The files of the page. Without the option the program
+            takes the directory <filename>page</filename> beside
+            itself, so it is needed only where the two were
+            parted.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>The program itself is <command>dazy-serve</command>
+      (<filename>dazy-serve.exe</filename> on Windows);
+      <command>dazy</command> is a starter of a few lines that calls it
+      with its page (<filename>dazy.cmd</filename> on Windows), and
+      takes the same arguments.</para>
     <para>The program prints the address to open and runs until it is
       stopped:</para>
     <screen><computeroutput>dazy: http://127.0.0.1:52117/</computeroutput></screen>
@@ -195,7 +521,8 @@
             names dictionaries of the machine, behind those named at the
             start. The configuration directory is
             <filename>dazy</filename> under <code>XDG_CONFIG_HOME</code>
-            where that is set, else
+            where that is set; else on Windows
+            <filename>%APPDATA%\dazy</filename>, and on macOS and Linux
             <filename>~/.config/dazy</filename>.</para>
         </listitem>
       </varlistentry>
@@ -206,6 +533,27 @@
         <listitem>
           <para>Kept by the program: the twenty directories opened last,
             and where the running program listens.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The fonts of the machine</term>
+        <listitem>
+          <indexterm><primary>fonts</primary><secondary>where the program looks</secondary></indexterm>
+          <para>Read, never written, from where each system keeps them.
+            On macOS: <filename>/System/Library/Fonts</filename>,
+            <filename>/Library/Fonts</filename> and
+            <filename>~/Library/Fonts</filename>. On Linux:
+            <filename>/usr/share/fonts</filename>,
+            <filename>/usr/local/share/fonts</filename>,
+            <filename>~/.fonts</filename> and
+            <filename>~/.local/share/fonts</filename>. On Windows:
+            <filename>Fonts</filename> under <code>%WINDIR%</code> and
+            <filename>Microsoft\Windows\Fonts</filename> under
+            <code>%LOCALAPPDATA%</code>, where fonts installed for one
+            user lie. The pages are set with the usual families where
+            the machine has them (Times New Roman, Arial, Courier New, or
+            Liberation and DejaVu), else with the standard fonts of a
+            PDF (<xref linkend="files-fonts"/>).</para>
         </listitem>
       </varlistentry>
     </variablelist>
@@ -287,6 +635,13 @@
           the name of a directory above it, begins with a dot.</para>
       </listitem>
       <listitem>
+        <para>On Windows it refuses a request whose path that system
+          would read otherwise than it is written: one with a backslash
+          or a colon in it, with a name that ends in a dot or a blank,
+          or with a short name (<literal>GIT~1</literal> is
+          <filename>.git</filename> there).</para>
+      </listitem>
+      <listitem>
         <para>A file that is there is written only as that file. A new
           file is made only where none lies: a part of a document that
           became a file of its own, and a PDF beside its document. A file
@@ -296,7 +651,8 @@
       <listitem>
         <para>A directory is opened by its path only for a program of
           yours: one that knows a secret the running program wrote into a
-          file only you can read. A page can ask for the system's dialog,
+          file only you can read. A page can ask for the system's dialog
+          (<xref linkend="start-switch"/>),
           in which you choose, or name the key of a directory that was
           opened before; it cannot name a path.</para>
       </listitem>

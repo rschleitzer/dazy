@@ -1,0 +1,603 @@
+<appendix xml:id="program">
+  <title>The Local Program</title>
+  <para>The application is a page and a small program that serves it and
+    is its hands on the directories you open. This appendix is the
+    reference for that program: how it is installed, how it is built,
+    its arguments and options, the files it reads and keeps, the
+    parameters of the page's address, and what it answers and
+    reaches.</para>
+
+  <section xml:id="program-install">
+    <title>Installing It</title>
+    <indexterm><primary>installing</primary><secondary>the program</secondary></indexterm>
+    <indexterm><primary>release</primary></indexterm>
+    <para>The application is handed out built: an archive for each
+      system hangs on every release of the repository, and a script
+      installs the one of your machine. On macOS and Linux:</para>
+    <screen><userinput>curl -fsSL https://raw.githubusercontent.com/rschleitzer/dazy/main/install.sh | sh</userinput></screen>
+    <para>On Windows, in PowerShell:</para>
+    <screen><userinput>irm https://raw.githubusercontent.com/rschleitzer/dazy/main/install.ps1 | iex</userinput></screen>
+    <para>Neither needs the rights of an administrator, and nothing is
+      built.</para>
+
+    <section xml:id="program-install-systems">
+      <title>The Systems There Is an Archive For</title>
+      <indexterm><primary>systems</primary></indexterm>
+      <informaltable>
+        <tgroup cols="3">
+          <thead>
+            <row>
+              <entry>System</entry>
+              <entry>In the archive's name</entry>
+              <entry>It runs on</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>macOS on Apple silicon, on Intel</entry>
+              <entry><literal>darwin-arm64</literal>, <literal>darwin-x86_64</literal></entry>
+              <entry>macOS 13 and newer</entry>
+            </row>
+            <row>
+              <entry>Linux on x86-64, on arm64</entry>
+              <entry><literal>linux-x86_64</literal>, <literal>linux-aarch64</literal></entry>
+              <entry>a system with glibc 2.34 or newer: RHEL 9, Debian 12, Ubuntu 22.04 and what came after</entry>
+            </row>
+            <row>
+              <entry>Windows on x64</entry>
+              <entry><literal>windows-x86_64</literal></entry>
+              <entry>Windows 10 and newer</entry>
+            </row>
+            <row>
+              <entry>Windows on arm64</entry>
+              <entry><literal>windows-arm64</literal></entry>
+              <entry>Windows 11</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </informaltable>
+      <para>An archive is named
+        <filename>dazy-<replaceable>day</replaceable>-<replaceable>commit</replaceable>-<replaceable>system</replaceable>.tar.gz</filename>
+        (<filename>.zip</filename> for Windows), after the day and the
+        commit of the release, and has a file of the same name ending in
+        <filename>.sha256</filename> beside it. Elsewhere the program is
+        built (<xref linkend="program-build"/>).</para>
+    </section>
+
+    <section xml:id="program-install-does">
+      <title>What the Script Does</title>
+      <para>In this order, and it stops at the first step that
+        fails:</para>
+      <orderedlist>
+        <listitem>
+          <para>It asks which system and which machine this is, and
+            which release is the newest.</para>
+        </listitem>
+        <listitem>
+          <para>It fetches the archive for the system and its checksum,
+            and compares. An archive whose checksum is another, or that
+            has none, is not installed.</para>
+        </listitem>
+        <listitem>
+          <para>It unpacks the archive beside the place it will go to,
+            and starts the program in it once, to see that it runs on
+            this machine.</para>
+        </listitem>
+        <listitem>
+          <para>Only then it puts what it unpacked in the place of what
+            was installed before, and writes the command.</para>
+        </listitem>
+      </orderedlist>
+      <para>Everything goes under one directory, <filename>.dazy</filename>
+        in your home directory (on Windows
+        <filename>%USERPROFILE%\.dazy</filename>): in
+        <filename>app</filename> the archive as it unpacks, which is the
+        program <command>dazy-serve</command>, the page with the engine
+        and the outfit for DocBook, the licences and a file
+        <filename>VERSION</filename>; in <filename>bin</filename> the
+        command <command>dazy</command>
+        (<filename>dazy.cmd</filename>). Nothing else is written. The
+        line that puts <command>dazy</command> on the
+        <code>PATH</code> is said, not added to a file of yours.</para>
+      <para>This is the script for macOS and Linux run on the machine
+        this book was made on, without the network: its home directory
+        is a directory of the example's own
+        (<filename>home</filename>), and what it installs is a stand-in
+        for a release, the application as it was built for this book,
+        packed and named as an archive is, with its checksum:</para>
+      <screen>@@wexp 26-program/1-install.out@@</screen>
+      <para>An archive of a release has the licences in
+        <filename>app</filename> as well, and its
+        <filename>VERSION</filename> names the day and the commit of the
+        release; <userinput>dazy --version</userinput> says its first
+        line.</para>
+      <indexterm><primary>--version</primary></indexterm>
+      <para>Three variables of the environment change what the script
+        does.</para>
+      <variablelist>
+        <varlistentry>
+          <term><indexterm><primary>DAZY_PREFIX</primary></indexterm><code>DAZY_PREFIX</code></term>
+          <listitem>
+            <para>The directory to install into, in place of
+              <filename>.dazy</filename> in your home directory.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><indexterm><primary>DAZY_VERSION</primary></indexterm><code>DAZY_VERSION</code></term>
+          <listitem>
+            <para>The release to take, by its name; without it, the
+              newest.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><indexterm><primary>DAZY_INSTALL_BASE</primary></indexterm><code>DAZY_INSTALL_BASE</code></term>
+          <listitem>
+            <para>Where the archives and their checksums lie, in place
+              of the releases of the repository: a directory of the
+              machine, or an address under which they lie side by side.
+              That is how a release is installed on a machine without a
+              way out, and how the examples here run.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+    </section>
+
+    <section xml:id="program-install-newer">
+      <title>A Newer Release, an Older One, and None</title>
+      <indexterm><primary>installing</primary><secondary>a newer release</secondary></indexterm>
+      <indexterm><primary>uninstalling</primary></indexterm>
+      <para>The script run again takes the newest release, and
+        <code>DAZY_VERSION</code> names any other:</para>
+      <screen>@@wexp 26-program/3-newer.out@@</screen>
+      <para>What is installed is touched only when the new archive has
+        passed every check. Here are an archive that was changed after
+        its checksum was made, one without a checksum, one that holds
+        something else, and a damaged newer one over an older one that
+        is installed:</para>
+      <screen>@@wexp 26-program/4-refused.out@@</screen>
+      <para>To remove the program, give the script the word
+        <userinput>uninstall</userinput> (the line that installs, ending
+        in <userinput>| sh -s -- uninstall</userinput>); on Windows set
+        <code>DAZY_UNINSTALL</code> to <literal>1</literal> before the
+        line that installs; or remove the directory by hand. What the
+        program kept for you, the directories opened last, lies
+        elsewhere (<xref linkend="program-files"/>) and stays. Here the
+        installed command is started at a new directory, stopped, and
+        the program removed:</para>
+      <screen>@@wexp 26-program/2-started.out@@</screen>
+    </section>
+
+    <section xml:id="program-install-hand">
+      <title>By Hand, and Not Signed</title>
+      <indexterm><primary>signing</primary></indexterm>
+      <indexterm><primary>checksum</primary></indexterm>
+      <para>The archives can be fetched without the script, from the
+        releases of the repository
+        (<uri>https://github.com/rschleitzer/dazy/releases</uri>).
+        Compare the archive with its <filename>.sha256</filename>,
+        unpack it anywhere, and start
+        <userinput>dazy <replaceable>directory</replaceable></userinput>
+        in what was unpacked (<filename>dazy.cmd</filename> on
+        Windows).</para>
+      <para>The programs are not signed. No certificate of Apple's or of
+        Microsoft's says who built them; the checksum says only that an
+        archive is the one the release workflow of the repository
+        published. In practice: installed by the scripts the program
+        starts, because what <command>curl</command> and PowerShell
+        fetch is not marked as come from the web. An archive fetched
+        with a browser is marked. macOS then refuses to start the
+        program in it until the mark is taken off
+        (<userinput>xattr -dr com.apple.quarantine <replaceable>the unpacked directory</replaceable></userinput>),
+        and Windows shows a warning before the first start, which lets
+        you go on, or you take the mark off the archive with
+        <command>Unblock-File</command> before unpacking it. A scanner
+        may hold back a program it has never seen. Whoever would rather
+        not trust a program built elsewhere builds it.</para>
+    </section>
+
+    <section xml:id="program-install-run">
+      <title>What Was Run for This Book, and What Was Not</title>
+      <para>The examples above ran the script for macOS and Linux with
+        a stand-in archive, on one machine. That every archive of a
+        release installs and works on its system is not shown here; it
+        is held by the workflow that makes a release, in the repository
+        (<filename>.github/workflows/release.yml</filename>): six
+        machines that have built nothing install what was built, with
+        <filename>install.sh</filename> or
+        <filename>install.ps1</filename>, and run
+        <filename>tests/fresh.mjs</filename> under node, which goes from
+        the installed command to a book begun in an empty directory, a
+        sentence typed into it and saved, and its PDF written. The
+        script for Windows was not run for this book. And on Windows
+        and Linux the program itself is new: it is built and tried
+        there by that workflow and has not been lived with as on
+        macOS.</para>
+    </section>
+  </section>
+
+  <section xml:id="program-build">
+    <title>Building It</title>
+    <indexterm><primary>building</primary><secondary>the program</secondary></indexterm>
+    <indexterm><primary>Scaly</primary></indexterm>
+    <indexterm><primary>wasi-sdk</primary></indexterm>
+    <para>The program is built from the source of dazy and of dazzle,
+      which lie side by side, with one script:</para>
+    <screen><userinput>git clone https://github.com/rschleitzer/dazzle.git
+git clone https://github.com/rschleitzer/dazy.git
+ln -s ../../dazzle/packages/opensp dazy/packages/opensp
+cd dazy
+app/build.sh <replaceable>directory</replaceable></userinput></screen>
+    <para>The script writes into
+      <replaceable>directory</replaceable> the program, the page with the
+      two libraries (the core that holds the document and the engine that
+      sets it), and a script named <command>dazy</command> that starts
+      the program with its page. Put that directory on your
+      <code>PATH</code>, or call <command>dazy</command> by its
+      path. <userinput>app/build.sh --program <replaceable>directory</replaceable></userinput>
+      builds the program and its starter alone,
+      <userinput>app/build.sh --page <replaceable>directory</replaceable></userinput>
+      the page alone: the page is WebAssembly and JavaScript, the same
+      for every system, and only the program is built for each.</para>
+    <para>The build needs these things on the machine.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Scaly</term>
+        <listitem>
+          <para>The language the program and the core are written in,
+            installed, so that <command>scaly</command> is on the
+            <code>PATH</code>; or name the tool as the script's second
+            argument, or in the environment variable
+            <code>SCALY</code>. Version 0.2.38 or newer. The program
+            has a few lines of C for what each system answers its own
+            way (the package <filename>packages/dazyhost</filename>),
+            so a C compiler is needed beside it.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The source of dazzle</term>
+        <listitem>
+          <para>The typesetting engine, checked out beside the source of
+            dazy, at the commit the file <filename>tools/pins</filename>
+            of dazy names or a newer one. Two things are
+            taken from it. The parser: after cloning dazy, make
+            <filename>packages/opensp</filename> a symbolic link to
+            <filename>packages/opensp</filename> of that checkout;
+            without it nothing builds. And the engine for the page, which
+            the script builds from the same checkout; if you have built
+            it already (dazzle's
+            <command>web/build.sh dazzle <replaceable>directory</replaceable></command>),
+            name that directory in <code>DAZZLE_WEB</code> and it is
+            copied instead. The same checkout gives the language server
+            for DSSSL, with which the application shows a stylesheet
+            beside its pages (<xref linkend="adapting-pages"/>): the
+            script builds it where that dazzle has one (in a directory
+            named in
+            <code>DAZZLE_WEB</code> it is dazzle's
+            <command>web/build.sh dssslls <replaceable>directory</replaceable></command>).
+            Without it the application has no button for the
+            stylesheet, and everything else is as it was.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A wasi-sdk</term>
+        <listitem>
+          <para>The C compiler for WebAssembly that both libraries of the
+            page are built with: its directory in
+            <code>WASI_SDK</code>, or installed as
+            <filename>~/opt/wasi-sdk-<replaceable>version</replaceable></filename>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>python3</term>
+        <listitem>
+          <para>For the script that writes the outfit for DocBook into
+            the page (<xref linkend="outfit"/>). Without it the
+            application is built without an outfit, and says nothing of
+            one.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>To run the tests of the source as well you need node; the
+      examples of this book ran under version 22. A browser is needed
+      only to use the result.</para>
+    <para>What a release holds is made by
+      <filename>tools/release.sh</filename>, on the system it runs on:
+      the page, the program for that system, the archive packed, unpacked
+      again and tested as it was unpacked. It builds with dazzle and the
+      package for PDF at the commits <filename>tools/pins</filename>
+      names and stops at others, so that every archive of a release is
+      built from the same sources; the file <filename>VERSION</filename>
+      in an archive says them.</para>
+    <indexterm><primary>tools/release.sh</primary></indexterm>
+    <indexterm><primary>tools/pins</primary></indexterm>
+  </section>
+
+  <section xml:id="program-arguments">
+    <title>Arguments and Options</title>
+    <indexterm><primary>dazy (the program)</primary><secondary>arguments and options</secondary></indexterm>
+    <screen><userinput>dazy [--port <replaceable>n</replaceable>] [--fonts <replaceable>directory</replaceable>]... [--no-fonts]
+     [--dictionary <replaceable>language</replaceable>=<replaceable>path</replaceable>]... [--page <replaceable>directory</replaceable>]
+     [<replaceable>directory</replaceable> [<replaceable>document</replaceable> [<replaceable>stylesheet</replaceable> [<replaceable>declaration</replaceable>]]]]</userinput></screen>
+    <variablelist>
+      <varlistentry>
+        <term><replaceable>directory</replaceable></term>
+        <listitem>
+          <para>The directory to open. Without one the program starts
+            with the page of what there is to open.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><replaceable>document</replaceable>,
+          <replaceable>stylesheet</replaceable>,
+          <replaceable>declaration</replaceable></term>
+        <listitem>
+          <para>The document to open, the stylesheet that sets it, and an
+            SGML declaration read before the document: paths from the
+            directory. What is named here goes before the directory's own
+            settings (<xref linkend="program-files"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--port</option><indexterm><primary>--port (option)</primary></indexterm> <replaceable>n</replaceable></term>
+        <listitem>
+          <para>Listen on this port. Without the option the system
+            chooses a free one. A program given a port of its own stands
+            alone: it neither hands its directory to a program that
+            already runs nor is it the one later starts hand theirs
+            to.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--fonts</option><indexterm><primary>--fonts (option)</primary></indexterm> <replaceable>directory</replaceable></term>
+        <listitem>
+          <para>Take the font files of this directory in place of those
+            that lie where the system keeps its fonts. May be given more
+            than once.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--no-fonts</option><indexterm><primary>--no-fonts (option)</primary></indexterm></term>
+        <listitem>
+          <para>Hand out no font files. The pages are set with the
+            standard fonts.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--dictionary</option><indexterm><primary>--dictionary (option)</primary></indexterm>
+          <replaceable>language</replaceable>=<replaceable>path</replaceable></term>
+        <listitem>
+          <para>A spelling dictionary for a language:
+            <replaceable>path</replaceable> without its endings, so that
+            <literal>de=/dictionaries/de_DE</literal> reads
+            <filename>/dictionaries/de_DE.aff</filename> and
+            <filename>/dictionaries/de_DE.dic</filename>. May be given
+            more than once; the first is the dictionary for text that
+            says no language.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Two more are not about a directory.</para>
+    <variablelist>
+      <varlistentry>
+        <term><option>--version</option></term>
+        <listitem>
+          <para>Say what this program is, and end: the first line of the
+            file <filename>VERSION</filename> beside it, which an archive
+            of a release has, or that it was built from its
+            sources.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--page</option> <replaceable>directory</replaceable></term>
+        <listitem>
+          <para>The files of the page. Without the option the program
+            takes the directory <filename>page</filename> beside
+            itself, so it is needed only where the two were
+            parted.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>The program itself is <command>dazy-serve</command>
+      (<filename>dazy-serve.exe</filename> on Windows);
+      <command>dazy</command> is a starter of a few lines that calls it
+      with its page (<filename>dazy.cmd</filename> on Windows), and
+      takes the same arguments.</para>
+    <para>The program prints the address to open and runs until it is
+      stopped:</para>
+    <screen><computeroutput>dazy: http://127.0.0.1:52117/</computeroutput></screen>
+    <section xml:id="program-running">
+      <title>When a Program Already Runs</title>
+      <indexterm><primary>dazy (the program)</primary><secondary>when one already runs</secondary></indexterm>
+      <para>A program started without <option>--port</option> writes
+        down, for you alone to read, where it listens. A later
+        <command>dazy</command>, also without <option>--port</option>,
+        finds it. Given a directory, it hands the directory to the
+        running program, prints that directory's address there, and
+        ends. Given none, it prints the address of the running program's
+        page of what there is to open, and ends.</para>
+    </section>
+  </section>
+
+  <section xml:id="program-files">
+    <title>The Files It Reads and Keeps</title>
+    <indexterm><primary>configuration</primary></indexterm>
+    <variablelist>
+      <varlistentry>
+        <term><filename>.dazy/settings.json</filename><indexterm><primary>.dazy/settings.json</primary></indexterm> in an open
+          directory</term>
+        <listitem>
+          <para>What the directory is opened with:
+            <literal>document</literal>, <literal>stylesheet</literal>,
+            <literal>declaration</literal>, each a path from the
+            directory. Read with every opening; written when a stylesheet
+            is chosen on the page, or one made from the document type is
+            kept. It is the program's to read and write
+            and is not among the files a directory hands to the
+            page.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>dazy.json</filename><indexterm><primary>dazy.json</primary></indexterm> beside a document</term>
+        <listitem>
+          <para>Handles for the documents there (<xref
+            linkend="handles"/>). Read by the page.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>dazy.words</filename><indexterm><primary>dazy.words</primary></indexterm> in an open directory</term>
+        <listitem>
+          <para>The words you called right, a word a line. Read by the
+            page, and written by it if the file exists.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>settings.json</filename><indexterm><primary>settings.json</primary></indexterm> in your configuration
+          directory</term>
+        <listitem>
+          <para>Your own settings, read by the program:
+            <literal>{"dictionaries": {"de": "/path/to/de_DE"}}</literal>
+            names dictionaries of the machine, behind those named at the
+            start. The configuration directory is
+            <filename>dazy</filename> under <code>XDG_CONFIG_HOME</code>
+            where that is set; else on Windows
+            <filename>%APPDATA%\dazy</filename>, and on macOS and Linux
+            <filename>~/.config/dazy</filename>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>directories</filename><indexterm><primary>directories</primary></indexterm> and
+          <filename>instance</filename> in your configuration
+          directory</term>
+        <listitem>
+          <para>Kept by the program: the twenty directories opened last,
+            and where the running program listens.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The fonts of the machine</term>
+        <listitem>
+          <indexterm><primary>fonts</primary><secondary>where the program looks</secondary></indexterm>
+          <para>Read, never written, from where each system keeps them.
+            On macOS: <filename>/System/Library/Fonts</filename>,
+            <filename>/Library/Fonts</filename> and
+            <filename>~/Library/Fonts</filename>. On Linux:
+            <filename>/usr/share/fonts</filename>,
+            <filename>/usr/local/share/fonts</filename>,
+            <filename>~/.fonts</filename> and
+            <filename>~/.local/share/fonts</filename>. On Windows:
+            <filename>Fonts</filename> under <code>%WINDIR%</code> and
+            <filename>Microsoft\Windows\Fonts</filename> under
+            <code>%LOCALAPPDATA%</code>, where fonts installed for one
+            user lie. The pages are set with the usual families where
+            the machine has them (Times New Roman, Arial, Courier New, or
+            Liberation and DejaVu), else with the standard fonts of a
+            PDF (<xref linkend="files-fonts"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="program-address">
+    <title>The Address of the Page</title>
+    <indexterm><primary>address of the page</primary></indexterm>
+    <para>The address the program prints can be given parameters, behind
+      a question mark and joined with <literal>&amp;</literal>:</para>
+    <variablelist>
+      <varlistentry>
+        <term><literal>d=</literal><replaceable>key</replaceable></term>
+        <listitem>
+          <para>The open directory the page works in, by the key the
+            program gave it. Without it: the directory the program was
+            started with.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>document=</literal>,
+          <literal>stylesheet=</literal>,
+          <literal>declaration=</literal></term>
+        <listitem>
+          <para>Another document, stylesheet or declaration than the
+            program was started with or the directory says.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>handles=</literal><replaceable>file</replaceable></term>
+        <listitem>
+          <para>A handles file of the directory in place of
+            <filename>dazy.json</filename>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>bar=handles</literal></term>
+        <listitem>
+          <para>The bar made of the handles (<quote>bold</quote>,
+            <quote>bullets</quote>) in place of the bar made of the
+            document type. A document with a
+            <filename>dazy.json</filename> beside it has that bar
+            anyway.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>fonts=standard</literal></term>
+        <listitem>
+          <para>Set with the standard fonts, not with those of the
+            machine.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>language=</literal><replaceable>language</replaceable></term>
+        <listitem>
+          <para>The language of text that says none, for the spelling.
+            Without it: that of the first dictionary.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="program-safety">
+    <title>What It Answers and What It Reaches</title>
+    <indexterm><primary>safety</primary></indexterm>
+    <itemizedlist>
+      <listitem>
+        <para>The program listens on 127.0.0.1 alone and answers only a
+          request that names this machine by that address. A page of
+          another site is not answered, also if it has a name of its own
+          resolve to this machine.</para>
+      </listitem>
+      <listitem>
+        <para>It writes a file only for its own page.</para>
+      </listitem>
+      <listitem>
+        <para>It reaches the files under a directory that is open, by
+          paths that do not climb out of it, and nothing whose name, or
+          the name of a directory above it, begins with a dot.</para>
+      </listitem>
+      <listitem>
+        <para>On Windows it refuses a request whose path that system
+          would read otherwise than it is written: one with a backslash
+          or a colon in it, with a name that ends in a dot or a blank,
+          or with a short name (<literal>GIT~1</literal> is
+          <filename>.git</filename> there).</para>
+      </listitem>
+      <listitem>
+        <para>A file that is there is written only as that file. A new
+          file is made only where none lies: a part of a document that
+          became a file of its own, and a PDF beside its document. A file
+          is renamed only to a name no file has. No file is
+          deleted.</para>
+      </listitem>
+      <listitem>
+        <para>A directory is opened by its path only for a program of
+          yours: one that knows a secret the running program wrote into a
+          file only you can read. A page can ask for the system's dialog
+          (<xref linkend="start-switch"/>),
+          in which you choose, or name the key of a directory that was
+          opened before; it cannot name a path.</para>
+      </listitem>
+      <listitem>
+        <para>Font files and dictionaries are read from where the machine
+          keeps them and are never written.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+</appendix>

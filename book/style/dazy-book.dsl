@@ -14,6 +14,9 @@
 ;; the book has some three hundred sections.
 (define %toc-section-depth% 1)
 
+;; The two columns of the index end at one height on its last page.
+(define %page-balance-columns?% #t)
+
 ;; The front of the title page says what kind of book this is, the back
 ;; what it is about; both lists in the order they are written here.
 (define %titlepage-in-info-order% #f)

@@ -16,7 +16,7 @@
       same entries as options when it makes its editor (<xref
       linkend="editor-api-make"/>).</para>
     <para>The memo of the last two chapters has hints, so its
-      <filename>dazy.json</filename> needs only what hints cannot
+      <filename>dazy.json</filename> needs only what its hints do not
       say:</para>
     <programlisting>{
   "bar": "elements",
@@ -59,6 +59,12 @@
           dictionary knows.</para>
       </listitem>
     </itemizedlist>
+    <para>Two entries of this file could be hints as well. A line with
+      the role <literal>reference</literal> for the <code>see</code>
+      makes <literal>references</literal> and names the element in
+      <literal>atomic</literal>, as the handbook's hints do (<xref
+      linkend="hints-handbook-line"/>). The others no hint can
+      say.</para>
     <para>A document type without hints can have all its handles in the
       file; the editor asks for no hints. And a file can say the opposite
       of a hint for the documents of one directory.</para>
@@ -116,7 +122,9 @@
             for. Where a stylesheet makes the paragraph of an element in
             the rule of another one (a term set by the rule of its entry,
             a cell by the rule of its row) this entry says it outright.
-            The example is from the handles for DocBook.</para>
+            The example is from the handles for DocBook. A hint with
+            the role <literal>caption</literal> or
+            <literal>term</literal> names its element here.</para>
         </listitem>
       </varlistentry>
     </variablelist>
@@ -263,6 +271,11 @@
           <para>A list of terms: the list, its entry, the term, and the
             element that holds what is said of the term.</para>
           <programlisting>"entries": { "list": "variablelist", "entry": "varlistentry", "term": "term", "item": "listitem" }</programlisting>
+          <para>The roles <literal>list-terms</literal>,
+            <literal>term</literal> and <literal>definition</literal>
+            make this entry; the editor finds the element around a term
+            and its definition itself (<xref
+            linkend="hints-handbook-terms"/>).</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -295,7 +308,11 @@
 &lt;row&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;/row&gt;
 &lt;/tbody&gt;&lt;/tgroup&gt;&lt;/informaltable&gt;</programlisting>
           <para>and a column added counts <literal>cols</literal> up to
-            4.</para>
+            4. All of it can be said by hints: the roles of a table and
+            its parts, with <code>columns</code> and <code>around</code>
+            for the table and <code>name</code> for a column (<xref
+            linkend="hints-handbook-table"/>). Only
+            <literal>border</literal> has no hint.</para>
         </listitem>
       </varlistentry>
     </variablelist>
@@ -312,7 +329,10 @@
           <para>The element that refers to another by its ID, and the
             attribute that holds the ID. The bar gets its list of the
             document's IDs, and a reference chosen there comes in with
-            that attribute.</para>
+            that attribute. A hint with the role
+            <literal>reference</literal> makes this entry, taking the
+            attribute from the declaration, and names the element in
+            <literal>atomic</literal>.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -360,7 +380,9 @@
             count as shown where the element stands. A page of your own
             asks the same with <code>whole_unless_shown(names)</code> of
             the editor; one that does not ask has the rules it was
-            given.</para>
+            given. A hint with the role <literal>meta</literal> for an
+            element that can stand in a line of text names it here and
+            in <literal>atomic</literal>.</para>
         </listitem>
       </varlistentry>
     </variablelist>

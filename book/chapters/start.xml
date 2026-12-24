@@ -71,9 +71,45 @@
   <section xml:id="start-program">
     <title>Starting the Program</title>
     <indexterm><primary>dazy (the program)</primary><secondary>starting</secondary></indexterm>
-    <para>The program is called <command>dazy</command>. <xref
-      linkend="program"/> says how it is built and lists all its options.
-      Start it with the directory you want to work in:</para>
+    <para>The program is called <command>dazy</command>. It is installed
+      with one line, with nothing built and without the rights of an
+      administrator. On macOS and Linux, in a terminal:</para>
+    <screen>$ <userinput>curl -fsSL https://raw.githubusercontent.com/rschleitzer/dazy/main/install.sh | sh</userinput></screen>
+    <para>On Windows, in PowerShell:</para>
+    <screen>&gt; <userinput>irm https://raw.githubusercontent.com/rschleitzer/dazy/main/install.ps1 | iex</userinput></screen>
+    <indexterm><primary>installing</primary></indexterm>
+    <indexterm><primary>install.sh</primary></indexterm>
+    <indexterm><primary>install.ps1</primary></indexterm>
+    <para>The script takes the newest release for your system, holds it
+      against the checksum published beside it, starts the program once
+      to see that it runs, and puts everything into one directory of
+      yours: <filename>.dazy</filename> in your home directory, with the
+      command at <filename>~/.dazy/bin/dazy</filename> (on Windows
+      <filename>%USERPROFILE%\.dazy\bin\dazy.cmd</filename>). It changes
+      nothing outside that directory. The line that puts
+      <command>dazy</command> on your <code>PATH</code> it says and does
+      not write; this book writes <command>dazy</command> as if you had
+      added it. <userinput>dazy --version</userinput> says which release
+      is installed, and the line that installed it, run again, takes a
+      newer one. <xref linkend="program-install"/> has the rest: the
+      systems there is an archive for, how the program is removed again,
+      and what it means that it is not signed. Where there is no archive
+      for a system, or you would rather not run a program built
+      elsewhere, it is built from its sources (<xref
+      linkend="program-build"/>).</para>
+    <para>From there to the first sentence of a book of your own it is
+      two more lines:</para>
+    <screen>$ <userinput>mkdir mybook</userinput>
+$ <userinput>dazy mybook</userinput></screen>
+    <para>The page finds the directory empty and offers to begin a book
+      in it (<xref linkend="outfit-copy-application"/>).</para>
+    <para>To look at the editor before installing anything, open
+      <uri>https://rschleitzer.github.io/dazy/</uri> in a browser: a
+      letter and a small book in DocBook, each edited on its pages. Those
+      pages read no file of your machine and save nothing; the
+      application does both.</para>
+    <para><xref linkend="program"/> lists all the options of the
+      program. Start it with the directory you want to work in:</para>
     <screen>$ <userinput>dazy manual</userinput>
 <computeroutput>dazy: http://127.0.0.1:52117/</computeroutput></screen>
     <para>The program prints an address of this machine and keeps running.
@@ -303,10 +339,13 @@ spelling: en (49568 words, 22 ms); 14 words of your own (dazy.words)</screen>
       <varlistentry>
         <term><guibutton>open a directory …</guibutton></term>
         <listitem>
-          <para>On a Mac the program shows the system's own dialog for
-            choosing a directory. Choose one, and the page goes there. On
-            other systems there is no such dialog yet; the page says so
-            and asks you to use the terminal.</para>
+          <para>The program shows the system's own dialog for choosing
+            a directory: on a Mac and on Windows always, on Linux through
+            <command>zenity</command> or <command>kdialog</command>
+            where one of them is installed and there is a screen to show
+            it on. Choose a directory, and the page goes there. Where
+            there is no dialog the page says so and asks you to use the
+            terminal.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -333,7 +372,9 @@ spelling: en (49568 words, 22 ms); 14 words of your own (dazy.words)</screen>
       instance): the two windows then work side by side, each saving into
       its own directory.</para>
     <para>Not there yet: taking a directory off the list of those opened
-      last, and the dialog on systems other than a Mac.</para>
+      last, and a dialog of the program's own for a Linux that has
+      neither <command>zenity</command> nor
+      <command>kdialog</command>.</para>
     <section xml:id="start-switch-unsaved">
       <title>Changes That Are Not Saved</title>
       <para>If the document has changes that are not saved when you ask

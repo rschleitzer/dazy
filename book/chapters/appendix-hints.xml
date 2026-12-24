@@ -110,8 +110,9 @@
 
   <section xml:id="hr-names">
     <title>The Pseudo-Attributes</title>
-    <para>The vocabulary has eleven names. Any other name makes the hint
-      an error, and so does a name written twice in one hint.</para>
+    <para>These are the names of the vocabulary. Any other name makes
+      the hint an error, and so does a name written twice in one
+      hint.</para>
     <variablelist>
       <varlistentry>
         <term><code>element</code><indexterm><primary>element (in a hint)</primary></indexterm></term>
@@ -166,8 +167,8 @@
       <varlistentry>
         <term><code>role</code><indexterm><primary>role (in a hint)</primary></indexterm></term>
         <listitem>
-          <para>What an author calls the element: one of the twenty-one
-            roles of <xref linkend="hr-roles"/>. Only with
+          <para>What an author calls the element: one of the roles of
+            <xref linkend="hr-roles"/>. Only with
             <code>element</code>.</para>
         </listitem>
       </varlistentry>
@@ -191,10 +192,54 @@
         </listitem>
       </varlistentry>
       <varlistentry>
+        <term><code>columns</code><indexterm><primary>columns (in a hint)</primary></indexterm></term>
+        <listitem>
+          <para>The attribute of a table that counts its columns. Only
+            with <code>role="table"</code>; the element must be declared
+            to have that attribute.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>around</code><indexterm><primary>around (in a hint)</primary></indexterm></term>
+        <listitem>
+          <para>The element a table comes in with, where it stands in
+            one. Only with <code>role="table"</code>; the element must
+            be declared, and its content model must take the
+            table.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>width</code><indexterm><primary>width (in a hint)</primary></indexterm></term>
+        <listitem>
+          <para>The attribute of a column that says how wide it is.
+            Only with <code>role="column"</code>; the element must be
+            declared to have that attribute.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>name</code><indexterm><primary>name (in a hint)</primary></indexterm></term>
+        <listitem>
+          <para>The attribute of a column that names it. Only with
+            <code>role="column"</code>; the element must be declared to
+            have that attribute.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>align</code><indexterm><primary>align (in a hint)</primary></indexterm></term>
+        <listitem>
+          <para>The attribute of a column or of a cell that says where
+            the text stands: <literal>left</literal>,
+            <literal>center</literal>, <literal>right</literal> or
+            <literal>justify</literal>. Only with
+            <code>role="column"</code> or <code>role="cell"</code>; the
+            element must be declared to have that attribute.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
         <term><code>icon</code><indexterm><primary>icon (in a hint)</primary></indexterm></term>
         <listitem>
-          <para>An icon other than the role's own: the name of one of the
-            twenty-one roles, whose icon is shown instead. Only with
+          <para>An icon other than the role's own: the name of another
+            role, whose icon is shown instead. Only with
             <code>role</code>.</para>
         </listitem>
       </varlistentry>
@@ -258,11 +303,13 @@
   <section xml:id="hr-roles">
     <title>Roles</title>
     <para>A role is what an author calls an element, in words every
-      editor shares. The vocabulary has nine roles for elements in a
-      line of text and twelve for paragraphs and what is around them.
-      Out of the roles the editor makes its <firstterm>handles</firstterm>
-      (<xref linkend="handles"/>): what a key means for documents of this
-      type.</para>
+      editor shares. The vocabulary has roles for elements in a line of
+      text and roles for paragraphs and what is around them. Out of the
+      roles the editor makes its <firstterm>handles</firstterm> (<xref
+      linkend="handles"/>): what a key means for documents of this
+      type. And a stylesheet made from the document type sets an
+      element by its role (<xref linkend="hr-roles-page"/>); some roles
+      are said for that alone.</para>
     <para>A role is told in one of two ways:</para>
     <programlisting>&lt;?ed element="b" role="bold"?&gt;
 &lt;?ed element="em" attr="kind" value="strong" role="bold"?&gt;</programlisting>
@@ -335,6 +382,16 @@
               <entry>an arrow down and back to the left</entry>
               <entry>no mark: the element that ends a line in a paragraph, made by <keycap>Shift</keycap>+<keycap>Enter</keycap></entry>
             </row>
+            <row>
+              <entry><literal>footnote</literal><indexterm><primary>footnote (role)</primary></indexterm></entry>
+              <entry>two lines with a small 1 beside them, over a short line</entry>
+              <entry>no mark and no handle: a footnote is taken from the catalogue, with what it must hold</entry>
+            </row>
+            <row>
+              <entry><literal>reference</literal><indexterm><primary>reference (role)</primary></indexterm></entry>
+              <entry>an arrow up to the right, over a line</entry>
+              <entry>no mark: the element that refers to another, with the attribute that holds the ID; it comes and goes as a whole</entry>
+            </row>
           </tbody>
         </tgroup>
       </informaltable>
@@ -345,7 +402,22 @@
         (<xref linkend="handles-paragraphs"/>), and a stylesheet made from
         the document type ends the line there (<xref
         linkend="hints-plain"/>).</para>
-      <para>Each of the other roles becomes a mark of the editor under the
+      <para>A <literal>footnote</literal> is an element that holds
+        text or elements, told by its name alone. No handle comes out
+        of it.</para>
+      <programlisting>&lt;?ed element="fn" role="footnote"?&gt;</programlisting>
+      <para>A <literal>reference</literal> is an element that holds
+        nothing, told by its name alone, with an attribute that its
+        declaration says refers to another element
+        (<literal>IDREF</literal>). The hint does not name the
+        attribute:</para>
+      <programlisting>&lt;?ed element="see" role="reference"?&gt;</programlisting>
+      <para>Out of it comes the handle <literal>references</literal>,
+        with the element and that attribute, and every element with
+        this role is named in <literal>atomic</literal> (<xref
+        linkend="handles-whole"/>).</para>
+      <para>Each of the roles from <literal>bold</literal> to
+        <literal>link</literal> becomes a mark of the editor under the
         name of the role. In the application's bar a mark that is a role
         has a button with the role's icon, before the buttons of the
         elements by their names; an element that is such a mark by its
@@ -377,6 +449,11 @@
               <entry>with a <code>context</code>: the heading of a section, and so the sections with their levels. In any case: a heading for a program that reads the screen</entry>
             </row>
             <row>
+              <entry><literal>caption</literal><indexterm><primary>caption (role)</primary></indexterm></entry>
+              <entry>a frame with a heavy line under it</entry>
+              <entry>the title of what is no section: a paragraph whatever the pages say, and <keycap>Enter</keycap> in it makes a paragraph behind it</entry>
+            </row>
+            <row>
               <entry><literal>list-unordered</literal><indexterm><primary>list-unordered (role)</primary></indexterm></entry>
               <entry>three dots before three lines</entry>
               <entry>the list <quote>bullets</quote>, with its item</entry>
@@ -392,9 +469,29 @@
               <entry>the item of a list</entry>
             </row>
             <row>
+              <entry><literal>list-terms</literal><indexterm><primary>list-terms (role)</primary></indexterm></entry>
+              <entry>two short lines, each with a longer one set in under it</entry>
+              <entry>the list of terms, with the entry around a term and what is said of it</entry>
+            </row>
+            <row>
+              <entry><literal>term</literal><indexterm><primary>term (role)</primary></indexterm></entry>
+              <entry>a short heavy line over a longer one set in</entry>
+              <entry>the term of such a list: a paragraph whatever the pages say</entry>
+            </row>
+            <row>
+              <entry><literal>definition</literal><indexterm><primary>definition (role)</primary></indexterm></entry>
+              <entry>a short line over a longer heavy one set in</entry>
+              <entry>what is said of a term</entry>
+            </row>
+            <row>
               <entry><literal>quote</literal><indexterm><primary>quote (role)</primary></indexterm></entry>
               <entry>quotation marks</entry>
               <entry>nothing yet</entry>
+            </row>
+            <row>
+              <entry><literal>note</literal><indexterm><primary>note (role)</primary></indexterm></entry>
+              <entry>a frame with an i in it</entry>
+              <entry>no handle: a remark set apart from the text</entry>
             </row>
             <row>
               <entry><literal>codeblock</literal><indexterm><primary>codeblock (role)</primary></indexterm></entry>
@@ -404,7 +501,17 @@
             <row>
               <entry><literal>table</literal><indexterm><primary>table (role)</primary></indexterm></entry>
               <entry>a grid</entry>
-              <entry>the table, with its row and its cell</entry>
+              <entry>the table, with its row and its cell, the element its rows stand in, the element around it and the attribute that counts its columns</entry>
+            </row>
+            <row>
+              <entry><literal>table-head</literal><indexterm><primary>table-head (role)</primary></indexterm></entry>
+              <entry>a grid with a heavy line in its first row</entry>
+              <entry>what holds the rows of the head of a table: not its body</entry>
+            </row>
+            <row>
+              <entry><literal>table-foot</literal><indexterm><primary>table-foot (role)</primary></indexterm></entry>
+              <entry>a grid with a heavy line in its last row</entry>
+              <entry>what holds the rows of the foot of a table: not its body</entry>
             </row>
             <row>
               <entry><literal>row</literal><indexterm><primary>row (role)</primary></indexterm></entry>
@@ -417,6 +524,11 @@
               <entry>the cell of a row</entry>
             </row>
             <row>
+              <entry><literal>column</literal><indexterm><primary>column (role)</primary></indexterm></entry>
+              <entry>one column of a grid</entry>
+              <entry>the element that describes a column of the table, and the attribute that names it</entry>
+            </row>
+            <row>
               <entry><literal>image</literal><indexterm><primary>image (role)</primary></indexterm></entry>
               <entry>a framed picture</entry>
               <entry>nothing yet; <code>src</code> is kept</entry>
@@ -425,6 +537,16 @@
               <entry><literal>figure</literal><indexterm><primary>figure (role)</primary></indexterm></entry>
               <entry>a picture with a line under it</entry>
               <entry>nothing yet</entry>
+            </row>
+            <row>
+              <entry><literal>meta</literal><indexterm><primary>meta (role)</primary></indexterm></entry>
+              <entry>a tag</entry>
+              <entry>said about the document, no part of its text. Where the element can stand in a line: it comes and goes as a whole while the pages show nothing of it</entry>
+            </row>
+            <row>
+              <entry><literal>title-page</literal><indexterm><primary>title-page (role)</primary></indexterm></entry>
+              <entry>a sheet with a heavy line and a short one on it</entry>
+              <entry>no handle: what stands on a page of its own before the text</entry>
             </row>
           </tbody>
         </tgroup>
@@ -500,16 +622,106 @@
           </listitem>
         </varlistentry>
         <varlistentry>
+          <term>Captions</term>
+          <listitem>
+            <para>A <literal>caption</literal> is an element that holds
+              text: the title of a figure, a table, a list, a remark.
+              There may be several, and the same element may be a
+              caption in one context and the heading of a section in
+              another:</para>
+            <programlisting>&lt;?ed element="title" context="section" role="heading" level="depth"?&gt;
+&lt;?ed element="title" context="figure" role="caption"?&gt;</programlisting>
+            <para>Every caption told by its element is named in the
+              handle <literal>blocks</literal>, and with a paragraph
+              role present <literal>enter</literal> says that
+              <keycap>Enter</keycap> in it makes the paragraph.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Lists of terms</term>
+          <listitem>
+            <para>A list of terms needs a term: an element with the role
+              <literal>term</literal> that holds text and stands in the
+              list or in an element of it. The handle
+              <literal>entries</literal> is made where one element of
+              the list holds elements alone and takes both a term and an
+              element with the role <literal>definition</literal>: that
+              element is the entry. A list whose terms are its own
+              children is read, checked and left. A term is named in
+              <literal>blocks</literal>. A definition may hold
+              paragraphs or text.</para>
+            <programlisting>&lt;?ed element="variablelist" role="list-terms"?&gt;
+&lt;?ed element="term" role="term"?&gt;
+&lt;?ed element="listitem" context="varlistentry" role="definition"?&gt;</programlisting>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Remarks</term>
+          <listitem>
+            <para>Every element with the role <literal>note</literal> is
+              a remark set apart; it holds text or elements. There may
+              be several.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
           <term>Tables</term>
           <listitem>
-            <para>A table needs a row and a row needs a cell. The editor
-              makes its table commands from the three where the rows are
-              the <emphasis>children</emphasis> of the table. A table
-              whose rows stand deeper (in a body, in a group, as CALS has
-              them) is read and checked, the check finds the row through
-              the elements between, and the table is left: a handles file
-              says what stands between (<xref
-              linkend="handles"/>).</para>
+            <para>A table needs a row and a row needs a cell. The rows
+              are the children of the table, or the children of an
+              element of it that holds elements alone, its
+              <emphasis>body</emphasis>. Where several elements of the
+              table hold rows, the roles <literal>table-head</literal>
+              and <literal>table-foot</literal> say which are not the
+              body, and of those that are left the last is taken. A head
+              and a foot are told by their names and must take a
+              row.</para>
+            <programlisting>&lt;?ed element="tgroup" role="table" columns="cols" around="informaltable"?&gt;
+&lt;?ed element="thead" role="table-head"?&gt;
+&lt;?ed element="tfoot" role="table-foot"?&gt;
+&lt;?ed element="row" role="row"?&gt;
+&lt;?ed element="entry" role="cell" align="align"?&gt;
+&lt;?ed element="colspec" role="column" width="colwidth" name="colname" align="align"?&gt;</programlisting>
+            <para><code>columns</code> and <code>around</code> are said
+              of the table: the attribute that counts its columns, and
+              the element a new table comes in with. A
+              <literal>column</literal> is an element that holds
+              nothing, told by its name and taken by the table; its
+              <code>name</code> goes into the handle, so that a column
+              that comes in gets an element like its neighbour's without
+              the name. <code>width</code> and <code>align</code> of a
+              column and <code>align</code> of a cell are for a
+              stylesheet made from the document type. Where a cell takes
+              the paragraph of the document type, the handle says so,
+              and <keycap>Enter</keycap> in a cell makes paragraphs. All
+              of this is the handle <literal>table</literal> (<xref
+              linkend="handles-structure"/>).</para>
+            <para>A table whose rows stand deeper than in an element of
+              it, or of which a part is told by the value of an
+              attribute, is read, checked and left.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>What is said about the document</term>
+          <listitem>
+            <para>An element with the role <literal>meta</literal> is no
+              part of the text. Where it is told by its name alone,
+              without a context, and the document type lets it stand in
+              an element that holds text, it is named in the handles
+              <literal>atomic</literal> and
+              <literal>unless_shown</literal> (<xref
+              linkend="handles-whole"/>). Not there: such an element
+              that holds its text itself stays a whole also where a
+              stylesheet shows that text; the pages are asked for the
+              elements in it.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>The title page</term>
+          <listitem>
+            <para>An element with the role
+              <literal>title-page</literal> holds something and is told
+              by its name, anywhere or in a context:</para>
+            <programlisting>&lt;?ed element="info" context="book" role="title-page"?&gt;</programlisting>
           </listitem>
         </varlistentry>
         <varlistentry>
@@ -524,10 +736,10 @@
         <varlistentry>
           <term>Quote, image, figure</term>
           <listitem>
-            <para>These three are part of the vocabulary so that a
-              document type can say them once and for all. They are read,
-              checked and kept, an image with its <code>src</code>; the
-              editor has no command for them yet.</para>
+            <para>The editor has no command for these three yet. They
+              are read, checked and kept, an image with its
+              <code>src</code>, and reported as left; a stylesheet made
+              from the document type sets them.</para>
           </listitem>
         </varlistentry>
       </variablelist>
@@ -543,10 +755,117 @@
       <para>The preferred element is the role everywhere; a role cannot
         depend on where the caret stands. No warning is given for roles
         of which a document type naturally has several:
-        <literal>list-item</literal>, <literal>codeblock</literal>,
-        <literal>quote</literal>, <literal>image</literal>,
-        <literal>figure</literal>, <literal>heading</literal>,
-        <literal>row</literal> and <literal>cell</literal>.</para>
+        <literal>heading</literal>, <literal>caption</literal>,
+        <literal>list-item</literal>, <literal>term</literal>,
+        <literal>definition</literal>, <literal>quote</literal>,
+        <literal>note</literal>, <literal>codeblock</literal>,
+        <literal>table-head</literal>, <literal>table-foot</literal>,
+        <literal>row</literal>, <literal>cell</literal>,
+        <literal>column</literal>, <literal>image</literal>,
+        <literal>figure</literal>, <literal>meta</literal> and
+        <literal>title-page</literal>.</para>
+    </section>
+
+    <section xml:id="hr-roles-page">
+      <title>What a Stylesheet Made From the Document Type Sets</title>
+      <indexterm><primary>roles</primary><secondary>in a stylesheet made from the document type</secondary></indexterm>
+      <para>Where a directory has no stylesheet, the application makes
+        one from the document type (<xref linkend="stylesheet-kept"/>),
+        and a role is what an element is set by there. An element
+        without a role is set by what it holds.</para>
+      <informaltable>
+        <tgroup cols="2">
+          <thead>
+            <row>
+              <entry>Role</entry>
+              <entry>What is set</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry><literal>bold</literal>, <literal>italic</literal>, <literal>underline</literal>, <literal>strike</literal>, <literal>sub</literal>, <literal>sup</literal>, <literal>code</literal>, <literal>link</literal></entry>
+              <entry>the text heavy, slanted, with a line under it or through it, small and low, small and high, in the typewriter face, in the colour of a link</entry>
+            </row>
+            <row>
+              <entry><literal>break</literal></entry>
+              <entry>the line ends</entry>
+            </row>
+            <row>
+              <entry><literal>footnote</literal></entry>
+              <entry>its number where it stands, small and high; what it holds at the foot of the page, the number before it</entry>
+            </row>
+            <row>
+              <entry><literal>reference</literal></entry>
+              <entry>what its target is called, as a link: its heading or title, with its number where it has one; the text of the target where it holds text; else its ID</entry>
+            </row>
+            <row>
+              <entry><literal>paragraph</literal></entry>
+              <entry>a paragraph</entry>
+            </row>
+            <row>
+              <entry><literal>heading</literal></entry>
+              <entry>a heading by its level, in steps; the heading of a section with the number of the section</entry>
+            </row>
+            <row>
+              <entry><literal>caption</literal></entry>
+              <entry>the title of what it is in, heavy and a little smaller than the text</entry>
+            </row>
+            <row>
+              <entry><literal>list-ordered</literal>, <literal>list-unordered</literal>, <literal>list-item</literal></entry>
+              <entry>the items set in, each with its number or a bullet hanging before its first line; a dash in a list in a list</entry>
+            </row>
+            <row>
+              <entry><literal>list-terms</literal>, <literal>term</literal>, <literal>definition</literal></entry>
+              <entry>a term heavy on a line of its own, what is said of it set in under it</entry>
+            </row>
+            <row>
+              <entry><literal>quote</literal></entry>
+              <entry>set in from both sides; in a line, between quotation marks</entry>
+            </row>
+            <row>
+              <entry><literal>note</literal></entry>
+              <entry>set in from both sides between two lines; over one that begins with no title, the name of its element with a capital</entry>
+            </row>
+            <row>
+              <entry><literal>codeblock</literal></entry>
+              <entry>the typewriter face, its lines and its blanks kept</entry>
+            </row>
+            <row>
+              <entry><literal>table</literal>, <literal>row</literal>, <literal>cell</literal></entry>
+              <entry>a table with lines around its cells; what the table holds beside its rows before and behind it; the text of a cell where the cell says. An element that is a table and holds another that is one is what it holds</entry>
+            </row>
+            <row>
+              <entry><literal>table-head</literal>, <literal>table-foot</literal></entry>
+              <entry>their rows heavy; the head again where the table goes on on the next page, the foot at its end</entry>
+            </row>
+            <row>
+              <entry><literal>column</literal></entry>
+              <entry>nothing itself: the columns of its table are as wide as its <code>width</code> says (a share of what is left as <literal>2*</literal> or <literal>30%</literal>, a length as <literal>3cm</literal>), and the text of their cells stands where its <code>align</code> says</entry>
+            </row>
+            <row>
+              <entry><literal>image</literal></entry>
+              <entry>the picture its <code>src</code> names, as large as it is and as wide as the text at most; in a line, as high as the line</entry>
+            </row>
+            <row>
+              <entry><literal>figure</literal></entry>
+              <entry>what it holds, with room before and behind</entry>
+            </row>
+            <row>
+              <entry><literal>meta</literal></entry>
+              <entry>nothing, unless the stylesheet's <code>%show-meta%</code> is switched on</entry>
+            </row>
+            <row>
+              <entry><literal>title-page</literal></entry>
+              <entry>of an element that holds elements alone: its lines in the middle, the title of the document large; what follows it begins on a new page</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </informaltable>
+      <para>A heading with a <code>context</code> does more there: it
+        says what the sections of the document are, and from that follow
+        the numbers, the table of contents, the titles at the head of
+        the pages and the chapters (<xref
+        linkend="stylesheet-whole"/>).</para>
     </section>
 
     <section xml:id="hr-icons">
@@ -603,7 +922,7 @@
             </row>
             <row>
               <entry><computeroutput>"N" is no name this vocabulary has</computeroutput></entry>
-              <entry>a pseudo-attribute that is none of the eleven</entry>
+              <entry>a pseudo-attribute the vocabulary does not have</entry>
             </row>
             <row>
               <entry><computeroutput>"N" is said twice</computeroutput></entry>
@@ -615,11 +934,11 @@
             </row>
             <row>
               <entry><computeroutput>no element "E" is declared</computeroutput></entry>
-              <entry>the element, or the context, is not in the document type</entry>
+              <entry>the element, the context, or the element <code>around</code> names is not in the document type</entry>
             </row>
             <row>
               <entry><computeroutput>"E" has no attribute "A"</computeroutput></entry>
-              <entry>the attribute <code>attr</code> or <code>src</code> names is not declared for the element</entry>
+              <entry>the attribute that <code>attr</code>, <code>src</code>, <code>columns</code>, <code>width</code>, <code>name</code> or <code>align</code> names is not declared for the element</entry>
             </row>
             <row>
               <entry><computeroutput>a value is a value of an attribute (attr=)</computeroutput></entry>
@@ -635,7 +954,7 @@
             </row>
             <row>
               <entry><computeroutput>"N" is said of an element, not of an attribute</computeroutput></entry>
-              <entry><code>context</code>, <code>role</code>, <code>level</code>, <code>src</code>, <code>icon</code> or <code>preferred</code> in a hint with <code>attlist</code></entry>
+              <entry><code>context</code>, <code>role</code>, <code>level</code>, <code>src</code>, <code>columns</code>, <code>around</code>, <code>width</code>, <code>name</code>, <code>align</code>, <code>icon</code> or <code>preferred</code> in a hint with <code>attlist</code></entry>
             </row>
             <row>
               <entry><computeroutput>it says nothing (tip=)</computeroutput>, <computeroutput>it says nothing (tip= or role=)</computeroutput></entry>
@@ -643,15 +962,15 @@
             </row>
             <row>
               <entry><computeroutput>"C" does not take "E"</computeroutput></entry>
-              <entry>the content model of the context does not take the element</entry>
+              <entry>the content model of the context, or of the element <code>around</code> names, does not take the element</entry>
             </row>
             <row>
               <entry><computeroutput>"N" is said of a role (role=)</computeroutput></entry>
-              <entry><code>attr</code>, <code>level</code>, <code>src</code>, <code>icon</code> or <code>preferred</code> in a hint about an element that gives no role</entry>
+              <entry><code>attr</code>, <code>level</code>, <code>src</code>, <code>columns</code>, <code>around</code>, <code>width</code>, <code>name</code>, <code>align</code>, <code>icon</code> or <code>preferred</code> in a hint about an element that gives no role</entry>
             </row>
             <row>
               <entry><computeroutput>"R" is no role (…)</computeroutput></entry>
-              <entry>a role the vocabulary does not have; the message lists the twenty-one it has</entry>
+              <entry>a role the vocabulary does not have; the message lists those it has</entry>
             </row>
             <row>
               <entry><computeroutput>a break is an element that holds nothing (EMPTY), told by its name</computeroutput></entry>
@@ -681,16 +1000,45 @@
               <entry><computeroutput>preferred= is "yes" or "no"</computeroutput></entry>
               <entry>any other value of <code>preferred</code></entry>
             </row>
+            <row>
+              <entry><computeroutput>columns= is said of a table</computeroutput>, <computeroutput>around= is said of a table</computeroutput>, <computeroutput>width= is said of a column</computeroutput>, <computeroutput>name= is said of a column</computeroutput>, <computeroutput>align= is said of a column or a cell</computeroutput></entry>
+              <entry>one of the five with another role</entry>
+            </row>
+            <row>
+              <entry><computeroutput>a column is an element that holds nothing (EMPTY), told by its name: what it says is in its attributes</computeroutput></entry>
+              <entry>the role <literal>column</literal> for an element that is not declared <literal>EMPTY</literal>, or told by an attribute</entry>
+            </row>
+            <row>
+              <entry><computeroutput>a reference is an element that holds nothing (EMPTY) and has an attribute that refers to another element (IDREF), told by its name</computeroutput></entry>
+              <entry>the role <literal>reference</literal> for an element that is not declared <literal>EMPTY</literal>, that has no attribute declared as <literal>IDREF</literal>, or told by an attribute</entry>
+            </row>
+            <row>
+              <entry><computeroutput>a caption is an element that holds text</computeroutput>, <computeroutput>a term is an element that holds text</computeroutput></entry>
+              <entry>the role for an element whose content is elements alone, or nothing</entry>
+            </row>
+            <row>
+              <entry><computeroutput>"E" holds nothing (EMPTY), and a R holds text or elements</computeroutput></entry>
+              <entry>the role <literal>footnote</literal>, <literal>note</literal>, <literal>definition</literal> or <literal>title-page</literal> for an element declared <literal>EMPTY</literal></entry>
+            </row>
+            <row>
+              <entry><computeroutput>a R is told by its name</computeroutput></entry>
+              <entry>the role <literal>footnote</literal>, <literal>list-terms</literal>, <literal>title-page</literal>, <literal>table-head</literal> or <literal>table-foot</literal> told by a value of an attribute</entry>
+            </row>
           </tbody>
         </tgroup>
       </informaltable>
-      <para>Three more errors concern what the roles need of each other.
-        They name no single hint:</para>
+      <para>More errors concern what the roles need of each other. They
+        name no single hint:</para>
       <screen>the list "L" takes no element that is a list-item
 the table "T" takes no element that is a row
-the row "R" takes no element that is a cell</screen>
+the row "R" takes no element that is a cell
+the table-head "H" takes no element that is a row
+the table-foot "F" takes no element that is a row
+the list of terms "L" takes no element that is a term, nor one that holds one</screen>
       <para>A list in such a state makes no list commands, a table no
-        table commands.</para>
+        table commands. For a table the row is looked for in the table
+        and in every element of it that holds elements alone, however
+        deep; for a list of terms the term likewise.</para>
     </section>
     <section xml:id="hr-warnings">
       <title>Warnings</title>
@@ -718,10 +1066,15 @@ the row "R" takes no element that is a cell</screen>
       <title>What Is Left</title>
       <para>A role that is right but of which the editor can make nothing
         yet is neither an error nor a warning. It is reported as left,
-        with the reason: a paragraph or a list told by an attribute, a
-        table whose rows are not its children, a second heading element
-        for sections, and every <literal>quote</literal>,
-        <literal>image</literal> and <literal>figure</literal>.</para>
+        with the reason: a paragraph or a list told by an attribute; a
+        table whose rows are neither its children nor those of an
+        element of it, or of which a part is told by an attribute; a
+        list of terms of which no element holds a term and its
+        definition; a second heading element for sections; and every
+        <literal>quote</literal>, <literal>image</literal> and
+        <literal>figure</literal>.</para>
+      <screen>list-terms: "L" -- no element of it holds a term and its definition (the editor's list of terms has an entry around the two)
+table: "T" -- its rows are neither its children nor those of an element of it, or a part of it is told by an attribute</screen>
     </section>
     <section xml:id="hr-reported">
       <title>Where the Application Reports</title>
@@ -748,8 +1101,27 @@ the row "R" takes no element that is a cell</screen>
       <emphasis>leniently</emphasis>. A hint about an element, an
       attribute or a context that this document type does not have is
       passed over in silence, since the file was not written for this
-      version of the document type alone. Every other mistake is
+      version of the document type alone. So is what a role names with
+      <code>columns</code>, <code>around</code>, <code>width</code>,
+      <code>name</code> or <code>align</code> and this document type has
+      not: the role stays, without it. Every other mistake is
       reported.</para>
+    <para>DocBook's hints give tips for some hundred of its elements and
+      for the attributes an author sets, and the roles: italic and bold
+      (<code>emphasis</code>, bold with its <code>role</code>), low,
+      high and code; the paragraph, the lists and their item, the
+      procedure and its steps; the headings of <code>sect1</code> to
+      <code>sect5</code> and of <code>section</code>, and
+      <code>bridgehead</code>; the elements that keep their lines; the
+      list of terms; the table in both of its forms, with head, foot and
+      columns; the picture and the figure; the titles of a figure, a
+      table and an example, and <code>caption</code>; the footnote; the
+      reference <code>xref</code>; the admonitions and
+      <code>sidebar</code> as remarks; <code>blockquote</code>;
+      <code>info</code> as the title page of a book, an article and a
+      set; and <code>indexterm</code>, <code>titleabbrev</code>,
+      <code>keywordset</code> and <code>subjectset</code> as said about
+      the document.</para>
     <para>A document type that has even one hint of its own gets none
       laid under it.</para>
   </section>
@@ -764,8 +1136,13 @@ the row "R" takes no element that is a cell</screen>
       lists, the headings for the screen, the attributes asked for and
       what <keycap>Enter</keycap> makes, the two are combined entry by
       entry, and an entry written by hand wins. For everything else (the
-      paragraph, the sections, the table, the text that keeps its lines) a
-      handle written by hand replaces the one the hints made.</para>
+      paragraph, the sections, the table, the list of terms, the text
+      that keeps its lines, the reference, what comes and goes as a
+      whole) a handle written by hand replaces the one the hints made.
+      Where no handles are written by hand at all, the application adds
+      to what comes and goes as a whole every element the document type
+      declares <literal>EMPTY</literal>, but for the one the hints call
+      a break.</para>
   </section>
 
   <section xml:id="hr-example">
@@ -811,9 +1188,16 @@ the row "R" takes no element that is a cell</screen>
       </listitem>
       <listitem>
         <para>Commands for a list told by the value of an attribute, for a
-          table whose rows are not its children, and for the roles
-          <literal>quote</literal>, <literal>image</literal> and
+          table whose rows stand deeper than in an element of it, for a
+          list of terms whose terms are its own children, and for the
+          roles <literal>quote</literal>, <literal>image</literal> and
           <literal>figure</literal>.</para>
+      </listitem>
+      <listitem>
+        <para>A word for a cell that spans rows or columns, for a
+          label, or for whatever else a stylesheet made from the
+          document type does not do (<xref
+          linkend="stylesheet-made-not"/>).</para>
       </listitem>
       <listitem>
         <para>A check of a value against an attribute that is not declared

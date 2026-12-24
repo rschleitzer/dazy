@@ -1,0 +1,67 @@
+the parameters at its head:
+  ;; The headings of sections have their numbers before them: 1, 1.1, 1.1.1
+  ;; (#f: none).
+  (define %heading-numbers% #t)
+  
+  ;; The contents stand before the text: a line for each section down to this
+  ;; depth (0: no contents), in a document that has at least so many of them,
+  ;; under this word.
+  (define %contents-depth% 2)
+  (define %contents-from% 3)
+  (define %contents-title% "Contents")
+  
+  ;; What begins on a page of its own, with its heading at the head of its
+  ;; pages: these elements, where they stand in the document itself or in
+  ;; another of them. (Of those whose rule is (division).)
+  (define %chapters% '("chapter"))
+  
+  ;; What is said about the document and is no part of its text is left out
+  ;; (#t: it is shown where it stands).
+  (define %show-meta% #f)
+and further down, with what the rules share:
+  (define %headings% '("title" "caption"))
+  (define %numbered% '("handbook" "chapter" "section"))
+  (define %contents-indent% 6mm)
+  (define %item-indent% 6mm)
+  (define %term-indent% 6mm)
+  (define %note-indent% 6mm)
+  (define %footnote-size% (* 0.85 %text-size%))
+  (define %cell-margin% 2pt)
+the handbook, its table with forty rows: status 0, 5 pages
+  page 1: at its head nothing, at its foot 1; begins "The Archive1"; footnotes: "1 Second edition."
+  page 2: at its head "The Archive", at its foot 2; begins "Contents"
+  page 3: at its head nothing, at its foot 3; begins "1 Keeping"; footnotes: "2 On Sundays twice." "The second copy leaves the house."
+  page 4: at its head "The Archive" and "1 Keeping", at its foot 4; begins "Shelf 21"; set again: Shelf | Boxes | For
+  page 5: at its head nothing, at its foot 5; begins "2 Finding"
+its contents:
+  1 Keeping ... 3
+  1.1 The shelves ... 3
+  1.2 The words ... 4
+  2 Finding ... 5
+  2.1 By name ... 5
+  2.2 By day ... 5
+the last row and the foot of the table: Shelf 40 on page 4, Both on page 4
+typed into a cell of the head: "Boxes held" on page 3, "Boxes held" on page 4
+-- each switched
+(define %heading-numbers% #f)
+  5 pages; the headings: Keeping | The shelves | The words; the contents begin: Keeping ... 3 | The shelves ... 3
+(define %contents-depth% 0)
+  4 pages; lines of contents: 0; the chapters begin: Keeping on page 2, Finding on page 4
+(define %contents-depth% 1)
+  4 pages; lines of contents: 0
+(define %contents-depth% 1) (define %contents-from% 2)
+  5 pages; the contents: 1 Keeping ... 3 | 2 Finding ... 5
+(define %contents-title% "In this handbook")
+  5 pages; page 2 begins "In this handbook"
+(define %chapters% '())
+  4 pages; the chapters begin: Keeping on page 2, Finding on page 4; page 3: at its head "The Archive", at its foot 3
+(define %numbered% '("handbook" "chapter")) (define %contents-from% 2)
+  5 pages; the headings: 1 Keeping | The shelves | The words; the contents: 1 Keeping ... 3 | 2 Finding ... 5
+(define %show-meta% #t)
+  5 pages; page 2 begins "archive" "upkeep" "Contents"; in the first chapter: "The archivestore is copied every"
+-- the title of a chapter hinted as a heading of the first level
+  (define %chapters% '())
+  (element (chapter title) (section-heading 1))
+  (element (section title) (section-heading (+ 1 (nested "section"))))
+  as it is made: 4 pages; the chapters begin: Keeping on page 2, Finding on page 3
+  with the chapter named there: 5 pages; the chapters begin: Keeping on page 3, Finding on page 5

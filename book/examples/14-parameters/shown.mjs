@@ -5,6 +5,7 @@
 // caret has a place in what a switch took from the page.
 import { dazy, dazy_files, set_alone, read, text_of, over, node_of, path_of } from './lab.mjs';
 import { lines } from './facts.mjs';
+import { feet } from './laid.mjs';
 
 const guide = { 'guide.xml': read('guide/guide.xml'), 'plan.svg': read('guide/plan.svg') };
 const param = text_of('docbook/dsssl/param.dsl');
@@ -46,7 +47,7 @@ for (const [name, element] of [['%show-comments%', 'remark'], ['%show-annotation
     const before = await editor.caret();
     await editor.insert('X');
     const after = await editor.caret(), kept = /<(remark|primary|para)>X/.test(await core.xml());
-    console.log(`${name} ${value}: the caret in the ${element === 'primary' ? 'index term' : element} ${before === null ? 'has no place on a page' : `stands on page ${before.page + 1}`}; `
+    console.log(`${name} ${value}: the caret in the ${element === 'primary' ? 'index term' : element} ${before === null ? 'has no place on a page' : `stands on page ${feet(editor.description)[before.page]}`}; `
       + `a character typed there is ${kept ? '' : 'NOT '}in the document, and ${before === null ? 'nothing shows it' : `the caret ${after && after.x > before.x ? 'moves on behind it' : 'stays where it was'}`}`);
   }
 }

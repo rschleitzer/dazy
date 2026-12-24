@@ -4,6 +4,7 @@
 // with the address of a link said in a footnote.
 import { dazy_files, set_alone, read, text_of, over } from './lab.mjs';
 import { lines } from './facts.mjs';
+import { feet } from './laid.mjs';
 
 const guide = new TextDecoder().decode(read('guide/guide.xml'));
 const more = Array.from({ length: 60 }, (_, n) => `<para>Paragraph ${n + 1} of sixty, so that the chapter is longer than a page: the tide tables of the west port, read from the top.</para>`).join('\n');
@@ -18,8 +19,10 @@ async function asked(define) {
   const mark = all.find(l => /twice a day ?1/.test(l.text)), note = all.find(l => /Nearly: a tidal day/.test(l.text));
   const chapter = all.filter(l => /^Paragraph \d+ of sixty/.test(l.text) || l === mark || /^tides --port/.test(l.text));
   const last = chapter.at(-1).number;
+  // (a page is said by the number it prints at its foot)
+  const printed = feet(description);
   const body_after = all.some(l => l.number === note.number && l.line[1] > note.line[1] && l.page.lines[0] !== l.line && /Paragraph|tides --port|Tide Tables/.test(l.text));
-  return `the chapter on pages ${chapter[0].number} to ${last}, the number of the footnote in the text on page ${mark.number}, its text ("${note.text}") on page ${note.number}: `
+  return `the chapter on pages ${printed[chapter[0].number - 1]} to ${printed[last - 1]}, the number of the footnote in the text on page ${printed[mark.number - 1]}, its text ("${note.text}") on page ${printed[note.number - 1]}: `
     + (note.number === mark.number && last > mark.number ? 'at the foot of the page its number is on' : note.number === last && !body_after ? 'behind the text of its chapter' : 'elsewhere');
 }
 const now = is('bop-footnotes');
