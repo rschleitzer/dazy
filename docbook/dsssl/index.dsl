@@ -306,7 +306,7 @@
   (if (and (> %index-columns% 1) (= %page-n-columns% 1))
       (make display-group
         column-set: (index-column-set (inherited-start-indent))
-        balance-columns?: %page-balance-columns?%
+        balance-columns?: %index-balance-columns%
         content)
       content))
 
@@ -358,7 +358,9 @@
             font-family-name: %title-font-family%
             font-weight: 'bold
             keep-with-next?: #t
-            space-before: %block-sep%
+            ;; (the first stands at the head of the columns: no room
+            ;; over it, or the first column begins lower than the next)
+            space-before: (if before %block-sep% 0pt)
             space-after: (/ %para-sep% 2)
             (literal (cond ((equal? letter "") (gentext "index-symbols" index))
                            ((equal? letter "0") (gentext "index-numbers" index))

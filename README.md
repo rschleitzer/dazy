@@ -2213,15 +2213,21 @@ one's own says again, and lists the parameters.
   write are English or German by `xml:lang`.
 - **What belongs together stays on a page**: a heading with what follows
   it, a figure with its title, the head of a table with its first row, a
-  reference page shorter than a page, and a listing of up to ten lines
-  (`%verbatim-keep-lines%`: a book of 520 pages with 2,300 listings is 1
-  page longer by it -- with thirty lines it is 24). A row of a table that
-  no page holds is divided, so a listing longer than a page has its line
-  numbers and the marks of its callouts beside it too.
+  reference page shorter than a page, and a paragraph that ends with a
+  colon with the listing, the list, the figure or the table it announces
+  (`%lead-in-colon%`); a listing is divided with no fewer than three
+  lines at the foot of a page and at the head of the next
+  (`%verbatim-min-lines%`), so one of five lines is not divided at all.
+  With two books of 535 and of 224 pages: as many pages and one fewer, a
+  paragraph with a colon the last line of 8 pages and of none where it
+  was of 63 and of 14. A row of a table that no page holds is divided, so
+  a listing longer than a page has its line numbers and the marks of its
+  callouts beside it too.
 - **Columns, frames, shades and parted words are parameters**: the text
   of a page and a title page in columns (`%page-n-columns%`,
-  `%titlepage-n-columns%`), the index in as many as `%index-columns%`
-  says; a shade behind a listing (`%shade-verbatim%`), a frame around a
+  `%titlepage-n-columns%`; a picture is as wide as its column), the
+  index in as many as `%index-columns%` says, of one height on its last
+  page; a shade behind a listing (`%shade-verbatim%`), a frame around a
   sidebar and around a note (`%sidebar-frame%`, `%admon-frame%`), drawn
   from page to page; words parted where a line ends (`%hyphenation%`) by
   the patterns of the language the document and each of its elements say
@@ -2265,7 +2271,9 @@ one's own says again, and lists the parameters.
   book of 130 pages with them in 0.17 s where it takes 0.43 s with those.
 
 *Not here:* HTML; what the engine does not do yet -- floats, margins that
-change sides, a mark where a long line of a listing was broken, a table
+change sides, a mark or an indent where a long line of a listing was
+broken, a paragraph kept with a listing that has numbers beside it and
+is divided, a table
 taken from one column to the next (so the word of an entry of the index is
 said again where its lines go on only in an index of one column,
 `%index-repeat-primary%`), a matrix; `olink` resolved; an index of

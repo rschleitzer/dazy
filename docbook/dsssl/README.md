@@ -198,7 +198,9 @@ They are made for a page that is edited.
   (`%index-columns%`, `%index-column-sep%`; `column-set:` on the group of
   its lines, so the heading goes across the page), an index written out in
   the document as one made of the terms. The columns are of one height on
-  its last page where `%page-balance-columns?%` says so. In an index of
+  its last page (`%index-balance-columns%`), and the first heading has no
+  room over it: both columns begin at one height under the title. In an
+  index of
   ONE column the word of an entry can be said again where its lines go on,
   on the next page (`%index-repeat-primary%`): the entry is a table then
   and its word the head, which the engine sets again -- not in columns,
@@ -218,28 +220,43 @@ They are made for a page that is edited.
 - **What belongs together stays on one page.** A heading and the title
   of a formal object stay with what follows them (`keep-with-next?:`), a
   figure with its title is not divided, a reference page that is shorter
-  than a page stands on one (`%refentry-keep%`), and so does a listing of
-  up to `%verbatim-keep-lines%` lines (`keep: 'page`): where the rest of a
-  page does not hold it, it begins the next. That leaves room at the foot
-  of pages, the more the longer the listings are that are kept: the
-  default is 10 lines (a book of 520 pages with 2,300 listings, four of
-  five no longer than that, is 1 page longer by it, and 24 pages longer
-  with 30 lines); `#f` divides every listing where the page ends, as 1.79
-  does.
+  than a page stands on one (`%refentry-keep%`).
+  **A paragraph that ends with a colon stays with the listing, the list,
+  the figure, the table or the example it announces** (`%lead-in-colon%`),
+  and so does one before a formula. The engine takes ALL of a paragraph
+  that is kept to the next page, so the rule is by the colon and not for
+  every paragraph before a listing: `%lead-in-max-length%` (off) adds
+  those of no more characters than it says, whatever they end with.
+  **A listing is divided so that at least `%verbatim-min-lines%` lines
+  stand at the foot of the page and at the head of the next**
+  (`orphan-count:`, `widow-count:`; 3), so one of fewer than twice as many
+  is not divided at all. `%verbatim-keep-lines%` (off) keeps every listing
+  of up to so many lines on one page (`keep: 'page`), which leaves more
+  room at the feet of pages. Measured with two books, of 535 and of 224
+  pages: with the colon and three lines they are 535 and 223 pages, a
+  paragraph that ends with a colon is the last line of 8 pages and of
+  none where it was of 63 and of 14, and fewer pages are less than half
+  full (22 and 17; 24 and 19); with the colon and every listing of up to
+  ten lines kept they were 539 and 225. What is NOT held: a paragraph
+  before a listing with numbers or marks beside it that is longer than
+  the rest of the page -- that listing is the row of a table.
 - **The pages of the text begin at 1 and go on through the chapters**
   (`%page-numbers-begin-with-text%`): the title page begins at i, the
   first chapter -- or the page of the first part -- says that its pages
   begin anew, and the engine goes on counting behind it. `#f`: a page
   says its place in the book, 5 behind iv. `%page-number-restart%` begins
-  every chapter at 1 as before.
+  every chapter at 1 -- every component that is numbered 1, 2, 3: a
+  preface goes on behind the pages before it, so no two pages before the
+  text have one number.
 - **Text in columns** (`%page-n-columns%`, `%page-column-sep%`,
   `%page-balance-columns?%`; `%titlepage-n-columns%` for a title page):
   the engine fills the columns of a page one after the other, with the
   head, the foot and the footnotes across them. The contents and the
-  lists of titles stay in one column.
+  lists of titles stay in one column, and a picture is no wider than its
+  column.
 - **A shade and a frame are a box** (`(make box display?: #t ...)`):
-  `%shade-verbatim%` lays a shade behind every listing
-  (`%shade-verbatim-color-rgb%`), `%sidebar-frame%` and `%admon-frame%`
+  `%shade-verbatim%` lays a shade behind every listing, one with numbers
+  or marks beside it too (`%shade-verbatim-color-rgb%`), `%sidebar-frame%` and `%admon-frame%`
   put a frame around a sidebar and around a note, a tip or a warning
   (`%frame-thickness%`; a warning's is twice as thick). What is in a box
   stands in from its edge by its OWN indents and spaces
@@ -264,7 +281,8 @@ They are made for a page that is edited.
 
 - **With an older engine** (before 2026-12-24) the same stylesheets set
   the same documents, and nothing is said: a listing is divided where the
-  page ends and a heading may be the last of its page, a frame is not
+  page ends and a heading or a paragraph with a colon may be the last of
+  its page, a frame is not
   drawn and a shade lies behind each paragraph by itself, there is one
   column, the pages behind the first chapter count on from where they are
   in the book only with `%page-numbers-begin-with-text%` `#f` (with `#t`
@@ -387,10 +405,9 @@ in the order of the document (`%titlepage-in-info-order%` `#t`), no least
 room between lines is asked (`%min-leading%` `#f`; 2pt), the mark of a
 callout is a number in parentheses (`%callout-fancy-bug%` `#f`: few fonts
 have the circles), an admonition has no picture by default as there, a
-short listing stays on one page (`%verbatim-keep-lines%` `10`; 1.79 keeps
-none), and the columns of an index are balanced only where
-`%page-balance-columns?%` says so (1.79 sets its index in two columns
-too).
+listing is not divided with fewer than three lines on a page
+(`%verbatim-min-lines%`; 1.79 divides anywhere), and a paragraph that ends
+with a colon stays with what it announces (`%lead-in-colon%`).
 
 **New, or under another name:**
 
@@ -408,10 +425,12 @@ too).
 | a long line of a listing runs over the margin | `%verbatim-wrap%` (`#t`: it is broken) |
 | no index is made (a script makes one of the HTML) | `%index-file-by-letters%`, for the index made of the index terms |
 | the pages begin anew at the first chapter, always | `%page-numbers-begin-with-text%` (`#t`: i, ii before the text, then 1, 2, 3 through the chapters) |
-| the index in two columns, always | `%index-columns%`, `%index-column-sep%`, `%index-repeat-primary%` |
+| the index in two columns, always | `%index-columns%`, `%index-column-sep%`, `%index-balance-columns%`, `%index-repeat-primary%` |
+| a paragraph kept with the formula behind it | `%lead-in-colon%`, `%lead-in-max-length%`: with a listing, a list, a figure, a table, an example too |
+| a listing divided wherever the page ends | `%verbatim-min-lines%`, `%verbatim-keep-lines%` |
 | `%shade-verbatim%` of the HTML stylesheets | `%shade-verbatim%` for pages, with `%shade-verbatim-color-rgb%` |
 | a sidebar and an admonition between lines or bare | `%sidebar-frame%`, `%admon-frame%`, `%frame-thickness%`, `%frame-margin%` |
-| -- | `%math-font-family%`, `%graphic-max-height%`, `%verbatim-keep-lines%`, `%linenumber-max-lines%`, `%table-frame-default%`, `%table-rule-thickness%`, `%table-cell-margin%` |
+| -- | `%math-font-family%`, `%graphic-max-height%`, `%linenumber-max-lines%`, `%table-frame-default%`, `%table-rule-thickness%`, `%table-cell-margin%` |
 
 **Not here, and why:**
 
@@ -433,10 +452,13 @@ too).
 - **HTML.** These are stylesheets for pages.
 - **What the engine does not do yet**: floats (a figure stands where it
   is written, and is not divided), margins that change sides on a page
-  printed on both, a mark where a long line of a listing was broken, a
-  table taken from one column to the next (in columns a table that is
-  divided goes on on the next page), a matrix (`mml:mtable` is set in a
-  row), the degree of a root in the hook of its sign.
+  printed on both, a mark or an indent where a long line of a listing
+  was broken (`asis-wrap-char:` and `asis-wrap-indent:` are taken and
+  not done: what does not fit begins the next line at the margin, as a
+  line of the listing does), a paragraph kept with a table whose row is
+  divided, a table taken from one column to the next (in columns a table
+  that is divided goes on on the next page), a matrix (`mml:mtable` is
+  set in a row), the degree of a root in the hook of its sign.
 - **`olink` resolved** (an `olink` is its content, or its `targetptr`), and
   the named styles of `xrefstyle` (only `select:` and `template:`).
 - **An index of anything but the alphabet the stylesheet knows.** The
@@ -474,13 +496,17 @@ annotations and remarks on and off; `more.py` sets `more.xml` -- title
 pages, numbered listings, callouts, a reference page, a bibliography, an
 index made of the index terms, footnotes -- as it is and with one
 parameter after the other defined otherwise, and holds that the end of a
-sequence of pages costs no page, and what the engine is asked for: a
-listing of eight lines that is never divided and a heading that is never
-the last of its page, whatever the height of the page; a listing of
-ninety lines with its numbers, divided; a shade behind a listing and a
-frame around a sidebar and a note; text and a title page in two columns;
-the index in two columns, a page said once in it, the word of an entry
-said again in one column; the pages counted i, ii, 1, 2, 3; words parted
+sequence of pages costs no page, and what the engine is asked for: with
+the foot of the page moved line by line through a chapter, a listing of
+five lines that is never divided, one of eight never with fewer than
+three lines on a page, a heading and a paragraph with a colon that are
+never the last of their page; a listing of ninety lines with its
+numbers, divided; a shade behind a listing, with numbers too, and a
+frame around a sidebar and a note; text, a picture and a title page in
+two columns; the index in two columns that begin at one height, a page
+said once in it, the word of an entry said again in one column; the
+pages counted i, ii, 1, 2, 3, and a preface that goes on where every
+chapter begins at 1; words parted
 in a paragraph and a phrase that say the language a pattern file written
 by the test is for, and nowhere else; `stoppers.xml` is valid and full of what
 a stylesheet may stumble over. The files themselves are held to be ASCII

@@ -68,7 +68,8 @@
 ;; engine that does not go on counting behind a sequence that began anew.
 (define %page-numbers-begin-with-text% #t)
 
-;; Do the pages of every chapter begin at 1 again?
+;; Do the pages of every chapter begin at 1 again? (Of what is numbered 1,
+;; 2, 3: a preface goes on behind the pages before it.)
 (define %page-number-restart% #f)
 
 ;; Do the pages of every article of a book begin at 1 again?
@@ -83,8 +84,8 @@
 ;; The room between two columns.
 (define %page-column-sep% 0.5in)
 
-;; Are the columns of the last page of a chapter, and those of an index,
-;; of one height? (It takes the engine a while for a long index.)
+;; Are the columns of the last page of a chapter of one height? (An index
+;; has its own: %index-balance-columns%.)
 (define %page-balance-columns?% #f)
 
 ;; Is the title of the chapter at the head of its pages, from the second
@@ -448,10 +449,12 @@
 (define %verbatim-wrap% #t)
 
 ;; A listing of no more lines than this stands on ONE page -- where the
-;; rest of a page does not hold it, it begins the next --; a longer one is
-;; divided where a page ends. #f: every listing is divided, as 1.79 does.
-;; (The larger the number, the more room is left at the feet of pages.)
-(define %verbatim-keep-lines% 10)
+;; rest of a page does not hold it, it begins the next --, however a
+;; longer one is divided. #f: none is kept for its length;
+;; %verbatim-min-lines% says how a listing is divided, and keeps the
+;; shortest whole. (The larger the number, the more room is left at the
+;; feet of pages.)
+(define %verbatim-keep-lines% #f)
 
 ;; Have the lines of every program listing their numbers? (One listing
 ;; asks for its own with linenumbering="numbered".)
@@ -483,6 +486,13 @@
 
 ;; What stands between a line's number and the line.
 (define ($linenumber-space$) (literal "\U-00A0;"))
+
+;; Where a listing is divided, no fewer lines than this stand at the foot
+;; of the page and at the head of the next -- so one of fewer than twice
+;; as many is not divided at all. #f: it is divided at any line. (Of a
+;; listing that is one paragraph: one with numbers or marks beside it is
+;; the row of a table, divided where the page ends.)
+(define %verbatim-min-lines% 3)
 
 ;; A listing of more lines than this is not numbered; #f: every one is.
 ;; (The numbers are a column beside the listing, a table of one row: a
@@ -555,6 +565,9 @@
 ;; The room between the columns of an index.
 (define %index-column-sep% 18pt)
 
+;; Are the columns of an index of one height on its last page?
+(define %index-balance-columns% #t)
+
 ;; Is the word of an entry of the index said again where its lines go on,
 ;; on the next page? Only in an index of one column (%index-columns% 1):
 ;; the entry is a table then, and the engine does not take a table from
@@ -615,6 +628,17 @@
 
 ;; A picture is never higher than this.
 (define %graphic-max-height% 180mm)
+
+;; ==== What stays together
+
+;; Does a paragraph that ends with a colon stay on the page with the
+;; listing, the list, the figure, the table or the example that follows
+;; it?
+(define %lead-in-colon% #t)
+
+;; A paragraph of no more characters than this stays with such a thing
+;; behind it too, whatever it ends with; #f: none does.
+(define %lead-in-max-length% #f)
 
 ;; ==== Frames and shades
 

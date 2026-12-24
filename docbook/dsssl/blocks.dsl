@@ -39,10 +39,37 @@
              keep-with-next?: (leads-to-display? nd)
              (process-children))))))
 
-;; Is what follows this paragraph a formula it leads to? Then the two stay
-;; on one page.
+;; Does this paragraph lead to what follows it? Then the two stay on one
+;; page -- the paragraph is not the last of a page with what it announces
+;; at the head of the next. It leads to a formula; and to a listing, a
+;; list, a figure, a table or an example where it ends with a colon
+;; (%lead-in-colon%) or is no longer than %lead-in-max-length% characters:
+;; the engine takes ALL of a paragraph that is kept to the next page, so a
+;; long one would leave room at the foot of its page.
+(define %led-into%
+  '("programlisting" "screen" "synopsis" "literallayout" "programlistingco"
+    "screenco" "cmdsynopsis" "funcsynopsis" "classsynopsis" "address"
+    "itemizedlist" "orderedlist" "variablelist" "simplelist" "procedure"
+    "segmentedlist" "calloutlist" "glosslist" "qandaset"
+    "figure" "informalfigure" "example" "informalexample" "table"
+    "informaltable" "mediaobject" "screenshot" "blockquote"))
+
 (define (leads-to-display? nd)
-  (named? (next-element nd) '("informalequation" "equation")))
+  (let ((next (next-element nd)))
+    (cond ((named? next '("informalequation" "equation")) #t)
+          ((not (named? next %led-into%)) #f)
+          (else
+           (let ((text (data nd)))
+             (or (and %lead-in-colon% (ends-with-colon? text))
+                 (and %lead-in-max-length%
+                      (<= (string-length text) %lead-in-max-length%))))))))
+
+;; Does a text end with a colon, white space behind it or not?
+(define (ends-with-colon? text)
+  (let loop ((i (- (string-length text) 1)))
+    (cond ((< i 0) #f)
+          ((member (string-ref text i) '(#\space #\U-0009 #\U-000A #\U-000D)) (loop (- i 1)))
+          (else (equal? (string-ref text i) #\:)))))
 
 ;; A paragraph with a title that runs into its first line.
 (element formalpara

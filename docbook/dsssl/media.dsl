@@ -39,8 +39,9 @@
                             (node-list-first nl)
                             any)))))))
 
-;; The picture itself: as wide as it says, else as wide as the text, never
-;; higher than %graphic-max-height%.
+;; The picture itself: as wide as it says, else as wide as the text -- as
+;; the column it stands in, where the text is in columns --, never higher
+;; than %graphic-max-height%.
 (define (picture data display?)
   (let* ((file (picture-file data))
          (percent (number-of (attr "scale" data) #f))
@@ -61,9 +62,9 @@
              entity-system-id: file
              display?: #t
              display-alignment: (picture-alignment align)
-             max-width: (if (and width (< width (- %text-width% (inherited-start-indent) (inherited-end-indent))))
+             max-width: (if (and width (< width (- (text-column-width data) (inherited-start-indent) (inherited-end-indent))))
                             width
-                            (- %text-width% (inherited-start-indent) (inherited-end-indent)))
+                            (- (text-column-width data) (inherited-start-indent) (inherited-end-indent)))
              max-height: (if depth depth %graphic-max-height%)
              scale: 'max-uniform))
           (else

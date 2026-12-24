@@ -55,7 +55,10 @@
        (or (and %page-numbers-begin-with-text%
                 (equal? format "1")
                 (first-numbered? nd))
+           ;; (only what is numbered 1, 2, 3: a preface goes on behind
+           ;; the pages before it, or the contents would name "i" twice)
            (and (own-pages? nd)
+                (equal? format "1")
                 (or (and %page-number-restart% (member (gi nd) %components%) #t)
                     (and %article-page-number-restart% (equal? (gi nd) "article")))))))
 
@@ -81,6 +84,23 @@
                        (if (node-list-empty? in) (loop (node-list-rest rest)) in))))
                 ((and (member g %components%) (not (front-matter? c))) c)
                 (else (loop (node-list-rest rest))))))))
+
+;; How wide a column of the text is where a node stands: the width of the
+;; text where there is one column; on a title page the columns are the
+;; title page's.
+(define (text-column-width #!optional (nd (current-node)))
+  (let ((columns (if (on-titlepage? nd) %titlepage-n-columns% %page-n-columns%)))
+    (if (> columns 1)
+        (/ (- %text-width% (* (- columns 1) %page-column-sep%)) columns)
+        %text-width%)))
+
+;; Is this node set on a title page -- in the info of a set, a book, a
+;; part or a reference?
+(define (on-titlepage? nd)
+  (let ((info (ancestor-named nd '("info"))))
+    (and (not (node-list-empty? info))
+         (named? (parent info) '("set" "book" "part" "reference"))
+         #t)))
 
 ;; Text in several columns is the engine's: so many on a page, so far
 ;; apart, the last page of a sequence with columns of one height.

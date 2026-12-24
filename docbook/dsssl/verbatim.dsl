@@ -20,39 +20,48 @@
          (numbers? (and beside? (numbered? nd)))
          (marks? (and beside? (not (node-list-empty? areas)))))
     (if (or numbers? marks?)
-        (make table
-          space-before: %block-sep%
-          space-after: %block-sep%
-          (if numbers?
-              (make table-column column-number: 1
-                width: (* (+ %linenumber-length% 1.5) 0.6 (* %bf-size% (verbatim-factor))))
-              (empty-sosofo))
-          (make table-column column-number: (if numbers? 2 1) width: (table-unit 1))
-          (if marks?
-              (make table-column column-number: (if numbers? 3 2) width: 3em)
-              (empty-sosofo))
-          (make table-row
+        (shaded nd
+          (make table
+            space-before: (if %shade-verbatim% %frame-margin% %block-sep%)
+            space-after: (if %shade-verbatim% %frame-margin% %block-sep%)
+            start-indent: (+ (inherited-start-indent) (if %shade-verbatim% %frame-margin% 0pt))
+            end-indent: (+ (inherited-end-indent) (if %shade-verbatim% %frame-margin% 0pt))
             (if numbers?
-                (bare-cell (with-mode line-numbers (process-node-list nd)))
+                (make table-column column-number: 1
+                  width: (* (+ %linenumber-length% 1.5) 0.6 (* %bf-size% (verbatim-factor))))
                 (empty-sosofo))
-            (bare-cell (listing-paragraph nd family mono? #f #f #f))
+            (make table-column column-number: (if numbers? 2 1) width: (table-unit 1))
             (if marks?
-                (bare-cell (with-mode line-marks (process-node-list nd)))
-                (empty-sosofo))))
-        (if %shade-verbatim%
-            ;; a shade behind it: a box, and the listing stands in from
-            ;; its edges by its own indents and spaces
-            (make box
-              display?: #t
-              box-type: 'background
-              background-color: (rgb (car %shade-verbatim-color-rgb%)
-                                     (cadr %shade-verbatim-color-rgb%)
-                                     (caddr %shade-verbatim-color-rgb%))
-              space-before: (if (first-in-item? nd) 0pt %block-sep%)
-              space-after: %block-sep%
-              keep: (if (short-listing? nd) 'page #f)
-              (listing-paragraph nd family mono? #t #t #t))
-            (listing-paragraph nd family mono? #t #t #f)))))
+                (make table-column column-number: (if numbers? 3 2) width: 3em)
+                (empty-sosofo))
+            (make table-row
+              (if numbers?
+                  (bare-cell (with-mode line-numbers (process-node-list nd)))
+                  (empty-sosofo))
+              (bare-cell (listing-paragraph nd family mono? #f #f #f))
+              (if marks?
+                  (bare-cell (with-mode line-marks (process-node-list nd)))
+                  (empty-sosofo)))))
+        (shaded nd
+          (listing-paragraph nd family mono? (not %shade-verbatim%) #t %shade-verbatim%)))))
+
+;; A listing with a shade behind it, where one is wanted
+;; (%shade-verbatim%): a box, and what is in it -- the listing, or the
+;; table of a listing with numbers or marks -- stands in from its edges by
+;; its own indents and spaces.
+(define (shaded nd content)
+  (if %shade-verbatim%
+      (make box
+        display?: #t
+        box-type: 'background
+        background-color: (rgb (car %shade-verbatim-color-rgb%)
+                               (cadr %shade-verbatim-color-rgb%)
+                               (caddr %shade-verbatim-color-rgb%))
+        space-before: (if (first-in-item? nd) 0pt %block-sep%)
+        space-after: %block-sep%
+        keep: (if (short-listing? nd) 'page #f)
+        content)
+      content))
 
 (define (first-in-item? nd)
   (and (member (gi (parent nd)) %marked-items%)
@@ -86,6 +95,8 @@
       quadding: 'start
       hyphenate?: #f
       keep: (if (short-listing? nd) 'page #f)
+      orphan-count: (listing-lines-together)
+      widow-count: (listing-lines-together)
       start-indent: (+ (inherited-start-indent)
                        (if shaded? %frame-margin% 0pt)
                        (* (string-length (lines-indent nd)) (if mono? 0.6 0.5) (listing-size nd mono?)))
@@ -137,6 +148,11 @@
 
 ;; Has this listing no more lines than are kept on one page
 ;; (%verbatim-keep-lines%)?
+;; How many lines of a listing that is divided stay together at the foot
+;; of a page and at the head of the next.
+(define (listing-lines-together)
+  (if %verbatim-min-lines% %verbatim-min-lines% 1))
+
 (define (short-listing? nd)
   (and %verbatim-keep-lines%
        (<= (line-count nd) %verbatim-keep-lines%)))

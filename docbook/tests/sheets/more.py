@@ -243,13 +243,14 @@ def main():
         one = printed(plain, page_of(plain, 'Tides come and go.'))
         want = ['Numbers', '42fathoms,' + one, 'M', 'Moon;seetides', 'T', f'tides,{one}', f'neap,{number};seealsomoon', f'spring,{one}\u2013{number}', f'Tides,{number}']
         check(made == want, f'the index made of the index terms is not {want}: {made}')
-        # in two columns under its heading, the second beginning as high as
-        # the first -- and of one height where the columns are balanced
-        balanced = pages('%page-balance-columns?% #t')
-        tops = lambda column: sorted(op[2] for op in texts(balanced[index]) if 60000 < op[2] < 780000 and op[4] < 15000 and (op[1] >= 297000) == column) if index < len(balanced) else []
-        left, right = tops(False), tops(True)
-        check(len(left) > 0 and len(right) > 0 and abs(left[0] - right[0]) < 20000 and abs(len(set(left)) - len(set(right))) <= 3,
-              f'the index is not in two columns of one height: {len(set(left))} and {len(set(right))} lines')
+        # in two columns under its heading, of one height, the second
+        # beginning as high as the first (no room over the first heading)
+        tops = lambda all_pages, column: sorted(op[2] for op in texts(all_pages[index]) if 60000 < op[2] < 780000 and op[4] < 15000 and (op[1] >= 297000) == column) if index < len(all_pages) else []
+        left, right = tops(plain, False), tops(plain, True)
+        check(len(left) > 0 and len(right) > 0 and abs(left[0] - right[0]) < 2000 and abs(len(set(left)) - len(set(right))) <= 3,
+              f'the index is not in two columns of one height that begin at one height: {len(set(left))} and {len(set(right))} lines, from {left[:1]} and {right[:1]}')
+        filled = pages('%index-balance-columns% #f')
+        check(len(tops(filled, False)) > 0 and not tops(filled, True), '%index-balance-columns% #f: the few lines of the index do not all stand in its first column')
         single = pages('%index-columns% 1')
         check(index < len(single) and not any(op[1] >= 297000 for op in texts(single[index]) if 60000 < op[2] < 780000 and op[4] < 15000 and op[6] not in ('.',)),
               '%index-columns% 1: the index is not in one column')
@@ -367,33 +368,58 @@ def main():
     check(word(styled, 'Slack') is not None and abs(word(styled, 'Slack')[1] - 45 / 25.4 * 72000) < 100 and word(plain, 'Slack')[1] > 250000, '%epigraph-start-indent%: how far an epigraph stands in')
 
     # ---- what the engine holds together
-    #      (a chapter with a listing of eight lines and a heading, the foot
-    #      margin moved through more than a page's worth of lines: the
-    #      listing is never divided, the heading never the last of a page)
+    #      (a chapter with a listing of five lines, one of eight, a paragraph
+    #      that leads to a list and a heading, the foot margin moved through
+    #      more than a page's worth of lines)
     head = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE %s SYSTEM "dazy.dtd">\n<%s xmlns="http://docbook.org/ns/docbook" version="5.2"%s><title>%s</title>\n'
     lined = lambda count, said: ''.join(f'<para>{said} {i} of the chapter.</para>\n' for i in range(1, count + 1))
     kept = os.path.join(work, 'more-kept.xml')
     with open(kept, 'w') as out:
-        out.write(head % ('chapter', 'chapter', '', 'Kept') + lined(24, 'Line')
+        out.write(head % ('chapter', 'chapter', '', 'Kept') + lined(16, 'Line')
+                  + '<programlisting>' + '\n'.join(f'five{i}' for i in range(1, 6)) + '</programlisting>\n'
+                  + lined(3, 'Then') + '<para>Announced here:</para>\n'
                   + '<programlisting>' + '\n'.join(f'listed{i}' for i in range(1, 9)) + '</programlisting>\n'
-                  + lined(4, 'Between') + '<section><title>Held heading</title><para>Under it.</para></section>\n</chapter>\n')
+                  + lined(3, 'Between') + '<para>Plainly led</para>\n<itemizedlist><listitem><para>Itemone</para></listitem><listitem><para>Itemtwo</para></listitem></itemizedlist>\n'
+                  + '<section><title>Held heading</title><para>Under it.</para></section>\n</chapter>\n')
 
     def where(all_pages, said):
         return sorted({n for n, page in enumerate(all_pages) for op in texts(page) if op[6] in said})
 
-    divided, alone, loose = [], [], 0
-    for step in range(14):
-        margin = 60 + step * 12
+    def parts(all_pages, said):
+        return [len([op for op in texts(page) if op[6] in said]) for page in all_pages if any(op[6] in said for op in texts(page))]
+
+    five, eight = [f'five{i}' for i in range(1, 6)], [f'listed{i}' for i in range(1, 9)]
+    divided, few, parted, alone, led, as_one, single, loose_lead, short_led, short_loose = [], [], 0, [], [], [], 0, 0, [], 0
+    for step in range(32):
+        margin = 60 + step * 11
         got = pages(f'%bottom-margin% {margin}pt', of=kept)
-        if len(where(got, [f'listed{i}' for i in range(1, 9)])) != 1:
+        if len(parts(got, five)) != 1:
             divided.append(margin)
+        if min(parts(got, eight)) < 3:
+            few.append(margin)
+        parted += len(parts(got, eight)) > 1
         if where(got, ['Held']) != where(got, ['Under']):
             alone.append(margin)
-        got = pages(f'%bottom-margin% {margin}pt', '%verbatim-keep-lines% #f', of=kept)
-        loose += len(where(got, [f'listed{i}' for i in range(1, 9)])) > 1
-    check(not divided, f'a listing of eight lines is divided between two pages with a foot margin of {divided} pt')
+        if where(got, ['Announced']) != where(got, ['listed1']):
+            led.append(margin)
+        short_loose += where(got, ['Plainly']) != where(got, ['Itemone'])
+        got = pages(f'%bottom-margin% {margin}pt', '%verbatim-keep-lines% 10', of=kept)
+        if len(parts(got, eight)) != 1:
+            as_one.append(margin)
+        got = pages(f'%bottom-margin% {margin}pt', '%verbatim-min-lines% #f', '%lead-in-colon% #f', of=kept)
+        single += min(parts(got, eight)) < 3 or min(parts(got, five)) < 3
+        loose_lead += where(got, ['Announced']) != where(got, ['listed1'])
+        got = pages(f'%bottom-margin% {margin}pt', '%lead-in-max-length% 40', of=kept)
+        if where(got, ['Plainly']) != where(got, ['Itemone']):
+            short_led.append(margin)
+    check(not divided, f'a listing of five lines is divided between two pages with a foot margin of {divided} pt')
+    check(not few and parted > 0, f'a listing of eight lines is divided {parted} times, with fewer than three lines on one of its pages at a foot margin of {few} pt')
+    check(not as_one, f'%verbatim-keep-lines% 10: a listing of eight lines is divided with a foot margin of {as_one} pt')
+    check(single > 0, '%verbatim-min-lines% #f: no listing has one or two lines alone at any foot margin tried -- nothing was held by the checks above')
     check(not alone, f'a heading is the last of its page, its paragraph on the next, with a foot margin of {alone} pt')
-    check(loose > 0, '%verbatim-keep-lines% #f: the listing is divided at no foot margin tried -- nothing was held by the check above')
+    check(not led, f'a paragraph that ends with a colon is the last of its page, its listing on the next, with a foot margin of {led} pt')
+    check(loose_lead > 0, '%lead-in-colon% #f: the paragraph is with its listing at every foot margin tried -- nothing was held by the check above')
+    check(short_loose > 0 and not short_led, f'%lead-in-max-length% 40: a short paragraph before a list is the last of its page with a foot margin of {short_led} pt (without it {short_loose} times)')
 
     # ---- a listing with numbers that is longer than a page: divided, its numbers beside its lines
     numbered_long = os.path.join(work, 'more-numbered.xml')
@@ -423,6 +449,12 @@ def main():
     check(not shades(bare) and len(shades(dressed)) > 0 and listed is not None
           and any(op[1] <= listed[1] and op[2] <= listed[2] - listed[4] * 0.7 and op[2] + op[4] >= listed[2] and op[5] == '#f0f0f0' for op in shades(dressed)),
           f'%shade-verbatim%: no shade behind the listing ({shades(dressed)[:2]})')
+    counted = pages('%shade-verbatim% #t', '%number-programlisting-lines% #t', of=boxed)
+    listed = word(counted, 'shaded')
+    number = next((op for page in counted for op in texts(page) if op[6].strip() == '1' and listed is not None and op[2] == listed[2]), None)
+    check(listed is not None and number is not None and number[1] < listed[1]
+          and any(op[1] <= number[1] and op[2] <= listed[2] - listed[4] * 0.7 and op[2] + op[4] >= listed[2] for op in shades(counted)),
+          f'%shade-verbatim%: no shade behind a listing with numbers ({shades(counted)[:2]})')
     check(not upright(bare) and len(level(bare)) == 2, f'as it is a sidebar stands between two lines and nothing has a frame ({len(upright(bare))}, {len(level(bare))})')
     aside, note = word(dressed, 'Beside'), word(dressed, 'Framed')
 
@@ -445,6 +477,22 @@ def main():
     check(len(one_column) == 2 and len(two_columns) == 1 and len(right) > 15
           and abs(right[0][1] - (25 + 75 + 10) / 25.4 * 72000) < 200,
           f'%page-n-columns% 2: the text is not in two columns 10 mm apart ({len(one_column)} and {len(two_columns)} pages, {len(right)} lines at the right)')
+
+    # ---- a picture in columns is no wider than its column
+    core = os.path.join(os.path.dirname(document), 'core.xml')
+    drawn = lambda all_pages: [x for page in all_pages for op in page['ops'] if op[0] == 'path' for x in op[7][1::3] if isinstance(x, (int, float))]
+    wide, narrow = drawn(pages(of=core)), drawn(pages('%page-n-columns% 2', of=core))
+    column = (453543 - 36000) / 2
+    check(len(wide) > 1 and len(narrow) > 1 and max(wide) - min(wide) > column and max(narrow) - min(narrow) < column
+          and (max(narrow) < 70866 + column + 1000 or min(narrow) > 70866 + column + 35000),
+          f'a picture in two columns is wider than its column or lies over both: from {min(narrow, default=0) / 1000:.0f} to {max(narrow, default=0) / 1000:.0f} pt')
+
+    # ---- every chapter numbered from 1: the preface goes on behind the pages before it
+    restarted = pages('%page-number-restart% #t', of=core)
+    by_chapter = [printed(restarted, n + 1) for n in range(len(restarted))]
+    roman = [foot for foot in by_chapter if foot and set(foot) <= set('ivx')]
+    check(len(roman) > 3 and len(set(roman)) == len(roman) and by_chapter.count('1') > 1,
+          f'%page-number-restart%: a page before the text has the number of another, or the chapters do not begin at 1: {by_chapter}')
 
     # ---- a page said once in the index
     once = os.path.join(work, 'more-once.xml')
