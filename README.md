@@ -1545,6 +1545,58 @@ stylesheets into the directory of a book, and nothing says that a copy
 there is older than this one. The Schematron rules of DocBook are held
 nowhere.
 
+## DocBook's stylesheets
+
+`docbook/dsssl/` holds the dazy stylesheets for DocBook: DSSSL stylesheets
+for DocBook 5.2.1 as `docbook/dazy.dtd` declares it, written new for dazzle
+and for a page that is edited -- `dazy.dsl` with a file for each subject,
+and two small stylesheets over it as examples (`scaly.dsl`, `standard.dsl`).
+`docbook/xml.dcl` is the SGML declaration a document is read with.
+`docbook/dsssl/README.md` says how the rules are made, what a stylesheet of
+one's own says again, and lists the parameters.
+
+- **A book, an article, any element by itself is set**: a title page out of
+  `info`, the contents with their pages, chapters, appendices and sections
+  numbered, figures, tables, examples and equations numbered in their
+  chapter, cross references that say what they refer to, footnotes,
+  admonitions, the lists, CALS and HTML tables, listings, pictures, MathML,
+  synopses, bibliographies, reference pages; in the PDF the links and the
+  outline; at the head of a page its chapter, at the foot its number. The
+  words the stylesheets write are English or German by `xml:lang`.
+- **Every element that takes text has its place on the page, empty too**
+  -- 180 of the 196 that take text; the other 16 describe the document and
+  are on no page (`titleabbrev`, `alt`, the signs of MathML and a few of
+  `info`) or are on one only when asked for: the stylesheets have a switch
+  each for remarks, for annotations and for index terms, and an
+  `indexterm` that is shown stands where it is in the text, small and
+  between angle marks, each of its parts a place of the page. A title is
+  set by its own rule, the mark of an item by the item's first paragraph,
+  a line the stylesheet writes itself in a mode: no element that holds
+  paragraphs is one.
+- **Nothing the document type takes is refused**: a document for each of
+  the 412 elements is set without a message, and through the editor 219
+  elements of the catalogue come in behind a paragraph and at the caret in
+  one, each set, with the caret on its page.
+- **Against the DocBook DSSSL Stylesheets 1.79**, with three books: every
+  character those show is shown; the stylesheets are 3,900 lines with two
+  languages where those are 21,600 without their 38, a book is opened in
+  a little over half the time, and the engine keeps 33 MB for them where
+  it keeps 77.
+- **The names of the parameters are those of 1.79** where the meaning is
+  the same.
+
+*Not here:* HTML; footnotes at the foot of the page (they stand behind
+their chapter); page numbers that go on behind the pages numbered i, ii,
+iii; line numbers in listings and callout areas; an index made from
+`indexterm`; columns, floats, hyphenation; `xrefstyle`, `olink` resolved;
+some eighty parameters of 1.79 (listed in `docbook/dsssl/README.md`); a
+rule of their own for 83 of the 412 elements, which the `default` rule sets
+readably and so that they can be edited, and nothing more; MathML edited
+on the page. The application does not lay these stylesheets under a
+document yet: a document names its stylesheet, as before; and its handles
+say of an index term that it goes as a whole, so the parts of one that is
+shown are written on the page only by an editor whose handles do not.
+
 ## The book
 
 `book/` is The dazy Book, a first draft, written in DocBook 5.0 and edited

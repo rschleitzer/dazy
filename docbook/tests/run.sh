@@ -23,6 +23,21 @@
 #      model that is not deterministic only for an element a document uses.
 #      The engine's parser checks every model when it reads the DTD.
 #
+#   5. The stylesheets (../dsssl), where the engine is named -- `dazzle`
+#      as the parser, or DAZY_ENGINE: names.dsl is what names.py makes of
+#      the document type; every document of 2, 3 (looser/) and 4 is set to
+#      a PDF with exit status 0 and without a message -- nothing the
+#      document type takes is refused; sheets/core.py asks the pages of
+#      sheets/core.xml what they must say; the two stylesheets over the
+#      main one set it too; and sheets/places.py asks whether every
+#      element that takes text has a place on the pages, empty and filled;
+#      sheets/stoppers.xml -- valid, and full of what a stylesheet may
+#      stumble over -- is set by all three; sheets/switches.py sets
+#      sheets/switches.xml with each switch for index terms, annotations
+#      and remarks on and off.
+#      (The editor over these stylesheets is tests/editor.mjs, run with
+#      the editor's other tests under node.)
+#
 # Needs python3 and xmllint. Exit status 0 when nothing failed.
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -124,6 +139,99 @@ if python3 -I "$HERE/every-element.py" "$DTD" "$WORK/every" > "$WORK/every.txt";
   echo "ok    $count documents, one for each element declared"
 else
   fail "every-element.py"
+fi
+
+echo
+echo "== The stylesheets"
+ENGINE="${DAZY_ENGINE:-}"
+if [ -z "$ENGINE" ]; then case "$(basename "${PARSER:-none}")" in *dazzle*) ENGINE="$PARSER" ;; esac; fi
+SHEETS="$HERE/../dsssl"
+OUTFIT_DCL="$HERE/../xml.dcl"
+# What the engine says when it sets a document to a PDF with a stylesheet:
+# nothing, where all is well.
+set_says() {
+  local said
+  said="$(cd "$(dirname "$2")" && SP_ENCODING=utf-8 "$ENGINE" -t pdf -o "$WORK/set.pdf" -d "$1" "$OUTFIT_DCL" "$(basename "$2")" 2>&1)"
+  local status=$?
+  if [ $status -ne 0 ] || [ -n "$said" ]; then echo "status $status: $(echo "$said" | head -1)"; fi
+}
+if [ -z "$ENGINE" ]; then
+  echo "SKIPPED  the stylesheets: no engine named (DAZY_ENGINE, or dazzle as the parser)"
+  skipped="$skipped stylesheets"
+elif [ ! -x "$ENGINE" ]; then
+  echo "run.sh: no program at $ENGINE" >&2; exit 2
+else
+  if python3 -I "$SHEETS/names.py" "$DTD" --print | cmp -s - "$SHEETS/names.dsl"; then
+    echo "ok    names.dsl is what names.py makes of the document type"
+  else
+    fail "names.dsl is not what names.py makes of dazy.dtd: python3 -I dsssl/names.py dazy.dtd"
+  fi
+  count=0
+  for document in "$HERE"/*.xml "$HERE"/looser/*.xml; do
+    said="$(set_says "$SHEETS/dazy.dsl" "$document")"
+    if [ -n "$said" ]; then fail "${document#"$HERE"/} is not set: $said"; else count=$((count + 1)); fi
+  done
+  echo "ok    $count documents of this directory and of looser/ set to a PDF, without a message"
+  if [ -f "$WORK/every.txt" ] && ls "$WORK"/every/*.xml > /dev/null 2>&1; then
+    count=0
+    for document in "$WORK"/every/*.xml; do
+      said="$(set_says "$SHEETS/dazy.dsl" "$document")"
+      if [ -n "$said" ]; then fail "the document for $(basename "$document" .xml) is not set: $said"; else count=$((count + 1)); fi
+    done
+    echo "ok    $count documents, one for each element declared, set to a PDF, without a message"
+    if python3 -I "$HERE/sheets/places.py" "$ENGINE" "$SHEETS/dazy.dsl" "$OUTFIT_DCL" "$WORK/every" > "$WORK/places.txt"; then
+      sed 's/^/ok    /' "$WORK/places.txt"
+    else
+      grep -v '^FAIL' "$WORK/places.txt" | sed 's/^/      /'
+      while read -r line; do fail "${line#FAIL  }"; done < <(grep '^FAIL' "$WORK/places.txt")
+    fi
+    # what a switch of the stylesheets gives a place: the parts of an index term
+    if python3 -I "$HERE/sheets/places.py" "$ENGINE" "$SHEETS/dazy.dsl" "$OUTFIT_DCL" "$WORK/every" --define '(define %show-indexterms% #t)' --only primary,secondary,tertiary,see,seealso > "$WORK/places.txt"; then
+      echo "ok    with %show-indexterms%: $(cat "$WORK/places.txt")"
+    else
+      while read -r line; do fail "with %show-indexterms%: ${line#FAIL  }"; done < <(grep '^FAIL' "$WORK/places.txt")
+    fi
+  fi
+  # the switches for what is in a document for whoever writes it
+  said="$(dtd_says "$HERE/sheets/switches.xml")"
+  if [ -n "$said" ]; then fail "sheets/switches.xml is not valid: $(echo "$said" | head -1)"; fi
+  if python3 -I "$HERE/sheets/switches.py" "$ENGINE" "$SHEETS/dazy.dsl" "$OUTFIT_DCL" "$HERE/sheets/switches.xml" "$WORK" > "$WORK/switches.txt"; then
+    echo "ok    $(cat "$WORK/switches.txt")"
+  else
+    while read -r line; do fail "switches.xml: ${line#FAIL  }"; done < "$WORK/switches.txt"
+  fi
+  # The files of the stylesheets are read as SGML: a less-than sign before
+  # a letter, an exclamation mark, a question mark or a slash and an
+  # ampersand before a letter are markup there, in a string and in a comment
+  # too, and what they swallow is lost without a message. And they are ASCII.
+  markup="$(cd "$SHEETS" && grep -nE '<[!?/A-Za-z]|&[A-Za-z#]' param.dsl lib.dsl names.dsl text*.dsl labels.dsl pages.dsl book.dsl contents.dsl sections.dsl blocks.dsl lists.dsl verbatim.dsl tables.dsl inlines.dsl links.dsl media.dsl math.dsl synopses.dsl apparatus.dsl others.dsl | head -3)"
+  if [ -n "$markup" ]; then fail "markup in a file of the stylesheets: $markup"; fi
+  beyond="$(python3 -I -c 'import sys
+for path in sys.argv[1:]:
+    for number, line in enumerate(open(path, "rb"), 1):
+        if any(byte > 126 or (byte < 32 and byte not in (9, 10, 13)) for byte in line):
+            print(f"{path}:{number}")
+            break' "$SHEETS"/*.dsl | head -3 | tr '\n' ' ')"
+  if [ -n "$beyond" ]; then fail "a character beyond ASCII in a file of the stylesheets: $beyond"; fi
+  [ -n "$markup$beyond" ] || echo "ok    the files of the stylesheets are ASCII and hold no markup in their text"
+  if python3 -I "$HERE/sheets/core.py" "$ENGINE" "$SHEETS/dazy.dsl" "$OUTFIT_DCL" "$HERE/sheets/core.xml" "$WORK" > "$WORK/core.txt"; then
+    echo "ok    $(cat "$WORK/core.txt")"
+  else
+    while read -r line; do fail "core.xml: ${line#FAIL  }"; done < "$WORK/core.txt"
+  fi
+  for over in scaly.dsl standard.dsl; do
+    said="$(set_says "$SHEETS/$over" "$HERE/sheets/core.xml")"
+    if [ -n "$said" ]; then fail "core.xml is not set by $over: $said"; else echo "ok    core.xml set by $over, a stylesheet over the main one"; fi
+  done
+  # what the document type takes and a stylesheet may stumble over
+  said="$(dtd_says "$HERE/sheets/stoppers.xml")"
+  if [ -n "$said" ]; then fail "sheets/stoppers.xml is not valid: $(echo "$said" | head -1)"; fi
+  count=0
+  for sheet in dazy.dsl scaly.dsl standard.dsl; do
+    said="$(set_says "$SHEETS/$sheet" "$HERE/sheets/stoppers.xml")"
+    if [ -n "$said" ]; then fail "sheets/stoppers.xml is not set by $sheet: $said"; else count=$((count + 1)); fi
+  done
+  [ "$count" -lt 3 ] || echo "ok    stoppers.xml set by all three: references that name nothing, numbers that are none, cells that name no column"
 fi
 
 echo

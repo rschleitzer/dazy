@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE book SYSTEM "../../dazy.dtd">
+<!-- What the document type takes and a stylesheet may stumble over: links
+     and references that name nothing or the wrong thing, attributes whose
+     values are no numbers, tables whose cells name columns that are not
+     there, titles without text, a language without words. Every case here
+     is valid; none may stop the engine or make it say anything. -->
+<book xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" version="5.2">
+  <title></title>
+  <chapter xml:id="c1">
+    <title></title>
+    <para xml:id="p1">A <link>link without a target</link>, an <olink>olink without one</olink>, an
+      <olink targetdoc="other" targetptr="there"/>, a reference to an item of a list of bullets:
+      <xref linkend="item"/>, one with the text of another element: <xref linkend="p1" endterm="t2"/>, one
+      to a paragraph: <xref linkend="p1"/>, one to nothing at all: <xref/>, to an entry of the bibliography: <xref linkend="b1"/>, the
+      mark of a footnote that is none: <footnoteref linkend="p1"/>, a <citation>citation of nothing</citation>,
+      a link out <link xlink:href=""/> without an address, <emphasis/> without text, <quote/>, a
+      <tag class="comment"/>, a <trademark class="service"/> and a <keycombo action="other"><keycap>A</keycap><keycap>B</keycap></keycombo>.</para>
+    <formalpara><title></title><para>A paragraph whose title has no text.</para></formalpara>
+    <itemizedlist mark="unknown"><listitem xml:id="item"><para>An item.</para></listitem><listitem><programlisting/></listitem></itemizedlist>
+    <orderedlist numeration="upperroman" startingnumber="x"><listitem><para/></listitem>
+      <listitem><orderedlist inheritnum="inherit" continuation="continues"><listitem><para>Deep.</para></listitem></orderedlist></listitem></orderedlist>
+    <simplelist><member>one</member><member/></simplelist>
+    <simplelist type="horiz" columns="many"><member>one</member><member>two</member></simplelist>
+    <variablelist termlength="2in"><varlistentry><term/><listitem><para/></listitem></varlistentry></variablelist>
+    <mediaobject><imageobject><imagedata fileref="plan.svg" scale="big" width="wide" depth="deep"/></imageobject></mediaobject>
+    <mediaobject><imageobject><imagedata/></imageobject></mediaobject>
+    <mediaobject><imageobject><imagedata fileref="film.mov"/></imageobject></mediaobject>
+    <programlisting width="wide" startinglinenumber="x" linenumbering="numbered">kept
+  as it is</programlisting>
+    <table frame="all"><title></title>
+      <tgroup cols="x">
+        <colspec colname="a" colwidth="wide"/><colspec colnum="x" colname="b" colwidth="3*"/>
+        <spanspec spanname="ab" namest="a" nameend="nowhere"/>
+        <thead><row><entry colname="nowhere">Head</entry></row></thead>
+        <tbody>
+          <row><entry namest="nowhere" nameend="b">A span that begins nowhere</entry></row>
+          <row><entry spanname="none">A span that is not declared</entry><entry morerows="x">Rows</entry><entry>One cell too many</entry></row>
+          <row><entry/></row>
+          <row><entrytbl cols="1"><tbody><row><entry>A table in a cell</entry></row></tbody></entrytbl><entry/></row>
+        </tbody>
+      </tgroup>
+    </table>
+    <informaltable>
+      <thead><tr><th>Head</th></tr></thead>
+      <tfoot><tr><td>Foot</td></tr></tfoot>
+      <tbody><tr><td colspan="x" rowspan="y">Body</td><td/></tr><tr><td/></tr></tbody>
+    </informaltable>
+    <cmdsynopsis><command/><arg choice="opt" rep="repeat"><synopfragmentref linkend="p1">not a fragment</synopfragmentref></arg></cmdsynopsis>
+    <note xml:lang="xx-YY"><para>A note in a language the stylesheets have no words for.</para></note>
+    <equation><title></title><mathphrase/></equation>
+    <qandaset defaultlabel="number"><qandaentry><question><para/></question><answer><para/></answer></qandaentry></qandaset>
+    <procedure><step><para/></step><step><substeps><step><para/></step></substeps></step></procedure>
+    <para xml:id="t2">The text of another element.</para>
+  </chapter>
+  <bibliography><biblioentry xml:id="b1"><title/></biblioentry></bibliography>
+  <index/>
+  <glossary><glossentry><glossterm/><glosssee otherterm="p1"/></glossentry></glossary>
+</book>

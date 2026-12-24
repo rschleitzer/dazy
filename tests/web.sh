@@ -60,6 +60,10 @@
 # name), the document set again with the stylesheet as it is typed, one the
 # engine refuses, saving; SKIPPED by name where the engine's directory has
 # no language server (dssslls.wasm, dssslls.mjs).
+# docbook/tests/editor.mjs: the editor over the dazy stylesheets for DocBook
+# (docbook/dsssl) with DocBook's own document type -- every element of the
+# catalogue that takes text comes in, is typed into, emptied and taken away
+# on the page --, with an engine that sets anew and with one that keeps.
 #
 # The engine: DAZZLE_WEB names a directory with engine.wasm, engine.mjs,
 # library.mjs and wasi.mjs (what dazzle's web/build.sh dazzle <dir> writes),
@@ -162,4 +166,9 @@ code=$?
 # the stylesheet beside its document
 "$NODE" --no-warnings tests/web/sheets.mjs "$WORK/core" "$engine" tests/data
 sheets=$?
-[ "$code" -eq 0 ] && [ "$sheets" -eq 0 ] && [ "$changes" -eq 0 ] && [ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$declared" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]
+# the editor over the stylesheets for DocBook
+"$NODE" --no-warnings docbook/tests/editor.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json docbook/dazy.dtd docbook/dsssl
+docsheets=$?
+"$NODE" --no-warnings docbook/tests/editor.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json docbook/dazy.dtd docbook/dsssl kept
+[ $? -eq 0 ] || docsheets=1
+[ "$docsheets" -eq 0 ] && [ "$code" -eq 0 ] && [ "$sheets" -eq 0 ] && [ "$changes" -eq 0 ] && [ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$declared" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]

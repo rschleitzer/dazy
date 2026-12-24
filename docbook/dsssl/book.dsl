@@ -1,0 +1,281 @@
+;; book.dsl -- sets, books, parts and what stands at their beginning; the
+;; components of a book.
+;;
+;; A title page is no rearrangement: it is the title, the subtitle and the
+;; info of the book set where the document has them, each by its own rule,
+;; on pages before the contents. What an author types into the title on
+;; the title page is typed into the book's title.
+
+(define %division-front% '("title" "subtitle" "titleabbrev" "info"))
+
+;; The children of a node whose names are among these, and those whose
+;; names are not.
+(define (children-in nd names)
+  (let loop ((nl (children nd)) (out (empty-node-list)))
+    (if (node-list-empty? nl)
+        out
+        (loop (node-list-rest nl)
+              (if (member (gi (node-list-first nl)) names)
+                  (node-list out (node-list-first nl))
+                  out)))))
+
+(define (children-except nd names)
+  (let loop ((nl (children nd)) (out (empty-node-list)))
+    (if (node-list-empty? nl)
+        out
+        (loop (node-list-rest nl)
+              (if (and (gi (node-list-first nl))
+                       (not (member (gi (node-list-first nl)) names)))
+                  (node-list out (node-list-first nl))
+                  out)))))
+
+(define (titlepage-wanted? nd)
+  (case (gi nd)
+    (("set") %generate-set-titlepage%)
+    (("book") %generate-book-titlepage%)
+    (("part" "reference") %generate-part-titlepage%)
+    (("article") %generate-article-titlepage%)
+    (else #f)))
+
+(define (contents-wanted? nd)
+  (case (gi nd)
+    (("set") %generate-set-toc%)
+    (("book") %generate-book-toc%)
+    (("part" "reference") %generate-part-toc%)
+    (("article") %generate-article-toc%)
+    (else #f)))
+
+;; -------------------------------------------------------- a set and a book
+
+(element set (division))
+(element book (division))
+
+(define (division)
+  (let* ((nd (current-node))
+         (front (children-in nd %division-front%))
+         (body (children-except nd %division-front%)))
+    (sosofo-append
+      (if (titlepage-wanted? nd)
+          (page-sequence "i" (empty-sosofo) (process-node-list front))
+          (empty-sosofo))
+      (if (contents-wanted? nd)
+          (page-sequence "i" (empty-sosofo) (contents nd))
+          (empty-sosofo))
+      (lists-of-titles nd)
+      (if (and (equal? (gi nd) "book") (not %component-pages%))
+          (page-sequence "1" (running-head nd) (process-node-list body))
+          (process-node-list body)))))
+
+;; ------------------------------------------------- a part and a reference
+
+(element part (part))
+(element reference (part))
+
+;; Where components have pages of their own a part has a page for its
+;; title and its introduction; else it is a heading in the flow.
+(define (part)
+  (let ((nd (current-node))
+        (front '("title" "subtitle" "titleabbrev" "info" "partintro")))
+    (if (and (own-pages? nd) (titlepage-wanted? nd))
+        (sosofo-append
+          (page-sequence "1" (empty-sosofo)
+            (sosofo-append
+              (process-node-list (children-in nd front))
+              (if (contents-wanted? nd) (contents nd) (empty-sosofo))))
+          (process-node-list (children-except nd front)))
+        (make display-group
+          space-before: (* 2 %block-sep%)
+          (process-children)))))
+
+(element partintro
+  (make display-group
+    space-before: (* 2 %block-sep%)
+    (process-children)))
+
+;; ----------------------------------------------------------- components
+
+(element preface (component))
+(element chapter (component))
+(element appendix (component))
+(element article (component))
+(element topic (component))
+(element colophon (component))
+(element dedication (component))
+(element acknowledgements (component))
+(element glossary (component))
+(element bibliography (component))
+(element index (component))
+(element setindex (component))
+(element refentry (component))
+
+;; A component: its pages, its children, and behind them the notes its
+;; text refers to.
+(define (component)
+  (let ((nd (current-node)))
+    (component-pages nd
+      (sosofo-append
+        (if (or (equal? (gi nd) "refentry") (node-list-empty? (title-of nd)))
+            (with-mode heading (process-node-list nd))
+            (empty-sosofo))
+        (process-children)
+        (notes-of nd)))))
+
+;; The heading the stylesheet writes for an element: in a mode, as every
+;; line it writes (see lib.dsl).
+(mode heading
+  (default
+    (let ((nd (current-node)))
+      (cond ((equal? (gi nd) "refentry") (refentry-heading nd))
+            ((equal? (gi nd) "revhistory")
+             (make paragraph
+               font-weight: 'bold
+               keep-with-next?: #t
+               (literal (gentext "revhistory" nd))))
+            (else (untitled-heading nd))))))
+
+;; A component the document gives no title -- a glossary, an index, a
+;; bibliography, a dedication -- has the word for it as its heading. (A
+;; chapter must have one; a preface without is a preface without.)
+(define (untitled-heading nd)
+  (if (named? nd '("glossary" "bibliography" "index" "setindex" "colophon" "toc" "acknowledgements"))
+      (component-heading (literal (element-word nd)))
+      (empty-sosofo)))
+
+;; ------------------------------------------------------------------- info
+
+;; The info of a set, a book, an article, a part is set, each child by its
+;; own rule; of anything else only the title and the subtitle are -- what
+;; else a chapter's or a section's info says is about the text and not of
+;; it.
+(element info
+  (let ((owner (parent (current-node))))
+    (if (named? owner '("set" "book" "article" "part" "reference"))
+        (process-children)
+        (process-node-list (children-in (current-node) '("title" "subtitle"))))))
+
+;; What of an info is for programs and for a library's catalogue.
+(element (info keywordset) (empty-sosofo))
+(element (info subjectset) (empty-sosofo))
+(element (info itermset) (empty-sosofo))
+(element (info titleabbrev) (empty-sosofo))
+(element (info cover) (empty-sosofo))
+(element (info extendedlink) (empty-sosofo))
+(element (info meta) (empty-sosofo))
+(element (info biblioid) (empty-sosofo))
+
+;; Is this element the first of an info that belongs on the back of a
+;; title page? It begins that page.
+(define %titlepage-verso%
+  '("copyright" "legalnotice" "pubdate" "date" "edition" "releaseinfo"
+    "revhistory" "publisher" "publishername" "printhistory" "abstract"
+    "bibliomisc" "volumenum" "seriesvolnums" "address"))
+
+(define (begins-verso? nd)
+  (and (equal? (gi (parent nd)) "info")
+       (named? (parent (parent nd)) '("set" "book"))
+       (member (gi nd) %titlepage-verso%)
+       (let loop ((nl (preced nd)))
+         (cond ((node-list-empty? nl) #t)
+               ((member (gi (node-list-first nl)) %titlepage-verso%) #f)
+               (else (loop (node-list-rest nl)))))))
+
+;; A line of a title page: who wrote the book, who published it, when.
+(define (titlepage-line size content)
+  (make paragraph
+    font-family-name: %title-font-family%
+    font-size: size
+    line-spacing: (leading size)
+    quadding: (if (member (gi (current-node)) %titlepage-verso%) 'start 'center)
+    space-before: (if (member (gi (current-node)) %titlepage-verso%) %para-sep% (* 2 %block-sep%))
+    break-before: (if (begins-verso? (current-node)) 'page #f)
+    content))
+
+;; Elements that are a line of their own in an info and a piece of text
+;; in a paragraph.
+(define (line-or-inline size)
+  (if (set-in-line? (current-node))
+      (make sequence (process-children))
+      (titlepage-line size (process-children))))
+
+(element author (line-or-inline (HSIZE 2)))
+(element editor (line-or-inline (HSIZE 2)))
+(element othercredit (line-or-inline (HSIZE 1)))
+(element collab (line-or-inline (HSIZE 1)))
+(element (info orgname) (titlepage-line (HSIZE 2) (process-children)))
+(element (info org) (titlepage-line (HSIZE 2) (process-children)))
+(element (info pubdate) (titlepage-line %bf-size% (process-children)))
+(element (info date) (titlepage-line %bf-size% (process-children)))
+(element (info edition) (titlepage-line %bf-size% (process-children)))
+(element (info releaseinfo) (titlepage-line %bf-size% (process-children)))
+(element (info publishername) (titlepage-line %bf-size% (process-children)))
+(element (info bibliomisc) (titlepage-line %bf-size% (process-children)))
+(element (info volumenum) (titlepage-line %bf-size% (process-children)))
+
+(element authorgroup
+  (if (set-in-line? (current-node))
+      (make sequence (process-children))
+      (make display-group (process-children))))
+
+;; "Copyright (c) 2026 the holder".
+(element copyright
+  (if (set-in-line? (current-node))
+      (make sequence
+        (literal (gentext "copyright") " \U-00A9; ")
+        (process-children))
+      (titlepage-line %bf-size%
+        (sosofo-append
+          (literal (gentext "copyright") " \U-00A9; ")
+          (process-children)))))
+
+(element (copyright year)
+  (make sequence
+    (process-children)
+    (literal (if (equal? (gi (next-element (current-node))) "year") ", " " "))))
+
+(element (copyright holder)
+  (make sequence
+    (process-children)
+    (literal (if (node-list-empty? (next-element (current-node))) "" ", "))))
+
+;; The name of a person: its parts with a space between them where the
+;; document has none.
+(element personname
+  (make sequence (process-children)))
+
+(element legalnotice
+  (make display-group
+    font-size: (* %bf-size% %smaller-size-factor%)
+    line-spacing: (leading (* %bf-size% %smaller-size-factor%))
+    space-before: %block-sep%
+    break-before: (if (begins-verso? (current-node)) 'page #f)
+    (process-children)))
+
+(element abstract
+  (make display-group
+    space-before: %block-sep%
+    space-after: %block-sep%
+    start-indent: (+ (inherited-start-indent) %blockquote-start-indent%)
+    end-indent: %blockquote-end-indent%
+    break-before: (if (begins-verso? (current-node)) 'page #f)
+    (process-children)))
+
+(element revhistory
+  (make display-group
+    space-before: %block-sep%
+    break-before: (if (begins-verso? (current-node)) 'page #f)
+    (if (node-list-empty? (title-of (current-node)))
+        (with-mode heading (process-node-list (current-node)))
+        (empty-sosofo))
+    (process-children)))
+
+(element revision
+  (make display-group
+    space-before: %para-sep%
+    (process-children)))
+
+(element (revision revnumber)
+  (make paragraph
+    font-weight: 'bold
+    keep-with-next?: #t
+    (literal (gentext "revision") " ")
+    (process-children)))
