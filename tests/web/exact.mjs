@@ -377,5 +377,87 @@ check(await core.xml(para) === whole, 'taken back');
   check((await tail(plain, p)).includes('H<emphasis>q</emphasis><subscript>2</subscript>O') && !(await plain.caret()).ink, `typed, it is there: ${await tail(plain, p)}`);
 }
 
+// ---- the caret in a paragraph without content ----
+//
+// The engine makes no line for a paragraph without content, and it is as
+// high as the line beside it -- which may be a heading's, or as here a
+// line of a listing: the caret in such a paragraph is as high as a line of
+// a paragraph like it.
+for (const exact of [true, false]) {
+  const of = await editor_given({ ...handles, exact }), kind = exact ? 'every place its own' : 'as a host has it';
+  let said = -1;
+  for (let e = 0, n = await of.core.elements(); e < n && said < 0; e++) {
+    const node = await of.core.element_node(e);
+    if (await of.core.name(node) === 'para' && (await of.core.xml(node)).includes('Its only paragraph.')) said = node;
+  }
+  await of.core.keep(0, said, await of.core.units(said), true); await of.core.keep(1, said, await of.core.units(said), true);
+  const text_line = (await of.caret()).height;
+  check(await of.enter(), `(${kind}) the Enter key at the end of the last paragraph before the listing`);
+  await of.fresh();
+  const { focus } = await of.selection(), empty = await of.core.element_index(focus.holder);
+  const made = of.geometry.lines.find(l => l.made && l.empty === empty), caret = await of.caret();
+  check(made && made.height > 0 && made.height !== text_line, `(${kind}) the paragraph that came in has no line of the engine's, and is as high as a line of another kind beside it: ${made?.height}, a line of a paragraph ${text_line}`);
+  check(caret && caret.height === text_line && caret.top === made?.top, `(${kind}) the caret in it is as high as a line of the paragraph before it (${text_line}): ${caret?.height}`);
+  await of.insert('x');
+  check((await of.caret()).height === text_line, `(${kind}) and as high when a character is typed`);
+  await of.undo(); await of.undo();
+}
+
+// ---- found over the end of a line of the file ----
+//
+// "with\n      <code>code" in the file is "with code" on the page: it is
+// found so and replaced, by an editor of either kind, with capitals as they
+// are or not; the lines of the file that are not in what is replaced stay.
+for (const exact of [true, false]) {
+  const of = await editor_given({ ...handles, exact }), kind = exact ? 'every place its own' : 'as a host has it';
+  const first = await (async () => {
+    for (let e = 0, n = await of.core.elements(); e < n; e++) {
+      const node = await of.core.element_node(e);
+      if (await of.core.name(node) === 'para') return node;
+    }
+  })();
+  const was = await of.core.xml(first), lines = text => text.replace(/\r/g, '');
+  check(/, with\n +<code>code and a /.test(lines(was)), `the first paragraph of the book is broken behind "with": ${was.slice(0, 120)}`);
+  for (const capitals of [false, true]) {
+    const how = `${kind}, ${capitals ? 'capitals as they are' : 'capitals or not'}`, options = { exact: capitals };
+    await of.go_to(await of.core.element_node(0));
+    let found = await of.find('with code', options);
+    let boxes = await of.selection_boxes();
+    check(found === 1 && /^with\s+code$/.test(await of.copy()) && boxes.length > 0, `(${how}) "with code" over the end of a line: ${found} ${JSON.stringify(await of.copy())}, ${boxes.length} boxes`);
+    // (the next place is none: once round, the same)
+    found = await of.find('with code', options);
+    check(found === 2 && /^with\s+code$/.test(await of.copy()), `(${how}) and again, round the end of the book: ${found}`);
+    // on from there, back to it
+    found = await of.find('with a literal', options);
+    const back = await of.find('with code', { ...options, backward: true });
+    check(found === 1 && back === 1 && /^with\s+code$/.test(await of.copy()), `(${how}) "with a literal" behind it, and back: ${found} ${back} ${JSON.stringify(await of.copy())}`);
+    // replaced: what was found goes with the end of the line in it, the
+    // next line end of the file stays
+    let done = await of.replace('with code', 'with the code', options);
+    let now = lines(await of.core.xml(first));
+    check(done.replaced && now.includes('</emphasis>, with the code<code> and a <replaceable>') && /, with a\n +<literal>/.test(now), `(${how}) replaced: ${JSON.stringify(done)} ${now.slice(0, 160)}`);
+    await of.undo();
+    check(await of.core.xml(first) === was, `(${how}) taken back`);
+    // capitals
+    await of.go_to(await of.core.element_node(0));
+    found = await of.find('WITH Code', options);
+    check(found === (capitals ? 0 : 1), `(${how}) "WITH Code": ${found}`);
+    // all of them: "with <emphasis>", "with\n <code>", "with a\n <literal>"
+    const many = await of.replace_all(', with', '; with', options);
+    now = lines(await of.core.xml(first));
+    check(many === 2 && /<\/emphasis>; with\n +<code>/.test(now) && /<\/code>; with a\n +<literal>/.test(now), `(${how}) every ", with" of the paragraph, the lines of the file as they were: ${many} ${now.slice(0, 200)}`);
+    await of.undo();
+    const run = await of.replace_all('with a literal', 'with a word', options);
+    now = lines(await of.core.xml(first));
+    check(run === 1 && /, with\n +<code>/.test(now) && now.includes('</code>, with a word and a reference'), `(${how}) one over a line end, all of them: ${run} ${now.slice(60, 260)}`);
+    await of.undo();
+    check(await of.core.xml(first) === was && !await of.core.can_undo(), `(${how}) all taken back`);
+    // in text that keeps its lines a blank is one blank
+    await of.go_to(await of.core.element_node(0));
+    check(await of.find('before, three', options) === 1 && await of.find('x)) ;', options) === 0 && await of.find('x)   ;', options) === 0 && await of.find('twice x) (*', options) === 0,
+      `(${how}) in a listing: one blank is one blank, and a line ends where it ends`);
+  }
+}
+
 if (failed) { console.log(`dazy-exact: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-exact: PASS (${checks} checks: a step of the caret rests at every tag in a line; the caret as high as the text of where it is, and slanted with it; what is typed stands where the caret is, put there by the keys or by a click; an element switched on with nothing selected comes in empty, the caret slanted in an emphasis at once, and goes again where nothing is typed into it; a mark of the handles likewise, \"bold\" with its attribute and a heavier caret; bold and italic together one emphasis in the other, each switched by itself, the caret slanted and heavy; a mark switched off behind a text or in the middle of it parts it there, the caret between the halves in the shape of what is typed next, and the halves are one again where nothing is typed; switched on or off it holds for all that is typed; an editor that is not told so is what it was)`);
+console.log(`dazy-exact: PASS (${checks} checks: a step of the caret rests at every tag in a line; the caret as high as the text of where it is, and slanted with it; what is typed stands where the caret is, put there by the keys or by a click; an element switched on with nothing selected comes in empty, the caret slanted in an emphasis at once, and goes again where nothing is typed into it; a mark of the handles likewise, \"bold\" with its attribute and a heavier caret; bold and italic together one emphasis in the other, each switched by itself, the caret slanted and heavy; a mark switched off behind a text or in the middle of it parts it there, the caret between the halves in the shape of what is typed next, and the halves are one again where nothing is typed; switched on or off it holds for all that is typed; an editor that is not told so is what it was; the caret in a paragraph without content is as high as a line of a paragraph like it, whatever stands beside it; a text is found and replaced over the end of a line of the file, by either editor)`);

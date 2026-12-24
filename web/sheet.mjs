@@ -14,6 +14,8 @@
 //   await coupled.apply()   // { set, paths } | { held } | { failed, message } | { same }
 //   await coupled.save()    // { written, refused, failed }
 //   await coupled.lies(paths)   // files another hand wrote: { taken, held }
+//   await coupled.made_for(node)            // the rules that set an element where it stands (`set_for`, then `placed`)
+//   await coupled.made_by({ path, offset }) // what the rule at a place of the stylesheet set
 //
 //  - `apply` gives the engine the texts as they stand and has the document
 //    set again (`editor.restyle()`, inside `run` -- a page's `view.run`).
@@ -30,13 +32,24 @@
 //  - A file is edited as the text it is: a file that is not UTF-8, or whose
 //    lines end in more than one way, is shown and not changed (`fixed`);
 //    lines that end in CR LF are written so again.
+//  - WHICH RULE MADE WHAT is the engine's to say, and an engine that says
+//    it (a dazzle whose `--origins` names the rules: the page description
+//    names, for every line, mark and run, the rule that made it and the
+//    rules that one was come to from) is asked both ways: `made_for` from an element of the
+//    document to the rules that set it where it stands, each with its
+//    place in the texts as they stand; `made_by` from a rule of the
+//    stylesheet to the parts of the pages it set. Both answer for the
+//    pages as they are -- set again after a change of the stylesheet or
+//    of the document, they are asked again. With an engine that does not
+//    say it, `made_for` answers nothing and `made_by` says so (`known`
+//    false): the server's "which rules CAN be for it" is all there is.
 //
 // `sheet_panel` is the screen: the files of the specification to choose
 // from, the text in its colours with what is wrong underlined, a list of
 // what is wrong, what can stand at the caret, what a name is, where it is
 // defined and back, the outline, another name for a name in every file,
 // the lines indented as they are typed, and finding a text.
-import { Surface, changed } from './code.mjs';
+import { Surface, changed, lines_of } from './code.mjs';
 import { Sheets } from './sheets.mjs';
 
 const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8', { fatal: true });
@@ -123,6 +136,102 @@ export class Coupled {
     return { failed: said, message: lines[0] };
   }
 
+  // ---- which rule made what ---------------------------------------------------------
+
+  // Where a rule the engine names stands in a text as it stands NOW: the
+  // engine counts lines and characters in the text it set the document
+  // with, and what was typed since moved what stands behind it. -1 where
+  // the rule is not in that file (or in none: no rule matched). `names`:
+  // the paths of the files the engine named, kept for one question.
+  #stands(rule, path, names) {
+    if (!rule.file) return -1;
+    if (!names.has(rule.file)) names.set(rule.file, this.sheets.named(rule.file));
+    if (names.get(rule.file) !== path) return -1;
+    const t = this.sheets.texts.get(path);
+    if (!t) return -1;
+    const had = this.given.get(path) ?? t.lying, starts = lines_of(had);
+    if (rule.line >= starts.length) return -1;
+    const end = rule.line + 1 < starts.length ? starts[rule.line + 1] - 1 : had.length;
+    let at = Math.min(starts[rule.line] + rule.character, end);
+    if (had !== t.text) {
+      const c = changed(had, t.text);
+      if (at >= c.to) at += c.text.length - (c.to - c.from);
+      else if (at > c.from) at = c.from;
+    }
+    return at;
+  }
+
+  // The rules that set an element of the document where it stands (a
+  // node of the core), as the pages say them: [{ what, page, chain }] of
+  // Geometry `rules_of` -- 'paragraph', 'text', 'mark'. Empty where the
+  // engine does not say which rule made what, or the element is on no
+  // page. `run`: how the editor is asked (the view's turn; a caller that
+  // is told of a change asks behind it instead -- the view's `run` would
+  // tell of a change again).
+  async set_for(node, { run = this.run } = {}) {
+    let found = [];
+    await run(async () => {
+      const core = this.editor.core;
+      if (await core.kind(node) !== 1 || !await core.in_document(node)) return;
+      await this.editor.fresh();
+      const element = await core.element_index(node);
+      if (element >= 0 && this.editor.geometry) found = this.editor.geometry.rules_of(element);
+    });
+    return found;
+  }
+
+  // ... each rule of their chains with its place in the texts as they
+  // stand: { ...rule, path, from, to } -- the file opened, from..to what
+  // the engine's messages name for the rule (the pattern of an element
+  // rule, the word of another). `path` null for a rule in no file of the
+  // directory, and for none (kind 'none').
+  async placed(found) {
+    const names = new Map(), out = [];
+    for (const one of found) {
+      const chain = [];
+      for (const rule of one.chain) {
+        const path = rule.file ? this.sheets.named(rule.file) : null;
+        const from = path !== null && await this.sheets.open(path) ? this.#stands(rule, path, names) : -1;
+        if (from < 0) { chain.push({ ...rule, path: null, from: -1, to: -1 }); continue; }
+        const text = this.sheets.text(path);
+        let to = from;
+        if (text[from] === '(') { to = text.indexOf(')', from); to = to < 0 ? from + 1 : to + 1; }
+        else while (to < text.length && !/[\s()]/.test(text[to])) to++;
+        chain.push({ ...rule, path, from, to });
+      }
+      out.push({ ...one, chain });
+    }
+    return out;
+  }
+
+  // both: the rules that set an element where it stands, with their places
+  async made_for(node, options) { return this.placed(await this.set_for(node, options)); }
+
+  // What a rule of the stylesheet set on the pages. `where`: { path,
+  // offset }, a place in the rule -- or what an answer gave as `id`
+  // ({ path, name, mode, nth }), with which the same rule is asked about
+  // again after the texts or the pages changed. null where the place is
+  // in no rule (or the rule is there no more). { id, form, known, boxes,
+  // elements, taken }: `form` the rule's entry of the outline; `known`
+  // false where the engine does not say which rule made what (then the
+  // rest is empty); else as Geometry `set_by` answers -- the boxes of
+  // what it set, the elements those are and the elements it was taken
+  // for, as indexes in the order of the document. `run` as for `set_for`.
+  async made_by(where, { run = this.run } = {}) {
+    const form = where.name !== undefined ? await this.sheets.form_again(where.path, where) : await this.sheets.form_at(where.path, where.offset);
+    if (!form) return null;
+    const id = { path: where.path, name: form.name, mode: form.mode, nth: form.nth };
+    let made = null;
+    await run(async () => {
+      await this.editor.fresh();
+      const geometry = this.editor.geometry, names = new Map();
+      if (!geometry || !geometry.says_rules) return;
+      // (the outline is of the text as it stands, and so is where a rule is looked for)
+      made = geometry.set_by(rule => { const at = this.#stands(rule, where.path, names); return at >= form.from && at <= form.to; });
+    });
+    return made ? { id, form, known: true, ...made } : { id, form, known: false, boxes: [], elements: [], taken: [] };
+  }
+
   // The changed texts written into their files. `over`: paths to write
   // though the file is another than it was when it was read.
   async save({ over = [] } = {}) {
@@ -184,6 +293,10 @@ const STYLE = `
 .dazy-sheet-list button:hover { background: #e8eefc; }
 .dazy-sheet-list .s-1 { color: #b00020; } .dazy-sheet-list .s-2 { color: #8a5a00; } .dazy-sheet-list .s-3, .dazy-sheet-list .s-4 { color: #555; }
 .dazy-sheet-list .where { color: #777; font: 11px ui-monospace, monospace; margin-right: 6px; }
+.dazy-sheet-list .lead { color: #14783c; margin-right: 6px; white-space: pre; }
+.dazy-sheet-list button.made { background: #f0f8f2; }
+.dazy-sheet-list button.made:hover { background: #dcefe2; }
+.dazy-sheet-list button:disabled { color: #555; cursor: default; }
 .dazy-code-list { position: fixed; z-index: 40; min-width: 14em; max-width: 34em; max-height: 14em; overflow: auto; background: #fff; border: 1px solid #bbb; border-radius: 4px; box-shadow: 0 2px 10px rgba(0, 0, 0, .2); font: 12px ui-monospace, monospace; }
 .dazy-code-list div { padding: 1px 8px; white-space: nowrap; cursor: default; }
 .dazy-code-list div[aria-selected="true"] { background: #cfdcf8; }
@@ -191,11 +304,66 @@ const STYLE = `
 .dazy-code-card { position: fixed; z-index: 40; max-width: 36em; padding: 5px 9px; background: #fffef2; border: 1px solid #c9c39a; border-radius: 4px; box-shadow: 0 2px 10px rgba(0, 0, 0, .2); font: 12px system-ui, sans-serif; white-space: pre-wrap; pointer-events: none; }
 `;
 
+// "ITS RULES", as lines of a list: { title, where, first, none }. `set`:
+// the rules that SET an element where it stands, with their places
+// (Coupled `made_for`) -- they stand first: for each what it is of the
+// element ('paragraph', 'text', 'mark'), the rule with its mode, and
+// under it the rules it was come to from (the rule of what the element
+// is in; the rule that asked for it in a mode), each a line that leads
+// to its place -- of a second one only as far as that is another rule
+// than the first's. Behind them, as ever, the rules that CAN be for an
+// element of that name (`named`: Sheets `rules`), and where `within`
+// names the elements this one is in, the outermost first, only those
+// whose pattern this element meets -- of no mode first, and of them the
+// one that names most of what it is in. With nothing set said (an engine
+// that does not say which rule made what) those alone. `first`: the line
+// to go to; `none`: what to say where there is no line at all.
+// A line: { path, from, to, mode, lead, made } -- or, with `path` null,
+// `text`: one that leads nowhere (no rule matched; a rule in no file of
+// the directory).
+export function rule_lines(name, within, set, named) {
+  const WHAT = { paragraph: 'set by', text: 'its text set by', mark: 'taken for it by' };
+  const rows = [];
+  const same = (a, b) => a.file === b.file && a.line === b.line && a.character === b.character && a.mode === b.mode && a.kind === b.kind;
+  set.forEach((one, nth) => {
+    // (what a second one was come to from is said where it is another than the first's)
+    let shown = one.chain.length;
+    if (nth > 0) { const first = set[0].chain; while (shown > 1 && first.length - (one.chain.length - shown) > 1 && same(one.chain[shown - 1], first[first.length - (one.chain.length - shown) - 1])) shown--; }
+    one.chain.slice(0, shown).forEach((rule, depth) => {
+      const lead = depth === 0 ? `${one.what === 'mark' && nth > 0 ? 'taken for it in no mode:' : (WHAT[one.what] ?? 'set by') + ':'}` : `${'\u00a0\u00a0'.repeat(depth)}\u21b3 from`;
+      const fell = rule.within ? ` (processed in mode ${rule.within}, which has no rule for it)` : '';
+      if (rule.kind === 'none') rows.push({ path: null, made: true, lead, text: `no rule${rule.mode ? ` in mode ${rule.mode}` : ''}: what it holds is processed` });
+      else if (rule.path === null) rows.push({ path: null, made: true, lead, text: `${rule.mode ? `mode ${rule.mode}: ` : ''}${rule.file}:${rule.line + 1}, which is no file of the directory${fell}` });
+      else rows.push({ path: rule.path, from: rule.from, to: rule.to, made: true, lead: lead + fell, mode: rule.mode });
+    });
+  });
+  let where = named;
+  if (within) {
+    const chain = [...within, name];
+    where = named.filter(r => r.pattern.every((part, i) => part === chain[chain.length - r.pattern.length + i]));
+    // (stable: among equals the order of the specification, whose first rule is the one used)
+    where.sort((a, b) => Number(a.mode !== '') - Number(b.mode !== '') || b.pattern.length - a.pattern.length);
+  }
+  if (rows.length === 0) {
+    // (the pages do not say what set it: what can be for it is all there is)
+    if (named.length === 0) return { title: '', where: [], first: null, none: `no rule of the stylesheet names ${name}: the default rule sets it` };
+    if (where.length === 0) return { title: '', where: [], first: null, none: `${named.length} rule${named.length === 1 ? ' names' : 's name'} ${name}, none of them where this one stands: the default rule sets it` };
+    const plain = where.filter(r => r.mode === '').length;
+    return { title: within ? `${where.length} rule${where.length === 1 ? '' : 's'} can be for this ${name}${named.length > where.length ? ` (of ${named.length} that name ${name})` : ''}${plain > 0 ? ': the first sets it where no mode is used' : ': each in a mode'}`
+      : `${where.length} rule${where.length === 1 ? '' : 's'} that can be for ${name}`, where, first: where[0], none: '' };
+  }
+  return { title: `what set this ${name} on its page, and from which rule that was come to${where.length > 0 ? ` -- then the ${where.length === 1 ? 'rule' : `${where.length} rules`} that can be for it here` : ''}`,
+    where: [...rows, ...where.map(w => ({ ...w, lead: 'can be:' }))], first: rows.find(r => r.path !== null) ?? null, none: '' };
+}
+
 // The stylesheet's panel in `root`. { sheets, coupled } with what the page
 // does around it: `on_edit()` after every change of a text, `save(over)` (the
 // page writes: coupled.save and says what became of it; `over`: the files
-// to write though another hand wrote them, where the button for that asks), `on_rule(rule)`
-// for "show on the pages what this rule can match", `say(text, kind)`.
+// to write though another hand wrote them, where the button for that asks), `on_rule(rule, where)`
+// for "show on the pages what this rule set" (`rule`: its entry of the
+// outline -- of an element, a default rule, the root rule, the rule of an
+// ID; `where`: what Coupled `made_by` finds that rule by),
+// `say(text, kind)`.
 export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rule = null } = {}) {
   const doc = root.ownerDocument, sheets = coupled.sheets;
   if (!doc.getElementById('dazy-sheet-style')) {
@@ -248,6 +416,9 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
       hide_card();
       if (quiet) return;
       const path = current;
+      // (the places that are listed stand where they stood: behind what was typed they moved with it)
+      const moved = change.text.length - (change.to - change.from);
+      for (const w of found.where) if (w.path === path && w.from >= change.to) { w.from += moved; w.to += moved; }
       // (the colours of the lines behind the change, until the server says them anew)
       const came = change.text.split('\n').length - 1;
       if (change.went !== came) colours.lines.splice(change.line + 1, change.went, ...Array.from({ length: came }, () => []));
@@ -258,6 +429,8 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
       }
       run(async () => {
         await sheets.edit(path, change.from, change.to, change.text);
+        // (a line that is listed reads as it reads now)
+        if (found.where.length > 0) problems();
         await painted(path);
         // the line just begun is indented as the server sets it
         if (change.again) return;
@@ -277,9 +450,9 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
 
   const state_button = button('save', 'Write the changed files of the stylesheet (Ctrl+S, on a Mac Cmd+S, with the caret in it)', () => save?.());
   const back_button = button('←', 'Back to where the last jump came from (Alt+←)', () => go_back());
-  const pages_button = button('on the pages', 'Mark on the pages the elements the rule at the caret can be for', () => run(async () => {
-    const rule = await sheets.rule_at(current, surface.caret);
-    if (!rule) say('the caret is in no rule of an element', 'wrong'); else on_rule?.(rule);
+  const pages_button = button('on the pages', 'Mark on the pages what the rule at the caret set -- with an engine that does not say which rule set what, the elements it can be for', () => run(async () => {
+    const rule = await sheets.form_at(current, surface.caret);
+    if (!rule) say('the caret is in no rule', 'wrong'); else on_rule?.(rule, { path: current, name: rule.name, mode: rule.mode, nth: rule.nth });
   }));
   const theirs_button = button('take what lies there', 'This file was written by another hand while it is changed here: take the file as it lies in the directory, and lose what was changed here', () => run(async () => {
     if (await sheets.take_theirs(current)) { sync(); await painted(current); say(`${current} is taken as it lies in the directory`); on_edit?.(); state(); }
@@ -353,28 +526,60 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
       }
     }
     const title = `${all.length} to look at${errors ? `, ${errors} of them error${errors === 1 ? '' : 's'}` : ''}${all.length > rows.length ? ` (the first ${rows.length} shown)` : ''}`;
-    list.replaceChildren(...(found.rows.length ? [make('h5', '', found.title), ...found.rows] : []), ...(rows.length ? [make('h5', '', title), ...rows] : []));
+    list.replaceChildren(...(found.where.length ? [make('h5', '', found.title), ...found_rows()] : []), ...(rows.length ? [make('h5', '', title), ...rows] : []));
   }
 
-  // a list of places that was asked for (the rules of an element, the places of a name)
-  const found = { title: '', rows: [] };
-  function places(title, where) {
-    found.title = title;
-    found.rows = where.map(w => {
-      const row = make('button');
+  // A list of places that was asked for (the rules of an element, the
+  // places of a name): { path, from, to } each, with `mode` (the rule
+  // there is of that mode), `lead` (words before it) and `made` (a rule
+  // that set something, not one that could) -- or, without a path, `text`
+  // alone: a line that goes nowhere. A row is made of its place whenever
+  // the list is shown -- the line as it reads NOW, at the number it has
+  // now. `again`: how the list is asked for anew (the rules of an element
+  // are, whenever the pages were set again).
+  const found = { title: '', where: [], again: null };
+  function found_rows() {
+    const rows = found.where.map(w => {
+      const row = make('button', w.made ? 'made' : '');
       row.type = 'button';
-      row.append(make('span', 'where', `${w.path}:${w.line.number}`), doc.createTextNode(`${w.mode ? `mode ${w.mode}: ` : ''}${w.line.text}`));
+      const line = w.path !== null && w.path !== undefined && sheets.texts.has(w.path) ? sheets.line(w.path, Math.min(w.from, sheets.text(w.path).length)) : null;
+      // (what a line is of the element stands first: those under each other say what was come to from what)
+      if (w.lead) row.append(make('span', 'lead', w.lead));
+      if (line) row.append(make('span', 'where', `${w.path}:${line.number}`));
+      row.append(doc.createTextNode(`${w.mode ? `mode ${w.mode}: ` : ''}${line ? line.text : w.text ?? ''}`));
       row.addEventListener('mousedown', event => event.preventDefault());
-      row.addEventListener('click', () => show(w.path, w.from, w.to, true));
+      if (line) row.addEventListener('click', () => show(w.path, w.from, w.to, true));
+      else row.disabled = true;
       return row;
     });
-    if (where.length > 0) {
-      const close = make('button', '', 'close this list');
-      close.type = 'button';
-      close.addEventListener('click', () => { found.rows = []; problems(); });
-      found.rows.push(close);
-    }
+    const close = make('button', '', 'close this list');
+    close.type = 'button';
+    close.addEventListener('click', () => { found.where = []; found.again = null; problems(); });
+    rows.push(close);
+    return rows;
+  }
+  function places(title, where, again = null) {
+    found.title = title;
+    found.where = where;
+    found.again = again;
     problems();
+  }
+
+  // "ITS RULES" (see `rule_lines`). `said`: what the pages say set the
+  // element (Coupled `set_for`; asked BEFORE this turn of the panel, which
+  // holds nothing while the editor is asked); `made`: how that is asked
+  // anew, null where it is not; `go`: the first is gone to.
+  async function list_rules(name, within, said, made, go) {
+    const listed = rule_lines(name, within, await coupled.placed(said), await sheets.rules(name));
+    // (asked anew: what the pages say now, then the list -- unless another list is shown by then)
+    const again = async anew => {
+      const now = made ? await made(anew) : [];
+      return run(async () => { if (found.again === again) await list_rules(name, within, now, made, false); });
+    };
+    if (go && listed.none) say(listed.none, 'changed');
+    places(listed.title, listed.where, again);
+    if (go && listed.first) show(listed.first.path, listed.first.from, listed.first.to, true);
+    return listed.where.length;
   }
 
   // A file shown, the selection at a place of it. `jump`: where this came
@@ -628,35 +833,38 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
     get current() { return current; },
     // whether the keys are in the panel
     focused: () => root.contains(doc.activeElement),
-    // The rules that can be for an element: the first is gone to, all are
-    // listed. `within`: the names of the elements it is in, the outermost
-    // first -- then only the rules whose pattern this element meets are
-    // listed, those of no mode first and of them the one that names most
-    // of what it is in: the rule that sets the element where no mode is
-    // used. (Which rule DID set a part of a page is the engine's to say:
-    // a rule of a mode is used where another rule asks for that mode.)
-    async rules_for(name, within = null) {
-      return run(async () => {
-        const named = await sheets.rules(name);
-        if (named.length === 0) { say(`no rule of the stylesheet names ${name}: the default rule sets it`, 'changed'); return 0; }
-        let where = named;
-        if (within) {
-          const chain = [...within, name];
-          where = named.filter(r => r.pattern.every((part, i) => part === chain[chain.length - r.pattern.length + i]));
-          // (stable: among equals the order of the specification, whose first rule is the one used)
-          where.sort((a, b) => Number(a.mode !== '') - Number(b.mode !== '') || b.pattern.length - a.pattern.length);
-        }
-        if (where.length === 0) { say(`${named.length} rule${named.length === 1 ? ' names' : 's name'} ${name}, none of them where this one stands: the default rule sets it`, 'changed'); return 0; }
-        const plain = where.filter(r => r.mode === '').length;
-        places(within ? `${where.length} rule${where.length === 1 ? '' : 's'} can be for this ${name}${named.length > where.length ? ` (of ${named.length} that name ${name})` : ''}${plain > 0 ? ': the first sets it where no mode is used' : ': each in a mode'}`
-          : `${where.length} rule${where.length === 1 ? '' : 's'} that can be for ${name}`, where);
-        show(where[0].path, where[0].from, where[0].to, true);
-        return where.length;
-      });
+    // "Its rules", for an element by its name: listed, and the first gone
+    // to. `made`: a question that answers which rules SET this element
+    // where it stands (Coupled `set_for` of it; given true where it is
+    // asked anew) -- with an engine that says so those stand first, each
+    // with its mode and with the rules it was come to from, and the list
+    // is asked anew whenever the stylesheet was set again (`refresh`) or
+    // its owner says the pages are others (`again`). Behind them, or
+    // alone with an engine that does not say it, the rules that CAN be
+    // for an element of that name. `within`: the names of the elements it
+    // is in, the outermost first -- then only the rules whose pattern
+    // this element meets are listed, those of no mode first and of them
+    // the one that names most of what it is in. Answers how many lines
+    // the list has.
+    async rules_for(name, within = null, made = null) {
+      const said = made ? await made(false) : [];
+      return run(() => list_rules(name, within, said, made, true));
     },
+    // The list of places that is shown, asked for anew where it can be
+    // (the document changed, and what set an element may be another
+    // rule). Never awaited inside the view's turn by whoever is told of a
+    // change there: it asks the editor.
+    again() { return found.again ? found.again(true) : Promise.resolve(); },
+    // whether such a list is shown
+    get listed() { return found.again !== null; },
     // the texts were changed behind the panel (a file taken from the directory, the engine said something)
     refresh() {
-      return run(async () => { if (current) { sync(); await fill_outline(); await painted(current); } state(); });
+      const done = run(async () => { if (current) { sync(); await fill_outline(); await painted(current); } state(); });
+      // (what set the element that is listed may be another rule now: asked
+      // behind this, and not waited for -- whoever waits for this may hold
+      // the view's turn, which that question needs)
+      done.then(() => found.again?.(true)).catch(error => console.error(error));
+      return done;
     },
     // everything asked so far is answered
     settled: () => turn,

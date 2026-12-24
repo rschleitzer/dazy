@@ -3615,6 +3615,110 @@ define Check
         0
     }
 
+    ; FOUND OVER THE END OF A LINE OF THE FILE: a paragraph written by
+    ; hand is broken into lines and indented, and a page sets the end of a
+    ; line and the blanks behind it as one space. A blank of the text to
+    ; find stands for such a run, which is found whole; what is found is
+    ; replaced, and the lines of the file that are not in it stay; in text
+    ; that keeps its lines a blank is one blank.
+    procedure test_find_over_lines() returns int io
+    {
+        let anchor String("x")
+        let home Page.get(anchor.get_buffer() as pointer[void])
+        var all StringBuilder()
+        all.append(prolog())
+        all.append("<letter><head>Head</head><p id=\"a\">one two\n    <b>three\n  four</b> five\n  six  seven</p><p>eight\n</p><p>\n  nine ten</p><list><item mark=\"1\">one\n two</item></list></letter>\n")
+        File.write_from_string("/tmp/dazy-test-find-lines.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-find-lines.xml", &status)
+        var s opened
+        if s = null
+            return 1
+        s.block("head")
+        s.block("p")
+        s.block("item")
+        s.keeps_lines("item")
+        let head s.element_node(1) as u32
+        let pa s.element_node(2) as u32
+        let bold s.element_node(3) as u32
+        let item s.element_node(7) as u32
+        let begin s.xml(0)
+        let units s.units(pa) as i32
+        var exact 0
+        while exact < 2
+        {
+            let aa exact = 1
+            ; over the end of a line, into an element and inside one
+            s.keep(0, head, 0, true)
+            s.keep(1, head, 0, true)
+            if (s.find("two three", true, aa, true) <> 1) || (s.kept_holder(0) <> (pa as i32)) || (s.kept_at(0) <> 4) || (s.kept_holder(1) <> (bold as i32)) || (s.kept_at(1) <> 5)
+                return 10 + exact
+            if s.found_is("two three", aa) = false
+                return 12 + exact
+            s.keep(0, head, 0, true)
+            s.keep(1, head, 0, true)
+            if (s.find("three four five six", true, aa, true) <> 1) || (s.kept_holder(0) <> (bold as i32)) || (s.kept_at(0) <> 0) || (s.kept_holder(1) <> (pa as i32))
+                return 14 + exact
+            ; (more than one blank typed, and a tab: the same run)
+            s.keep(0, head, 0, true)
+            s.keep(1, head, 0, true)
+            if (s.find("two  \tthree", true, aa, true) <> 1) || (s.kept_at(0) <> 4) || (s.kept_at(1) <> 5)
+                return 16 + exact
+            ; two blanks of the document are one on the page
+            if (s.find("six seven", true, aa, true) <> 1) || (s.kept_at(1) <> units) || (s.found_is("six seven", aa) = false) || s.found_is("six", aa) || s.found_is("x seven", aa)
+                return 18 + exact
+            ; a run is found whole: with the blank before a word comes all
+            ; of it, on and back, and with the blank behind one
+            s.keep(0, head, 0, true)
+            s.keep(1, head, 0, true)
+            if (s.find(" three", true, aa, true) <> 1) || (s.kept_holder(0) <> (pa as i32)) || (s.kept_at(0) <> 7) || (s.kept_holder(1) <> (bold as i32)) || (s.kept_at(1) <> 5)
+                return 20 + exact
+            s.keep(0, item, 0, true)
+            s.keep(1, item, 0, true)
+            if (s.find(" three", false, aa, true) <> 1) || (s.kept_holder(0) <> (pa as i32)) || (s.kept_at(0) <> 7) || (s.kept_at(1) <> 5)
+                return 22 + exact
+            ; (the end of a line is two characters of the document, the
+            ; indentation two more)
+            if (s.find("three ", true, aa, true) <> 2) || (s.kept_holder(0) <> (bold as i32)) || (s.kept_at(0) <> 0) || (s.kept_at(1) <> 9)
+                return 24 + exact
+            ; not over two paragraphs, though one ends with the end of a line
+            ; and the next begins with one
+            if (s.find("eight nine", true, aa, false) <> 0) || (s.find("eightnine", true, aa, false) <> 0) || (s.find("eight", true, aa, false) <> 1)
+                return 26 + exact
+            ; in text that keeps its lines a blank is a blank
+            s.keep(0, head, 0, true)
+            s.keep(1, head, 0, true)
+            if (s.find("one two", true, aa, false) <> 1) || (s.kept_holder(0) <> (pa as i32)) || (s.find("one two", true, aa, false) <> 0)
+                return 28 + exact
+            exact := exact + 1
+        }
+        ; what is found becomes another text: the end of a line that is in
+        ; it goes, every other stays
+        s.keep(0, head, 0, true)
+        s.keep(1, head, 0, true)
+        s.group()
+        if (s.find("two three", true, true, true) <> 1) || (s.replace_found("2 3") <> 1) || (s.xml(pa).equals("<p id=\"a\">one 2 3<b>\n  four</b> five\n  six  seven</p>") = false)
+            return 40
+        if (back_to(s, begin) = false) || s.can_undo()
+            return 41
+        s.keep(0, head, 0, true)
+        s.keep(1, head, 0, true)
+        s.group()
+        if (s.find("FOUR", true, false, true) <> 1) || (s.replace_found("4") <> 1) || (s.xml(pa).equals("<p id=\"a\">one two\n    <b>three\n  4</b> five\n  six  seven</p>") = false)
+            return 42
+        if (back_to(s, begin) = false) || s.can_undo()
+            return 43
+        ; all of them: three in this paragraph, one in the last, none in the
+        ; text that keeps its lines
+        s.group()
+        if (s.replace_all("E ", "e_", false) <> 4) || (s.xml(pa).equals("<p id=\"a\">one_two\n    <b>three_four</b> five_six  seven</p>") = false)
+            return 44
+        if (back_to(s, begin) = false) || s.can_undo()
+            return 45
+        s.close()
+        0
+    }
+
     ; A session opened, used and closed leaves nothing behind: the bytes
     ; alive after the third are those after the second.
     procedure test_session() returns int io
@@ -6469,6 +6573,93 @@ define Check
         s.close()
         home.deallocate_extensions()
         Page.release_page(home)
+        0
+    }
+
+    ; WHOLE ELEMENTS COPIED: what is selected between elements is copied
+    ; with its text, a line for each paragraph -- also where the element
+    ; the places are in counts as a paragraph itself (a stylesheet makes
+    ; one in the rule of a section, and the engine names it).
+    procedure test_whole_elements_copied() returns int io
+    {
+        var folder String("/tmp/dazy-test-whole")
+        Directory.create(folder)
+        File.write_from_string("/tmp/dazy-test-whole/whole.dtd", "<!ELEMENT doc (sect+)>\n<!ELEMENT sect (title,(p|list|sect)*)>\n<!ELEMENT title (#PCDATA)>\n<!ELEMENT list (item+)>\n<!ELEMENT item (p+)>\n<!ELEMENT p (#PCDATA|em|br)*>\n<!ELEMENT em (#PCDATA)>\n<!ELEMENT br EMPTY>\n")
+        File.write_from_string("/tmp/dazy-test-whole/whole.xml", "<?xml version=\"1.0\"?>\n<!DOCTYPE doc SYSTEM \"whole.dtd\">\n<doc><sect><title>Head</title><p>one</p><p>t<em>w</em>o</p><list><item><p>three</p><p>four</p></item><item><p>five</p></item></list><p>six</p></sect><sect><title>Next</title><p>seven</p></sect></doc>\n")
+        var round 0
+        while round < 3
+        {
+            let home Page.allocate_page()
+            var status: i32 0
+            let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-whole/whole.xml", &status)
+            if opened = null
+                return 1
+            var s opened as ref[Session]
+            s.block("p")
+            s.block("title")
+            ; the elements a stylesheet made a paragraph in the rule of
+            if round > 0
+                s.block("sect")
+            if round > 1
+            {
+                s.block("doc")
+                s.block("item")
+            }
+            ; doc 0, sect 1, title 2, p 3, p 4, em 5, list 6, item 7, p 8, p 9, item 10, p 11, p 12, sect 13
+            let doc s.element_node(0) as u32
+            let sect s.element_node(1) as u32
+            let two s.element_node(4) as u32
+            let list s.element_node(6) as u32
+            let item s.element_node(7) as u32
+            let base (round * 10) + 10
+            ; two paragraphs of the section, whichever end comes first
+            s.keep(0, sect, 1, true)
+            s.keep(1, sect, 3, true)
+            if s.selected("").equals("one\ntwo") = false
+                return base + 1
+            ; ... and with what it is in: the two paragraphs, none around them
+            if s.selected_tokens().equals("P p sect\nT one\nP p sect\nT t\nS em\nT w\nE\nT o\n") = false
+                return base
+            s.keep(0, sect, 3, true)
+            s.keep(1, sect, 1, true)
+            if s.selected("").equals("one\ntwo") = false
+                return base + 2
+            ; a paragraph and the list behind it, to the end of the section
+            s.keep(0, sect, 2, true)
+            s.keep(1, sect, 5, true)
+            if s.selected("").equals("two\nthree\nfour\nfive\nsix") = false
+                return base + 3
+            ; the items of the list, and the paragraphs of one
+            s.keep(0, list, 0, true)
+            s.keep(1, list, 2, true)
+            if s.selected("").equals("three\nfour\nfive") = false
+                return base + 4
+            s.keep(0, item, 1, true)
+            s.keep(1, item, 2, true)
+            if s.selected("").equals("four") = false
+                return base + 5
+            ; from between elements into a text, and out of one to between
+            s.keep(0, sect, 1, true)
+            s.keep(1, two, 1, true)
+            if s.selected("").equals("one\nt") = false
+                return base + 6
+            s.keep(0, two, 1, true)
+            s.keep(1, sect, 4, true)
+            if s.selected("").equals("wo\nthree\nfour\nfive") = false
+                return base + 7
+            ; a whole section, and both
+            s.keep(0, doc, 0, true)
+            s.keep(1, doc, 1, true)
+            if s.selected("").equals("Head\none\ntwo\nthree\nfour\nfive\nsix") = false
+                return base + 8
+            s.keep(1, doc, 2, true)
+            if s.selected("").equals("Head\none\ntwo\nthree\nfour\nfive\nsix\nNext\nseven") = false
+                return base + 9
+            s.close()
+            home.deallocate_extensions()
+            Page.release_page(home)
+            round := round + 1
+        }
         0
     }
 }

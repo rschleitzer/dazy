@@ -388,9 +388,18 @@ inside it.
 Text is found as the caret would step through it (`find`, on and back,
 round the end of the document, with or without its capitals): over the
 elements that begin and end in it, not over two paragraphs, and not in an
-element that comes and goes as a whole. What is found is selected;
+element that comes and goes as a whole. A blank of the text to find stands
+for a run of white space of the document -- the end of a line of the file
+and the indentation of the next line, which a page sets as one space --,
+found whole and never from its middle: a text is found over the end of a
+line of its file, as the page shows it, by an editor of either kind and
+with its capitals or without; in text that keeps its lines (`verbatim`)
+a blank is one blank (`Core.find`, `found_is`, `keeps_lines`). What is
+found is selected;
 `replace` puts another text in its place, which is in what the first
-character found was in (found bold, it is bold), and finds the next;
+character found was in (found bold, it is bold), and finds the next --
+the end of a line that was in what is replaced goes with it, every other
+line of the file stays as it is written --;
 `replace_all` does it for every place, but where the user may not change
 the document, and is taken back as one. Ctrl+F is given to whoever shows
 the editor (`on_find`); the sample page has a bar for it. Not here: what a
@@ -558,7 +567,11 @@ element with its tags in again; the
 tree takes no key, and does not show what is selected; paragraphs
 without content take no room on the page, so that several of them, and
 the places between them, show at one height (the path and the tree tell
-them apart).
+them apart). The caret in such a paragraph is as high as a line of the
+nearest paragraph like it -- one made for an element of its name, in an
+element of the name of the one it is in --, where the pages have one: the
+engine makes no line for it and says no size of its text, and the line
+beside it may be a heading's (it was as high as that).
 
 A document may have parts that are written as texts of their own: a host
 names the elements that are such islands (`islands`), and with the caret in
@@ -1140,7 +1153,9 @@ text of the line (in the document a footnote is an element in a line that
 holds paragraphs: nothing typed behind it goes into it). What is selected
 is shown as the document has it -- in a footnote, from text into one, and
 from text to text over one, which is then shown selected whole at the foot
-of its page --, and copied with it. The frame of a footnote that goes on at
+of its page --, and copied with it (as HTML the paragraphs of the footnote
+are paragraphs, and what stands behind it in its line goes on in one of
+its own). The frame of a footnote that goes on at
 the foot of the next page is on both, the frame of the paragraph that
 calls one is its lines and the footnote by itself, and a place between the
 paragraphs of a footnote is among its lines. A footnote comes in from the
@@ -1151,9 +1166,20 @@ one or above it is set from the pages kept. `Geometry` says the flows
 (`notes`, `note_of`, `line_on`, `call`), a line its footnote (`note`); for
 a page without footnotes everything is as it was. Held in
 `tests/web/notes.mjs`, by the keys of `tests/web/keys.mjs` typed once more
-into the book with footnotes, and by `Check.test_paragraphs_in_a_line`.
+into the book with footnotes, and by `Check.test_paragraphs_in_a_line`;
+with an engine that sets a footnote where it is called, the two tests
+skip by name what is of the foot of the page. And looked at in a browser,
+the application over the fixture's book and over a DocBook book set by
+the stylesheets of this repository: the caret and what is typed, the
+arrow keys into a footnote and out, what is selected and its frames, the
+frame of a footnote over two pages, one from the catalogue and taken
+back, the marks of misspelled words, a text found in a footnote and
+brought into the window, and the window following a step from the text
+to the foot of the page.
 Not here: up and down go by the page as it is seen, from the last line of
-the text into the footnotes under it; a footnote in text that is shown
+the text into the footnotes under it; a command taken again leaves the
+caret in the line that calls the footnote, not in the footnote the text
+came back into; a footnote in text that is shown
 more than once (a title, in the contents) is called at each showing
 unless the stylesheet leaves it out there, and the editor takes its lines
 for one footnote. (The stylesheets for DocBook of this repository set
@@ -1291,7 +1317,20 @@ handles `code`, `literal` and
 list to choose from (the one the selection has is shown): a mark is laid
 in a mark where the document takes it. A reference (`xref`) is chosen from
 the IDs the document has, and comes in with the one chosen; a reference,
-an equation and a picture come and go as a whole. Under the bar the
+an equation and a picture come and go as a whole. AN INDEX TERM IS A WHOLE
+ONLY WHILE THE PAGES SHOW NOTHING OF IT where it stands: a stylesheet
+leaves it out there, and with a switch (`%show-indexterms%` of the
+stylesheets for DocBook) shows it, every part with a place of its own --
+then a click on a part puts the caret into it, and what is typed stands
+there. The handles name such elements (`unless_shown`, names among
+`atomic`), the pages decide: an element in one of them was processed
+where it stands, or one without content has text of the stylesheet where
+it begins (`Editor.shows`; text set only in a mode, as an index sets its
+terms, is not shown where it stands). The application asks after every
+setting and makes the rule another (`whole_unless_shown`,
+`Core.protect_as`, which changes a rule or takes it away where `protect`
+lays one behind the others); an editor that is not asked has the rules
+it was given. Held in `tests/web/shown.mjs`. Under the bar the
 elements the caret is in are named, each with its frame, its attributes and
 what may come in beside it, and with them the catalogue of the caret: any
 of DocBook's elements comes in where the document takes it. Beside the
@@ -1337,7 +1376,11 @@ points to does not go while the reference stays -- not a section whose
 heading becomes a paragraph, not a chapter that is selected and typed over.
 
 The clipboard is said twice, as text and as HTML. As text, what is copied
-has a line for every paragraph and every line break of the selection; of
+has a line for every paragraph and every line break of the selection --
+of elements selected as a whole too, whatever the stylesheet makes of the
+element they stand in (a section whose rule makes a paragraph counts as
+one, and what was selected in it between elements was copied as nothing;
+as HTML it began with an empty paragraph); of
 what is put in, every line goes on in a paragraph of its own, or behind a
 space where the document takes no second paragraph. As HTML
 (`clipboard.mjs`, which knows no document type and no browser) it carries
@@ -1466,16 +1509,40 @@ beside the page.
   the pages as they are: the engine's message stands at its place in the
   text and first in the list, the engine goes on with the stylesheet it last
   took, and the document is edited meanwhile as before.
-- **From the page to the rules**: "its rules" -- a button, and an entry of
-  the menu of a word that is not spelled right -- lists the rules that can
-  be for the element the caret is in, and goes to the first:
-  those whose pattern this element meets where it stands, the rules of no
-  mode first and of them the one that names most of what the element is
-  in. That one sets the element where no mode is used.
-- **From a rule to the pages**: "on the pages" marks every element of the
-  document that the rule the caret is in can be for, the first three
-  hundred, and brings the first into sight; the button again takes the
-  marks away.
+- **From the page to the rule that set it**: "its rules" -- a button, and
+  an entry of the menu of a word that is not spelled right -- says WHICH
+  rule set the element the caret is in where it stands on its page, as the
+  engine says it, and goes there: the file, at the line. First the rule
+  that set its lines -- of a title in a section the rule of a mode, of the
+  cell of a table that has no rule the rule of its row --, or of what
+  stands in a line the rule that set that text; with its mode, and under
+  it, line by line, the rules it was come to from: the rule of what the
+  element is in, the rule that asked for it in a mode, up to the root.
+  Where a rule of no mode was taken for the element besides and set
+  nothing there -- DocBook's title of a chapter --, that one follows; "no
+  rule" is said where none matched and what the element holds was
+  processed, and the mode that had no rule where the rule is the initial
+  mode's. Behind them, as before, the rules that CAN be for the element:
+  those whose pattern it meets where it stands, the rules of no mode first
+  and of them the one that names most of what the element is in. The list
+  is asked again when the pages are others -- the stylesheet set again, the
+  document changed --, and a line of it reads as its line of the stylesheet
+  reads now, at the number it has now.
+- **From a rule to what it set**: "on the pages" marks what the rule the
+  caret is in -- of an element, a default rule, the root rule, the rule of
+  an ID -- really set: the lines of the paragraphs it made, one mark a
+  paragraph and page, and where it set text in a line of another rule's
+  paragraph, that text; every showing of it, a title in its heading and in
+  the contents. The first is brought into sight, the line says how many
+  parts of how many pages, and the button again takes the marks away. A
+  rule that set no line itself -- the rule of a section, whose content is
+  set by rules of its own -- is said so, with the number of elements it was
+  taken for; a rule that can match and was never used set nothing. The
+  marks follow the pages: after a key, a change, the stylesheet set again.
+- **With an engine that does not say which rule set what** (built from a
+  dazzle whose `--origins` does not name the rules yet) both are what they were: "its rules" lists the
+  rules that can be for the element, and "on the pages" marks every element
+  the rule of an element can be for, the first three hundred.
 - **The stylesheet is saved by its own button** (and by the command key
   with S while the keys are in it): every changed file is written into the
   directory as the text it is, with the line ends it had. A file another
@@ -1494,10 +1561,16 @@ file in its colours 0.14 s after the button; the largest file (218 KB,
 it is typed in (3 ms), its colours and problems anew 33 ms later; the
 pages of the book set again 0.65 s after the rest.
 
-*Not here*: WHICH rule set a part of a page. A rule of a mode is used where
-another rule asks for that mode -- DocBook's title of a chapter has a rule
-of no mode that makes nothing, and is set by a rule of a mode --, and only
-the engine knows which one it took; it does not say. Folding; the fixes
+*Not here*: which rule set what a stylesheet WRITES beside the document's
+text -- a number before a heading, a bullet, the line of a header: the
+marks of a rule show the lines and the text it set, and a line no element
+of the document has a place in is found from its rule, not from a click on
+it. Which EXPRESSION in a rule made a part, and the procedures a rule
+calls on its way: the rule is said, at its first line. The rule of a part
+of a page while the stylesheet as it stands is not the one the pages are
+set with (an error in it, or the engine refused it) is the rule of the
+stylesheet the engine last took, looked for where that text is now.
+Folding; the fixes
 the server offers for a problem; who calls a procedure; a name looked for
 in all files; finding in all files, and replacing; several carets; a new
 file. A file of the specification that lies outside the directory is not
@@ -1516,7 +1589,15 @@ engine as the page has them: a stylesheet of two files, its colours, a
 problem typed in and out, what can stand at a place, definitions, the rules
 for an element, another name, the document set with it, a stylesheet the
 engine refuses, saving and a file another hand wrote. It is skipped by name
-where the engine's directory has no language server.
+where the engine's directory has no language server. `tests/web/rules.mjs`
+holds which rule set what, with that stylesheet of two files: the title of
+a chapter, a paragraph, what stands in a line, the first paragraph of a
+list item and the cell of a table each said with its rule, its file and
+line, its mode and the rules it was come to from; what a rule set, and that
+one which could match set nothing; and all of it again with the stylesheet
+typed into, set with a rule more, and the document changed -- an editor
+whose engine keeps its pages saying what one whose engine sets everything
+says.
 
 ## A stylesheet made from the document type
 

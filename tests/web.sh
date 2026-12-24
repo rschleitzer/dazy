@@ -50,7 +50,12 @@
 # document step by step, what is selected over one, one that comes in and
 # goes, one that goes to the next page with its line (the book with
 # footnotes of tests/web/noted.mjs, which the keys of tests/web/keys.mjs
-# are typed into once more).
+# are typed into once more); with an engine built from a dazzle before
+# 2026-12-24, which sets a footnote where it is called, both SKIP by name
+# what is of footnotes at the foot of a page.
+# tests/web/shown.mjs: what is a whole only while the pages show nothing of
+# it -- an index term a stylesheet leaves out where it stands, and shows
+# there with a switch.
 # tests/web/exact.mjs: every place is its own -- a step rests at the tags
 # in a line, the caret shows where it is, what is typed stands there.
 # tests/web/hints.mjs: the processing instructions `ed` of a document type
@@ -66,6 +71,13 @@
 # name), the document set again with the stylesheet as it is typed, one the
 # engine refuses, saving; SKIPPED by name where the engine's directory has
 # no language server (dssslls.wasm, dssslls.mjs).
+# tests/web/rules.mjs: which rule of the stylesheet set a part of a page --
+# from an element to the rule that set it, with its mode and the rules it
+# was come to from, and from a rule to what it set; with the stylesheet
+# typed into, set again, and the document changed, an editor that keeps its
+# pages held against one that sets everything. With an engine built from a
+# dazzle whose --origins does not name the rules yet, what is of the rule
+# that set is SKIPPED by name; without a language server all of it.
 # docbook/tests/editor.mjs: the editor over the dazy stylesheets for DocBook
 # (docbook/dsssl) with DocBook's own document type -- every element of the
 # catalogue that takes text comes in, is typed into, emptied and taken away
@@ -172,6 +184,9 @@ links=$?
 # footnotes at the foot of their pages
 "$NODE" --no-warnings tests/web/notes.mjs "$WORK/core" "$engine" tests/data
 notes=$?
+# a whole, unless the pages show it
+"$NODE" --no-warnings tests/web/shown.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
+shown=$?
 # every place its own
 "$NODE" --no-warnings tests/web/exact.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
 exact=$?
@@ -184,6 +199,9 @@ code=$?
 # the stylesheet beside its document
 "$NODE" --no-warnings tests/web/sheets.mjs "$WORK/core" "$engine" tests/data
 sheets=$?
+# which rule set what
+"$NODE" --no-warnings tests/web/rules.mjs "$WORK/core" "$engine" tests/data
+rules=$?
 # the editor over the stylesheets for DocBook
 "$NODE" --no-warnings docbook/tests/editor.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json docbook/dazy.dtd docbook/dsssl
 docsheets=$?
@@ -197,4 +215,4 @@ if command -v python3 > /dev/null 2>&1 && mkdir "$WORK/every" && cp docbook/dazy
 fi
 "$NODE" --no-warnings tests/web/plain.mjs "$WORK/core" "$engine" tests/data book/examples/16-setup/memo book/examples/17-hints/memo/memo.ed app/handles/docbook.ed app/handles/docbook.json docbook/dazy.dtd $every
 plain=$?
-[ "$plain" -eq 0 ] && [ "$docsheets" -eq 0 ] && [ "$notes" -eq 0 ] && [ "$code" -eq 0 ] && [ "$sheets" -eq 0 ] && [ "$changes" -eq 0 ] && [ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$declared" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]
+[ "$plain" -eq 0 ] && [ "$docsheets" -eq 0 ] && [ "$shown" -eq 0 ] && [ "$notes" -eq 0 ] && [ "$code" -eq 0 ] && [ "$sheets" -eq 0 ] && [ "$rules" -eq 0 ] && [ "$changes" -eq 0 ] && [ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$declared" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]

@@ -13,7 +13,27 @@
 // contents, at the head of the pages, where a reference names it -- a
 // footnote in it is not called: it would stand at the foot of each of
 // those pages too.
+//
+//   at_the_foot(pages, engine_dir)   // whether the engine sets them there
+//
+// An engine built from a dazzle before 2026-12-24 sets what a
+// page-footnote holds where it is called and says nothing of footnotes
+// with a page: a test of footnotes at the foot of the page SKIPS what such
+// an engine cannot do, by name. (Asked of the pages it made of this book --
+// and an engine whose own module moves the footnotes of a page is one that
+// must make them: with that one, pages without any are an error.)
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 const decoder = new TextDecoder(), encoder = new TextEncoder();
+
+export const NO_FOOT = 'the engine does not set footnotes at the foot of the page';
+
+export function at_the_foot(pages, engine_dir) {
+  if (pages.some(page => page.notes)) return true;
+  if (/\bnotes\b/.test(readFileSync(join(engine_dir, 'engine.mjs'), 'utf8'))) throw new Error('the engine says no footnote with any page of the book with footnotes, and it is one that sets them at the foot of the page');
+  return false;
+}
 
 const RULES = `
 (declare-flow-object-class page-footnote

@@ -199,10 +199,12 @@ function part_of(page, p, bare, stood, placed) {
   // the bare paragraphs of this page the engine made no line for, in the
   // order of the document -- those of the text, and those of the footnotes
   const waiting = [], waiting_notes = [];
-  marks.forEach(([element, x, y, paragraph], m) => {
+  marks.forEach(([element, x, y, paragraph, , , size], m) => {
     const note = mark_noted[m], into = note === undefined ? waiting : waiting_notes;
+    // (`size`: how the element sets its text, where the engine says that
+    // with the mark -- it does for a mark in a line)
     if (paragraph === 1 && is_bare(element) && !lines_of.some(l => l[6] === element)
-      && !into.some(b => b.element === element)) into.push({ element, x, y, note });
+      && !into.some(b => b.element === element)) into.push({ element, x, y, note, size });
     // (an element whose paragraph an empty one in it shows in, and no line of it)
     const inner = paragraph === 1 ? inner_of(element) : undefined;
     if (inner !== undefined && !was_placed(inner) && !lines_of.some(l => l[6] === element)
@@ -211,8 +213,12 @@ function part_of(page, p, bare, stood, placed) {
   const lines = [], runs = [], shown = new Map();
   // one of them becomes a line: before the first line of a paragraph that
   // comes behind it in the document
-  const put = (b, height) => {
-    lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: b.y + height, runs: [], others: [], literal: 0, paragraph: b.element, made_for_paragraph: b.element, moded: -1, empty: b.element, at: b.x, made: true, made_for: b.element, beside: height < 0, bare: undefined, stood: undefined, lone: undefined, note: b.note });
+  // (as high as the line beside it, which may be a heading's -- or, where
+  // the mark says the size of the text the element sets, as a line of
+  // that size: `sized`)
+  const put = (b, beside) => {
+    const sized = b.size > 0, height = sized ? Math.round(b.size * 1.2) : beside;
+    lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: b.y + height, runs: [], others: [], literal: 0, paragraph: b.element, made_for_paragraph: b.element, moded: -1, empty: b.element, at: b.x, made: true, made_for: b.element, beside: height < 0, bare: undefined, stood: undefined, lone: undefined, note: b.note, sized });
   };
   // (those of a footnote: among its lines, or behind the last line of its
   // part -- and those of the text before the first line of a footnote)
@@ -245,7 +251,7 @@ function part_of(page, p, bare, stood, placed) {
     // stylesheet's)
     // (every line has every field: a line's are written again for every
     // geometry it is in)
-    const line = { page: p, line: index, x, top, width, height, baseline, runs: [], others: [], literal: 0, paragraph, made_for_paragraph: paragraph, moded, empty: undefined, at: undefined, made: false, made_for: -1, beside: false, bare: undefined, stood: undefined, lone: undefined, note };
+    const line = { page: p, line: index, x, top, width, height, baseline, runs: [], others: [], literal: 0, paragraph, made_for_paragraph: paragraph, moded, empty: undefined, at: undefined, made: false, made_for: -1, beside: false, bare: undefined, stood: undefined, lone: undefined, note, sized: false };
     const at = lines.length;
     lines.push(line);
     // a bare paragraph with a line: the caret stands behind what the
@@ -1013,5 +1019,130 @@ export class Geometry {
       if (own.length > 0) return direction > 0 ? own[0] : own[own.length - 1];
     }
     return next;
+  }
+
+  // WHICH RULE OF THE STYLESHEET MADE A PART OF A PAGE. An engine that
+  // says it (a dazzle whose `--origins` names the rules) gives a page
+  // "by", "rules" and "taken": for every line, every mark and every run
+  // set by another rule than its line's, how its rule was come to -- the
+  // rule, and from there
+  // the rules it was come to from (the rule of the element around, the
+  // one that asked for the element in a mode), up to the root. With an
+  // engine that does not say it nothing is known here: `says_rules` is
+  // false, and the two questions answer nothing.
+  //
+  // A RULE is { file, line, character, mode, kind, within } as the engine
+  // says it: the file as its parser resolved the entity, the line and the
+  // character from 0, the mode the rule is of ('' the initial one), kind
+  // 'element', 'default', 'id', 'root' or 'none' (no rule matched: the
+  // children were processed), `within` the mode the element was
+  // processed in where that has no rule for it ('' else). A CHAIN is the
+  // rule and those it was come to from, the nearest first.
+  get says_rules() { return this.description.pages.some(page => Array.isArray(page.by)); }
+
+  #chain(page, taken) {
+    const out = [];
+    for (let t = taken; t >= 0 && page.taken[t]; t = page.taken[t][1]) {
+      const [file, line, character, mode, kind, within = ''] = page.rules[page.taken[t][0]];
+      out.push({ file, line, character, mode, kind, within });
+    }
+    return out;
+  }
+
+  // The rules that set an element where it stands: [{ what, page, chain }]
+  // -- 'paragraph': the rule that made the paragraph whose lines are the
+  // element's (its own rule; the rule of a mode, of a heading its section
+  // sets; the rule of the row that made a cell's); 'text': the rule that
+  // set its own text in a line, where that is another; 'mark': the rule
+  // taken for it in the initial mode, where that is yet another -- one
+  // that set nothing there itself (a section, whose content has rules of
+  // its own; a title set by another rule in a mode). Empty where the
+  // engine does not say, or the element is on no page.
+  rules_of(element) {
+    const pages = this.description.pages, out = [], seen = new Set();
+    const say = (what, p, taken) => {
+      if (!(taken >= 0)) return;
+      const chain = this.#chain(pages[p], taken), key = JSON.stringify(chain);
+      if (chain.length === 0 || seen.has(key)) return;
+      seen.add(key);
+      out.push({ what, page: p, chain });
+    };
+    for (const at of this.block_lines.get(element) ?? []) {
+      const l = this.lines[at], page = pages[l.page];
+      if (l.line < 0 || !page.by) continue;
+      say('paragraph', l.page, page.by[0][l.line]);
+      break;
+    }
+    const run = (this.runs.get(element) ?? [])[0];
+    if (run) {
+      const l = this.lines[run.line], page = pages[l.page];
+      if (l.line >= 0 && page.by) {
+        // (its place among the runs of its line, as the page counts them)
+        const nth = page.lines[l.line][5].findIndex(r => r[5] === element && r[6] === run.own && r[0] === run.x);
+        const own = page.by[2].find(([line, r]) => line === l.line && r === nth);
+        say('text', l.page, own ? own[2] : page.by[0][l.line]);
+      }
+    }
+    const mark = this.marks.get(element);
+    if (mark && pages[mark.page].by) {
+      const page = pages[mark.page], m = page.marks.findIndex(one => one[0] === element);
+      if (m >= 0) say('mark', mark.page, page.by[1][m]);
+    }
+    return out;
+  }
+
+  // What a rule set: `is(rule)` says of a rule whether it is the one.
+  // { boxes, elements, taken } -- `boxes` [{ page, x, top, width, height,
+  // element }]: the lines of the paragraphs it made, those of one
+  // paragraph on a page as one box, and where it set text in a line of
+  // another rule's, that text; `elements` the elements those are
+  // (indexes, in the order of the pages); `taken` the elements it was
+  // taken for in the initial mode (their marks say so), whether it set
+  // anything there or not. The rule itself is meant, not what it was
+  // come to from: what a rule for a section set is not what the rules of
+  // its paragraphs set.
+  set_by(is) {
+    const boxes = [], elements = new Set(), taken = new Set();
+    this.description.pages.forEach((page, p) => {
+      if (!page.by) return;
+      const yes = page.rules.map(([file, line, character, mode, kind, within = '']) => !!is({ file, line, character, mode, kind, within }));
+      if (!yes.includes(true)) return;
+      const hit = page.taken.map(([rule]) => yes[rule]);
+      const [of_lines, of_marks, of_runs] = page.by;
+      let last = null;
+      page.lines.forEach((line, l) => {
+        if (!hit[of_lines[l]]) { last = null; return; }
+        const [x, top, width, height] = line, element = line[6] >= 0 ? line[6] : line[8] ?? -1;
+        if (element >= 0) elements.add(element);
+        // (the next line of the same paragraph, under the one before)
+        if (last && last.element === element && element >= 0 && top >= last.top && top <= last.top + last.height + height) {
+          const right = Math.max(last.x + last.width, x + width);
+          last.x = Math.min(last.x, x);
+          last.width = right - last.x;
+          last.height = top + height - last.top;
+          return;
+        }
+        last = { page: p, x, top, width, height, element };
+        boxes.push(last);
+      });
+      let before = null;
+      for (const [l, r, t] of of_runs) {
+        if (!hit[t] || hit[of_lines[l]]) continue;
+        const line = page.lines[l], run = line[5][r];
+        if (!run) continue;
+        if (run[5] >= 0) elements.add(run[5]);
+        // (the run behind the one before it, in the same line: one box)
+        if (before && before.line === l && before.run === r - 1 && before.element === run[5]) {
+          before.box.width = run[0] + run[1] - before.box.x;
+          before.run = r;
+          continue;
+        }
+        const box = { page: p, x: run[0], top: line[1], width: run[1], height: line[3], element: run[5] };
+        boxes.push(box);
+        before = { line: l, run: r, element: run[5], box };
+      }
+      page.marks.forEach((mark, m) => { if (hit[of_marks[m]]) taken.add(mark[0]); });
+    });
+    return { boxes, elements: [...elements], taken: [...taken] };
   }
 }

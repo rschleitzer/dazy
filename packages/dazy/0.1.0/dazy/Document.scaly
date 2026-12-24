@@ -1827,6 +1827,32 @@ define Document
         rule_kind.add(kind)
     }
 
+    ; THE RULE OF EXACTLY THAT NAME, ATTRIBUTE AND VALUE IS MADE ANOTHER
+    ; KIND -- P_FREE: it is no rule any more, and an element is what the
+    ; rules behind it say --, or comes in as `protect` lays one: for what
+    ; is a whole or is not by what a page shows of it, which changes.
+    procedure rule(mutable this: ref[Document], name: String, attribute: String, value: String, kind: u8)
+    {
+        var n: u32 NONE
+        if name.get_length() > 0
+            n := tree.intern(name)
+        var a: u32 NONE
+        if attribute.get_length() > 0
+            a := tree.intern(attribute)
+        var i: size_t 0
+        while i < rule_kind.get_length()
+        {
+            if (rule_name[i] = n) && (rule_attribute[i] = a) && rule_value[i].equals(value)
+            {
+                rule_kind.put(i, kind)
+                return
+            }
+            i := i + 1
+        }
+        if kind <> P_FREE
+            protect(name, attribute, value, kind)
+    }
+
     ; what an element is by the rules
     function protection_of(this: Document, e: u32) returns u8
     {
@@ -1849,7 +1875,8 @@ define Document
                 else if tree.attribute_value_of(tree.attribute_at(e, at)).equals(rule_value[i]) = false
                     meets := false
             }
-            if meets
+            ; (a rule that was taken away is none: see `rule`)
+            if meets && (rule_kind[i] <> P_FREE)
                 return rule_kind[i]
             i := i + 1
         }

@@ -297,6 +297,7 @@ export class Editor {
     for (const how of this.spelling.ignore) await this.core.spell_ignore(how);
     for (const name of this.islands) await this.core.island(name);
     for (const name of this.blocks) await this.core.block(name);
+    for (const name of this.verbatim) await this.core.keeps_lines(name);
     await this.set();
     const first = this.geometry.line_beside(-1, 1);
     if (first >= 0) await this.#go(this.geometry.line_start(first), false);
@@ -750,12 +751,43 @@ export class Editor {
       return caret;
     }
     const box = this.geometry.box(edge.line);
-    const caret = { page: box.page, x: edge.x, top: box.top, height: box.height };
+    const caret = { page: box.page, x: edge.x, top: box.top, height: await this.#like_height(edge.line) ?? box.height };
     if (this.exact) {
       const ink = await this.#ink(focus.holder, focus.at, edge);
       if (ink) caret.ink = ink;
     }
     return caret;
+  }
+
+  // A PARAGRAPH WITHOUT CONTENT THE ENGINE MADE NO LINE FOR is as high as
+  // the line beside it (Geometry), and that may be a heading's: the caret
+  // in an empty paragraph before a heading stood as high as the heading.
+  // It is as high as a line of the nearest paragraph LIKE it -- made for
+  // an element of its name, in an element of the name of the one it is in
+  // --, where the pages have one; null where they have none (and where
+  // the engine said the size with the mark: the line has it), and the
+  // caret is as it was.
+  async #like_height(at) {
+    const g = this.geometry, core = this.core, line = g.lines[at];
+    if (!line || !line.made || line.sized || !(line.empty >= 0)) return null;
+    const kinds = new Map();
+    const kind = async element => {
+      if (!kinds.has(element)) {
+        const node = await core.element_node(element), parent = node >= 0 ? await core.parent(node) : -1;
+        kinds.set(element, node < 0 ? null : `${parent >= 0 && await core.kind(parent) === 1 ? await core.name(parent) : ''}/${await core.name(node)}`);
+      }
+      return kinds.get(element);
+    };
+    const own = await kind(line.empty);
+    if (own === null) return null;
+    for (let d = 1; d < 400 && kinds.size < 48; d++) {
+      for (const i of [at + d, at - d]) {
+        const l = g.lines[i];
+        if (!l || l.made || l.paragraph < 0 || l.note !== line.note || l.runs.length === 0 || !(l.height > 0)) continue;
+        if (await kind(l.paragraph) === own) return l.height;
+      }
+    }
+    return null;
   }
 
   // THE SHAPE OF THE CARET where every place is its own: { top, height,
@@ -1836,10 +1868,10 @@ export class Editor {
     return found > 0 ? found : 0;
   }
 
-  // whether what is selected is that text
+  // whether what is selected is that text, as it is found: a blank of it
+  // may be the end of a line of the file
   async #is(text, exact) {
-    const selected = await this.copy();
-    return selected !== '' && (exact ? selected === text : selected.toLowerCase() === text.toLowerCase());
+    return await this.selected() && this.core.found_is(text, exact);
   }
 
   // The place of the text that is selected becomes the replacement (as
@@ -3006,6 +3038,51 @@ export class Editor {
     return out;
   }
 
+  // ---- what is a whole only while the pages show nothing of it ----
+  //
+  // A stylesheet may leave an element out where it stands -- an index term
+  // is in the index, a remark is for the author --, and then it comes and
+  // goes as a whole: no place in it is on the page. With a switch of the
+  // stylesheet the same element shows there, every part of it with a place
+  // of its own, and a hand wants to click into it and type. What the pages
+  // say decides it, for whoever asks (the application; an editor that is
+  // not asked has the rules it was given):
+
+  // Whether the pages show an element of a name WHERE IT STANDS: an
+  // element in one of them was processed there (it has a mark -- text set
+  // only in a mode, as an index sets its terms, is not shown where it
+  // stands), or one without content has text of the stylesheet where it
+  // begins, and no element behind it begins at that point which the text
+  // could be for.
+  async shows(name) {
+    await this.fresh();
+    const g = this.geometry;
+    for (const { index, span } of await this.core.named(name)) {
+      for (let inner = index + 1; inner < index + span; inner++) if (g.marks.has(inner)) return true;
+      if (span > 1) continue;
+      const box = g.made(index), line = g.within.get(index);
+      if (!box || box.width <= 0) continue;
+      let alone = true;
+      for (const [other, at] of g.within) if (other > index && at === line && Math.abs(g.marks.get(other).x - box.x) <= 1) { alone = false; break; }
+      if (alone) return true;
+    }
+    return false;
+  }
+
+  // The elements of these names come and go as a whole (`Core.protect`,
+  // ATOMIC) -- each for as long as the pages show nothing of it where it
+  // stands: asked again after the pages were set, a name is a whole or is
+  // none any more. Answers the names that are a whole now.
+  async whole_unless_shown(names) {
+    const whole = [];
+    for (const name of names) {
+      const shown = await this.shows(name);
+      await this.core.protect_as(shown ? 0 : 2, name);
+      if (!shown) whole.push(name);
+    }
+    return whole;
+  }
+
   // ---- the clipboard, as text ----
 
   // what is selected, as text: a line for every paragraph and every line
@@ -3030,19 +3107,32 @@ export class Editor {
     // (the marks that are open, undefined for an element that is none)
     const open = [];
     let current = null;
+    // (A paragraph may hold paragraphs -- a footnote stands in a line and
+    // holds some: what stands behind it in that line is no text of the
+    // footnote's last paragraph, and goes on in a paragraph of its own.
+    // `nested`: how many elements were open in the line where its
+    // paragraphs began; `resume`: the line goes on behind them.)
+    let nested = -1, resume = false;
+    const on = () => { if (resume) { current = { list: null, runs: [] }; paragraphs.push(current); resume = false; } };
     for (const token of await this.core.selected_tokens()) {
       if (token.paragraph !== undefined) {
+        if (current && open.length > 0 && nested < 0) nested = open.length;
         const list = Object.entries(this.lists).find(([, known]) => known.list === token.parent && known.item === token.paragraph);
         current = { list: list ? list[0] : null, runs: [] };
         paragraphs.push(current);
+        resume = false;
       } else if (!current) continue;
       else if (token.open !== undefined) {
+        on();
         // (an element may be one mark or another by an attribute: bold
         // AND italic is one of them in the other)
         open.push(this.#mark_of(token.open, token.attributes));
         if (token.open === this.line_break) current.runs.push({ br: true });
-      } else if (token.close) open.pop();
-      else {
+      } else if (token.close) {
+        open.pop();
+        if (nested >= 0 && open.length < nested) { nested = -1; resume = true; }
+      } else {
+        on();
         const marks = Array.from(new Set(open.filter(handle => handle)));
         current.runs.push({ text: token.text, marks });
       }

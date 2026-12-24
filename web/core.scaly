@@ -551,6 +551,25 @@ procedure dazy_protect(kind: i32, name: pointer[u8], name_length: i32, attribute
     0
 }
 
+; ... and a rule of exactly that name, attribute and value made another
+; kind -- 0: taken away --, or laid where there is none yet: for what is a
+; whole only as long as a page shows nothing of it
+procedure dazy_protect_as(kind: i32, name: pointer[u8], name_length: i32, attribute: pointer[u8], attribute_length: i32, value: pointer[u8], value_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.protect_as(given(name, name_length), given(attribute, attribute_length), given(value, value_length), kind)
+        return 1
+    0
+}
+
+; the elements of a name in the order of the document, a line each: the
+; index, a tab, how many elements it is with those in it
+procedure dazy_named(name: pointer[u8], length: i32) returns pointer[u8] mutable session, out, said extern {
+    if session = null
+        return say(String())
+    say(session.named(given(name, length)))
+}
+
 ; ---- back and again ----
 
 ; what was taken so far and what comes now are taken back apart
@@ -728,6 +747,15 @@ procedure dazy_block(name: pointer[u8], length: i32) mutable session extern {
     if session = null
         return
     session.block(given(name, length))
+}
+
+; The text of elements of this name keeps its lines and its blanks (a
+; listing): everywhere else a run of white space is found as the one space a
+; page sets it as.
+procedure dazy_keeps_lines(name: pointer[u8], length: i32) mutable session extern {
+    if session = null
+        return
+    session.keeps_lines(given(name, length))
 }
 
 ; The place kept in a slot one step on (`forward` 0: back): over a character,
@@ -1047,6 +1075,15 @@ procedure dazy_find(forward: i32, exact: i32, round: i32, text: pointer[u8], len
     if session = null
         return 0 - 2
     session.find(given(text, length), forward <> 0, exact <> 0, round <> 0)
+}
+
+; whether what is selected is a text as `dazy_find` finds it: 1, else 0
+procedure dazy_found_is(exact: i32, text: pointer[u8], length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.found_is(given(text, length), exact <> 0)
+        return 1
+    0
 }
 
 ; what is selected becomes another text, as its first character is

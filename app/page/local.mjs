@@ -424,9 +424,23 @@ try {
     const open_ms = Math.round(performance.now() - started);
     // what the user may not change, and what comes and goes as a whole
     // (said again whenever the document is opened anew)
+    // WHAT IS A WHOLE ONLY WHILE THE PAGES SHOW NOTHING OF IT
+    // (`unless_shown` of the handles, names among `atomic`): a stylesheet
+    // leaves an index term out where it stands, and with a switch shows it
+    // there, every part with a place of its own -- then a hand clicks into
+    // it and types. Asked of the pages whenever they were set anew.
+    const unless_shown = (handles.unless_shown ?? []).filter(element => (handles.atomic ?? []).includes(element));
+    let looked_at = null;
+    const as_shown = async () => {
+      if (unless_shown.length === 0 || looked_at === editor.geometry) return;
+      await editor.whole_unless_shown(unless_shown);
+      looked_at = editor.geometry;
+    };
     const settle = async () => {
       for (const element of handles.locked ?? []) await core.protect(LOCKED, element);
-      for (const element of handles.atomic ?? []) await core.protect(ATOMIC, element);
+      for (const element of handles.atomic ?? []) if (!unless_shown.includes(element)) await core.protect(ATOMIC, element);
+      looked_at = null;
+      await as_shown();
     };
     await settle();
     const view = new View(editor, document.getElementById('pages'), { roles: handles.roles ?? {}, bytes_of: path => files[path.startsWith('/') ? path : '/work/' + path] ?? null });
@@ -521,6 +535,7 @@ try {
         if (!said_now && (now !== changed || state.className === 'wrong')) { tell(now ? 'changed' : '', now ? 'changed' : ''); said_now = false; }
         changed = now;
       }
+      await as_shown();
       await show();
       for (const tell_one of told) await tell_one();
       // The pages of keys set from what the engine kept are what they are
@@ -771,13 +786,63 @@ try {
         result.refused.length + result.failed.length > 0 ? 'wrong' : '');
       sheet.state();
     };
-    // the elements of the document a rule of an element can be for: named
-    // as its pattern names them, the element's own name last, each before
-    // it the element that one is in
-    const rule_shown = { name: '' };
-    const on_rule = async rule => {
+    // WHAT A RULE SET, MARKED ON THE PAGES. The engine says for every
+    // line, mark and run which rule made it (Coupled `made_by`): the boxes
+    // of what the rule at the caret of the stylesheet set are marked, as
+    // they are on the pages now -- asked anew whenever the pages are
+    // others (`rules_told`). With an engine that does not say it, as ever:
+    // the elements a rule of an element CAN be for, named as its pattern
+    // names them, the element's own name last, each before it the element
+    // that one is in.
+    const rule_shown = { name: '', id: null };
+    const rule_marks = [];
+    // (what is asked of the editor behind the commands and without telling
+    // of a change: `view.run` would, and what is told of one asks here)
+    const behind = command => { const done = view.busy.then(command); view.busy = done.catch(error => { console.error(error); }); return done; };
+    const mark_boxes = boxes => {
+      for (const old of rule_marks) old.remove();
+      rule_marks.length = 0;
+      const k = view.scale * 96 / 72 / 1000;
+      for (const box of boxes) {
+        const frame = view.frames[box.page];
+        if (!frame) continue;
+        const mark = document.createElement('div');
+        mark.className = 'dazy-matched';
+        mark.style.position = 'absolute';
+        mark.style.pointerEvents = 'none';
+        mark.style.left = box.x * k + 'px';
+        mark.style.top = box.top * k + 'px';
+        mark.style.width = Math.max(box.width, 1500) * k + 'px';
+        mark.style.height = box.height * k + 'px';
+        frame.frame.appendChild(mark);
+        rule_marks.push(mark);
+      }
+    };
+    const unmark = async () => { rule_shown.name = ''; rule_shown.id = null; mark_boxes([]); await view.mark_elements([]); };
+    const parts_said = made => {
+      const pages = new Set(made.boxes.map(box => box.page)).size;
+      return `${made.boxes.length} part${made.boxes.length === 1 ? '' : 's'} of ${pages} page${pages === 1 ? '' : 's'}`;
+    };
+    const on_rule = async (rule, where) => {
       const said = `${rule.name}${rule.mode ? ` in mode ${rule.mode}` : ''}`;
-      if (rule_shown.name === said) { rule_shown.name = ''; await view.mark_elements([]); sheet.say('the marks are taken from the pages'); return; }
+      if (rule_shown.name === said) { await unmark(); sheet.say('the marks are taken from the pages'); return; }
+      await unmark();
+      const made = where ? await sheet.coupled.made_by(where) : null;
+      if (made && made.known) {
+        mark_boxes(made.boxes);
+        if (made.boxes.length > 0) {
+          rule_shown.name = said;
+          rule_shown.id = made.id;
+          rule_marks[0]?.scrollIntoView({ block: 'center' });
+          sheet.say(`${parts_said(made)} ${made.boxes.length === 1 ? 'is' : 'are'} marked: what ${said} set${made.elements.length > 0 ? `, of ${made.elements.length} element${made.elements.length === 1 ? '' : 's'}` : ', lines the stylesheet writes and no element of the document has its text in'} -- the button again takes the marks away`);
+        } else sheet.say(made.taken.length > 0
+          ? `${said} set no line of the pages itself: it was taken for ${made.taken.length} element${made.taken.length === 1 ? '' : 's'}, and what stands there was set by the rules of what ${made.taken.length === 1 ? 'it holds' : 'they hold'}`
+          : rule.form === 'root' ? 'the root rule set no line itself: every rule that set one was come to from it'
+          : `${said} set nothing of these pages`, 'changed');
+        return;
+      }
+      // (the engine does not say which rule set what)
+      if (!rule.rule) { sheet.say(`the engine does not say which rule set what, and what ${said} can be for is every element without a rule of its own`, 'wrong'); return; }
       const want = rule.pattern, nodes = [];
       let more = false;
       await view.run(async () => {
@@ -798,6 +863,29 @@ try {
       sheet.say(nodes.length === 0 ? `no element of the document is one ${said} can be for`
         : `${more ? 'the first ' : ''}${nodes.length} element${nodes.length === 1 ? '' : 's'} ${said} can be for ${nodes.length === 1 ? 'is' : 'are'} marked on the pages${rule.mode ? ' (where that mode is used)' : ''} -- the button again takes the marks away`);
     };
+    // The pages are others (a key, a change, the stylesheet set again, a
+    // scale): what a rule set is marked as it is now, and the list of what
+    // set an element is asked anew. Told inside the view's turn, so both
+    // are asked behind it, when the hand rests a moment.
+    let rules_seen = null, rules_scale = 0, rules_timer = 0;
+    const rules_told = () => {
+      if (!sheet || (rules_seen === editor.geometry && rules_scale === view.scale)) return;
+      rules_seen = editor.geometry;
+      rules_scale = view.scale;
+      if (!rule_shown.id && !sheet.listed) return;
+      clearTimeout(rules_timer);
+      rules_timer = setTimeout(async () => {
+        try {
+          if (rule_shown.id) {
+            const made = await sheet.coupled.made_by(rule_shown.id, { run: behind });
+            if (made && made.known && made.boxes.length > 0) mark_boxes(made.boxes);
+            else { rule_shown.name = ''; rule_shown.id = null; mark_boxes([]); }
+          }
+          await sheet.again();
+        } catch (error) { console.error(error); }
+      }, 120);
+    };
+    told.push(rules_told);
     const start_sheet = () => sheet_starting ??= (async () => {
       sheet_root.textContent = 'starting the language server for DSSSL';
       const [{ Coupled, sheet_panel }, { ServerBeside }] = await Promise.all([import('./sheet.mjs'), import('./sheet-server.mjs')]);
@@ -843,14 +931,16 @@ try {
       sheet_button.setAttribute('aria-pressed', String(on));
       try { localStorage.setItem('dazy-sheet', on ? '1' : '0'); } catch { /* a page that may keep nothing */ }
       if (on) start_sheet();
-      else if (sheet) { rule_shown.name = ''; view.mark_elements([]); }
+      else if (sheet) unmark();
       fit();
     };
     window.addEventListener('resize', fit);
     structure_button.addEventListener('click', () => setTimeout(fit, 0));
     sheet_button.addEventListener('mousedown', event => event.preventDefault());
     sheet_button.addEventListener('click', () => { sheet_shown(sheet_root.hidden); if (sheet_root.hidden) view.input.focus({ preventScroll: true }); });
-    // "its rules": from the element the caret is in to the rules that can be for it
+    // "its rules": from the element the caret is in to the rule that set
+    // it on its page, as the engine says it -- with the rules that one was
+    // come to from --, and to the rules that can be for it
     const rules_here = async () => {
       const here = await path.here();
       if (!here) { tell('the caret is in no element', 'wrong'); return; }
@@ -859,7 +949,8 @@ try {
       // (held against where the element stands: the names of what it is in)
       const within = [];
       await view.run(async () => { for (let at = await core.parent(here.node); at >= 0 && await core.kind(at) === 1; at = await core.parent(at)) within.unshift(await core.name(at)); });
-      if (sheet) await sheet.rules_for(here.name, within);
+      // (asked anew when the pages are others: behind the commands, where the view's own turn would tell of a change again)
+      if (sheet) await sheet.rules_for(here.name, within, anew => sheet.coupled.set_for(here.node, anew ? { run: behind } : {}));
     };
     rules_button.addEventListener('mousedown', event => event.preventDefault());
     rules_button.addEventListener('click', rules_here);

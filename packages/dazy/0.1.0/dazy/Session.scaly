@@ -214,6 +214,12 @@ define Session
     var made_h: u32
     var made_at: u32
     var made_empty: bool
+
+    ; the names of the elements whose text keeps its lines and its blanks
+    ; (`keeps_lines`): everywhere else a run of white space -- the end of
+    ; a line of the file and the indentation of the next -- is the one
+    ; space a page sets it as, and is found as one
+    var kept_lines: ref[Array[u32]]
 )
 {
     ; The document at `path`, read as Load.parse reads it, as a session on
@@ -273,7 +279,7 @@ define Session
         let source_page Page.allocate_page()
         let source Source.read(source_page, t, dtd, path)
         status := 0
-        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, 2, NONE, 0, 0, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source, String(), false, false, NONE, 0, String^home(Load.hints(ps)), false, NONE, false, NONE, false, 0, NONE, 0, false, NONE, 0, false)
+        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, 2, NONE, 0, 0, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source, String(), false, false, NONE, 0, String^home(Load.hints(ps)), false, NONE, false, NONE, false, 0, NONE, 0, false, NONE, 0, false, Array[u32]^home())
     }
 
     ; the pages of the session go back; the one it was opened on is its
@@ -1076,6 +1082,22 @@ define Session
             i := i + 1
         }
         blocks.add(n)
+    }
+
+    ; The text of elements of this name keeps its lines and its blanks (a
+    ; listing): a blank typed to be found there is one blank of the
+    ; document. (The stylesheet decides it, so the host says it.)
+    procedure keeps_lines(mutable this: ref[Session], name: String)
+    {
+        let n tree.intern(name)
+        var i: size_t 0
+        while i < kept_lines.get_length()
+        {
+            if kept_lines[i] = n
+                return
+            i := i + 1
+        }
+        kept_lines.add(n)
     }
 
     ; The first place for text in an element that takes none itself, where
@@ -2669,14 +2691,20 @@ define Session
         ; cost the number of paragraphs each time.)
         let last_block block_of(h2)
         var there (last_block <> NONE) && (block_of(h) = last_block)
-        ; (A paragraph may hold paragraphs -- a footnote stands in a line
-        ; and holds some: a step into one of those has not left it.)
-        var holds false
-        if last_block <> NONE
-            holds := document.takes_text_at(last_block)
-        ; (from a place between elements the first step goes INTO a
-        ; paragraph: no paragraph has ended there)
+        ; (From a place between elements the first step goes INTO a
+        ; paragraph: no paragraph has ended there. Such a place may be in an
+        ; element that counts as a paragraph all the same -- a stylesheet
+        ; makes one in the rule of a section.)
         var into block_of(h) = NONE
+        if into = false
+            into := document.takes_text_at(h) = false
+        ; (where a step is in the paragraph the range ends in, which of the
+        ; two comes first is asked by the child of what both are in: its
+        ; offset is counted once for all the steps under it)
+        var top: u32 NONE
+        var top_rank: u32 0
+        var end_top: u32 NONE
+        var end_rank: u32 0
         var more true
         while more
         {
@@ -2689,8 +2717,11 @@ define Session
             {
                 ; what was crossed is selected if the step ends in the range
                 var beyond false
-                var inside (last_block = NONE) || (block_of(nh) = last_block)
-                if (inside = false) && holds
+                ; (A paragraph may hold paragraphs -- a footnote stands in a
+                ; line and holds some, and a section that counts as one
+                ; holds its own: a step into one of those has not left it.)
+                var inside last_block = NONE
+                if inside = false
                 {
                     var up nh
                     while (up <> NONE) && (up <> last_block)
@@ -2701,7 +2732,33 @@ define Session
                 {
                     there := true
                     let cc common(nh, h2)
-                    beyond := rank(cc, nh, nat) > rank(cc, h2, a2)
+                    var here nat * 2
+                    if nh <> cc
+                    {
+                        var n nh
+                        while tree.parent_of(n) <> cc
+                            n := tree.parent_of(n)
+                        if n <> top
+                        {
+                            top := n
+                            top_rank := (tree.offset_of(n) * 2) + 1
+                        }
+                        here := top_rank
+                    }
+                    var end a2 * 2
+                    if h2 <> cc
+                    {
+                        var n h2
+                        while tree.parent_of(n) <> cc
+                            n := tree.parent_of(n)
+                        if n <> end_top
+                        {
+                            end_top := n
+                            end_rank := (tree.offset_of(n) * 2) + 1
+                        }
+                        end := end_rank
+                    }
+                    beyond := here > end
                 }
                 else if there
                     beyond := true
@@ -5061,9 +5118,37 @@ define Session
         c
     }
 
+    ; white space of a text: a blank, a tab, and the two characters the
+    ; end of a line of the file is
+    function is_white(c: u32) returns bool
+        (c = 0x20) || (c = 0x09) || (c = 0x0A) || (c = 0x0D)
+
+    ; whether a run of white space in the paragraph a holder is in is the
+    ; one space a page sets it as: not where the text keeps its lines
+    function runs_as_one(this: Session, h: u32) returns bool
+    {
+        let b block_of(h)
+        if b = NONE
+            return true
+        let n tree.name_number(b)
+        var i: size_t 0
+        while i < kept_lines.get_length()
+        {
+            if kept_lines[i] = n
+                return false
+            i := i + 1
+        }
+        true
+    }
+
     ; Whether a text stands at a place. Then it is selected: from the
     ; place before its first character, in what holds that character, to
-    ; the place behind its last.
+    ; the place behind its last. White space in the text is found as a
+    ; page shows it: a blank stands for a whole run of white space of the
+    ; document -- the end of a line of its file and the indentation of the
+    ; next line are one space on the page --, which is found whole and
+    ; never from its middle; not so in text that keeps its lines
+    ; (`keeps_lines`), where a blank is one blank.
     procedure found_at(mutable this: ref[Session], h: u32, at: u32, needle: ref[Array[u32]], exact: bool) returns bool
     {
         var ch h
@@ -5073,23 +5158,67 @@ define Session
         var i: size_t 0
         while i < needle.get_length()
         {
+            let bh ch
             var c advance(&ch, &ca, true)
             if (c = NONE) || (c = C_ATOM)
                 return false
             var wanted needle[i]
-            if exact = false
+            ; (0x0A is the boundary of two paragraphs too: white space of
+            ; the text only where the step stayed in its paragraph)
+            var white is_white(c) && is_white(wanted)
+            if white && (c = 0x0A)
+                white := block_of(bh) = block_of(ch)
+            if white
+                white := runs_as_one(ch)
+            if white
             {
-                c := folded(c)
-                wanted := folded(wanted)
+                if i = 0
+                {
+                    ; (not from the middle of a run)
+                    var ph ch
+                    var pa ca
+                    advance(&ph, &pa, false)
+                    let before advance(&ph, &pa, false)
+                    if (before <> NONE) && is_white(before) && (block_of(ph) = block_of(ch))
+                        return false
+                    fh := ch
+                    fa := ca
+                }
+                ; the rest of the run, in the document and in the text
+                var more true
+                while more
+                {
+                    var nh ch
+                    var na ca
+                    let next advance(&nh, &na, true)
+                    if (next <> NONE) && is_white(next) && (block_of(nh) = block_of(ch))
+                    {
+                        ch := nh
+                        ca := na
+                    }
+                    else
+                        more := false
+                }
+                i := i + 1
+                while (i < needle.get_length()) && is_white(needle[i])
+                    i := i + 1
             }
-            if c <> wanted
-                return false
-            if i = 0
+            else
             {
-                fh := ch
-                fa := ca
+                if exact = false
+                {
+                    c := folded(c)
+                    wanted := folded(wanted)
+                }
+                if c <> wanted
+                    return false
+                if i = 0
+                {
+                    fh := ch
+                    fa := ca
+                }
+                i := i + 1
             }
-            i := i + 1
         }
         if (fh = NONE) || (fa = 0)
             return false
@@ -5098,6 +5227,52 @@ define Session
         kept_node.put(1, ch)
         kept_offset.put(1, ca)
         true
+    }
+
+    ; Whether what is selected (slots 0 and 1) is a text as `find` finds
+    ; it: the text stands at the beginning of the selection and ends where
+    ; the selection ends. The selection is as it was.
+    procedure found_is(mutable this: ref[Session], text: String, exact: bool) returns bool
+    {
+        var needle Array[u32]()
+        code_points(text, &needle)
+        if needle.get_length() = 0
+            return false
+        let n0 kept_node[0]
+        let o0 kept_offset[0]
+        let n1 kept_node[1]
+        let o1 kept_offset[1]
+        if span() = false
+            return false
+        let h kept_node[6]
+        let at kept_offset[6]
+        let eh kept_node[7]
+        let ea kept_offset[7]
+        kept_node.put(6, NONE)
+        kept_node.put(7, NONE)
+        var same false
+        if found_at(h, at, &needle, exact)
+        {
+            ; (two places are one point where the same step leaves both)
+            var xh kept_node[1]
+            var xa kept_offset[1]
+            var yh eh
+            var ya ea
+            same := (xh = yh) && (xa = ya)
+            if same = false
+            {
+                let x advance(&xh, &xa, true)
+                let y advance(&yh, &ya, true)
+                same := (x = y) && (xh = yh) && (xa = ya)
+                if (x = NONE) && (y = NONE)
+                    same := true
+            }
+        }
+        kept_node.put(0, n0)
+        kept_offset.put(0, o0)
+        kept_node.put(1, n1)
+        kept_offset.put(1, o1)
+        same
     }
 
     ; The next place the text stands at, from the end of what is selected
@@ -6172,7 +6347,12 @@ define Session
         if (h1 = h2) && (a1 = a2)
             return out.to_string()
         let c common(h1, h2)
-        let b block_of(c)
+        var b block_of(c)
+        ; (between elements no paragraph is around what is selected, though
+        ; the element the places are in may count as one: a stylesheet
+        ; makes a paragraph in the rule of a section)
+        if document.takes_text_at(c) = false
+            b := NONE
         if b <> NONE
         {
             ; within one paragraph: that paragraph, and what of it is selected
@@ -7946,6 +8126,51 @@ define Session
     ; Elements named `name` ("": any) that have the attribute `attribute`
     ; with the value `value` ("": whatever attributes they have) are closed
     ; to the user: kind 1 locked, 2 atomic. False for another kind.
+    ; ... and A RULE MADE ANOTHER KIND, or taken away (kind 0), or laid
+    ; where there is none of that name, attribute and value yet: what is a
+    ; whole only as long as the pages show nothing of it is said so, again
+    ; and again. (`protect` lays a rule behind the others, whatever they
+    ; are, and the first an element meets is its rule.)
+    procedure protect_as(mutable this: ref[Session], name: String, attribute: String, value: String, kind: i32) returns bool
+    {
+        if (kind < 0) || (kind > 2)
+            return false
+        spell_rules := spell_rules + 1
+        if kind = 1
+            document.rule(name, attribute, value, P_LOCKED)
+        else if kind = 2
+            document.rule(name, attribute, value, P_ATOMIC)
+        else
+            document.rule(name, attribute, value, P_FREE)
+        true
+    }
+
+    ; The elements of a name, in the order of the document, a line each:
+    ; the index of the element, a tab, and how many elements it is with
+    ; those in it.
+    procedure named(mutable this: ref[Session], name: String) returns String
+    {
+        var out StringBuilder()
+        let n name_known(name)
+        if n = NONE
+            return out.to_string()
+        let count element_count() as u32
+        var k: u32 0
+        while k < count
+        {
+            let e element_node(k) as u32
+            if tree.name_number(e) = n
+            {
+                out.append(k as int)
+                out.append("\t")
+                out.append(element_span(e) as int)
+                out.append("\n")
+            }
+            k := k + 1
+        }
+        out.to_string()
+    }
+
     procedure protect(mutable this: ref[Session], name: String, attribute: String, value: String, kind: i32) returns bool
     {
         spell_rules := spell_rules + 1

@@ -22,6 +22,8 @@
 //   await sheets.completion(path, offset)            // [{ label, detail, text, from, to, caret }]
 //   await sheets.definition(path, offset)            // [{ path, from, to }]
 //   await sheets.rules('para')                       // the rules that can be for an element: [{ path, from, to, line, mode }]
+//   await sheets.form_at(path, offset)               // the rule a place is in -- of an element, default, root, of an ID
+//   sheets.named('print/dbblock.dsl')                // the path of a file as the engine names it
 //   sheets.said_by_engine(stderr)                    // the engine's messages, kept at their places
 //   sheets.changed()                                 // the paths whose text is not what lies in the directory
 //
@@ -195,6 +197,11 @@ export class Sheets {
     return all;
   }
 
+  // the path in the directory of a file as the engine names it (in a
+  // message, or with a rule it says a part of a page was made by); null
+  // for one outside the directory
+  named(name) { return this.#named(name); }
+
   // the path in the directory of a file as the engine names it: from the
   // root, from the working directory, or beside the main file
   #named(name) {
@@ -336,19 +343,23 @@ export class Sheets {
   }
 
   // The outline of a file, one entry behind the other: [{ name, detail,
-  // depth, from, to, at, rule, pattern, mode }] -- `at` the name to go to;
-  // for a rule of an element `pattern` is the names it asks for, the
-  // element's own last, and `mode` the mode it is in.
+  // depth, from, to, at, rule, pattern, mode, form }] -- `at` the name to
+  // go to; for a rule of an element `pattern` is the names it asks for,
+  // the element's own last, and `mode` the mode it is in. `form`: what
+  // kind of rule an entry is as the engine says kinds -- 'element',
+  // 'default', 'root', 'id' --, '' for what is no rule.
   async outline(path) {
     const found = await this.server.request('textDocument/documentSymbol', { textDocument: { uri: this.uri(path) } }) ?? [];
-    const out = [];
+    const out = [], text = this.text(path) ?? '';
     const walk = (list, depth, mode) => {
       for (const s of list) {
         const { from, to } = this.#range(path, s.range);
         const m = /^element\s+(?:\(([^)]*)\)|(\S+))/.exec(s.name);
         const pattern = m ? (m[1] ?? m[2]).trim().split(/\s+/).filter(n => n) : null;
         const inner = /^mode\s+(\S+)/.exec(s.name);
-        out.push({ name: s.name, detail: s.detail ?? '', depth, from, to, at: this.offset(path, s.selectionRange.start), rule: pattern !== null, pattern: pattern ?? [], mode });
+        // (a rule by the word its form begins with: a procedure may be named `root`)
+        const form = pattern !== null ? 'element' : (/^\(\s*(default|root|id)(?=[\s()])/i.exec(text.slice(from, from + 40)) ?? [, ''])[1].toLowerCase();
+        out.push({ name: s.name, detail: s.detail ?? '', depth, from, to, at: this.offset(path, s.selectionRange.start), rule: pattern !== null, pattern: pattern ?? [], mode, form });
         if (s.children) walk(s.children, depth + 1, inner ? inner[1] : mode);
       }
     };
@@ -360,6 +371,25 @@ export class Sheets {
   async rule_at(path, offset) {
     const inside = (await this.outline(path)).filter(o => o.rule && o.from <= offset && o.to >= offset);
     return inside.length > 0 ? inside[inside.length - 1] : null;
+  }
+
+  // The rule a place is in, of whatever form -- of an element, a default
+  // rule, the root rule, the rule of an ID: its entry of the outline, with
+  // `nth` (which of the entries of that name in that mode it is, from 0:
+  // by its name, its mode and that number the rule is found again in a
+  // text that was changed around it). null in none.
+  async form_at(path, offset) {
+    const outline = await this.outline(path);
+    const inside = outline.filter(o => o.form && o.from <= offset && o.to >= offset);
+    if (inside.length === 0) return null;
+    const found = inside[inside.length - 1];
+    return { ...found, nth: outline.filter(o => o.form && o.name === found.name && o.mode === found.mode).indexOf(found) };
+  }
+  // ... and found again: the entry of that name, mode and number; null
+  // where the file has none any more
+  async form_again(path, { name, mode, nth }) {
+    const found = (await this.outline(path)).filter(o => o.form && o.name === name && o.mode === mode)[nth];
+    return found ? { ...found, nth } : null;
   }
 
   // ---- what the server changes ---------------------------------------------------------

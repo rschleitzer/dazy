@@ -40,7 +40,7 @@ const core_wasi = await load(core_dir, 'wasi.mjs');
 const { Session } = await load(engine_dir, 'engine.mjs');
 const engine_wasi = await load(engine_dir, 'wasi.mjs');
 const { Editor, prolog_of } = await load(core_dir, 'editor.mjs');
-const { noted } = await load(dirname(fileURLToPath(import.meta.url)), 'noted.mjs');
+const { noted, at_the_foot, NO_FOOT } = await load(dirname(fileURLToPath(import.meta.url)), 'noted.mjs');
 
 const failures = [];
 let checks = 0, failed = 0;
@@ -81,6 +81,9 @@ async function round(exact) {
   // ---- what the pages say ----
   await editor.fresh();
   const pages = editor.description.pages;
+  // (an engine that sets a footnote where it is called: nothing of this
+  // can be held)
+  if (!at_the_foot(pages, engine_dir)) { console.log(`dazy-notes: SKIPPED: ${NO_FOOT} (one built from a dazzle of 2026-12-24 or newer does)`); process.exit(0); }
   const first_notes = [...g().notes.keys()];
   check(first_notes.length === calls && pages.filter(p => p.notes).length >= 4 && pages.some(p => !p.notes),
     `${what}: ${first_notes.length} footnotes at the foot of ${pages.filter(p => p.notes).length} of ${pages.length} pages`);
@@ -200,6 +203,12 @@ async function round(exact) {
       && whole[0].top === foot_line.top && whole[0].x <= g().line_start(lines()[0]).x && whole[0].x + whole[0].width >= g().line_end(lines()[0]).x
       && up[0].x < call.x && up[0].x + up[0].width > call.x,
       `${what}: a selection over a footnote, from text to text, shows the footnote whole: ${JSON.stringify(boxes)} of ${JSON.stringify(selected)}`);
+    // (copied with its marks: the text before the footnote, the
+    // footnote's paragraph, and what stands behind it in the line each a
+    // paragraph -- not the last in the footnote's)
+    const rich = await editor.copy_rich(), said = rich.map(paragraph => paragraph.runs.map(run => run.text ?? '').join(''));
+    check(rich.length === 3 && said[1] === 'The first footnote, of a few words.' && said[0].length > 0 && said[2].length > 0 && selected.startsWith(said[0]) && selected.endsWith(said[2]),
+      `${what}: a selection over a footnote is copied as three paragraphs: ${JSON.stringify(said)}`);
     // (the other way round: the same boxes)
     await core.keep(0, to.focus.holder, to.focus.at, true);
     await core.keep(1, from.focus.holder, from.focus.at, true);

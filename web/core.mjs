@@ -31,7 +31,7 @@ export const INVALID = { ROOT: 1, UNDECLARED: 2, CONTENT: 3, ATTRIBUTE: 4, VALUE
 // the kinds of node
 export const KIND = { DOCUMENT: 0, ELEMENT: 1, TEXT: 2, FRAGMENT: 3 };
 // what a rule makes of an element
-export const LOCKED = 1, ATOMIC = 2;
+export const LOCKED = 1, ATOMIC = 2, FREE = 0;
 
 // the lines Document `declared` writes
 function declared_lines(said) {
@@ -307,6 +307,20 @@ export class Core {
     return await this.#ask('dazy_protect', [kind], [name, attribute, value]) === 1;
   }
 
+  // ... and the rule of exactly that name, attribute and value made
+  // another kind -- FREE: taken away --, or laid where there is none yet:
+  // for what is a whole only as long as the pages show nothing of it
+  // (`protect` lays a rule behind the others, and the first one an element
+  // meets is its rule).
+  async protect_as(kind, name, attribute = '', value = '') {
+    return await this.#ask('dazy_protect_as', [kind], [name, attribute, value]) === 1;
+  }
+  // the elements of a name in the order of the document: [{ index, span }]
+  // -- `span`: how many elements it is with those in it
+  async named(name) {
+    return (await this.#said('dazy_named', [], [name])).split('\n').filter(line => line).map(line => { const [index, span] = line.split('\t').map(Number); return { index, span }; });
+  }
+
   // ---- back and again ----
   // what was taken so far and what comes now are taken back apart
   async group() { await this.#ask('dazy_group'); }
@@ -404,6 +418,11 @@ export class Core {
   // elements of this name make paragraphs (the engine's page description
   // says for which elements one was made)
   async block(name) { await this.#ask('dazy_block', [], [name]); }
+  // the text of elements of this name keeps its lines and its blanks (a
+  // listing): everywhere else a run of white space -- the end of a line of
+  // the file and the indentation of the next -- is found as the one space
+  // a page sets it as
+  async keeps_lines(name) { await this.#ask('dazy_keeps_lines', [], [name]); }
   // the element at an index of the order of the document makes a paragraph
   // (the engine marks those it set one for); true if it has no content
   async block_at(element) { return await this.#ask('dazy_block_at', [element]) === 1; }
@@ -597,8 +616,13 @@ export class Core {
   // found after going round the end of the document (`round`), 0 not
   // found. With `exact` a capital letter is no small one. Text is found
   // over the elements that begin and end in it, not over two paragraphs
-  // and not in an element that comes and goes as a whole.
+  // and not in an element that comes and goes as a whole. A blank in it
+  // stands for a run of white space of the document, found whole (the end
+  // of a line of the file and the indentation of the next: one space on
+  // the page) -- but in text that keeps its lines (`keeps_lines`).
   find(text, forward = true, exact = false, round = true) { return this.#ask('dazy_find', [forward ? 1 : 0, exact ? 1 : 0, round ? 1 : 0], [text]); }
+  // whether what is selected is that text, as `find` finds it
+  async found_is(text, exact = false) { return await this.#ask('dazy_found_is', [exact ? 1 : 0], [text]) === 1; }
   // what is selected becomes another text, which is in what its first
   // character is in (found bold, it is bold); the caret is behind it
   async replace_found(text) { return await this.#ask('dazy_replace_found', [], [text]) === 1; }
