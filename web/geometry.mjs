@@ -74,6 +74,19 @@
 //    before which), and without a mark its own place does.
 // That a run was set in a mode says nothing by itself: a stylesheet may set
 // the first paragraph of a list item or a title in a mode and nowhere else.
+//
+// FOOTNOTES AT THE FOOT OF A PAGE (an engine that sets them there says with
+// a page which of its lines are a footnote's: "notes"). The lines are in
+// the order a page is read in, the text of the page and under it its
+// footnotes -- but the document has a footnote's text where it is called,
+// before the text that follows that place. So the lines are in FLOWS: the
+// text of the pages is one, every footnote one of its own (a footnote the
+// page could not hold goes on at the foot of the next). A line says its
+// footnote (`note`: the element the footnote was made for); `notes` has
+// the lines of each, `line_on` the next line of a flow, `call` where a
+// footnote is called (the page says that too: "calls"). Which of two
+// places in two flows comes first is the document's to say. Up and down,
+// and the line nearest to a point, go by the page as it is seen.
 
 // the advance of the first n characters of a text operation
 function advance(description, op, n) {
@@ -110,7 +123,7 @@ const LINKS = new WeakMap();
 // such page; a link alone can name it, and names none then: -1.) What
 // was kept of the page's places (`PARTS`) is moved with it: everything
 // in a part that is an element.
-const LINE_ELEMENTS = ['paragraph', 'made_for_paragraph', 'moded', 'empty', 'made_for', 'bare', 'stood', 'lone'];
+const LINE_ELEMENTS = ['paragraph', 'made_for_paragraph', 'moded', 'empty', 'made_for', 'bare', 'stood', 'lone', 'note'];
 export function shift_page(page, { at, was, now }) {
   const from = at + was, by = now - was;
   let touched = false, gone = false;
@@ -120,6 +133,8 @@ export function shift_page(page, { at, was, now }) {
     return e;
   };
   for (const mark of page.marks || []) mark[0] = moved(mark[0]);
+  for (const note of page.notes || []) note[0] = moved(note[0]);
+  for (const call of page.calls || []) call[0] = moved(call[0]);
   for (const line of page.lines || []) {
     line[6] = moved(line[6]);
     if (line.length > 8) line[8] = moved(line[8]);
@@ -143,6 +158,7 @@ export function shift_page(page, { at, was, now }) {
   for (const cells of part.begun.values()) for (const cell of cells) cell.element = on(cell.element);
   part.begins = new Map(Array.from(part.begins, ([element, where]) => [on(element), where]));
   for (const start of part.starts) start[0] = on(start[0]);
+  for (const call of part.calls) call[0] = on(call[0]);
   const asked = part.asked;
   for (let i = 0; i < asked.length; i += 3) {
     asked[i + 1] = on(asked[i + 1]);
@@ -161,6 +177,16 @@ function part_of(page, p, bare, stood, placed) {
   const inner_of = element => { const answer = stood.get(element); asked.push(1, element, answer ?? -1); return answer; };
   const was_placed = element => { const answer = placed.has(element); asked.push(2, element, answer ? 1 : 0); return answer; };
   const lines_of = page.lines || [], marks = page.marks || [];
+  // the parts of footnotes at the foot of the page: which of its lines and
+  // of its marks are a footnote's (the element it was made for; one made
+  // for none is told from the text by nothing, and is text here)
+  const noted = [], mark_noted = [], parts = [];
+  for (const [element, , , , , from, to, mark_from, mark_to] of page.notes || []) {
+    if (!(element >= 0)) continue;
+    parts.push({ element, to, last: -1 });
+    for (let l = from; l < to; l++) noted[l] = element;
+    for (let m = mark_from; m < mark_to; m++) mark_noted[m] = element;
+  }
   // the paragraphs that begin at one height: cells of a row, if they begin
   // at more than one x (which of them are in a row already is another
   // page's to say)
@@ -171,32 +197,55 @@ function part_of(page, p, bare, stood, placed) {
     if (!begun.get(y).some(c => c.element === element)) begun.get(y).push({ element, x });
   }
   // the bare paragraphs of this page the engine made no line for, in the
-  // order of the document
-  const waiting = [];
-  for (const [element, x, y, paragraph] of marks) {
+  // order of the document -- those of the text, and those of the footnotes
+  const waiting = [], waiting_notes = [];
+  marks.forEach(([element, x, y, paragraph], m) => {
+    const note = mark_noted[m], into = note === undefined ? waiting : waiting_notes;
     if (paragraph === 1 && is_bare(element) && !lines_of.some(l => l[6] === element)
-      && !waiting.some(b => b.element === element)) waiting.push({ element, x, y });
+      && !into.some(b => b.element === element)) into.push({ element, x, y, note });
     // (an element whose paragraph an empty one in it shows in, and no line of it)
     const inner = paragraph === 1 ? inner_of(element) : undefined;
     if (inner !== undefined && !was_placed(inner) && !lines_of.some(l => l[6] === element)
-      && !waiting.some(b => b.element === inner)) waiting.push({ element: inner, x, y });
-  }
+      && !into.some(b => b.element === inner)) into.push({ element: inner, x, y, note });
+  });
   const lines = [], runs = [], shown = new Map();
   // one of them becomes a line: before the first line of a paragraph that
   // comes behind it in the document
   const put = (b, height) => {
-    lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: b.y + height, runs: [], others: [], literal: 0, paragraph: b.element, made_for_paragraph: b.element, moded: -1, empty: b.element, at: b.x, made: true, made_for: b.element, beside: height < 0, bare: undefined, stood: undefined, lone: undefined });
+    lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: b.y + height, runs: [], others: [], literal: 0, paragraph: b.element, made_for_paragraph: b.element, moded: -1, empty: b.element, at: b.x, made: true, made_for: b.element, beside: height < 0, bare: undefined, stood: undefined, lone: undefined, note: b.note });
   };
+  // (those of a footnote: among its lines, or behind the last line of its
+  // part -- and those of the text before the first line of a footnote)
+  const put_noted = (index, height) => {
+    for (const part of parts) {
+      if (part.to > index || part.done) continue;
+      part.done = true;
+      for (let i = 0; i < waiting_notes.length; i++)
+        if (waiting_notes[i].note === part.element) put(waiting_notes.splice(i--, 1)[0], height);
+    }
+  };
+  let text_ended = false;
   lines_of.forEach((l, index) => {
     const [x, top, width, height, baseline, line_runs, paragraph, , moded = -1] = l;
-    while (waiting.length > 0 && paragraph >= 0 && waiting[0].element < paragraph) put(waiting.shift(), height);
+    const note = noted[index];
+    if (parts.length > 0) {
+      const before = lines.length > 0 ? lines[lines.length - 1].height : height;
+      put_noted(index, before);
+      if (note !== undefined && !text_ended) {
+        text_ended = true;
+        while (waiting.length > 0) put(waiting.shift(), before);
+      }
+    }
+    if (note === undefined) while (waiting.length > 0 && paragraph >= 0 && waiting[0].element < paragraph) put(waiting.shift(), height);
+    else for (let i = 0; i < waiting_notes.length; i++)
+      if (waiting_notes[i].note === note && paragraph >= 0 && waiting_notes[i].element < paragraph) put(waiting_notes.splice(i--, 1)[0], height);
     // (`others`: what is set in it that is no place of the document --
     // text the stylesheet wrote, and the showings of a text that are
     // not its place: { x, width }; the first `literal` of them the
     // stylesheet's)
     // (every line has every field: a line's are written again for every
     // geometry it is in)
-    const line = { page: p, line: index, x, top, width, height, baseline, runs: [], others: [], literal: 0, paragraph, made_for_paragraph: paragraph, moded, empty: undefined, at: undefined, made: false, made_for: -1, beside: false, bare: undefined, stood: undefined, lone: undefined };
+    const line = { page: p, line: index, x, top, width, height, baseline, runs: [], others: [], literal: 0, paragraph, made_for_paragraph: paragraph, moded, empty: undefined, at: undefined, made: false, made_for: -1, beside: false, bare: undefined, stood: undefined, lone: undefined, note };
     const at = lines.length;
     lines.push(line);
     // a bare paragraph with a line: the caret stands behind what the
@@ -225,7 +274,9 @@ function part_of(page, p, bare, stood, placed) {
   // (behind the last line: as high as the line beside them -- the last of
   // this page, or of the pages before, which those say)
   const beside = lines.length > 0 ? lines[lines.length - 1].height : -1;
+  if (parts.length > 0) put_noted(lines_of.length, beside);
   while (waiting.length > 0) put(waiting.shift(), beside);
+  while (waiting_notes.length > 0) put(waiting_notes.shift(), beside);
   // where the elements begin in the reading order, as the marks say: in a
   // line of this page (its place among `lines`), or behind the last
   const here = [];
@@ -241,7 +292,11 @@ function part_of(page, p, bare, stood, placed) {
   // baseline of that text, 1 for slanted and 2 for bold)
   for (const [element, x, y, , , , size, baseline, how] of marks)
     if (!begins.has(element)) begins.set(element, size > 0 ? { page: p, x, y, size, baseline, how } : { page: p, x, y });
-  return { p, lines, runs, shown, begun, begins, starts, asked, base: -1 };
+  // where footnotes are called: the element each was made for, the line
+  // (its place among `lines`) and where in it
+  const calls = [];
+  for (const [element, line, x] of page.calls || []) if (element >= 0 && here[line] !== undefined) calls.push([element, here[line], x]);
+  return { p, lines, runs, shown, begun, begins, starts, calls, asked, base: -1 };
 }
 
 // whether what a part asked is answered as it was
@@ -281,6 +336,11 @@ export class Geometry {
     this.empties = new Map();
     // element -> the lines (indexes) of the paragraph made for it
     this.block_lines = new Map();
+    // the footnotes at the foot of pages: the element each was made for ->
+    // its lines (indexes), in their order over the pages
+    this.notes = new Map();
+    // ... and where each is called: { line, x }
+    this.calls = new Map();
     // the rows of paragraphs side by side: { page, top, cells: [{ element,
     // x }] by x, first and last (indexes of lines), bottom }; and for the
     // element of each such paragraph its row
@@ -328,6 +388,10 @@ export class Geometry {
       for (const line of part.lines) {
         const at = this.lines.length;
         this.lines.push(line);
+        if (line.note !== undefined) {
+          if (!this.notes.has(line.note)) this.notes.set(line.note, []);
+          this.notes.get(line.note).push(at);
+        }
         line.runs.length = 0;
         line.others.length = line.literal;
         line.paragraph = line.made_for_paragraph;
@@ -367,6 +431,7 @@ export class Geometry {
         else if (all.joined) for (const run of runs) all.push(run);
         else { const joined = all.concat(runs); joined.joined = true; shown.set(element, joined); }
       }
+      for (const [element, local, x] of part.calls) if (!this.calls.has(element)) this.calls.set(element, { line: base + local, x });
       for (const [element, x, local, within] of part.starts) {
         if (starts.has(element)) continue;
         const at = local >= 0 ? base + local : this.lines.length;
@@ -514,19 +579,22 @@ export class Geometry {
     for (const element of starts.keys()) if (element > highest) highest = element;
     for (const element of shown.keys()) if (element > highest) highest = element;
     const begin = element => starts.get(element) ?? begins.get(element);
+    // (a neighbour that begins in a footnote at the foot of a page says
+    // nothing of where text of the pages stands, nor the other way round)
+    const flow = at => this.notes.size === 0 ? undefined : this.lines[Math.ceil(at.line)]?.note;
     const chosen_for = new Map();
     for (const element of [...waiting.keys()].sort((a, b) => a - b)) {
-      const showings = waiting.get(element);
+      const showings = waiting.get(element), own = flow(showings[0]);
       let front = null, back = null;
       for (let e = element - 1; e >= 0; e--) {
         if (waiting.has(e)) { front = chosen_for.get(e); break; }
         const at = begin(e);
-        if (at) { front = at; break; }
+        if (at && flow(at) === own) { front = at; break; }
       }
       for (let e = element + 1; e <= highest; e++) {
         if (waiting.has(e)) continue;
         const at = begin(e);
-        if (at) { back = at; break; }
+        if (at && flow(at) === own) { back = at; break; }
       }
       const between = showings.filter(s => (!front || before(front, s)) && (!back || before(s, back)));
       this.found[between.length > 0 ? 'between' : 'nearest']++;
@@ -632,7 +700,10 @@ export class Geometry {
       const own = l.runs.filter(r => inside(r.element));
       if (own.length === 0 && !(l.empty !== undefined && inside(l.empty))) continue;
       if (own.length === l.runs.length) {
-        pieces.push({ page: l.page, x: Math.min(l.x, l.at ?? l.x), top: l.top, width: l.width, height: l.height });
+        const piece = { page: l.page, x: Math.min(l.x, l.at ?? l.x), top: l.top, width: l.width, height: l.height };
+        // (the lines of a footnote at the foot of the page: a box of their own)
+        if (l.note !== undefined) piece.note = l.note;
+        pieces.push(piece);
         continue;
       }
       alone = false;
@@ -642,7 +713,7 @@ export class Geometry {
     if (!alone) return pieces;
     const boxes = [];
     for (const p of pieces) {
-      const box = boxes.find(b => b.page === p.page);
+      const box = boxes.find(b => b.page === p.page && b.note === p.note);
       if (!box) { boxes.push({ ...p }); continue; }
       const right = Math.max(box.x + box.width, p.x + p.width), bottom = Math.max(box.top + box.height, p.top + p.height);
       box.x = Math.min(box.x, p.x);
@@ -696,15 +767,23 @@ export class Geometry {
   // other: as `side` says ('under' for the end of an element, 'over' for
   // its beginning), else whichever fewer tags part it from. Across the
   // page it is as wide as the element it is in (`first` to `last`, the
-  // indexes of that element and of those in it) is on that page.
+  // indexes of that element and of those in it) is on that page. A place
+  // in a footnote at the foot of a page (`note`: the element the footnote
+  // was made for) lies among the lines of that footnote, every other
+  // among the lines of the text.
   // { page, x, top, width }; null for pages without a line.
-  gap(next, { before = 1, behind = 1, first = -1, last = -1, side = null } = {}) {
+  gap(next, { before = 1, behind = 1, first = -1, last = -1, side = null, note = undefined } = {}) {
     const lines = this.lines, STEP = 1500, LEAST = 800;
     const shows = (l, from, to) => (l.empty !== undefined && l.empty >= from && l.empty < to) || l.runs.some(r => r.element >= from && r.element < to);
+    // (A place in a footnote that stands at the foot of a page lies among
+    // the lines of that footnote -- `note`, the element it was made for
+    // --, any other place among the lines of the text: a footnote's lines
+    // stand under text the document has behind them.)
+    const mine = l => l.note === note;
     let below = -1;
-    for (let i = 0; i < lines.length && below < 0; i++) if (this.#has(lines[i]) && shows(lines[i], next, Infinity)) below = i;
+    for (let i = 0; i < lines.length && below < 0; i++) if (this.#has(lines[i]) && mine(lines[i]) && shows(lines[i], next, Infinity)) below = i;
     let above = -1;
-    for (let i = (below < 0 ? lines.length : below) - 1; i >= 0 && above < 0; i--) if (this.#has(lines[i]) && shows(lines[i], -Infinity, next)) above = i;
+    for (let i = (below < 0 ? lines.length : below) - 1; i >= 0 && above < 0; i--) if (this.#has(lines[i]) && mine(lines[i]) && shows(lines[i], -Infinity, next)) above = i;
     if (above < 0 && below < 0) return null;
     // (a line of a row of paragraphs side by side: the row's band)
     const band = i => {
@@ -735,7 +814,7 @@ export class Geometry {
     if (first >= 0 && !one_row) {
       let left = Infinity, right = -Infinity;
       const take = l => {
-        if (!this.#has(l) || !shows(l, first, last + 1) || shows(l, -Infinity, first) || shows(l, last + 1, Infinity)) return;
+        if (!this.#has(l) || !mine(l) || !shows(l, first, last + 1) || shows(l, -Infinity, first) || shows(l, last + 1, Infinity)) return;
         left = Math.min(left, l.x, l.at ?? l.x);
         right = Math.max(right, l.x + l.width);
       };
@@ -874,6 +953,42 @@ export class Geometry {
     for (let i = line + direction; i >= 0 && i < this.lines.length; i += direction)
       if (this.#has(this.lines[i])) return i;
     return -1;
+  }
+
+  // THE FLOWS (see the head of this file). The footnote a line is of: the
+  // element it was made for, undefined for a line of the text.
+  note_of(line) { return this.lines[line]?.note; }
+
+  // the next line with a place of the document in the flow a line is in --
+  // the text of the pages, or the footnote it is a line of --, -1 at the
+  // end of the flow
+  line_on(line, direction) {
+    const from = this.lines[line];
+    if (!from) return -1;
+    for (let i = line + direction; i >= 0 && i < this.lines.length; i += direction)
+      if (this.lines[i].note === from.note && this.#has(this.lines[i])) return i;
+    return -1;
+  }
+
+  // where a footnote is called: { line, x } -- as its page says, else
+  // where the element it was made for begins in a line; null for one of
+  // which neither is known
+  call(note) {
+    const said = this.calls.get(note);
+    if (said) return said;
+    const at = this.within.get(note), mark = this.marks.get(note);
+    return at === undefined || !mark ? null : { line: at, x: mark.x };
+  }
+
+  // the first and the last edge of a footnote, null for one without a line
+  note_start(note) {
+    for (const line of this.notes.get(note) ?? []) { const edge = this.line_start(line); if (edge) return edge; }
+    return null;
+  }
+  note_end(note) {
+    const lines = this.notes.get(note) ?? [];
+    for (let i = lines.length - 1; i >= 0; i--) { const edge = this.line_end(lines[i]); if (edge) return edge; }
+    return null;
   }
 
   // The line over (-1) or under (+1) a line for a caret that keeps the

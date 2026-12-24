@@ -6404,4 +6404,71 @@ define Check
         Page.release_page(home)
         0
     }
+    ; PARAGRAPHS IN A LINE: an element that stands in a line of text and
+    ; holds paragraphs, as a footnote does. What is typed behind it is text
+    ; of the paragraph it stands in -- the element that ends there takes
+    ; no text, and is not gone into --, and what is selected over it is
+    ; copied with its text.
+    procedure test_paragraphs_in_a_line() returns int io
+    {
+        var folder String("/tmp/dazy-test-notes")
+        Directory.create(folder)
+        File.write_from_string("/tmp/dazy-test-notes/notes.dtd", "<!ELEMENT doc (p+)>\n<!ELEMENT p (#PCDATA|fn|em)*>\n<!ELEMENT fn (fp+)>\n<!ELEMENT fp (#PCDATA|em)*>\n<!ELEMENT em (#PCDATA)>\n")
+        File.write_from_string("/tmp/dazy-test-notes/notes.xml", "<?xml version=\"1.0\"?>\n<!DOCTYPE doc SYSTEM \"notes.dtd\">\n<doc><p>one<fn><fp>note</fp></fn> two</p><p>three</p></doc>\n")
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-notes/notes.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        s.block("p")
+        s.block("fp")
+        ; doc 0, p 1, fn 2, fp 3, p 4
+        let p s.element_node(1) as u32
+        let fp s.element_node(3) as u32
+        let whole s.xml(p)
+        ; behind the footnote: "one" and the footnote stand before the place
+        s.keep(0, p, 4, true)
+        s.keep(1, p, 4, true)
+        s.group()
+        if (s.type("x") <> 1) || (s.xml(p).equals("<p>one<fn><fp>note</fp></fn>x two</p>") = false)
+            return 2
+        if (s.undo() < 1) || (s.xml(p).equals(whole) = false)
+            return 3
+        ; at the end of the footnote's paragraph: into that
+        s.keep(0, fp, 4, true)
+        s.keep(1, fp, 4, true)
+        s.group()
+        if (s.type("s") <> 1) || (s.xml(p).equals("<p>one<fn><fp>notes</fp></fn> two</p>") = false)
+            return 4
+        if (s.undo() < 1) || (s.xml(p).equals(whole) = false)
+            return 5
+        ; selected over the footnote, from text to text, and whichever end
+        ; comes first
+        s.keep(0, p, 1, true)
+        s.keep(1, p, 7, true)
+        let over s.selected("")
+        if (over.contains("ne") = false) || (over.contains("note") = false) || (over.contains(" tw") = false)
+            return 6
+        s.keep(0, p, 7, true)
+        s.keep(1, p, 1, true)
+        if s.selected("").equals(over) = false
+            return 7
+        ; out of the footnote into the text behind it
+        s.keep(0, fp, 2, true)
+        s.keep(1, p, 6, true)
+        let out s.selected("")
+        if (out.contains("te") = false) || (out.contains(" t") = false) || out.contains("no") || out.contains("tw")
+            return 8
+        ; from the text into the footnote
+        s.keep(0, p, 2, true)
+        s.keep(1, fp, 2, true)
+        let into s.selected("")
+        if (into.contains("e") = false) || (into.contains("no") = false) || into.contains("not") || into.contains("two")
+            return 9
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
+        0
+    }
 }

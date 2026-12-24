@@ -1125,6 +1125,40 @@ pointer (a reference the stylesheet made no link of); no way back to
 where the caret came from; a view that is not told so follows nothing,
 and a click there is what it was.
 
+**Footnotes are edited at the foot of the page**, where a stylesheet puts
+them there (`page-footnote`, which dazzle sets at the foot of the page a
+footnote is called on; an engine built from a dazzle of 2026-12-24 or
+newer, which says with a page which of its lines are a footnote's and where
+each is called -- with an older one, or a stylesheet that sets them
+elsewhere, they are edited where they stand). A footnote's text stands on
+its page under text the document has behind it, and the editor goes by the
+document: a click in a footnote puts the caret into it, and what is typed
+stands there; a step from the line that calls it goes through the call into
+the footnote at the foot of the page and from its end back into the line;
+the place behind a footnote is in that line, and what is typed there is
+text of the line (in the document a footnote is an element in a line that
+holds paragraphs: nothing typed behind it goes into it). What is selected
+is shown as the document has it -- in a footnote, from text into one, and
+from text to text over one, which is then shown selected whole at the foot
+of its page --, and copied with it. The frame of a footnote that goes on at
+the foot of the next page is on both, the frame of the paragraph that
+calls one is its lines and the footnote by itself, and a place between the
+paragraphs of a footnote is among its lines. A footnote comes in from the
+catalogue with its paragraph, empty and the caret in it at the foot of the
+page; one whose line goes to the next page goes with it, and with an
+engine that keeps what it made a key in a footnote, in the line that calls
+one or above it is set from the pages kept. `Geometry` says the flows
+(`notes`, `note_of`, `line_on`, `call`), a line its footnote (`note`); for
+a page without footnotes everything is as it was. Held in
+`tests/web/notes.mjs`, by the keys of `tests/web/keys.mjs` typed once more
+into the book with footnotes, and by `Check.test_paragraphs_in_a_line`.
+Not here: up and down go by the page as it is seen, from the last line of
+the text into the footnotes under it; a footnote in text that is shown
+more than once (a title, in the contents) is called at each showing
+unless the stylesheet leaves it out there, and the editor takes its lines
+for one footnote; the DocBook stylesheets of this repository do not set
+footnotes at the foot of the page yet.
+
 **A document type says what its elements are for, and the editor reads
 it** (`web/hints.mjs`; `hints`, `elements_declared` of the core). A
 document type knows that `note` is a remark set apart, that `b` is what a
@@ -1484,40 +1518,6 @@ for an element, another name, the document set with it, a stylesheet the
 engine refuses, saving and a file another hand wrote. It is skipped by name
 where the engine's directory has no language server.
 
-## DocBook's document type
-
-`docbook/dazy.dtd` is a DTD for DocBook 5.2.1 -- for which DocBook has none:
-it is defined by a RELAX NG schema, and the last DTD was a convenience
-beside 5.0. It is a variant by the name of *dazy*, not DocBook's own; it
-takes every valid DocBook 5.2.1 document a DTD can take, and where a DTD
-can say what the schema says it says it: the 390 elements of DocBook and 22
-of MathML, the titles of a chapter, a section, a figure demanded and taken
-once, an attribute required where the schema requires it. `docbook/README.md`
-says how it stands to the schema element by element, what it takes more
-and what it cannot take, and how that is checked (`docbook/against-schema.py`,
-`docbook/tests/run.sh`; the schema itself is not in this repository).
-
-The editor asks a document type what may stand where, so a more exact one
-is a more exact editor. With this one, against the DTD of 5.0:
-
-- **What must have a title comes in with it, and the caret is in the
-  title**: a chapter, an appendix, a preface, a part, an article, a figure,
-  an example, a task, a section laid around paragraphs. The Enter key there
-  goes on to the paragraph under it. (With the DTD of 5.0 a chapter came in
-  as a paragraph and nothing over it.)
-- **A title that must be there does not go** -- not erased, not with its
-  tags taken away --, and it is said what the element takes at that place;
-  one that may be missing (a note's) goes. No second title is offered behind
-  one, and none is taken: what the catalogue offers there is `titleabbrev`,
-  `subtitle` and `info`.
-- **An attribute that must be given is asked for before the element comes
-  in**: the ID of an `anchor`, of a `co`, an `areaset`, a `production`; what
-  a `footnoteref`, a `coref`, a `synopfragmentref` refers to; the columns of
-  an `entrytbl`. The catalogue says them (`required`), the card of the path
-  asks, and the element is laid with them in one step -- an ID another
-  element has is refused, a reference to nothing likewise.
-- **What came with DocBook 5.1 and 5.2 is in the catalogue**: 28 elements,
-  and what changed in the old ones -- a section, a chapter, a glossary may
 ## A stylesheet made from the document type
 
 The editor edits the page a stylesheet makes, and a document type without
@@ -1659,6 +1659,40 @@ that was kept is never made again: it is a file, and whoever changes the
 document type changes it. The page says of a hint that names a role the
 editor has no command for only in the console.
 
+## DocBook's document type
+
+`docbook/dazy.dtd` is a DTD for DocBook 5.2.1 -- for which DocBook has none:
+it is defined by a RELAX NG schema, and the last DTD was a convenience
+beside 5.0. It is a variant by the name of *dazy*, not DocBook's own; it
+takes every valid DocBook 5.2.1 document a DTD can take, and where a DTD
+can say what the schema says it says it: the 390 elements of DocBook and 22
+of MathML, the titles of a chapter, a section, a figure demanded and taken
+once, an attribute required where the schema requires it. `docbook/README.md`
+says how it stands to the schema element by element, what it takes more
+and what it cannot take, and how that is checked (`docbook/against-schema.py`,
+`docbook/tests/run.sh`; the schema itself is not in this repository).
+
+The editor asks a document type what may stand where, so a more exact one
+is a more exact editor. With this one, against the DTD of 5.0:
+
+- **What must have a title comes in with it, and the caret is in the
+  title**: a chapter, an appendix, a preface, a part, an article, a figure,
+  an example, a task, a section laid around paragraphs. The Enter key there
+  goes on to the paragraph under it. (With the DTD of 5.0 a chapter came in
+  as a paragraph and nothing over it.)
+- **A title that must be there does not go** -- not erased, not with its
+  tags taken away --, and it is said what the element takes at that place;
+  one that may be missing (a note's) goes. No second title is offered behind
+  one, and none is taken: what the catalogue offers there is `titleabbrev`,
+  `subtitle` and `info`.
+- **An attribute that must be given is asked for before the element comes
+  in**: the ID of an `anchor`, of a `co`, an `areaset`, a `production`; what
+  a `footnoteref`, a `coref`, a `synopfragmentref` refers to; the columns of
+  an `entrytbl`. The catalogue says them (`required`), the card of the path
+  asks, and the element is laid with them in one step -- an ID another
+  element has is refused, a reference to nothing likewise.
+- **What came with DocBook 5.1 and 5.2 is in the catalogue**: 28 elements,
+  and what changed in the old ones -- a section, a chapter, a glossary may
   be a title alone, so a glossary, an index and a table of contents are
   among what can be laid around a paragraph.
 - **A counted list says how it counts**: `orderedlist` has its
@@ -1748,40 +1782,6 @@ none under a document of a directory that has not; and its handles
 say of an index term that it goes as a whole, so the parts of one that is
 shown are written on the page only by an editor whose handles do not.
 
-## The book
-
-`book/` is The dazy Book, a first draft, written in DocBook 5.0 and edited
-with the editor itself: `dazy-book.xml` and a file for each chapter. The
-part for an author is written -- starting the application, the caret, marks
-and elements in a line, the path with its cards and the catalogue, the
-structure, paragraphs, lists, sections and tables, links, finding and
-spelling, files and the PDF, and what is not there -- and so are the
-appendices of the keys, of the hints a document type gives and of the local
-program with what its build needs, and of what is not here. Written too
-are the part for whoever sets up a document type -- what the editor does
-with a document type alone, hints, handles, and what a stylesheet must do
-so that its pages can be edited, all of it on one small document type of
-the book's own --, the part for whoever puts the editor into a page of
-their own -- the pieces and the smallest page that edits, the editor
-without a screen with its commands by name, the view with what a page
-listens to and its panels, and rules, fields and files of a host, with
-what was added for the application told from what a page had before --,
-and of the part about setting DocBook the chapter on how a page is made.
-The examples of these parts were run as they are printed: every hint read
-by the reader against a document type, the handles and the commands
-through an editor under node, two pages in a browser, the stylesheets set
-and edited. Those examples lie under `book/examples/`, a directory for a
-chapter by its number: the files the chapter shows -- the memo with its
-document type, hints, handles and stylesheets, the notice of a host, the
-two pages --, the checks of what it says, and what each gave
-(`expected/`). `book/examples/run.sh` runs them all again and compares,
-with the pieces built from this tree as `tests/web.sh` builds them
-(`DAZZLE_WEB` for an engine already built); what needs DocBook's document
-type and stylesheets beside the book, or a browser for the two pages, is
-skipped by name where that is not there. The chapters of these parts are
-made from templates in `book/src/` by `book/tools/build.py`, which takes
-every listing from those files and some of the outputs from what was
-recorded (`--check` says whether a chapter is what its template gives); a
 ## The outfit for DocBook
 
 What a DocBook document is read, set and edited with is an OUTFIT, and a
@@ -1891,6 +1891,40 @@ not committed may have one version and differ. And the books that are to
 keep such copies -- this repository's own in `book/` among them -- are not
 moved to one yet.
 
+## The book
+
+`book/` is The dazy Book, a first draft, written in DocBook 5.0 and edited
+with the editor itself: `dazy-book.xml` and a file for each chapter. The
+part for an author is written -- starting the application, the caret, marks
+and elements in a line, the path with its cards and the catalogue, the
+structure, paragraphs, lists, sections and tables, links, finding and
+spelling, files and the PDF, and what is not there -- and so are the
+appendices of the keys, of the hints a document type gives and of the local
+program with what its build needs, and of what is not here. Written too
+are the part for whoever sets up a document type -- what the editor does
+with a document type alone, hints, handles, and what a stylesheet must do
+so that its pages can be edited, all of it on one small document type of
+the book's own --, the part for whoever puts the editor into a page of
+their own -- the pieces and the smallest page that edits, the editor
+without a screen with its commands by name, the view with what a page
+listens to and its panels, and rules, fields and files of a host, with
+what was added for the application told from what a page had before --,
+and of the part about setting DocBook the chapter on how a page is made.
+The examples of these parts were run as they are printed: every hint read
+by the reader against a document type, the handles and the commands
+through an editor under node, two pages in a browser, the stylesheets set
+and edited. Those examples lie under `book/examples/`, a directory for a
+chapter by its number: the files the chapter shows -- the memo with its
+document type, hints, handles and stylesheets, the notice of a host, the
+two pages --, the checks of what it says, and what each gave
+(`expected/`). `book/examples/run.sh` runs them all again and compares,
+with the pieces built from this tree as `tests/web.sh` builds them
+(`DAZZLE_WEB` for an engine already built); what needs DocBook's document
+type and stylesheets beside the book, or a browser for the two pages, is
+skipped by name where that is not there. The chapters of these parts are
+made from templates in `book/src/` by `book/tools/build.py`, which takes
+every listing from those files and some of the outputs from what was
+recorded (`--check` says whether a chapter is what its template gives); a
 chapter without a template is written by hand. An outline still, a
 paragraph a chapter and a remark that
 says what is to come: the chapters on DocBook's document type and

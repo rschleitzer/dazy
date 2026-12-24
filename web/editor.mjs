@@ -644,10 +644,18 @@ export class Editor {
     await this.fresh();
     const order = this.bound === 'before' ? [false, true] : [true, false];
     let mark = null, unset = null;
+    // (Where footnotes stand at the foot of their pages, a place is not
+    // shown by a character of another flow: the place behind a footnote
+    // is in the line that calls it, not behind the footnote's last
+    // character at the foot of the page -- and the first place in a
+    // footnote not in that line.)
+    const flowing = this.geometry.notes.size > 0, flow = flowing ? await this.#flow(holder) : undefined;
+    let elsewhere = null;
     const look = async (h, a, after) => {
       const e = await this.core.edge(h, a, after);
       if (e.kind === 1) {
         const edge = e.side === 0 ? this.geometry.left(e.element, e.own) : this.geometry.right(e.element, e.own);
+        if (edge && flowing && this.geometry.note_of(edge.line) !== flow) { elsewhere ??= edge; return null; }
         if (edge) return edge;
         if (unset === null) unset = e.element;
       } else if (e.kind === 2) {
@@ -680,7 +688,34 @@ export class Editor {
       // nothing in the paragraph is set: where its element begins
       if (!mark) mark = this.geometry.mark(unset);
     }
-    return mark ? { ...mark, mark: true } : null;
+    return mark ? { ...mark, mark: true } : elsewhere;
+  }
+
+  // THE FLOW A NODE IS IN, where footnotes stand at the foot of their
+  // pages (see web/geometry.mjs): the footnote it is in -- the index of the
+  // element that footnote was made for --, undefined for the text of the
+  // pages. Asked of the document, not of the page: an element without a
+  // line is in a flow too.
+  async #flow(node) {
+    const notes = this.geometry.notes;
+    if (notes.size === 0) return undefined;
+    for (let n = node; await this.core.kind(n) === 1; n = await this.core.parent(n)) {
+      const index = await this.core.element_index(n);
+      if (notes.has(index)) return index;
+    }
+    return undefined;
+  }
+
+  // whether a place that is in no footnote comes behind one in the
+  // document: behind where it is called
+  async #behind_note(place, note) {
+    if (await this.core.element_index(place.holder) > note) return true;
+    for (let n = await this.core.element_node(note); await this.core.kind(n) === 1;) {
+      const parent = await this.core.parent(n);
+      if (parent === place.holder) return place.at > await this.core.offset(n);
+      n = parent;
+    }
+    return false;
   }
 
   // where the caret is to be drawn: { page, x, top, height }, null where the
@@ -697,7 +732,7 @@ export class Editor {
     if (place) {
       await this.fresh();
       const side = place.before === place.behind ? null : place.behind === '' ? 'under' : place.before === '' ? 'over' : null;
-      const gap = this.geometry.gap(place.next, { before: place.tags_before, behind: place.tags_behind, first: place.first, last: place.first + place.span - 1, side });
+      const gap = this.geometry.gap(place.next, { before: place.tags_before, behind: place.tags_behind, first: place.first, last: place.first + place.span - 1, side, note: await this.#flow(focus.holder) });
       return gap ? { ...gap, height: 0, between: { within: place.within, before: place.before, behind: place.behind } } : null;
     }
     const edge = await this.#shown(focus.holder, focus.at);
@@ -779,21 +814,57 @@ export class Editor {
     const a = await this.#shown(anchor.holder, anchor.at), b = await this.#shown(focus.holder, focus.at);
     this.bound = keep;
     if (!a || !b || a.mark || b.mark) return null;
-    const forward = a.line < b.line || (a.line === b.line && a.x <= b.x);
-    return forward ? { first: a, last: b, forward } : { first: b, last: a, forward };
+    let forward = a.line < b.line || (a.line === b.line && a.x <= b.x);
+    // (The two in two flows -- the text of the pages, a footnote at the
+    // foot of one: as the DOCUMENT has them. A footnote is read on its
+    // page behind text that follows where it is called.)
+    const g = this.geometry;
+    if (g.notes.size > 0 && g.note_of(a.line) !== g.note_of(b.line)) {
+      const from = await this.#flow(anchor.holder), to = await this.#flow(focus.holder);
+      if (from !== to) forward = from === undefined ? !await this.#behind_note(anchor, to) : to === undefined ? await this.#behind_note(focus, from) : from < to;
+    }
+    return forward ? { first: a, last: b, forward, from: anchor, to: focus } : { first: b, last: a, forward, from: focus, to: anchor };
   }
 
   // the boxes that show the selection: { page, x, top, width, height } for
   // every line it has a part in
   async selection_boxes() {
     const ends = await this.#ends();
-    return ends ? this.#boxes(ends.first, ends.last) : [];
+    if (!ends) return [];
+    const g = this.geometry, { first, last } = ends;
+    const from_note = g.note_of(first.line), to_note = g.note_of(last.line);
+    if (g.notes.size === 0 || (from_note === to_note && from_note !== undefined)) return this.#boxes(first, last);
+    // WITH FOOTNOTES AT THE FOOT OF PAGES, and not both ends in one of
+    // them: of a footnote an end is in, what lies in it from that end or
+    // up to it; of the text of the pages, what lies between the ends, or
+    // the places those footnotes are called at; and every footnote called
+    // between them, whole -- the lines of a footnote are not between two
+    // lines of the text, and text set over a footnote is not in it.
+    const between = (a, b) => a && b ? this.#boxes(a, b) : [];
+    const begin = from_note === undefined ? first : g.call(from_note), end = to_note === undefined ? last : g.call(to_note);
+    const boxes = [];
+    if (from_note !== undefined) boxes.push(...between(first, g.note_end(from_note)));
+    boxes.push(...between(begin, end));
+    if (begin && end)
+      for (const note of g.notes.keys()) {
+        const call = g.call(note);
+        if (note === from_note || note === to_note || !call || call.line < begin.line || call.line > end.line) continue;
+        // (called exactly where an end shows: the document says on which side)
+        const behind_begin = call.line > begin.line || call.x > begin.x
+          || (call.x === begin.x && (from_note === undefined ? !await this.#behind_note(ends.from, note) : note > from_note));
+        const before_end = call.line < end.line || call.x < end.x
+          || (call.x === end.x && (to_note === undefined ? await this.#behind_note(ends.to, note) : note < to_note));
+        if (behind_begin && before_end) boxes.push(...between(g.note_start(note), g.note_end(note)));
+      }
+    if (to_note !== undefined) boxes.push(...between(g.note_start(to_note), last));
+    return boxes;
   }
 
-  // the boxes between two places shown on the page, the first before the last
+  // the boxes between two places shown on the page, the first before the
+  // last, both in one flow (the text of the pages, or one footnote)
   #boxes(first, last) {
     const g = this.geometry, boxes = [];
-    for (let line = first.line; line >= 0 && line <= last.line; line = line === last.line ? -1 : g.line_beside(line, 1)) {
+    for (let line = first.line; line >= 0 && line <= last.line; line = line === last.line ? -1 : g.line_on(line, 1)) {
       const box = g.box(line);
       const from = line === first.line ? first.x : g.line_start(line).x;
       const to = line === last.line ? last.x : g.line_end(line).x;
@@ -835,7 +906,7 @@ export class Editor {
       const a = word.first ? g.left(word.first.element, word.first.own) : null;
       const b = word.last ? g.right(word.last.element, word.last.own) : null;
       if (!a || !b) continue;
-      if (caret && !caret.mark && before(a, caret) && before(caret, b)) continue;
+      if (caret && !caret.mark && g.note_of(caret.line) === g.note_of(a.line) && before(a, caret) && before(caret, b)) continue;
       found.push({ ...word, boxes: this.#boxes(a, b) });
     }
     return found;

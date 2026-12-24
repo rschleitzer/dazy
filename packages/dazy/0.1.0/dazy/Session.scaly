@@ -2566,7 +2566,10 @@ define Session
     ; where a paragraph begins with it.
     ; Not so where a session is told that every place is its own (`exact`):
     ; a caret is put at each of them there, and shows which it is at.
-    procedure settle(this: ref[Session], mutable holder: ref[u32], mutable place: ref[u32])
+    ; (An element that ends there and takes no text -- a footnote, which
+    ; holds paragraphs and stands in a line -- is not gone into: what is
+    ; typed behind it is text of what it stands in.)
+    procedure settle(mutable this: ref[Session], mutable holder: ref[u32], mutable place: ref[u32])
     {
         ; (where every place is its own, it is the one that was kept)
         if exact
@@ -2586,7 +2589,7 @@ define Session
             {
                 if unit(holder, place - 1, &e) = (K_ELEMENT as i32)
                 {
-                    if open_inline(e)
+                    if open_inline(e) && document.takes_text_at(e)
                     {
                         holder := e
                         place := tree.units(e)
@@ -2598,7 +2601,7 @@ define Session
             {
                 if unit(holder, 0, &e) = (K_ELEMENT as i32)
                 {
-                    if open_inline(e)
+                    if open_inline(e) && document.takes_text_at(e)
                     {
                         holder := e
                         more := true
@@ -2641,7 +2644,7 @@ define Session
     ; its characters -- also those of an element that is crossed as a
     ; whole --, and a line feed where a paragraph ends and where an element
     ; named `breaker` stands (the one that breaks a line; "": none).
-    procedure selected(this: ref[Session], breaker: String) returns String
+    procedure selected(mutable this: ref[Session], breaker: String) returns String
     {
         var out StringBuilder()
         let n0 kept_node[0]
@@ -2666,6 +2669,11 @@ define Session
         ; cost the number of paragraphs each time.)
         let last_block block_of(h2)
         var there (last_block <> NONE) && (block_of(h) = last_block)
+        ; (A paragraph may hold paragraphs -- a footnote stands in a line
+        ; and holds some: a step into one of those has not left it.)
+        var holds false
+        if last_block <> NONE
+            holds := document.takes_text_at(last_block)
         ; (from a place between elements the first step goes INTO a
         ; paragraph: no paragraph has ended there)
         var into block_of(h) = NONE
@@ -2681,7 +2689,15 @@ define Session
             {
                 ; what was crossed is selected if the step ends in the range
                 var beyond false
-                if (last_block = NONE) || (block_of(nh) = last_block)
+                var inside (last_block = NONE) || (block_of(nh) = last_block)
+                if (inside = false) && holds
+                {
+                    var up nh
+                    while (up <> NONE) && (up <> last_block)
+                        up := tree.parent_of(up)
+                    inside := up = last_block
+                }
+                if inside
                 {
                     there := true
                     let cc common(nh, h2)
