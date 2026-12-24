@@ -2343,8 +2343,13 @@ one's own says again, and lists the parameters.
   element without content stands at the end of a sequence of pages is
   made only where such an element ends it -- behind the room the last
   paragraph asks for under itself it stood alone on a page of a head and a
-  number, whenever that room did not fit. And a line of a listing that is
-  longer than the text is wide is broken, not run over the margin.
+  number, whenever that room did not fit.
+- **A line of a listing that is longer than the text is wide is broken**,
+  not run over the margin: a not sign stands at the end of the line that
+  was broken, and what is left of it is two characters in
+  (`%verbatim-wrap-char%`, `%verbatim-wrap-indent%`) -- a line that ends
+  where the document ends it has neither. A listing with numbers or
+  marks beside it is not broken.
 - **The parameters are those of 1.79**: 142 of the 157 of its print
   stylesheets are here under their names and with their meaning
   (`docbook/dsssl/param.dsl`, each with a comment that says what it does);
@@ -2356,9 +2361,7 @@ one's own says again, and lists the parameters.
   book of 130 pages with them in 0.17 s where it takes 0.43 s with those.
 
 *Not here:* HTML; what the engine does not do yet -- floats, margins that
-change sides, a mark or an indent where a long line of a listing was
-broken, a paragraph kept with a listing that has numbers beside it and
-is divided, a table
+change sides, a table
 taken from one column to the next (so the word of an entry of the index is
 said again where its lines go on only in an index of one column,
 `%index-repeat-primary%`), a matrix; `olink` resolved; an index of

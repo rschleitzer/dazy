@@ -448,6 +448,17 @@
 ;; (%verbatim-size-factor%) or its width (%verbatim-default-width%).
 (define %verbatim-wrap% #t)
 
+;; The sign at the end of a line of a listing that was broken there: it
+;; says that the next line is the same line going on. A not sign, which
+;; every font has and no language of a listing writes; #\\ is what a
+;; shell takes for it, #\U-21A9 an arrow that turns back (the engine
+;; looks for a font that has it). #f: no sign.
+(define %verbatim-wrap-char% #\U-00AC)
+
+;; What is left of a line that was broken stands in by the width of so
+;; many characters of the listing. #f: it begins where the lines begin.
+(define %verbatim-wrap-indent% 2)
+
 ;; A listing of no more lines than this stands on ONE page -- where the
 ;; rest of a page does not hold it, it begins the next --, however a
 ;; longer one is divided. #f: none is kept for its length;

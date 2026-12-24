@@ -172,8 +172,22 @@ They are made for a page that is edited.
   with the listing in the middle. A row that no page holds is divided by
   the engine, the numbers staying beside their lines
   (`%linenumber-max-lines%` is `#f`; a number there sets a longer listing
-  without them). A line that is longer than the text is wide is broken
-  where the text ends (`%verbatim-wrap%`; not beside numbers or marks).
+  without them).
+- **A line of a listing that is longer than the text is wide is broken
+  where the text ends** (`%verbatim-wrap%`, `lines: 'asis-wrap`), with a
+  sign at the end of the line that was broken (`%verbatim-wrap-char%`)
+  and what is left of it standing in by two characters
+  (`%verbatim-wrap-indent%`): a line that ends where the document ends
+  it has neither, so the two are told apart. The sign is a not sign
+  (U+00AC): every font has it, the standard fonts of a PDF too, and no
+  language of a listing writes it -- a backslash is what a shell takes
+  for a line that goes on and would be read as part of anything else, an
+  arrow that turns back (`#\U-21A9`) is in few typewriter faces and comes
+  from whatever other font the engine finds on the machine. `#f`: no
+  sign. A `screen`, a `programlisting`, a `synopsis`, a `literallayout`
+  and the `...info` of a synopsis are set so; a listing with numbers or
+  marks beside it is NOT broken -- those stand at the lines of the
+  document, and a stylesheet does not know which line was broken.
 - **An index that holds no entries is made of the index terms**
   (`index.dsl`): every term of the book a line under what it is filed
   under, with the number of its page, which leads there; a range from
@@ -237,9 +251,9 @@ They are made for a page that is edited.
   paragraph that ends with a colon is the last line of 8 pages and of
   none where it was of 63 and of 14, and fewer pages are less than half
   full (22 and 17; 24 and 19); with the colon and every listing of up to
-  ten lines kept they were 539 and 225. What is NOT held: a paragraph
-  before a listing with numbers or marks beside it that is longer than
-  the rest of the page -- that listing is the row of a table.
+  ten lines kept they were 539 and 225. A listing with numbers or marks
+  beside it is the row of a table: the paragraph before it stays with
+  the first part of that row where it is divided.
 - **The pages of the text begin at 1 and go on through the chapters**
   (`%page-numbers-begin-with-text%`): the title page begins at i, the
   first chapter -- or the page of the first part -- says that its pages
@@ -289,8 +303,11 @@ They are made for a page that is edited.
   the first chapter begins at 1 and the next at its place in the book),
   a page is said as often as terms stand on it, no word is parted, and a
   listing with numbers or marks that is longer than a page runs off it --
-  `%linenumber-max-lines%` `45` sets such a one without them. One before
-  `page-footnote` wants `bop-footnotes` `#f` too.
+  `%linenumber-max-lines%` `45` sets such a one without them. A broken
+  line of a listing has no sign and goes on at the margin (such an engine
+  takes `asis-wrap-char:` and `asis-wrap-indent:` and does nothing with
+  them), and a paragraph is not kept with a row that is divided. One before `page-footnote` wants
+  `bop-footnotes` `#f` too.
 - **The files are ASCII.** Other characters are written by their numbers
   (`\U-2014;`), and so are a less-than sign before `!`, `?`, `/` or a
   letter and an ampersand before a letter, in strings too: the files are
@@ -422,7 +439,7 @@ with a colon stays with what it announces (`%lead-in-colon%`).
 | a rule of one's own | `%link-color-rgb%`, `%equation-autolabel%`, `%footnote-number-restarts%`, `%component-pages%` (`#f` makes the body one flow, a chapter beginning where the one before it ends) |
 | `%show-comments%` for `remark` alone | `%show-annotations%`, `%show-indexterms%`, `%indexterm-color-rgb%` beside it |
 | what is in `info` and on no list of a title page is set nowhere | `%titlepage-shows-rest%` (`#t`: on the back of the title page) |
-| a long line of a listing runs over the margin | `%verbatim-wrap%` (`#t`: it is broken) |
+| a long line of a listing runs over the margin | `%verbatim-wrap%` (`#t`: it is broken), `%verbatim-wrap-char%`, `%verbatim-wrap-indent%` |
 | no index is made (a script makes one of the HTML) | `%index-file-by-letters%`, for the index made of the index terms |
 | the pages begin anew at the first chapter, always | `%page-numbers-begin-with-text%` (`#t`: i, ii before the text, then 1, 2, 3 through the chapters) |
 | the index in two columns, always | `%index-columns%`, `%index-column-sep%`, `%index-balance-columns%`, `%index-repeat-primary%` |
@@ -452,13 +469,10 @@ with a colon stays with what it announces (`%lead-in-colon%`).
 - **HTML.** These are stylesheets for pages.
 - **What the engine does not do yet**: floats (a figure stands where it
   is written, and is not divided), margins that change sides on a page
-  printed on both, a mark or an indent where a long line of a listing
-  was broken (`asis-wrap-char:` and `asis-wrap-indent:` are taken and
-  not done: what does not fit begins the next line at the margin, as a
-  line of the listing does), a paragraph kept with a table whose row is
-  divided, a table taken from one column to the next (in columns a table
-  that is divided goes on on the next page), a matrix (`mml:mtable` is
-  set in a row), the degree of a root in the hook of its sign.
+  printed on both, a table taken from one column to the next (in columns
+  a table that is divided goes on on the next page), a matrix
+  (`mml:mtable` is set in a row), the degree of a root in the hook of its
+  sign.
 - **`olink` resolved** (an `olink` is its content, or its `targetptr`), and
   the named styles of `xrefstyle` (only `select:` and `template:`).
 - **An index of anything but the alphabet the stylesheet knows.** The
@@ -501,7 +515,9 @@ the foot of the page moved line by line through a chapter, a listing of
 five lines that is never divided, one of eight never with fewer than
 three lines on a page, a heading and a paragraph with a colon that are
 never the last of their page; a listing of ninety lines with its
-numbers, divided; a shade behind a listing, with numbers too, and a
+numbers, divided; a long line of a listing broken with its sign and
+what is left of it two characters in; a shade behind a listing, with
+numbers too, and a
 frame around a sidebar and a note; text, a picture and a title page in
 two columns; the index in two columns that begin at one height, a page
 said once in it, the word of an entry said again in one column; the

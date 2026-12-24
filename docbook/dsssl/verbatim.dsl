@@ -79,8 +79,10 @@
 
 ;; The listing itself, one paragraph of the document's text. A line that
 ;; is longer than the text is wide is broken where it ends
-;; (%verbatim-wrap%) -- not beside numbers or marks, which stand at the
-;; lines of the document. `shaded?`: it stands in a box, in from its
+;; (%verbatim-wrap%), with a sign there (%verbatim-wrap-char%) and the
+;; rest of it standing in (%verbatim-wrap-indent%) -- not beside numbers
+;; or marks: those stand at the lines of the document, and a stylesheet
+;; does not know which line was broken. `shaded?`: it stands in a box, in from its
 ;; edges.
 (define (listing-paragraph nd family mono? spaced? wrap? shaded?)
   (let ((in-item? (first-in-item? nd)))
@@ -91,6 +93,13 @@
       font-weight: 'medium
       font-posture: 'upright
       lines: (if (and wrap? %verbatim-wrap%) 'asis-wrap 'asis)
+      ;; where a line is broken: a sign at its end, and what is left of it
+      ;; stands in -- a line that ends where the document ends it has
+      ;; neither
+      asis-wrap-char: (if (and wrap? %verbatim-wrap%) %verbatim-wrap-char% #f)
+      asis-wrap-indent: (if (and wrap? %verbatim-wrap% %verbatim-wrap-indent%)
+                            (* %verbatim-wrap-indent% (if mono? 0.6 0.5) (listing-size nd mono?))
+                            0pt)
       input-whitespace-treatment: 'preserve
       quadding: 'start
       hyphenate?: #f

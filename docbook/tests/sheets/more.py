@@ -178,7 +178,27 @@ def main():
     long = [op for page in plain for op in texts(page) if op[6] in ('sierra', 'tango', 'zulu')]
     check(len(long) == 3 and all(op[1] + sum(op[7]) <= right + 500 for op in long) and long[1][2] > long[0][2],
           'a line of a listing that is longer than the text is wide is broken, and nothing of it is beyond the margin')
+    # where it is broken: a sign at the end of the line, what is left of it
+    # two characters in; the line that ends where the document ends it has neither
+    def broken(all_pages):
+        words = [op for page in all_pages for op in texts(page) if op[6] in ('sierra', 'tango', 'zulu')]
+        on = lambda y: sorted((op for page in all_pages for op in texts(page) if op[2] == y), key=lambda op: op[1])
+        first, last = on(words[0][2]), on(words[-1][2])
+        return first, last, words[0][4]
+
+    first, last, size = broken(plain)
+    check(first[-1][6] == '\u00ac' and first[-1][1] <= right and last[-1][6] != '\u00ac'
+          and abs(last[0][1] - first[0][1] - 2 * 0.6 * size) < 200,
+          f'a broken line of a listing has no sign at its end ({first[-1][6]!r}), or what is left of it does not stand in by two characters ({(last[0][1] - first[0][1]) / 1000:.1f} pt)')
+    signs = lambda all_pages: len([op for page in all_pages for op in texts(page) if op[6] == '\u00ac'])
+    first, last, size = broken(pages('%verbatim-wrap-char% #f', '%verbatim-wrap-indent% #f'))
+    check(signs(pages('%verbatim-wrap-char% #f')) == 0 and last[0][1] == first[0][1],
+          '%verbatim-wrap-char% #f, %verbatim-wrap-indent% #f: a broken line has a sign, or goes on further in')
+    arrow = pages('%verbatim-wrap-char% #\\U-21A9')
+    check(signs(arrow) == 0 and len([op for page in arrow for op in texts(page) if op[6] == '\u21a9']) == signs(plain) > 0,
+          '%verbatim-wrap-char%: another sign is not set in place of the not sign')
     over = pages('%verbatim-wrap% #f')
+    check(signs(over) == 0, '%verbatim-wrap% #f: a line that is not broken has the sign of a broken one')
     long = [op for page in over for op in texts(page) if op[6] in ('sierra', 'tango', 'zulu')]
     check(len(long) == 3 and long[0][2] == long[2][2] and long[2][1] > right, '%verbatim-wrap% #f: the long line runs over the margin')
     usual, narrow = word(plain, 'alpha'), word(plain, 'narrow')
