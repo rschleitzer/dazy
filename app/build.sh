@@ -10,7 +10,11 @@
 # (web/build.sh), the engine (DAZZLE_WEB: a directory with engine.wasm and
 # engine.mjs, as dazzle's web/build.sh dazzle writes it; without it the
 # engine is built from the dazzle the package opensp under packages/ belongs
-# to), dazzle's pages.mjs, the editor's modules and the page's own.
+# to), dazzle's pages.mjs, the editor's modules and the page's own -- and,
+# where DAZZLE_WEB has it or the dazzle beside builds it, the language
+# server for DSSSL (dssslls.wasm, dssslls.mjs: dazzle's web/build.sh
+# dssslls), with which the page shows the stylesheet beside the pages;
+# without it the page has no such panel.
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 OUT="${1:?usage: app/build.sh out-dir [scaly-binary]}"
@@ -33,13 +37,23 @@ if [ -z "$engine" ]; then
   engine="$OUT/page"
   scalyc="$(dirname "$SCALY")/$(basename "$SCALY" | sed 's/^scaly/scalyc/')"
   (cd "$dazzle" && web/build.sh dazzle "$OUT/page" "$scalyc") || exit 1
+  # the language server for DSSSL, for the stylesheet edited beside the
+  # pages: a dazzle that has none yet leaves the page without that panel
+  if grep -q dssslls "$dazzle/web/build.sh" 2>/dev/null; then
+    (cd "$dazzle" && web/build.sh dssslls "$OUT/page" "$scalyc") || exit 1
+  fi
 else
   cp "$engine/engine.wasm" "$engine/engine.mjs" "$OUT/page/" || exit 1
+  # (and the language server, where that directory has it: dazzle's
+  # web/build.sh dssslls writes it there)
+  if [ -f "$engine/dssslls.wasm" ] && [ -f "$engine/dssslls.mjs" ]; then
+    cp "$engine/dssslls.wasm" "$engine/dssslls.mjs" "$OUT/page/" || exit 1
+  fi
 fi
 pages="$engine/pages.mjs"
 [ -f "$pages" ] || pages="$dazzle/web/dazzle/pages.mjs"
 cp "$pages" "$OUT/page/pages.mjs" || { echo "app: FAIL -- no pages.mjs (dazzle's web/dazzle/pages.mjs)"; exit 1; }
-cp web/geometry.mjs web/blocks.mjs web/clipboard.mjs web/editor.mjs web/view.mjs web/bar.mjs web/elements.mjs web/path.mjs web/tree.mjs web/words.mjs web/find.mjs web/hints.mjs web/icons.mjs app/page/index.html app/page/local.mjs app/page/desk.mjs app/page/merge.mjs app/page/beside.mjs app/page/engine-worker.mjs "$OUT/page/" || exit 1
+cp web/geometry.mjs web/blocks.mjs web/clipboard.mjs web/editor.mjs web/view.mjs web/bar.mjs web/elements.mjs web/path.mjs web/tree.mjs web/words.mjs web/find.mjs web/hints.mjs web/icons.mjs web/code.mjs web/sheets.mjs web/sheet.mjs web/sheet-server.mjs web/sheet-worker.mjs app/page/index.html app/page/local.mjs app/page/desk.mjs app/page/merge.mjs app/page/beside.mjs app/page/engine-worker.mjs "$OUT/page/" || exit 1
 mkdir -p "$OUT/page/handles" && cp app/handles/*.json app/handles/*.ed "$OUT/page/handles/" || exit 1
 cat > "$OUT/dazy" <<'SH'
 #!/bin/sh

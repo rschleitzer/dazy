@@ -52,6 +52,11 @@
   #structure[hidden] { display: none; }
   body.with-structure #said, body.with-structure #pages { margin-left: 270px; }
   #top button[aria-pressed="true"] { background: #cfdcf8; border-color: #6d8fe0; }
+  /* (the stylesheet beside the pages, and what a rule of it can be for marked on them) */
+  #sheet { position: fixed; right: 0; top: var(--top, 64px); bottom: 0; width: 46vw; min-width: 420px; box-sizing: border-box; background: #fff; border-left: 1px solid #d3d3da; z-index: 1; }
+  #sheet[hidden], #sheet-button[hidden], #rules-button[hidden] { display: none; }
+  body.with-sheet #said, body.with-sheet #pages { margin-right: max(46vw, 420px); }
+  .dazy-matched { outline: 1.5px solid rgba(20, 120, 60, .85); outline-offset: 1px; border-radius: 2px; background: rgba(20, 150, 70, .10); }
   .dazy-page { position: relative; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); background: #fff; cursor: text; line-height: 0; }
   .dazy-page canvas { display: block; }
   .dazy-caret { position: absolute; width: 1.5px; margin-left: -0.75px; background: #000; pointer-events: none; visibility: hidden; scroll-margin: calc(var(--top, 64px) + 24px) 64px 64px; }
@@ -82,6 +87,8 @@
   <button id="redo" type="button" disabled title="Take again what was taken back (Ctrl+Y or Ctrl+Shift+Z, on a Mac Cmd+Shift+Z)">redo</button>
   <button id="pdf" type="button" disabled title="The document as a PDF, set as these pages are">PDF</button>
   <button id="structure-button" type="button" aria-pressed="false" disabled title="Show the structure of the document beside the pages, or hide it">structure</button>
+  <button id="sheet-button" type="button" aria-pressed="false" hidden title="Show the stylesheet that sets these pages beside them, or hide it">stylesheet</button>
+  <button id="rules-button" type="button" hidden title="The rules of the stylesheet that can be for the element the caret is in">its rules</button>
   <span id="bar"></span>
   <span id="state"></span>
   <div id="path"></div>
@@ -91,6 +98,7 @@
 <div id="start" hidden></div>
 <div id="find" hidden></div>
 <aside id="structure" data-dazy-scroll hidden aria-label="Structure"><div id="tree"></div></aside>
+<aside id="sheet" hidden aria-label="Stylesheet"></aside>
 <div id="said">loading</div>
 <div id="words"></div>
 <div id="pages"></div>

@@ -204,6 +204,9 @@ export class View {
     // the frames of the element pointed at (see `point_at`)
     this.extents = [];
     this.pointed = null;
+    // the elements marked on the pages (see `mark_elements`)
+    this.matched = [];
+    this.matched_marks = [];
     this.busy = Promise.resolve();
     // called after every command, when the screen is up to date (a bar of
     // buttons shows there what the selection has)
@@ -869,6 +872,42 @@ export class View {
     }
   }
 
+  // ELEMENTS MARKED ON THE PAGES: a mark (`.dazy-matched`) around each box
+  // of each of them, which takes no room and no pointer -- what a rule of
+  // a stylesheet can be for, shown by whoever edits the stylesheet beside
+  // the pages. An empty list: none. They stay as the document changes, and
+  // one that is no longer in the document has no mark. Answers how many
+  // boxes were marked.
+  mark_elements(nodes) {
+    this.matched = [...nodes];
+    const done = this.busy.then(() => this.#matched());
+    this.busy = done.catch(error => { console.error(error); });
+    return done;
+  }
+
+  async #matched() {
+    for (const old of this.matched_marks) old.remove();
+    this.matched_marks = [];
+    if (this.matched.length === 0 || !this.editor.description) return 0;
+    for (const node of this.matched) {
+      for (const box of await this.editor.extent(node)) {
+        const frame = this.frames[box.page];
+        if (!frame) continue;
+        const mark = document.createElement('div');
+        mark.className = 'dazy-matched';
+        mark.style.position = 'absolute';
+        mark.style.pointerEvents = 'none';
+        mark.style.left = box.x * this.#k + 'px';
+        mark.style.top = box.top * this.#k + 'px';
+        mark.style.width = box.width * this.#k + 'px';
+        mark.style.height = box.height * this.#k + 'px';
+        frame.frame.appendChild(mark);
+        this.matched_marks.push(mark);
+      }
+    }
+    return this.matched_marks.length;
+  }
+
   // the pages as the editor has them now, and the caret
   async refresh() {
     const description = this.editor.description;
@@ -923,6 +962,7 @@ export class View {
       this.marked.push(mark);
     }
     await this.#extent();
+    if (this.matched.length > 0) await this.#matched();
     // what is misspelled, under its words
     for (const old of this.squiggles) old.remove();
     this.squiggles = [];

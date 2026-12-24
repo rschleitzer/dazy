@@ -18,6 +18,15 @@
 // `dazy.json` beside the document is taken; without that, for a document
 // of DocBook, the handles this page has for DocBook (handles/docbook.json).
 // The bar of buttons is made from them.
+//
+// THE STYLESHEET is shown beside the pages (the button "stylesheet") where
+// the page has the language server for DSSSL (dssslls.wasm, dazzle's): its
+// files to choose from, each a text in its colours with what is wrong
+// underlined, and edited there -- the document is set again with the
+// stylesheet as it stands when the hand rests, and what the engine says of
+// it stands at its places; "its rules" goes from the element the caret is
+// in to the rules that can be for it, "on the pages" marks what a rule can
+// be for. The texts are written into their files with the panel's save.
 import { MemoryFiles } from './wasi.mjs';
 import { Core, LOCKED, ATOMIC, REFUSED, INVALID } from './core.mjs';
 import { Session } from './engine.mjs';
@@ -329,6 +338,8 @@ try {
     // the files it was read from, and whether it differs from them
     // (a file that was written is laid before the libraries: they read
     // the document from what they have when it is opened anew)
+    // (the stylesheet's panel, once it was shown: further down)
+    let sheet = null;
     const texts = new Texts(core, desk, { wrote: (path, bytes) => {
       files['/work/' + path] = bytes;
       core.files.write('/work/' + path, bytes);
@@ -396,7 +407,8 @@ try {
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's') {
         event.preventDefault();
         event.stopPropagation();
-        save();
+        // (with the keys in the stylesheet it is the stylesheet that is saved)
+        if (sheet && sheet.focused()) save_sheet(); else save();
       }
     }, true);
     // LEAVING FOR ANOTHER DIRECTORY with something changed and not saved
@@ -404,9 +416,11 @@ try {
     // is to do: save and go, go without, or stay.
     let leaving = false;
     const leave_line = document.getElementById('leave');
+    // (the stylesheet's texts too)
+    const sheet_changed = () => sheet !== null && sheet.sheets.changed().length > 0;
     leave = href => {
       const go = () => { leaving = true; location.href = href; };
-      if (!changed) return go();
+      if (!changed && !sheet_changed()) return go();
       const text = document.createElement('span');
       text.textContent = 'what was changed here is not saved:';
       leave_line.replaceChildren(text);
@@ -419,7 +433,7 @@ try {
         leave_line.appendChild(b);
       };
       const stay = () => { leave_line.hidden = true; under(); };
-      choice('save, then go', async () => { await save(); if (changed) stay(); else go(); });
+      choice('save, then go', async () => { if (changed) await save(); if (sheet_changed()) await save_sheet(); if (changed || sheet_changed()) stay(); else go(); });
       choice('go without saving', go);
       choice('stay', stay);
       leave_line.hidden = false;
@@ -427,7 +441,7 @@ try {
       under();
       return undefined;
     };
-    window.addEventListener('beforeunload', event => { if (changed && !leaving) event.preventDefault(); });
+    window.addEventListener('beforeunload', event => { if ((changed || sheet_changed()) && !leaving) event.preventDefault(); });
     await show();
     // (and what is told after every command, of the place the caret begins at)
     await view.run(() => {});
@@ -489,6 +503,146 @@ try {
       tell(`not done: ${why}`, 'wrong');
     };
 
+    // THE STYLESHEET BESIDE THE PAGES (the button shows and hides it). The
+    // language server for DSSSL is kept in a worker (web/sheet-server.mjs)
+    // and reads the files of the directory as the engine does; it is
+    // started when the panel is first shown. What is typed there is what
+    // the document is set with when the hand rests (`Coupled.apply`) --
+    // unless the server finds an error in it, or the engine does not take
+    // it: then the pages stay those of the stylesheet it last took, and
+    // what it said stands at its places. The texts are written with the
+    // panel's own save, never over a file another hand wrote meanwhile.
+    const sheet_root = document.getElementById('sheet'), sheet_button = document.getElementById('sheet-button'), rules_button = document.getElementById('rules-button');
+    let sheet_starting = null, applying = 0, sheet_server = null;
+    const uri_of = path => 'file://' + ('/work/' + path).split('/').map(encodeURIComponent).join('/');
+    // what the server reads: the files of the directory that can be text of a stylesheet or a document type
+    const readable = path => path.startsWith('/work/') && !/\.(pdf|png|jpe?g|gif|tiff?|bmp|ico|woff2?|ttf|otf|ttc|zip|gz|tgz|wasm|aff|dic)$/i.test(path) && files[path].length < 4e6;
+    // (whether the stylesheet as it last stood was not what the pages are set with: an error in it, or the engine refused it)
+    let refused_sheet = false;
+    const apply_sheet = async () => {
+      const started = performance.now();
+      const result = await sheet.coupled.apply();
+      // (typed back to what the engine has: what it said of the other text is said no longer)
+      if (result.same && refused_sheet) sheet.say('the stylesheet is again the one the pages are set with');
+      refused_sheet = !!(result.failed || result.held);
+      const held = sheet.sheets.conflicts();
+      if (result.set) sheet.say(`the document is set with the stylesheet as it stands (${Math.round(performance.now() - started)} ms)${held.length ? ` -- ${held.join(', ')} was written by another hand and is not saved over what lies there` : ''}`, held.length ? 'changed' : '');
+      else if (result.held) sheet.say(`not set: ${result.held.path} has an error -- ${result.held.message}`, 'wrong');
+      else if (result.failed) {
+        const first = result.failed[0];
+        sheet.say(`the engine does not set the document with this: ${first ? `${first.path ?? ''}${first.line ? `:${first.line}` : ''} ${first.message}` : result.message} -- the pages are those of the stylesheet it last took`, 'wrong');
+      }
+      if (!result.same) await sheet.refresh();
+    };
+    const save_sheet = async (over = []) => {
+      const result = await sheet.coupled.save({ over });
+      if (result.written.length > 0) await sheet_server.files_changed(result.written.map(uri_of));
+      sheet.say([result.written.length ? `saved ${result.written.join(', ')}` : '',
+        result.refused.length ? `NOT saved, written by another hand since it was read: ${result.refused.join(', ')} -- take what lies there, or write over it` : '',
+        result.failed.length ? `NOT saved, the server did not write: ${result.failed.join(', ')}` : ''].filter(t => t).join('; ') || 'nothing to save',
+        result.refused.length + result.failed.length > 0 ? 'wrong' : '');
+      sheet.state();
+    };
+    // the elements of the document a rule of an element can be for: named
+    // as its pattern names them, the element's own name last, each before
+    // it the element that one is in
+    const rule_shown = { name: '' };
+    const on_rule = async rule => {
+      const said = `${rule.name}${rule.mode ? ` in mode ${rule.mode}` : ''}`;
+      if (rule_shown.name === said) { rule_shown.name = ''; await view.mark_elements([]); sheet.say('the marks are taken from the pages'); return; }
+      const want = rule.pattern, nodes = [];
+      let more = false;
+      await view.run(async () => {
+        const count = await core.elements();
+        for (let i = 0; i < count; i++) {
+          const node = await core.element_node(i);
+          if (node < 0 || await core.name(node) !== want[want.length - 1]) continue;
+          let at = node, held = true;
+          for (let k = want.length - 2; k >= 0 && held; k--) { at = await core.parent(at); held = at >= 0 && await core.kind(at) === 1 && await core.name(at) === want[k]; }
+          if (!held) continue;
+          if (nodes.length >= 300) { more = true; break; }
+          nodes.push(node);
+        }
+      });
+      rule_shown.name = nodes.length > 0 ? said : '';
+      await view.mark_elements(nodes);
+      view.matched_marks[0]?.scrollIntoView({ block: 'center' });
+      sheet.say(nodes.length === 0 ? `no element of the document is one ${said} can be for`
+        : `${more ? 'the first ' : ''}${nodes.length} element${nodes.length === 1 ? '' : 's'} ${said} can be for ${nodes.length === 1 ? 'is' : 'are'} marked on the pages${rule.mode ? ' (where that mode is used)' : ''} -- the button again takes the marks away`);
+    };
+    const start_sheet = () => sheet_starting ??= (async () => {
+      sheet_root.textContent = 'starting the language server for DSSSL';
+      const [{ Coupled, sheet_panel }, { ServerBeside }] = await Promise.all([import('./sheet.mjs'), import('./sheet-server.mjs')]);
+      const given = {};
+      for (const path of Object.keys(files)) if (readable(path)) given[path] = files[path];
+      sheet_server = new ServerBeside(await WebAssembly.compileStreaming(fetch('dssslls.wasm')), { cwd: '/work', files: given });
+      const coupled = new Coupled(sheet_server, {
+        lying: path => files['/work/' + path] ?? null,
+        engine, editor,
+        run: command => view.run(command),
+        read: path => desk.read(path),
+        write: (path, bytes) => desk.write(path, bytes),
+        // (what was written is what lies there: the page's own writing is nothing to take in)
+        wrote: (path, bytes) => { files['/work/' + path] = bytes; sheet_server.files.write('/work/' + path, bytes); },
+      });
+      await coupled.sheets.begin(stylesheet, { document: name, declaration });
+      sheet = sheet_panel(sheet_root, coupled, {
+        on_edit: () => { clearTimeout(applying); applying = setTimeout(apply_sheet, 700); },
+        save: over => save_sheet(Array.isArray(over) ? over : []),
+        on_rule,
+      });
+      await sheet.show(stylesheet);
+      rules_button.hidden = false;
+    })().catch(error => { console.error(error); sheet_root.textContent = `the stylesheet is not shown: ${error.message}`; sheet_starting = null; });
+    // (beside the stylesheet the pages are as large as the room they have
+    // lets them be -- a page is seen whole across --, never larger than
+    // they are without it and not so small that they cannot be read)
+    const full_scale = view.scale;
+    const fit = () => {
+      const first = editor.description?.pages[0], room = document.getElementById('pages').clientWidth - 36;
+      const wanted = sheet_root.hidden || !first ? full_scale : Math.max(0.7, Math.min(full_scale, room / (first.width * 96 / 72 / 1000)));
+      if (Math.abs(wanted - view.scale) < 0.01) return;
+      view.scale = wanted;
+      // (every page is drawn anew)
+      editor.changed = null;
+      view.stale = true;
+      view.run(() => {});
+    };
+    const sheet_shown = on => {
+      sheet_root.hidden = !on;
+      document.body.classList.toggle('with-sheet', on);
+      sheet_button.setAttribute('aria-pressed', String(on));
+      try { localStorage.setItem('dazy-sheet', on ? '1' : '0'); } catch { /* a page that may keep nothing */ }
+      if (on) start_sheet();
+      else if (sheet) { rule_shown.name = ''; view.mark_elements([]); }
+      fit();
+    };
+    window.addEventListener('resize', fit);
+    structure_button.addEventListener('click', () => setTimeout(fit, 0));
+    sheet_button.addEventListener('mousedown', event => event.preventDefault());
+    sheet_button.addEventListener('click', () => { sheet_shown(sheet_root.hidden); if (sheet_root.hidden) view.input.focus({ preventScroll: true }); });
+    // "its rules": from the element the caret is in to the rules that can be for it
+    const rules_here = async () => {
+      const here = await path.here();
+      if (!here) { tell('the caret is in no element', 'wrong'); return; }
+      if (sheet_root.hidden) sheet_shown(true);
+      await start_sheet();
+      // (held against where the element stands: the names of what it is in)
+      const within = [];
+      await view.run(async () => { for (let at = await core.parent(here.node); at >= 0 && await core.kind(at) === 1; at = await core.parent(at)) within.unshift(await core.name(at)); });
+      if (sheet) await sheet.rules_for(here.name, within);
+    };
+    rules_button.addEventListener('mousedown', event => event.preventDefault());
+    rules_button.addEventListener('click', rules_here);
+    // (the button is there where the page has the language server)
+    fetch('dssslls.wasm', { method: 'HEAD' }).then(answer => {
+      if (!answer.ok) return;
+      sheet_button.hidden = false;
+      let kept_sheet = null;
+      try { kept_sheet = localStorage.getItem('dazy-sheet'); } catch { /* as above */ }
+      if (kept_sheet === '1' && window.innerWidth >= 1100) sheet_shown(true);
+    }).catch(() => {});
+
     // THE PDF, written by the engine that sets the pages, beside the text
     // (book.xml: book.pdf).
     const pdf_button = document.getElementById('pdf');
@@ -540,6 +694,23 @@ try {
         files['/work/' + path] = bytes;
         core.files.write('/work/' + path, bytes);
         engine.files.write('/work/' + path, bytes);
+      }
+      // the stylesheet's panel takes what lies there too, where a text of
+      // it is not changed here; one that is stays as it is here, and is
+      // not written over what lies there
+      if (sheet) {
+        for (const [path, bytes] of Object.entries(next)) sheet_server.files.write('/work/' + path, bytes);
+        await sheet_server.files_changed(Object.keys(next).map(uri_of));
+        const took = await sheet.coupled.lies(Object.keys(next));
+        if (took.taken.length + took.held.length > 0) {
+          await sheet.refresh();
+          if (took.held.length > 0) {
+            sheet.say(`written by another hand while it is changed here: ${took.held.join(', ')} -- it stays as it is here, and is not saved over what lies there`, 'wrong');
+            // (the engine was given what lies there: the pages are set again with what stands here)
+            clearTimeout(applying);
+            applying = setTimeout(apply_sheet, 700);
+          }
+        }
       }
       try {
         if (whole) {
@@ -635,7 +806,7 @@ try {
     setInterval(look, 2000);
 
     // for a look from the console
-    globalThis.dazy = { editor, view, core, engine, desk, texts, save, look };
+    globalThis.dazy = { editor, view, core, engine, desk, texts, save, look, get sheet() { return sheet; } };
 
     // SPELLING: the dictionaries the program was started with, each for its
     // language (they lie where the machine keeps them, not in the
@@ -665,7 +836,12 @@ try {
     // element, which the view has selected: what it refers to, its
     // attributes. (A plain click on one selects it and opens nothing.)
     view.on_atom = at => { if (at.keyboard) path.card_at(at); };
-    const more = async at => { const here = await path.here(); return here ? [{ label: `${here.name} …`, open: () => path.card_at(at) }] : []; };
+    const more = async at => {
+      const here = await path.here();
+      if (!here) return [];
+      // (and, where the stylesheet can be shown, the rules that can be for the element)
+      return [{ label: `${here.name} …`, open: () => path.card_at(at) }, ...(sheet_button.hidden ? [] : [{ label: `rules for ${here.name}`, open: rules_here }])];
+    };
     words(document.getElementById('words'), editor, view, { learned, more });
     const spelled = [];
     for (const language of config.dictionaries ?? []) {

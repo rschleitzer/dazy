@@ -52,11 +52,21 @@
 # it, and made the editor's handles; DocBook's (app/handles/docbook.ed)
 # laid under a DocBook document, and held strictly against DocBook's own
 # document type (docbook/dazy.dtd); the icons of the roles.
+# tests/web/code.mjs: the text surface a stylesheet is edited on -- what it
+# tells of a change, what it takes back, what it draws.
+# tests/web/sheets.mjs: the stylesheet of a document edited beside it --
+# what the language server for DSSSL says of its texts (colours, problems,
+# what can stand at a place, definitions, the rules for an element, another
+# name), the document set again with the stylesheet as it is typed, one the
+# engine refuses, saving; SKIPPED by name where the engine's directory has
+# no language server (dssslls.wasm, dssslls.mjs).
 #
 # The engine: DAZZLE_WEB names a directory with engine.wasm, engine.mjs,
-# library.mjs and wasi.mjs (what dazzle's web/build.sh dazzle <dir> writes);
-# without it the engine is built from the dazzle the package opensp under
-# packages/ belongs to.
+# library.mjs and wasi.mjs (what dazzle's web/build.sh dazzle <dir> writes),
+# and for the stylesheet's test dssslls.wasm and dssslls.mjs (its
+# web/build.sh dssslls <dir>); without it the engine, and the language
+# server where that dazzle has one, are built from the dazzle the package
+# opensp under packages/ belongs to.
 #
 # Needs node and a wasi-sdk; SKIPPED by name without one of them.
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -89,6 +99,11 @@ if [ -z "$engine" ]; then
   scalyc="$(dirname "$SCALY")/$(basename "$SCALY" | sed 's/^scaly/scalyc/')"
   if ! (cd "$dazzle" && web/build.sh dazzle "$engine" "$scalyc") > "$WORK/engine.log" 2>&1; then
     echo "dazy-web: FAIL (build of the engine)"; tail -8 "$WORK/engine.log"; exit 1
+  fi
+  if grep -q dssslls "$dazzle/web/build.sh" 2>/dev/null; then
+    if ! (cd "$dazzle" && web/build.sh dssslls "$engine" "$scalyc") > "$WORK/server.log" 2>&1; then
+      echo "dazy-web: FAIL (build of the language server)"; tail -8 "$WORK/server.log"; exit 1
+    fi
   fi
 fi
 for f in engine.wasm engine.mjs library.mjs wasi.mjs; do
@@ -141,4 +156,10 @@ exact=$?
 # what a document type says to whoever edits its documents
 "$NODE" --no-warnings tests/web/hints.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.ed app/handles/docbook.json docbook/dazy.dtd
 hints=$?
-[ "$changes" -eq 0 ] && [ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$declared" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]
+# the text surface of a stylesheet
+"$NODE" --no-warnings tests/web/code.mjs "$WORK/core"
+code=$?
+# the stylesheet beside its document
+"$NODE" --no-warnings tests/web/sheets.mjs "$WORK/core" "$engine" tests/data
+sheets=$?
+[ "$code" -eq 0 ] && [ "$sheets" -eq 0 ] && [ "$changes" -eq 0 ] && [ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$declared" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]

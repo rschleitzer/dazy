@@ -1341,6 +1341,10 @@ nothing at the end of a cell as beginning under the cell's last line
 (dazzle's README says so of its marks); with one that does not, at the top
 of the cell.
 
+The stylesheet beside the pages needs the language server of a dazzle that
+builds it for a page (`web/build.sh dssslls`: 2026-12-24 or newer); without
+it everything else is as it was.
+
 With an engine that sets the whole document every time (dazzle's `Engine`:
 the sample page, most of the tests) the page is set anew, all of it, for
 every stroke of a key -- or for the last of a run of them, where they come
@@ -1361,6 +1365,118 @@ tests/app.sh        # the same: the program of app/ started at a directory, and 
 
 The package `opensp` is dazzle's: `packages/opensp` is a link to
 `packages/opensp` of a dazzle checkout beside this repository.
+
+## The stylesheet beside its pages
+
+The application shows the stylesheet that sets the open document beside the
+pages it makes (the button "stylesheet"), and it is edited there. What an
+editor of code knows of a stylesheet it has from dazzle's language server
+for DSSSL, kept in the page in a worker (`dssslls.wasm`, which dazzle's
+`web/build.sh dssslls` builds: `app/build.sh` takes it from `DAZZLE_WEB`,
+or builds it from the dazzle beside; a page without it has no such button).
+What no other editor of a stylesheet has is the document: what is typed
+into a rule is what the pages are set with a moment later.
+
+It is modules of their own in `web/`, and a host's editor has none of them:
+`code.mjs` is the text surface, `sheets.mjs` the texts of a specification
+and what the server says of them (without a screen), `sheet.mjs` those
+texts with the document that is set with them (`Coupled`) and the panel
+(`sheet_panel`), `sheet-server.mjs` and `sheet-worker.mjs` the server
+beside the page.
+
+- **The files of the specification, each a text in its colours**: the files
+  the stylesheet is made of, as the server knows them -- the main file
+  first, then what its entities take in and the specifications it uses --,
+  to choose from. Forms, flow object classes, characteristics, the names of
+  elements, what the stylesheet defines and what the engine has, arguments,
+  strings, numbers, comments and the markup around the expressions each
+  have their colour, and a name where it is defined is heavy.
+- **The text is typed into the browser's own text area**, which lies over
+  the coloured text, letter on letter: selecting, the clipboard, composed
+  characters and the keys of the system are the browser's. Only the lines
+  in sight are drawn. Taking back is the surface's, a text's by itself: a
+  word typed is a step, a new line with its white space is, another name
+  given to a name is one step in each file; what was changed in a file is
+  still to take back when the file is shown again.
+- **What is wrong stands under its text and in a list**, as it is typed:
+  the errors and warnings of every file that is open, the hints of the one
+  shown. A row of the list goes to its place; the pointer resting on a
+  place says what is wrong there and what the name there is.
+- **What can stand at the caret** is offered as a name is typed, and with
+  Ctrl+Space; the arrows choose, the Enter or the Tab key takes. The call
+  the caret is in stands in a line above the text, the argument being
+  written heavy.
+- **From a name to where it is defined** (F12, or a click with the command
+  key) and back (Alt+←), in whatever file; every place a name stands at
+  (Shift+F12), as a list; the other places of the name at the caret marked
+  in the text; the outline of the file -- its definitions, its rules, the
+  rules of a mode under their mode -- to go to.
+- **Another name for a name** (F2), in every file of the specification;
+  refused, with the reason, where it would change what a name means.
+- **A line begun is indented** as the language is: the Enter key puts the
+  caret where what follows will stand. The Tab key sets the white space of
+  the lines selected.
+- **A text is found in the file** (the command key with F; the Enter key
+  for the next, with the Shift key for the one before).
+- **The pages follow the stylesheet.** When the hand has rested for 0.7 s
+  the document is set again with the stylesheet as it stands, and the line
+  under the buttons says so with the time it took. While the server finds
+  an error in a text the engine is not asked, and the line says which. A
+  stylesheet the engine does not take -- a value only it can judge -- leaves
+  the pages as they are: the engine's message stands at its place in the
+  text and first in the list, the engine goes on with the stylesheet it last
+  took, and the document is edited meanwhile as before.
+- **From the page to the rules**: "its rules" -- a button, and an entry of
+  the menu of a word that is not spelled right -- lists the rules that can
+  be for the element the caret is in, and goes to the first:
+  those whose pattern this element meets where it stands, the rules of no
+  mode first and of them the one that names most of what the element is
+  in. That one sets the element where no mode is used.
+- **From a rule to the pages**: "on the pages" marks every element of the
+  document that the rule the caret is in can be for, the first three
+  hundred, and brings the first into sight; the button again takes the
+  marks away.
+- **The stylesheet is saved by its own button** (and by the command key
+  with S while the keys are in it): every changed file is written into the
+  directory as the text it is, with the line ends it had. A file another
+  hand wrote since it was read is NOT written over: it is said, the text
+  stays as it is here, and one of two buttons decides: "take what lies
+  there", or "write over it". A
+  file another hand wrote that is not changed here is taken in, and the
+  pages are set with it. A file that is not UTF-8, or whose lines end in
+  more than one way, is shown and not changed. Leaving the page with a
+  changed stylesheet asks, as with a changed document.
+
+Measured in Chrome on an Apple M1 Pro, with the print stylesheet of the
+DocBook DSSSL Stylesheets 1.79 (112 files) and a book of 154 pages: the panel with the main
+file in its colours 0.14 s after the button; the largest file (218 KB,
+6773 lines) shown in 0.37 s; a key in that file on the screen in the frame
+it is typed in (3 ms), its colours and problems anew 33 ms later; the
+pages of the book set again 0.65 s after the rest.
+
+*Not here*: WHICH rule set a part of a page. A rule of a mode is used where
+another rule asks for that mode -- DocBook's title of a chapter has a rule
+of no mode that makes nothing, and is set by a rule of a mode --, and only
+the engine knows which one it took; it does not say. Folding; the fixes
+the server offers for a problem; who calls a procedure; a name looked for
+in all files; finding in all files, and replacing; several carets; a new
+file. A file of the specification that lies outside the directory is not
+shown. A renaming is taken back file by file. What is typed into a
+stylesheet is not taken back by the document's "undo", and the PDF is
+written with the stylesheet the pages were last set with. Taking back from
+a menu of the browser is the surface's only where the browser asks first
+(`beforeinput`); the keys always are. On a host's page there is none of
+this: the view's `mark_elements(nodes)` is all the editor's own modules
+got for it.
+
+`tests/web/code.mjs` holds the surface without a browser -- what it tells
+of a change, what it takes back, through 4000 changes drawn by chance, and
+what it draws --, `tests/web/sheets.mjs` the texts with the server and the
+engine as the page has them: a stylesheet of two files, its colours, a
+problem typed in and out, what can stand at a place, definitions, the rules
+for an element, another name, the document set with it, a stylesheet the
+engine refuses, saving and a file another hand wrote. It is skipped by name
+where the engine's directory has no language server.
 
 ## DocBook's document type
 
