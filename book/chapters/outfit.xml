@@ -22,14 +22,14 @@
 
   <section xml:id="outfit-what">
     <title>What Is in It</title>
-    <indexterm><primary sortas="dazy dtd">dazy.dtd</primary></indexterm>
+    <indexterm><primary>dazy.dtd</primary></indexterm>
     <indexterm><primary>document type</primary><secondary>of DocBook</secondary></indexterm>
-    <indexterm><primary sortas="docbook ed">docbook.ed</primary></indexterm>
-    <indexterm><primary sortas="xml dcl">xml.dcl</primary></indexterm>
+    <indexterm><primary>docbook.ed</primary></indexterm>
+    <indexterm><primary>xml.dcl</primary></indexterm>
     <indexterm><primary>catalog</primary></indexterm>
     <para>A copy is one directory, by habit <filename>docbook/</filename>
       beside the document. At its top lie</para>
-    <screen>at its top: catalog dazy.dtd dazy.outfit docbook.ed dsssl/ xml.dcl</screen>
+    <screen>at its top: LICENSE catalog dazy.dtd dazy.outfit docbook.ed dsssl/ xml.dcl</screen>
     <variablelist>
       <varlistentry>
         <term><filename>dazy.dtd</filename></term>
@@ -55,9 +55,12 @@
       <varlistentry>
         <term><filename>catalog</filename></term>
         <listitem>
-          <para>The catalogue that names both, so that a document may
-            name its document type by the public identifier
-            alone.</para>
+          <para>The catalogue that names the document type, so that a
+            document may name it by the public identifier alone. It
+            names no SGML declaration, and for a reason: a declaration
+            named in a catalogue is the declaration of every file read
+            beside that catalogue (<xref
+            linkend="adapting-book"/>).</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -86,6 +89,14 @@
             linkend="outfit-stamp"/>).</para>
         </listitem>
       </varlistentry>
+      <varlistentry>
+        <term><filename>LICENSE</filename></term>
+        <listitem>
+          <para>The licence of these files, the MIT licence: a copy in
+            the directory of a book may be kept, changed and passed on
+            with the book.</para>
+        </listitem>
+      </varlistentry>
     </variablelist>
     <para>Nothing of the editor is among these files. A book with its
       copy prints with the engine alone, on a machine that has never seen
@@ -98,7 +109,7 @@
     <para>There are two ways, and they write the same files.</para>
     <section xml:id="outfit-copy-script">
       <title>With the Script</title>
-      <indexterm><primary sortas="outfit py">outfit.py</primary></indexterm>
+      <indexterm><primary>outfit.py</primary></indexterm>
       <para>The repository of dazy has a script that needs python3 and
         nothing else, <filename>docbook/outfit.py</filename>. Give it
         the directory the copy is to lie in. Run in the directory of the
@@ -115,13 +126,24 @@
           V1.0//EN" "docbook/dazy.dtd"&gt;
   What a book wants otherwise: a stylesheet of its own over
       docbook/dsssl/dazy.dsl (docbook/dsssl/README.md).
+  It lies beside the document, is named with -d in place of dazy.dsl, and
+      names the outfit's so:
+      &lt;!ENTITY dazy.dsl SYSTEM "docbook/dsssl/dazy.dsl" CDATA DSSSL&gt;
+  Nothing is laid into docbook itself. And a file named catalog beside a
+      stylesheet must name no
+  SGML declaration (SGMLDECL): it would be the stylesheet's too, which is no
+      XML.
   (status 0)</screen>
       <para>It says what it wrote, how a document is set with the copy
-        in a terminal, and how a document names its document type there.
-        The directory of the guide is then</para>
+        in a terminal, how a document names its document type there,
+        and how a book is arranged around its copy: the document, a
+        stylesheet of its own beside it where it wants one, the copy
+        one directory down, and nothing of the book's laid into the
+        copy. The directory of the guide is then</para>
       <screen>guide.xml
 plan.svg
 docbook/
+  LICENSE
   catalog
   dazy.dtd
   dazy.outfit
@@ -189,7 +211,7 @@ the document type named by its public identifier alone: status 0, the engine
   <section xml:id="outfit-stamp">
     <title>The Stamp</title>
     <indexterm><primary>stamp of the outfit</primary></indexterm>
-    <indexterm><primary sortas="dazy outfit">dazy.outfit</primary></indexterm>
+    <indexterm><primary>dazy.outfit</primary></indexterm>
     <para><filename>dazy.outfit</filename> is a small text file that is
       copied with the outfit. It says which outfit a copy is, and by it
       a copy is known to be unchanged:</para>
@@ -289,6 +311,13 @@ $ python3 outfit.py docbook
           V1.0//EN" "docbook/dazy.dtd"&gt;
   What a book wants otherwise: a stylesheet of its own over
       docbook/dsssl/dazy.dsl (docbook/dsssl/README.md).
+  It lies beside the document, is named with -d in place of dazy.dsl, and
+      names the outfit's so:
+      &lt;!ENTITY dazy.dsl SYSTEM "docbook/dsssl/dazy.dsl" CDATA DSSSL&gt;
+  Nothing is laid into docbook itself. And a file named catalog beside a
+      stylesheet must name no
+  SGML declaration (SGMLDECL): it would be the stylesheet's too, which is no
+      XML.
   (status 0)
 in the copy: the changed file is the newer one true | the new one is there
     true | the one that went is gone true</screen>
@@ -356,8 +385,10 @@ in the copy: the changed file is the newer one true | the new one is there
     <programlisting>&lt;!DOCTYPE book PUBLIC "-//dazy//DTD DocBook V5.2.1-Based Variant dazy V1.0//EN"
   "docbook/dazy.dtd" [</programlisting>
     <para>and <filename>style/dazy-book.dsl</filename> is a stylesheet
-      of the book's own over the copy's (<xref
-      linkend="adapting-book"/>). One thing is not as it is in a book
+      of the book's own over the copy's; why it lies in a directory of
+      its own and not beside the master file, as the script advises, is
+      said where it is shown (<xref linkend="adapting-book"/>). One
+      thing is not as it is in a book
       of yours: the copy is not kept with the book. The book lives in
       the same repository as the outfit, and a second set of the same
       files there would only wait to differ from the first. So

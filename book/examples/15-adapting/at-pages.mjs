@@ -71,6 +71,30 @@ console.log(`the rules that name title: more than one (${titles.length > 1}), in
 const rule = await sheets.rule_at(OWN, at(OWN, '(with-mode log-line'));
 console.log(`the rule the place of "(with-mode log-line" is in: ${rule ? `${rule.mode ? `mode ${rule.mode}, ` : ''}${rule.pattern.join(' ')}` : 'none'}`);
 
+// ---- which rule set what, as the engine says it
+if (!editor.geometry.says_rules) console.log('the engine does not say which rule set what');
+else {
+  const { rule_lines } = await import('./sheet.mjs');
+  const one = async (name, nth) => { for (let e = 0, n = await core.elements(), seen = 0; e < n; e++) { const node = await core.element_node(e); if (await core.name(node) === name && seen++ === nth) return node; } throw new Error(`no ${name}`); };
+  const within = async node => { const out = []; for (let up = await core.parent(node); up >= 0 && await core.kind(up) === 1; up = await core.parent(up)) out.unshift(await core.name(up)); return out; };
+  const listed = async (what, name, node) => {
+    const rows = rule_lines(name, await within(node), await coupled.made_for(node), await sheets.rules(name));
+    console.log(`${what} -- ${rows.title}:`);
+    for (const row of rows.where) {
+      const rule = row.path === null ? row.text : row.line ? `${where(row)}: ${row.line.text.trim()}` : `${where(row)}: the rule of ${sheets.text(row.path).slice(row.from, row.to)}`;
+      console.log(`  ${row.lead.replace(/\u00a0/g, ' ').replace('\u21b3', '<-')} ${rule}${row.mode ? ` (mode ${row.mode})` : ''}`);
+    }
+  };
+  await listed('the command', 'command', await one('command', 0));
+  const entry = (await editor.find('12:31.', { exact: true }), (await editor.path()).at(-1).node);
+  await listed('the entry of the log', 'para', entry);
+  const other = (await editor.find('closed in winter.', { exact: true }), (await editor.path()).at(-1).node);
+  await listed('the paragraph of the other sidebar', 'para', other);
+  const parts = made => `${made.boxes.length} part${made.boxes.length === 1 ? '' : 's'} of the pages, of ${made.elements.length} element${made.elements.length === 1 ? '' : 's'}; taken for ${made.taken.length}`;
+  console.log(`what the rule of command in ${OWN} set: ${parts(await coupled.made_by({ path: OWN, offset: at(OWN, '(element command', 3) }))}`);
+  console.log(`what the rule of sidebar in ${OWN} set: ${parts(await coupled.made_by({ path: OWN, offset: at(OWN, '(element sidebar', 3) }))}`);
+}
+
 // ---- the pages follow
 const fonts = editor.description.fonts;
 const command = () => {

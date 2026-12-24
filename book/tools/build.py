@@ -76,9 +76,8 @@ def titled(text):
     return ' '.join(w if n and w in SMALL else w[:1].upper() + w[1:] for n, w in enumerate(words))
 
 def filed(name):
-    """The index term of a parameter: its name, filed by its letters."""
-    key = ' '.join(re.sub(r'[^A-Za-z0-9]+', ' ', name).lower().split())
-    return f'<indexterm><primary sortas="{key}">{esc(name)}</primary></indexterm>'
+    """The index term of a parameter: its name."""
+    return f'<indexterm><primary>{esc(name)}</primary></indexterm>'
 
 
 def parameters(prefix):

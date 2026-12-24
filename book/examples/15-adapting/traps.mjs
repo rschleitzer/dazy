@@ -44,3 +44,8 @@ await tried('the less-than sign and the ampersand by their numbers', lead('\\U-0
   const apart = await set_alone(dazy_files({ ...small, 'style/over.dsl': over('').replace('"docbook/dsssl/dazy.dsl"', '"../docbook/dsssl/dazy.dsl"'), catalog }), 'small.xml', 'style/over.dsl');
   console.log(`the same stylesheet in a directory of its own, style/: ${apart.status === 0 ? 'set, ' + apart.description.pages.length + ' pages' : 'not set -- ' + apart.said.split('\n')[0]}`);
 }
+// (and a catalogue beside it that names no declaration does no harm)
+{
+  const { status } = await set_alone(dazy_files({ ...small, 'over.dsl': over(''), catalog: 'PUBLIC "-//Example//ENTITIES Signs//EN" "signs.ent"\n' }), 'small.xml', 'over.dsl');
+  console.log(`a stylesheet beside a catalog that names no declaration: ${status === 0 ? 'set' : 'not set'}`);
+}

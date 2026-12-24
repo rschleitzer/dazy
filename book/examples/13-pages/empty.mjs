@@ -21,3 +21,14 @@ await editor.insert_table(2, 3);
 const cells = [shown(await editor.caret())];
 for (let i = 0; i < 2; i++) { await editor.tab(1); cells.push(shown(await editor.caret())); }
 console.log('a new table of three columns, the caret in each cell of its first row:', cells.join(' | '));
+// how high the caret is in an empty paragraph right before a heading
+await editor.undo();
+{
+  const { lines } = await import('./facts.mjs');
+  const high = text => lines(editor.description).filter(l => l.text.includes(text)).at(-1).line[3];
+  const para = high('Its paragraph.'), heading = high('More of It');
+  await editor.find('Its paragraph.', { exact: true }); await editor.step(1);
+  await editor.enter();
+  const caret = await editor.caret();
+  console.log(`a new paragraph before the heading of a section: a line of a paragraph is ${para / 1000} pt high, a line of the heading ${heading / 1000} pt, the caret in the empty paragraph ${caret.height / 1000} pt`);
+}

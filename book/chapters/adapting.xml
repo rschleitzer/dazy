@@ -253,7 +253,7 @@ the less-than sign and the ampersand by their numbers: "&lt;/b&gt; &amp;b; Its
       down to three habits.</para>
     <section xml:id="adapting-keep-match">
       <title>Go On to the Rule Under Yours</title>
-      <indexterm><primary sortas="next match">next-match</primary></indexterm>
+      <indexterm><primary>next-match</primary></indexterm>
       <para>The rules of the stylesheets do more than is seen at first.
         The number of a list item is made by the rule of the item's first
         paragraph, so that the paragraph has its place behind the number
@@ -472,39 +472,93 @@ put right: set again; "FROM THE LOG" in 7 pt; errors: 0</screen>
     <section xml:id="adapting-pages-rules">
       <title>From the Page to the Rule, and Back</title>
       <indexterm><primary>rules</primary><secondary>of the element the caret is in</secondary></indexterm>
-      <para>Two buttons connect the two halves of the window.</para>
+      <para>Two buttons connect the two halves of the window, and both
+        say what the engine did, not what a reader of the stylesheet
+        would expect it to do.</para>
       <para><guibutton>its rules</guibutton>, in the first row of the
-        window, lists the rules that can be for the element the caret is
-        in, and shows the first of them in the text. With the caret in
-        the command of the guide, the list is headed <quote>2 rules can
-        be for this command (of 3 that name command): the first sets it
-        where no mode is used</quote>, and its rows are the rule of
-        <filename>own.dsl</filename> and the one of the stylesheets
-        under it. The third rule that names <code>command</code> is for
-        a command in a synopsis, which this one is not. The same list
-        is an entry in the menu of a misspelled word (<xref
-        linkend="spell-menu"/>). Asked without a screen:</para>
-      <screen>the rules that name command: own.dsl:27, docbook/dsssl/inlines.dsl,
-    docbook/dsssl/synopses.dsl (cmdsynopsis command)
-the rules that name sidebar: own.dsl:32, docbook/dsssl/blocks.dsl
-the rules that name title: more than one (true), in modes among them: again,
-    run-in</screen>
+        window, says which rule set the element the caret is in where
+        it stands on its page, and shows that rule in the text: the
+        file, at the line. Under it stand, line by line, the rules it
+        was come to from, the rule of what the element is in and so on
+        up to the root, and where a rule asked for a mode, the mode.
+        Behind those the list has the rules that
+        <emphasis>can</emphasis> be for the element, the ones whose
+        pattern it meets where it stands. The same list is an entry in
+        the menu of a misspelled word (<xref linkend="spell-menu"/>).
+        Asked without a screen, for the command of the guide:</para>
+      <screen>the command -- what set this command on its page, and from which rule that was
+    come to -- then the 2 rules that can be for it here:
+  its text set by: own.dsl:27: the rule of command
+    &lt;- from docbook/dsssl/blocks.dsl: the rule of para
+      &lt;- from docbook/dsssl/sections.dsl: the rule of section
+        &lt;- from docbook/dsssl/book.dsl: the rule of chapter
+          &lt;- from docbook/dsssl/book.dsl: the rule of book
+            &lt;- from docbook/dsssl/pages.dsl: the rule of root
+  can be: own.dsl:27: (element command (mono-bold))
+  can be: docbook/dsssl/inlines.dsl: (element command (bold))</screen>
+      <para>The text of the command was set by the rule of
+        <filename>own.dsl</filename>, come to from the rule of the
+        paragraph it stands in. For an element that makes a paragraph
+        the first line says <quote>set by</quote>. Here are the two
+        paragraphs in the sidebars of the guide:</para>
+      <screen>the entry of the log -- what set this para on its page, and from which rule
+    that was come to -- then the rule that can be for it here:
+  set by: docbook/dsssl/blocks.dsl: the rule of para
+    &lt;- from own.dsl:32: the rule of sidebar
+      &lt;- from docbook/dsssl/sections.dsl: the rule of section
+        &lt;- from docbook/dsssl/book.dsl: the rule of chapter
+          &lt;- from docbook/dsssl/book.dsl: the rule of book
+            &lt;- from docbook/dsssl/pages.dsl: the rule of root
+  can be: docbook/dsssl/blocks.dsl: (element para (text-paragraph))
+the paragraph of the other sidebar -- what set this para on its page, and from
+    which rule that was come to -- then the rule that can be for it here:
+  set by: docbook/dsssl/blocks.dsl: the rule of para
+    &lt;- from docbook/dsssl/blocks.dsl: the rule of sidebar
+      &lt;- from own.dsl:32: the rule of sidebar
+        &lt;- from docbook/dsssl/sections.dsl: the rule of section
+          &lt;- from docbook/dsssl/book.dsl: the rule of chapter
+            &lt;- from docbook/dsssl/book.dsl: the rule of book
+              &lt;- from docbook/dsssl/pages.dsl: the rule of root
+  can be: docbook/dsssl/blocks.dsl: (element para (text-paragraph))</screen>
+      <para>Both are set by the stylesheets' rule for
+        <code>para</code>. What differs is the way there, and it shows
+        what <code>(next-match)</code> does: the entry of the log was
+        come to from the rule of <filename>own.dsl</filename> alone,
+        which sets a sidebar with <code>role="log"</code> itself; for
+        the other sidebar that rule handed on to the stylesheets' own,
+        and both are in the chain. When a page is not what you meant,
+        this list is where to look first: it names the rule to change,
+        and it shows a rule of yours that was never come to.</para>
+      <para>The list does not guess. A title in a section is set by a
+        rule of a mode, the cell of a table that has no rule of its own
+        by the rule of its row, and the list says so; where no rule
+        matched and what the element holds was processed, it says
+        <quote>no rule</quote>.</para>
       <para><guibutton>on the pages</guibutton>, in the panel, goes the
-        other way. It frames on the pages every element the rule at the
-        caret can be for, the first three hundred of them, and brings
-        the first into sight. With the caret in the rule for
-        <code>sidebar</code> the line says <quote>2 elements element
-        sidebar can be for are marked on the pages</quote>, and both
-        sidebars of the guide have a frame: the rule can be for both,
-        though it sets only one of them itself. The button again takes
-        the frames away.</para>
-      <para>The list of rules says which rules
-        <emphasis>can</emphasis> be for an element. Which one set a
-        given piece of a page is not said: where another rule asks for a
-        mode, a rule of that mode is used, and only the engine knows
-        which one it took. A heading in the dazy stylesheets is a case:
-        several rules name <code>title</code>, some of them in
-        modes.</para>
+        other way. It marks on the pages what the rule at the caret
+        really set: the lines of the paragraphs it made, and where it
+        set text in a line of another rule's paragraph, that text. The
+        first is brought into sight, the line of the panel says how
+        many parts of how many pages are marked, and the button again
+        takes the marks away. Asked of the two rules of
+        <filename>own.dsl</filename>:</para>
+      <screen>what the rule of command in own.dsl set: 1 part of the pages, of 1 element;
+    taken for 1
+what the rule of sidebar in own.dsl set: 0 parts of the pages, of 0 elements;
+    taken for 2</screen>
+      <para>The rule of <code>command</code> set one piece of a line.
+        The rule of <code>sidebar</code> set no line itself: it makes a
+        group, and what stands in it was set by the rules of the
+        paragraphs. The panel then says that the rule <quote>set no line
+        of the pages itself: it was taken for 2 elements</quote>. A rule
+        that can match and was never used set nothing, and is said so.
+        The marks follow the pages after a key, a change of the
+        document, or the stylesheet set again.</para>
+      <para>An engine that does not say which rule set what, one built
+        before this was in it, leaves both buttons with less:
+        <guibutton>its rules</guibutton> lists the rules that can be
+        for the element, and <guibutton>on the pages</guibutton> marks
+        every element the rule can be for.</para>
     </section>
     <section xml:id="adapting-pages-save">
       <title>Saving</title>
@@ -599,21 +653,31 @@ saved: own.dsl; the file in the directory says "(element command (mono))":
       lists name it, and with <code>%titlepage-in-info-order%</code>
       off, in their order. The keys you read in this book, <keycap>Ctrl</keycap>+<keycap>B</keycap>,
       are set by the last rule.</para>
-    <para>The stylesheet does not lie beside the book but in a
-      directory of its own, and names the main file by the path from
-      there. Where a stylesheet lies is free, with one exception worth
-      knowing:</para>
+    <para>A stylesheet of your own lies beside the document, as the
+      script that lays the outfit says. This one lies in a directory of
+      its own and names the main file by the path from there, because
+      of a trap worth knowing:</para>
     <screen>a stylesheet beside a catalog that names the declaration for XML: not set --
     unknown declaration type "element"
-the same stylesheet in a directory of its own, style/: set, 4 pages</screen>
+the same stylesheet in a directory of its own, style/: set, 4 pages
+a stylesheet beside a catalog that names no declaration: set</screen>
     <para>The engine reads every file with the catalogue it finds
-      beside that file. A catalogue that names the SGML declaration for
-      XML makes whatever lies beside it XML, and a stylesheet is not.
-      That is why the outfit keeps its catalogue in
-      <filename>docbook/</filename> and its stylesheets one directory
-      further down. A directory with a catalogue of its own at the top,
-      for another document type or from earlier days, keeps its
-      stylesheets apart from it.</para>
+      beside that file, the file named <filename>catalog</filename> in
+      the same directory. A catalogue that names an SGML declaration
+      (<literal>SGMLDECL</literal>) makes it the declaration of
+      whatever is read beside it, of a stylesheet too, and a stylesheet
+      read as XML fails at its first line. The outfit's own catalogue
+      names the document type and no declaration for that reason; the
+      declaration is given to the engine as a file, before the
+      document. So the rule is: no <literal>SGMLDECL</literal> in a
+      catalogue that lies beside a stylesheet. A book that has a
+      catalogue of its own for other things leaves the declaration out
+      of it, or keeps its stylesheets one directory away.</para>
+    <para>This book does the second. Its directory is also where the
+      DocBook DSSSL Stylesheets 1.79 are laid for the two examples that
+      are held against them (<xref linkend="pages-others"/>), and they
+      come with a catalogue at the top of the directory that names the
+      declaration they are read with.</para>
   </section>
 
   <section xml:id="adapting-others">
@@ -643,7 +707,13 @@ docbook/dsssl/standard.dsl: status 0, the engine said nothing; "1 Tides" and
     <title>What Is Not There</title>
     <itemizedlist>
       <listitem>
-        <para>Which rule set a piece of a page (<xref
+        <para>Which rule set what a stylesheet writes beside the
+          document's text, a number before a heading, a bullet, a
+          running head: the marks of a rule show the lines and the text
+          it set, and a line that no element of the document has a
+          place in is found from its rule, not by a click on it. Which
+          expression in a rule made a part, and the procedures a rule
+          calls on its way: the rule is named, at its first line (<xref
           linkend="adapting-pages-rules"/>).</para>
       </listitem>
       <listitem>
