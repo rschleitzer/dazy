@@ -43,7 +43,7 @@
 (define (mono-inline-size)
   (if (inside? (current-node) '("programlisting" "screen" "synopsis" "literallayout"))
       (inherited-font-size)
-      (* (inherited-font-size) %verbatim-size-factor%)))
+      (* (inherited-font-size) (verbatim-factor))))
 
 (define (gui)
   (linked
@@ -62,7 +62,7 @@
 (element foreignphrase (italic))
 (element wordasword (italic))
 (element citetitle (italic))
-(element firstterm (italic))
+(element firstterm (if firstterm-bold (bold) (italic)))
 (element phrase (plain))
 
 ;; A quotation in the line: the marks of the language, the inner ones where

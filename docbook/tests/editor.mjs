@@ -297,6 +297,7 @@ await round('opened');
 }
 
 // ---- references, notes, a language ----
+let footed = 'no footnote came in';
 {
   const para = await saying('Before the list.');
   await caret(para, 6);
@@ -312,6 +313,33 @@ await round('opened');
   check(lines_shown().some(line => line.trim() === 'Note'), 'the note that came has its word over it');
   await worked('typed in it', () => editor.insert('Mind this.'), '<note><para>Mind this.</para></note>');
   await back('a note');
+  // A footnote: called in its line, its text at the foot of the page that
+  // calls it. The page says which of its lines are a footnote's (`notes`)
+  // -- an engine that sets no footnotes at the foot says none, and then
+  // what is held of the foot is passed over BY NAME (see the last line).
+  await caret(para, 6);
+  if (await worked('a footnote at the caret', () => editor.make('footnote', { where: 'caret' }), '<para>Before<footnote><para/></footnote> the list.</para>')) {
+    await worked('typed in it', () => editor.insert('Read at the foot.'), '<footnote><para>Read at the foot.</para></footnote>');
+    const noted = editor.description.pages.findIndex(page => (page.notes ?? []).length > 0);
+    const words = editor.description.pages.flatMap((page, p) => page.ops.filter(op => op[0] === 'text' && op[6] === 'foot.').map(op => ({ p, op })));
+    check(words.length === 1, `the text of the footnote is on the pages ${words.length} times`);
+    if (noted < 0) footed = 'NO footnote at the foot of a page was held: this engine sets none there';
+    else if (words.length === 1) {
+      const { p, op } = words[0], page = editor.description.pages[p];
+      const called = page.ops.find(o => o[0] === 'text' && o[6].startsWith('Before'));
+      check(p === noted && called !== undefined && op[2] > called[2] && page.ops.every(o => o[0] !== 'text' || o[2] <= op[2] || o[2] > 780000),
+        'the footnote is not the last of the text of the page that calls it');
+      check((page.calls ?? []).length === 1 && page.calls[0][0] === page.notes[0][0], `the page does not say where its footnote is called: ${JSON.stringify(page.calls)}`);
+      // a click in it puts the caret into it, and what is typed is its text
+      await caret(para, 2);
+      check(await editor.click(p, op[1] + 1000, op[2] - 2000) !== false && await core.name(await core.parent((await core.kept(1)).holder)) === 'footnote',
+        `a click on a footnote at the foot of the page puts the caret into ${await core.name((await core.kept(1)).holder)}`);
+      await worked('typed into the footnote at the foot', () => editor.insert('x'));
+      check(/<footnote><para>[^<]*x[^<]*<\/para><\/footnote>/.test(await xml()), 'what is typed at the foot of the page is not in the footnote');
+      footed = 'a footnote came in, was typed into at the foot of its page and clicked into there';
+    }
+  }
+  await back('a footnote');
   const figure = await core.parent(await saying('A picture with a title'));
   await worked('a figure said to be German', () => editor.set_attribute_of(figure, 'xml:lang', 'de'));
   check(lines_shown().some(line => line.includes('Abbildung 3.1. A picture with a title')), 'a figure said to be German has the German word');
@@ -443,4 +471,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.log('  ' + failure);
   process.exit(1);
 }
-console.log(`${name}: ok -- ${checks} checks in ${rounds} rounds: the headings, lists, terms, a listing, sections, a table, the marks and every element in a line the handles name, references, a note, a language; ${came} elements of the catalogue came in behind a paragraph and at the caret in one, each set by the stylesheets with the caret on its page${stayed.length ? ` (${stayed.length} offered and not made by the editor)` : ''}${indexed ? '; with index terms shown, one came in at the caret and its parts were written, clicked into, taken away and made again on the page' : ''}`);
+console.log(`${name}: ok -- ${checks} checks in ${rounds} rounds: the headings, lists, terms, a listing, sections, a table, the marks and every element in a line the handles name, references, a note, a language; ${footed}; ${came} elements of the catalogue came in behind a paragraph and at the caret in one, each set by the stylesheets with the caret on its page${stayed.length ? ` (${stayed.length} offered and not made by the editor)` : ''}${indexed ? '; with index terms shown, one came in at the caret and its parts were written, clicked into, taken away and made again on the page' : ''}`);

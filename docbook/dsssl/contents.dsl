@@ -93,7 +93,8 @@
                       (page-sequence "i" (empty-sosofo)
                         (make display-group
                           (with-mode titles-heading (process-node-list (node-list-first those)))
-                          (titles-lines those))))))))))
+                          (titles-lines those))
+                        #f))))))))
 
 ;; (the heading of a list of figures is made with the first figure)
 (mode titles-heading

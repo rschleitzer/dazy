@@ -22,6 +22,7 @@
     use: heading-style
     font-size: (HSIZE 5)
     line-spacing: (leading (HSIZE 5))
+    quadding: %component-title-quadding%
     start-indent: 0pt
     space-before: (* (HSIZE 5) %head-before-factor%)
     space-after: (* (HSIZE 5) %head-after-factor% 2)
@@ -55,7 +56,7 @@
     keep-with-next?: #t
     font-size: (HSIZE 7)
     line-spacing: (leading (HSIZE 7))
-    quadding: 'center
+    quadding: %division-title-quadding%
     start-indent: 0pt
     space-before: (* 0.18 %page-height%)
     space-after: (* 2 %block-sep%)
@@ -68,7 +69,7 @@
     keep-with-next?: #t
     font-size: (HSIZE 6)
     line-spacing: (leading (HSIZE 6))
-    quadding: 'center
+    quadding: %division-title-quadding%
     start-indent: 0pt
     space-before: (if (own-pages? owner) (* 0.18 %page-height%) (* 2 %block-sep%))
     space-after: (* 2 %block-sep%)
@@ -82,7 +83,7 @@
     keep-with-next?: #t
     font-size: (HSIZE 6)
     line-spacing: (leading (HSIZE 6))
-    quadding: 'center
+    quadding: %article-title-quadding%
     start-indent: 0pt
     space-after: %block-sep%
     heading-level: (if %generate-heading-level% 1 0)
@@ -103,6 +104,7 @@
       font-size: size
       line-spacing: (leading size)
       font-posture: (if (> level 4) 'italic 'upright)
+      quadding: %section-title-quadding%
       start-indent: (if (< level 3) 0pt %body-start-indent%)
       space-before: (* size %head-before-factor% 1.4)
       space-after: (* size %head-after-factor%)
@@ -136,7 +138,10 @@
       font-weight: 'medium
       font-size: size
       line-spacing: (leading size)
-      quadding: (if big? 'center 'start)
+      quadding: (cond ((equal? g "article") %article-subtitle-quadding%)
+                      (big? %division-subtitle-quadding%)
+                      ((member g %components%) %component-subtitle-quadding%)
+                      (else %section-subtitle-quadding%))
       start-indent: 0pt
       space-after: (* size %head-after-factor%)
       (process-children))))

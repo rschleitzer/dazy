@@ -59,11 +59,33 @@
                (bullet item)))
           ((equal? g "step") (string-append (step-label item) "."))
           ((equal? g "callout") (string-append "(" (number->string (child-number item)) ")"))
-          ((equal? g "question")
-           (gentext "question" item))
-          ((equal? g "answer") (gentext "answer" item))
+          ((member g '("question" "answer")) (qanda-label item))
           ((equal? g "footnote") (string-append (footnote-number item) "."))
           (else ""))))
+
+;; What stands before a question or an answer, by what the set says
+;; (defaultlabel): "Q:" and "A:" (qanda, and where it says nothing), the
+;; number of the question -- behind that of its section where
+;; %qanda-inherit-numeration% -- and nothing before the answer (number),
+;; or nothing at all (none).
+(define (qanda-label item)
+  (let* ((set (ancestor-named item '("qandaset")))
+         (how (if (node-list-empty? set) #f (attr "defaultlabel" set)))
+         (entry (parent item)))
+    (cond ((equal? how "none") "")
+          ((equal? how "number")
+           (if (equal? (gi item) "question")
+               (let ((section (ancestor-named item %sections%)))
+                 (string-append
+                   (if (and %qanda-inherit-numeration%
+                            (not (node-list-empty? section))
+                            (label-of section))
+                       (string-append (label-of section) ".")
+                       "")
+                   (number->string (child-number entry))
+                   "."))
+               ""))
+          (else (gentext (gi item) item)))))
 
 (define (item-mark item)
   (make line-field
@@ -73,7 +95,9 @@
     font-posture: 'upright
     (let ((own (if (named? item '("question" "answer")) (first-child item "label") (empty-node-list))))
       (if (node-list-empty? own)
-          (literal (item-mark-text item))
+          (if (and (equal? (gi item) "callout") (attr-text "arearefs" item))
+              (callout-marks item)
+              (literal (item-mark-text item)))
           (with-mode #f (process-node-list own))))))
 
 ;; The first paragraph of an item: the mark, hanging, and the text.
@@ -132,7 +156,10 @@
   (if (marked? (current-node))
       (item)
       (make display-group
-        start-indent: (+ (inherited-start-indent) %term-indent%)
+        start-indent: (if (and (equal? (gi (parent (current-node))) "varlistentry")
+                               (terms-as-table? (parent (parent (current-node)))))
+                          (inherited-start-indent)
+                          (+ (inherited-start-indent) %term-indent%))
         (process-children))))
 
 ;; The bullet of an item: what its list says in mark, else by how deep the
@@ -196,12 +223,53 @@
 
 ;; ------------------------------------------------------------- terms
 
-(element variablelist (list-group))
+;; A list of terms: each term over what it means -- or, where the
+;; parameters say so, a table, the terms in its first column.
+(define (terms-as-table? nd)
+  (or %always-format-variablelist-as-table%
+      (and %may-format-variablelist-as-table% (attr-text "termlength" nd) #t)))
+
+;; How wide the column of the terms is: what the list says (a number of
+;; characters, or a length), else %default-variablelist-termlength%
+;; characters.
+(define (term-width nd)
+  (let* ((said (attr "termlength" nd))
+         (count (number-of said #f))
+         (measure (length-of said)))
+    (cond (count (* count 0.55 %bf-size%))
+          (measure measure)
+          (else (* %default-variablelist-termlength% 0.55 %bf-size%)))))
+
+(element variablelist
+  (let ((nd (current-node)))
+    (if (terms-as-table? nd)
+        (make display-group
+          space-before: %para-sep%
+          space-after: %para-sep%
+          (process-node-list (children-except nd '("varlistentry")))
+          (make table
+            (make table-column column-number: 1 width: (term-width nd))
+            (make table-column column-number: 2 width: (table-unit 1))
+            (process-node-list (children-in nd '("varlistentry")))))
+        (list-group))))
 
 (element varlistentry
-  (make display-group
-    space-before: (/ %para-sep% 2)
-    (process-children)))
+  (let ((nd (current-node)))
+    (if (terms-as-table? (parent nd))
+        (make table-row
+          (make table-cell
+            cell-before-column-margin: 0pt
+            cell-after-column-margin: 1em
+            start-indent: 0pt
+            (process-node-list (children-in nd '("term"))))
+          (make table-cell
+            cell-before-column-margin: 0pt
+            cell-after-column-margin: 0pt
+            start-indent: 0pt
+            (process-node-list (children-except nd '("term")))))
+        (make display-group
+          space-before: (/ %para-sep% 2)
+          (process-children)))))
 
 ;; A term is a paragraph of its own, kept with what it is the term of.
 (element term
@@ -231,6 +299,16 @@
              (make table
                space-before: %para-sep%
                space-after: %para-sep%
+               (let column ((c 1) (out (empty-sosofo)))
+                 (if (> c columns)
+                     out
+                     (column (+ c 1)
+                             (sosofo-append out
+                               (make table-column
+                                 column-number: c
+                                 width: (if %simplelist-column-width%
+                                            %simplelist-column-width%
+                                            (table-unit 1)))))))
                (let loop ((r 0) (out (empty-sosofo)))
                  (if (= r rows)
                      out

@@ -45,10 +45,84 @@
     font-size: (* %bf-size% %smaller-size-factor%)
     (page-number-sosofo)))
 
+;; Do the pages of this element begin at 1 again?
+(define (restart-pages? nd)
+  (and (gi nd)
+       (own-pages? nd)
+       (or (and %page-number-restart% (member (gi nd) %components%) #t)
+           (and %article-page-number-restart% (equal? (gi nd) "article")))))
+
 ;; A sequence of pages for an element: `format` is how its pages are
 ;; numbered ("1", "i"), `head` what stands at their head from the second
 ;; page on -- (empty-sosofo) for nothing.
-(define (page-sequence format head content)
+;; What the end of an element is, looked at from its end: 'empty where an
+;; element without content is met before anything set, 'set where
+;; something set is met first, 'nothing where the element holds neither.
+;; What is not surely set -- an element declared EMPTY, what the
+;; stylesheets show nowhere or elsewhere -- counts as nothing.
+(define %set-nowhere%
+  '("refmeta" "keywordset" "subjectset" "itermset" "titleabbrev" "cover"
+    "extendedlink" "meta" "biblioid" "alt" "locator" "arc" "segtitle"
+    "mml:mphantom" "videoobject" "audioobject" "textobject" "colspec"
+    "spanspec" "col" "colgroup" "areaspec" "subject" "anchor" "footnote"))
+
+(define (end-of nd)
+  (let ((g (gi nd)))
+    (cond ((member g %empty-elements%) 'nothing)
+          ((member g %set-nowhere%) 'nothing)
+          ((and (equal? g "indexterm") (not %show-indexterms%)) 'nothing)
+          ((and (equal? g "remark") (not %show-comments%)) 'nothing)
+          ((and (equal? g "annotation") (not %show-annotations%)) 'nothing)
+          ((empty-element? nd) 'empty)
+          ((and (title-after? nd)
+                (not (node-list-empty? (title-of nd)))
+                (empty-element? (title-of nd)))
+           'empty)
+          ((and (equal? g "info")
+                (not (named? (parent nd) '("set" "book" "article" "part" "reference"))))
+           (end-of-nodes (children-in nd '("title" "subtitle"))))
+          (else (end-of-nodes (children nd))))))
+
+(define (end-of-nodes nl)
+  (let loop ((rest (node-list-reverse nl)))
+    (if (node-list-empty? rest)
+        'nothing
+        (let* ((nd (node-list-first rest))
+               (state (cond ((gi nd) (end-of nd))
+                            ((blank-string? (data nd)) 'nothing)
+                            (else 'set))))
+          (if (equal? state 'nothing) (loop (node-list-rest rest)) state)))))
+
+;; Is the end of what these nodes make on their pages open -- an element
+;; without content with nothing set behind it, or nothing set at all?
+(define (open-end? nl)
+  (not (equal? (end-of-nodes nl) 'set)))
+
+;; The same for a component, whose notes stand behind its text -- or at
+;; the foot of its pages, where one that holds an element without content
+;; may be on any of them.
+(define (open-end-of-component? nd)
+  (let ((notes (if (inside? nd %components%)
+                   (empty-node-list)
+                   (select-elements (descendants nd) "footnote"))))
+    (or (open-end? nd)
+        (and (not (node-list-empty? notes))
+             (if bop-footnotes
+                 (holds-empty? notes)
+                 (not (equal? (end-of-nodes (children (node-list-first (node-list-reverse notes)))) 'set)))))))
+
+;; Does any of these nodes hold an element without content? (For pages
+;; that are not set in the order of the document: a title page.)
+(define (holds-empty? nl)
+  (let loop ((rest nl))
+    (cond ((node-list-empty? rest) #f)
+          ((not (gi (node-list-first rest))) (loop (node-list-rest rest)))
+          ((member (gi (node-list-first rest)) %empty-elements%) (loop (node-list-rest rest)))
+          ((empty-element? (node-list-first rest)) #t)
+          ((holds-empty? (children (node-list-first rest))) #t)
+          (else (loop (node-list-rest rest))))))
+
+(define (page-sequence format head content #!optional (open? #t))
   (make simple-page-sequence
     page-width: %page-width%
     page-height: %page-height%
@@ -59,6 +133,8 @@
     header-margin: %header-margin%
     footer-margin: %footer-margin%
     page-number-format: format
+    page-number-restart?: (restart-pages? (current-node))
+    min-leading: %min-leading%
     font-family-name: %body-font-family%
     font-size: %bf-size%
     font-weight: 'medium
@@ -82,14 +158,14 @@
                       (if-front-page (running-foot) (empty-sosofo))
                       (empty-sosofo))
     content
-    (pages-end)))
+    (if open? (pages-end) (empty-sosofo))))
 
-;; What every sequence of pages ends with: a paragraph of no height that
-;; holds a rule of no size IN ITS LINE. The engine tells whoever edits
-;; where an element without content stands when the next thing is put on
-;; the page, and makes a page only for what has a place on one: without
-;; this an empty paragraph at the end of a document had no place, and a
-;; document of nothing but empty elements no page.
+;; What a sequence of pages ends with where its end is OPEN: a paragraph
+;; of no height that holds a rule of no size IN ITS LINE. The engine tells
+;; whoever edits where an element without content stands when the next
+;; thing is put on the page, and makes a page only for what has a place on
+;; one: without this an empty paragraph at the end of a document had no
+;; place, and a document of nothing but empty elements no page.
 ;;
 ;; It must leave no ink. A rule on a line of its own (orientation:
 ;; 'horizontal) of no length is still DRAWN by the engine -- a stroke from
@@ -98,6 +174,14 @@
 ;; paragraph, an empty sequence or line-field in one, an empty group make
 ;; no area at all and do not serve.) tests/sheets/core.py holds that no
 ;; page has a drawing of no size.
+;;
+;; And it must cost no page. It stands behind the room the last block
+;; asks for under itself, and where that room did not fit on the page any
+;; more, it stood alone on the next: a page of a head and a number at the
+;; end of a chapter. So it is made only where it is needed -- where
+;; nothing set stands behind the last element without content
+;; (open-end?). There the page it may begin is the page the next line
+;; typed would begin too.
 (define (pages-end)
   (make paragraph
     font-size: 0pt
@@ -117,10 +201,13 @@
   (if (own-pages? nd)
       (page-sequence (if (front-matter? nd) "i" "1")
                      (if %chap-app-running-heads% (running-head nd) (empty-sosofo))
-                     content)
+                     content
+                     (open-end-of-component? nd))
       (make display-group
         space-before: (* 2 %block-sep%)
         space-after: %block-sep%
+        break-before: (if (and %refentry-new-page% (equal? (gi nd) "refentry")) 'page #f)
+        keep: (if (and %refentry-keep% (equal? (gi nd) "refentry")) 'page #f)
         content)))
 
 ;; A document that is not a set or a book is one sequence of pages, whatever
@@ -135,4 +222,5 @@
                                 (not (node-list-empty? (title-of top))))
                            (running-head top)
                            (empty-sosofo))
-                       (process-children)))))
+                       (process-children)
+                       (or (node-list-empty? top) (open-end-of-component? top))))))

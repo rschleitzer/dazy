@@ -12,7 +12,8 @@
 (define (picture-file data)
   (let ((file (attr-text "fileref" data)))
     (cond ((not file) #f)
-          ((and %graphic-default-extension% (not (string-index file #\.)))
+          ((and %graphic-default-extension%
+                (not (member (extension-of file) %graphic-extensions%)))
            (string-append file "." %graphic-default-extension%))
           (else file))))
 
@@ -107,8 +108,13 @@
   (picture (current-node) (not (inside? (current-node) '("inlinemediaobject")))))
 
 (element imageobjectco (process-children))
+;; What cannot be on paper: a film, a sound, and what is said of them.
 (element videoobject (empty-sosofo))
 (element audioobject (empty-sosofo))
+(element videodata (empty-sosofo))
+(element audiodata (empty-sosofo))
+(element textdata (empty-sosofo))
+(element multimediaparam (empty-sosofo))
 
 ;; The text that stands for a picture: its blocks, or its phrase.
 (element textobject

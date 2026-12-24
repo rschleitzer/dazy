@@ -1156,8 +1156,8 @@ Not here: up and down go by the page as it is seen, from the last line of
 the text into the footnotes under it; a footnote in text that is shown
 more than once (a title, in the contents) is called at each showing
 unless the stylesheet leaves it out there, and the editor takes its lines
-for one footnote; the DocBook stylesheets of this repository do not set
-footnotes at the foot of the page yet.
+for one footnote. (The stylesheets for DocBook of this repository set
+footnotes so: "DocBook's stylesheets", below.)
 
 **A document type says what its elements are for, and the editor reads
 it** (`web/hints.mjs`; `hints`, `elements_declared` of the core). A
@@ -1739,14 +1739,24 @@ and two small stylesheets over it as examples (`scaly.dsl`, `standard.dsl`).
 `docbook/dsssl/README.md` says how the rules are made, what a stylesheet of
 one's own says again, and lists the parameters.
 
-- **A book, an article, any element by itself is set**: a title page out of
-  `info`, the contents with their pages, chapters, appendices and sections
-  numbered, figures, tables, examples and equations numbered in their
-  chapter, cross references that say what they refer to, footnotes,
-  admonitions, the lists, CALS and HTML tables, listings, pictures, MathML,
-  synopses, bibliographies, reference pages; in the PDF the links and the
-  outline; at the head of a page its chapter, at the foot its number. The
-  words the stylesheets write are English or German by `xml:lang`.
+- **A book, an article, any element by itself is set**: title pages, the
+  contents with their pages, lists of figures, tables and examples,
+  chapters, appendices and sections numbered, figures, tables, examples
+  and equations numbered in their chapter, cross references that say what
+  they refer to -- or what their `xrefstyle` tells them to --, footnotes at
+  the foot of their page, admonitions, the lists, CALS and HTML tables,
+  listings with numbered lines and with the marks of callouts beside
+  them, pictures, MathML, synopses, messages, a glossary, a bibliography,
+  reference pages, and an index made of the index terms of the text, with
+  page numbers that lead to their places; in the PDF the links and the
+  outline; at the head of a page its chapter, at the foot its number, at
+  the outer edge for a book printed on both sides. The words the
+  stylesheets write are English or German by `xml:lang`.
+- **A title page is two lists**, of what stands on its front and on its
+  back, for a set, a book, a part, a reference and an article, under the
+  names they have in 1.79: a stylesheet over these says a list again.
+  What both name is said again on the back, and what neither names is set
+  there too -- nothing written into an `info` is on no page.
 - **Every element that takes text has its place on the page, empty too**
   -- 180 of the 196 that take text; the other 16 describe the document and
   are on no page (`titleabbrev`, `alt`, the signs of MathML and a few of
@@ -1757,30 +1767,42 @@ one's own says again, and lists the parameters.
   set by its own rule, the mark of an item by the item's first paragraph,
   a line the stylesheet writes itself in a mode: no element that holds
   paragraphs is one.
-- **Nothing the document type takes is refused**: a document for each of
-  the 412 elements is set without a message, and through the editor 219
-  elements of the catalogue come in behind a paragraph and at the caret in
-  one, each set, with the caret on its page.
+- **Nothing the document type takes is refused**, and each of its 412
+  elements has a rule of its own: a document for each is set without a
+  message, and through the editor 219 elements of the catalogue come in
+  behind a paragraph and at the caret in one, each set, with the caret on
+  its page; a footnote is typed into and clicked into at the foot of its
+  page.
+- **The end of a chapter costs no page**: what tells the engine where an
+  element without content stands at the end of a sequence of pages is
+  made only where such an element ends it -- behind the room the last
+  paragraph asks for under itself it stood alone on a page of a head and a
+  number, whenever that room did not fit. And a line of a listing that is
+  longer than the text is wide is broken, not run over the margin.
+- **The parameters are those of 1.79**: 138 of the 157 of its print
+  stylesheets are here under their names and with their meaning
+  (`docbook/dsssl/param.dsl`, each with a comment that says what it does);
+  the other 19 are named in `docbook/dsssl/README.md` with the reason --
+  backends, columns, floats and what else the engine does not do.
 - **Against the DocBook DSSSL Stylesheets 1.79**, with three books: every
-  character those show is shown; the stylesheets are 3,900 lines with two
-  languages where those are 21,600 without their 38, a book is opened in
-  a little over half the time, and the engine keeps 33 MB for them where
-  it keeps 77.
-- **The names of the parameters are those of 1.79** where the meaning is
-  the same.
+  character those show is shown; the stylesheets are 6,350 lines with two
+  languages where those are 21,600 without their 38, and dazzle sets a
+  book of 130 pages with them in 0.17 s where it takes 0.43 s with those.
 
-*Not here:* HTML; footnotes at the foot of the page (they stand behind
-their chapter); page numbers that go on behind the pages numbered i, ii,
-iii; line numbers in listings and callout areas; an index made from
-`indexterm`; columns, floats, hyphenation; `xrefstyle`, `olink` resolved;
-some eighty parameters of 1.79 (listed in `docbook/dsssl/README.md`); a
-rule of their own for 83 of the 412 elements, which the `default` rule sets
-readably and so that they can be edited, and nothing more; MathML edited
-on the page. The application sets a document with these stylesheets where
-its directory has a copy of them ("The outfit for DocBook", below) and lays
-none under a document of a directory that has not; and its handles
-say of an index term that it goes as a whole, so the parts of one that is
-shown are written on the page only by an editor whose handles do not.
+*Not here:* HTML; page numbers that go on behind the pages numbered i, ii,
+iii; what the engine does not do yet -- columns, floats, hyphenation, a
+frame around a block, a listing kept on one page, line numbers and callout
+marks beside a listing longer than a page, a page number said once for two
+terms of the index on one page; `olink` resolved; an index of anything but
+the Latin alphabet in its order; MathML edited on the page. Footnotes at
+the foot of the page want an engine that has `page-footnote` (a dazzle of
+2026-12-24 or newer); with an older one `bop-footnotes` `#f` sets them
+behind their chapter. The application sets a document with these
+stylesheets where its directory has a copy of them ("The outfit for
+DocBook", below) and lays none under a document of a directory that has
+not; and its handles say of an index term that it goes as a whole, so the
+parts of one that is shown are written on the page only by an editor
+whose handles do not.
 
 ## The outfit for DocBook
 

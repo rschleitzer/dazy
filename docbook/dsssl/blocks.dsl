@@ -56,7 +56,9 @@
       (make sequence
         font-weight: 'bold
         (process-children)
-        (literal (if (member last (list #\. #\! #\? #\:)) " " ". "))))))
+        (literal (if (member last %content-title-end-punct%)
+                     " "
+                     (string-append %default-title-end-punct% " ")))))))
 
 ;; Its own rule makes nothing then -- and while the title is empty, the
 ;; line it will be typed into.
@@ -90,7 +92,17 @@
     quadding: (if (peril? nd) 'center 'start)
     keep-with-next?: #t
     space-after: 0pt
-    (literal (element-word nd))))
+    (if %admon-graphics%
+        (make external-graphic
+          entity-system-id: ($admon-graphic$ nd)
+          display?: #f
+          max-width: ($admon-graphic-width$ nd)
+          max-height: ($admon-graphic-width$ nd)
+          scale: 'max-uniform)
+        (empty-sosofo))
+    (if (node-list-empty? (title-of nd))
+        (literal (if %admon-graphics% " " "") (element-word nd))
+        (empty-sosofo))))
 
 (define (admonition-title owner)
   (make paragraph
@@ -109,7 +121,7 @@
       space-before: %block-sep%
       space-after: %block-sep%
       start-indent: (+ (inherited-start-indent) %admon-indent%)
-      (if (node-list-empty? (title-of nd))
+      (if (or %admon-graphics% (node-list-empty? (title-of nd)))
           (with-mode word (process-node-list nd))
           (empty-sosofo))
       (process-children))))
@@ -134,7 +146,7 @@
         line-thickness: 1pt
         space-after: %para-sep%
         keep-with-next?: #t)
-      (if (node-list-empty? (title-of nd))
+      (if (or %admon-graphics% (node-list-empty? (title-of nd)))
           (with-mode word (process-node-list nd))
           (empty-sosofo))
       (process-children)
@@ -153,6 +165,15 @@
 (element task (informal))
 (element screenshot (informal))
 
+;; Several figures (tables, examples) under one title.
+(element formalgroup (informal))
+
+;; What a task leaves when it is done: a group of its blocks.
+(element result
+  (make display-group
+    space-before: %para-sep%
+    (process-children)))
+
 ;; What stands before a formal object's title: "Figure 2.3. ".
 (define (formal-prefix nd)
   (let ((label (label-of nd)))
@@ -163,7 +184,9 @@
 (define (formal-title owner)
   (make paragraph
     use: heading-style
-    keep-with-next?: #t
+    font-weight: (if (equal? (gi owner) "table")
+                     %table-title-font-weight%
+                     %formal-object-title-font-weight%)
     font-size: %bf-size%
     line-spacing: (leading %bf-size%)
     quadding: (if (named? owner '("figure")) 'center 'start)
@@ -189,30 +212,59 @@
     (make display-group
       space-before: %block-sep%
       space-after: %block-sep%
+      (object-rule nd #t)
       (if after?
           (sosofo-append (process-node-list body) (process-node-list heads))
-          (process-children)))))
+          (process-children))
+      (object-rule nd #f))))
 
 (define (informal)
   (make display-group
     space-before: %block-sep%
     space-after: %block-sep%
-    (process-children)))
+    (object-rule (current-node) #t)
+    (process-children)
+    (object-rule (current-node) #f)))
+
+;; Has this object a line over and under it?
+(define (object-rules? nd)
+  (case (gi nd)
+    (("figure") %figure-rules%)
+    (("table") %table-rules%)
+    (("example") %example-rules%)
+    (("equation") %equation-rules%)
+    (("informalfigure") %informalfigure-rules%)
+    (("informaltable") %informaltable-rules%)
+    (("informalexample") %informalexample-rules%)
+    (("informalequation") %informalequation-rules%)
+    (else #f)))
+
+;; The line over an object (before?) or under it, where it has one.
+(define (object-rule nd before?)
+  (if (object-rules? nd)
+      (make rule
+        orientation: 'horizontal
+        line-thickness: %object-rule-thickness%
+        space-before: (if before? 0pt %para-sep%)
+        space-after: (if before? %para-sep% 0pt)
+        keep-with-next?: before?
+        keep-with-previous?: (not before?))
+      (empty-sosofo)))
 
 ;; ----------------------------------------------------- quotations, sidebars
 
 ;; A quotation set off: indented on both sides, who said it under it at the
 ;; right.
-(element blockquote (quotation 'upright))
-(element epigraph (quotation 'italic))
+(element blockquote (quotation 'upright %blockquote-start-indent% %blockquote-end-indent%))
+(element epigraph (quotation 'italic %epigraph-start-indent% %epigraph-end-indent%))
 
-(define (quotation posture)
+(define (quotation posture start end)
   (let ((nd (current-node)))
     (make display-group
       space-before: %block-sep%
       space-after: %block-sep%
-      start-indent: (+ (inherited-start-indent) %blockquote-start-indent%)
-      end-indent: (+ (inherited-end-indent) %blockquote-end-indent%)
+      start-indent: (+ (inherited-start-indent) start)
+      end-indent: (+ (inherited-end-indent) end)
       font-size: (* %bf-size% %smaller-size-factor%)
       line-spacing: (leading (* %bf-size% %smaller-size-factor%))
       font-posture: posture
@@ -256,13 +308,53 @@
 
 ;; --------------------------------------------------------------- footnotes
 
-;; Where a footnote stands, its number; its text is set at the end of the
-;; chapter, among the notes (the engine has no foot of the page to set it
-;; at).
+;; Where a footnote stands, its number; what it holds at the foot of the
+;; page it is called on (bop-footnotes), or behind its chapter among the
+;; notes.
+;;
+;; At the foot the engine sets it (page-footnote: a rule over the first of
+;; a page, and what does not fit goes on at the foot of the next). What
+;; the footnote holds is processed in no mode -- it may be called in a
+;; title, which is set in one --, and the group around it says every
+;; characteristic of its text anew: a footnote would have the indent, the
+;; face, the weight and the colour of the place that calls it else, of an
+;; item of a list, a heading, a cell, a link. The first paragraph has the number before it
+;; as an item of a list has its mark (lists.dsl). Where a text is shown
+;; AGAIN -- in the contents, at the head of a page -- a footnote in it is
+;; nothing (labels.dsl, the mode again): it would be called twice.
+(declare-flow-object-class page-footnote
+  "UNREGISTERED::Sebastian Rahtz//Flow Object Class::page-footnote")
+(declare-characteristic footnote-separator-length
+  "UNREGISTERED::Dazzle//Characteristic::footnote-separator-length" 144pt)
+
+;; Is this link one whose address is said in a footnote
+;; (%footnote-ulinks%)? One with a text that is not the address.
+(define (noted-link? nd)
+  (and %footnote-ulinks%
+       bop-footnotes
+       (equal? (gi nd) "link")
+       (attr-text "xlink:href" nd)
+       (not (empty-element? nd))
+       (not (equal? (string-trim (data nd)) (attr-text "xlink:href" nd)))))
+
+;; The number of a footnote, or of a link that has one: among the
+;; footnotes of its chapter (%footnote-number-restarts%) or of the
+;; document.
 (define (footnote-number nd)
-  (number->string (if %footnote-number-restarts%
-                      (number-in-component nd)
-                      (element-number nd))))
+  (number->string
+    (if (and %footnote-ulinks% bop-footnotes)
+        (let* ((in (if %footnote-number-restarts% (numbered-in nd) (empty-node-list)))
+               (scope (if (node-list-empty? in) (document-element nd) in)))
+          (let loop ((nl (descendants scope)) (n 1))
+            (cond ((node-list-empty? nl) n)
+                  ((node-list=? (node-list-first nl) nd) n)
+                  ((or (equal? (gi (node-list-first nl)) "footnote")
+                       (noted-link? (node-list-first nl)))
+                   (loop (node-list-rest nl) (+ n 1)))
+                  (else (loop (node-list-rest nl) n)))))
+        (if %footnote-number-restarts%
+            (number-in-component nd)
+            (element-number nd)))))
 
 (define (note-mark text)
   (make sequence
@@ -272,10 +364,33 @@
     font-weight: 'medium
     (literal text)))
 
+;; What stands at the foot of the page: as the text of the body is set,
+;; smaller.
+(define (at-the-foot content)
+  (make page-footnote
+    footnote-separator-length: (* 0.3 %text-width%)
+    color: (rgb 0 0 0)
+    (make display-group
+      color: (rgb 0 0 0)
+      start-indent: (+ %body-start-indent% %list-indent%)
+      end-indent: 0pt
+      first-line-start-indent: 0pt
+      quadding: 'start
+      font-family-name: %body-font-family%
+      font-size: (* %bf-size% %footnote-size-factor%)
+      line-spacing: (leading (* %bf-size% %footnote-size-factor%))
+      font-weight: 'medium
+      font-posture: 'upright
+      content)))
+
 (element footnote
-  (make link
-    destination: (node-list-address (current-node))
-    (note-mark (footnote-number (current-node)))))
+  (if bop-footnotes
+      (make sequence
+        (note-mark (footnote-number (current-node)))
+        (at-the-foot (with-mode #f (process-children))))
+      (make link
+        destination: (node-list-address (current-node))
+        (note-mark (footnote-number (current-node))))))
 
 (element footnoteref
   (let ((to (target-of (attr "linkend"))))
@@ -285,9 +400,30 @@
           (note-mark (footnote-number to)))
         (note-mark (gentext "xref-missing")))))
 
-;; The notes of a component, behind its text.
+;; The footnote of a link that has one: its number behind the link, the
+;; address at the foot of the page. (A line the stylesheet writes: made
+;; in a mode, see lib.dsl.)
+(define (link-note nd)
+  (if (noted-link? nd)
+      (make sequence
+        (note-mark (footnote-number nd))
+        (at-the-foot (with-mode link-note (process-node-list nd))))
+      (empty-sosofo)))
+
+(mode link-note
+  (default
+    (make paragraph
+      start-indent: (+ %body-start-indent% %list-indent%)
+      first-line-start-indent: (- %list-indent%)
+      (make line-field
+        field-width: %list-indent%
+        (literal (footnote-number (current-node)) "."))
+      (literal (attr-text "xlink:href" (current-node))))))
+
+;; The notes of a component, behind its text, where they are not at the
+;; foot of their pages.
 (define (notes-of nd)
-  (if (inside? nd %components%)
+  (if (or bop-footnotes (inside? nd %components%))
       (empty-sosofo)
       (let ((notes (select-elements (descendants nd) "footnote")))
         (if (node-list-empty? notes)

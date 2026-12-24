@@ -134,13 +134,6 @@
   (and (>= (string-length s) (string-length suffix))
        (equal? (substring s (- (string-length s) (string-length suffix)) (string-length s)) suffix)))
 
-;; Where a character first stands in a string, #f where it does not.
-(define (string-index s c)
-  (let loop ((i 0))
-    (cond ((= i (string-length s)) #f)
-          ((equal? (string-ref s i) c) i)
-          (else (loop (+ i 1))))))
-
 ;; The number a string says, or what is given where it says none: an
 ;; attribute of a number is CDATA to a DTD, and anything may stand in it.
 (define (number-of s otherwise)
@@ -148,6 +141,18 @@
                (string->number (string-trim s))
                #f)))
     (if n n otherwise)))
+
+;; The names in a string of names divided by white space (IDREFS): a
+;; list of strings.
+(define (split-names s)
+  (if (not s)
+      '()
+      (let loop ((i 0) (from 0) (out '()))
+        (cond ((= i (string-length s))
+               (reverse (if (> i from) (cons (substring s from i) out) out)))
+              ((member (string-ref s i) '(#\space #\U-0009 #\U-000A #\U-000D))
+               (loop (+ i 1) (+ i 1) (if (> i from) (cons (substring s from i) out) out)))
+              (else (loop (+ i 1) from out))))))
 
 ;; A template with one place: "Chapter %n" with "3" is "Chapter 3".
 (define (fill-in template mark value)
@@ -174,8 +179,8 @@
               ((equal? unit "mm") (* value 1mm))
               ((equal? unit "cm") (* value 1cm))
               ((equal? unit "in") (* value 1in))
-              ((equal? unit "pc") (* value 1pi))
-              ((equal? unit "pi") (* value 1pi))
+              ((equal? unit "pc") (* value 12pt))
+              ((equal? unit "pi") (* value 12pt))
               ((equal? unit "px") (* value 0.75pt))
               ((equal? unit "em") (* value %bf-size%))
               (else #f)))

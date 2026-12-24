@@ -1,83 +1,309 @@
 ;; verbatim.dsl -- text that keeps its lines: program listings, screens,
 ;; synopses, addresses.
 
-;; A display whose lines are the document's: `family` is the font, `size`
-;; the size of its text.
-(define (lines-kept family factor)
+;; A display whose lines are the document's: `family` is the font, `mono?`
+;; whether every character of it is as wide as every other.
+;;
+;; The lines of a listing can have NUMBERS, and marks at the lines the
+;; areas of a callout name. The stylesheet cannot go through a listing
+;; line by line -- its text is the document's, and stays one paragraph --,
+;; so the numbers and the marks are columns of their own beside it: a
+;; table of one row, the listing in the middle. The engine does not divide
+;; the row of a table between two pages, so a listing of more lines than
+;; %linenumber-max-lines% is set without them.
+
+(define (lines-kept family mono?)
   (let* ((nd (current-node))
-         (in-item? (and (member (gi (parent nd)) %marked-items%)
-                        (node-list=? nd (first-block (parent nd))))))
+         (count (line-count nd))
+         (areas (areas-of nd))
+         (beside? (<= count %linenumber-max-lines%))
+         (numbers? (and beside? (numbered? nd)))
+         (marks? (and beside? (not (node-list-empty? areas)))))
+    (if (or numbers? marks?)
+        (make table
+          space-before: %block-sep%
+          space-after: %block-sep%
+          (if numbers?
+              (make table-column column-number: 1
+                width: (* (+ %linenumber-length% 1.5) 0.6 (* %bf-size% (verbatim-factor))))
+              (empty-sosofo))
+          (make table-column column-number: (if numbers? 2 1) width: (table-unit 1))
+          (if marks?
+              (make table-column column-number: (if numbers? 3 2) width: 3em)
+              (empty-sosofo))
+          (make table-row
+            (if numbers?
+                (bare-cell (with-mode line-numbers (process-node-list nd)))
+                (empty-sosofo))
+            (bare-cell (listing-paragraph nd family mono? #f #f))
+            (if marks?
+                (bare-cell (with-mode line-marks (process-node-list nd)))
+                (empty-sosofo))))
+        (listing-paragraph nd family mono? #t #t))))
+
+(define (bare-cell content)
+  (make table-cell
+    cell-before-row-margin: 0pt
+    cell-after-row-margin: 0pt
+    cell-before-column-margin: 0pt
+    cell-after-column-margin: 0pt
+    start-indent: 0pt
+    end-indent: 0pt
+    content))
+
+;; The listing itself, one paragraph of the document's text. A line that
+;; is longer than the text is wide is broken where it ends
+;; (%verbatim-wrap%) -- not beside numbers or marks, which stand at the
+;; lines of the document.
+(define (listing-paragraph nd family mono? spaced? wrap?)
+  (let ((in-item? (and (member (gi (parent nd)) %marked-items%)
+                       (node-list=? nd (first-block (parent nd))))))
     (make paragraph
       font-family-name: family
-      font-size: (* (inherited-font-size) factor)
-      line-spacing: (leading (* (inherited-font-size) factor))
+      font-size: (listing-size nd mono?)
+      line-spacing: (leading (listing-size nd mono?))
       font-weight: 'medium
       font-posture: 'upright
-      lines: 'asis
+      lines: (if (and wrap? %verbatim-wrap%) 'asis-wrap 'asis)
       input-whitespace-treatment: 'preserve
       quadding: 'start
       hyphenate?: #f
       keep: (if (short-listing? nd) 'page #f)
-      space-before: (if in-item? 0pt %block-sep%)
-      space-after: %block-sep%
+      start-indent: (+ (inherited-start-indent)
+                       (* (string-length (lines-indent nd)) (if mono? 0.6 0.5) (listing-size nd mono?)))
+      space-before: (if (or in-item? (not spaced?)) 0pt %block-sep%)
+      space-after: (if spaced? %block-sep% 0pt)
       (process-children))))
 
+;; The factor a listing is smaller by than the text around it.
+(define (verbatim-factor)
+  (if %verbatim-size-factor% %verbatim-size-factor% 1))
+
+;; The size of a listing's text. Where the listing says how many
+;; characters its lines have room for (width), or no factor is given,
+;; the size at which so many fit -- but no larger than it is otherwise.
+(define (listing-size nd mono?)
+  (let ((usual (* (inherited-font-size) (if mono? (verbatim-factor) 1)))
+        (columns (number-of (attr "width" nd) #f)))
+    (if (and mono? (or (and columns (> columns 0)) (not %verbatim-size-factor%)))
+        (let ((fitting (/ (- %text-width% (inherited-start-indent))
+                          (* 0.6 (if (and columns (> columns 0)) columns %verbatim-default-width%)))))
+          (if (< fitting usual) fitting usual))
+        usual)))
+
+;; What the lines of this display are moved in by: a string, "" for none.
+(define (lines-indent nd)
+  (let ((by (case (gi nd)
+              (("programlisting") %indent-programlisting-lines%)
+              (("screen") %indent-screen-lines%)
+              (("synopsis") %indent-synopsis-lines%)
+              (("funcsynopsisinfo") %indent-funcsynopsisinfo-lines%)
+              (("literallayout") %indent-literallayout-lines%)
+              (("address") %indent-address-lines%)
+              (else #f))))
+    (if (string? by) by "")))
+
+;; How many lines this display has.
+(define (line-count nd)
+  (let* ((text (data nd))
+         (n (string-length text)))
+    (let loop ((i 0) (lines 1))
+      (cond ((= i n) (if (and (> n 0) (equal? (string-ref text (- n 1)) #\U-000A)) (- lines 1) lines))
+            (else (loop (+ i 1)
+                        (if (equal? (string-ref text i) #\U-000A) (+ lines 1) lines)))))))
+
 ;; Has this listing no more lines than are kept on one page
-;; (%verbatim-keep-lines%)? Counted in its text, line end by line end.
+;; (%verbatim-keep-lines%)?
 (define (short-listing? nd)
   (and %verbatim-keep-lines%
-       (let* ((text (data nd))
-              (n (string-length text)))
-         (let loop ((i 0) (lines 1))
-           (cond ((> lines %verbatim-keep-lines%) #f)
-                 ((= i n) #t)
-                 (else (loop (+ i 1)
-                             (if (equal? (string-ref text i) #\U-000A) (+ lines 1) lines))))))))
+       (<= (line-count nd) %verbatim-keep-lines%)))
+
+;; ---------------------------------------------------------- line numbers
+
+;; Are the lines of this display numbered? It says so itself
+;; (linenumbering), or the parameter for its kind does.
+(define (numbered? nd)
+  (let ((said (attr "linenumbering" nd)))
+    (cond ((equal? said "numbered") #t)
+          ((equal? said "unnumbered") #f)
+          (else (case (gi nd)
+                  (("programlisting") %number-programlisting-lines%)
+                  (("screen") %number-screen-lines%)
+                  (("synopsis") %number-synopsis-lines%)
+                  (("funcsynopsisinfo") %number-funcsynopsisinfo-lines%)
+                  (("literallayout") %number-literallayout-lines%)
+                  (("address") %number-address-lines%)
+                  (else #f))))))
+
+;; A number as wide as %linenumber-length%, filled up at its left.
+(define (padded-number n)
+  (let loop ((s (number->string n)))
+    (if (< (string-length s) %linenumber-length%)
+        (loop (string-append %linenumber-padchar% s))
+        s)))
+
+;; The column of the numbers: a line for each line of the listing, the
+;; number in the first and in every %linenumber-mod%th. (Lines the
+;; stylesheet writes: made in a mode, see lib.dsl.)
+(mode line-numbers
+  (default
+    (let* ((nd (current-node))
+           (first (number-of (attr "startinglinenumber" nd) 1))
+           (count (line-count nd)))
+      (make paragraph
+        font-family-name: %mono-font-family%
+        font-size: (listing-size nd #t)
+        line-spacing: (leading (listing-size nd #t))
+        font-weight: 'medium
+        font-posture: 'upright
+        lines: 'asis
+        input-whitespace-treatment: 'preserve
+        quadding: 'start
+        start-indent: 0pt
+        (let loop ((i 0) (out (empty-sosofo)))
+          (if (= i count)
+              out
+              (loop (+ i 1)
+                    (sosofo-append out
+                      (if (or (= i 0)
+                              (= %linenumber-mod% 0)
+                              (= (remainder (+ first i) %linenumber-mod%) 0))
+                          (sosofo-append (literal (padded-number (+ first i))) ($linenumber-space$))
+                          (literal "\U-00A0;"))
+                      (literal "\U-000A;")))))))))
+
+;; ---------------------------------------------------------- callout areas
+
+;; The areas marked in this listing: those of the areaspec beside it.
+(define (areas-of nd)
+  (if (named? (parent nd) '("programlistingco" "screenco"))
+      (select-elements (descendants (first-child (parent nd) "areaspec")) "area")
+      (empty-node-list)))
+
+;; The number an area is marked with: its place in the areaspec, an area
+;; of a set that of the set.
+(define (area-number area)
+  (let ((counted (if (equal? (gi (parent area)) "areaset") (parent area) area)))
+    (let loop ((nd counted) (n 1))
+      (let ((before (previous-element nd)))
+        (if (node-list-empty? before) n (loop before (+ n 1)))))))
+
+;; The line an area names: the first number of its coordinates.
+(define (area-line area)
+  (let* ((coords (string-trim (if (attr "coords" area) (attr "coords" area) "")))
+         (end (let loop ((i 0))
+                (cond ((= i (string-length coords)) i)
+                      ((member (string-ref coords i) '(#\space #\, #\;)) i)
+                      (else (loop (+ i 1)))))))
+    (number-of (substring coords 0 end) 0)))
+
+;; The mark of a callout: its number in parentheses, or in a filled
+;; circle (%callout-fancy-bug%, for the numbers there are circles for).
+(define (callout-bug n)
+  (if (and %callout-fancy-bug% (> n 0) (< n 11))
+      (string (list-ref '(#\U-2776 #\U-2777 #\U-2778 #\U-2779 #\U-277A
+                          #\U-277B #\U-277C #\U-277D #\U-277E #\U-277F)
+                        (- n 1)))
+      (string-append "(" (number->string n) ")")))
+
+(define (callout-look content)
+  (make sequence
+    font-family-name: %title-font-family%
+    font-weight: 'bold
+    font-posture: 'upright
+    content))
+
+;; The column of the marks: a line for each line of the listing, and in
+;; the line an area names its mark.
+(mode line-marks
+  (default
+    (let* ((nd (current-node))
+           (areas (areas-of nd))
+           (first (number-of (attr "startinglinenumber" nd) 1))
+           (count (line-count nd)))
+      (make paragraph
+        font-family-name: %mono-font-family%
+        font-size: (listing-size nd #t)
+        line-spacing: (leading (listing-size nd #t))
+        lines: 'asis
+        input-whitespace-treatment: 'preserve
+        quadding: 'start
+        start-indent: 0.5em
+        (let loop ((i 0) (out (empty-sosofo)))
+          (if (= i count)
+              out
+              (loop (+ i 1)
+                    (sosofo-append out
+                      (let marks ((rest areas) (here (empty-sosofo)) (any? #f))
+                        (cond ((node-list-empty? rest)
+                               (if any? here (literal "\U-00A0;")))
+                              ((= (area-line (node-list-first rest)) (+ first i))
+                               (marks (node-list-rest rest)
+                                      (sosofo-append here
+                                        (make link
+                                          destination: (node-list-address (node-list-first rest))
+                                          (callout-look (literal (callout-bug (area-number (node-list-first rest)))))))
+                                      #t))
+                              (else (marks (node-list-rest rest) here any?))))
+                      (literal "\U-000A;")))))))))
+
+(element programlisting (lines-kept %mono-font-family% #t))
+(element screen (lines-kept %mono-font-family% #t))
+(element synopsis (lines-kept %mono-font-family% #t))
+(element classsynopsisinfo (lines-kept %mono-font-family% #t))
+(element funcsynopsisinfo (lines-kept %mono-font-family% #t))
+(element synopsisinfo (lines-kept %mono-font-family% #t))
 
 (define (mono-size)
-  (* (inherited-font-size) %verbatim-size-factor%))
-
-(element programlisting (lines-kept %mono-font-family% %verbatim-size-factor%))
-(element screen (lines-kept %mono-font-family% %verbatim-size-factor%))
-(element synopsis (lines-kept %mono-font-family% %verbatim-size-factor%))
-(element classsynopsisinfo (lines-kept %mono-font-family% %verbatim-size-factor%))
-(element funcsynopsisinfo (lines-kept %mono-font-family% %verbatim-size-factor%))
-(element synopsisinfo (lines-kept %mono-font-family% %verbatim-size-factor%))
+  (* (inherited-font-size) (verbatim-factor)))
 
 (element literallayout
   (if (equal? (attr "class") "monospaced")
-      (lines-kept %mono-font-family% %verbatim-size-factor%)
-      (lines-kept %body-font-family% 1)))
+      (lines-kept %mono-font-family% #t)
+      (lines-kept %body-font-family% #f)))
 
 ;; An address is lines in a column of a title page or of the text, and a
 ;; piece of a line inside an author's.
 (element address
   (if (set-in-line? (current-node))
       (make sequence (process-children))
-      (lines-kept %body-font-family% 1)))
+      (lines-kept %body-font-family% #f)))
 
 ;; A listing with marks beside its lines, and the list that explains them.
 (element programlistingco (informal))
 (element screenco (informal))
+;; The areas are marked in a column beside the listing; where they are
+;; declared they are nothing.
 (element areaspec (empty-sosofo))
+(element areaset (empty-sosofo))
+(element area (empty-sosofo))
 
 ;; A mark in a listing, and one that points back at it.
 (element co
-  (make sequence
-    font-family-name: %title-font-family%
-    font-weight: 'bold
-    (literal "(" (number->string (element-number (current-node))) ")")))
+  (callout-look (literal (callout-bug (element-number (current-node))))))
 
 (element coref
   (let ((to (target-of (attr "linkend"))))
-    (make sequence
-      font-family-name: %title-font-family%
-      font-weight: 'bold
-      (literal "("
-               (if (node-list-empty? to)
+    (callout-look
+      (literal (if (node-list-empty? to)
                    (gentext "xref-missing")
-                   (number->string (element-number to)))
-               ")"))))
+                   (callout-bug (if (equal? (gi to) "co") (element-number to) (area-number to))))))))
+
+;; The marks a callout explains: those of the areas and marks it names
+;; (arearefs), each a link to it; "" where it names none.
+(define (callout-marks item)
+  (let loop ((ids (split-names (attr "arearefs" item))) (out (empty-sosofo)))
+    (if (null? ids)
+        out
+        (loop (cdr ids)
+              (let ((to (target-of (car ids))))
+                (sosofo-append out
+                  (if (node-list-empty? to)
+                      (literal (gentext "xref-missing"))
+                      (make link
+                        destination: (node-list-address to)
+                        (callout-look
+                          (literal (callout-bug (if (equal? (gi to) "co") (element-number to) (area-number to)))))))))))))
 
 ;; A line break an author asks for, in a synopsis and in a production.
 (element sbr (make paragraph-break))

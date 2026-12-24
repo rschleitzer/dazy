@@ -81,28 +81,83 @@
     space-after: %block-sep%
     (process-children)))
 
-;; "int main(int argc, char **argv);"
-(element funcprototype
-  (make paragraph
-    font-family-name: %mono-font-family%
-    font-size: (mono-size)
-    quadding: 'start
-    start-indent: (+ (inherited-start-indent) 2em)
-    first-line-start-indent: -2em
-    (process-node-list (children-in (current-node) '("modifier" "funcdef")))
-    (literal "(")
-    (process-node-list (children-in (current-node) '("void" "varargs" "paramdef")))
-    (literal ");")))
+;; "int main(int argc, char **argv);" (%funcsynopsis-style% 'ansi) -- or
+;; the names alone between the parentheses and the declarations under the
+;; line, each moved in ('kr):
+;;
+;;   int main(argc, argv)
+;;     int argc;
+;;     char **argv;
+;;
+;; There the line is the paragraph of funcdef and each declaration that of
+;; its paramdef: a prototype that holds paragraphs makes none itself.
+(define (kr?) (equal? %funcsynopsis-style% 'kr))
 
-(element funcdef (make sequence (process-children)))
-(element (funcdef function) (make sequence font-weight: 'bold (process-children)))
+(element funcprototype
+  (if (kr?)
+      (make display-group
+        font-family-name: %mono-font-family%
+        font-size: (mono-size)
+        (process-node-list (children-in (current-node) '("funcdef" "paramdef"))))
+      (make paragraph
+        font-family-name: %mono-font-family%
+        font-size: (mono-size)
+        quadding: 'start
+        start-indent: (+ (inherited-start-indent) 2em)
+        first-line-start-indent: -2em
+        (process-node-list (children-in (current-node) '("modifier" "funcdef")))
+        (literal "(")
+        (process-node-list (children-in (current-node) '("void" "varargs" "paramdef")))
+        (literal ");"))))
+
+;; In the style of K and R the line of the function: what stands before
+;; it, its name, and between the parentheses the names of its parameters,
+;; shown again.
+(element funcdef
+  (if (kr?)
+      (let ((prototype (parent (current-node))))
+        (make paragraph
+          quadding: 'start
+          (with-mode #f (process-node-list (children-in prototype '("modifier"))))
+          (process-children)
+          (literal "(")
+          (let loop ((nl (children-in prototype '("void" "varargs" "paramdef"))) (first? #t) (out (empty-sosofo)))
+            (if (node-list-empty? nl)
+                out
+                (loop (node-list-rest nl)
+                      #f
+                      (sosofo-append out
+                        (literal (if first? "" ", "))
+                        (let ((nd (node-list-first nl)))
+                          (cond ((equal? (gi nd) "void") (literal "void"))
+                                ((equal? (gi nd) "varargs") (literal "..."))
+                                (else (with-mode again
+                                        (process-node-list (children (first-child nd "parameter")))))))))))
+          (literal ")")))
+      (make sequence (process-children))))
+
+(element (funcdef function)
+  (make sequence
+    font-weight: (if %funcsynopsis-decoration% 'bold (inherited-font-weight))
+    (process-children)))
 (element void (literal "void"))
 (element varargs (literal "..."))
+
 (element paramdef
+  (if (kr?)
+      (make paragraph
+        quadding: 'start
+        start-indent: (+ (inherited-start-indent) %kr-funcsynopsis-indent%)
+        (process-children)
+        (literal ";"))
+      (make sequence
+        (process-children)
+        (literal (if (node-list-empty? (next-element (current-node))) "" ", ")))))
+
+(element (paramdef parameter)
   (make sequence
-    (process-children)
-    (literal (if (node-list-empty? (next-element (current-node))) "" ", "))))
-(element (paramdef parameter) (make sequence font-posture: 'italic (process-children)))
+    font-posture: (if %funcsynopsis-decoration% 'italic (inherited-font-posture))
+    (process-children)))
 (element funcparams (make sequence (literal "(") (process-children) (literal ")")))
 
 ;; ---------------------------------------------- classes, fields, methods
@@ -179,14 +234,14 @@
 (element lhs
   (make sequence
     font-family-name: %mono-font-family%
-    font-size: (* (inherited-font-size) %verbatim-size-factor%)
+    font-size: (* (inherited-font-size) (verbatim-factor))
     font-posture: 'italic
     (process-children)))
 
 (element rhs
   (make sequence
     font-family-name: %mono-font-family%
-    font-size: (* (inherited-font-size) %verbatim-size-factor%)
+    font-size: (* (inherited-font-size) (verbatim-factor))
     (literal " ::= ")
     (process-children)))
 
@@ -217,3 +272,23 @@
 
 (mode recap
   (element production (process-children)))
+
+;; ------------------------------------------------------------ more of them
+
+;; A template and what it is specialised for, in the typewriter face.
+(element template (mono))
+(element specializedtemplate (mono))
+
+;; A union: its types, a bar between them.
+(element union (make sequence (spaced-children " | ")))
+
+;; What an item of an enumeration means.
+(element enumitemdescription (plain))
+
+;; What a constraint of a grammar says: a block of its own.
+(element constraintdef
+  (make display-group
+    space-before: %para-sep%
+    space-after: %para-sep%
+    start-indent: (+ (inherited-start-indent) 2em)
+    (process-children)))

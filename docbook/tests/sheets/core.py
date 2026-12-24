@@ -98,6 +98,32 @@ def main():
                  'Figure 1.1. The plan of the harbour', 'Figure 2.1. Nothing to show', '1. Come in on the flood.', '2. Keep the light to port.',
                  '\u2022 The north mole.', '\u2013 its light.', '1. Make fast forward.', '2. Make fast aft.', "1. The note's text."]:
         check(has(text), f'no line says "{text}"')
+    # A footnote stands at the foot of the page it is called on: its text is
+    # the last line of the text of that page, under a rule, and the page
+    # says which of its lines are a footnote's and where it is called.
+    called = next((n for n, page in enumerate(pages) if any('and a note' in line for line, ops in page)), -1)
+    check(called >= 0, 'no line calls the footnote')
+    if called >= 0:
+        page = description['pages'][called]
+        note = next((ops for line, ops in pages[called] if line == "1. The note's text."), None)
+        body = [ops[0][2] for line, ops in pages[called] if ops is not note and ops[0][2] < 780000]
+        check(note is not None and all(note[0][2] > top for top in body) and note[0][2] > 600000,
+              'the text of a footnote is not at the foot of the page that calls it')
+        check(len(page.get('notes', [])) == 1 and len(page.get('calls', [])) == 1 and page['notes'][0][0] == page['calls'][0][0],
+              f"the page does not say its footnote and where it is called: {page.get('notes')} {page.get('calls')}")
+        rules = [op for op in page['ops'] if op[0] == 'line' and note is not None and 0 < note[0][2] - op[2] < 30000 and op[2] == op[4]]
+        check(len(rules) == 1 and abs((rules[0][3] - rules[0][1]) - 0.3 * 160 / 25.4 * 72000) < 100, f'a rule of three tenths of the width stands over the footnotes of a page ({len(rules)})')
+        check(sum(len(page.get('notes', [])) for page in description['pages']) == 1, 'a footnote is called on more than one page')
+    # ... or behind its chapter, among the notes (bop-footnotes #f)
+    behind_path = os.path.join(work, 'core-behind.json')
+    if run('canvas', behind_path, '--origins', '-V', '(define bop-footnotes #f)'):
+        behind = json.load(open(behind_path))['pages']
+        last = [n for n, page in enumerate(behind) if any(op[0] == 'text' and op[6] == "note's" for op in page['ops'])]
+        check(len(last) == 1 and not any(page.get('notes') for page in behind), 'bop-footnotes #f: the footnote is not set once, among the notes behind its chapter')
+        if len(last) == 1:
+            tops = sorted({op[2] for op in behind[last[0]]['ops'] if op[0] == 'text' and op[2] < 780000})
+            note_top = next(op[2] for op in behind[last[0]]['ops'] if op[0] == 'text' and op[6] == "note's")
+            check(note_top == tops[-1], 'bop-footnotes #f: the notes are not the last of their chapter')
     # references say what they refer to
     for text in ['a reference to Section 1.2 and to Figure 1.1', 'See Table 1.1 , Example 1.1 , Equation 1.1 and Section 1.1.1',
                  'refers to Chapter 1 and Appendix A']:

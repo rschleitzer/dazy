@@ -34,7 +34,11 @@
 #      sheets/stoppers.xml -- valid, and full of what a stylesheet may
 #      stumble over -- is set by all three; sheets/switches.py sets
 #      sheets/switches.xml with each switch for index terms, annotations
-#      and remarks on and off.
+#      and remarks on and off; sheets/more.py sets sheets/more.xml -- title
+#      pages, numbered listings, callouts, a reference page, an index made
+#      of the index terms, footnotes -- as it is and with one parameter
+#      after the other defined otherwise; every parameter of param.dsl has
+#      its comment over it and its name in the README of the stylesheets.
 #      (The editor over these stylesheets is tests/editor.mjs, run with
 #      the editor's other tests under node.)
 #
@@ -207,11 +211,50 @@ else
   else
     while read -r line; do fail "switches.xml: ${line#FAIL  }"; done < "$WORK/switches.txt"
   fi
+  # what the stylesheets do beyond the core, and what their parameters
+  # change: title pages, numbered listings and callouts, a reference page,
+  # a bibliography, an index made of the index terms, footnotes, the end of
+  # a sequence of pages
+  said="$(dtd_says "$HERE/sheets/more.xml")"
+  if [ -n "$said" ]; then fail "sheets/more.xml is not valid: $(echo "$said" | head -1)"; fi
+  if python3 -I "$HERE/sheets/more.py" "$ENGINE" "$SHEETS/dazy.dsl" "$OUTFIT_DCL" "$HERE/sheets/more.xml" "$WORK" > "$WORK/more.txt"; then
+    echo "ok    $(cat "$WORK/more.txt")"
+  else
+    while read -r line; do fail "more.xml: ${line#FAIL  }"; done < "$WORK/more.txt"
+  fi
+  # Every parameter has its comment over it (a chapter of a book is made
+  # of param.dsl), and the README of the stylesheets names every one.
+  said="$(python3 -I - "$SHEETS/param.dsl" "$SHEETS/README.md" <<'PARAMETERS'
+import re, sys
+lines = open(sys.argv[1]).read().split('\n')
+readme = open(sys.argv[2]).read()
+names, bare, unnamed = [], [], []
+for i, line in enumerate(lines):
+    found = re.match(r'\(define \(?([^\s()]+)', line)
+    if not found:
+        continue
+    names.append(found.group(1))
+    if i == 0 or not lines[i - 1].startswith(';; '):
+        bare.append(found.group(1))
+    if '`' + found.group(1) + '`' not in readme and '`(' + found.group(1) + ')`' not in readme:
+        unnamed.append(found.group(1))
+if bare:
+    print('without a comment over them: ' + ' '.join(bare))
+if unnamed:
+    print('not named in the README: ' + ' '.join(unnamed))
+if not bare and not unnamed:
+    print('ok ' + str(len(names)))
+PARAMETERS
+)"
+  case "$said" in
+    "ok "*) echo "ok    ${said#ok } parameters, each with its comment over it in param.dsl and its name in the README of the stylesheets" ;;
+    *) fail "param.dsl: $(echo "$said" | tr '\n' ';' | cut -c1-400)" ;;
+  esac
   # The files of the stylesheets are read as SGML: a less-than sign before
   # a letter, an exclamation mark, a question mark or a slash and an
   # ampersand before a letter are markup there, in a string and in a comment
   # too, and what they swallow is lost without a message. And they are ASCII.
-  markup="$(cd "$SHEETS" && grep -nE '<[!?/A-Za-z]|&[A-Za-z#]' param.dsl lib.dsl names.dsl text*.dsl labels.dsl pages.dsl book.dsl contents.dsl sections.dsl blocks.dsl lists.dsl verbatim.dsl tables.dsl inlines.dsl links.dsl media.dsl math.dsl synopses.dsl apparatus.dsl others.dsl | head -3)"
+  markup="$(cd "$SHEETS" && grep -nE '<[!?/A-Za-z]|&[A-Za-z#]' param.dsl lib.dsl names.dsl text*.dsl labels.dsl pages.dsl titlepage.dsl book.dsl contents.dsl sections.dsl blocks.dsl lists.dsl verbatim.dsl tables.dsl inlines.dsl people.dsl links.dsl media.dsl math.dsl messages.dsl synopses.dsl index.dsl apparatus.dsl others.dsl | head -3)"
   if [ -n "$markup" ]; then fail "markup in a file of the stylesheets: $markup"; fi
   beyond="$(python3 -I -c 'import sys
 for path in sys.argv[1:]:

@@ -10,7 +10,9 @@
     (make display-group
       space-before: %block-sep%
       space-after: %block-sep%
+      (object-rule nd #t)
       (process-node-list (children-in nd '("title" "titleabbrev" "info")))
+      (sosofo-append
       (if (node-list-empty? (children-in nd '("mediaobject")))
           (make paragraph
             quadding: 'center
@@ -18,7 +20,8 @@
             (if number
                 (literal "\U-2003;\U-2003;(" number ")")
                 (empty-sosofo)))
-          (process-node-list (children-except nd '("title" "titleabbrev" "info" "alt")))))))
+          (process-node-list (children-except nd '("title" "titleabbrev" "info" "alt"))))
+      (object-rule nd #f)))))
 
 (element equation (displayed-equation (label-of (current-node))))
 (element informalequation (displayed-equation #f))
@@ -130,3 +133,56 @@
     (make math-sequence label: 'post-sup (math-child 2))))
 
 (element mml:msqrt (make radical (process-children)))
+
+;; A root of another degree. The engine's backend for pages sets no degree
+;; into the hook of the sign yet (what is given to that port is not
+;; drawn), so the degree stands before the sign, raised.
+(element mml:mroot
+  (make math-sequence
+    (make script
+      (make math-sequence (empty-sosofo))
+      (make math-sequence label: 'post-sup (math-child 1)))
+    (make radical (math-child 0))))
+
+;; What stands over a sign, under it, or both: its limits.
+(element mml:mover
+  (make math-operator
+    (make math-sequence label: 'operator (math-child 0))
+    (make math-sequence label: 'upper-limit (math-child 1))))
+
+(element mml:munder
+  (make math-operator
+    (make math-sequence label: 'operator (math-child 0))
+    (make math-sequence label: 'lower-limit (math-child 1))))
+
+(element mml:munderover
+  (make math-operator
+    (make math-sequence label: 'operator (math-child 0))
+    (make math-sequence label: 'lower-limit (math-child 1))
+    (make math-sequence label: 'upper-limit (math-child 2))))
+
+;; Groups that only say how what is in them is set: what is in them.
+(element mml:mstyle (make math-sequence (process-children)))
+(element mml:mpadded (make math-sequence (process-children)))
+
+;; What takes room and is not seen: not set.
+(element mml:mphantom (empty-sosofo))
+
+;; A table of formulas: a grid, a cell for each.
+(element mml:mtable
+  (let* ((rows (child-elements (current-node) "mml:mtr"))
+         (columns (let loop ((nl rows) (most 1))
+                    (if (node-list-empty? nl)
+                        most
+                        (loop (node-list-rest nl)
+                              (let ((n (node-list-length (element-children (node-list-first nl)))))
+                                (if (> n most) n most)))))))
+    (make grid
+      grid-n-columns: columns
+      (process-children))))
+
+(element mml:mtr (process-children))
+
+(element mml:mtd
+  (make grid-cell
+    (make math-sequence (process-children))))

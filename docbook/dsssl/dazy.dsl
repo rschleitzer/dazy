@@ -7,6 +7,7 @@
 <!ENTITY text-de  SYSTEM "text-de.dsl">
 <!ENTITY labels   SYSTEM "labels.dsl">
 <!ENTITY pages    SYSTEM "pages.dsl">
+<!ENTITY titlepage SYSTEM "titlepage.dsl">
 <!ENTITY book     SYSTEM "book.dsl">
 <!ENTITY contents SYSTEM "contents.dsl">
 <!ENTITY sections SYSTEM "sections.dsl">
@@ -15,10 +16,13 @@
 <!ENTITY verbatim SYSTEM "verbatim.dsl">
 <!ENTITY tables   SYSTEM "tables.dsl">
 <!ENTITY inlines  SYSTEM "inlines.dsl">
+<!ENTITY people   SYSTEM "people.dsl">
 <!ENTITY links    SYSTEM "links.dsl">
 <!ENTITY media    SYSTEM "media.dsl">
 <!ENTITY math     SYSTEM "math.dsl">
+<!ENTITY messages SYSTEM "messages.dsl">
 <!ENTITY synopses SYSTEM "synopses.dsl">
+<!ENTITY index    SYSTEM "index.dsl">
 <!ENTITY apparatus SYSTEM "apparatus.dsl">
 <!ENTITY others   SYSTEM "others.dsl">
 ]>
@@ -73,6 +77,7 @@
 &text-de;
 &labels;
 &pages;
+&titlepage;
 &book;
 &contents;
 &sections;
@@ -81,10 +86,13 @@
 &verbatim;
 &tables;
 &inlines;
+&people;
 &links;
 &media;
 &math;
+&messages;
 &synopses;
+&index;
 &apparatus;
 &others;
 

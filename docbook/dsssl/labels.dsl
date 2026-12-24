@@ -51,9 +51,10 @@
 ;; word for the element where it has no title (a glossary, an index).
 (define (title-again nd)
   (let ((title (title-of nd)))
-    (if (node-list-empty? title)
-        (literal (element-word nd))
-        (with-mode again (process-node-list title)))))
+    (cond ((not (node-list-empty? title))
+           (with-mode again (process-node-list title)))
+          ((equal? (gi nd) "refentry") (refentry-name-again nd))
+          (else (literal (element-word nd))))))
 
 ;; The same, short where the element has a short title.
 (define (short-title-again nd)
@@ -112,6 +113,8 @@
           ((equal? g "refsect1") 1)
           ((equal? g "refsect2") 2)
           ((equal? g "refsect3") 3)
+          ((and (equal? g "simplesect") (= (depth-in nd %sections%) 0))
+           %default-simplesect-level%)
           (else (+ 1 (depth-in nd %sections%))))))
 
 ;; Is this section one that is numbered?

@@ -29,20 +29,24 @@ of it, read in this order:
 | `text.dsl`, `text-en.dsl`, `text-de.dsl` | the words the stylesheets write, by language |
 | `labels.dsl` | titles, numbers, labels: what an element is called and counted as |
 | `pages.dsl` | page sequences, heads and feet, the `root` rule |
-| `book.dsl` | sets, books, parts, components; the title page out of `info` |
+| `titlepage.dsl` | the title pages: what stands on the front and on the back of each, as lists |
+| `book.dsl` | sets, books, parts, components; what an `info` holds |
 | `contents.dsl` | the table of contents, the lists of titles, `toc` |
 | `sections.dsl` | every `title`, by what it is the title of; sections |
 | `blocks.dsl` | paragraphs, admonitions, formal objects, quotations, footnotes |
 | `lists.dsl` | lists with marks, lists of terms, procedures, questions, glossaries |
-| `verbatim.dsl` | listings and whatever keeps its lines |
+| `verbatim.dsl` | listings and whatever keeps its lines; line numbers, callouts |
 | `tables.dsl` | CALS tables and HTML tables |
 | `inlines.dsl` | what stands in a line |
+| `people.dsl` | the names of persons, affiliations, addresses |
 | `links.dsl` | links and cross references |
 | `media.dsl` | pictures |
 | `math.dsl` | equations; MathML with the engine's flow objects for mathematics |
+| `messages.dsl` | the messages a program gives |
 | `synopses.dsl` | command, function and class synopses; EBNF |
-| `apparatus.dsl` | bibliographies, indexes, reference pages |
-| `others.dsl` | the `default` rule: every element that has no rule of its own |
+| `index.dsl` | an index made of the index terms of the document |
+| `apparatus.dsl` | bibliographies, an index written out, reference pages |
+| `others.dsl` | the `default` rule, for an element a document type of one's own adds |
 
 `scaly.dsl` and `standard.dsl` are two stylesheets OVER the main one, as
 examples: the look of a book about a programming language, and the look of
@@ -88,13 +92,15 @@ They are made for a page that is edited.
   the mark of an item that begins with a listing -- is made in a mode, with
   the element it belongs to processed there (`lib.dsl` says why; the modes
   are `word`, `heading`, `mark-alone`, `contents-heading`, `contents-line`,
-  `titles-heading`, `titles-line`). A stylesheet over this one that writes
+  `titles-heading`, `titles-line`, `line-numbers`, `line-marks`,
+  `index-made`, `link-note`, `verso-again`). A stylesheet over this one that writes
   a line of its own does the same; `scaly.dsl` and `standard.dsl` show it.
 - **Nothing the document type takes stops the engine.** A reference to
   nothing is set as `???`, a picture without a file as nothing, an unknown
-  language as the default one; an element without a rule goes to the
-  `default` rule, which sets it by what the document type says of it -- a
-  piece of a line, a paragraph, or a group of what it holds.
+  language as the default one. Each of the 412 elements has a rule of its
+  own; an element a document type of one's own adds goes to the `default`
+  rule, which sets it by what the document type says of it -- a piece of a
+  line, a paragraph, or a group of what it holds.
 - **Numbers come from where an element stands**, never from a walk over the
   document: the number of a chapter, of a section in its section, of a
   figure in its chapter.
@@ -116,12 +122,62 @@ They are made for a page that is edited.
   piece of that line by its own rule and has its place, empty too; an
   index term between two paragraphs is a line of its own. A document that
   goes out sets all three `#f`.
-- **Every sequence of pages ends with a place that leaves no ink**
-  (`pages-end`: a paragraph of no height with a rule of no size in its
-  line): the engine says where an empty element stands when the next thing
-  is put on the page, and makes a page only for what has a place on one.
-  A rule on a line of its own would do the same and is DRAWN by the engine
-  though it has no length -- a speck at the end of every chapter.
+- **A sequence of pages whose end is open ends with a place that leaves
+  no ink** (`pages-end`: a paragraph of no height with a rule of no size
+  in its line): the engine says where an empty element stands when the
+  next thing is put on the page, and makes a page only for what has a
+  place on one. A rule on a line of its own would do the same and is DRAWN
+  by the engine though it has no length -- a speck at the end of every
+  chapter. And it is made ONLY where an element without content has
+  nothing set behind it (`open-end?` in `pages.dsl`): it stands behind the
+  room the last block asks for under itself, and where that room did not
+  fit on the page it stood alone on the next -- a page of a head and a
+  number at the end of a chapter.
+- **A title page is lists.** `(book-titlepage-recto-elements)` names what
+  stands on the front of a book's title page, `(book-titlepage-verso-elements)`
+  what stands on its back, and so for `set`, `part`, `reference` and
+  `article` -- the names of 1.79, with the elements of DocBook 5 in them
+  (`orgname` and `org` where `corpauthor` was). What both lists name --
+  the title, the authors -- has its place on the front and is said again
+  on the back, small; what neither names is set on the back too
+  (`%titlepage-shows-rest%`), so nothing written into an `info` is on no
+  page; each element is set by its own rule, in the order of the document
+  or in that of the list (`%titlepage-in-info-order%`). A stylesheet over
+  this one defines a list again.
+- **A footnote stands at the foot of the page it is called on**
+  (`bop-footnotes`; with an engine that has `page-footnote`, a dazzle of
+  2026-12-24 or newer -- an older one sets what the footnote holds where
+  it is called, and wants `bop-footnotes` `#f`): the engine puts a rule
+  over the first of a page and takes what does not fit to the foot of the
+  next. The group around a footnote says every characteristic of its text
+  anew -- it would have the indent, the face, the weight and the colour of
+  the place that calls it else --, and where a text is shown again (the
+  contents, the head of a page) a footnote in it is nothing. `#f`: behind
+  its chapter, among the notes. With `%footnote-ulinks%` the address of a
+  link is a footnote too.
+- **The lines of a listing have numbers, and the areas of a callout their
+  marks, in columns of their own beside it.** A stylesheet cannot go
+  through a listing line by line -- its text is the document's and stays
+  one paragraph --, so the numbers and the marks are a table of one row
+  with the listing in the middle; the engine does not divide the row of a
+  table between two pages, so a listing of more than
+  `%linenumber-max-lines%` lines is set without them. A line that is
+  longer than the text is wide is broken where the text ends
+  (`%verbatim-wrap%`; not beside numbers or marks).
+- **An index that holds no entries is made of the index terms**
+  (`index.dsl`): every term of the book a line under what it is filed
+  under, in the order of an alphabet the stylesheet writes down (the
+  engine compares texts only by a language a stylesheet defines), with
+  the number of its page, which leads there; a range from where it begins
+  to its end, `see` and `see also`, a letter over each group. The number
+  of a page is the engine's to set and not a stylesheet's to look at: a
+  term that stands twice on one page has that number twice, and a range
+  on one page says it twice with the dash between.
+- **A reference says what it is told to** (`xrefstyle`): `select: label
+  title page` for pieces with a comma between them (`label`, `labelname`,
+  `labelnumber`, `title`, `quotedtitle`, `page`, `Page`, `pageabbrev`),
+  `template: see %t (%n), p. %p` for a text with its places filled. An
+  `xreflabel` of the target is said as it stands.
 - **A listing of up to `%verbatim-keep-lines%` lines asks to stand on one
   page** (`keep: 'page`), and every heading and every title of a formal
   object asks to stay with what follows it (`keep-with-next?:`). The
@@ -143,35 +199,103 @@ above it, its first two letters; one that has no file is set in
 
 ## Parameters
 
-The names of the DocBook DSSSL Stylesheets 1.79 are kept where the meaning
-is the same, so a customisation written for those reads mostly as it did.
+`param.dsl` holds every parameter with a comment over it that says what it
+does. The names of the DocBook DSSSL Stylesheets 1.79 are kept where the
+meaning is the same, so a customisation written for those reads mostly as
+it did.
 
-**Here, with the old name and meaning:** `%paper-type%` `%page-width%`
-`%page-height%` `%left-margin%` `%right-margin%` `%top-margin%`
-`%bottom-margin%` `%header-margin%` `%footer-margin%` `%text-width%`
-`%two-side%` `%chap-app-running-heads%` `%chap-app-running-head-autolabel%`
-`%body-font-family%` `%title-font-family%` `%mono-font-family%`
-`%admon-font-family%` `%guilabel-font-family%` `%bf-size%`
-`%line-spacing-factor%` `%hsize-bump-factor%` `%smaller-size-factor%`
-`%footnote-size-factor%` `%verbatim-size-factor%` `%ss-size-factor%`
-`%ss-shift-factor%` `%default-quadding%` `%hyphenation%` `%para-sep%`
-`%block-sep%` `%para-indent%` `%para-indent-firstpara%`
-`%body-start-indent%` `%blockquote-start-indent%` `%blockquote-end-indent%`
-`%head-before-factor%` `%head-after-factor%` `%chapter-autolabel%`
-`%section-autolabel%` `%label-preface-sections%`
-`%generate-book-titlepage%` `%generate-part-titlepage%`
-`%generate-article-titlepage%` `%generate-set-titlepage%`
-`%generate-set-toc%` `%generate-book-toc%` `%generate-part-toc%`
-`%generate-article-toc%` `%generate-heading-level%` `%show-ulinks%`
-`%show-comments%` `%graphic-default-extension%` `%default-language%`
-`%gentext-language%`.
+**Here, with the old name and meaning:**
+
+- *pages:* `%paper-type%` `%page-width%` `%page-height%` `%left-margin%`
+  `%right-margin%` `%top-margin%` `%bottom-margin%` `%header-margin%`
+  `%footer-margin%` `%two-side%` `%page-number-restart%`
+  `%article-page-number-restart%` `%chap-app-running-heads%`
+  `%chap-app-running-head-autolabel%`
+- *type:* `%body-font-family%` `%title-font-family%` `%mono-font-family%`
+  `%admon-font-family%` `%guilabel-font-family%`
+  `%refentry-name-font-family%` `%visual-acuity%` `%bf-size%`
+  `%line-spacing-factor%` `%min-leading%` `%hsize-bump-factor%`
+  `%smaller-size-factor%` `%footnote-size-factor%` `%verbatim-size-factor%`
+  `%ss-size-factor%` `%ss-shift-factor%` `%default-quadding%`
+  `%hyphenation%`
+- *spacing and indents:* `%para-sep%` `%block-sep%` `%para-indent%`
+  `%para-indent-firstpara%` `%body-start-indent%`
+  `%blockquote-start-indent%` `%blockquote-end-indent%`
+  `%epigraph-start-indent%` `%epigraph-end-indent%`
+- *headings and titles:* `%head-before-factor%` `%head-after-factor%`
+  `%division-title-quadding%` `%division-subtitle-quadding%`
+  `%component-title-quadding%` `%component-subtitle-quadding%`
+  `%article-title-quadding%` `%article-subtitle-quadding%`
+  `%section-title-quadding%` `%section-subtitle-quadding%`
+  `%formal-object-title-font-weight%` `%table-title-font-weight%`
+  `%default-title-end-punct%` `%content-title-end-punct%`
+- *labels and numbers:* `%chapter-autolabel%` `%section-autolabel%`
+  `%label-preface-sections%` `%qanda-inherit-numeration%`
+  `%default-simplesect-level%`
+- *title pages:* `%generate-set-titlepage%` `%generate-book-titlepage%`
+  `%generate-part-titlepage%` `%generate-reference-titlepage%`
+  `%generate-article-titlepage%`
+  `%generate-article-titlepage-on-separate-page%`
+  `%generate-partintro-on-titlepage%` `%titlepage-in-info-order%`
+  `%author-othername-in-middle%` `%honorific-punctuation%`, and the lists
+  `(set-titlepage-recto-elements)` `(set-titlepage-verso-elements)`
+  `(book-titlepage-recto-elements)` `(book-titlepage-verso-elements)`
+  `(part-titlepage-recto-elements)` `(part-titlepage-verso-elements)`
+  `(reference-titlepage-recto-elements)`
+  `(reference-titlepage-verso-elements)`
+  `(article-titlepage-recto-elements)` `(article-titlepage-verso-elements)`
+  in `titlepage.dsl`
+- *contents:* `%generate-set-toc%` `%generate-book-toc%`
+  `%generate-part-toc%` `%generate-part-toc-on-titlepage%`
+  `%generate-reference-toc%` `%generate-reference-toc-on-titlepage%`
+  `%generate-article-toc%` `%generate-article-toc-on-titlepage%`
+  `%generate-heading-level%`
+- *formal objects:* `%figure-rules%` `%table-rules%` `%example-rules%`
+  `%equation-rules%` `%informalfigure-rules%` `%informaltable-rules%`
+  `%informalexample-rules%` `%informalequation-rules%`
+  `%object-rule-thickness%`
+- *lists:* `%simplelist-column-width%`
+  `%may-format-variablelist-as-table%`
+  `%always-format-variablelist-as-table%`
+  `%default-variablelist-termlength%`
+- *listings:* `%verbatim-default-width%` `%number-programlisting-lines%`
+  `%number-screen-lines%` `%number-synopsis-lines%`
+  `%number-funcsynopsisinfo-lines%` `%number-literallayout-lines%`
+  `%number-address-lines%` `%linenumber-mod%` `%linenumber-length%`
+  `%linenumber-padchar%` `($linenumber-space$)`
+  `%indent-programlisting-lines%` `%indent-screen-lines%`
+  `%indent-synopsis-lines%` `%indent-funcsynopsisinfo-lines%`
+  `%indent-literallayout-lines%` `%indent-address-lines%` (the lines are
+  moved in by the width of the string; the string itself is not written
+  before each) `%callout-fancy-bug%`
+- *synopses and reference pages:* `%funcsynopsis-style%`
+  `%kr-funcsynopsis-indent%` `%funcsynopsis-decoration%`
+  `%refentry-generate-name%` `%refentry-new-page%` `%refentry-keep%`
+  `%refentry-xref-italic%` `%refentry-xref-manvolnum%`
+- *bibliographies and glossaries:* `biblio-filter-used` `biblio-number`
+  `biblio-xref-title` `firstterm-bold`
+- *footnotes, links, language, pictures:* `bop-footnotes`
+  `%footnote-ulinks%` `%show-ulinks%` `%default-language%`
+  `%gentext-language%` `%graphic-default-extension%`
+  `%graphic-extensions%`
+- *admonitions:* `%admon-graphics%` `%admon-graphics-path%`
+  `%admon-graphics-extension%` `($admon-graphic$)`
+  `($admon-graphic-width$)` (no pictures come with the stylesheets: the
+  path names where one's own are, a file for each kind of admonition by
+  its name)
+- *what is for whoever writes:* `%show-comments%`
 
 **Other defaults than 1.79:** the paper is A4 (was US letter), the text
 10.5pt (10pt), the margins 25 mm and 28 mm at the foot, sections are
 numbered (`%section-autolabel%` `#t`), the monospaced face is Courier New,
-and the title of a figure stands under it (1.79 as it was released has
-every title over its object: the list of `($object-titles-after$)` is
-empty there).
+the title of a figure stands under it (1.79 as it was released has every
+title over its object: the list of `($object-titles-after$)` is empty
+there), a footnote stands at the foot of its page (`bop-footnotes` `#t`;
+1.79 `#f`, and at the foot only with its backend for TeX), a title page is
+in the order of the document (`%titlepage-in-info-order%` `#t`), no least
+room between lines is asked (`%min-leading%` `#f`; 2pt), the mark of a
+callout is a number in parentheses (`%callout-fancy-bug%` `#f`: few fonts
+have the circles), and an admonition has no picture by default as there.
 
 **New, or under another name:**
 
@@ -182,70 +306,57 @@ empty there).
 | `($object-titles-after$)` | `%figure-title-after%`, `%table-title-after%`, `%example-title-after%` |
 | `%block-start-indent%` | `%admon-indent%`, `%list-indent%`, `%term-indent%` |
 | `%body-width%` | `%text-width%` |
-| `%programlisting-size-factor%` | `%verbatim-size-factor%` |
-| `%table-rules%`, `%object-rule-thickness%` | `%table-frame-default%`, `%table-rule-thickness%`, `%table-cell-margin%` |
-| `%refentry-new-page%` | `%component-pages%`: `#f` makes the body one flow, a chapter beginning where the one before it ends |
 | the templates of the localisation | `%component-label-with-name%` (`#f` for "3" in place of "Chapter 3"), `%label-title-sep%`, `%formal-number-sep%`, `%formal-number-by-component%` |
-| a rule of one's own | `%link-color-rgb%`, `%equation-autolabel%`, `%footnote-number-restarts%` |
+| a rule of one's own | `%link-color-rgb%`, `%equation-autolabel%`, `%footnote-number-restarts%`, `%component-pages%` (`#f` makes the body one flow, a chapter beginning where the one before it ends) |
 | `%show-comments%` for `remark` alone | `%show-annotations%`, `%show-indexterms%`, `%indexterm-color-rgb%` beside it |
-| -- | `%math-font-family%`, `%graphic-max-height%`, `%verbatim-keep-lines%` |
+| what is in `info` and on no list of a title page is set nowhere | `%titlepage-shows-rest%` (`#t`: on the back of the title page) |
+| a long line of a listing runs over the margin | `%verbatim-wrap%` (`#t`: it is broken) |
+| -- | `%math-font-family%`, `%graphic-max-height%`, `%verbatim-keep-lines%`, `%linenumber-max-lines%`, `%table-frame-default%`, `%table-rule-thickness%`, `%table-cell-margin%` |
 
-**Not yet** (set as if they had their default, or the thing they steer is
-not here): `%admon-graphics%` `%admon-graphics-extension%`
-`%admon-graphics-path%` (admonitions have a word, no picture);
-`%number-programlisting-lines%` and the other `%number-*-lines%`,
-`%linenumber-length%` `%linenumber-mod%` `%linenumber-padchar%`
-`%indent-*-lines%` (no line numbers); `%callout-default-col%`
-`%callout-fancy-bug%` (a `co` is its number in parentheses; areas are not
-marked); `%page-n-columns%` `%page-column-sep%` `%titlepage-n-columns%`
-(one column); `%page-number-restart%` `%article-page-number-restart%`;
-`%figure-rules%` `%example-rules%` `%equation-rules%` and the
-`%informal*-rules%`; the `%*-title-quadding%` and `%*-subtitle-quadding%`
-(headings stand at the start, the title page in the middle);
-`%always-format-variablelist-as-table%`
-`%may-format-variablelist-as-table%` `%default-variablelist-termlength%`
-(terms stand over what they mean); `%simplelist-column-width%`;
-`%funcsynopsis-style%` `%funcsynopsis-decoration%`
-`%kr-funcsynopsis-indent%` (ANSI); `%refentry-generate-name%`
-`%refentry-keep%` `%refentry-name-font-family%` `%refentry-xref-italic%`
-`%refentry-xref-manvolnum%`; `%generate-reference-titlepage%`
-`%generate-reference-toc%`, `%generate-article-titlepage-on-separate-page%`
-and the `-on-titlepage` switches (a reference is set as a part is, an
-article's title stands at the head of its first page); `%generate-partintro-on-titlepage%`;
-`%titlepage-in-info-order%` (the title page IS in the order of the
-document); `%footnote-ulinks%`; `%honorific-punctuation%`
-`%author-othername-in-middle%`; `%content-title-end-punct%`
-`%default-title-end-punct%`; `%qanda-inherit-numeration%`;
-`%default-simplesect-level%`; `%epigraph-start-indent%`
-`%epigraph-end-indent%`; `%formal-object-title-font-weight%`
-`%table-title-font-weight%`; `%graphic-extensions%` (the engine shows PNG,
-JPEG and SVG); `%olink-outline-ext%`; `%min-leading%` `%visual-acuity%`
-`%verbatim-default-width%` `%writing-mode%`.
+**Not here, and why:**
+
+| parameter of 1.79 | why not |
+| --- | --- |
+| `tex-backend` `mif-backend` `rtf-backend` `default-backend` `(print-backend)` | the stylesheets are written for one engine and branch for none |
+| `%page-n-columns%` `%titlepage-n-columns%` `%page-column-sep%` `%page-balance-columns?%` | the engine sets one column |
+| `%writing-mode%` | the engine sets from left to right |
+| `formal-object-float` | the engine has no floats |
+| `%callout-default-col%` | the marks of the areas stand in a column of their own beside the listing, not in its lines |
+| `($table-element-list$)` | a table is made of what the document has, by the rules for its parts |
+| `%olink-outline-ext%` | an `olink` is not resolved: there is no database of other documents |
+| `biblio-citation-check` | a stylesheet for a page that is edited does not complain of a citation without an entry |
+| `image-library` `image-library-filename` | nothing in the print stylesheets of 1.79 uses them either |
+| `admon-graphic-default-extension` | one name for it: `%admon-graphics-extension%` |
+| `%programlisting-size-factor%` | one name for it: `%verbatim-size-factor%` |
 
 ## What is not here
 
 - **HTML.** These are stylesheets for pages.
-- **Footnotes at the foot of the page.** A footnote has its number where it
-  stands and its text behind its chapter: the engine's backend for PDF has
-  no foot of the page to set it at.
 - **Page numbers that go on behind a part numbered otherwise.** The pages
   before the first chapter are numbered i, ii, iii; the first chapter then
-  begins on the page its sheet is, 5 behind iv.
-- **Line numbers in listings, callout areas marked in a listing, an index
-  made from `indexterm`** (an `index` written out in the document is set;
-  an `indexterm` is shown where it stands or is nothing on the page, and
-  no index is made of the terms), text in several columns, floats,
-  hyphenation, a frame or a shade behind a block other than a table cell,
-  a listing kept on one page (asked for, and not done by the engine).
-- **`xrefstyle`, `xreflabel` beyond the label itself, `olink` resolved** (an
-  `olink` is its content, or its `targetptr`).
-- **Rules of their own for every element.** 329 of the 412 have one.
-  The rest -- most of what stands in `info`, the elements for messages,
-  tasks' finer parts, assemblies -- go to the `default` rule, which sets
-  each readably and so that it can be edited, and nothing more.
+  begins on the page its sheet is, 5 behind iv
+  (`%page-number-restart%` begins every chapter at 1).
+- **What the engine does not do yet**: text in several columns, floats,
+  hyphenation, a frame around a block (a `box` is given its background
+  and no border), a listing kept on one page and a heading kept with what
+  follows it
+  (asked for, and not done), margins that change sides on a page printed
+  on both, a mark where a long line of a listing was broken, line numbers
+  and callout marks beside a listing that is longer than a page (the row
+  of a table is not divided), a page number said once for a term that
+  stands twice on a page, a matrix (`mml:mtable` is set in a row), the
+  degree of a root in the hook of its sign.
+- **`olink` resolved** (an `olink` is its content, or its `targetptr`), and
+  the named styles of `xrefstyle` (only `select:` and `template:`).
+- **An index of anything but the alphabet the stylesheet knows.** The
+  letters of the Latin alphabet with their marks are in their order; a
+  term in another script is filed behind them, in the order of the
+  document.
 - **MathML edited on the page.** The signs of a formula are set one by one,
   each spaced by its class; a formula comes and goes as a whole. What is
-  set: `math mrow mi mn mo mtext mspace mfrac msup msub msubsup msqrt`.
+  set: `math mrow mi mn mo mtext mspace mfrac msup msub msubsup msqrt
+  mroot mover munder munderover mstyle mpadded mtable mtr mtd`
+  (`mphantom` is nothing).
 - **Places for what describes the document**: `titleabbrev`, `alt`,
   `keyword`, `subjectterm`, `biblioid`, `refmiscinfo`, `meta` take text and
   are on no page; the parts of an `indexterm` are on one only with
@@ -264,11 +375,19 @@ links, the outline of the PDF), and asks whether every element that takes
 text has a place on the pages, empty and with a text in it (`places.py`;
 once more for the parts of an index term with `%show-indexterms%`).
 `switches.py` sets `switches.xml` with each switch for index terms,
-annotations and remarks on and off; `stoppers.xml` is valid and full of
-what a stylesheet may stumble over. The files themselves are held to be
-ASCII and free of markup in their text. `../tests/editor.mjs` is the
+annotations and remarks on and off; `more.py` sets `more.xml` -- title
+pages, numbered listings, callouts, a reference page, a bibliography, an
+index made of the index terms, footnotes -- as it is and with one
+parameter after the other defined otherwise, and holds that the end of a
+sequence of pages costs no page; `stoppers.xml` is valid and full of what
+a stylesheet may stumble over. The files themselves are held to be ASCII
+and free of markup in their text (a name like that of the procedure that
+asks whether one string is before another ends in what begins a
+processing instruction), and every parameter of `param.dsl` to have its
+comment over it and its name in this file. `../tests/editor.mjs` is the
 editor over these stylesheets, under node: the commands of DocBook's
-handles, every element of the catalogue, and an index term written and
+handles, every element of the catalogue, a footnote typed into and
+clicked into at the foot of its page, and an index term written and
 edited on the page with the switch on.
 
 `names.dsl` is made anew when the document type changes:
