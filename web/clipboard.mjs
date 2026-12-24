@@ -21,7 +21,8 @@
 // three: then code, tt, kbd and samp are the mark 'code', sub and sup the
 // marks 'sub' and 'sup', and the text of an `a` with an address has that
 // address with it (a run's `href`); written, the three marks are code,
-// sub and sup. Without it they are text as before.
+// sub and sup, and the runs of one address an `a` around them. Without
+// it they are text as before.
 //
 // `from_html` reads what programs put on a clipboard, not what a browser
 // would make of a page: tags and their style attribute, with no tree and
@@ -234,20 +235,30 @@ export function to_html(paragraphs, { more = false } = {}) {
     out += kind ? '<li>' : '<p>';
     // (`more`: runs that are written alike are written as one -- code with
     // a part in it that has no tag here is one piece of code)
+    // ... and the runs of one address are one `a` around them
     let runs = paragraph.runs;
     if (more) {
       runs = [];
       for (const run of paragraph.runs) {
         const last = runs[runs.length - 1], tags = run.br ? null : (run.marks ?? []).filter(name => tags_of[name]);
-        if (last && !last.br && tags && last.marks.join() === tags.join()) last.text += run.text;
-        else runs.push(run.br ? run : { text: run.text, marks: tags });
+        if (last && !last.br && tags && last.marks.join() === tags.join() && last.href === run.href) last.text += run.text;
+        else runs.push(run.br ? run : { text: run.text, marks: tags, href: run.href });
       }
     }
+    let leading;
+    const lead = href => {
+      if (href === leading) return;
+      if (leading !== undefined) out += '</a>';
+      if (href !== undefined) out += `<a href="${escaped(href).replace(/"/g, '&quot;')}">`;
+      leading = href;
+    };
     for (const run of runs) {
-      if (run.br) { out += '<br>'; continue; }
+      if (run.br) { lead(undefined); out += '<br>'; continue; }
+      lead(more ? run.href : undefined);
       const tags = (run.marks ?? []).map(name => tags_of[name]).filter(tag => tag);
       out += tags.map(tag => `<${tag}>`).join('') + escaped(run.text) + tags.reverse().map(tag => `</${tag}>`).join('');
     }
+    lead(undefined);
     out += kind ? '</li>' : '</p>';
   }
   if (list) out += `</${tag_of[list]}>`;

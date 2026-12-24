@@ -58,7 +58,7 @@ import { from_html, to_html } from './clipboard.mjs';
 
 // the places the editor keeps in the core: the two ends of the selection,
 // and one to look around with
-const ANCHOR = 0, FOCUS = 1, SCOUT = 2;
+const ANCHOR = 0, FOCUS = 1, SCOUT = 2, LINK = 3;
 // XLink's namespace, and an address as it is written in running text
 const XLINK = 'http://www.w3.org/1999/xlink';
 const ADDRESS = /\b(?:https?:\/\/|mailto:)[^\s<>"]+/g;
@@ -137,7 +137,10 @@ export class Editor {
     // the element the editor was given for an address -- `address`:
     // { element, attribute }, else the mark `link` of the handles with
     // the attribute of it that is an address -- where the document type
-    // has it and takes it there. Without it all of that is text.
+    // has it and takes it there and every place is its own (`exact`):
+    // one element over all of that text, the marks in it; and what is
+    // copied of such an element goes out with its address. Without it
+    // all of that is text.
     this.carries = carries;
     this.address = address;
     this.address_form = undefined;
@@ -3221,6 +3224,11 @@ export class Editor {
     // (the paragraphs whose text does not keep its lines)
     const flowing = new Set();
     let keeps = false;
+    // (`carries`: text in the element for an address has that address
+    // with it -- the addresses of the elements that are open, null for
+    // an element that has none)
+    const form = this.carries ? await this.#address() : null, leads = [];
+    const led = () => leads.findLast(address => address !== null);
     for (const token of await this.core.selected_tokens()) {
       if (shown.length > 0) {
         if (token.close && empty !== null && empty === shown[0].name) {
@@ -3243,15 +3251,17 @@ export class Editor {
         // (an element may be one mark or another by an attribute: bold
         // AND italic is one of them in the other)
         open.push(this.#mark_of(token.open, token.attributes));
+        leads.push(form && token.open === form.element && token.attributes?.[form.attribute] ? token.attributes[form.attribute] : null);
         if (token.open === this.line_break) current.runs.push({ br: true });
       } else if (token.close) {
         open.pop();
+        leads.pop();
         if (nested >= 0 && open.length < nested) { nested = -1; resume = true; }
       } else {
         on();
         if (!keeps) flowing.add(current);
-        const marks = Array.from(new Set(open.filter(handle => handle)));
-        current.runs.push({ text: token.text, marks });
+        const marks = Array.from(new Set(open.filter(handle => handle))), href = led();
+        current.runs.push(href === undefined ? { text: token.text, marks } : { text: token.text, marks, href });
       }
     }
     // (`flowed`: a run of white space of the file is the one space the
@@ -3330,13 +3340,29 @@ export class Editor {
       if (!first && !(this.held && (listed || known) && await this.core.held(this.list_names)
         ? await this.core.item_break(this.list_names) : await this.core.break_paragraph())) await breaks();
       if (!first) any = true;
+      // (the text of a link: its runs, whatever marks they have, are ONE
+      // element for the address -- the place before the first of them is
+      // kept through what the marks do, and the element is laid from
+      // there to the caret when the last of them has come in. Only where
+      // every place is its own, `exact`: where text goes on as the
+      // character before it is, what is typed behind a link is typed
+      // into it, and the text of a link comes in as text.)
+      const form = this.carries && this.exact && paragraph.runs.some(run => run.href) ? await this.#address() : null;
+      let leading = null;
+      const led = async () => { if (leading !== null) { await this.#linked(form, leading); leading = null; } };
       for (const run of paragraph.runs) {
-        if (run.br) { if (await breaks()) any = true; continue; }
-        if (run.text === '' || !await this.core.type(run.text)) continue;
+        if (run.br) { await led(); if (await breaks()) any = true; continue; }
+        if (run.text === '') continue;
+        if (leading !== null && run.href !== leading) await led();
+        if (form && run.href && leading === null) {
+          const here = await this.core.kept(FOCUS);
+          if (await this.core.keep(LINK, here.holder, here.at, false)) leading = run.href;
+        }
+        if (!await this.core.type(run.text)) continue;
         any = true;
         await this.#marks_typed(Array.from(run.text).length, run.marks ?? []);
-        if (run.href && this.carries) await this.#linked(Array.from(run.text).length, run.href);
       }
+      await led();
       if (known && (!first || bare)) {
         if (!this.held) await this.core.list_on(known.list, known.item, this.plain, this.list_names);
         // (an item that holds its paragraph: one of this list it is
@@ -3372,18 +3398,34 @@ export class Editor {
     return this.address_form;
   }
 
-  // the `count` characters just typed before the caret lead to an
-  // address: in the element for one, where the document takes it there
-  async #linked(count, href) {
-    const form = await this.#address();
-    if (!form) return;
-    const focus = await this.core.kept(FOCUS);
-    await this.core.keep(ANCHOR, focus.holder, focus.at - count, false);
-    if (await this.core.mark(form.element)) {
+  // What came in between the place kept as LINK and the caret leads to
+  // an address: ONE element for it around all of that -- the text and the
+  // marks laid in it --, where the document takes it there; the caret
+  // behind it. (The two places are taken out of the marks they ended up
+  // in: what is selected begins and ends in one element then.)
+  async #linked(form, href) {
+    const core = this.core;
+    let from = await core.kept(LINK), to = await core.kept(FOCUS);
+    await core.forget(LINK);
+    if (!from || !to) return false;
+    const above = async holder => { const out = [holder]; for (let n = await core.parent(holder); n >= 0; n = await core.parent(n)) out.push(n); return out; };
+    const up = await above(from.holder), common = (await above(to.holder)).find(n => up.includes(n));
+    if (common === undefined) return false;
+    while (from.holder !== common && from.at === 0) from = { holder: await core.parent(from.holder), at: await core.offset(from.holder) };
+    while (to.holder !== common && to.at === await core.units(to.holder)) to = { holder: await core.parent(to.holder), at: await core.offset(to.holder) + 1 };
+    if (from.holder !== common || to.holder !== common || to.at <= from.at) return false;
+    let made = false;
+    await core.keep(ANCHOR, from.holder, from.at, false);
+    await core.keep(FOCUS, to.holder, to.at, true);
+    if (await core.mark(form.element)) {
       const whole = await this.element_selected();
-      if (!(whole && whole.name === form.element && await this.core.set_attribute(whole.node, form.attribute, href))) await this.core.unmark(form.element);
+      if (whole && whole.name === form.element && await core.set_attribute(whole.node, form.attribute, href)) {
+        await core.keep(FOCUS, await core.parent(whole.node), await core.offset(whole.node) + 1, true);
+        made = true;
+      } else await core.unmark(form.element);
     }
     await this.#collapse();
+    return made;
   }
 
   // HTML put in at the caret: what of it this editor has elements for

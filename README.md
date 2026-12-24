@@ -1011,7 +1011,11 @@ host's editor copies as the file has it, as before
 the handles, sub and sup as theirs, and go out so; the text of a link
 comes in as the element the handles name for an address (`address`:
 DocBook's `link` with `xlink:href`) where the document type has it, and
-as text where it has not. The Enter key in a heading behind which the
+as text where it has not -- one element over exactly that text, whatever
+marks it has in it (the place before its first character is kept through
+what the marks do; a link with bold text in it began some characters too
+early), and what is copied of such an element goes out as `a` with its
+address. The Enter key in a heading behind which the
 document type takes no paragraph -- the title of a book -- goes on to the
 next place for text behind it, the title of the first chapter (`onward`;
 nothing is made: a book without a chapter refuses the key as before). An
@@ -1023,9 +1027,9 @@ word were one word). In a window narrower than a page the pages are
 scaled to fit, down to seven tenths, as they are beside the stylesheet.
 Held in `tests/web/walked.mjs` -- each switch against a host's editor --,
 `tests/web/notes.mjs`, `tests/web/shown.mjs`, `Check.test_copied_as_set`
-and `Check.test_spell_addresses`, and looked at in a browser. Not here: a
-link that is copied goes out as its text, without its address; a link
-over text with two marks comes in as two links; a page up or down in a
+and `Check.test_spell_addresses`, and looked at in a browser. Not here: the
+text of a link put in where text goes on as the character before it is
+(an editor without `exact`) is text; a page up or down in a
 book whose pages differ much in their lines is not the page the window
 goes.
 
@@ -2537,7 +2541,9 @@ also works; the parameters of those stylesheets,
 the list taken from `docbook/dsssl/param.dsl` and its README when the
 chapter is made (an example holds that the chapter has every one), with
 what the switches show and hide, how the pages are numbered, what stays on
-one page, shades and frames, text in columns, an index made of the index
+one page, a long line of a listing broken with its sign and what is left
+of it further in (the book says at its first such line that the sign is
+not typed), shades and frames, text in columns, an index made of the index
 terms and set in columns, where a footnote stands, and words parted by
 pattern files the example writes itself -- by the engine as a program and
 on the application's pages --, as examples say it; and a stylesheet of one's own over them --

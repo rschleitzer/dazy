@@ -41,6 +41,14 @@ const files = {};
   }
 })(root);
 const handles = JSON.parse(readFileSync(handles_path, 'utf8'));
+// (the book's document type has no element for an address: one is declared here, with what stands in a line in it)
+{
+  const inline = '<!ENTITY % inline "#PCDATA|';
+  const dtd = new TextDecoder().decode(files['/work/docbook.dtd']);
+  if (!dtd.includes(inline)) stop('the document type of the book has no entity for what stands in a line');
+  files['/work/docbook.dtd'] = new TextEncoder().encode(dtd.replace(inline, inline + 'link|') + '<!ELEMENT link (#PCDATA|emphasis|code|subscript)*>\n<!ATTLIST link href CDATA #IMPLIED>\n');
+}
+const address = { element: 'link', attribute: 'href' };
 const source = new TextDecoder().decode(files['/work/docbook.xml']);
 const core_module = await WebAssembly.compile(readFileSync(join(core_dir, 'core.wasm'))), engine_module = await WebAssembly.compile(readFileSync(join(engine_dir, 'engine.wasm')));
 
@@ -58,7 +66,9 @@ async function editor_with(more) {
   return { core, editor, all, saying, select };
 }
 // (the application's handles have a mark `sub` from the hints of the document type)
-const host = await editor_with({}), app = await editor_with({ exact: true, stops: true, written: true, flowed: true, carries: true, onward: true, marks: { ...handles.marks, sub: 'subscript' } });
+const host = await editor_with({}), app = await editor_with({ exact: true, stops: true, written: true, flowed: true, carries: true, onward: true, address, marks: { ...handles.marks, sub: 'subscript' } });
+// (and an editor that carries more without every place being its own: text goes on as the character before it)
+const loose = await editor_with({ carries: true, address });
 
 // ---- what is copied: as the file has it, and as the page sets it ----
 for (const [who, e] of [['a host', host], ['the application', app]]) {
@@ -93,7 +103,7 @@ check(JSON.stringify(from_html(rich)) === JSON.stringify([{ list: null, runs: [{
 {
   const read = from_html(rich, { more: true });
   check(read[0].runs.map(r => `${r.text}|${r.marks.join('+')}|${r.href ?? ''}`).join('/') === 'Run ||/tool|code|/ with H||/2|sub|/O and ||/the help||https://tool.example/help/.||', `read for an editor that carries more: ${JSON.stringify(read)}`);
-  check(to_html(read, { more: true }) === '<p>Run <code>tool</code> with H<sub>2</sub>O and the help.</p>' && to_html(read) === '<p>Run tool with H2O and the help.</p>', `and written: ${to_html(read, { more: true })}`);
+  check(to_html(read, { more: true }) === '<p>Run <code>tool</code> with H<sub>2</sub>O and <a href="https://tool.example/help">the help</a>.</p>' && to_html(read) === '<p>Run tool with H2O and the help.</p>', `and written: ${to_html(read, { more: true })}`);
 }
 for (const [who, e] of [['a host', host], ['the application', app]]) {
   const para = await e.saying('Its only paragraph.');
@@ -101,9 +111,51 @@ for (const [who, e] of [['a host', host], ['the application', app]]) {
   check(await e.editor.paste_html(rich), `${who} takes HTML`);
   const now = await e.core.xml(para);
   if (e === host) check(now === '<para>Its only paragraph.Run tool with H2O and the help.</para>', `as text: ${now}`);
-  // (this document type has no element for an address: the text of a link is text)
-  else check(now === '<para>Its only paragraph.Run <code>tool</code> with H<subscript>2</subscript>O and the help.</para>', `with code as code and what is set low as that: ${now}`);
+  // (the text of a link is in the element for an address, behind the text before it)
+  else check(now === '<para>Its only paragraph.Run <code>tool</code> with H<subscript>2</subscript>O and <link href="https://tool.example/help">the help</link>.</para>', `with code as code and what is set low as that: ${now}`);
   await e.editor.undo();
+}
+
+// ---- the text of a link with marks in it: ONE link over exactly that text ----
+{
+  const to = 'https://tool.example/a?b=1&c="d"', a = `<a href="${to.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">`, at = `<link href="${to.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">`;
+  const strong = '<emphasis role="strong">', cases = [
+    ['a mark that is all of it', `<p>one ${a}<b>bold</b></a> two</p>`, `one ${at}${strong}bold</emphasis></link> two`, `<p>one ${a}<b>bold</b></a> two</p>`],
+    ['a mark behind plain text', `<p>${a}plain <b>bold</b></a></p>`, `${at}plain ${strong}bold</emphasis></link>`, `<p>${a}plain <b>bold</b></a></p>`],
+    ['a mark before plain text', `<p>x ${a}<i>slanted</i> plain</a>.</p>`, `x ${at}<emphasis>slanted</emphasis> plain</link>.`, `<p>x ${a}<i>slanted</i> plain</a>.</p>`],
+    ['two marks', `<p>one ${a}<b>bold</b> <i>both</i> <code>c</code></a> two</p>`, `one ${at}${strong}bold</emphasis> <emphasis>both</emphasis> <code>c</code></link> two`, `<p>one ${a}<b>bold</b> <i>both</i> <code>c</code></a> two</p>`],
+    ['two links side by side', `<p>${a}first</a><a href="https://tool.example/b">second <b>b</b></a> end</p>`, `${at}first</link><link href="https://tool.example/b">second ${strong}b</emphasis></link> end`, `<p>${a}first</a><a href="https://tool.example/b">second <b>b</b></a> end</p>`],
+  ];
+  for (const [who, e] of [['every place its own', app], ['text going on as the character before it', loose]]) {
+    for (const [what, html, linked, back] of cases) {
+      // (where text goes on as the character before it, the text of a link is text, with its marks)
+      const expected = e === app ? linked : linked.replace(/<link[^>]*>|<\/link>/g, '');
+      const para = await e.saying('Its only paragraph.');
+      await e.core.keep(0, para, await e.core.units(para), true); await e.core.keep(1, para, await e.core.units(para), true);
+      await e.editor.enter();
+      check(await e.editor.paste_html(html), `${who}, ${what}: taken`);
+      const { focus } = await e.editor.selection(), made = await e.core.block_of(focus.holder), now = (await e.core.xml(made)).replace(/^<para>|<\/para>$/g, '');
+      check(now === expected, `${who}, ${what}: one link over exactly its text, the marks in it: ${now}`);
+      // (and what is copied of it says the address again)
+      await e.select(made);
+      if (e === app) check(await e.editor.copy_html() === back, `${who}, ${what}: copied, the link goes out with its address: ${await e.editor.copy_html()}`);
+      await e.editor.undo(); await e.editor.undo();
+      check((await e.core.xml(para)) === '<para>Its only paragraph.</para>' && !(await e.core.xml()).includes('<link'), `${who}, ${what}: taken back`);
+    }
+  }
+  // (put into the text of a link that is there, plain text stays text of that link)
+  {
+    const e = loose, para = await e.saying('Its only paragraph.');
+    await e.core.keep(0, para, await e.core.units(para), true); await e.core.keep(1, para, await e.core.units(para), true);
+    await e.core.type(' there');
+    await e.core.keep(0, para, await e.core.units(para) - 5, true);
+    check(await e.core.mark('link'), 'a link laid by hand');
+    const link = (await e.all('link'))[0];
+    await e.core.keep(0, link, 2, true); await e.core.keep(1, link, 2, true);
+    await e.editor.paste_html('<p>XY</p>');
+    check((await e.core.xml(link)).includes('>thXYere</link>'), `plain text put into a link that is there is text of it: ${await e.core.xml(link)}`);
+    while (await e.core.can_undo()) await e.editor.undo();
+  }
 }
 
 // ---- the Enter key in a heading behind which no paragraph may stand ----
@@ -144,4 +196,4 @@ if (failed > 0) {
   for (const text of failures) console.log(`  ${text}`);
   process.exit(1);
 }
-console.log(`dazy-walked: PASS (${checks} checks: a paragraph copied as its file has it by a host, and as the page sets it by an editor that is told to -- a run of white space one space, a reference the text the page shows for it, lines kept where text keeps them; HTML read and written with code and what is set low for an editor that carries them, and as ever for one that does not; the Enter key at the end of a book's title refused, or on to the title of the first chapter; a level command refused says which it was)`);
+console.log(`dazy-walked: PASS (${checks} checks: a paragraph copied as its file has it by a host, and as the page sets it by an editor that is told to -- a run of white space one space, a reference the text the page shows for it, lines kept where text keeps them; HTML read and written with code and what is set low for an editor that carries them, and as ever for one that does not; the text of a link with one mark, with two and beside another link put in as one link over exactly that text, and copied with its address; the Enter key at the end of a book's title refused, or on to the title of the first chapter; a level command refused says which it was)`);
