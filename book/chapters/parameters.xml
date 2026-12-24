@@ -72,15 +72,15 @@ the heading of the section: "1.1. Tide Tables", 15.15 pt
 the title of the figure: "Figure 1.1. The harbour at low water"
 the listing: 9.45 pt in Courier
 the reference to the figure: "Figure 1.1" in #00408c
-the pages: 3, numbered i, ii, 3
-a line of the contents: "Chapter 1. Tides ... 3"
-a line of the contents: "1.1. Tide Tables ... 3"</screen>
+the pages: 3, numbered i, ii, 1
+a line of the contents: "Chapter 1. Tides ... 1"
+a line of the contents: "1.1. Tide Tables ... 1"</screen>
     <para>Those are the defaults in short: A4 with margins of 25
       millimetres, a text of 10.5 points with its lines 1.3 sizes apart,
       chapters called <quote>Chapter</quote> and numbered, sections
       numbered through their chapter, figures too, references in a dark
       blue. The pages before the first chapter are numbered i, ii; the
-      chapter begins on page 3.</para>
+      chapter begins on the third sheet, which is page 1.</para>
     <note>
       <para>The faces named in these outputs, Times-Roman, Helvetica-Bold
         and Courier, are the standard faces of a PDF, which the examples
@@ -146,9 +146,9 @@ the heading of the section: "Tide Tables", 13.71 pt
 the title of the figure: "Figure 1.1 The harbour at low water"
 the listing: 8.55 pt in Courier
 the reference to the figure: "Figure 1.1" in #000000
-the pages: 3, numbered i, ii, 3
-a line of the contents: "1 Tides ... 3"
-a line of the contents: "Tide Tables ... 3"</screen>
+the pages: 3, numbered i, ii, 1
+a line of the contents: "1 Tides ... 1"
+a line of the contents: "Tide Tables ... 1"</screen>
     <para>Three things are worth seeing in that output.</para>
     <itemizedlist>
       <listitem>
@@ -185,14 +185,14 @@ a line of the contents: "Tide Tables ... 3"</screen>
         <option>-V</option> and the definition. Run on the guide with
         nothing given, with another paper, for printing on both sides,
         and with two definitions:</para>
-      <screen>(nothing given): 210 x 297 mm, the text 10.5 pt, the number of page 3 104.2 mm
+      <screen>(nothing given): 210 x 297 mm, the text 10.5 pt, the number of page 1 104.2 mm
     from the left edge
 -V (define %paper-type% "A5"): 148 x 210 mm, the text 10.5 pt, the number of
-    page 3 73.2 mm from the left edge
+    page 1 73.2 mm from the left edge
 -V (define %two-side% #t): 210 x 297 mm, the text 10.5 pt, the number of page
-    3 183.3 mm from the left edge
+    1 183.3 mm from the left edge
 -V (define %paper-type% "A5") -V (define %bf-size% 9pt): 148 x 210 mm, the
-    text 9 pt, the number of page 3 73.3 mm from the left edge</screen>
+    text 9 pt, the number of page 1 73.3 mm from the left edge</screen>
       <para>The page number moves to the outer edge of a right-hand page
         when the book is printed on both sides. The application has no
         such switch for one sitting: what its pages are set with is the
@@ -316,6 +316,18 @@ a line of the contents: "Tide Tables ... 3"</screen>
         </listitem>
       </varlistentry>
       <varlistentry>
+        <term><code>%page-numbers-begin-with-text%</code><indexterm><primary>%page-numbers-begin-with-text%</primary></indexterm></term>
+        <listitem>
+          <para>Do the pages of the text begin at 1, behind the
+            pages before it that are numbered i, ii, iii, and go
+            on from chapter to chapter? <code>#f</code>: every
+            page has the number of its place in the book (5
+            behind iv) – for an engine that does not go on
+            counting behind a sequence that began anew.</para>
+          <programlisting>(define %page-numbers-begin-with-text% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
         <term><code>%page-number-restart%</code><indexterm><primary>%page-number-restart%</primary></indexterm></term>
         <listitem>
           <para>Do the pages of every chapter begin at 1 again?</para>
@@ -328,6 +340,36 @@ a line of the contents: "Tide Tables ... 3"</screen>
           <para>Do the pages of every article of a book begin at 1
             again?</para>
           <programlisting>(define %article-page-number-restart% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%page-n-columns%</code><indexterm><primary>%page-n-columns%</primary></indexterm></term>
+        <listitem>
+          <para>How many columns the text of a page has.</para>
+          <programlisting>(define %page-n-columns% 1)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%titlepage-n-columns%</code><indexterm><primary>%titlepage-n-columns%</primary></indexterm></term>
+        <listitem>
+          <para>How many columns a title page has.</para>
+          <programlisting>(define %titlepage-n-columns% 1)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%page-column-sep%</code><indexterm><primary>%page-column-sep%</primary></indexterm></term>
+        <listitem>
+          <para>The room between two columns.</para>
+          <programlisting>(define %page-column-sep% 0.5in)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%page-balance-columns?%</code><indexterm><primary>%page-balance-columns?%</primary></indexterm></term>
+        <listitem>
+          <para>Are the columns of the last page of a chapter, and
+            those of an index, of one height? (It takes the
+            engine a while for a long index.)</para>
+          <programlisting>(define %page-balance-columns?% #f)</programlisting>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -504,9 +546,11 @@ a line of the contents: "Tide Tables ... 3"</screen>
       <varlistentry>
         <term><code>%hyphenation%</code><indexterm><primary>%hyphenation%</primary></indexterm></term>
         <listitem>
-          <para>Are words divided at the end of a line? (Asked of
-            the engine; its backend for PDF does not divide
-            yet.)</para>
+          <para>Are words divided at the end of a line? By the
+            patterns of the language an element says (xml:lang),
+            which the engine reads from the directories named in
+            DAZZLE_HYPHENATION; a language it finds no patterns
+            for is left whole.</para>
           <programlisting>(define %hyphenation% #f)</programlisting>
         </listitem>
       </varlistentry>
@@ -1165,11 +1209,13 @@ a line of the contents: "Tide Tables ... 3"</screen>
       <varlistentry>
         <term><code>%verbatim-keep-lines%</code><indexterm><primary>%verbatim-keep-lines%</primary></indexterm></term>
         <listitem>
-          <para>A listing of no more lines than this asks to stand
-            on ONE page; a longer one is divided where a page
-            ends. <code>#f</code>: none asks. (The engine's
-            backend for PDF does not keep yet.)</para>
-          <programlisting>(define %verbatim-keep-lines% 30)</programlisting>
+          <para>A listing of no more lines than this stands on ONE
+            page – where the rest of a page does not hold it, it
+            begins the next --; a longer one is divided where a
+            page ends. <code>#f</code>: every listing is
+            divided, as 1.79 does. (The larger the number, the
+            more room is left at the feet of pages.)</para>
+          <programlisting>(define %verbatim-keep-lines% 10)</programlisting>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -1249,11 +1295,12 @@ a line of the contents: "Tide Tables ... 3"</screen>
       <varlistentry>
         <term><code>%linenumber-max-lines%</code><indexterm><primary>%linenumber-max-lines%</primary></indexterm></term>
         <listitem>
-          <para>A listing of more lines than this is not numbered:
-            the numbers are a column beside the listing, and the
-            engine does not divide the row of a table between
-            two pages.</para>
-          <programlisting>(define %linenumber-max-lines% 45)</programlisting>
+          <para>A listing of more lines than this is not numbered;
+            <code>#f</code>: every one is. (The numbers are a
+            column beside the listing, a table of one row: a
+            number here is for an engine that does not divide a
+            row no page holds.)</para>
+          <programlisting>(define %linenumber-max-lines% #f)</programlisting>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -1365,9 +1412,8 @@ a line of the contents: "Tide Tables ... 3"</screen>
       <varlistentry>
         <term><code>%refentry-keep%</code><indexterm><primary>%refentry-keep%</primary></indexterm></term>
         <listitem>
-          <para>Does a reference page ask to stay on one page?
-            (Asked of the engine; its backend for PDF does not
-            keep yet.)</para>
+          <para>Does a reference page stay on one page, where it is
+            no longer than one?</para>
           <programlisting>(define %refentry-keep% #t)</programlisting>
         </listitem>
       </varlistentry>
@@ -1392,6 +1438,31 @@ a line of the contents: "Tide Tables ... 3"</screen>
   <section xml:id="param-bibliographies-and-glossaries">
     <title>Bibliographies and Glossaries</title>
     <variablelist>
+      <varlistentry>
+        <term><code>%index-columns%</code><indexterm><primary>%index-columns%</primary></indexterm></term>
+        <listitem>
+          <para>How many columns an index has, under its heading.</para>
+          <programlisting>(define %index-columns% 2)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%index-column-sep%</code><indexterm><primary>%index-column-sep%</primary></indexterm></term>
+        <listitem>
+          <para>The room between the columns of an index.</para>
+          <programlisting>(define %index-column-sep% 18pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%index-repeat-primary%</code><indexterm><primary>%index-repeat-primary%</primary></indexterm></term>
+        <listitem>
+          <para>Is the word of an entry of the index said again
+            where its lines go on, on the next page? Only in an
+            index of one column (<code>%index-columns%</code>
+            1): the entry is a table then, and the engine does
+            not take a table from one column to the next.</para>
+          <programlisting>(define %index-repeat-primary% #f)</programlisting>
+        </listitem>
+      </varlistentry>
       <varlistentry>
         <term><code>%index-file-by-letters%</code><indexterm><primary>%index-file-by-letters%</primary></indexterm></term>
         <listitem>
@@ -1510,6 +1581,58 @@ a line of the contents: "Tide Tables ... 3"</screen>
         <listitem>
           <para>A picture is never higher than this.</para>
           <programlisting>(define %graphic-max-height% 180mm)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-frames-and-shades">
+    <title>Frames and Shades</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%shade-verbatim%</code><indexterm><primary>%shade-verbatim%</primary></indexterm></term>
+        <listitem>
+          <para>Has a listing a shade behind it? (1.79 has the name
+            for HTML.)</para>
+          <programlisting>(define %shade-verbatim% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%shade-verbatim-color-rgb%</code><indexterm><primary>%shade-verbatim-color-rgb%</primary></indexterm></term>
+        <listitem>
+          <para>The colour of that shade, as three numbers from 0 to
+            1 for red, green and blue.</para>
+          <programlisting>(define %shade-verbatim-color-rgb% '(0.94 0.94 0.94))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%sidebar-frame%</code><indexterm><primary>%sidebar-frame%</primary></indexterm></term>
+        <listitem>
+          <para>Has a sidebar a frame around it? <code>#f</code>: a
+            fine line over it and one under it.</para>
+          <programlisting>(define %sidebar-frame% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%admon-frame%</code><indexterm><primary>%admon-frame%</primary></indexterm></term>
+        <listitem>
+          <para>Has an admonition – a note, a tip, a warning – a
+            frame around it?</para>
+          <programlisting>(define %admon-frame% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%frame-thickness%</code><indexterm><primary>%frame-thickness%</primary></indexterm></term>
+        <listitem>
+          <para>How thick those frames are.</para>
+          <programlisting>(define %frame-thickness% 0.5pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%frame-margin%</code><indexterm><primary>%frame-margin%</primary></indexterm></term>
+        <listitem>
+          <para>The room between a frame or the edge of a shade and
+            what is in it.</para>
+          <programlisting>(define %frame-margin% 4pt)</programlisting>
         </listitem>
       </varlistentry>
     </variablelist>
@@ -1720,13 +1843,14 @@ a line of the contents: "Tide Tables ... 3"</screen>
       <code>index</code> at its end:</para>
     <screen>opened: 0
 index terms shown where they stand: 0; the index is on page 4, the last of 4:
+  2
   Index
   P
   ports
-  west, 3   [its number leads into section &gt; note &gt; para &gt; indexterm &gt;
+  west, 1   [its number leads into section &gt; note &gt; para &gt; indexterm &gt;
       primary]
   T
-  tides, 3   [its number leads into para &gt; indexterm &gt; primary]
+  tides, 1   [its number leads into para &gt; indexterm &gt; primary]
 a click on "ports" in the index: the caret is in book &gt; chapter &gt; section &gt;
     note &gt; para &gt; indexterm &gt; primary</screen>
     <para>The number of a page is a link in the PDF, and in the
@@ -1802,7 +1926,11 @@ a click on "ports" in the index: the caret is in book &gt; chapter &gt; section 
         <code>%two-side%</code> <code>%page-number-restart%</code>
         <code>%article-page-number-restart%</code>
         <code>%chap-app-running-heads%</code>
-        <code>%chap-app-running-head-autolabel%</code></para>
+        <code>%chap-app-running-head-autolabel%</code>
+        <code>%page-n-columns%</code>
+        <code>%titlepage-n-columns%</code>
+        <code>%page-column-sep%</code>
+        <code>%page-balance-columns?%</code></para>
     </listitem>
     <listitem>
       <para><emphasis>type:</emphasis> <code>%body-font-family%</code>
@@ -1984,8 +2112,12 @@ a click on "ports" in the index: the caret is in book &gt; chapter &gt; section 
     room between lines is asked (<code>%min-leading%</code>
     <code>#f</code>; 2pt), the mark of a callout is a number in
     parentheses (<code>%callout-fancy-bug%</code> <code>#f</code>: few
-    fonts have the circles), and an admonition has no picture by default
-    as there.</para>
+    fonts have the circles), an admonition has no picture by default as
+    there, a short listing stays on one page
+    (<code>%verbatim-keep-lines%</code> <code>10</code>; 1.79 keeps
+    none), and the columns of an index are balanced only where
+    <code>%page-balance-columns?%</code> says so (1.79 sets its index in
+    two columns too).</para>
   <para><emphasis role="strong">New, or under another name:</emphasis></para>
   <informaltable>
     <tgroup cols="2">
@@ -2041,6 +2173,22 @@ a click on "ports" in the index: the caret is in book &gt; chapter &gt; section 
           <entry><code>%index-file-by-letters%</code>, for the index made of the index terms</entry>
         </row>
         <row>
+          <entry>the pages begin anew at the first chapter, always</entry>
+          <entry><code>%page-numbers-begin-with-text%</code> (<code>#t</code>: i, ii before the text, then 1, 2, 3 through the chapters)</entry>
+        </row>
+        <row>
+          <entry>the index in two columns, always</entry>
+          <entry><code>%index-columns%</code>, <code>%index-column-sep%</code>, <code>%index-repeat-primary%</code></entry>
+        </row>
+        <row>
+          <entry><code>%shade-verbatim%</code> of the HTML stylesheets</entry>
+          <entry><code>%shade-verbatim%</code> for pages, with <code>%shade-verbatim-color-rgb%</code></entry>
+        </row>
+        <row>
+          <entry>a sidebar and an admonition between lines or bare</entry>
+          <entry><code>%sidebar-frame%</code>, <code>%admon-frame%</code>, <code>%frame-thickness%</code>, <code>%frame-margin%</code></entry>
+        </row>
+        <row>
           <entry>–</entry>
           <entry><code>%math-font-family%</code>, <code>%graphic-max-height%</code>, <code>%verbatim-keep-lines%</code>, <code>%linenumber-max-lines%</code>, <code>%table-frame-default%</code>, <code>%table-rule-thickness%</code>, <code>%table-cell-margin%</code></entry>
         </row>
@@ -2060,10 +2208,6 @@ a click on "ports" in the index: the caret is in book &gt; chapter &gt; section 
         <row>
           <entry><code>tex-backend</code> <code>mif-backend</code> <code>rtf-backend</code> <code>default-backend</code> <code>(print-backend)</code></entry>
           <entry>the stylesheets are written for one engine and branch for none</entry>
-        </row>
-        <row>
-          <entry><code>%page-n-columns%</code> <code>%titlepage-n-columns%</code> <code>%page-column-sep%</code> <code>%page-balance-columns?%</code></entry>
-          <entry>the engine sets one column</entry>
         </row>
         <row>
           <entry><code>%writing-mode%</code></entry>

@@ -7,6 +7,13 @@
 //   const said = await page.evaluate('document.title');
 //   await page.close();
 //
+// And the application itself, started at a directory (run.sh says in
+// DAZY_APP where it was built):
+//
+//   const app = await application(directory);   // { url, stop }
+//   const page = await open(app.url);            // an address in place of a file
+//   ... await page.close(); app.stop();
+//
 // The browser is CHROME (run.sh finds one), started with a profile of its
 // own in a scratch directory, which goes with it. Needs a node that has
 // WebSocket (22).
@@ -21,10 +28,32 @@ const HERE = fileURLToPath(new URL('.', import.meta.url));
 const TYPES = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css' };
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 // the keys a driver names: [code, virtual key, text]
-const KEYS = { Enter: ['Enter', 13, '\r'], End: ['End', 35], Home: ['Home', 36], ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39], Backspace: ['Backspace', 8] };
+const KEYS = { Enter: ['Enter', 13, '\r'], End: ['End', 35], Home: ['Home', 36], ArrowLeft: ['ArrowLeft', 37], ArrowUp: ['ArrowUp', 38], ArrowRight: ['ArrowRight', 39], ArrowDown: ['ArrowDown', 40], Backspace: ['Backspace', 8], Escape: ['Escape', 27] };
 // Alt 1, Ctrl 2, Meta 4, Shift 8; the key of the commands is Meta on a Mac
 export const COMMAND = process.platform === 'darwin' ? 4 : 2;
 
+// THE APPLICATION at a directory: the program run.sh names (DAZY_APP: the
+// directory app/build.sh wrote), started on a port the system gives, with
+// a directory of its own for what it keeps for its user and no dialog of
+// the system. { url, stop }.
+export async function application(directory, ...more) {
+  const keeps = mkdtempSync(join(tmpdir(), 'dazy-book-keeps-'));
+  const program = spawn(join(process.env.DAZY_APP, 'dazy'), [directory, '--port', '0', ...more], { env: { ...process.env, XDG_CONFIG_HOME: keeps, DAZY_DIALOG: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let said = '';
+  program.stdout.on('data', data => { said += data; });
+  program.stderr.on('data', data => { said += data; });
+  const stop = () => { program.kill(); try { rmSync(keeps, { recursive: true, force: true }); } catch {} };
+  for (let i = 0; i < 100; i++) {
+    await sleep(100);
+    const url = /dazy: (http\S+)/.exec(said)?.[1];
+    if (url) return { url, stop };
+    if (program.exitCode !== null) break;
+  }
+  stop();
+  throw new Error('the program did not say its address: ' + said.trim());
+}
+
+// `path`: a file of this directory, or an address (the application's)
 export async function open(path, { width = 1100, height = 900 } = {}) {
   // the files of this directory, over HTTP on this machine alone
   const server = createServer((request, answer) => {
@@ -50,7 +79,7 @@ export async function open(path, { width = 1100, height = 900 } = {}) {
       try { port = Number(readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]); } catch {}
     }
     if (!port) throw new Error('the browser did not say its debugging port');
-    const url = `http://127.0.0.1:${server.address().port}/${path}`;
+    const url = /^http:/.test(path) ? path : `http://127.0.0.1:${server.address().port}/${path}`;
     const target = await (await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(url)}`, { method: 'PUT' })).json();
     const socket = new WebSocket(target.webSocketDebuggerUrl);
     await new Promise((done, fail) => { socket.addEventListener('open', done); socket.addEventListener('error', fail); });

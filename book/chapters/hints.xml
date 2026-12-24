@@ -233,20 +233,23 @@ Something beside the matter; with type warning: what must not be missed</screen>
     <screen>made for the document type memo: 8 elements by a role, 1 that holds text, 3
     that hold elements, 1 that holds nothing; left over: 0
 its rules:
+  (mode contents-title
+  (mode contents-line
+  (mode page-of
   (mode mark-alone
   (element ul
   (element ol
   (element item (item))
   (element subject (heading 1))
-  (element (section title) (heading (+ 1 (nested "section"))))
+  (element (section title) (section-heading (+ 1 (nested "section"))))
   (element title (caption))
   (element p
   (element pre
   (element em
   (element code
-  (element memo (process-children))
+  (element memo (division))
+  (element section (division))
   (element note (process-children))
-  (element section (process-children))
   (element see (reference "to"))
 set with it: status 0, 1 page
   1   [Times-Roman 8.925; the stylesheet's]
@@ -254,13 +257,13 @@ set with it: status 0, 1 page
   The archive moves to the new machine on Friday. Nothing is lost, but for an
       hour nothing can be saved.   [Times-Roman 10.5, Times-Italic 10.5,
       Times-Bold 10.5; the document's]
-  Before the move   [Helvetica-Bold 13.125; the document's]
+  1 Before the move   [Helvetica-Bold 13.125; both]
   Close what you have open and run sync once.   [Times-Roman 10.5, Courier
       9.45; the document's]
   • Texts are copied as they are.   [Times-Roman 10.5; both]
   • Pictures are copied last.   [Times-Roman 10.5; both]
-  After the move   [Helvetica-Bold 13.125; the document's]
-  Open the archive again as Before the move left it.   [Times-Roman 10.5;
+  2 After the move   [Helvetica-Bold 13.125; both]
+  Open the archive again as 1 Before the move left it.   [Times-Roman 10.5;
       both]
   Do not open it before the hour is over.   [Times-Roman 10.5; the document's]
   $ archive open   [Courier 9.45; the document's]
@@ -310,7 +313,7 @@ Enter at the end of the second item: 3 bullets on the page, the caret behind
     <para>are answered with six errors</para>
     <screen>&lt;?ed element="remark" tip="A remark"?&gt;: no element "remark" is declared
 &lt;?ed attlist="note" attr="type" value="danger" tip="Harm is possible"?&gt;: "danger" is no value "type" of "note" is declared to take
-&lt;?ed element="em" role="heavy"?&gt;: "heavy" is no role (bold, italic, underline, strike, sub, sup, code, link, break, paragraph, heading, list-ordered, list-unordered, list-item, quote, codeblock, table, row, cell, image, figure)
+&lt;?ed element="em" role="heavy"?&gt;: "heavy" is no role (bold, italic, underline, strike, sub, sup, code, link, break, footnote, reference, paragraph, heading, caption, list-ordered, list-unordered, list-item, list-terms, term, definition, quote, note, codeblock, table, table-head, table-foot, row, cell, column, image, figure, meta, title-page)
 &lt;?ed element="item" context="p" tip="An item in a paragraph"?&gt;: "p" does not take "item"
 &lt;?ed element="code" tip=unquoted?&gt;: not read from "tip=unquoted": name="value" is expected
 the list "ul" takes no element that is a list-item</screen>

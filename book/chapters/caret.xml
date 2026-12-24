@@ -196,7 +196,10 @@
       paragraphs become one. Here the document type speaks for the first
       time. Two paragraphs are joined only if the result is valid; a
       paragraph is not joined to a heading that cannot hold what the
-      paragraph holds. At the beginning of a list item, of a heading, or
+      paragraph holds. Where the heading can, it is: <keycap>Backspace</keycap>
+      at the beginning of the first paragraph under a heading makes the
+      paragraph the end of that heading, and one undo makes it a
+      paragraph again. At the beginning of a list item, of a heading, or
       of a term, <keycap>Backspace</keycap> does something more specific,
       which <xref linkend="blocks"/> describes.</para>
   </section>
@@ -253,7 +256,9 @@
     <para>One thing to take back is one thing you did: a run of typing up
       to the next movement or command, or one command however much it
       changed, such as replacing every occurrence of a word. The caret
-      and the selection come back with the text.</para>
+      comes back with the text. What a command was laid over, the words
+      made italic for instance, is selected again; what was typed over
+      comes back as text, not selected.</para>
     <para>Undo is exact. When everything has been taken back, the
       document is, character for character, the one you opened.</para>
   </section>
@@ -274,7 +279,8 @@
         <term>As plain text</term>
         <listitem>
           <para>What is copied has a line for every paragraph. When text
-            is pasted, every line of it becomes a paragraph of its own;
+            is pasted, its first line goes on in the paragraph of the
+            caret and every further line becomes a paragraph of its own;
             where the document takes no second paragraph (in a heading,
             for instance) the lines follow each other behind a
             space.</para>
@@ -308,9 +314,10 @@
     <para>The document type decides after every step. A command that
       would leave an invalid document changes nothing, and the page says
       why, in a line beside the buttons that stays until your next key.
-      The line names the element that objects and what it would
-      take:</para>
-    <screen>not done: book takes no text there -- it takes title, subtitle, info, ...</screen>
+      The line names the element that objects and the first of what it
+      would take. This is the Enter key in the title of a book, which
+      would make a paragraph where a book has none:</para>
+    <screen>not done: book does not take para there -- it takes titleabbrev, subtitle, info, glossary, bibliography, index, toc, dedication</screen>
     <para>Other reasons you may read there:</para>
     <itemizedlist>
       <listitem>

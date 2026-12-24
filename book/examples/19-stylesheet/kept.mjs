@@ -22,7 +22,8 @@ const pages = async text => {
   if (opened.status !== 0) throw new Error(opened.messages);
   return { core, editor, shown: shown_of(editor.description) };
 };
-const told = shown => ['Moving the archive', 'Before the move', 'The archive moves', 'Do not open it'].map(start => { const l = shown.find(l => l.text.startsWith(start)); return `"${start}" ${l.faces.split(', ')[0].split(' ')[1]} pt, ${Math.round(l.x / 72 * 25.4)} mm from the left`; }).join('; ');
+// (a heading may have its number before it: the made stylesheet counts them)
+const told = shown => ['Moving the archive', 'Before the move', 'The archive moves', 'Do not open it'].map(start => { const l = shown.find(l => l.text.replace(/^[0-9.]+ /, '').startsWith(start)); return `"${start}" ${l.faces.split(', ')[0].split(' ')[1]} pt, ${Math.round(l.x / 72 * 25.4)} mm from the left`; }).join('; ');
 console.log('as it was made:', told((await pages(made.text)).shown));
 
 // a size, and a rule written out as the stylesheet says how

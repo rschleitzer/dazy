@@ -2420,7 +2420,9 @@ The examples of these parts were run as they are printed: every hint read
 by the reader against a document type, the handles and the commands
 through an editor under node, two pages in a browser, the stylesheets set
 and edited, a stylesheet for DocBook with the language server for DSSSL
-and the document it sets. Those examples lie under `book/examples/`, a directory for a
+and the document it sets, and a first book made in the application itself
+by clicks and keys -- an empty directory, the button that begins a book,
+a title, a heading, two paragraphs, a word made bold, the book saved. Those examples lie under `book/examples/`, a directory for a
 chapter by its number: the files the chapter shows -- the memo with its
 document type, hints, handles and stylesheets, the notice of a host, the
 two pages, a harbour guide in DocBook with two stylesheets over the dazy
@@ -2432,9 +2434,18 @@ for DocBook that `docbook/outfit.py` of this tree writes for them (`OUTFIT`
 for another one; where the outfit's stamp does not hold its files are laid
 by hand); what needs the document type of DocBook 5.0 and the 1.79
 stylesheets beside the book, an outfit with a stamp that holds, the
-language server beside the engine, or a browser for the two pages, is
+language server beside the engine, a browser for the pages, or the
+application (`DAZY_APP` for one already built by `app/build.sh`; without
+it the runner builds one when the first command needs it), is
 skipped by name where that is not there (two commands are held against
-DocBook 5.0 and 1.79: what also works). The chapters of these parts are
+DocBook 5.0 and 1.79: what also works). The part for an author was gone
+through in the application built from the tree, key by key and click by
+click in a browser without a window, and says what happened there: where
+a card takes the keyboard and where it leaves it in the text, which of
+three names a catalogue marks, how the arrow keys go through a footnote,
+what is copied over a reference, what the menu of a misspelled word
+holds, how a file of the directory is asked for, and how a book begun in
+an empty directory is gone on with. The chapters of these parts are
 made from templates in `book/src/` by `book/tools/build.py`, which takes
 every listing from those files and some of the outputs from what was
 recorded (`--check` says whether a chapter is what its template gives: one

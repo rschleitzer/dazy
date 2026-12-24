@@ -17,8 +17,12 @@
 #   OUTFIT       the script that writes the outfit for DocBook (default:
 #                docbook/outfit.py of this tree), with the outfit beside it
 #   NODE         the node to run with (default: the one on the PATH)
-#   CHROME       the browser the two pages are opened in (default: a Chrome
+#   CHROME       the browser the pages are opened in (default: a Chrome
 #                or Chromium where one usually is)
+#   DAZY_APP     a directory with the application already built, as
+#                app/build.sh writes it (out-dir/dazy); without it the
+#                application is built here when the first command needs
+#                it, with the engine of the pieces
 #
 # A directory holds the examples of one chapter, by the chapter's number:
 #
@@ -40,7 +44,8 @@
 #                    its stamp), and the files of the chapter -- with
 #                    node on the PATH, and the script in DAZY_OUTFIT.
 #                    A line `# needs: docbook`, `# needs: outfit`,
-#                    `# needs: server` or `# needs: chrome` in it: the
+#                    `# needs: server`, `# needs: chrome` or `# needs:
+#                    application` in it (several in one line): the
 #                    command is SKIPPED by name where that is not there --
 #                    the document type of DocBook 5.0 and the DocBook
 #                    DSSSL Stylesheets 1.79 beside the book
@@ -48,7 +53,9 @@
 #                    not in the repository), an outfit whose stamp holds
 #                    (while its files are worked on the copy is laid by
 #                    hand, without a stamp) and python3, the language
-#                    server for DSSSL beside the engine, or a browser
+#                    server for DSSSL beside the engine, a browser, or
+#                    the application itself (the program and its page,
+#                    in DAZY_APP for the command)
 #   expected/        what the commands of the directory gave:
 #     name.out       what name.cmd wrote to the standard output
 #     name.err       what it wrote to the standard error (no file: nothing)
@@ -178,6 +185,24 @@ fi
 if [ -n "$chrome" ] && ! "$NODE" -e 'process.exit(typeof WebSocket === "function" ? 0 : 1)' 2>/dev/null; then chrome=; fi
 export CHROME="$chrome"
 
+# (the application itself, for an example that goes through it as its user
+# does: DAZY_APP, or built here once, when the first command needs it)
+app="${DAZY_APP:-}"
+app_asked=
+the_application() {
+  [ -z "$app_asked" ] || return 0
+  app_asked=1
+  if [ -n "$app" ]; then
+    [ -x "$app/dazy" ] || app=
+  else
+    local scaly="${SCALY:-$(command -v scaly 2>/dev/null)}"
+    if [ -n "$scaly" ] && ( cd "$ROOT" && DAZZLE_WEB="${DAZZLE_WEB:-$pieces}" app/build.sh "$WORK/app" "$scaly" ) > "$WORK/app.log" 2>&1 && [ -x "$WORK/app/dazy" ]; then
+      app="$WORK/app"
+    fi
+  fi
+  export DAZY_APP="$app"
+}
+
 if [ $# -gt 0 ]; then
   DIRS=("$@")
 else
@@ -206,6 +231,7 @@ pass() {
       case " $need " in *" outfit "*) if [ -z "$outfit" ]; then skipped+=("$name/$base (the outfit's stamp does not hold, or no python3: python3 docbook/outfit.py --check)"); continue; fi ;; esac
       case " $need " in *" server "*) if [ -z "$server" ]; then skipped+=("$name/$base (no language server for DSSSL beside the engine)"); continue; fi ;; esac
       case " $need " in *" chrome "*) if [ -z "$chrome" ]; then skipped+=("$name/$base (no browser, or a node without WebSocket: set CHROME)"); continue; fi ;; esac
+      case " $need " in *" application "*) the_application; if [ -z "$app" ]; then skipped+=("$name/$base (no application: set DAZY_APP to a directory app/build.sh wrote, or SCALY to build one)"); continue; fi ;; esac
       if [ -z "$any" ]; then
         any=1
         cp -R "$BASE" "$run"
