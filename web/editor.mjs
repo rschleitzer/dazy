@@ -1586,15 +1586,28 @@ export class Editor {
   // the level of the section it is in: that one ends before it, and what
   // followed the paragraph there is the new one's. Where the section it is
   // in would be left with its heading alone -- or the caret is in none --
-  // the new one is a section IN it. One command to take back.
+  // the new one is a section IN it. One command to take back. (Whether it
+  // would be left so is looked at here and not left to the document type:
+  // one that takes a section of a title alone would take it.)
   async section() {
     if (!this.sections || !await this.core.kept(FOCUS)) return false;
     this.typing = false;
     await this.core.group();
     const ladder = await this.#ladder();
+    const first = await this.#heads();
     if (!await this.core.section_here(ladder, this.sections.title, this.plain)) return false;
-    await this.core.section_level(ladder, true);
+    if (!first) await this.core.section_level(ladder, true);
     await this.set();
+    return true;
+  }
+
+  // whether the paragraph of the caret is the first thing its section
+  // holds behind its heading
+  async #heads() {
+    const block = await this.core.block_of((await this.core.kept(FOCUS)).holder);
+    if (block < 0) return false;
+    for (let node = await this.core.first(await this.core.parent(block)); node >= 0 && node !== block; node = await this.core.next(node))
+      if (await this.core.kind(node) === 1 && await this.core.name(node) !== this.sections.title) return false;
     return true;
   }
 
@@ -2496,6 +2509,18 @@ export class Editor {
       return this.#changed();
     }
     const other = this.enter_as[name];
+    // (at the end of a heading under which an empty paragraph stands --
+    // the one that came in with it: on into that one, and no second)
+    if (other && focus.holder === block && focus.at === await this.core.units(block) && !await this.selected()) {
+      const under = await this.core.next(block);
+      if (under >= 0 && await this.core.kind(under) === 1 && await this.core.name(under) === other && await this.core.units(under) === 0
+        && await this.core.keep(FOCUS, under, 0, true)) {
+        await this.#collapse();
+        await this.#away();
+        this.bound = 'after';
+        return true;
+      }
+    }
     if (!(other ? await this.core.break_paragraph_as(other) : await this.core.break_paragraph())) return false;
     await this.#changed();
     this.bound = 'after';

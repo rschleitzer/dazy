@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE article PUBLIC "-//dazy//DTD DocBook V5.2.1-Based Variant dazy V1.0//EN" "../dazy.dtd">
+<!-- Attributes new since DocBook 5.0: on every element outputformat, those
+     of RDFa Lite and those of transclusion; the labels and arcs of XLink
+     and more types of link; and the scattered ones. -->
+<article xmlns="http://docbook.org/ns/docbook"
+         xmlns:xlink="http://www.w3.org/1999/xlink"
+         xmlns:trans="http://docbook.org/ns/transclusion"
+         version="5.2" class="other" otherclass="letter"
+         vocab="https://schema.org/" typeof="Article"
+         prefix="dc: http://purl.org/dc/terms/">
+  <info>
+    <title property="name">Attributes</title>
+    <author resource="#ada" typeof="Person">
+      <personname property="name">Ada Lovelace</personname>
+    </author>
+    <othercredit class="proofreader"><personname>A reader</personname></othercredit>
+    <biblioid class="istc">A02-2009-000004BE-A</biblioid>
+    <extendedlink xlink:type="extended" xlink:role="http://example.org/role" xlink:title="Two places">
+      <locator xlink:type="locator" xlink:href="#here" xlink:label="here"/>
+      <locator xlink:type="locator" xlink:href="#there" xlink:label="there" xlink:title="There"/>
+      <arc xlink:type="arc" xlink:from="here" xlink:to="there" xlink:show="replace" xlink:actuate="onRequest"/>
+      <link xlink:href="https://example.org/"/>
+    </extendedlink>
+  </info>
+  <para outputformat="print">Only in print.</para>
+  <para outputformat="online" trans:idfixup="suffix" trans:suffix="-a" trans:linkscope="local">Only on a screen.</para>
+  <para trans:idfixup="auto" trans:linkscope="near">A <phrase xlink:type="resource" xlink:label="here">resource</phrase>,
+    a <phrase xlink:type="title">title</phrase>, a
+    <link xlink:type="simple" xlink:href="https://example.org/" xlink:show="new">simple link</link>,
+    a key <keycap function="altgr">AltGr</keycap> and <keycap function="return">Return</keycap>,
+    an <systemitem class="interface">eth0</systemitem>, a
+    <systemitem class="securitycontext">user_u</systemitem> and an
+    <systemitem class="other" otherclass="queue">mail</systemitem>, a
+    <citetitle pubwork="other" otherpubwork="leaflet">leaflet</citetitle> and a
+    <type class="union">number</type>.</para>
+  <para trans:idfixup="none" trans:linkscope="global">And <phrase trans:linkscope="user">the last</phrase>.</para>
+  <section class="legal">
+    <title>A section of a class</title>
+    <para>Text.</para>
+  </section>
+  <section>
+    <title>Tables</title>
+    <table type="data" rowheader="headers">
+      <title>A table</title>
+      <tgroup cols="2">
+        <colspec colname="a" rowheader="firstcol"/>
+        <colspec colname="b" rowheader="norowheader"/>
+        <thead>
+          <row><entry xml:id="h1" scope="col">One</entry><entry xml:id="h2" scope="colgroup">Two</entry></row>
+        </thead>
+        <tbody>
+          <row><entry scope="row">1</entry><entry headers="h1 h2">2</entry></row>
+          <row><entry scope="rowgroup">3</entry><entry headers="h2">4</entry></row>
+        </tbody>
+      </tgroup>
+    </table>
+    <informaltable type="data" rowheader="headers">
+      <tgroup cols="1">
+        <colspec rowheader="headers"/>
+        <tbody><row><entry>1</entry></row></tbody>
+      </tgroup>
+    </informaltable>
+  </section>
+  <section>
+    <title>An index</title>
+    <para>A word<indexterm><primary>word</primary><see class="normal">term</see></indexterm> and
+      another<indexterm><primary>another</primary><seealso class="under">word</seealso></indexterm>.</para>
+    <bibliography>
+      <biblioentry pubwork="other" otherpubwork="leaflet"><title>A leaflet</title></biblioentry>
+      <bibliomixed pubwork="book"><title>A book</title></bibliomixed>
+    </bibliography>
+  </section>
+  <appendix>
+    <title>Numbered sections of a class</title>
+    <sect1 class="other" otherclass="minutes">
+      <title>Level one</title>
+      <sect2 class="legal"><title>Two</title>
+        <sect3 class="legal"><title>Three</title>
+          <sect4 class="legal"><title>Four</title>
+            <sect5 class="other" otherclass="clause"><title>Five</title></sect5>
+          </sect4>
+        </sect3>
+      </sect2>
+    </sect1>
+  </appendix>
+</article>

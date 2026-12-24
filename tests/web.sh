@@ -25,6 +25,11 @@
 # written, read by a second core as the same, its file set as the pages
 # shown.
 #
+# And once more against DocBook as it is declared (docbook/dazy.dtd, some
+# four hundred elements where the fixture's document type has three dozen):
+# the same commands, and what only that one has -- titles that must be
+# there, attributes that must be given.
+#
 # With an engine that keeps what it made (dazzle's Session): docbook.mjs
 # once more, and tests/web/keys.mjs -- the same keys drawn by chance given
 # to an editor with such an engine and to one whose engine sets the whole
@@ -40,7 +45,8 @@
 # tests/web/hints.mjs: the processing instructions `ed` of a document type
 # -- tips and what a hand calls its elements -- read with it, held against
 # it, and made the editor's handles; DocBook's (app/handles/docbook.ed)
-# laid under a DocBook document; the icons of the roles.
+# laid under a DocBook document, and held strictly against DocBook's own
+# document type (docbook/dazy.dtd); the icons of the roles.
 #
 # The engine: DAZZLE_WEB names a directory with engine.wasm, engine.mjs,
 # library.mjs and wasi.mjs (what dazzle's web/build.sh dazzle <dir> writes);
@@ -102,9 +108,14 @@ files=$?
 # the commands of a hand over a document of DocBook's shape
 "$NODE" --no-warnings tests/web/docbook.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
 docbook=$?
-# ... and again with an engine that keeps what it made
+# ... against DocBook as it is declared
+"$NODE" --no-warnings tests/web/docbook.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json docbook/dazy.dtd
+declared=$?
+# ... and again with an engine that keeps what it made, against both
 "$NODE" --no-warnings tests/web/docbook.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json kept
 kept=$?
+"$NODE" --no-warnings tests/web/docbook.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json kept docbook/dazy.dtd
+[ $? -eq 0 ] || kept=1
 "$NODE" --no-warnings tests/web/keys.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
 keys=$?
 # a key far into a long book
@@ -120,6 +131,6 @@ links=$?
 "$NODE" --no-warnings tests/web/exact.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
 exact=$?
 # what a document type says to whoever edits its documents
-"$NODE" --no-warnings tests/web/hints.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.ed app/handles/docbook.json
+"$NODE" --no-warnings tests/web/hints.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.ed app/handles/docbook.json docbook/dazy.dtd
 hints=$?
-[ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]
+[ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$declared" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]

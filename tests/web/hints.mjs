@@ -3,7 +3,7 @@
 // document type, held against it, and made the editor's handles and the
 // tips of a list to choose from.
 //
-//   node hints.mjs <core-dir> <engine-dir> <data-dir> [<docbook.ed> <docbook.json>]
+//   node hints.mjs <core-dir> <engine-dir> <data-dir> [<docbook.ed> <docbook.json> [<docbook's .dtd>]]
 //
 // The letter, with a document type that says what its elements are for --
 // in a file of its own, as a document type is: the hints are read where
@@ -13,7 +13,9 @@
 // With the two files of the application: DocBook's hints, laid under a
 // DocBook document whose document type says nothing -- held against the
 // document type of the fixture, which has a part of DocBook's elements --,
-// and the icons of their roles.
+// and the icons of their roles. With DocBook's own document type named
+// (docbook/dazy.dtd): the same hints held against THAT one strictly --
+// none of them about what DocBook has not.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,7 +33,7 @@ const engine_wasi = await load(engine_dir, 'wasi.mjs');
 const { Editor, prolog_of } = await load(core_dir, 'editor.mjs');
 const { hints_of, read_hints, handles_of, tips_of, parse_hint, catalogue_of, lines_of, ROLES } = await load(core_dir, 'hints.mjs');
 const { icons_of, ICONS } = await load(core_dir, 'icons.mjs');
-const [ed_path, docbook_handles_path] = process.argv.slice(5, 7);
+const [ed_path, docbook_handles_path, docbook_dtd] = process.argv.slice(5, 8);
 
 const failures = [];
 let checks = 0, failed = 0;
@@ -273,6 +275,28 @@ if (ed_path) {
   check(await editor.toggle('sub') && (await docbook.xml(para)).includes('<subscript/>') && (await editor.marks_now()).sub === true && (await editor.caret()).ink?.height < (upright.ink?.height ?? upright.height),
     `the mark "sub" of the hints, switched with nothing selected: its element, and the caret small -- ${(await docbook.xml(para)).slice(0, 50)}`);
   check(await editor.toggle('sub') && await docbook.xml(para) === whole, 'and gone again');
+}
+
+// ---- ... and held strictly against DocBook as it is declared: every hint is about what it has ----
+if (ed_path && docbook_dtd) {
+  const under = lines_of(readFileSync(resolve(ed_path), 'utf8'));
+  const whole = new Core(core_module, { cwd: '/work', files: new core_wasi.MemoryFiles({
+    '/work/whole.dtd': readFileSync(resolve(docbook_dtd)), '/work/xml.dcl': files['/work/xml.dcl'],
+    '/work/whole.xml': new TextEncoder().encode('<?xml version="1.0"?>\n<!DOCTYPE book SYSTEM "whole.dtd">\n<book><title>A book</title></book>\n') }) });
+  const opened = await whole.open('whole.xml', { declaration: 'xml.dcl' });
+  check(opened.status === 0, `a book of DocBook's own document type is opened: ${opened.messages}`);
+  const elements = await whole.elements_declared(), names = new Set(elements.map(e => e.name)), attributes = {};
+  for (const line of under) for (const name of [parse_hint(line).given.element, parse_hint(line).given.attlist])
+    if (name !== undefined && names.has(name) && !(name in attributes)) attributes[name] = await whole.declared_named(name);
+  const strict = read_hints(under, { elements, attributes });
+  check(elements.length > 380 && strict.errors.length === 0 && strict.warnings.length === 0 && strict.passed === 0,
+    `DocBook's hints held strictly against its ${elements.length} elements: ${[...strict.errors, ...strict.warnings].join(' / ').slice(0, 400)}`);
+  const made = handles_of(strict, { elements, attributes });
+  check(made.left.length === 0 && made.handles.paragraph === 'para' && made.handles.marks.sup === 'superscript' && made.handles.lists.numbers.list === 'orderedlist', 'and every role of them makes a handle there');
+  // the elements that are DocBook's since 5.0 and that a hand takes have a tip too
+  const tips = tips_of(strict);
+  const since = ['danger', 'formalgroup', 'topic', 'buildtarget', 'enumname', 'macroname', 'typedefname', 'unionname', 'templatename'];
+  check(since.every(name => names.has(name) && tips.element(name) !== null), `tips for what DocBook has since 5.0: ${since.filter(name => !names.has(name) || tips.element(name) === null).join(' ')}`);
 }
 
 if (failed > 0) {

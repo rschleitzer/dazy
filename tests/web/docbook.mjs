@@ -3,7 +3,7 @@
 // (app/handles/docbook.json) and pages made as the stylesheets for DocBook
 // make theirs (tests/data/docbook.dsl).
 //
-//   node docbook.mjs <core-dir> <engine-dir> <data-dir> <handles.json>
+//   node docbook.mjs <core-dir> <engine-dir> <data-dir> <handles.json> [kept] [<a .dtd>]
 //
 // Every command is worked through the editor, as a key or a button works
 // it. After each one the round is gone: the document is valid; it is
@@ -18,7 +18,19 @@ import process from 'node:process';
 const [core_dir, engine_dir, root, handles_path] = process.argv.slice(2, 6).map(p => resolve(p));
 // 'kept': the editor's engine keeps what it made (dazzle's Session) -- the
 // stylesheet read once, the pages one by one, a key set from the pages kept
-const kept = process.argv[6] === 'kept';
+const kept = process.argv.slice(6).includes('kept');
+// A document type named: the document is held against THAT one in place of
+// the fixture's -- DocBook as it is declared, some hundred elements, where
+// the fixture's has the three dozen the document uses. The document is the
+// same but for what DocBook writes otherwise (`shaped`).
+const real = process.argv.slice(6).find(given => given.endsWith('.dtd'));
+const shaped = text => real === undefined ? text
+  : text.replaceAll(' id="', ' xml:id="').replaceAll(' lang="', ' xml:lang="').replaceAll('<math>', '<mathphrase>').replaceAll('</math>', '</mathphrase>');
+// (the attributes of an element are said in the order they are declared
+// in, which is another in every document type: held in the order of
+// their names where the document type is not the fixture's)
+const ordered = text => real === undefined ? text
+  : text.replace(/<([^\s<>\/!?]+)((?:\s+[^\s=<>\/]+="[^"]*")+)(\s*\/?)>/g, (_, name, attributes, end) => `<${name} ${attributes.trim().match(/[^\s=]+="[^"]*"/g).sort().join(' ')}${end}>`);
 if (!handles_path) {
   console.log('usage: node docbook.mjs <core-dir> <engine-dir> <data-dir> <handles.json>');
   process.exit(2);
@@ -43,6 +55,10 @@ const files = {};
     else files['/work/' + relative(root, path)] = readFileSync(path);
   }
 })(root);
+if (real !== undefined) {
+  files['/work/docbook.dtd'] = readFileSync(resolve(real));
+  files['/work/docbook.xml'] = new TextEncoder().encode(shaped(new TextDecoder().decode(files['/work/docbook.xml'])));
+}
 const handles = JSON.parse(readFileSync(handles_path, 'utf8'));
 const source = new TextDecoder().decode(files['/work/docbook.xml']);
 const core_module = await WebAssembly.compile(readFileSync(join(core_dir, 'core.wasm')));
@@ -124,7 +140,7 @@ async function worked(what, command, expected, at_once = false) {
   const written = await round(what, at_once);
   if (expected !== undefined) {
     const now = await xml();
-    check(now.includes(expected), `${what}: the document has no ${expected}`);
+    check(ordered(now).includes(ordered(shaped(expected))), `${what}: the document has no ${shaped(expected)}`);
   }
   return written;
 }
@@ -235,6 +251,13 @@ await round('opened');
   await caret('Its only paragraph.', 4);
   await worked('a paragraph the heading of a section behind the one it is in', () => editor.section(),
     '<sect2 id="deeper"><title>A section in a section</title><para>Its first.</para></sect2><sect2><title>Its only paragraph.</title><para/></sect2></sect1>');
+  // the Enter key at the end of that heading: on into the empty paragraph that came with it -- no second one
+  {
+    const with_one = await xml();
+    await caret('Its only paragraph.', 19);
+    check(await editor.enter() && await xml() === with_one && await core.name((await core.kept(1)).holder) === 'para' && (await core.kept(1)).at === 0 && !await editor.selected(),
+      'the Enter key at the end of a heading goes into the empty paragraph under it');
+  }
   // ... one deeper: the last section in the one before it; and out again
   await worked('a section one deeper', () => editor.section_level(1),
     '<para>Its first.</para><sect3><title>Its only paragraph.</title><para/></sect3></sect2></sect1>');
@@ -458,12 +481,15 @@ await round('opened');
   const para = await caret('Before the list.', 6);
   let offered = await editor.catalogue();
   const of = name => offered.find(o => o.name === name);
-  check(of('emphasis')?.text && of('emphasis')?.made && !of('para') && !of('note'), `at the caret in a paragraph: ${offered.map(o => o.name).join(' ')}`);
-  check(of('xref') && of('xref').required.join() === 'linkend' && !of('xref').text, `a reference must have what it refers to: ${JSON.stringify(of('xref'))}`);
+  // (DocBook's paragraph takes a note, a list, a table: only a paragraph it does not take)
+  check(of('emphasis')?.text && of('emphasis')?.made && !of('para') && (real !== undefined || !of('note')), `at the caret in a paragraph: ${offered.map(o => o.name).join(' ')}`);
+  // (DocBook itself takes a reference with one of two attributes, which a document type declares as two that may be missing)
+  check(of('xref') && (real !== undefined || of('xref').required.join() === 'linkend') && !of('xref').text, `a reference must have what it refers to: ${JSON.stringify(of('xref'))}`);
   const behind = { node: para, side: 'behind' };
   offered = await editor.catalogue(behind);
   check(of('para')?.made && of('note')?.made && of('itemizedlist')?.made && !of('emphasis') && !of('title'), `behind a paragraph: ${offered.map(o => o.name).join(' ')}`);
-  check(of('figure') && !of('figure').made && of('informaltable') && !of('informaltable').made, 'a figure and a table are taken there, and not made by the catalogue');
+  // (the fixture's figure and table must hold what the catalogue does not make; DocBook's are made, a figure with its title)
+  check(of('figure') && of('informaltable') && (real !== undefined || (!of('figure').made && !of('informaltable').made)), 'a figure and a table are taken there, and not made by the catalogue');
   check((await editor.declared_named('xref')).find(a => a.name === 'linkend')?.refers === true, 'what a reference refers to is declared so');
   // an element comes in with the least it must hold, the caret in it
   let written = await worked('a note behind a paragraph', () => editor.make('note', { where: behind }), '<para>Before the list.</para><note><para/></note>');
@@ -483,7 +509,7 @@ await round('opened');
   await worked('over what is selected', () => editor.mark_named('subscript'), '<para><subscript>Before</subscript><keycap>K</keycap> the list.</para>');
   // a reference: not without the attribute it must have
   await caret('One.', 4);
-  check(!await editor.make('xref'), 'a reference without what it refers to is refused');
+  if (real === undefined) check(!await editor.make('xref'), 'a reference without what it refers to is refused');
   check(!await editor.make('xref', { attributes: { linkend: 'nowhere' } }), 'a reference to what is not there is refused');
   await worked('a reference with it', () => editor.make('xref', { attributes: { linkend: 'second' } }), '<para>One.<xref linkend="second"/></para>');
   await worked('typed behind it', () => editor.insert('!'), '<xref linkend="second"/>!</para>');
@@ -520,7 +546,7 @@ await round('opened');
   const of_para = list => list.filter(w => w.from.holder === para);
   const before = of_para(wrong).map(w => w.word).join(' ');
   check(before === 'Before list', `the words of a paragraph that are not in the dictionary: ${before}`);
-  await worked('a paragraph said to be in another language', () => editor.set_attribute_of(para, 'lang', 'de'), '<para lang="de">Before the list.</para>');
+  await worked('a paragraph said to be in another language', () => editor.set_attribute_of(para, real === undefined ? 'lang' : 'xml:lang', 'de'), '<para lang="de">Before the list.</para>');
   wrong = await wrong_words();
   check(of_para(wrong).length === 0, 'a paragraph in a language no dictionary is for is not looked at');
   // ... until there is a dictionary for its language: held against that one
@@ -679,7 +705,10 @@ await round('opened');
   let picked = await editor.elements_selected();
   check(picked && picked.holder === sect && picked.to - picked.from === 1 && picked.first === 'para' && picked.last === 'para', `the paragraph is what is selected: ${JSON.stringify(picked)}`);
   let around = await editor.wrappers();
-  check(around.map(w => w.name).join() === 'note' && around[0].made && around[0].before.length === 0 && around[0].behind.length === 0, `a note can be laid around a paragraph of a section, and nothing else: ${JSON.stringify(around)}`);
+  // (in the fixture nothing else; DocBook has more that holds a paragraph -- and a section is not among it)
+  const note_only = list => real === undefined ? list.map(w => w.name).join() === 'note' : list.some(w => w.name === 'note') && !list.some(w => w.name === 'sect2' || w.name === 'para');
+  const laid_by = (list, name) => list.find(w => w.name === name) ?? {};
+  check(note_only(around) && laid_by(around, 'note').made && laid_by(around, 'note').before.length === 0 && laid_by(around, 'note').behind.length === 0, `a note can be laid around a paragraph of a section, and nothing else: ${JSON.stringify(around)}`);
   check(!await editor.wrap_in('sect2') && await file() === original, 'a section is not laid around the paragraph alone');
   await worked('a note around the paragraph', () => editor.wrap_in('note'), '<note><para>Before the list.</para></note><itemizedlist>', true);
   picked = await editor.elements_selected();
@@ -698,7 +727,7 @@ await round('opened');
   await editor.line(1, { extend: true });
   await editor.line(1, { extend: true });
   around = await editor.wrappers();
-  check(around.map(w => w.name).join() === 'sect2' && around[0].made && around[0].before.join() === 'title' && around[0].behind.length === 0, `a section can be laid around the paragraph and the list, with a title: ${JSON.stringify(around)}`);
+  check((real === undefined ? around.map(w => w.name).join() === 'sect2' : !around.some(w => w.name === 'sect1' || w.name === 'sect3')) && laid_by(around, 'sect2').made && laid_by(around, 'sect2').before.join() === 'title' && laid_by(around, 'sect2').behind.length === 0, `a section can be laid around the paragraph and the list, with a title: ${JSON.stringify(around)}`);
   await worked('a section around both', () => editor.wrap_in('sect2'), '<sect2><title/><para>Before the list.</para><itemizedlist>');
   check(await editor.between() === null && await core.name((await core.kept(1)).holder) === 'title' && !await editor.selected(), 'the caret is in the title that came with it');
   await worked('its heading typed', () => editor.insert('Laid around'), '<sect2><title>Laid around</title><para>Before the list.</para>');
@@ -707,8 +736,9 @@ await round('opened');
   check(await file() === original, 'taken back: the file as it was');
   // one element named, whatever is selected; and what the document does not take
   around = await editor.wrappers({ node: para });
-  check(around.map(w => w.name).join() === 'note', `the same asked of the paragraph by its node: ${JSON.stringify(around)}`);
-  check((await editor.wrappers({ node: title })).length === 0, 'nothing is laid around the title of a section');
+  check(note_only(around), `the same asked of the paragraph by its node: ${JSON.stringify(around)}`);
+  // (but DocBook's `info`, which holds a title in the place of one)
+  check((await editor.wrappers({ node: title })).map(w => w.name).join() === (real === undefined ? '' : 'info'), 'nothing is laid around the title of a section');
   const deeper = await core.parent(await saying('A section in a section'));
   const refusals = await core.refusals();
   check(!await editor.unwrap_element(deeper) && await core.refusals() > refusals && await file() === original, 'the tags of a section do not go where its title would stand among paragraphs, and it is said why');
@@ -737,6 +767,63 @@ await round('opened');
   check(levels.length === 1 && levels[0].name === 'book' && levels[0].holds && levels[0].begins === "A book of DocBook's shape", `the document holds its one element: ${JSON.stringify(levels)}`);
   const in_sect = await core.children(sect);
   check(in_sect.map(c => c.name).join() === 'title,para,itemizedlist,sect2' && in_sect[1].text && !in_sect[1].holds && in_sect[2].begins === 'The first item.', `the elements of a section: ${JSON.stringify(in_sect)}`);
+}
+
+// ---- DocBook as it is declared: titles that must be there, attributes that must be given ----
+if (real !== undefined) {
+  const original = await file();
+  const chapter_title = await saying('Paragraphs and what is in them'), chapter = await core.parent(chapter_title);
+  // a chapter, a figure, an example come in with their title, and the caret is in it
+  await worked('a chapter behind a chapter', () => editor.make('chapter', { where: { node: chapter, side: 'behind' } }), '</chapter><chapter><title/></chapter><chapter xml:id="second">');
+  check(await core.name((await core.kept(1)).holder) === 'title' && await editor.between() === null, 'the caret is in the title a chapter came with');
+  await worked('its title typed', () => editor.insert('New'), '<chapter><title>New</title></chapter>');
+  await worked('the Enter key in it: a paragraph under the heading', () => editor.enter(), '<chapter><title>New</title><para/></chapter>');
+  await worked('typed there', () => editor.insert('Text.'), '<chapter><title>New</title><para>Text.</para></chapter>');
+  const para = await saying('Before the list.');
+  for (const name of ['figure', 'example']) {
+    await worked(`${name === 'figure' ? 'a figure' : 'an example'} behind a paragraph`, () => editor.make(name, { where: { node: para, side: 'behind' } }), `<para>Before the list.</para><${name}><title/><para/></${name}>`);
+    check(await core.name((await core.kept(1)).holder) === 'title', `the caret is in the title of the ${name}`);
+    await worked('its title typed', () => editor.insert('Named'), `<${name}><title>Named</title><para/></${name}>`);
+    check(await editor.enter() && (await xml()).includes(`<${name}><title>Named</title><para/></${name}>`) && await core.name((await core.kept(1)).holder) === 'para', 'the Enter key there: on into the paragraph that came with it');
+    await editor.undo();
+    await editor.undo();
+  }
+  // a title that must be there does not go, and it is said what the element must begin with; one that may be missing goes
+  let refusals = await core.refusals();
+  check(!await editor.erase_element(chapter_title) && await core.refusals() > refusals, 'the title of a chapter does not go');
+  let why = await core.refusal();
+  check(why.missed && why.missed.takes.includes('title') && await core.name(why.node) === 'chapter', `and it is said that a chapter takes a title there: ${JSON.stringify(why.missed)}`);
+  const figure_title = await saying('A picture with a title');
+  check(!await editor.erase_element(figure_title) && !await editor.unwrap_element(figure_title), 'nor the title of a figure, nor its tags');
+  await worked('the title of a note goes: it may be missing', async () => editor.erase_element(await saying('A note')), '<note><para>What a note says is a paragraph in it.</para></note>');
+  await editor.undo();
+  // a second title is not offered and not taken; what DocBook has beside a title is
+  let offered = await editor.catalogue({ node: chapter_title, side: 'behind' });
+  const of = name => offered.find(o => o.name === name);
+  check(!of('title') && of('subtitle') && of('titleabbrev') && of('info'), `behind the title of a chapter: ${offered.slice(0, 6).map(o => o.name).join(' ')}`);
+  check(!await editor.make('title', { where: { node: chapter_title, side: 'behind' } }), 'a second title is refused');
+  // attributes that must be given: said by the catalogue, and the element does not come in without them
+  await caret(para, 6);
+  offered = await editor.catalogue();
+  check(of('anchor')?.required.join() === 'xml:id' && of('footnoteref')?.required.join() === 'linkend' && of('coref')?.required.join() === 'linkend',
+    `what must be given for an anchor, a reference to a footnote, to a callout: ${JSON.stringify([of('anchor'), of('footnoteref'), of('coref')].map(o => o?.required))}`);
+  check((await editor.declared_named('entrytbl')).find(a => a.name === 'cols')?.required === true && (await editor.declared_named('co')).find(a => a.name === 'xml:id')?.required === true
+    && (await editor.declared_named('production')).find(a => a.name === 'xml:id')?.required === true && (await editor.declared_named('synopfragmentref')).find(a => a.name === 'linkend')?.refers === true,
+    'and for a table in a cell, a callout, a production, a reference to a part of a synopsis');
+  check(!await editor.make('anchor'), 'an anchor without its ID is refused');
+  check(!await editor.make('anchor', { attributes: { 'xml:id': 'lists' } }), 'and with the ID of another element');
+  await worked('an anchor with an ID of its own', () => editor.make('anchor', { attributes: { 'xml:id': 'here' } }), '<para>Before<anchor xml:id="here"/> the list.</para>');
+  check(!await editor.set_attribute_of((await core.children(para)).find(c => c.name === 'anchor')?.node ?? -1, 'xml:id', null), 'the ID an anchor must have is not taken from it');
+  // the list that is counted says how, without a word of the document: the document type's defaults
+  {
+    let list = -1;
+    for (let e = 0, n = await core.elements(); e < n && list < 0; e++) if (await core.name(await core.element_node(e)) === 'orderedlist') list = await core.element_node(e);
+    check(await core.attribute(list, 'inheritnum') === null && await core.declared_value(list, 'inheritnum') === 'ignore' && await core.declared_value(list, 'continuation') === 'restarts',
+      'a counted list says by itself that its numbers begin anew and do not go on those of the list it is in');
+  }
+  while (await core.can_undo()) await editor.undo();
+  await round('taken back');
+  check(await file() === original, 'taken back: the file as it was');
 }
 
 if (failures.length > 0) {

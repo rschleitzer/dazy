@@ -348,7 +348,9 @@ sections that stand in sections of their own name; both, where a document
 type has both). The paragraph of the caret becomes the heading of a new
 section on the level of the one it is in: that one ends before it, and
 what followed the paragraph there is the new section's -- a section IN the
-one it is in where that would be left with its heading alone, and an empty
+one it is in where that would be left with its heading alone (the editor
+looks at that itself: DocBook since 5.1 takes a section that is its title
+and nothing else), and an empty
 paragraph under the heading where nothing followed. A section goes one
 deeper, the last section in the section before it, and the sections in it
 with it; or less deep, behind the section it stood in, and what stood
@@ -519,7 +521,9 @@ and what can be laid around a selection is asked in 10 to 20 ms. Not
 here: an element that needs more than itself around them -- a list around
 paragraphs is two, the list and an item for each; the handles' "bullets"
 does that --, and one a hand would want with more than the DTD demands
-(DocBook 5's section comes without a title: its DTD asks for none).
+(with the DTD of DocBook 5.0 a section comes without a title: that DTD
+asks for none; with `docbook/dazy.dtd`, which asks for it, it comes with
+one and the caret is in it).
 
 Not here: a
 click on the page puts the caret into text, never between elements; the
@@ -1172,7 +1176,12 @@ it lays DocBook's handles: read leniently there -- a hint about what a
 version of DocBook has not is passed over, not said --, and held against
 the document type all the same; a document type that wants them among
 its declarations takes the file in as a parameter entity. Against
-DocBook 5.0 none of its 144 hints is passed over. Not here: an icon in
+DocBook 5.2.1 as `docbook/dazy.dtd` declares it none of its 163 hints is
+passed over, and every role makes its handle (`tests/web/hints.mjs` holds
+them against it strictly); against the DTD of 5.0 the nineteen about what
+DocBook has since then are -- `danger`, `formalgroup`, `topic`, `meta`,
+`result`, the names and synopses of enumerations, macros, unions and
+second names of types. Not here: an icon in
 the bar for a role that is no mark and no list (the heading, the table),
 and in the bar out of the handles; a role that depends on where the caret is (of several
 candidates the preferred is the role everywhere); a list told by the
@@ -1192,7 +1201,9 @@ For DocBook the application has handles of its own
 from the clipboard as bold. The paragraph is
 `para`. A heading, `title`, a term and a cell are paragraphs whatever the
 pages say, and the Enter key in a heading, of which the document takes no
-second, makes of what stands behind the caret the paragraph under it. The
+second, makes of what stands behind the caret the paragraph under it -- at
+the end of a heading under which an empty paragraph stands, the one that
+came in with it, the key goes into that one and makes no second. The
 lists are DocBook's, whose items hold paragraphs; the sections are
 `sect1` to `sect5`, or `section` in `section`, whichever the caret is in;
 the table is CALS'; `variablelist` is the list of terms; `programlisting`,
@@ -1226,7 +1237,9 @@ command worked through the editor as a key or a button works it
 make theirs: a heading and the first paragraph of an item in a mode, the
 cells of a table by the rule of its row): after each the document is
 valid, it is written, a second core reads the file as the same document,
-and the engine sets the file as the pages the editor shows. A paragraph
+and the engine sets the file as the pages the editor shows. And a third:
+the same commands once more with the document held against DocBook as it
+is declared (`docbook/dazy.dtd`; see *DocBook's document type*). A paragraph
 without content that has no paragraph of its own on the page, because the
 rule of the element it is in set one and it had nothing to put there (the
 paragraph of a note that came in, the first cell of a row of a table whose
@@ -1276,7 +1289,11 @@ the editor knows no paragraphs) -- also for a paragraph made in a mode, a
 heading, and for one filled with what a descendant holds, a cell of
 DocBook's tables --, whether the line is set again, and with every mark
 where it is among the lines (without them text that is shown more than
-once has no place the editor could tell).
+once has no place the editor could tell). An engine older than 2026-12-24
+works, and where it is kept by a page it sets nothing any more after some
+fifty changes that are more than text: it read the document type again for
+each and kept what it read; the newer one takes the document type it has,
+and the setting that follows a run of changes gives their memory back.
 
 With an engine that sets the whole document every time (dazzle's `Engine`:
 the sample page, most of the tests) the page is set anew, all of it, for
@@ -1298,6 +1315,73 @@ tests/app.sh        # the same: the program of app/ started at a directory, and 
 
 The package `opensp` is dazzle's: `packages/opensp` is a link to
 `packages/opensp` of a dazzle checkout beside this repository.
+
+## DocBook's document type
+
+`docbook/dazy.dtd` is a DTD for DocBook 5.2.1 -- for which DocBook has none:
+it is defined by a RELAX NG schema, and the last DTD was a convenience
+beside 5.0. It is a variant by the name of *dazy*, not DocBook's own; it
+takes every valid DocBook 5.2.1 document a DTD can take, and where a DTD
+can say what the schema says it says it: the 390 elements of DocBook and 22
+of MathML, the titles of a chapter, a section, a figure demanded and taken
+once, an attribute required where the schema requires it. `docbook/README.md`
+says how it stands to the schema element by element, what it takes more
+and what it cannot take, and how that is checked (`docbook/against-schema.py`,
+`docbook/tests/run.sh`; the schema itself is not in this repository).
+
+The editor asks a document type what may stand where, so a more exact one
+is a more exact editor. With this one, against the DTD of 5.0:
+
+- **What must have a title comes in with it, and the caret is in the
+  title**: a chapter, an appendix, a preface, a part, an article, a figure,
+  an example, a task, a section laid around paragraphs. The Enter key there
+  goes on to the paragraph under it. (With the DTD of 5.0 a chapter came in
+  as a paragraph and nothing over it.)
+- **A title that must be there does not go** -- not erased, not with its
+  tags taken away --, and it is said what the element takes at that place;
+  one that may be missing (a note's) goes. No second title is offered behind
+  one, and none is taken: what the catalogue offers there is `titleabbrev`,
+  `subtitle` and `info`.
+- **An attribute that must be given is asked for before the element comes
+  in**: the ID of an `anchor`, of a `co`, an `areaset`, a `production`; what
+  a `footnoteref`, a `coref`, a `synopfragmentref` refers to; the columns of
+  an `entrytbl`. The catalogue says them (`required`), the card of the path
+  asks, and the element is laid with them in one step -- an ID another
+  element has is refused, a reference to nothing likewise.
+- **What came with DocBook 5.1 and 5.2 is in the catalogue**: 28 elements,
+  and what changed in the old ones -- a section, a chapter, a glossary may
+  be a title alone, so a glossary, an index and a table of contents are
+  among what can be laid around a paragraph.
+- **A counted list says how it counts**: `orderedlist` has its
+  `continuation` and `inheritnum` from the DTD where a document says
+  neither, and the stylesheets for DocBook, which stop at a list without
+  the second, set it.
+
+Held by `tests/web/docbook.mjs` given the DTD (in `tests/web.sh`): every
+command of DocBook's handles over the fixture's document held against the
+whole of DocBook, with both kinds of engine, valid after each and set as
+the pages shown; and what only this document type has -- the titles, the
+attributes that must be given. Three books (313, 154 and 31 pages, the last
+with equations in MathML) were opened in the application with it and with
+the DTD they were written against: they open and set the same pages in the
+same time (the parser takes 30 ms longer over the larger document type,
+of half a second to a second and a half), a key costs the same, and the
+Enter key or a new section 10 to 40 ms more of 70 to 280 -- measured with
+an engine that read the document type again for a change that is more than
+text; one of 2026-12-24 or newer does not.
+
+Not here: **stylesheets for it** -- the pages are made by the DSSSL
+stylesheets written for DocBook 4, which know nothing of what came later
+(the 28 new elements are set as their text, in red, as those
+stylesheets set whatever they have no rule for) and stop at a `formalpara`
+whose title is empty, so that one does not come in from the catalogue: it
+is taken back, and the engine's message is said. The application does not
+lay this DTD under a document: a document names it itself, with a copy
+beside it. The hints are still laid under by the name of the document
+element, whatever document type it has. Nothing copies the DTD or
+stylesheets into the directory of a book, and nothing says that a copy
+there is older than this one. The Schematron rules of DocBook are held
+nowhere.
 
 ## The book
 
