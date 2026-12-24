@@ -121,8 +121,9 @@ refused: true {"how":"element","name":"em","takes":["text"]}
       <code>lists</code>, <code>sections</code>, <code>entries</code>,
       <code>table</code>, <code>references</code>,
       <code>spelling</code>, <code>islands</code>,
-      <code>dissolving</code>, and the two switches <code>stops</code>
-      and <code>exact</code>. An editor made without any of them is the
+      <code>dissolving</code>, and the three switches <code>stops</code>,
+      <code>exact</code> and <code>written</code>. An editor made without
+      any of them is the
       one of <xref linkend="setup-alone"/>.</para>
     <para>The entries <literal>locked</literal>, <literal>atomic</literal>,
       <literal>roles</literal>, <literal>asked</literal> and
@@ -132,10 +133,10 @@ refused: true {"how":"element","name":"em","takes":["text"]}
       option of the view, <literal>asked</literal> of the path, and
       <literal>bar</literal> is the application's own.</para>
     <section xml:id="editor-api-modes">
-      <title>Two Switches: <code>stops</code> and <code>exact</code></title>
-      <para>Both are off unless given, and both were added for the
-        application, which switches them on. They change what a step of
-        the caret is, so decide early.</para>
+      <title>Three Switches: <code>stops</code>, <code>exact</code> and <code>written</code></title>
+      <para>All three are off unless given, and all were added for the
+        application, which switches them on. The first two change what a
+        step of the caret is, so decide early.</para>
       <variablelist>
         <varlistentry>
           <term><code>stops</code></term>
@@ -159,6 +160,18 @@ refused: true {"how":"element","name":"em","takes":["text"]}
               nothing selected is made in the document as a place for
               what is typed next, and <code>caret()</code> says the shape
               of the text there in <code>ink</code>.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>written</code></term>
+          <listitem>
+            <para>An element that comes and goes as a whole and has no
+              character of its own, a reference for example, shows text
+              the stylesheet wrote. Off, a click on that text is a place
+              beside the element, and <code>atom_at</code> finds nothing
+              there. On, the click selects the element, as a click on the
+              text of an element that has text does, and
+              <code>atom_at</code> answers it.</para>
           </listitem>
         </varlistentry>
       </variablelist>

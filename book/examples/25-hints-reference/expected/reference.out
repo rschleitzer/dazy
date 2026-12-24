@@ -1,0 +1,79 @@
+-- the examples
+the form, over two lines and with the other quotes [letter]: errors 0, warnings 0, left 0 | {}
+a role by the element alone [letter]: errors 0, warnings 0, left 0 | {"marks":{"bold":"b"}}
+a role by a value of an attribute [memo]: errors 0, warnings 0, left 0 | {"marks":{"bold":{"element":"em","attribute":"kind","values":["strong"]}}}
+another icon [letter]: errors 0, warnings 0, left 0 | {"marks":{"bold":"b"}}
+an icon that is no role's [letter]: errors 0, warnings 0, left 0 | {"marks":{"bold":"b"}}
+the letter's hints [letter]: errors 0, warnings 0, left 1 | {"marks":{"bold":"b","italic":"i"},"paragraph":"p","lists":{"bullets":{"list":"ul","item":"li"},"numbers":{"list":"ol","item":"li"}},"table":{"table":"table","row":"row","cell":"cell"},"roles":{"head":{"heading":1}}}
+   left: quote: "p" -- the editor has no command for it
+another version [letter]: errors 1, warnings 0, left 0 | {"marks":{"bold":"b"}}
+   error: version 2 of the hints is not read here (1 is)
+a target that begins with ed- [letter]: errors 1, warnings 0, left 0 | {"marks":{"bold":"b"}}
+   error: "ed-zebra" is no target of the hints
+another target, and a hint in a comment [letter]: errors 0, warnings 0, left 0 | {"marks":{"italic":"i"}}
+-- the errors, one hint each
+<?ed element="p" tipp="x"?>
+   "tipp" is no name this vocabulary has
+<?ed element="p" tip="x" tip="y"?>
+   "tip" is said twice
+<?ed element="p" attlist="p" attr="align" tip="x"?>
+   a hint is about an element OR about an attribute of one (element=, or attlist= with attr=)
+<?ed tip="x"?>
+   a hint is about an element OR about an attribute of one (element=, or attlist= with attr=)
+<?ed element="zebra" tip="x"?>
+   no element "zebra" is declared
+<?ed element="b" context="zebra" tip="x"?>
+   no element "zebra" is declared
+<?ed attlist="p" attr="zebra" tip="x"?>
+   "p" has no attribute "zebra"
+<?ed element="p" attr="zebra" value="x" role="quote"?>
+   "p" has no attribute "zebra"
+<?ed attlist="p" value="left" tip="x"?>
+   a value is a value of an attribute (attr=)
+<?ed attlist="p" attr="align" value="zebra" tip="x"?>
+   "zebra" is no value "align" of "p" is declared to take
+<?ed attlist="p" tip="x"?>
+   attlist= names the element; attr= says which attribute
+<?ed attlist="p" attr="align" tip="x" role="bold"?>
+   "role" is said of an element, not of an attribute
+<?ed attlist="p" attr="align"?>
+   it says nothing (tip=)
+<?ed element="p"?>
+   it says nothing (tip= or role=)
+<?ed element="li" context="p" tip="x"?>
+   "p" does not take "li"
+<?ed element="b" tip="x" level="1"?>
+   "level" is said of a role (role=)
+<?ed element="b" role="heavy"?>
+   "heavy" is no role (bold, italic, underline, strike, sub, sup, code, link, paragraph, heading, list-ordered, list-unordered, list-item, quote, codeblock, table, row, cell, image, figure)
+<?ed element="p" attr="align" role="quote"?>
+   a role told by an attribute is told by a value of it (value=)
+<?ed element="b" role="bold" level="1"?>
+   a level is a heading's
+<?ed element="head" role="heading" level="one"?>
+   a level is a number, or "depth"
+<?ed element="head" role="heading" level="depth"?>
+   "depth" is how deep the context is nested (context=)
+<?ed element="b" role="bold" src="id"?>
+   src= is an image's
+<?ed element="b" role="bold" preferred="maybe"?>
+   preferred= is "yes" or "no"
+<?ed element="b" tip=unquoted?>
+   not read from "tip=unquoted": name="value" is expected
+-- what the roles need of each other
+a list without an item [letter]: errors 1, warnings 0, left 0 | {"paragraph":"p"}
+   error: the list "ul" takes no element that is a list-item
+a table without a row [letter]: errors 1, warnings 0, left 1 | {}
+   error: the table "table" takes no element that is a row
+   left: table: "table" -- its rows are not its children, or a part of it is told by an attribute
+a row without a cell [letter]: errors 1, warnings 0, left 1 | {}
+   error: the row "row" takes no element that is a cell
+   left: table: "table" -- its rows are not its children, or a part of it is told by an attribute
+-- the warnings
+said twice [letter]: errors 0, warnings 6, left 0 | {"marks":{"bold":"b","italic":"i"}}
+   warning: a second tip for "b"; the first stays
+   warning: a second tip for "li" in "ol"; the first stays
+   warning: a second tip for "align" of "p"; the first stays
+   warning: a second tip for the value "left"; the first stays
+   warning: said before
+   warning: "b" and "i" are both "bold": preferred="yes" says which; the first is taken

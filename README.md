@@ -1451,7 +1451,20 @@ and of the part about setting DocBook the chapter on how a page is made.
 The examples of these parts were run as they are printed: every hint read
 by the reader against a document type, the handles and the commands
 through an editor under node, two pages in a browser, the stylesheets set
-and edited. An outline still, a paragraph a chapter and a remark that
+and edited. Those examples lie under `book/examples/`, a directory for a
+chapter by its number: the files the chapter shows -- the memo with its
+document type, hints, handles and stylesheets, the notice of a host, the
+two pages --, the checks of what it says, and what each gave
+(`expected/`). `book/examples/run.sh` runs them all again and compares,
+with the pieces built from this tree as `tests/web.sh` builds them
+(`DAZZLE_WEB` for an engine already built); what needs DocBook's document
+type and stylesheets beside the book, or a browser for the two pages, is
+skipped by name where that is not there. The chapters of these parts are
+made from templates in `book/src/` by `book/tools/build.py`, which takes
+every listing from those files and some of the outputs from what was
+recorded (`--check` says whether a chapter is what its template gives); a
+chapter without a template is written by hand. An outline still, a
+paragraph a chapter and a remark that
 says what is to come: the chapters on DocBook's document type and
 stylesheets as a directory gets them, on their parameters and on a
 stylesheet of one's own. Not here: the document type and the stylesheets

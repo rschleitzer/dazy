@@ -1,0 +1,215 @@
+#!/usr/bin/env bash
+# book/examples/run.sh -- run every example of The dazy Book again and hold
+# what the editor gives against what the book shows.
+#
+#   book/examples/run.sh [--record] [directory ...]
+#
+#   SCALY        the tool the core is built with (default: the `scaly` on
+#                the PATH), as tests/web.sh takes it
+#   DAZZLE_WEB   a directory with engine.wasm and engine.mjs (what dazzle's
+#                web/build.sh dazzle <dir> writes); without it the engine is
+#                built from the dazzle the package opensp under packages/
+#                belongs to
+#   DAZY_PIECES  a directory with the pieces already built, as
+#                web/app/build.sh writes it: then nothing is built
+#   NODE         the node to run with (default: the one on the PATH)
+#   CHROME       the browser the two pages are opened in (default: a Chrome
+#                or Chromium where one usually is)
+#
+# A directory holds the examples of one chapter, by the chapter's number:
+#
+#   <file>           a file the chapter shows, or a check of what it says
+#   <dir>/<file>     a file of one of the examples' documents: memo/ (the
+#                    memo of the part about document types), notice/,
+#                    note/, db/ -- the directories of ALL chapters are laid
+#                    together, so a later chapter has the memo of an
+#                    earlier one
+#   name.cmd         one command line; it is run by the shell in a scratch
+#                    directory that holds the built pieces (core.mjs,
+#                    engine.mjs, editor.mjs, view.mjs ...), lib/*.mjs, the
+#                    documents' directories each with xml.dcl (and
+#                    hinted/, the memo with the document type that takes
+#                    its hints in), tests/data as data/, DocBook's handles
+#                    as docbook.json, and the files of the chapter -- with
+#                    node on the PATH.
+#                    A line `# needs: docbook` or `# needs: chrome` in it:
+#                    the command is SKIPPED by name where that is not there
+#                    -- DocBook's document type and stylesheets beside the
+#                    book (book/docbook.dtd, book/dsssl-stylesheets: they
+#                    are not in the repository), or a browser
+#   expected/        what the commands of the directory gave:
+#     name.out       what name.cmd wrote to the standard output
+#     name.err       what it wrote to the standard error (no file: nothing)
+#
+# A PDF a command writes is not compared -- it must be there and begin as a
+# PDF does. The commands that need a browser are run last, as a part of
+# their own.
+#
+# --record writes expected/ anew from what the editor gives now: for looking
+# at with a diff after the editor changed, not for making a failure go away.
+#
+# Needs node and, to build, a wasi-sdk; SKIPPED by name without one of them.
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+BOOK="$(cd "$HERE/.." && pwd)"
+RECORD=
+if [ "${1:-}" = "--record" ]; then RECORD=1; shift; fi
+
+NODE="${NODE:-$(command -v node 2>/dev/null)}"
+if [ -z "$NODE" ] || ! "$NODE" -e 0 2>/dev/null; then
+  echo "examples: SKIP (no node that starts)"; exit 0
+fi
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+# ---- the pieces ----
+pieces="${DAZY_PIECES:-}"
+if [ -z "$pieces" ]; then
+  SCALY="${SCALY:-$(command -v scaly 2>/dev/null)}"
+  if [ -z "$SCALY" ]; then
+    echo "examples: no scaly on the PATH: install Scaly (https://scaly.io), or set SCALY or DAZY_PIECES" >&2; exit 2
+  fi
+  pieces="$WORK/pieces"
+  ( cd "$ROOT" && web/app/build.sh "$pieces" "$SCALY" ) > "$WORK/build.log" 2>&1
+  rc=$?
+  if [ "$rc" -eq 3 ]; then echo "examples: SKIP (no wasi-sdk: set WASI_SDK)"; exit 0; fi
+  if [ "$rc" -ne 0 ]; then echo "examples: FAIL (build of the pieces)"; tail -8 "$WORK/build.log"; exit 1; fi
+fi
+for f in core.wasm core.mjs wasi.mjs library.mjs editor.mjs geometry.mjs hints.mjs engine.wasm engine.mjs pages.mjs view.mjs bar.mjs path.mjs; do
+  if [ ! -f "$pieces/$f" ]; then echo "examples: FAIL -- no $f in $pieces"; exit 1; fi
+done
+
+# ---- what every command finds: the pieces, the helpers, the documents ----
+BASE="$WORK/base"
+mkdir "$BASE" "$WORK/bin"
+for f in "$pieces"/*.mjs "$pieces"/*.wasm; do cp "$f" "$BASE/"; done
+rm -f "$BASE/app.mjs"
+cp "$HERE"/lib/*.mjs "$BASE/"
+cp -R "$ROOT/tests/data" "$BASE/data"
+cp "$ROOT/app/handles/docbook.json" "$BASE/docbook.json"
+for d in "$HERE"/[0-9][0-9]-*/*/; do
+  sub="$(basename "$d")"
+  [ "$sub" = expected ] && continue
+  mkdir -p "$BASE/$sub"
+  cp -R "$d". "$BASE/$sub/"
+  cp "$ROOT/tests/data/xml.dcl" "$BASE/$sub/xml.dcl"
+done
+# (the second page of the pieces reads the memo with its hints from a
+# directory of its own, where the document type that takes the hints in is
+# the memo's by name)
+if [ -f "$BASE/memo/memo-hinted.dtd" ]; then
+  mkdir "$BASE/hinted"
+  cp "$BASE/memo/memo.xml" "$BASE/memo/memo.dsl" "$BASE/memo/memo.ed" "$BASE/memo/xml.dcl" "$BASE/hinted/"
+  cp "$BASE/memo/memo-hinted.dtd" "$BASE/hinted/memo.dtd"
+fi
+ln -s "$NODE" "$WORK/bin/node"
+export PATH="$WORK/bin:$PATH"
+export DAZY_BOOK="$BOOK"
+
+# ---- what a command may need ----
+docbook=1
+[ -f "$BOOK/docbook.dtd" ] && [ -f "$BOOK/dsssl-stylesheets/print/docbook.dsl" ] && [ -f "$BOOK/iso8879/catalog" ] || docbook=
+chrome="${CHROME:-}"
+if [ -z "$chrome" ]; then
+  for cand in "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "/Applications/Chromium.app/Contents/MacOS/Chromium" \
+      "$(command -v google-chrome 2>/dev/null)" "$(command -v chromium 2>/dev/null)" "$(command -v chromium-browser 2>/dev/null)"; do
+    if [ -n "$cand" ] && [ -x "$cand" ]; then chrome="$cand"; break; fi
+  done
+fi
+[ -n "$chrome" ] && [ ! -x "$chrome" ] && chrome=
+# (the pages are driven over a WebSocket, which node has of itself since 22)
+if [ -n "$chrome" ] && ! "$NODE" -e 'process.exit(typeof WebSocket === "function" ? 0 : 1)' 2>/dev/null; then chrome=; fi
+export CHROME="$chrome"
+
+if [ $# -gt 0 ]; then
+  DIRS=("$@")
+else
+  DIRS=()
+  for d in "$HERE"/[0-9][0-9]-*/; do DIRS+=("$(basename "$d")"); done
+fi
+
+failed=0; ran=0; skipped=()
+# one pass over the directories: the commands that need no browser
+# (`plain`), or those that do (`browser`)
+pass() {
+  local kind="$1" name src run cmd base need ok f any
+  for name in "${DIRS[@]}"; do
+    name="${name%/}"
+    src="$HERE/$name"
+    [ -d "$src" ] || { echo "examples: no directory $name" >&2; exit 2; }
+    run="$WORK/$kind-$name"
+    : > "$WORK/bases"
+    any=
+    for cmd in "$src"/*.cmd; do
+      [ -f "$cmd" ] || continue
+      base="$(basename "$cmd" .cmd)"
+      need="$(sed -n 's/^# needs: *//p' "$cmd" | tr '\n' ' ')"
+      case " $need " in *" chrome "*) [ "$kind" = browser ] || continue ;; *) [ "$kind" = plain ] || continue ;; esac
+      case " $need " in *" docbook "*) if [ -z "$docbook" ]; then skipped+=("$name/$base (no DocBook beside the book)"); continue; fi ;; esac
+      case " $need " in *" chrome "*) if [ -z "$chrome" ]; then skipped+=("$name/$base (no browser, or a node without WebSocket: set CHROME)"); continue; fi ;; esac
+      if [ -z "$any" ]; then
+        any=1
+        cp -R "$BASE" "$run"
+        for f in "$src"/*; do
+          [ -f "$f" ] || continue
+          # (index.html is the sample page's, which no example uses)
+          if [ -e "$run/$(basename "$f")" ] && [ "$(basename "$f")" != index.html ]; then
+            echo "examples: $name/$(basename "$f") has the name of a file every command finds (a piece, a helper)" >&2; exit 2
+          fi
+          cp "$f" "$run/"
+        done
+        ( cd "$run" && find . -type f | sed 's|^\./||' | sort ) > "$WORK/inputs"
+      fi
+      ( cd "$run" && sh "./$base.cmd" > "$base.out" 2> "$base.err" )
+      [ -s "$run/$base.err" ] || rm -f "$run/$base.err"
+      echo "$base" >> "$WORK/bases"
+      ran=$((ran + 1))
+    done
+    [ -n "$any" ] || continue
+    # what the commands left behind: every file that was not there before
+    ( cd "$run" && find . -type f | sed 's|^\./||' | sort ) | comm -23 - "$WORK/inputs" > "$WORK/made"
+    if [ -n "$RECORD" ]; then
+      while IFS= read -r base; do rm -f "$src/expected/$base.out" "$src/expected/$base.err"; done < "$WORK/bases"
+      while IFS= read -r f; do
+        case "$f" in *.pdf) continue ;; esac
+        mkdir -p "$src/expected/$(dirname "$f")"; cp "$run/$f" "$src/expected/$f"
+      done < "$WORK/made"
+      echo "$name: recorded ($(tr '\n' ' ' < "$WORK/bases" | sed 's/ $//'))"
+      continue
+    fi
+    ok=1
+    while IFS= read -r f; do
+      case "$f" in
+        *.pdf)
+          if [ "$(head -c 5 "$run/$f")" != "%PDF-" ]; then echo "$name: $f is not a PDF"; ok=0; fi ;;
+        *)
+          if [ ! -f "$src/expected/$f" ]; then
+            echo "$name: $f was written and is not expected:"; sed 's/^/    /' "$run/$f" | head -20; ok=0
+          elif ! diff -u "$src/expected/$f" "$run/$f" > "$WORK/diff"; then
+            echo "$name: $f differs:"; sed 's/^/    /' "$WORK/diff" | head -60; ok=0
+          fi ;;
+      esac
+    done < "$WORK/made"
+    while IFS= read -r base; do
+      for f in "$base.out" "$base.err"; do
+        if [ -f "$src/expected/$f" ] && [ ! -f "$run/$f" ]; then echo "$name: $f was expected and not written"; ok=0; fi
+      done
+    done < "$WORK/bases"
+    if [ $ok = 1 ]; then echo "$name: ok ($(tr '\n' ' ' < "$WORK/bases" | sed 's/ $//'))"; else failed=$((failed + 1)); fi
+    rm -rf "$run"
+  done
+}
+
+pass plain
+plain=$ran
+echo "-- the pages in a browser --"
+pass browser
+for s in "${skipped[@]}"; do echo "examples: SKIPPED $s"; done
+[ -n "$RECORD" ] && exit 0
+if [ $failed = 0 ]; then
+  echo "examples: $plain commands and $((ran - plain)) in a browser, all as the book shows them"
+else
+  echo "examples: FAIL ($failed directories)"; exit 1
+fi

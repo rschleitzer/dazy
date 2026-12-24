@@ -1,0 +1,46 @@
+-- the caret and the selection
+outline: [{"node":1,"name":"memo","depth":0},{"node":2,"name":"subject","depth":1},{"node":4,"name":"p","depth":1}]
+path: [{"node":1,"name":"memo"},{"node":12,"name":"section"},{"node":20,"name":"ul"},{"node":21,"name":"item"},{"node":22,"name":"p"}]
+selection: {"anchor":{"holder":22,"at":0},"focus":{"holder":22,"at":9}} | selected: true
+selection_boxes: [{"page":0,"x":51634,"top":132685,"width":41680,"height":13000}]
+caret: {"page":0,"x":93314,"top":132685,"height":13000}
+reading: {"text":"Texts are copied as they are.","start":0,"end":9,"backward":false,"breaks":[]}
+standing: {"page":0,"pages":1,"paragraph":22,"locked":false,"atom":null,"misspelled":null,"wrong_before":null,"between":null}
+block_here is the paragraph: true | in_item true | in_section true | in_table false
+-- between elements
+between, in text: null
+leave(1): true {"holder":21,"at":1,"within":"item","before":"p","behind":""}
+caret: {"page":0,"x":45354,"top":145885,"width":135230,"height":0,"between":{"within":"item","before":"p","behind":""}}
+catalogue: [{"name":"p","text":true,"made":true,"required":[]},{"name":"ul","text":false,"made":true,"required":[]},{"name":"ol","text":false,"made":true,"required":[]},{"name":"pre","text":true,"made":true,"required":[]}]
+text typed there: false {"how":"text","name":"","takes":["p","ul","ol","pre"]}
+a step: true {"holder":20,"at":1,"within":"ul","before":"item","behind":"item"}
+go_between(ul, 1): true {"holder":20,"at":1,"within":"ul","before":"item","behind":"item"}
+-- elements as wholes
+select_element: true {"holder":20,"from":1,"to":2,"first":"item","last":"item"} "Pictures are copied last."
+wrappers of a paragraph: note | section + title
+wrap_in: true <note type="warning"><p>Close what you have open and run <code>sync</code> once.</p></note>
+unwrap_element: true {"holder":12,"from":1,"to":2,"first":"p","last":"p"}
+erase_element, a title: false {"how":"element","name":"p","takes":["title"]}
+erase_element, an item: true <ul><item><p>Texts are copied as they are.</p></item></ul>
+extent of the list: [{"page":0,"x":45354,"top":132685,"width":135230,"height":28000}]
+-- attributes
+attributes_of: [{"name":"id","required":false,"fixed":false,"id":true,"refers":false,"tokens":null,"value":"before"}]
+declared_named: [{"name":"to","required":true,"fixed":false,"id":false,"refers":true,"tokens":null}]
+an ID that is referred to, taken away: false INVALID IDREF
+an ID nothing refers to, taken away: true
+a value not declared: false INVALID VALUE
+an attribute not declared: false INVALID ATTRIBUTE
+-- finding and replacing
+find: 1 1 0
+replace: {"replaced":true,"found":2} | replace_all: 3 <subject>Moving the store
+undo, undo: true true <subject>Moving the archive | redo: true
+-- the clipboard
+copy: "nothing can be saved"
+copy_html: <p><b>nothing can be saved</b></p>
+copy_rich: [{"list":null,"runs":[{"text":"nothing can be saved","marks":["bold"]}]}]
+paste_html: true once.and <em kind="strong">twice</em></p>
+cut: "twice" | paste: true once.and thrice</p>
+-- refusals
+a mark the title takes: true | refusals counted: 0
+a mark the subject does not take: false | refusals counted: 1 {"reason":8,"detail":3,"node":2,"missed":{"how":"element","name":"em","takes":["text"]}}
+valid: true

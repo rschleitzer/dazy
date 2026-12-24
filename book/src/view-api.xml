@@ -1,0 +1,389 @@
+<chapter xml:id="view-api">
+  <title>The View and Its Panels</title>
+  <para>The <code>View</code> puts an editor on a screen: the pages on
+    canvases, the caret and the selection over them, keys and the pointer
+    turned into commands. Around it stand panels a page may take or
+    leave. This chapter lists what a view is given, what it tells a page
+    that listens, and each panel with what it needs.</para>
+
+  <section xml:id="view-make">
+    <title>Making a View</title>
+    <programlisting>const view = new View(editor, container, { scale, bytes_of, label, page_label, announce, roles, blocks_wait, patience });
+await view.refresh();</programlisting>
+    <para><code>container</code> is an element of your page. The view
+      puts into it a frame for every page of the document with a canvas
+      in it, the caret, the text area that takes the keys, and an element
+      that is read out when it changes. It makes the container positioned
+      if it is not. <code>refresh()</code> draws; after that the view
+      keeps the screen up to date by itself after every command given
+      through <code>run</code>.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Option</entry>
+            <entry>What it is</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>scale</code></entry>
+            <entry>How large a page is drawn: 1 is the size of the paper at 96 pixels an inch; 1.5 unless said.</entry>
+          </row>
+          <row>
+            <entry><code>bytes_of</code></entry>
+            <entry>A function from a path to the bytes of a font or an image file the pages name, or null. The canvas draws with the file the engine set with; without it a font is whatever the browser has under its name.</entry>
+          </row>
+          <row>
+            <entry><code>label</code>, <code>page_label</code></entry>
+            <entry>The name of the text area, and of a page (a function of the page's number and the number of pages), for programs that read the screen. <quote>Document</quote> and <quote>Page 2 of 7</quote> unless said.</entry>
+          </row>
+          <row>
+            <entry><code>announce</code></entry>
+            <entry>A function that makes the words read out for what only the looks of the page say; null for silence. See <xref linkend="view-reader"/>.</entry>
+          </row>
+          <row>
+            <entry><code>roles</code></entry>
+            <entry>What elements are that the pages do not say: <literal>{ title: { heading: 1 } }</literal>, as in the handles (<xref linkend="handles-screen"/>).</entry>
+          </row>
+          <row>
+            <entry><code>blocks_wait</code></entry>
+            <entry>How many milliseconds after a page was set its text is written beside it for screen readers; 300, and 0 for at once.</entry>
+          </row>
+          <row>
+            <entry><code>patience</code></entry>
+            <entry>In a run of commands that does not end (a key held down) the screen is brought up to date every so many milliseconds; 1500.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Of the view itself a page uses: <code>run(command)</code>
+      (<xref linkend="editor-api-order"/>), <code>refresh()</code>,
+      <code>input</code> (the text area: give it the focus back after a
+      button of yours took a click, with
+      <code>view.input.focus({ preventScroll: true })</code>),
+      <code>frames</code> (one entry a page, each with its
+      <code>frame</code> element and its <code>canvas</code>),
+      <code>scale</code>, <code>waiting</code> (how many commands have
+      not run yet) and <code>busy</code> (the promise of the last
+      one).</para>
+  </section>
+
+  <section xml:id="view-listen">
+    <title>What a Page Listens To</title>
+    <para>Each of these is a property of the view that a page sets to a
+      function. All are null to begin with, and for most of them the
+      view leaves the key or the click to the browser while nobody
+      listens.</para>
+    <informaltable>
+      <tgroup cols="3">
+        <thead>
+          <row>
+            <entry>Listener</entry>
+            <entry>Called</entry>
+            <entry>Without it</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>on_change(view)</code></entry>
+            <entry>after every command, when the screen is up to date</entry>
+            <entry>nothing</entry>
+          </row>
+          <row>
+            <entry><code>on_refused({ reason, detail, node, missed, name })</code></entry>
+            <entry>when a command was refused by the document; <code>name</code> is the element that was in the way</entry>
+            <entry>a refusal is silent</entry>
+          </row>
+          <row>
+            <entry><code>on_unset({ messages, back })</code></entry>
+            <entry>when a command left a document the engine did not set; the view has taken it back (<code>back</code>) and gives the engine's messages</entry>
+            <entry>the error goes to the console, and the page keeps its old pages over a changed document</entry>
+          </row>
+          <row>
+            <entry><code>on_find(selected)</code></entry>
+            <entry>for <keycap>Ctrl</keycap>+<keycap>F</keycap>, with the text that is selected</entry>
+            <entry>the key is the browser's</entry>
+          </row>
+          <row>
+            <entry><code>on_misspelled({ word, suggestions, x, y, keyboard })</code></entry>
+            <entry>for the context menu on a misspelled word, which is selected then</entry>
+            <entry>the menu is the browser's</entry>
+          </row>
+          <row>
+            <entry><code>on_atom({ node, x, y, keyboard })</code></entry>
+            <entry>for a plain click on an element that comes and goes as a whole, and for <keycap>F2</keycap> or <keycap>Alt</keycap>+<keycap>Enter</keycap> at one</entry>
+            <entry>the click selects it and no more; the keys do nothing</entry>
+          </row>
+          <row>
+            <entry><code>on_context({ x, y, keyboard })</code></entry>
+            <entry>for the context menu anywhere else on a page; the caret was put there</entry>
+            <entry>the menu is the browser's</entry>
+          </row>
+          <row>
+            <entry><code>on_between({ holder, at, within, before, behind, x, y, keyboard, typed })</code></entry>
+            <entry>for <keycap>Enter</keycap> with the caret between elements, and with <code>typed</code> for text typed there</entry>
+            <entry><keycap>Enter</keycap> begins a paragraph there; text is refused</entry>
+          </row>
+          <row>
+            <entry><code>on_address({ address, x, y })</code></entry>
+            <entry>when a link that was followed leaves the document; the view opens nothing itself</entry>
+            <entry>nothing</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><code>x</code> and <code>y</code> are a point in the window, to
+      put a menu or a card at; <code>keyboard</code> says the thing was
+      asked for by a key, so that what opens should take the keys.</para>
+    <para>Three of them are set by panels, if you take those:
+      <code>words</code> sets <code>on_misspelled</code>,
+      <code>finder</code> sets <code>on_find</code>, and
+      <code>path_bar</code> sets <code>on_between</code>.
+      <code>on_unset</code>, <code>on_context</code> and
+      <code>on_address</code> were added for the application's page; a
+      page that does not set them has the view as it was before
+      them.</para>
+    <section xml:id="view-links">
+      <title>Following Links</title>
+      <para>A view follows links only when told:</para>
+      <programlisting>view.links = true;
+view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener'); };</programlisting>
+      <para>Then a click with the command key goes where the link at
+        that point leads, by the page or by the document
+        (<code>leads_at</code>), and a plain click follows a link the
+        stylesheet made where the point is in no line with text of the
+        document. The pointer becomes a hand where a click would follow,
+        and while the command key is held a line at the pointer says
+        where. Without <code>links</code> a click is a click.</para>
+    </section>
+  </section>
+
+  <section xml:id="view-keys">
+    <title>The Keys the View Takes</title>
+    <para>The view takes the keys of <xref linkend="keys"/> at its text
+      area: the arrows with their larger steps, <keycap>Home</keycap>,
+      <keycap>End</keycap>, the page keys, <keycap>Backspace</keycap>,
+      <keycap>Delete</keycap>, <keycap>Enter</keycap>, in a table and in
+      an item <keycap>Tab</keycap>, select all, undo and redo, and
+      <keycap>Ctrl</keycap>+<keycap>B</keycap>, <keycap>I</keycap> and
+      <keycap>U</keycap> where the editor has a mark named
+      <literal>bold</literal>, <literal>italic</literal> or
+      <literal>underline</literal>. Copy, cut and paste are the
+      browser's events at the text area, answered by the view.</para>
+    <para>Every other key is yours: the view does not stop it, and a
+      listener of your page gets it. That is how the application adds
+      saving, and how a page adds keys for its own handles. A key of
+      yours runs its command through <code>view.run</code>. One caution
+      learned the hard way: the core answers within the same task, so
+      what a key's listener starts is finished before the key has gone on
+      to the next listener. A key that opens something should stop
+      there (<code>event.stopPropagation()</code>), or what it opened
+      gets the same key.</para>
+  </section>
+
+  <section xml:id="view-bars">
+    <title>Two Bars</title>
+    <para>Both are functions that fill an element of your page with
+      buttons and push a function into <code>told</code>, which keeps the
+      buttons' state up to date when your <code>on_change</code> calls it
+      (<xref linkend="pieces-second"/>).</para>
+    <variablelist>
+      <varlistentry>
+        <term><code>bar(element, editor, view, handles, told, { history })</code></term>
+        <listitem>
+          <para>The bar made of the handles (<filename>bar.mjs</filename>):
+            a button for every mark, a list for those of
+            <literal>inline</literal>, the list of references, sections,
+            terms, the lists, the attributes of paragraphs and the table,
+            by the names the handles give them, each present where its
+            handle is. With <code>history: false</code> it leaves out
+            <guibutton>undo</guibutton> and <guibutton>redo</guibutton>.
+            This is the bar for a page that keeps the document type out
+            of sight. It was left as it is when the application got a
+            bar of its own.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>element_bar(element, editor, view, told, { handles, history, path, tips, icons })</code></term>
+        <listitem>
+          <para>The bar made of the document type
+            (<filename>elements.mjs</filename>): the elements the
+            document uses in text as buttons, a field for any other, and
+            under them what is done to paragraphs, each button saying the
+            element that comes. Given the object a
+            <code>path_bar</code> returned, it opens that path's cards
+            for elements that are asked for attributes; given
+            <code>tips</code> and <code>icons</code> (below) it shows
+            them. Added for the application.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Neither is needed. A bar of your own is a few buttons that call
+      <code>view.run(() => editor.toggle('bold'))</code> and read
+      <code>editor.marks_now()</code> in <code>told</code>; prevent the
+      default of <literal>mousedown</literal> on a button, or it takes
+      the focus from the text.</para>
+  </section>
+
+  <section xml:id="view-path">
+    <title>The Path</title>
+    <programlisting>const path = path_bar(element, editor, view, told, { asked, used, selected, over, tips });</programlisting>
+    <para>The row that names the elements the caret is in, from the
+      document element down, with <guibutton>insert …</guibutton> for
+      the catalogue of the caret (<filename>path.mjs</filename>). The
+      pointer over a name draws that element's extent on the pages; a
+      click opens its card: its attributes, each as its declaration
+      takes it, what comes in before and behind it, what can be laid
+      around it. Between elements the row ends with the two tags of the
+      place and the catalogue of the place is shown at the caret. The
+      module brings its own style sheet for the row and the cards.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Option</entry>
+            <entry>What it is</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>asked</code></entry>
+            <entry><literal>{ element: [attribute, …] }</literal>: attributes an element is asked for when it comes in although its declaration does not demand them.</entry>
+          </row>
+          <row>
+            <entry><code>used</code></entry>
+            <entry>In a card, an attribute the document uses on elements of that name has its field at once and offers the values it has in the document.</entry>
+          </row>
+          <row>
+            <entry><code>selected</code></entry>
+            <entry>Where one element is all that is selected, the row names it behind those it is in.</entry>
+          </row>
+          <row>
+            <entry><code>over</code></entry>
+            <entry>An element that takes text and is asked for attributes is laid over what is selected with them, in one step.</entry>
+          </row>
+          <row>
+            <entry><code>tips</code></entry>
+            <entry>The tips of the document type, from <code>tips_of</code>.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><code>used</code>, <code>selected</code>, <code>over</code>
+      and <code>tips</code> were added for the application and are off
+      unless given; the sample page gives <code>asked</code>
+      alone. What the function returns is
+      for the page: <code>asks(name)</code>, <code>take(anchor, name)</code>,
+      <code>here()</code> and <code>card_at({ x, y })</code>, which opens
+      the card of the element at the caret where the pointer is. The
+      application sets it as the view's <code>on_context</code>:</para>
+    <programlisting>view.on_context = at => path.card_at(at);</programlisting>
+  </section>
+
+  <section xml:id="view-tree">
+    <title>The Tree, the Menu of a Word, the Find Bar</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>tree_panel(element, editor, view, told, { most, hands })</code></term>
+        <listitem>
+          <para>The structure, level by level
+            (<filename>tree.mjs</filename>): a row an element with the
+            beginning of its text (at most <code>most</code> characters,
+            48), the places between elements, and a menu on a row. It
+            follows the caret and asks only the rows that are open, so a
+            book costs no more than a letter. <code>hands</code> is what
+            the page does for files that the editor cannot,
+            <literal>{ include(holder, at, name), candidates() }</literal>;
+            without it the menu has no such choice.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>words(menu, editor, view, { learned, more })</code></term>
+        <listitem>
+          <para>The menu of a misspelled word
+            (<filename>words.mjs</filename>) in an element of yours,
+            which it shows where the word was asked for.
+            <code>learned(word)</code> is called when the user calls a
+            word right, for a page that keeps such words;
+            <code>more({ word, x, y })</code> may add lines of your own,
+            <literal>[{ label, open }]</literal>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>finder(element, editor, view)</code></term>
+        <listitem>
+          <para>The bar to find and replace
+            (<filename>find.mjs</filename>) in an element of yours that
+            is hidden until <keycap>Ctrl</keycap>+<keycap>F</keycap>.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="view-hints">
+    <title>Hints, Tips and Icons</title>
+    <para><filename>hints.mjs</filename> reads the hints of a document
+      type from a core that has the document open; <xref
+      linkend="hints-reference"/> has the vocabulary.</para>
+    <programlisting>await core.open('memo.xml', { declaration: 'xml.dcl' });
+const hints = await hints_of(core);          // { version, own, handles, left, errors, warnings, … }
+const tips = tips_of(hints);                 // tips.element(name, parent), tips.attribute(element, name), tips.value(element, name, value)
+const icons = icons_of(hints, handles);      // of icons.mjs</programlisting>
+    <para><code>hints.handles</code> are options for an
+      <code>Editor</code>; <code>tips</code> goes to
+      <code>path_bar</code> and <code>element_bar</code>, and
+      <code>icons</code> to <code>element_bar</code>.
+      <code>hints_of(core, { under })</code> lays hints under a document
+      type that has none: <code>under</code> is the lines of a file of
+      hints, which <code>lines_of(text)</code> cuts from its text.
+      <code>read_hints</code> and <code>handles_of</code> are the two
+      steps of <code>hints_of</code> for a program that has the
+      declarations from elsewhere, and <code>catalogue_of(core)</code>
+      gives every element of the document type with its declaration, its
+      tips and its roles in one object. All of this was added for the
+      application; the bar of the handles and the path without options
+      know no hints.</para>
+  </section>
+
+  <section xml:id="view-reader">
+    <title>For Programs That Read the Screen</title>
+    <para>A canvas says nothing to a screen reader. The view says the
+      document three ways beside it.</para>
+    <itemizedlist>
+      <listitem>
+        <para>The text area nobody sees holds the paragraph the caret is
+          in, as plain text, with the editor's selection as its own. Its
+          lines are the lines of the page. A screen reader reads
+          characters, words and the selection from it as from any text
+          area.</para>
+      </listitem>
+      <listitem>
+        <para>What only the looks of a page say is read out from an
+          element that is announced when it changes: that the caret has
+          come into a locked part or left it, that it stands at an
+          element that comes and goes as a whole, that it is in a
+          misspelled word, that it has come to another page, and between
+          which elements it stands. The words are English and come from
+          the function <code>announced(kind, details)</code>, which the
+          module exports; give the option <code>announce</code> a
+          function of your own for another language. The kinds are
+          <literal>'page'</literal>, <literal>'locked'</literal>,
+          <literal>'unlocked'</literal>, <literal>'atom'</literal>,
+          <literal>'misspelled'</literal> and
+          <literal>'between'</literal>, and a kind that is given an empty
+          text is not said.</para>
+      </listitem>
+      <listitem>
+        <para>Beside every canvas the text of its page stands as elements
+          nobody sees: paragraphs in reading order, headings where
+          <code>roles</code> names them, the items of the editor's lists
+          as a list, the cells of its table as a table. The canvas itself
+          is hidden from the reader.</para>
+      </listitem>
+    </itemizedlist>
+    <para>All of it is tested under node against a stand-in for the
+      browser's elements. No screen reader has read it yet (<xref
+      linkend="limits-yet-reader"/>).</para>
+  </section>
+</chapter>

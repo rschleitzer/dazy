@@ -1,0 +1,406 @@
+<chapter xml:id="stylesheet">
+  <title>What a Stylesheet Must Do</title>
+  <para>The editor edits the page a stylesheet makes, and it asks nothing
+    special of that stylesheet: no marker, no extension, no second set of
+    rules for the screen. It reads the engine's description of the pages,
+    which says where the text of every line comes from. A stylesheet
+    written for print alone gives the editor most of what it needs
+    without knowing. This chapter says exactly what the editor relies on,
+    so that you can tell why a place on your page can or cannot be
+    clicked into, with a stylesheet for the memo of <xref
+    linkend="setup-example"/> as the example.</para>
+
+  <section xml:id="stylesheet-memo">
+    <title>A Stylesheet for Memos</title>
+    <para>The stylesheet language is DSSSL, the engine is dazzle, and a
+      stylesheet is a set of rules, one for an element, each saying what
+      the element becomes on the page. This one sets a memo on a small
+      page:</para>
+    <programlisting>@@file 19-stylesheet/memo/memo.dsl@@</programlisting>
+    <para>It was written the way one writes for print. The sample memo
+      comes out as one page of fourteen lines, and every one of the
+      things below can be seen on it.</para>
+  </section>
+
+  <section xml:id="stylesheet-report">
+    <title>What the Engine Reports With a Page</title>
+    <para>For the editor the engine writes each page as a list of drawing
+      operations (text at a place, lines, rectangles, images) and, beside
+      them, three things about the text.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Lines</term>
+        <listitem>
+          <para>Every line of text set on the page: where it is, the
+            element its paragraph was made for, and its
+            <firstterm>runs</firstterm>. A run is a piece of the line
+            that is so many characters of one element of the document,
+            from such an offset on. The subject of the memo is this
+            line:</para>
+          <programlisting>[39685, 39685, 144928, 20000, 56373,
+ [[39685, 56000, 1, 0, 6, 1, 0], [95685, 4448, -1, 0, 1, 1, 6], [100133, 24000, 2, 0, 3, 1, 7],
+  [124133, 4448, -1, 0, 1, 1, 10], [128581, 56032, 3, 0, 7, 1, 11]],
+ 1]</programlisting>
+          <para>Lengths are thousandths of a point from the top left
+            corner of the page. The line begins 39.685 points from the
+            left and from the top, its content is 144.928 points wide and
+            its area 20 points high, and its paragraph was made for
+            element 1, the second element of the document, which is the
+            <code>subject</code>. The first run is six characters of
+            element 1 from its character 0 on,
+            <quote>Moving</quote>; the second is the space behind it;
+            and so on to <quote>archive</quote>, seven characters from
+            character 11.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Marks</term>
+        <listitem>
+          <para>For every element that begins on the page, where it
+            begins, whether a paragraph was made for it, and where that
+            is among the lines. For an element in a line of text the mark
+            also says how the element sets its text. The first
+            <code>em</code> of the memo:</para>
+          <programlisting>[3, 230325, 67685, 0, 2, 1, 10000, 78615, 1]</programlisting>
+          <para>Element 3 begins at that point, no paragraph was made for
+            it, it stands in line 2 of the page, and its text is set 10
+            points high on a baseline at 78.615 points and slanted (the
+            last number: 1 slanted, 2 bold, 3 both, 0 neither).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Links</term>
+        <listitem>
+          <para>Every area the stylesheet made a link, with where it
+            leads:</para>
+          <programlisting>["link", 159195, 182685, 73370, 13000, "#before"]</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>From the runs the editor knows both ways: from a point of the
+      page to the character there, and from a character to its place.
+      That is the caret, the selection and every click. From the lines it
+      knows what a paragraph is. From the marks it knows where an element
+      is that has no character yet. Nothing else is asked of the
+      stylesheet, and all of it follows from rules that set the content
+      of elements with <code>(process-children)</code>.</para>
+  </section>
+
+  <section xml:id="stylesheet-paragraphs">
+    <title>Paragraphs</title>
+    <para>What is a paragraph is the stylesheet's to say. An element is a
+      paragraph to the editor if a rule made a paragraph for it: the
+      <keycap>Enter</keycap> key splits it, <keycap>Backspace</keycap> at
+      its beginning joins it to the one before, a third click selects it,
+      and a program that reads the screen reads it as one. In the memo's
+      stylesheet that is <code>subject</code>, <code>title</code>,
+      <code>p</code> and <code>pre</code>.</para>
+    <para>The paragraph need not be made by the element's own rule. Two
+      ways of writing rules are common in stylesheets for books, and the
+      engine sees through both.</para>
+    <variablelist>
+      <varlistentry>
+        <term>A paragraph filled with an element processed in a mode</term>
+        <listitem>
+          <para>The heading of a section is often made by the rule of the
+            section, which puts a number before the title:</para>
+          <programlisting>@@flines 19-stylesheet/memo/memo3.dsl 20 28@@</programlisting>
+          <para>The paragraph is made in the rule of
+            <code>section</code>, and the rule of <code>title</code>
+            itself makes nothing. The engine reports the line as a
+            paragraph made in a mode for the title (a ninth number, the
+            element, where the seventh is −1), and its runs say which of
+            its text is the title's:</para>
+          <programlisting>[39685, 99685, 107364, 13000, 110201,
+ [[39685, 10008, 26, 0, 2, -1, 0], [49693, 3336, -1, 0, 1, -1, 0],
+  [53029, 38004, 27, 0, 6, 6, 0, 1], … ],
+ -1, 0, 6]</programlisting>
+          <para>The heading is clicked into, typed into and split by
+            <keycap>Enter</keycap> as before, and while the title is
+            empty the caret stands in the heading's line (<xref
+            linkend="stylesheet-empty"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A paragraph filled with what a descendant holds</term>
+        <listitem>
+          <para>The cells of a table are sometimes made by the rule of
+            their row, which goes through its entries and processes what
+            each of them holds. The paragraph of such a cell is reported
+            as the entry's, marked as beginning there.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Where the pages cannot say that an element is a paragraph
+      (while such a cell is empty, the row's rule has nothing of it to
+      process), the handles can: <literal>blocks</literal> names elements
+      that are paragraphs whatever the pages say (<xref
+      linkend="handles-paragraphs"/>).</para>
+  </section>
+
+  <section xml:id="stylesheet-empty">
+    <title>Elements Without Content</title>
+    <para>A new paragraph, a new item, a cell of a new table: every
+      element begins empty, and the author must be able to see the caret
+      in it.</para>
+    <itemizedlist>
+      <listitem>
+        <para>An empty paragraph whose own rule makes it is set by the
+          engine without a line. The editor places the caret from the
+          element's mark, where its paragraph begins, and the page makes
+          room when the first character arrives. The memo's rule for the
+          paragraph of an item is of this kind, with the bullet made in
+          it: in a new item the caret stands behind the bullet at
+          once.</para>
+      </listitem>
+      <listitem>
+        <para>An empty element whose paragraph <emphasis>another</emphasis>
+          rule makes in a mode has no mark of its own where it is
+          processed in that mode alone, as the first paragraph of an item
+          is in some stylesheets for books: the mode has nothing of it to
+          process. The engine names the element with the line all the
+          same, and the editor shows the caret in the paragraph the other
+          rule made, behind what that rule wrote there: behind the bullet
+          of a new item, behind the number of a heading whose title is
+          still to be written. That takes a line. A rule that writes
+          nothing before the empty element, a heading without a number,
+          makes none; then the caret shows where the element begins
+          among the lines, if a rule of the element in the initial mode
+          gave it a mark, as the title above has one.</para>
+      </listitem>
+      <listitem>
+        <para>An empty element in a line has its mark, and the mark says
+          how its text would be set. That is how the caret is slanted in
+          an emphasis laid empty before a character is typed. The engine
+          takes this from <emphasis>the first sequence the rule of the
+          element makes</emphasis>; a rule that makes none, or no rule at
+          all, gives the shape of the text around. So write the rule of
+          an element in a line as one <code>sequence</code> with its
+          characteristics, as the memo's <code>em</code> and
+          <code>code</code> are written.</para>
+      </listitem>
+      <listitem>
+        <para>The row of a table whose cells are all empty has no height
+          unless the stylesheet gives it one. A rule can set an empty
+          cell with a space that is not broken at:</para>
+        <programlisting>(element cell
+  (make table-cell
+    (make paragraph
+      (if (node-list-empty? (children (current-node)))
+          (literal "\U-00A0;")
+          (process-children)))))</programlisting>
+        <para>Remember that what a stylesheet makes of an element without
+          content may be another thing than what it makes of one with
+          text, as here. The editor knows: a key that empties an element,
+          or fills an empty one, is not set as a mere change of text but
+          has the element styled anew.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="stylesheet-made">
+    <title>Text the Stylesheet Makes</title>
+    <para>The bullet before an item, the number of a step,
+      <quote>WARNING</quote> over a note, the title a reference shows,
+      the page number: the page has text the document does not have. The
+      engine reports it as runs of no element (−1 where the element
+      stands). The line of the memo's first item begins</para>
+    <programlisting>[[45354, 3500, 38, 0, 1, -1, 0], [48854, 2780, -1, 0, 1, -1, 0], [51634, 24450, 39, 0, 5, 11, 0], …</programlisting>
+    <para>a bullet and a space of no element, then five characters of
+      element 11. The caret never stands in such text, and it cannot be
+      selected or typed over. A click on it goes to the nearest place of
+      the document: on the bullet, to the beginning of the item's
+      paragraph; on <quote>WARNING</quote>, to the beginning of the
+      note's first paragraph.</para>
+    <para>Such text changes when what it is made from changes. Setting
+      the <code>type</code> of the memo's note to <literal>remark</literal>
+      in its card turns the line into <quote>REMARK</quote> at once. So
+      whatever a rule shows that an author will want to change should be
+      made from something he can reach: an attribute, or text of the
+      document.</para>
+  </section>
+
+  <section xml:id="stylesheet-twice">
+    <title>Text Shown More Than Once</title>
+    <para>A stylesheet for longer documents shows the same text several
+      times. This variant of the memo's stylesheet puts the subject at
+      the head of every page and lists the sections before the first of
+      them:</para>
+    <programlisting>@@flines 19-stylesheet/memo/memo2.dsl 9 28@@</programlisting>
+    <para>The first lines of the page are now (what each says; the
+      element its paragraph was made for; whether the line is set
+      again)</para>
+    <screen>"Moving the archive"     -1   set again    the running head
+"1"                      -1   set again    the page number
+"Moving the archive"      1                the subject
+"Before the move … 1"    -1                contents
+"After the move … 1"     -1                contents</screen>
+    <para>The subject has two runs for the same characters. The editor
+      gives the text one place, the one where the document has it: never
+      in a line the engine says is <emphasis>set again</emphasis> (a
+      header, a footer, the head of a table repeated on the next page),
+      and of the showings left the one that stands between the marks of
+      what comes before and behind it in the document. Searching for
+      <quote>Before the move</quote> finds it once, in the heading. A
+      click on the running head puts the caret into the subject below
+      it. And a word typed into the subject appears in both at the same
+      moment, because the engine renews the text wherever it
+      shows.</para>
+    <para>Nothing is needed from the stylesheet for this, with one
+      caution. A mark is made only for an element processed in the
+      initial mode. Text that a stylesheet shows <emphasis>only</emphasis>
+      in a mode of its own is still placed (the heading of the section
+      before is such a case), but set a text in the initial mode where
+      it belongs in the flow if you can.</para>
+  </section>
+
+  <section xml:id="stylesheet-links">
+    <title>Links</title>
+    <para>A rule that makes a <code>link</code> with a destination in the
+      document gives the editor an area to follow. The memo's reference
+      does:</para>
+    <programlisting>@@flines 19-stylesheet/memo/memo.dsl 31 34@@</programlisting>
+    <para>and so do the lines of the list of sections above. The engine
+      names the destination by the ID of the element, or by its index
+      where it has none. In the application a click with the command key
+      follows a link anywhere, and a plain click follows it where the
+      point is in no text of the document, as on the lines of the list of
+      sections, which are all the stylesheet's. The caret goes to the
+      first place at or in the target that takes text: led to a section,
+      it stands in its title.</para>
+    <para>The editor also follows what is a link by the document type
+      alone, an attribute declared to refer to an ID, when the stylesheet
+      draws no link for it (<xref linkend="links-follow"/>).</para>
+  </section>
+
+  <section xml:id="stylesheet-lines">
+    <title>Text That Keeps Its Lines</title>
+    <para>The memo's <code>pre</code> is set with <literal>lines:
+      'asis</literal> and its white space preserved. The handles should
+      agree and name it in <literal>verbatim</literal> (the role
+      <literal>codeblock</literal> of a hint does), so that
+      <keycap>Enter</keycap> ends a line in it. Without that the editor
+      still shows the lines as the stylesheet sets them, but
+      <keycap>Enter</keycap> makes a second element.</para>
+    <para>For a break within an ordinary paragraph the stylesheet has a
+      rule that makes a <code>paragraph-break</code> for some element;
+      which element that is, the handles say
+      (<literal>line_break</literal>).</para>
+  </section>
+
+  <section xml:id="stylesheet-refuses">
+    <title>A Stylesheet That Refuses</title>
+    <para>A stylesheet may stop at a document the DTD accepts: a rule
+      calls <code>(error …)</code>, or fails on an attribute it expected.
+      The engine then sets nothing. If the memo's stylesheet had the
+      rule</para>
+    <programlisting>(element (item pre) (error "this stylesheet sets no listing in an item"))</programlisting>
+    <para>and an author took a <code>pre</code> from the catalogue behind
+      the paragraph of an item, which the DTD allows, the engine would
+      answer</para>
+    <screen>dazzle:memo.dsl:48:20:E: "this stylesheet sets no listing in an item"</screen>
+    <para>The application takes such a command back as if it had not been
+      given (nothing of it is left to take again, and the selection is
+      what it was) and says the engine's message in its bar. A page of
+      your own gets the same by listening (<xref
+      linkend="view-listen"/>).</para>
+    <para>Two things keep an author from running into this. Make the
+      stylesheet set whatever the DTD allows, even if plainly. And where
+      an element cannot be set without an attribute that its declaration
+      does not require, have the editor ask for the attribute before the
+      element comes in: the entry <literal>asked</literal> of the handles
+      (<xref linkend="handles-whole"/>).</para>
+    <para>A mistake in the stylesheet itself is the same to the editor:
+      the document is not set, and the message names the file, the line
+      and what is wrong, for example</para>
+    <screen>dazzle:memo.dsl:25:12:E: "paragraf" is not the name of any flow object class</screen>
+  </section>
+
+  <section xml:id="stylesheet-keys">
+    <title>What the Page Shows Between Two Keys</title>
+    <para>Setting a long document takes longer than the time between two
+      keys. So an editor whose engine keeps what it made does not set the
+      document for every key:</para>
+    <itemizedlist>
+      <listitem>
+        <para>A key that changes the text of one element is set from the
+          pages kept. The new text is put where the old was shown, as
+          often as it was shown, the lines are broken again, and the
+          pages that differ are drawn. No rule is evaluated.</para>
+      </listitem>
+      <listitem>
+        <para>A change that is more than text (a paragraph split, a mark
+          laid, an element come or gone) has one element processed again,
+          the nearest around the change that stands among paragraphs and
+          sections, with what the engine kept of everything else.</para>
+      </listitem>
+      <listitem>
+        <para>When the hand rests, the whole document is set. The
+          application waits seven tenths of a second.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Between a key and that setting the page is
+      <emphasis>provisional</emphasis> in exactly one respect: whatever a
+      rule <emphasis>elsewhere</emphasis> makes of the changed text is as
+      it was. The memo's reference is such a rule. It does not process the
+      title it refers to but takes its text as a string,
+      <code>(literal (data …))</code>. Type <quote> big</quote> into the
+      heading <quote>Before the move</quote>: the heading changes with
+      every key, and the reference further down goes on saying
+      <quote>Before the move</quote> until the hand rests, when it says
+      <quote>Before the big move</quote>. Numbers behave the same way: a
+      new item or section has its number at once, those behind it get
+      theirs with the whole setting.</para>
+    <para>This costs a stylesheet nothing and needs no care, with one
+      preference: where a rule can show text by
+      <emphasis>processing</emphasis> the element that has it (in a mode,
+      if need be) and not by copying its string, the text follows the
+      keys and can be told as the document's.</para>
+  </section>
+
+  <section xml:id="stylesheet-change">
+    <title>Changing the Stylesheet</title>
+    <para>The application notices a file of the stylesheet saved by
+      another program, reads the stylesheet again and sets the document
+      with it; the caret stays where it was. Writing a stylesheet is
+      therefore done with a text editor beside the window: save, and look
+      at the page.</para>
+    <para>The fonts a stylesheet names between quotes are the ones the
+      application loads from the machine (<xref
+      linkend="files-fonts"/>).</para>
+  </section>
+
+  <section xml:id="stylesheet-not">
+    <title>What the Editor Does Not Do for a Stylesheet</title>
+    <itemizedlist>
+      <listitem>
+        <para>It does not hide what the stylesheet does not show. An
+          element whose rule makes nothing, an
+          <code>(empty-sosofo)</code>, is in the tree and in the path,
+          its text is found by searching, and the arrow keys step into
+          it; the caret then shows where the element would begin, and
+          what is typed changes the document without a trace on the
+          page. If authors should not write there, say so with a rule of
+          the document (<literal>locked</literal>, <xref
+          linkend="handles-whole"/>); if they should, show it.</para>
+      </listitem>
+      <listitem>
+        <para>In a table whose cells are not the paragraphs' own
+          elements, a point is taken to be in the line nearest to it, not
+          in the cell whose column it is in. And a cell without content
+          behind the first of a row whose rule makes the cells has no
+          place on the page until something is typed into it; the
+          <keycap>Tab</keycap> key goes there all the same.</para>
+      </listitem>
+      <listitem>
+        <para>Where a line too wide for its cell lies over the cell
+          beside it, a point there is in both.</para>
+      </listitem>
+      <listitem>
+        <para>What the engine itself cannot set is the engine's limit,
+          and its own documentation lists the flow objects and
+          characteristics it has.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+</chapter>

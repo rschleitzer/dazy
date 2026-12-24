@@ -1,0 +1,467 @@
+<chapter xml:id="handles">
+  <title>Handles</title>
+  <para>The handles tell the editor which answers of the document type a
+    key or a command means: which element <keycap>Enter</keycap> makes,
+    what a list and its item are, how sections are named, which elements
+    come and go as a whole. Most of them follow from the roles of the
+    hints. This chapter is about the rest: the file that says them by
+    hand, and every entry such a file can have.</para>
+
+  <section xml:id="handles-file">
+    <title>The File</title>
+    <para>Handles are written as a JSON object. For the application the
+      object is a file named <filename>dazy.json</filename> in the
+      directory of the document; a page that embeds the editor passes the
+      same entries as options when it makes its editor (<xref
+      linkend="editor-api-make"/>).</para>
+    <para>The memo of the last two chapters has hints, so its
+      <filename>dazy.json</filename> needs only what hints cannot
+      say:</para>
+    <programlisting>@@file 18-handles/memo/dazy.json@@</programlisting>
+    <para>The application lays the handles made of the hints
+      <emphasis>under</emphasis> this file. Five entries are combined name
+      by name, an entry of the file winning over one of the hints:
+      <literal>marks</literal>, <literal>lists</literal>,
+      <literal>roles</literal>, <literal>asked</literal> and
+      <literal>enter</literal>. So the memo's <literal>enter</literal> is
+      now <literal>{ "title": "p", "subject": "p" }</literal>: the first
+      half from the hints, the second from the file. Every other entry of
+      the file replaces the hints' entry of that name whole.</para>
+    <para>With this file:</para>
+    <itemizedlist>
+      <listitem>
+        <para><keycap>Enter</keycap> in the subject begins the first
+          paragraph: behind <quote>Moving the</quote> it makes
+          <literal>&lt;subject&gt;Moving the&lt;/subject&gt;&lt;p&gt; archive&lt;/p&gt;</literal>.</para>
+      </listitem>
+      <listitem>
+        <para>The bar has a list of the IDs of the document,
+          <computeroutput>before (section)</computeroutput> and
+          <computeroutput>after (section)</computeroutput>. Choosing the
+          second behind <quote>once.</quote> brings in
+          <literal>&lt;see to="after"/&gt;</literal>.</para>
+      </listitem>
+      <listitem>
+        <para>Typing into the subject is refused: <quote>this is not to
+          be changed</quote>.</para>
+      </listitem>
+      <listitem>
+        <para>With a dictionary loaded, the word <code>sync</code> in the
+          memo's <code>code</code> element is not marked, whatever the
+          dictionary knows.</para>
+      </listitem>
+    </itemizedlist>
+    <para>A document type without hints can have all its handles in the
+      file; the editor asks for no hints. And a file can say the opposite
+      of a hint for the documents of one directory.</para>
+  </section>
+
+  <section xml:id="handles-paragraphs">
+    <title>Paragraphs and the Enter Key</title>
+    <variablelist>
+      <varlistentry>
+        <term><literal>"paragraph": "p"</literal></term>
+        <listitem>
+          <para>The plain paragraph. Without it there are no list, table
+            or term commands, and <keycap>Enter</keycap> between elements
+            brings in nothing.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"enter": { "title": "p" }</literal></term>
+        <listitem>
+          <para>What <keycap>Enter</keycap> makes in an element of which
+            the document takes no second: what stands behind the caret
+            becomes an element of the other name behind it.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"verbatim": ["pre"]</literal></term>
+        <listitem>
+          <para>Elements whose text keeps its lines.
+            <keycap>Enter</keycap> in one ends a line, and white space in
+            them is not treated as the one space a page makes of it. In
+            the memo, <keycap>Enter</keycap> and
+            <userinput>$ </userinput> typed behind
+            <quote>ready</quote> leave
+            <literal>&lt;pre&gt;$ archive open</literal>,
+            <literal>ready</literal>, <literal>$ &lt;/pre&gt;</literal>
+            on three lines.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"line_break": "br"</literal></term>
+        <listitem>
+          <para>The element that breaks a line within a paragraph, for
+            <keycap>Shift</keycap>+<keycap>Enter</keycap>. A stylesheet
+            does not say which element that is, so the editor must be
+            told, or has no such key.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"blocks": ["title", "term", "entry"]</literal></term>
+        <listitem>
+          <para>Elements that are paragraphs whatever the pages say. What
+            is a paragraph the editor normally learns from the engine,
+            which names for every line the element its paragraph was made
+            for. Where a stylesheet makes the paragraph of an element in
+            the rule of another one (a term set by the rule of its entry,
+            a cell by the rule of its row) this entry says it outright.
+            The example is from the handles for DocBook.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="handles-marks">
+    <title>Marks</title>
+    <variablelist>
+      <varlistentry>
+        <term><literal>"marks": { "bold": "b", "italic": "i" }</literal></term>
+        <listitem>
+          <para>What an author calls a mark, and the element that is it.
+            The names are yours, with three that have keys:
+            <literal>bold</literal>
+            (<keycap>Ctrl</keycap>+<keycap>B</keycap>),
+            <literal>italic</literal>
+            (<keycap>Ctrl</keycap>+<keycap>I</keycap>) and
+            <literal>underline</literal>
+            (<keycap>Ctrl</keycap>+<keycap>U</keycap>); these three are
+            also what the clipboard carries in and out.</para>
+          <para>A mark may be told by a value of an attribute:</para>
+          <programlisting>"marks": {
+  "italic": "em",
+  "bold": { "element": "em", "attribute": "kind", "values": ["strong"] }
+}</programlisting>
+          <para>The first value is the one written; all of them are
+            recognised. The mark that is the element alone is then the
+            element <emphasis>without</emphasis> that attribute, and a
+            text can have both, one element in the other with the plain
+            one outside, each switched by itself. If the document type
+            does not take the element in itself, a text has one of the
+            two, and laying one takes the place of the other.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"inline": { "filename": "filename", "command": "command" }</literal></term>
+        <listitem>
+          <para>More marks of the same kind, for the many elements of a
+            line that deserve no button. To the editor they are marks
+            like the others; the bar made of the handles shows them as
+            one list to choose from (<xref
+            linkend="handles-bar"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"values"</literal></term>
+        <listitem>
+          <para>Marks that say more than that they are there: a size, a
+            colour. Each is an element and the attributes that are its
+            value.</para>
+          <programlisting>"values": {
+  "size": { "element": "span", "attributes": ["size"] },
+  "colour": { "element": "span", "attributes": ["red", "green", "blue"] }
+}</programlisting>
+          <para>The size 14 over the word <quote>two</quote> of
+            <literal>&lt;p&gt;one two three&lt;/p&gt;</literal> makes
+            <literal>&lt;span size="14"&gt;two&lt;/span&gt;</literal>; the
+            colour 1, 0, 0 over the same word adds its three attributes
+            to the same element; the size taken away leaves the element
+            with the colour, and the colour taken away too, the element
+            goes. Marks of one element are attributes of the same
+            elements.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"attributes"</literal></term>
+        <listitem>
+          <para>Attributes of a paragraph an author sets, each under the
+            name he calls it. With <literal>values</literal> the bar has a
+            button for every value; with <literal>steps</literal> it has
+            two, further in and further out.</para>
+          <programlisting>"attributes": {
+  "align": { "attribute": "align", "values": ["left", "center", "right"] },
+  "indent": { "attribute": "indent", "steps": ["1", "2", "3"] }
+}</programlisting>
+          <para>The attribute is set on every paragraph the selection
+            touches. A step back from the first value takes the attribute
+            away. What it does to the page is the stylesheet's affair;
+            what it may be is the DTD's, and a value the declaration does
+            not have is refused.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="handles-structure">
+    <title>Lists, Sections, Terms, Tables</title>
+    <variablelist>
+      <varlistentry>
+        <term><literal>"lists"</literal></term>
+        <listitem>
+          <para>The lists, each the element that is the list and the
+            element that is its item, under the names
+            <literal>bullets</literal> and <literal>numbers</literal>
+            (the names the clipboard knows) or any other.</para>
+          <programlisting>"lists": {
+  "bullets": { "list": "ul", "item": "li" },
+  "numbers": { "list": "ol", "item": "li" }
+}</programlisting>
+          <para>Here an item <emphasis>is</emphasis> a paragraph with
+            another name: the paragraph <literal>&lt;p&gt;…&lt;/p&gt;</literal>
+            becomes <literal>&lt;ul&gt;&lt;li&gt;…&lt;/li&gt;&lt;/ul&gt;</literal>.
+            Where an item <emphasis>holds</emphasis> paragraphs, say
+            so:</para>
+          <programlisting>"lists": {
+  "bullets": { "list": "ul", "item": "item", "holds": true },
+  "numbers": { "list": "ol", "item": "item", "holds": true }
+}</programlisting>
+          <para>Then the paragraph keeps its name and the item comes
+            around it, and <keycap>Tab</keycap> and
+            <keycap>Shift</keycap>+<keycap>Tab</keycap> move an item
+            deeper and out.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"sections"</literal></term>
+        <listitem>
+          <para>The element that is the heading of a section, and the
+            names of the sections from the outermost in; one name for
+            sections that stand in sections of their own name; both
+            kinds as two lists.</para>
+          <programlisting>"sections": { "title": "title", "levels": ["section"] }
+"sections": { "title": "title", "levels": [["sect1", "sect2", "sect3", "sect4", "sect5"], ["section"]] }</programlisting>
+          <para>The section command makes the paragraph of the caret the
+            heading of a new section on the level of the section the caret
+            is in: that one ends before the paragraph, and what followed
+            the paragraph is the new section's. Where the section the
+            caret is in would be left with its heading alone, or the caret
+            is in none, the new section is made in it. The editor looks
+            at that itself and does not leave it to the document type: the
+            memo's sections may hold a title alone, and still the first
+            paragraph of the section <quote>Before the move</quote>
+            becomes a section in that section. A paragraph that holds what a
+            heading does not take cannot become one: the paragraph with
+            the <code>see</code> in the memo is refused, since a
+            <code>title</code> takes <code>em</code>, <code>code</code>
+            and text.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"entries"</literal></term>
+        <listitem>
+          <para>A list of terms: the list, its entry, the term, and the
+            element that holds what is said of the term.</para>
+          <programlisting>"entries": { "list": "variablelist", "entry": "varlistentry", "term": "term", "item": "listitem" }</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"table"</literal></term>
+        <listitem>
+          <para>The elements that are the table, its row and its cell,
+            and optionally the attribute that switches its
+            borders:</para>
+          <programlisting>"table": { "table": "table", "row": "row", "cell": "cell",
+           "border": { "attribute": "border", "on": "yes" } }</programlisting>
+          <para>A table as CALS has it is the same with more around
+            it:</para>
+          <programlisting>"table": {
+  "table": "tgroup", "row": "row", "cell": "entry",
+  "around": "informaltable", "body": "tbody",
+  "columns": "cols", "column": "colspec", "column_name": "colname",
+  "paragraphs": true
+}</programlisting>
+          <para><literal>around</literal> is the element the table stands
+            in, <literal>body</literal> the element its rows stand in,
+            <literal>columns</literal> the attribute that counts the
+            columns, <literal>column</literal> the element that describes
+            one and <literal>column_name</literal> the attribute of that
+            which names it. <literal>paragraphs</literal> says that a
+            cell may hold paragraphs, which <keycap>Enter</keycap> then
+            makes. A new table of two rows and three columns comes in
+            as</para>
+          <programlisting>&lt;informaltable&gt;&lt;tgroup cols="3"&gt;&lt;tbody&gt;&lt;row&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;/row&gt;&lt;row&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;/row&gt;&lt;/tbody&gt;&lt;/tgroup&gt;&lt;/informaltable&gt;</programlisting>
+          <para>and a column added counts <literal>cols</literal> up to
+            4.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="handles-whole">
+    <title>References, and What Comes and Goes as a Whole</title>
+    <variablelist>
+      <varlistentry>
+        <term><literal>"references": { "element": "see", "attribute": "to" }</literal></term>
+        <listitem>
+          <para>The element that refers to another by its ID, and the
+            attribute that holds the ID. The bar gets its list of the
+            document's IDs, and a reference chosen there comes in with
+            that attribute.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"asked": { "link": ["linkend"] }</literal></term>
+        <listitem>
+          <para>Attributes an element is asked for before it comes in,
+            although its declaration does not demand them. For an element
+            that the stylesheet refuses to set without them (<xref
+            linkend="stylesheet-refuses"/>). The application asks for
+            them in a small card and lays the element with them in one
+            step. A hint with the role <literal>link</literal> fills this
+            entry with the attributes the declaration requires.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"atomic": ["see", "equation"]</literal></term>
+        <listitem>
+          <para>Elements that come and go as a whole. The user cannot
+            change what is in such an element, nor its attributes; a step
+            of the caret crosses it, a click on its text selects it,
+            <keycap>Backspace</keycap> behind it takes it. Meant for what
+            is no text to type into: a reference, an equation, a
+            picture, a field a program fills.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"locked": ["subject"]</literal></term>
+        <listitem>
+          <para>Elements in which the user changes nothing. A command
+            that would is refused as protected.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>These two entries are rules of the document that the page
+      applies when it opens it, by the names of elements. A page of your
+      own can make such rules by the value of an attribute as well, and
+      it can still change what the user cannot (<xref
+      linkend="host-rules"/>).</para>
+  </section>
+
+  <section xml:id="handles-spelling">
+    <title>Spelling</title>
+    <programlisting>"spelling": {
+  "language": ["xml:lang"],
+  "skip": ["code", "pre"],
+  "ignore": ["capitals", "mixed"]
+}</programlisting>
+    <variablelist>
+      <varlistentry>
+        <term><literal>language</literal></term>
+        <listitem>
+          <para>The attributes that say what language a part of the
+            document is in. The nearest one around a word counts.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>skip</literal></term>
+        <listitem>
+          <para>Elements whose text is in no language of people and is
+            not looked at: code, the name of a file, a listing.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>ignore</literal></term>
+        <listitem>
+          <para>What is no word by the way it is written:
+            <literal>capitals</literal> for words all in capitals,
+            <literal>mixed</literal> for words with a capital behind a
+            small letter.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>rest</literal></term>
+        <listitem>
+          <para>The language of what says none. Without it that is the
+            language of the first dictionary.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="handles-screen">
+    <title>For Who Reads the Screen</title>
+    <programlisting>"roles": { "subject": { "heading": 1 }, "title": { "heading": 2 } }</programlisting>
+    <para>What elements are that the pages do not say of themselves. The
+      editor writes the text of every page beside its picture for
+      programs that read the screen to their user, as paragraphs, lists
+      and tables; this entry tells it which elements are headings and of
+      what level. The items of the lists and the cells of the table named
+      in the handles are known without it. Two more values exist for
+      elements that are items or cells without being in
+      <literal>lists</literal> or <literal>table</literal>:
+      <literal>"item"</literal> and <literal>"cell"</literal>.</para>
+  </section>
+
+  <section xml:id="handles-bar">
+    <title>The Bar, and Two More Entries</title>
+    <para>The application has two bars and shows one of them.</para>
+    <para>The bar made of the <emphasis>document type</emphasis> is the
+      one the first part of this book describes: elements by their
+      names, icons for the roles. A document has it unless something says
+      otherwise.</para>
+    <para>The bar made of the <emphasis>handles</emphasis> names nothing
+      of the document type. Its buttons carry the names of the handles:
+      a button for every mark, a list <guilabel>mark …</guilabel> for
+      those of <literal>inline</literal>, the list of references,
+      <guibutton>section</guibutton> with its two arrows,
+      <guibutton>term</guibutton>, a button for every list, a button for
+      every value of an attribute of paragraphs and two for one that goes
+      in steps, and <guibutton>table 2×3</guibutton> with the tools of a
+      table. It is the bar for authors who should not have to know the
+      document type, and the one a page that embeds the editor
+      has.</para>
+    <variablelist>
+      <varlistentry>
+        <term><literal>"bar": "handles"</literal> or <literal>"bar": "elements"</literal></term>
+        <listitem>
+          <para>Which bar the application shows. Without the entry, a
+            document with a <filename>dazy.json</filename> beside it gets
+            the bar of the handles and every other document the bar of
+            the document type. The memo's file says
+            <literal>"elements"</literal> to keep the latter.
+            <literal>?bar=</literal> in the address of the page goes
+            before both.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"stops": false</literal>, <literal>"exact": false</literal></term>
+        <listitem>
+          <para>The application makes its editor with both switched on:
+            the arrow keys rest between elements on their way out of a
+            paragraph, and every place in a line is its own (<xref
+            linkend="caret-places"/>). A handles file can switch either
+            off for its documents, which gives the caret of an ordinary
+            word processor: it types as the character before it is, and
+            steps from paragraph to paragraph.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="handles-host">
+    <title>Entries for a Page of Your Own</title>
+    <para>Two entries are options of the editor that the application's
+      handles for DocBook do not use. They are explained with the page
+      they are meant for, in <xref linkend="host"/>.</para>
+    <variablelist>
+      <varlistentry>
+        <term><literal>"islands": ["list", "head"]</literal></term>
+        <listitem>
+          <para>Elements that are written as texts of their own. With the
+            caret in one, the beginning and the end of the document and
+            <quote>select everything</quote> are those of the
+            island.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"dissolving": ["field"]</literal></term>
+        <listitem>
+          <para>Elements that come and go as a whole and that
+            <keycap>Backspace</keycap> behind them does not remove but
+            dissolves: their text stays as text.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+</chapter>
