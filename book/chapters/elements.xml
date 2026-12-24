@@ -1,0 +1,320 @@
+<chapter xml:id="elements">
+  <title>The Path, the Cards and the Catalogue</title>
+  <para>The page shows no tags, so the elements have to be seen another
+    way. This chapter is about the row of names under the bar: how it
+    shows where an element lies, how the card of an element shows and
+    changes its attributes, and how the catalogue brings in any element the
+    document takes.</para>
+
+  <section xml:id="elements-path">
+    <title>The Path</title>
+    <para>Under the bar stands a row of names, the
+      <firstterm>path</firstterm>. It names the elements the caret is in,
+      from the document element at the left down to the innermost at the
+      right:</para>
+    <screen>book › chapter › section › itemizedlist › listitem › para › filename</screen>
+    <para>The row follows the caret with every key and every click. It is
+      the quickest answer to the question <quote>where am I?</quote>, and
+      in a few cases the only one, because two places can look the same on
+      the page (<xref linkend="caret-places"/>).</para>
+    <para>When exactly one element is all that is selected, for example the
+      <code>filename</code> you have just laid over a word, the row names
+      that element too, behind the ones it is in. Its card is then one
+      click away.</para>
+    <para>Where the document type has a line of advice for an element, the
+      name shows it when the pointer rests on it.</para>
+  </section>
+
+  <section xml:id="elements-frames">
+    <title>Frames</title>
+    <para>Move the pointer over a name in the path. A frame appears on the
+      pages around what that element takes there:</para>
+    <itemizedlist>
+      <listitem>
+        <para>for an element that has lines to itself (a paragraph, a list
+          item, a row of a table, a section) a box around its lines, on
+          every page it reaches;</para>
+      </listitem>
+      <listitem>
+        <para>for an element within a line a box on every line it is
+          in;</para>
+      </listitem>
+      <listitem>
+        <para>for a reference, what the stylesheet wrote in its
+          place.</para>
+      </listitem>
+    </itemizedlist>
+    <para>The frame takes no room; the page under it is the page that
+      prints. Move the pointer along the path from right to left and you
+      see the paragraph, the item, the list, the section and the chapter
+      light up in turn. The rows of the tree at the left do the same
+      (<xref linkend="structure-tree"/>).</para>
+  </section>
+
+  <section xml:id="elements-card">
+    <title>The Card of an Element</title>
+    <para>Click a name in the path. A card opens under it, and the frame
+      of the element stays on the page while the card is open. From top to
+      bottom the card holds:</para>
+    <variablelist>
+      <varlistentry>
+        <term>The name and its tip</term>
+        <listitem>
+          <para>The name of the element and, where the document type has
+            one, a line that says what the element is for.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Its attributes</term>
+        <listitem>
+          <para>See <xref linkend="elements-attributes"/>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><guibutton>insert before …</guibutton> and <guibutton>insert
+          behind …</guibutton></term>
+        <listitem>
+          <para>The catalogue of the place before the element and of the
+            place behind it: what the document takes there (<xref
+            linkend="elements-catalogue"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><guibutton>wrap in …</guibutton> and
+          <guibutton>unwrap</guibutton></term>
+        <listitem>
+          <para>An element laid around this one, and the tags of this one
+            taken away (<xref linkend="structure-wrap"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Its file</term>
+        <listitem>
+          <para>For an element that is a file of its own, or could be
+            one: the name of the file and the commands that make and end
+            one (<xref linkend="files-modules"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>The card takes the keyboard while it is open.
+      <keycap>Escape</keycap> or a click elsewhere closes it and gives the
+      keys back to the text. A card also closes when the caret leaves its
+      element.</para>
+
+    <section xml:id="elements-attributes">
+      <title>Attributes</title>
+      <para>Under the heading <guilabel>attributes</guilabel> the card
+        shows a field for each attribute that matters at the
+        moment:</para>
+      <itemizedlist>
+        <listitem>
+          <para>those the element has;</para>
+        </listitem>
+        <listitem>
+          <para>those the document type says it must have;</para>
+        </listitem>
+        <listitem>
+          <para>those the document uses on other elements of the same
+            name.</para>
+        </listitem>
+      </itemizedlist>
+      <para>Every other attribute the element is declared to have is in
+        the list <guilabel>an attribute …</guilabel> below the fields.
+        Choose one there, and it gets a field. DocBook declares some
+        twenty attributes on every element; you see the two or three your
+        document works with.</para>
+      <para>A field is what the declaration of the attribute makes
+        it:</para>
+      <itemizedlist>
+        <listitem>
+          <para>An attribute that takes one of a fixed set of values is a
+            list of those values. For example, <code>numeration</code> of
+            an <code>orderedlist</code> offers
+            <literal>arabic</literal>, <literal>loweralpha</literal> and
+            the others, each with a short explanation where the document
+            type gives one.</para>
+        </listitem>
+        <listitem>
+          <para>An attribute that refers to an ID, like the
+            <code>linkend</code> of an <code>xref</code>, is a list of the
+            IDs the document has.</para>
+        </listitem>
+        <listitem>
+          <para>An attribute that takes any text is a text field. It
+            offers the values this attribute already has elsewhere in the
+            document, the most frequent first. That is how an
+            <code>emphasis</code> is made strong: click
+            <guibutton>emphasis</guibutton> in the path and choose
+            <literal>strong</literal> for its <code>role</code> among the
+            roles the document knows.</para>
+        </listitem>
+        <listitem>
+          <para>An attribute whose value the document type fixes is shown
+            and cannot be changed.</para>
+        </listitem>
+      </itemizedlist>
+      <para>A value is taken when you leave the field or press
+        <keycap>Enter</keycap>. Clearing a field removes the attribute.
+        The document type decides here as everywhere: if a value is not
+        accepted (a second element with the same <code>xml:id</code>, a
+        required attribute removed) the field goes back to what it was and
+        the card says <computeroutput>the document does not take that
+        for</computeroutput> and the name of the attribute.</para>
+      <para>An attribute changed is one thing to undo, like any other
+        command.</para>
+    </section>
+
+    <section xml:id="elements-pointer">
+      <title>The Card Where the Pointer Is</title>
+      <para>You need not go up to the path. Click on the page with the
+        other button of the pointer. The caret goes there, and the card of
+        the innermost element at that point opens right at the pointer,
+        with the keyboard in the first of its attributes. On a
+        <code>uri</code>, for instance, you click with the other button,
+        type the address, and press <keycap>Enter</keycap>.</para>
+      <para>From the keyboard, the menu key or
+        <keycap>Shift</keycap>+<keycap>F10</keycap> opens the same card at
+        the caret.</para>
+      <para>This is the same card the path opens, with three small
+        differences. It opens for the innermost element only; for one
+        further out, use the path. It does not close when you take a
+        value; close it with <keycap>Escape</keycap> or a click elsewhere.
+        And on a word that is marked as misspelled the other button opens
+        the menu of that word first, whose last line leads on to the card
+        of the element (<xref linkend="spell-menu"/>).</para>
+    </section>
+  </section>
+
+  <section xml:id="elements-catalogue">
+    <title>The Catalogue</title>
+    <para>The bar offers the elements the document already uses in its
+      text. The <firstterm>catalogue</firstterm> offers everything: every
+      element the document type allows at a given place, and only those.
+      It is not a list somebody wrote for DocBook. The editor asks the
+      content model of the DTD, the same that decides over every key, what
+      can stand at this place with what stands before and behind it.</para>
+    <para>The button <guibutton>insert …</guibutton> at the end of the
+      path opens the catalogue of the caret. With the caret in a paragraph
+      of a section it has three parts:</para>
+    <variablelist>
+      <varlistentry>
+        <term><guilabel>at the caret</guilabel></term>
+        <listitem>
+          <para>What can stand in the text at the caret: the elements of
+            a line, such as <code>emphasis</code>, <code>quote</code> or
+            <code>xref</code>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><guilabel>before para</guilabel></term>
+        <listitem>
+          <para>What can stand before the paragraph the caret is
+            in.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><guilabel>behind para</guilabel></term>
+        <listitem>
+          <para>What can stand behind it: another paragraph, a list, a
+            <code>note</code>, a <code>programlisting</code>, a
+            table.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+
+    <section xml:id="elements-catalogue-choose">
+      <title>Choosing</title>
+      <para>The catalogue opens with the keyboard in a field at its top.
+        Type a few letters of a name and the lists shrink to the names
+        that contain them. One name is marked: the best of what is left.
+        A name that <emphasis>is</emphasis> what you typed goes before
+        names that begin with it, and those before names that merely
+        contain it, so <userinput>title</userinput> marks
+        <code>title</code> and not <code>subtitle</code>.</para>
+      <para><keycap>Enter</keycap> takes the marked name.
+        <keycap>Down</keycap> and <keycap>Up</keycap> mark another. A
+        click on any name takes that one. <keycap>Escape</keycap> closes
+        the catalogue without taking anything.</para>
+      <para>For example, to put a note behind the paragraph you are in:
+        click <guibutton>insert …</guibutton>, type
+        <userinput>note</userinput>, and look where the name stands. It
+        appears under <guilabel>behind para</guilabel>; press
+        <keycap>Enter</keycap>.</para>
+    </section>
+
+    <section xml:id="elements-catalogue-whole">
+      <title>What Comes In</title>
+      <para>An element chosen from the catalogue comes in
+        <emphasis>whole</emphasis>: with the least it must hold to be
+        valid, and the caret in the first place of it where text can
+        stand. A <code>note</code> comes in with an empty paragraph, the
+        caret in that paragraph, and you start typing at once. Where a
+        content model leaves a choice, the editor takes the plain
+        paragraph.</para>
+      <para>The least is what the DTD demands, and sometimes less than
+        you want. A table row comes in with one cell. The DTD of DocBook
+        5.0 does not demand a title of a section, so a
+        <code>section</code> taken from the catalogue comes in without
+        one. For lists, sections and tables the second row of the bar has
+        commands that know better (<xref linkend="blocks"/>).</para>
+      <para>Under <guilabel>at the caret</guilabel>, an element that
+        takes text behaves like a button of the bar: it is laid over the
+        selection, or comes in empty and waits for what you type.</para>
+      <para>An element that must have an attribute asks for it first, in
+        the same card: an <code>xref</code> for its <code>linkend</code>,
+        with the document's IDs to choose from. Fill it in and press
+        <guibutton>insert</guibutton>.</para>
+      <para>A few names in the catalogue are grey. The document takes them
+        at this place, but the editor cannot make them, because something
+        they must hold must in turn have an attribute that nobody has
+        given. In a document type whose <code>figure</code> must
+        hold a picture, and whose picture must name its file, the figure
+        is such a name.</para>
+      <remark>Question: which elements of DocBook 5.0 are grey in
+        practice? Name one here that a reader will actually meet.</remark>
+    </section>
+
+    <section xml:id="elements-tips">
+      <title>Tips</title>
+      <para>Knowing that the document takes <code>note</code>,
+        <code>tip</code>, <code>important</code>, <code>caution</code> and
+        <code>warning</code> at a place does not tell you which one to
+        take. A document type can say that itself, in a line for each
+        element, and for DocBook the application brings such lines along,
+        for some hundred elements and for the attributes an author sets,
+        each saying when an element is the right one and not its
+        neighbour. For
+        <code>note</code>:</para>
+      <screen>Something beside the matter that the reader may pass over; what he must not miss is important, what may do harm warning</screen>
+      <para>You meet these tips in five places:</para>
+      <itemizedlist>
+        <listitem>
+          <para>on a button of the bar and on a name in the path, when the
+            pointer rests there;</para>
+        </listitem>
+        <listitem>
+          <para>in a catalogue, on a line under the names, for the name
+            that is marked or under the pointer. The line stays in sight
+            while a long list scrolls;</para>
+        </listitem>
+        <listitem>
+          <para>in the list of the field <guilabel>element
+            …</guilabel>, beside each name;</para>
+        </listitem>
+        <listitem>
+          <para>in the card of an element, under its name;</para>
+        </listitem>
+        <listitem>
+          <para>beside an attribute, and beside each value an attribute
+            can take.</para>
+        </listitem>
+      </itemizedlist>
+      <para>A tip may depend on where the element stands. The
+        <code>title</code> of a <code>figure</code> is described as the
+        caption of the figure, a <code>listitem</code> in a
+        <code>varlistentry</code> as what is said of the term.</para>
+      <para>Whoever maintains a document type writes these lines; <xref
+        linkend="hints"/> says how.</para>
+    </section>
+  </section>
+</chapter>

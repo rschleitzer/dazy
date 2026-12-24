@@ -1299,6 +1299,22 @@ tests/app.sh        # the same: the program of app/ started at a directory, and 
 The package `opensp` is dazzle's: `packages/opensp` is a link to
 `packages/opensp` of a dazzle checkout beside this repository.
 
+## The book
+
+`book/` is The dazy Book, a first draft, written in DocBook 5.0 and edited
+with the editor itself: `dazy-book.xml` and a file for each chapter. The
+part for an author is written -- starting the application, the caret, marks
+and elements in a line, the path with its cards and the catalogue, the
+structure, paragraphs, lists, sections and tables, links, finding and
+spelling, files and the PDF, and what is not there -- and so are the
+appendices of the keys, of the hints a document type gives and of the local
+program. The parts about setting DocBook, about setting up a document type
+and about the editor in a page of one's own are an outline: a paragraph a
+chapter, and a remark that says what is to come. Not here: the document
+type and the stylesheets the book is set with -- they are laid beside it by
+hand --, and no page of it was held against the running editor step by
+step.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

@@ -1,0 +1,253 @@
+<appendix xml:id="program">
+  <title>The Local Program</title>
+  <para>The application is a page and a small program that serves it and
+    is its hands on the directories you open. This appendix is the
+    reference for that program: how it is built, its arguments and
+    options, the files it reads and keeps, the parameters of the page's
+    address, and what it answers and reaches.</para>
+
+  <section xml:id="program-build">
+    <title>Building It</title>
+    <para>The program is built from the source of dazy with one
+      script:</para>
+    <screen><userinput>app/build.sh <replaceable>directory</replaceable></userinput></screen>
+    <para>The script writes into
+      <replaceable>directory</replaceable> the program, the page with the
+      two libraries (the core that holds the document and the engine that
+      sets it), and a script named <command>dazy</command> that starts
+      the program with its page. Put that directory on your
+      <code>PATH</code>, or call <command>dazy</command> by its
+      path.</para>
+    <remark>To be written: what the build needs (the Scaly compiler, the
+      typesetting engine's source or a built engine, a WebAssembly
+      toolchain) in the versions current at publication, and whether a
+      ready-made package or an installer replaces this section.</remark>
+  </section>
+
+  <section xml:id="program-arguments">
+    <title>Arguments and Options</title>
+    <screen><userinput>dazy [--port <replaceable>n</replaceable>] [--fonts <replaceable>directory</replaceable>]... [--no-fonts]
+     [--dictionary <replaceable>language</replaceable>=<replaceable>path</replaceable>]...
+     [<replaceable>directory</replaceable> [<replaceable>document</replaceable> [<replaceable>stylesheet</replaceable> [<replaceable>declaration</replaceable>]]]]</userinput></screen>
+    <variablelist>
+      <varlistentry>
+        <term><replaceable>directory</replaceable></term>
+        <listitem>
+          <para>The directory to open. Without one the program starts
+            with the page of what there is to open.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><replaceable>document</replaceable>,
+          <replaceable>stylesheet</replaceable>,
+          <replaceable>declaration</replaceable></term>
+        <listitem>
+          <para>The document to open, the stylesheet that sets it, and an
+            SGML declaration read before the document: paths from the
+            directory. What is named here goes before the directory's own
+            settings (<xref linkend="program-files"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--port</option> <replaceable>n</replaceable></term>
+        <listitem>
+          <para>Listen on this port. Without the option the system
+            chooses a free one. A program given a port of its own stands
+            alone: it neither hands its directory to a program that
+            already runs nor is it the one later starts hand theirs
+            to.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--fonts</option> <replaceable>directory</replaceable></term>
+        <listitem>
+          <para>Take the font files of this directory in place of those
+            that lie where the system keeps its fonts. May be given more
+            than once.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--no-fonts</option></term>
+        <listitem>
+          <para>Hand out no font files. The pages are set with the
+            standard fonts.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--dictionary</option>
+          <replaceable>language</replaceable>=<replaceable>path</replaceable></term>
+        <listitem>
+          <para>A spelling dictionary for a language:
+            <replaceable>path</replaceable> without its endings, so that
+            <literal>de=/dictionaries/de_DE</literal> reads
+            <filename>/dictionaries/de_DE.aff</filename> and
+            <filename>/dictionaries/de_DE.dic</filename>. May be given
+            more than once; the first is the dictionary for text that
+            says no language.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>The program prints the address to open and runs until it is
+      stopped:</para>
+    <screen><computeroutput>dazy: http://127.0.0.1:52117/</computeroutput></screen>
+    <section xml:id="program-running">
+      <title>When a Program Already Runs</title>
+      <para>A program started without <option>--port</option> writes
+        down, for you alone to read, where it listens. A later
+        <command>dazy</command>, also without <option>--port</option>,
+        finds it. Given a directory, it hands the directory to the
+        running program, prints that directory's address there, and
+        ends. Given none, it prints the address of the running program's
+        page of what there is to open, and ends.</para>
+    </section>
+  </section>
+
+  <section xml:id="program-files">
+    <title>The Files It Reads and Keeps</title>
+    <variablelist>
+      <varlistentry>
+        <term><filename>.dazy/settings.json</filename> in an open
+          directory</term>
+        <listitem>
+          <para>What the directory is opened with:
+            <literal>document</literal>, <literal>stylesheet</literal>,
+            <literal>declaration</literal>, each a path from the
+            directory. Read with every opening; written when a stylesheet
+            is chosen on the page. It is the program's to read and write
+            and is not among the files a directory hands to the
+            page.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>dazy.json</filename> beside a document</term>
+        <listitem>
+          <para>Handles for the documents there (<xref
+            linkend="handles"/>). Read by the page.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>dazy.words</filename> in an open directory</term>
+        <listitem>
+          <para>The words you called right, a word a line. Read by the
+            page, and written by it if the file exists.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>settings.json</filename> in your configuration
+          directory</term>
+        <listitem>
+          <para>Your own settings, read by the program:
+            <literal>{"dictionaries": {"de": "/path/to/de_DE"}}</literal>
+            names dictionaries of the machine, behind those named at the
+            start. The configuration directory is
+            <filename>dazy</filename> under <code>XDG_CONFIG_HOME</code>
+            where that is set, else
+            <filename>~/.config/dazy</filename>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>directories</filename> and
+          <filename>instance</filename> in your configuration
+          directory</term>
+        <listitem>
+          <para>Kept by the program: the twenty directories opened last,
+            and where the running program listens.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="program-address">
+    <title>The Address of the Page</title>
+    <para>The address the program prints can be given parameters, behind
+      a question mark and joined with <literal>&amp;</literal>:</para>
+    <variablelist>
+      <varlistentry>
+        <term><literal>d=</literal><replaceable>key</replaceable></term>
+        <listitem>
+          <para>The open directory the page works in, by the key the
+            program gave it. Without it: the directory the program was
+            started with.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>document=</literal>,
+          <literal>stylesheet=</literal>,
+          <literal>declaration=</literal></term>
+        <listitem>
+          <para>Another document, stylesheet or declaration than the
+            program was started with or the directory says.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>handles=</literal><replaceable>file</replaceable></term>
+        <listitem>
+          <para>A handles file of the directory in place of
+            <filename>dazy.json</filename>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>bar=handles</literal></term>
+        <listitem>
+          <para>The bar made of the handles (<quote>bold</quote>,
+            <quote>bullets</quote>) in place of the bar made of the
+            document type. A document with a
+            <filename>dazy.json</filename> beside it has that bar
+            anyway.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>fonts=standard</literal></term>
+        <listitem>
+          <para>Set with the standard fonts, not with those of the
+            machine.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>language=</literal><replaceable>language</replaceable></term>
+        <listitem>
+          <para>The language of text that says none, for the spelling.
+            Without it: that of the first dictionary.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="program-safety">
+    <title>What It Answers and What It Reaches</title>
+    <itemizedlist>
+      <listitem>
+        <para>The program listens on 127.0.0.1 alone and answers only a
+          request that names this machine by that address. A page of
+          another site is not answered, also if it has a name of its own
+          resolve to this machine.</para>
+      </listitem>
+      <listitem>
+        <para>It writes a file only for its own page.</para>
+      </listitem>
+      <listitem>
+        <para>It reaches the files under a directory that is open, by
+          paths that do not climb out of it, and nothing whose name, or
+          the name of a directory above it, begins with a dot.</para>
+      </listitem>
+      <listitem>
+        <para>A file that is there is written only as that file. A new
+          file is made only where none lies: a part of a document that
+          became a file of its own, and a PDF beside its document. A file
+          is renamed only to a name no file has. No file is
+          deleted.</para>
+      </listitem>
+      <listitem>
+        <para>A directory is opened by its path only for a program of
+          yours: one that knows a secret the running program wrote into a
+          file only you can read. A page can ask for the system's dialog,
+          in which you choose, or name the key of a directory that was
+          opened before; it cannot name a path.</para>
+      </listitem>
+      <listitem>
+        <para>Font files and dictionaries are read from where the machine
+          keeps them and are never written.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+</appendix>

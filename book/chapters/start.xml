@@ -1,0 +1,343 @@
+<chapter xml:id="start">
+  <title>Starting the Application</title>
+  <para>The application opens a directory, as an editor for programs
+    does, and edits the documents that lie in it. This chapter prepares
+    such a directory, starts the program, goes once through everything the
+    window shows so that the following chapters can name its parts, and
+    then says how you go on to another directory.</para>
+
+  <section xml:id="start-directory">
+    <title>A Directory to Work In</title>
+    <para>The application works on the files of the directory it has open
+      and reaches nothing outside of it. Everything a document needs in
+      order to be read and set must therefore lie in that directory or
+      below it:</para>
+    <itemizedlist>
+      <listitem>
+        <para>the document, in one file or in many;</para>
+      </listitem>
+      <listitem>
+        <para>its document type, the DTD the document names in its
+          <code>DOCTYPE</code> declaration;</para>
+      </listitem>
+      <listitem>
+        <para>the stylesheet that makes its pages, with every file that
+          stylesheet includes;</para>
+      </listitem>
+      <listitem>
+        <para>the pictures the document shows.</para>
+      </listitem>
+    </itemizedlist>
+    <para>A directory for a small manual might look like this:</para>
+    <screen>manual/
+  manual.xml
+  chapters/
+    install.xml
+    usage.xml
+  docbook.dtd
+  dsssl/
+    docbook.dsl
+    ...
+  figures/
+    window.png</screen>
+    <para>with a <filename>manual.xml</filename> that begins</para>
+    <programlisting>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;!DOCTYPE book SYSTEM "docbook.dtd" [
+  &lt;!ENTITY install SYSTEM "chapters/install.xml"&gt;
+  &lt;!ENTITY usage SYSTEM "chapters/usage.xml"&gt;
+]&gt;
+&lt;book xmlns="http://docbook.org/ns/docbook" version="5.0"&gt;
+  &lt;title&gt;The Manual&lt;/title&gt;
+  &amp;install;
+  &amp;usage;
+&lt;/book&gt;</programlisting>
+    <remark>To be completed when the second part is written: where the
+      DTD and the stylesheets for DocBook come from, what their files are
+      called, and how a directory gets its copy of them. The names
+      docbook.dtd and
+      dsssl/docbook.dsl above are placeholders.</remark>
+    <para>The program hands out no file or directory whose name begins
+      with a dot, so a <filename>.git</filename> directory beside the
+      document is left alone.</para>
+  </section>
+
+  <section xml:id="start-program">
+    <title>Starting the Program</title>
+    <para>The program is called <command>dazy</command>. <xref
+      linkend="program"/> says how it is built and lists all its options.
+      Start it with the directory you want to work in:</para>
+    <screen>$ <userinput>dazy manual</userinput>
+<computeroutput>dazy: http://127.0.0.1:52117/</computeroutput></screen>
+    <para>The program prints an address of this machine and keeps running.
+      Open the address in a browser. The number behind the colon is a free
+      port the system chose.</para>
+    <para>A directory that is opened for the first time does not yet say
+      which stylesheet sets its documents. The page then lists the
+      stylesheets it finds in the directory, under the line</para>
+    <screen>The stylesheet this directory is set with -- chosen once, and kept in its .dazy/settings.json:</screen>
+    <para>Click the one you want. The choice is written into the directory
+      (<xref linkend="start-settings"/>), and you are not asked again.
+      Then the document is opened: the one document the directory has, or,
+      if it has several, the one you had open there last in this browser;
+      if there is nothing to go by, the page lists them and you click
+      one.</para>
+    <para>You may also name the document and the stylesheet when you start
+      the program, as paths from the directory. What is named there goes
+      before what the directory says of itself:</para>
+    <screen><userinput>dazy <replaceable>directory</replaceable> <replaceable>document</replaceable> <replaceable>stylesheet</replaceable></userinput></screen>
+    <para>A fourth argument names an SGML declaration, a file the parser
+      reads before the document.</para>
+    <remark>Settled: the DocBook outfit delivers the SGML declaration
+      (xml.dcl). To be written when the outfit exists: that a directory
+      set up from it needs no fourth argument, and when a document type of
+      one's own needs one.</remark>
+    <para>The program stays in the terminal until you stop it there, and
+      the page works only as long as it runs: it is the page's hands on
+      your directories.</para>
+    <note>
+      <para>The program listens on the address 127.0.0.1 alone, which is
+        reachable only from your own machine, and it answers only requests
+        that name it by that address. It writes files only for its own
+        page. Nothing is uploaded and nothing is downloaded.</para>
+    </note>
+  </section>
+
+  <section xml:id="start-opening">
+    <title>What Happens When the Page Opens</title>
+    <para>The page first reads the directory. It takes every file a
+      document may need (the XML files, the DTD, the stylesheets, the
+      pictures) and leaves out what is very large or is plainly no text of
+      a document, such as PDFs and archives. Then it reads the fonts the
+      stylesheet names from your machine, opens the document, and has the
+      engine set it. While this goes on, a line says what is being read.
+      Setting a book of three hundred pages takes less than a
+      second.</para>
+    <para>If the document cannot be opened (it is not valid, or a file it
+      names is missing) the page shows the parser's messages and no
+      pages. Correct the files and load the page again.</para>
+  </section>
+
+  <section xml:id="start-window">
+    <title>What the Window Shows</title>
+    <para>From top to bottom and from left to right:</para>
+    <variablelist>
+      <varlistentry>
+        <term>The name of the directory</term>
+        <listitem>
+          <para>A button at the top left, with a small triangle. It opens
+            the list of directories to go to (<xref
+            linkend="start-switch"/>). Rest the pointer on it to read the
+            whole path.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The name of the document</term>
+        <listitem>
+          <para>Beside it. If the directory holds more than one
+            document, the name is a list of them (<xref
+            linkend="start-documents"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><guibutton>save</guibutton>, <guibutton>undo</guibutton>,
+          <guibutton>redo</guibutton>, <guibutton>PDF</guibutton>,
+          <guibutton>structure</guibutton></term>
+        <listitem>
+          <para>The buttons for the document as a whole.
+            <guibutton>save</guibutton> can be pressed only while there is
+            something to save. <guibutton>structure</guibutton> shows and
+            hides the tree at the left (<xref
+            linkend="structure-tree"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The bar</term>
+        <listitem>
+          <para>Two rows of buttons that are made from the document type
+            and from the document itself. The first row holds what stands
+            <emphasis>in a line of text</emphasis>: a few icons (bold,
+            italic and the like), a button for every element the document
+            already uses in its text, a field for any other element, and a
+            list for references. The second row holds what is done
+            <emphasis>to paragraphs and around them</emphasis>: sections,
+            lists, terms, tables. <xref linkend="inline"/> and <xref
+            linkend="blocks"/> explain them.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A word about the state</term>
+        <listitem>
+          <para>Beside the buttons the page says in a word or a line what
+            just happened: <computeroutput>changed</computeroutput>,
+            <computeroutput>saved manual.xml</computeroutput>, or the
+            reason why a command was not carried out. What it says stays
+            until your next key or click.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The path</term>
+        <listitem>
+          <para>A row of element names, from the document element down to
+            the element the caret is in: <computeroutput>book › chapter ›
+            section › para › emphasis</computeroutput>. At its end stands
+            the button <guibutton>insert …</guibutton>. <xref
+            linkend="elements"/> is about this row.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The line under the bar</term>
+        <listitem>
+          <para>One or two lines that say how the document was opened: its
+            name and stylesheet, the number of pages, how long reading and
+            setting took, the fonts the pages are set with, into how many
+            files it is saved, and which dictionaries were read. For
+            example:</para>
+          <screen>manual.xml, set by dsssl/docbook.dsl: 42 pages; the directory
+read in 120 ms, the document opened and set in 610 ms; the fonts of
+this machine (Times New Roman, Arial, Courier New); saved into its 3
+files; handles: DocBook's; hints: DocBook's
+spelling: en (49568 words, 22 ms); 14 words of your own (dazy.words)</screen>
+          <para>If this line says <computeroutput>NOT SAVED IN
+            PLACE</computeroutput>, read <xref linkend="files-held"/>
+            before you type anything you want to keep.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The structure</term>
+        <listitem>
+          <para>A panel at the left with the document as a tree. It is
+            shown from the start in a wide window and hidden in a narrow
+            one; the page remembers which you chose.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The pages</term>
+        <listitem>
+          <para>The document, page under page, exactly as it prints. This
+            is where you click, select and type. Only the pages near the
+            part you are looking at are drawn at any time, so a long book
+            scrolls like a short one.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>A click on a button does not take the keyboard away from the
+      text. What you type afterwards still goes to the caret.</para>
+  </section>
+
+  <section xml:id="start-documents">
+    <title>Several Documents in One Directory</title>
+    <para>Where the directory holds more than one document (an XML file
+      that begins with a document type declaration counts as one) the name
+      at the top is a list. Choose another name, and that document is
+      opened in the place of the current one, with the same stylesheet. If
+      the current document has changes that are not saved, the browser
+      asks before it lets you leave.</para>
+    <para>The chapter files of a book do not appear in this list: they
+      have no document type declaration of their own and are parts of the
+      book.</para>
+  </section>
+
+  <section xml:id="start-switch">
+    <title>Opening Another Directory</title>
+    <para>When the work in one directory is done you go on to the next
+      without stopping the program. There are three ways, and in all of
+      them it is you who chooses the directory, never the page: a web page
+      cannot hand the program a path.</para>
+    <variablelist>
+      <varlistentry>
+        <term>The button with the directory's name</term>
+        <listitem>
+          <para>Click it. A panel opens with the button <guibutton>open a
+            directory …</guibutton> and, under the heading
+            <guilabel>opened last</guilabel>, the directories you have
+            worked in, each with its name and its path, the last one
+            first. Click one to go there. The program keeps the last
+            twenty; a directory that no longer exists is not
+            shown.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><guibutton>open a directory …</guibutton></term>
+        <listitem>
+          <para>On a Mac the program shows the system's own dialog for
+            choosing a directory. Choose one, and the page goes there. On
+            other systems there is no such dialog yet; the page says so
+            and asks you to use the terminal.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The terminal</term>
+        <listitem>
+          <para>Type <userinput>dazy
+            <replaceable>directory</replaceable></userinput> in another
+            terminal while the program runs. No second program is started:
+            the new one hands the directory to the one that is running,
+            prints the address of that directory, and ends.</para>
+          <screen>$ <userinput>dazy ~/texts/handbook</userinput>
+<computeroutput>dazy: http://127.0.0.1:52117/?d=...</computeroutput></screen>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>A directory opened in one of these ways has an address of its
+      own; the part behind <literal>?d=</literal> is a key the program
+      gave the directory. The
+      rule is <emphasis>one directory a window</emphasis>. Going to another
+      directory turns the window you are in into that directory's. If you
+      want both at once, open the entry of the list as your browser opens
+      any link in a new tab or window (with
+      <keycap>Ctrl</keycap> or <keycap>Command</keycap> held, for
+      instance): the two windows then work side by side, each saving into
+      its own directory.</para>
+    <para>Not there yet: taking a directory off the list of those opened
+      last, and the dialog on systems other than a Mac.</para>
+    <section xml:id="start-switch-unsaved">
+      <title>Changes That Are Not Saved</title>
+      <para>If the document has changes that are not saved when you ask
+        for another directory, nothing is thrown away. A line appears in
+        the bar:</para>
+      <screen>what was changed here is not saved:  [save, then go]  [go without saving]  [stay]</screen>
+      <para><guibutton>save, then go</guibutton> saves and leaves; if the
+        saving fails, you stay. <guibutton>go without saving</guibutton>
+        leaves the files as they are on disk.
+        <guibutton>stay</guibutton> takes the line away.</para>
+    </section>
+    <section xml:id="start-switch-none">
+      <title>Starting Without a Directory</title>
+      <para><command>dazy</command> started without a directory shows the
+        same choice as a page of its own: <guibutton>open a directory
+        …</guibutton> and the directories opened last. This is the way to
+        start the program once and leave it running.</para>
+    </section>
+  </section>
+
+  <section xml:id="start-settings">
+    <title>What a Directory Says of Itself</title>
+    <para>A directory keeps what it needs to be opened in a small file of
+      its own, <filename>.dazy/settings.json</filename>. It names up to
+      three things, each a path from the directory:</para>
+    <programlisting>{
+  "document": "manual.xml",
+  "stylesheet": "dsssl/docbook.dsl",
+  "declaration": "xml.dcl"
+}</programlisting>
+    <para>The program reads it every time the directory is opened and
+      writes it when you choose a stylesheet on the page. Since it lies in
+      the directory, it travels with it: a colleague who opens a copy of
+      the directory is not asked for the stylesheet.</para>
+    <para>The document and the stylesheet cannot be changed from within a
+      document yet. To choose others, edit the file by hand, or name them
+      when you start the program.</para>
+    <para>Which of several documents was open last is not written there.
+      That is your browser's memory.</para>
+  </section>
+
+  <section xml:id="start-leaving">
+    <title>Leaving</title>
+    <para>Save with <guibutton>save</guibutton> or
+      <keycap>Ctrl</keycap>+<keycap>S</keycap>
+      (<keycap>Command</keycap>+<keycap>S</keycap> on a Mac) and close the
+      browser tab. If something is not saved, the browser asks whether you
+      really want to leave. Stop the program in its terminal when you need
+      it no more.</para>
+  </section>
+</chapter>

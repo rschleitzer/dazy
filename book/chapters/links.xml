@@ -1,0 +1,174 @@
+<chapter xml:id="links">
+  <title>References and Links</title>
+  <para>A technical text points at itself all the time: see the section
+    on installing, see the table below. This chapter shows how a
+    reference is made and kept intact, how links to addresses are
+    written, and how you follow both on the page.</para>
+
+  <section xml:id="links-ids">
+    <title>Giving an Element an ID</title>
+    <para>A reference points at an element by its ID, so the target needs
+      one first. Put the caret into the section, click its name in the
+      path to open its card, choose <code>xml:id</code> in the list
+      <guilabel>an attribute …</guilabel>, and type the ID:</para>
+    <programlisting>&lt;section xml:id="install"&gt;
+  &lt;title&gt;Installing&lt;/title&gt;</programlisting>
+    <para>The document type keeps IDs apart. A second element with the
+      same ID is refused, and the card says so.</para>
+  </section>
+
+  <section xml:id="links-xref">
+    <title>A Reference</title>
+    <para>Put the caret where the reference is to stand and open the list
+      <guilabel>xref →</guilabel> in the first row of the bar. It shows
+      every ID the document has, in the order of the document, each with
+      the name of its element:</para>
+    <screen>intro (chapter)
+install (section)
+install-unpack (section)</screen>
+    <para>Choose one. An <code>xref</code> with that
+      <code>linkend</code> comes in at the caret, and the page shows what
+      the stylesheet writes for it, the number and the title of the
+      section for example. If something was selected, the reference takes
+      its place.</para>
+    <programlisting>&lt;para&gt;Unpack the archive as &lt;xref linkend="install-unpack"/&gt; describes.&lt;/para&gt;</programlisting>
+    <section xml:id="links-xref-whole">
+      <title>A Reference Is One Thing</title>
+      <para>The text of a reference is not in the document; the stylesheet
+        makes it. So the caret cannot go into it. A reference comes and
+        goes as a whole:</para>
+      <itemizedlist>
+        <listitem>
+          <para>a step of the caret crosses it;</para>
+        </listitem>
+        <listitem>
+          <para>a click on it selects it;</para>
+        </listitem>
+        <listitem>
+          <para><keycap>Backspace</keycap> behind it removes it;</para>
+        </listitem>
+        <listitem>
+          <para>copied as text, it is the text the page shows.</para>
+        </listitem>
+      </itemizedlist>
+      <para>To point a reference somewhere else, click it. It is selected,
+        the path names it, and its card has the <code>linkend</code> as a
+        list of the document's IDs. Or click it with the other button to
+        open the card right there.</para>
+      <para>When you change the heading a reference names, the text of the
+        reference follows a moment after you stop typing.</para>
+    </section>
+    <section xml:id="links-xref-kept">
+      <title>References Are Kept Intact</title>
+      <para>A reference always refers to an element that exists. The
+        document type sees to that: an element that a reference points to
+        cannot be removed while the reference stays. You cannot dissolve a
+        section whose ID is referred to, or select a chapter and type over
+        it, without first removing the references to it. The page says
+        <computeroutput>something refers to what would
+        go</computeroutput>.</para>
+    </section>
+  </section>
+
+  <section xml:id="links-link">
+    <title>Links With a Text of Your Own</title>
+    <para>Where the text of the link should be yours, DocBook has
+      <code>link</code>. Select the words and take <code>link</code> from
+      the field <guilabel>element …</guilabel>. Because a
+      <code>link</code> that leads nowhere is of no use, and the
+      stylesheets do not even set one, a small card first asks for its
+      <code>linkend</code>, again as a list of IDs. Choose one and press
+      <guibutton>insert</guibutton>.</para>
+    <programlisting>&lt;para&gt;First &lt;link linkend="install"&gt;install the program&lt;/link&gt;.&lt;/para&gt;</programlisting>
+    <para>An <code>olink</code>, a reference into another document, is
+      asked for <code>targetdoc</code>, <code>targetptr</code> and
+      <code>localinfo</code> in the same way.</para>
+    <section xml:id="links-address">
+      <title>Addresses</title>
+      <para>For an address of the web DocBook uses the attribute
+        <code>xlink:href</code>, most often on a <code>uri</code> or a
+        <code>link</code>:</para>
+      <programlisting>&lt;uri xlink:href="https://example.org/manual"&gt;the manual&lt;/uri&gt;</programlisting>
+      <para>Lay the element over the words, click it with the other
+        button, and set <code>xlink:href</code> in its card.</para>
+    </section>
+  </section>
+
+  <section xml:id="links-follow">
+    <title>Following Links</title>
+    <para>Links on the page can be followed, in two ways.</para>
+    <section xml:id="links-follow-page">
+      <title>What the Stylesheet Made a Link</title>
+      <para>Some things on a page are links because the stylesheet made
+        them so; they are links in the PDF as well. The line of a chapter
+        in the table of contents is one. Click it, and the caret goes to
+        the beginning of that chapter's heading; the tree at the left
+        opens there. The pointer turns into a hand over such a line.</para>
+      <para>A reference in a paragraph is such a link too, but a plain
+        click on it has to stay a click, the one that selects it. So
+        there you hold the command key (<keycap>Ctrl</keycap>;
+        <keycap>Command</keycap> on a Mac) and click, as in an editor for
+        programs.</para>
+    </section>
+    <section xml:id="links-follow-document">
+      <title>Where the Document Says a Text Leads</title>
+      <para>With the command key held, a click also follows what the
+        <emphasis>document</emphasis> says, whether or not the stylesheet
+        made a link of it. Three things count, and none of them is
+        special to DocBook:</para>
+      <itemizedlist>
+        <listitem>
+          <para>an attribute that the document type declares as a
+            reference to an ID, such as <code>linkend</code>, leads to
+            the element with that ID;</para>
+        </listitem>
+        <listitem>
+          <para>an <code>xlink:href</code> leads to its address, or, if
+            it begins with <literal>#</literal>, to the element with that
+            ID;</para>
+        </listitem>
+        <listitem>
+          <para>an address written out in the text itself, beginning with
+            <literal>http:</literal>, <literal>https:</literal> or
+            <literal>mailto:</literal>, leads there.</para>
+        </listitem>
+      </itemizedlist>
+      <para>The editor looks at the character under the pointer, at the
+        element it is in, and at the elements around that one, the
+        innermost first.</para>
+      <para>While you hold the key, the pointer is a hand wherever a click
+        would lead somewhere, and a small line beside it says where: the
+        address, or an arrow and the name of the element.</para>
+      <para>When a link leads into the document, the caret is put at the
+        first place for text in the target: at the beginning of the
+        heading, for a section. When it leads to an address of the web or
+        of mail, the application has the browser open the address beside
+        itself and says so in the bar. Any
+        other address is only named, not opened.</para>
+    </section>
+  </section>
+
+  <section xml:id="links-not">
+    <title>What Is Not There</title>
+    <itemizedlist>
+      <listitem>
+        <para>An <code>olink</code> is not followed. Where it leads is
+          known only from a table of documents kept outside the
+          document.</para>
+      </listitem>
+      <listitem>
+        <para>A <code>uri</code> whose text is an address without its
+          scheme (<literal>example.org</literal>) is not recognised as
+          one.</para>
+      </listitem>
+      <listitem>
+        <para>An element that refers but shows no text of its own under
+          the pointer is followed only where the stylesheet made a link of
+          it.</para>
+      </listitem>
+      <listitem>
+        <para>There is no way back to where the caret came from.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+</chapter>

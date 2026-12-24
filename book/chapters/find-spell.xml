@@ -1,0 +1,215 @@
+<chapter xml:id="find-spell">
+  <title>Finding, Replacing and Spelling</title>
+  <para>Two tools work on the words of the whole document: the bar that
+    finds and replaces text, and the spelling check with the dictionaries
+    of your machine. Both know that the text is structured, and this
+    chapter says where that shows.</para>
+
+  <section xml:id="find">
+    <title>Finding</title>
+    <para><keycap>Ctrl</keycap>+<keycap>F</keycap>
+      (<keycap>Command</keycap>+<keycap>F</keycap> on a Mac) opens a bar
+      under the buttons. If a piece of one line is selected, it is already
+      in the field <guilabel>find</guilabel>.</para>
+    <para>Type what you look for and press <keycap>Enter</keycap>. The
+      next place where the text stands is selected and brought into
+      view. <keycap>Enter</keycap> again finds the next one,
+      <keycap>Shift</keycap>+<keycap>Enter</keycap> the one before; the
+      buttons <guibutton>›</guibutton> and <guibutton>‹</guibutton> do the
+      same. At the end of the document the search goes on from the
+      beginning, and the bar says <computeroutput>from the other
+      end</computeroutput>. If the text stands nowhere, it says
+      <computeroutput>not found</computeroutput>.</para>
+    <para>Capitals are ignored unless you tick
+      <guilabel>Aa</guilabel>.</para>
+    <para><keycap>Escape</keycap> or <guibutton>×</guibutton> closes the
+      bar and gives the keyboard back to the text. What was found stays
+      selected.</para>
+    <section xml:id="find-how">
+      <title>What Is Found</title>
+      <para>Text is found as the caret would step through it:</para>
+      <itemizedlist>
+        <listitem>
+          <para>Elements that begin and end within the text do not get in
+            the way. A search for <userinput>H2O</userinput> finds
+            H<subscript>2</subscript>O although the 2 is in a
+            <code>subscript</code>, and a search for a phrase finds it
+            even if one of its words is emphasised.</para>
+        </listitem>
+        <listitem>
+          <para>A match does not reach from one paragraph into the
+            next.</para>
+        </listitem>
+        <listitem>
+          <para>Text the stylesheet makes is not searched: the text of a
+            reference, the numbers of sections, the lines of the table of
+            contents. A title is found once, in its heading, however
+            often the page shows it.</para>
+        </listitem>
+      </itemizedlist>
+    </section>
+  </section>
+
+  <section xml:id="replace">
+    <title>Replacing</title>
+    <para>Type the new text into the field <guilabel>replace
+      with</guilabel>. <guibutton>replace</guibutton>, or
+      <keycap>Enter</keycap> in that field, puts it in the place of what
+      is found and goes on to the next place.</para>
+    <para>The new text is put into the element in which the first
+      character of the old text stood. What was found in an
+      <code>emphasis</code> is replaced in the
+      <code>emphasis</code>; what was a <code>filename</code> stays
+      one.</para>
+    <para><guibutton>all</guibutton> replaces every occurrence in the
+      document at once and says how many there were. The whole
+      replacement is one thing to undo: one
+      <keycap>Ctrl</keycap>+<keycap>Z</keycap> brings every place
+      back.</para>
+  </section>
+
+  <section xml:id="spell">
+    <title>Spelling</title>
+    <para>The editor checks spelling against dictionaries in the format of
+      the free spelling dictionaries, the one Hunspell reads: two files
+      for a language, one ending in
+      <filename>.aff</filename> with the rules and one ending in
+      <filename>.dic</filename> with the words.</para>
+    <section xml:id="spell-dictionaries">
+      <title>Dictionaries</title>
+      <para>No dictionary comes with dazy. The free dictionaries have
+        licences of their own, and you use the ones you have or fetch for
+        your machine. There are two ways to tell the program where they
+        are.</para>
+      <para>For one start, name them on the command line, each with its
+        language and its path without the two endings:</para>
+      <screen><userinput>dazy --dictionary en=/usr/share/hunspell/en_US --dictionary de=/usr/share/hunspell/de_DE manual</userinput></screen>
+      <para>For every start, write them into your own settings, the file
+        <filename>settings.json</filename> in the directory
+        <filename>~/.config/dazy</filename> (or in
+        <filename>dazy</filename> under
+        <code>XDG_CONFIG_HOME</code>, where that is set):</para>
+      <programlisting>{
+  "dictionaries": {
+    "en": "/usr/share/hunspell/en_US",
+    "de": "/usr/share/hunspell/de_DE"
+  }
+}</programlisting>
+      <para>Dictionaries named at the start go before those of the
+        settings. The dictionaries are read from where they lie and never
+        written. They belong to the machine, not to a directory you
+        open.</para>
+      <para>The line under the bar says which were read and how many
+        words each has. If a dictionary uses a feature the editor does
+        not understand, the line names it, so that you know; it is not
+        passed over in silence.</para>
+    </section>
+    <section xml:id="spell-marks">
+      <title>What Is Marked</title>
+      <para>A word that the dictionary of its language does not accept is
+        underlined on the page with a red wavy line. The word you are
+        typing at the moment is left alone until you have left it.</para>
+      <para>A technical text is full of things that are not words of any
+        language. The editor does not look at:</para>
+      <itemizedlist>
+        <listitem>
+          <para>the text of elements that hold no prose: for DocBook some
+            fifty of them, among them <code>code</code>,
+            <code>literal</code>, <code>filename</code>,
+            <code>command</code>, <code>option</code>,
+            <code>programlisting</code> and <code>screen</code>. Marking
+            a file name as a <code>filename</code> is also what keeps the
+            spelling check quiet about it;</para>
+        </listitem>
+        <listitem>
+          <para>anything with a digit or an underscore in it;</para>
+        </listitem>
+        <listitem>
+          <para>words all in capitals, and words with a capital behind a
+            small letter: DTD, DTDs, DocBook. A word with hyphens is then
+            right if its other parts are, as in LLVM-based.</para>
+        </listitem>
+      </itemizedlist>
+      <para>An apostrophe before or behind a word is taken as a quotation
+        mark and not as part of the word, and a possessive is right if
+        the name is.</para>
+    </section>
+    <section xml:id="spell-languages">
+      <title>Languages</title>
+      <para>Each dictionary is for one language, and each part of the
+        document is checked against the dictionary of
+        <emphasis>its</emphasis> language. A part says its language with
+        the attribute <code>xml:lang</code>; the nearest one around a word
+        counts:</para>
+      <programlisting>&lt;para&gt;The German word &lt;foreignphrase xml:lang="de"&gt;Schriftsatz&lt;/foreignphrase&gt;
+means typesetting.&lt;/para&gt;</programlisting>
+      <itemizedlist>
+        <listitem>
+          <para><literal>de</literal> and <literal>de-DE</literal> are
+            the same language as long as no dictionary is named more
+            precisely.</para>
+        </listitem>
+        <listitem>
+          <para>A part that says no language is checked against the first
+            dictionary.</para>
+        </listitem>
+        <listitem>
+          <para>A part in a language for which there is no dictionary is
+            not checked at all. That is the way to switch the check off
+            for a quotation in another language.</para>
+        </listitem>
+      </itemizedlist>
+    </section>
+    <section xml:id="spell-menu">
+      <title>The Menu of a Word</title>
+      <para>Click a marked word with the other button of the pointer. A
+        menu opens with:</para>
+      <itemizedlist>
+        <listitem>
+          <para>what might be meant: suggestions from the dictionary, or
+            <guimenuitem>no suggestion</guimenuitem>. Choose one and it
+            takes the place of the word; that is one thing to
+            undo;</para>
+        </listitem>
+        <listitem>
+          <para><guimenuitem>"…" is right</guimenuitem>, with the word
+            between the quotation marks, to add it to your own
+            words;</para>
+        </listitem>
+        <listitem>
+          <para>a last line with the name of the element the word is in,
+            which opens the card of that element (<xref
+            linkend="elements-pointer"/>).</para>
+        </listitem>
+      </itemizedlist>
+      <para>From the keyboard: with the caret in a marked word, the menu
+        key or <keycap>Shift</keycap>+<keycap>F10</keycap> opens the
+        menu. The arrow keys go through it, <keycap>Enter</keycap> takes a
+        line, <keycap>Escape</keycap> closes it.</para>
+    </section>
+    <section xml:id="spell-own">
+      <title>Your Own Words</title>
+      <para>Every field has terms no dictionary knows. A word you call
+        right is right from then on, in every language, for as long as the
+        page is open.</para>
+      <para>To keep such words, put a file named
+        <filename>dazy.words</filename> into the directory; an empty file
+        will do. Once it is there, every word you call right is written
+        into it, a word a line, and the file is read with every document
+        of the directory. It is an ordinary text file. You can edit it by
+        hand, and you can keep it under version control with the
+        documents, so that everyone who works on them shares the
+        terms.</para>
+      <remark>Question: the editor's public record says the file lies “beside the
+        document”; the page looks for it at the top of the open
+        directory. Which is meant for a document in a subdirectory?</remark>
+    </section>
+    <section xml:id="spell-not">
+      <title>What the Check Does Not Do</title>
+      <para>It checks spelling, not grammar, and it cannot know that a
+        correctly spelled word is the wrong word. It tells the spelling of
+        one country from another's only by the dictionary you gave it. And
+        its suggestions are just that.</para>
+    </section>
+  </section>
+</chapter>

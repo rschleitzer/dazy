@@ -1,0 +1,814 @@
+<appendix xml:id="hints-reference">
+  <title>The Hints: A Reference</title>
+  <para>This appendix is the complete vocabulary of the hints, version 1:
+    how a hint is written, every pseudo-attribute, every role and what the
+    editor makes of it, every check, and every message. <xref
+    linkend="hints"/> is the place to learn writing them.</para>
+
+  <section xml:id="hr-form">
+    <title>The Form of a Hint</title>
+    <para>A hint is a processing instruction with the target
+      <literal>ed</literal>:</para>
+    <programlisting>&lt;?ed element="note" tip="A remark, set apart from the text"?&gt;</programlisting>
+    <para>What follows the target are pseudo-attributes, written as the
+      XML declaration writes its own: a name, an equals sign, and a value
+      between two double quotes or two single quotes. White space may
+      stand around the equals sign, and a hint may run over several
+      lines. A value is taken exactly as it is written: no entity or
+      character reference is resolved in a processing instruction. A
+      value between single quotes may hold double quotes, and the other
+      way round.</para>
+    <programlisting>&lt;?ed attlist="p" attr="align"
+     value="justify" tip="Both edges straight"?&gt;
+&lt;?ed element='i' tip='Slanted: a title, a word of another language -- "so"'?&gt;</programlisting>
+    <section xml:id="hr-where">
+      <title>Where Hints Are Written</title>
+      <para>Hints are written among the declarations of the document
+        type. The parser reads them with the document type, wherever its
+        declarations are: in the DTD itself or in a file the DTD takes
+        in. A file may hold hints and nothing else and be taken in as a
+        parameter entity:</para>
+      <programlisting>&lt;!ENTITY % ed SYSTEM "docbook.ed"&gt; %ed;</programlisting>
+      <para>A hint never depends on where it stands. What it is about is
+        always named in it, so the hints of a document type can be kept
+        together, sorted as their author likes, or spread among the
+        declarations they belong to.</para>
+      <itemizedlist>
+        <listitem>
+          <para>A processing instruction <literal>ed</literal> written in
+            a <emphasis>document</emphasis>, among its text, is not a
+            hint and is not read as one.</para>
+        </listitem>
+        <listitem>
+          <para>A hint inside a comment is not read. Comments are handed
+            on by no parser, which is the reason hints are processing
+            instructions.</para>
+        </listitem>
+        <listitem>
+          <para>Processing instructions with other targets
+            (<literal>&lt;?xml-stylesheet …?&gt;</literal>, say) are none
+            of the hints' business and are passed over. A target that
+            begins with <literal>ed-</literal> and is not
+            <literal>ed-version</literal> is reported as an error.</para>
+        </listitem>
+      </itemizedlist>
+      <remark>Question: are hints written in the internal subset of a
+        document's own document type declaration read as hints of the
+        document type? The sources say “wherever its declarations
+        are” and test only an external DTD file.</remark>
+    </section>
+    <section xml:id="hr-version">
+      <title>The Version</title>
+      <programlisting>&lt;?ed-version 1?&gt;</programlisting>
+      <para>says which version of this vocabulary the hints are written
+        in. The version described here, and the only one the editor
+        reads, is 1. Another number is reported as an error; the hints
+        are then read all the same, as far as they can be.</para>
+    </section>
+  </section>
+
+  <section xml:id="hr-about">
+    <title>What a Hint Is About</title>
+    <para>A hint is about an element or about an attribute, never about
+      both, and it says which with one of two pseudo-attributes:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Written</entry>
+            <entry>The hint is about</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>element="E"</code></entry>
+            <entry>the element E, wherever it stands</entry>
+          </row>
+          <row>
+            <entry><code>element="E" context="P"</code></entry>
+            <entry>the element E where it stands directly in the element P</entry>
+          </row>
+          <row>
+            <entry><code>element="E" attr="A" value="V"</code></entry>
+            <entry>the element E where its attribute A has the value V (for a role only)</entry>
+          </row>
+          <row>
+            <entry><code>attlist="E" attr="A"</code></entry>
+            <entry>the attribute A of the element E</entry>
+          </row>
+          <row>
+            <entry><code>attlist="E" attr="A" value="V"</code></entry>
+            <entry>the value V of that attribute</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Several hints may speak of the same element or attribute. They
+      are laid together.</para>
+  </section>
+
+  <section xml:id="hr-names">
+    <title>The Pseudo-Attributes</title>
+    <para>The vocabulary has eleven names. Any other name makes the hint
+      an error, and so does a name written twice in one hint.</para>
+    <variablelist>
+      <varlistentry>
+        <term><code>element</code></term>
+        <listitem>
+          <para>The name of the element the hint is about. It must be
+            declared.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>attlist</code></term>
+        <listitem>
+          <para>The name of the element whose attribute the hint is
+            about. It must be declared, and <code>attr</code> must
+            follow. A hint has <code>element</code> or
+            <code>attlist</code>, not both and not neither.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>attr</code></term>
+        <listitem>
+          <para>The name of an attribute. With <code>attlist</code>: the
+            attribute the hint is about. With <code>element</code> and
+            <code>role</code>: the attribute by whose value the role is
+            told. The element must be declared to have it.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>value</code></term>
+        <listitem>
+          <para>A value of the attribute <code>attr</code> names. Where
+            the attribute is declared to take one of a group of names,
+            the value must be one of them; a value of any other kind of
+            attribute is taken as it is written and not checked.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>context</code></term>
+        <listitem>
+          <para>The name of an element in which the element of the hint
+            stands directly: its parent. It must be declared, and its
+            content model must take the element. Only with
+            <code>element</code>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>tip</code></term>
+        <listitem>
+          <para>One line for whoever chooses among elements, attributes
+            or values (<xref linkend="hr-tips"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>role</code></term>
+        <listitem>
+          <para>What an author calls the element: one of the twenty
+            roles of <xref linkend="hr-roles"/>. Only with
+            <code>element</code>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>level</code></term>
+        <listitem>
+          <para>The level of a heading: a number from 1 on, or the word
+            <literal>depth</literal> for the heading of an element that
+            is nested in itself, where the level is as deep as the
+            nesting. Only with <code>role="heading"</code>;
+            <literal>depth</literal> needs a
+            <code>context</code>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>src</code></term>
+        <listitem>
+          <para>The attribute of an image that names its file. Only with
+            <code>role="image"</code>; the element must be declared to
+            have that attribute.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>icon</code></term>
+        <listitem>
+          <para>An icon other than the role's own: the name of one of the
+            twenty roles, whose icon is shown instead. Only with
+            <code>role</code>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>preferred</code></term>
+        <listitem>
+          <para><literal>yes</literal> or <literal>no</literal>. Where
+            more than one element is a role in the same context,
+            <code>preferred="yes"</code> says which of them the editor
+            takes for the role. Only with <code>role</code>.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>A hint must say something: a hint about an attribute needs a
+      <code>tip</code>, a hint about an element a <code>tip</code> or a
+      <code>role</code>.</para>
+  </section>
+
+  <section xml:id="hr-tips">
+    <title>Tips</title>
+    <para>A tip is one line. A good one does not describe the element; it
+      says <emphasis>when</emphasis> to take it and not the one beside
+      it.</para>
+    <programlisting>&lt;?ed element="note" tip="Something beside the matter that the reader may pass over; what he must not miss is important, what may do harm warning"?&gt;
+&lt;?ed element="title" tip="The heading of what it is the first element of"?&gt;
+&lt;?ed element="title" context="figure" tip="The caption of the figure"?&gt;
+&lt;?ed attlist="orderedlist" attr="numeration" tip="What the items are counted with"?&gt;
+&lt;?ed attlist="orderedlist" attr="numeration" value="loweralpha" tip="a, b, c"?&gt;</programlisting>
+    <para>There are four kinds:</para>
+    <itemizedlist>
+      <listitem>
+        <para>the tip of an element;</para>
+      </listitem>
+      <listitem>
+        <para>the tip of an element in a context. Where an element is
+          shown in that parent, this tip goes before the general
+          one;</para>
+      </listitem>
+      <listitem>
+        <para>the tip of an attribute;</para>
+      </listitem>
+      <listitem>
+        <para>the tip of one value of an attribute.</para>
+      </listitem>
+    </itemizedlist>
+    <para>A hint that gives a role may give a tip in the same line. If the
+      role is told by the element alone, that tip is the element's tip (in
+      its context, if the hint has one), unless the element already has
+      one. If the role is told by a value of an attribute, the tip belongs
+      to the role and is shown on its icon.</para>
+    <para>A second tip for the same thing is a warning; the first one
+      stays.</para>
+    <para>The application shows tips on the buttons of its bar and the
+      names of the path when the pointer rests on them, under the names of
+      a catalogue for the name that is marked or pointed at, beside the
+      names in the list of the field for other elements, under the name in
+      the card of an element, and beside an attribute and each value it is
+      declared to take.</para>
+  </section>
+
+  <section xml:id="hr-roles">
+    <title>Roles</title>
+    <para>A role is what an author calls an element, in words every
+      editor shares. The vocabulary has eight roles for elements in a
+      line of text and twelve for paragraphs and what is around them.
+      Out of the roles the editor makes its <firstterm>handles</firstterm>
+      (<xref linkend="handles"/>): what a key means for documents of this
+      type.</para>
+    <para>A role is told in one of two ways:</para>
+    <programlisting>&lt;?ed element="b" role="bold"?&gt;
+&lt;?ed element="hi" attr="rend" value="sup" role="sup"?&gt;</programlisting>
+    <para>by the element alone, or by a value of one of its attributes.
+      Several values may tell the same role; each gets a hint of its own,
+      and the first is the value the editor writes when it makes such an
+      element:</para>
+    <programlisting>&lt;?ed element="emphasis" role="italic"?&gt;
+&lt;?ed element="emphasis" attr="role" value="strong" role="bold"?&gt;
+&lt;?ed element="emphasis" attr="role" value="bold" role="bold"?&gt;</programlisting>
+    <para>Here an <code>emphasis</code> is italic, and bold where its
+      <code>role</code> is <literal>strong</literal> or
+      <literal>bold</literal>; new bold text is written with
+      <literal>strong</literal>.</para>
+
+    <section xml:id="hr-roles-inline">
+      <title>Roles in a Line</title>
+      <informaltable>
+        <tgroup cols="3">
+          <thead>
+            <row>
+              <entry>Role</entry>
+              <entry>Its icon</entry>
+              <entry>What the editor makes of it</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry><literal>bold</literal></entry>
+              <entry>a heavy B</entry>
+              <entry>the mark <quote>bold</quote>: <keycap>Ctrl</keycap>+<keycap>B</keycap>, and what is pasted as bold</entry>
+            </row>
+            <row>
+              <entry><literal>italic</literal></entry>
+              <entry>a slanted I</entry>
+              <entry>the mark <quote>italic</quote>: <keycap>Ctrl</keycap>+<keycap>I</keycap>, and what is pasted as italic</entry>
+            </row>
+            <row>
+              <entry><literal>underline</literal></entry>
+              <entry>a U with a line under it</entry>
+              <entry>the mark <quote>underline</quote>: <keycap>Ctrl</keycap>+<keycap>U</keycap>, and what is pasted as underlined</entry>
+            </row>
+            <row>
+              <entry><literal>strike</literal></entry>
+              <entry>an S with a line through it</entry>
+              <entry>the mark <quote>strike</quote></entry>
+            </row>
+            <row>
+              <entry><literal>sub</literal></entry>
+              <entry>an x with a small 2 below</entry>
+              <entry>the mark <quote>sub</quote></entry>
+            </row>
+            <row>
+              <entry><literal>sup</literal></entry>
+              <entry>an x with a small 2 above</entry>
+              <entry>the mark <quote>sup</quote></entry>
+            </row>
+            <row>
+              <entry><literal>code</literal></entry>
+              <entry>two angle brackets with a slash between</entry>
+              <entry>the mark <quote>code</quote></entry>
+            </row>
+            <row>
+              <entry><literal>link</literal></entry>
+              <entry>two links of a chain</entry>
+              <entry>the mark <quote>link</quote>; the attributes the element must have are asked for before it comes in</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </informaltable>
+      <para>Each of these roles becomes a mark of the editor under the
+        name of the role. In the application's bar a mark that is a role
+        has a button with the role's icon, before the buttons of the
+        elements by their names; an element that is such a mark by its
+        name alone gets no second button. With nothing selected, the
+        button lays the element empty at the caret, and the caret has its
+        shape at once.</para>
+    </section>
+
+    <section xml:id="hr-roles-block">
+      <title>Roles of Paragraphs and Around Them</title>
+      <informaltable>
+        <tgroup cols="3">
+          <thead>
+            <row>
+              <entry>Role</entry>
+              <entry>Its icon</entry>
+              <entry>What the editor makes of it</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry><literal>paragraph</literal></entry>
+              <entry>a pilcrow</entry>
+              <entry>the plain paragraph of these documents: what <keycap>Enter</keycap> makes, what a list item becomes when it leaves its list, what the catalogue takes where a content model leaves a choice</entry>
+            </row>
+            <row>
+              <entry><literal>heading</literal></entry>
+              <entry>an H</entry>
+              <entry>with a <code>context</code>: the heading of a section, and so the sections with their levels. In any case: a heading for a program that reads the screen</entry>
+            </row>
+            <row>
+              <entry><literal>list-unordered</literal></entry>
+              <entry>three dots before three lines</entry>
+              <entry>the list <quote>bullets</quote>, with its item</entry>
+            </row>
+            <row>
+              <entry><literal>list-ordered</literal></entry>
+              <entry>1 2 3 before three lines</entry>
+              <entry>the list <quote>numbers</quote>, with its item</entry>
+            </row>
+            <row>
+              <entry><literal>list-item</literal></entry>
+              <entry>a dot before a line</entry>
+              <entry>the item of a list</entry>
+            </row>
+            <row>
+              <entry><literal>quote</literal></entry>
+              <entry>quotation marks</entry>
+              <entry>nothing yet</entry>
+            </row>
+            <row>
+              <entry><literal>codeblock</literal></entry>
+              <entry>angle brackets in a frame</entry>
+              <entry>text that keeps its lines: <keycap>Enter</keycap> ends a line there</entry>
+            </row>
+            <row>
+              <entry><literal>table</literal></entry>
+              <entry>a grid</entry>
+              <entry>the table, with its row and its cell</entry>
+            </row>
+            <row>
+              <entry><literal>row</literal></entry>
+              <entry>one row of a grid</entry>
+              <entry>the row of a table</entry>
+            </row>
+            <row>
+              <entry><literal>cell</literal></entry>
+              <entry>one cell</entry>
+              <entry>the cell of a row</entry>
+            </row>
+            <row>
+              <entry><literal>image</literal></entry>
+              <entry>a framed picture</entry>
+              <entry>nothing yet; <code>src</code> is kept</entry>
+            </row>
+            <row>
+              <entry><literal>figure</literal></entry>
+              <entry>a picture with a line under it</entry>
+              <entry>nothing yet</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </informaltable>
+      <para>The details, role by role:</para>
+      <variablelist>
+        <varlistentry>
+          <term>Paragraph</term>
+          <listitem>
+            <para>One element is the paragraph. It must be told by the
+              element alone; a paragraph told by a value of an attribute
+              is read and left.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Lists and items</term>
+          <listitem>
+            <para>A list needs an item: an element with the role
+              <literal>list-item</literal> that the list's content model
+              takes. An item hinted with the list as its
+              <code>context</code> goes before an item hinted without a
+              context. Whether an item <emphasis>is</emphasis> a
+              paragraph or <emphasis>holds</emphasis> paragraphs is not
+              written in a hint: the editor reads it from the declaration
+              of the item. An item whose content is elements only holds
+              paragraphs, and <keycap>Enter</keycap>,
+              <keycap>Tab</keycap> and the list commands work
+              accordingly.</para>
+            <programlisting>&lt;?ed element="itemizedlist" role="list-unordered"?&gt;
+&lt;?ed element="orderedlist" role="list-ordered"?&gt;
+&lt;?ed element="listitem" role="list-item"?&gt;</programlisting>
+            <para>A list told by the value of an attribute (one element
+              for both kinds, with a <code>type</code>) is read, checked
+              and left: the editor has no command for it yet.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Headings and sections</term>
+          <listitem>
+            <para>A heading with a <code>context</code> is the heading of
+              that element, which makes the element a section. The levels
+              are given in one of two ways. Sections that say their depth
+              in their name get a number each:</para>
+            <programlisting>&lt;?ed element="title" context="sect1" role="heading" level="1"?&gt;
+&lt;?ed element="title" context="sect2" role="heading" level="2"?&gt;</programlisting>
+            <para>A section that stands in sections of its own name gets
+              <literal>depth</literal>:</para>
+            <programlisting>&lt;?ed element="title" context="section" role="heading" level="depth"?&gt;</programlisting>
+            <para>A document type may have both, as DocBook has; the
+              editor then works with whichever the caret is in. All
+              sections share one heading element: the element of the first
+              such hint. A heading of sections under another element name
+              is read and left.</para>
+            <para>With a paragraph role present, the editor also learns
+              what <keycap>Enter</keycap> makes in a heading: the
+              paragraph under it.</para>
+            <para>A heading without a context is a heading by itself, the
+              headline of a letter for example. Nothing is made of it for
+              the keys, but like every heading it is said as a heading,
+              with its level, to a program that reads the screen: the
+              level of the hint, or 1 without a context and 2 with one
+              where the hint gives no number. An element that is a heading
+              on several levels is said with the lowest of
+              them.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Text that keeps its lines</term>
+          <listitem>
+            <para>Every element with the role
+              <literal>codeblock</literal> keeps its lines. There may be
+              several.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Tables</term>
+          <listitem>
+            <para>A table needs a row and a row needs a cell. The editor
+              makes its table commands from the three where the rows are
+              the <emphasis>children</emphasis> of the table. A table
+              whose rows stand deeper (in a body, in a group, as CALS has
+              them) is read and checked, the check finds the row through
+              the elements between, and the table is left: a handles file
+              says what stands between (<xref
+              linkend="handles"/>).</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Links</term>
+          <listitem>
+            <para>For the element with the role <literal>link</literal>
+              the editor notes every attribute its declaration requires,
+              other than the one the role is told by, and the application
+              asks for them before the element comes in.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Quote, image, figure</term>
+          <listitem>
+            <para>These three are part of the vocabulary so that a
+              document type can say them once and for all. They are read,
+              checked and kept, an image with its <code>src</code>; the
+              editor has no command for them yet.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+    </section>
+
+    <section xml:id="hr-preferred">
+      <title>More Than One Element for a Role</title>
+      <para>If two elements are the same role in the same context, the
+        editor takes the one marked <code>preferred="yes"</code>. If none
+        is marked, it takes the first and gives a warning:</para>
+      <programlisting>&lt;?ed element="b" role="bold"?&gt;
+&lt;?ed element="strong" role="bold" preferred="yes"?&gt;</programlisting>
+      <para>The preferred element is the role everywhere; a role cannot
+        depend on where the caret stands. No warning is given for roles
+        of which a document type naturally has several:
+        <literal>list-item</literal>, <literal>codeblock</literal>,
+        <literal>quote</literal>, <literal>image</literal>,
+        <literal>figure</literal>, <literal>heading</literal>,
+        <literal>row</literal> and <literal>cell</literal>.</para>
+    </section>
+
+    <section xml:id="hr-icons">
+      <title>Icons</title>
+      <para>Every role has an icon of sixteen by sixteen points, drawn in
+        the colour of the text around it. A hint may ask for the icon of
+        another role:</para>
+      <programlisting>&lt;?ed element="b" role="bold" icon="heading"?&gt;</programlisting>
+      <para>A name that is no role's is not reported; the role's own icon
+        is shown then.</para>
+      <para>In the application's bar the icons appear on the marks that
+        are roles, and on the button of a list. A role that is neither a
+        mark nor a list (the heading, the table) has no icon in the bar
+        yet.</para>
+    </section>
+  </section>
+
+  <section xml:id="hr-checks">
+    <title>Checks</title>
+    <para>Every hint is held against the document type it was read with.
+      A hint that fails a check is left out, as if it had not been
+      written, and reported with the reason. The other hints are not
+      affected.</para>
+    <section xml:id="hr-errors">
+      <title>Errors</title>
+      <para>An error is reported as the hint, a colon, and the reason. In
+        the following list, E, A, V, C, R and N stand for the names in the
+        hint.</para>
+      <informaltable>
+        <tgroup cols="2">
+          <thead>
+            <row>
+              <entry>Message</entry>
+              <entry>Cause</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry><computeroutput>a version is a number</computeroutput></entry>
+              <entry><literal>ed-version</literal> is followed by something else</entry>
+            </row>
+            <row>
+              <entry><computeroutput>version N of the hints is not read here (1 is)</computeroutput></entry>
+              <entry>another version of the vocabulary</entry>
+            </row>
+            <row>
+              <entry><computeroutput>"ed-N" is no target of the hints</computeroutput></entry>
+              <entry>a target that begins with <literal>ed-</literal> and is not <literal>ed-version</literal></entry>
+            </row>
+            <row>
+              <entry><computeroutput>not read from "…": name="value" is expected</computeroutput></entry>
+              <entry>the hint is not written as pseudo-attributes, for example a value without quotes</entry>
+            </row>
+            <row>
+              <entry><computeroutput>"N" is no name this vocabulary has</computeroutput></entry>
+              <entry>a pseudo-attribute that is none of the eleven</entry>
+            </row>
+            <row>
+              <entry><computeroutput>"N" is said twice</computeroutput></entry>
+              <entry>a pseudo-attribute given twice in one hint</entry>
+            </row>
+            <row>
+              <entry><computeroutput>a hint is about an element OR about an attribute of one (element=, or attlist= with attr=)</computeroutput></entry>
+              <entry>both <code>element</code> and <code>attlist</code>, or neither</entry>
+            </row>
+            <row>
+              <entry><computeroutput>no element "E" is declared</computeroutput></entry>
+              <entry>the element, or the context, is not in the document type</entry>
+            </row>
+            <row>
+              <entry><computeroutput>"E" has no attribute "A"</computeroutput></entry>
+              <entry>the attribute <code>attr</code> or <code>src</code> names is not declared for the element</entry>
+            </row>
+            <row>
+              <entry><computeroutput>a value is a value of an attribute (attr=)</computeroutput></entry>
+              <entry><code>value</code> without <code>attr</code></entry>
+            </row>
+            <row>
+              <entry><computeroutput>"V" is no value "A" of "E" is declared to take</computeroutput></entry>
+              <entry>the attribute takes one of a group of names, and V is none of them</entry>
+            </row>
+            <row>
+              <entry><computeroutput>attlist= names the element; attr= says which attribute</computeroutput></entry>
+              <entry><code>attlist</code> without <code>attr</code></entry>
+            </row>
+            <row>
+              <entry><computeroutput>"N" is said of an element, not of an attribute</computeroutput></entry>
+              <entry><code>context</code>, <code>role</code>, <code>level</code>, <code>src</code>, <code>icon</code> or <code>preferred</code> in a hint with <code>attlist</code></entry>
+            </row>
+            <row>
+              <entry><computeroutput>it says nothing (tip=)</computeroutput>, <computeroutput>it says nothing (tip= or role=)</computeroutput></entry>
+              <entry>a hint about an attribute without a tip; a hint about an element with neither a tip nor a role</entry>
+            </row>
+            <row>
+              <entry><computeroutput>"C" does not take "E"</computeroutput></entry>
+              <entry>the content model of the context does not take the element</entry>
+            </row>
+            <row>
+              <entry><computeroutput>"N" is said of a role (role=)</computeroutput></entry>
+              <entry><code>attr</code>, <code>level</code>, <code>src</code>, <code>icon</code> or <code>preferred</code> in a hint about an element that gives no role</entry>
+            </row>
+            <row>
+              <entry><computeroutput>"R" is no role (…)</computeroutput></entry>
+              <entry>a role the vocabulary does not have; the message lists the twenty it has</entry>
+            </row>
+            <row>
+              <entry><computeroutput>a role told by an attribute is told by a value of it (value=)</computeroutput></entry>
+              <entry><code>role</code> and <code>attr</code> without <code>value</code></entry>
+            </row>
+            <row>
+              <entry><computeroutput>a level is a heading's</computeroutput></entry>
+              <entry><code>level</code> with a role other than <literal>heading</literal></entry>
+            </row>
+            <row>
+              <entry><computeroutput>a level is a number, or "depth"</computeroutput></entry>
+              <entry>any other value of <code>level</code></entry>
+            </row>
+            <row>
+              <entry><computeroutput>"depth" is how deep the context is nested (context=)</computeroutput></entry>
+              <entry><code>level="depth"</code> without a <code>context</code></entry>
+            </row>
+            <row>
+              <entry><computeroutput>src= is an image's</computeroutput></entry>
+              <entry><code>src</code> with a role other than <literal>image</literal></entry>
+            </row>
+            <row>
+              <entry><computeroutput>preferred= is "yes" or "no"</computeroutput></entry>
+              <entry>any other value of <code>preferred</code></entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </informaltable>
+      <para>Three more errors concern what the roles need of each other.
+        They name no single hint:</para>
+      <screen>the list "L" takes no element that is a list-item
+the table "T" takes no element that is a row
+the row "R" takes no element that is a cell</screen>
+      <para>A list in such a state makes no list commands, a table no
+        table commands.</para>
+    </section>
+    <section xml:id="hr-warnings">
+      <title>Warnings</title>
+      <para>A warning reports a hint that was read but changed nothing,
+        or a choice the editor had to make:</para>
+      <itemizedlist>
+        <listitem>
+          <para><computeroutput>a second tip for …; the first
+            stays</computeroutput>: for an element, an element in a
+            context, an attribute, or a value;</para>
+        </listitem>
+        <listitem>
+          <para><computeroutput>said before</computeroutput>: the same
+            role for the same element, attribute, value and context a
+            second time;</para>
+        </listitem>
+        <listitem>
+          <para><computeroutput>"a" and "b" are both "bold":
+            preferred="yes" says which; the first is
+            taken</computeroutput>.</para>
+        </listitem>
+      </itemizedlist>
+    </section>
+    <section xml:id="hr-left">
+      <title>What Is Left</title>
+      <para>A role that is right but of which the editor can make nothing
+        yet is neither an error nor a warning. It is reported as left,
+        with the reason: a paragraph or a list told by an attribute, a
+        table whose rows are not its children, a second heading element
+        for sections, and every <literal>quote</literal>,
+        <literal>image</literal> and <literal>figure</literal>.</para>
+    </section>
+    <section xml:id="hr-reported">
+      <title>Where the Application Reports</title>
+      <para>The application writes errors, warnings and what is left to
+        the console of the browser, a line each, beginning with
+        <computeroutput>hint:</computeroutput>. The line under its bar
+        says whose hints it reads and, if there are errors or warnings,
+        how many:</para>
+      <screen>… ; the document type's hints (3 of them to look at: the console)</screen>
+    </section>
+  </section>
+
+  <section xml:id="hr-under">
+    <title>Hints Laid Under a Document Type</title>
+    <para>A document type that says nothing itself may have hints laid
+      under it from a file. The application does this for DocBook: every
+      DocBook document whose document type has no hints of its own gets
+      those the application brings along, a file of processing
+      instructions and nothing else, with no declaration of DocBook in it
+      and none changed.</para>
+    <para>Hints laid under are held against the document type like any
+      others, with one difference: they are read
+      <emphasis>leniently</emphasis>. A hint about an element, an
+      attribute or a context that this document type does not have is
+      passed over in silence, since the file was not written for this
+      version of the document type alone. Every other mistake is
+      reported.</para>
+    <para>A document type that has even one hint of its own gets none
+      laid under it.</para>
+  </section>
+
+  <section xml:id="hr-handles">
+    <title>Hints and Handles Together</title>
+    <para>In the application, the handles that the roles make lie
+      <emphasis>under</emphasis> the handles written by hand (a file
+      <filename>dazy.json</filename> beside the document, or the
+      application's own for DocBook), name by name. For the marks, the
+      lists, the headings for the screen, the attributes asked for and
+      what <keycap>Enter</keycap> makes, the two are combined entry by
+      entry, and an entry written by hand wins. For everything else (the
+      paragraph, the sections, the table, the text that keeps its lines) a
+      handle written by hand replaces the one the hints made.</para>
+  </section>
+
+  <section xml:id="hr-example">
+    <title>A Complete Example</title>
+    <para>These are the hints of a small document type for letters, with
+      a headline, paragraphs, bold and italic, two kinds of list and a
+      plain table:</para>
+    <programlisting>&lt;?ed-version 1?&gt;
+&lt;?ed element="head" role="heading" level="1" tip="What the letter is about"?&gt;
+&lt;?ed element="p" role="paragraph" tip="A paragraph of the letter"?&gt;
+&lt;?ed element="b" role="bold" tip="Heavy: what must not be missed"?&gt;
+&lt;?ed element="i" role="italic"?&gt;
+&lt;?ed element='i' tip='Slanted: a title, a word of another language -- "so"'?&gt;
+&lt;?ed element="ul" role="list-unordered" tip="A list whose items have no order"?&gt;
+&lt;?ed element="ol" role="list-ordered"?&gt;
+&lt;?ed element="li" role="list-item" tip="An item of a list"?&gt;
+&lt;?ed element="li" context="ol" tip="An item with its number"?&gt;
+&lt;?ed element="table" role="table"?&gt;
+&lt;?ed element="row" role="row"?&gt;
+&lt;?ed element="cell" role="cell"?&gt;
+&lt;?ed element="p" attr="role" value="motto" role="quote"?&gt;
+&lt;?ed attlist="p" attr="align" tip="Where the lines of the paragraph stand"?&gt;
+&lt;?ed attlist="p" attr="align"
+     value="justify" tip="Both edges straight"?&gt;</programlisting>
+    <para>From these sixteen lines the editor makes, without a handles
+      file: the marks bold (<code>b</code>) and italic (<code>i</code>)
+      with their keys; the paragraph <code>p</code>; the lists
+      <quote>bullets</quote> (<code>ul</code>) and <quote>numbers</quote>
+      (<code>ol</code>), each with the item <code>li</code>; the table of
+      <code>table</code>, <code>row</code> and <code>cell</code>; and the
+      heading <code>head</code> of level 1 for a program that reads the
+      screen. The quotation is reported as left. An item shows
+      <quote>An item with its number</quote> in an <code>ol</code> and
+      <quote>An item of a list</quote> elsewhere.</para>
+  </section>
+
+  <section xml:id="hr-not">
+    <title>What the Hints Do Not Have</title>
+    <itemizedlist>
+      <listitem>
+        <para>A role that depends on where the caret is. Of several
+          candidates the preferred one is the role everywhere.</para>
+      </listitem>
+      <listitem>
+        <para>Commands for a list told by the value of an attribute, for a
+          table whose rows are not its children, and for the roles
+          <literal>quote</literal>, <literal>image</literal> and
+          <literal>figure</literal>.</para>
+      </listitem>
+      <listitem>
+        <para>A check of a value against an attribute that is not declared
+          as a group of names.</para>
+      </listitem>
+      <listitem>
+        <para>A longer help than one line.</para>
+      </listitem>
+      <listitem>
+        <para>An icon in the bar for a role that is neither a mark nor a
+          list.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Hints written in the processing-instruction syntax of SGML are
+      read as well, but this has been tried on no document type
+      yet.</para>
+  </section>
+</appendix>

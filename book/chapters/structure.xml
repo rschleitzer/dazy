@@ -1,0 +1,343 @@
+<chapter xml:id="structure">
+  <title>The Structure: Between Elements, and the Tree</title>
+  <para>Text is edited in the lines of the page. Structure is edited in
+    the white between them: at the places where a tag would stand if the
+    page showed tags. This chapter shows how the caret gets to such a
+    place, what can be done there, how whole elements are selected, wrapped
+    and removed, and how the tree beside the pages shows all of it at
+    once.</para>
+
+  <section xml:id="structure-places">
+    <title>Places Between Elements</title>
+    <para>Look at a piece of a document as XML:</para>
+    <programlisting>&lt;section&gt;
+  &lt;title&gt;Installing&lt;/title&gt;
+  &lt;para&gt;Unpack the archive.&lt;/para&gt;
+  &lt;itemizedlist&gt;
+    &lt;listitem&gt;
+      &lt;para&gt;An item.&lt;/para&gt;
+    &lt;/listitem&gt;
+  &lt;/itemizedlist&gt;
+&lt;/section&gt;</programlisting>
+    <para>A <code>section</code> takes no text of its own. It holds
+      elements: a title, a paragraph, a list. Between those elements are
+      places where nothing can be typed but where another element could
+      stand: between the title and the paragraph, between the paragraph
+      and the list, behind the list. The list has such places too, before
+      its item and behind it, and so has the item.</para>
+    <para>No character on the page shows such a place, and in an ordinary
+      editor you could not go there. In dazy the caret can stand there,
+      and that is how you say exactly where something new should come
+      in: a paragraph behind the list but still in the section, or behind
+      the section, are two different places although they lie in the same
+      white on the page.</para>
+  </section>
+
+  <section xml:id="structure-there">
+    <title>Getting There</title>
+    <variablelist>
+      <varlistentry>
+        <term>By walking</term>
+        <listitem>
+          <para>The arrow keys alone rest between elements on their way
+            out of a paragraph. <keycap>Right</keycap> at the end of a
+            paragraph, <keycap>Left</keycap> at its beginning,
+            <keycap>Down</keycap> in its last line and
+            <keycap>Up</keycap> in its first do not go into the
+            neighbouring paragraph at once but to the place behind this
+            one, or before it.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>By leaving</term>
+        <listitem>
+          <para><keycap>Alt</keycap>+<keycap>Down</keycap> takes the caret
+            out of what it is in, to the place behind it;
+            <keycap>Alt</keycap>+<keycap>Up</keycap> to the place before
+            it. From text that is out of the paragraph; pressed again, out
+            of the element around the paragraph, and so on outward. On a
+            Mac the keys are
+            <keycap>Option</keycap>+<keycap>Command</keycap> with
+            <keycap>Down</keycap> or <keycap>Up</keycap>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>By the tree</term>
+        <listitem>
+          <para>Click between two rows of the tree (<xref
+            linkend="structure-tree"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>A click on the page always puts the caret into text, never
+      between elements.</para>
+  </section>
+
+  <section xml:id="structure-shown">
+    <title>What the Page Shows There</title>
+    <para>Between elements the caret is a red line across the page, in
+      the white between what stands before it and what stands behind it,
+      as wide as the element it is in. Before the line the page writes the
+      two tags the caret stands between. They are the only tags the page
+      ever shows, and they take no room.</para>
+    <para>The path under the bar ends with the same two tags, and the
+      tree marks the place between its rows.</para>
+    <para>Several places often share one white. Behind the last item of a
+      list that ends a section lie the end of the item's paragraph, the
+      end of the item, the end of the list and the end of the section.
+      The page shows each of them at its own height within that white, in
+      the order of the document, and the width of the line tells you how
+      far out you are: the line of a place in the list item is as wide as
+      the item, the line of a place in the section as wide as the
+      section.</para>
+  </section>
+
+  <section xml:id="structure-steps">
+    <title>Moving Between Elements</title>
+    <para>Between elements an arrow key is a step over
+      <emphasis>one tag</emphasis>: into the element that begins there,
+      or out of the element that ends there. In the example above, start
+      at the end of <quote>Unpack the archive.</quote> and press
+      <keycap>Right</keycap> four times. The path ends in turn with:</para>
+    <screen>&lt;/para&gt;‸&lt;itemizedlist&gt;      between the paragraph and the list
+&lt;itemizedlist&gt;‸&lt;listitem&gt;   in the list, before its item
+&lt;listitem&gt;‸&lt;para&gt;          in the item, before its paragraph
+para                         in the text, before "An item."</screen>
+    <para><keycap>Up</keycap> and <keycap>Down</keycap> step over one tag
+      in the same way. When they come into a paragraph, they come into
+      its first line or its last, at the distance from the left edge that
+      a run of such steps keeps.</para>
+    <para>The key of the larger step with <keycap>Up</keycap> or
+      <keycap>Down</keycap> (<keycap>Ctrl</keycap>;
+      <keycap>Option</keycap> on a Mac) steps over a whole element: from
+      before the list to behind the list, without going in.</para>
+  </section>
+
+  <section xml:id="structure-insert">
+    <title>Bringing an Element In</title>
+    <para>As long as the caret stands between elements, a card under it
+      shows the catalogue of that place: what the document takes exactly
+      there. It appears by itself and goes when the caret goes. Its
+      heading says where you are, for example <guilabel>between para and
+      itemizedlist</guilabel>, or <guilabel>behind para, in
+      listitem</guilabel>.</para>
+    <para>The card does not take the keyboard by appearing. The arrow keys
+      go on moving the caret, and the card follows. There are three ways
+      to choose from it:</para>
+    <itemizedlist>
+      <listitem>
+        <para><emphasis>Type the name.</emphasis> Text typed between
+          elements never becomes text of the document; it goes into the
+          field of the card and narrows the list. Type
+          <userinput>para</userinput> and press <keycap>Enter</keycap>:
+          a paragraph comes in and the caret stands in it.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Press <keycap>Enter</keycap> first.</emphasis>
+          The keyboard goes into the field of the card. Narrow the list
+          by typing, mark another name with <keycap>Down</keycap> and
+          <keycap>Up</keycap>, and press <keycap>Enter</keycap> again to
+          take the marked one.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Click a name.</emphasis></para>
+      </listitem>
+    </itemizedlist>
+    <para><keycap>Escape</keycap> sends the card away until the caret
+      stands somewhere else.</para>
+    <para>Everything chosen here comes in whole (<xref
+      linkend="elements-catalogue-whole"/>), also an element that takes
+      text: between elements there is no text to lay it over.</para>
+  </section>
+
+  <section xml:id="structure-erase">
+    <title>Removing an Element</title>
+    <para>Between elements, <keycap>Backspace</keycap> works on the
+      element before the caret and <keycap>Delete</keycap> on the one
+      behind it, in two steps. The first press selects the element, so
+      that you see what is about to go. The second press removes it with
+      everything in it. An element with no character in it has nothing to
+      show as selected and goes at the first press.</para>
+    <para>The document type decides here too. An element the document
+      cannot lose stays, and the page says why: the only paragraph of a
+      note, which must hold something, or a section something refers
+      to.</para>
+    <para>Removing an element this way is one thing to undo.</para>
+  </section>
+
+  <section xml:id="structure-select">
+    <title>Selecting Whole Elements</title>
+    <para>Selecting text and selecting elements are different things. A
+      selection from the first to the last character of a paragraph is
+      its text; the paragraph element is not part of it. To select
+      elements as wholes:</para>
+    <itemizedlist>
+      <listitem>
+        <para>between elements, hold <keycap>Shift</keycap> and press
+          <keycap>Down</keycap> or <keycap>Up</keycap>: each press takes
+          one more element, one after the other;</para>
+      </listitem>
+      <listitem>
+        <para>or double-click the row of an element in the tree.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Elements selected this way can be removed, and they can be laid
+      into a new element.</para>
+  </section>
+
+  <section xml:id="structure-wrap">
+    <title>Wrapping and Unwrapping</title>
+    <para>To <firstterm>wrap</firstterm> is to lay a new element around
+      elements that are there: a paragraph into a <code>note</code>, a
+      paragraph and the list behind it into a section.</para>
+    <para>Select the elements as wholes. The card under the caret now
+      shows, in place of the catalogue, what can be laid around the
+      selection. Its heading says <guilabel>around para</guilabel>, or
+      <guilabel>around 2 elements, para to itemizedlist</guilabel>. This
+      list comes from the document type as well: it holds every element
+      that the document takes at this place and whose own content takes
+      what you selected. Where the new element must hold something before
+      your elements, the name says so: <guilabel>sect2 +
+      title</guilabel> is a section that comes with a title.</para>
+    <para>Choose a name as in any catalogue. The wrapping is one thing to
+      undo. Afterwards the caret stands in the first place for text of
+      what came in with the wrapper (the new title, in the example); if
+      nothing came in with it, the new element is selected.</para>
+    <para>To <firstterm>unwrap</firstterm> is the other way round: the
+      tags of an element go, and what it held stands in its place,
+      selected. The document must take that content at that place. The
+      tags of a <code>note</code> can go and leave its paragraphs; the
+      tags of a section with a title cannot, because the title would
+      stand among paragraphs.</para>
+    <para>Both commands are also in the card of an element
+      (<guibutton>wrap in …</guibutton>, <guibutton>unwrap</guibutton>;
+      <xref linkend="elements-card"/>) and in the menu of a row of the
+      tree, where they work on that one element.</para>
+    <para>Wrapping offers one element at a time. What needs two (a list
+      around paragraphs is the list and an item for each of them) is not
+      in this card; for lists, use the list button of the bar (<xref
+      linkend="blocks-lists"/>).</para>
+  </section>
+
+  <section xml:id="structure-tree">
+    <title>The Tree</title>
+    <para>The button <guibutton>structure</guibutton> shows and hides a
+      panel at the left of the pages: the document as a tree.</para>
+    <section xml:id="structure-tree-rows">
+      <title>Rows</title>
+      <para>A row is an element: its name and, in grey, how it begins.
+        For a section that is its heading, for a list its first item, so
+        the tree of a book reads like its table of contents. The small
+        triangle before a name opens the row and shows the elements it
+        holds, one level at a time. A book of a megabyte is a dozen rows
+        until you open one.</para>
+      <para>An element that is a file of its own, such as a chapter kept
+        in its own file, shows the name of the file at the end of its row
+        (<xref linkend="files-modules"/>).</para>
+      <itemizedlist>
+        <listitem>
+          <para><emphasis>Pointer over a row:</emphasis> the frame of the
+            element appears on the pages, as for a name in the
+            path.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>Click:</emphasis> the caret goes into the
+            element.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>Double click:</emphasis> the element is selected
+            as a whole.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>The other button:</emphasis> a menu for the
+            element.</para>
+        </listitem>
+      </itemizedlist>
+    </section>
+    <section xml:id="structure-tree-gaps">
+      <title>Between the Rows</title>
+      <para>Between the rows of an element that takes no text lie the
+        places between elements: before its first element, between two,
+        behind its last. Move the pointer between two rows and a line
+        appears; click, and the caret stands at that place. This is the
+        most direct way to say <quote>here, between these two</quote>,
+        and the page then shows the place and its catalogue as described
+        above.</para>
+    </section>
+    <section xml:id="structure-tree-menu">
+      <title>The Menu of a Row</title>
+      <variablelist>
+        <varlistentry>
+          <term><guimenuitem>select</guimenuitem></term>
+          <listitem>
+            <para>Selects the element as a whole.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><guimenuitem>wrap in …</guimenuitem></term>
+          <listitem>
+            <para>Selects the element and shows, under the caret on the
+              page, what can be laid around it.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><guimenuitem>unwrap</guimenuitem></term>
+          <listitem>
+            <para>Takes its tags away; what it holds stays.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><guimenuitem>delete</guimenuitem></term>
+          <listitem>
+            <para>Takes the element out of the document with all that is
+              in it. One thing to undo. What the document cannot lose
+              stays, and the page says why.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+      <para>Below these the menu has the commands for files: an element
+        made a file of its own, a file taken back into the file around
+        it, a file renamed, and a file of the directory brought into the
+        document. <xref linkend="files-modules"/> explains them.</para>
+    </section>
+    <section xml:id="structure-tree-follows">
+      <title>The Tree Follows the Caret</title>
+      <para>Wherever the caret goes, the tree opens the elements it is
+        in and marks the one it stands in, or the place between two rows
+        if it stands between elements. What the tree opened in order to
+        follow the caret it closes again when the caret has left; what
+        you opened yourself stays open.</para>
+      <para>The tree takes no keys. The keyboard stays in the text, and
+        you never have to click back into the page after using the
+        tree.</para>
+    </section>
+  </section>
+
+  <section xml:id="structure-not">
+    <title>What Is Not There</title>
+    <itemizedlist>
+      <listitem>
+        <para>A click on the page does not put the caret between
+          elements. Use the keys or the tree.</para>
+      </listitem>
+      <listitem>
+        <para>The card under the caret lies over what the page shows
+          there (over the lines above the caret where the window has no
+          room below). <keycap>Escape</keycap> sends it away.</para>
+      </listitem>
+      <listitem>
+        <para>Paragraphs without content take no room on the page, so
+          several of them, and the places between them, show at one
+          height. The path and the tree tell them apart.</para>
+      </listitem>
+      <listitem>
+        <para>Elements selected as wholes are copied as their text, and
+          nothing pastes an element with its tags. To move a section,
+          there is no cut and paste of elements yet.</para>
+      </listitem>
+      <listitem>
+        <para>The tree does not show what is selected.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+</chapter>

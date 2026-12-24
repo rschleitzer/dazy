@@ -1,0 +1,359 @@
+<chapter xml:id="files">
+  <title>Files: Saving, Modules, Changes from Outside, the PDF</title>
+  <para>A document is files in a directory, usually under version
+    control and often touched by more than one tool. This chapter says
+    what saving writes, why a comparison of versions shows only your
+    changes, how a book is divided into files and put together again, what
+    happens when a file changes while you edit, and how the PDF is
+    written.</para>
+
+  <section xml:id="files-saving">
+    <title>Saving</title>
+    <para><guibutton>save</guibutton>, or
+      <keycap>Ctrl</keycap>+<keycap>S</keycap>
+      (<keycap>Command</keycap>+<keycap>S</keycap> on a Mac), writes every
+      file of the document that changed back to where it was read from,
+      and says which:</para>
+    <screen>saved chapters/install.xml</screen>
+    <para>While there is something to save, the bar says
+      <computeroutput>changed</computeroutput> and the button can be
+      pressed.</para>
+    <para>Saving never writes over what somebody else wrote. If a file was
+      changed on disk since the page read it and that change has not been
+      taken in yet (<xref linkend="files-outside"/>), the file is left as
+      it lies and the page says so:</para>
+    <screen>NOT saved, changed in the directory since it was read: chapters/install.xml</screen>
+  </section>
+
+  <section xml:id="files-diff">
+    <title>Files as They Were</title>
+    <para>Most tools that edit XML read a document into a tree and write
+      the tree back out, their own way: other line breaks, other
+      indentation, entity references resolved, attributes reordered.
+      After one small correction every line of the file is different, and
+      version control is of no use.</para>
+    <para>dazy keeps the files. It remembers, for every element and every
+      run of text, which bytes of which file it was read from, and writes
+      a document as those files, changed only where it was changed.
+      Correct one word and compare:</para>
+    <screen>$ <userinput>git diff</userinput>
+--- a/chapters/install.xml
++++ b/chapters/install.xml
+@@ -12,7 +12,7 @@
+     &lt;para&gt;Unpack the archive into a directory of your choice and
+-      run the instaler from there. It asks for nothing and
++      run the installer from there. It asks for nothing and
+       needs no rights of an administrator.&lt;/para&gt;</screen>
+    <para>In detail:</para>
+    <itemizedlist>
+      <listitem>
+        <para>A document that was not changed is written byte for byte as
+          it was read, every file of it. This holds for a book in one
+          file of a megabyte as for one in twenty-six files.</para>
+      </listitem>
+      <listitem>
+        <para>A character you type is that character, in its line of its
+          file. The lines are not broken anew.</para>
+      </listitem>
+      <listitem>
+        <para>What a tree does not have is kept: comments, the document
+          type declaration with its internal subset, characters written
+          as references (<literal>&amp;#8212;</literal>) or in a
+          <literal>CDATA</literal> section. In a text that changed, the
+          characters it still has are the bytes they were.</para>
+      </listitem>
+      <listitem>
+        <para>An attribute you change is changed inside its start tag:
+          the new value between the quotes the old one had, a new
+          attribute behind the others, a removed one gone with the space
+          before it. The rest of the tag, over however many lines it was
+          written, stays.</para>
+      </listitem>
+      <listitem>
+        <para>An element that is removed takes the white space before it
+          along; a comment before it stays. An element that comes in
+          begins a line as its neighbours do.</para>
+      </listitem>
+      <listitem>
+        <para>An element that moved (a paragraph split in two, text laid
+          into an <code>emphasis</code>, a paragraph that became a list
+          item) is the bytes it was read as, at the place where it stands
+          now. A paragraph that goes into a list and comes out again
+          leaves the file as it was.</para>
+      </listitem>
+      <listitem>
+        <para>A new element that holds only elements, such as a list, a
+          section or a table, is written the way the file is written:
+          each thing it holds on a line of its own, one step further in,
+          and how far a step is the editor takes from the file.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Two things are not as tidy yet. A new element that holds text is
+      written on one line, however long. And what was read keeps the
+      indentation it had, also where it now stands deeper or less deep
+      than before.</para>
+
+    <section xml:id="files-held">
+      <title>When the Files Cannot Be Kept</title>
+      <para>The editor keeps the files of an XML document in UTF-8 whose
+        entities are either plain text or files. That is every document
+        built like the manual of <xref linkend="start-directory"/>. It
+        cannot keep a document in which an entity that is declared with
+        its text holds markup, or one that reads the same file
+        twice.</para>
+      <para>For such a document the line under the bar says, when it is
+        opened,</para>
+      <screen>NOT SAVED IN PLACE: the files are not held -- an entity that is not known or holds markup (chapters/install.xml, byte 1204)</screen>
+      <para>with the reason, the file and the place. The document can be
+        read, edited to try something, and written as a PDF, but
+        <guibutton>save</guibutton> stays grey: nothing is written back.
+        Change the files with a text editor so that the reason named no
+        longer holds, and load the page again.</para>
+    </section>
+  </section>
+
+  <section xml:id="files-modules">
+    <title>A Book of Many Files</title>
+    <para>A book is usually kept as a master file and a file for each
+      chapter, as in <xref linkend="start-directory"/>. In the editor
+      it is one book: you scroll from chapter to chapter, references
+      reach across them, and saving writes each change into the file it
+      belongs to.</para>
+    <para>A file that is exactly one element, with nothing beside it but
+      white space and comments, is known to the editor as <emphasis>that
+      element's file</emphasis>. The tree shows the file's name at the end
+      of the element's row, and the card of the element shows it too. Such
+      a file goes where its element goes: wrap three chapters into a
+      <code>part</code>, and the part holds the three references; the
+      chapter files are not touched. A chapter brought in behind one of
+      them comes into the master file, behind the reference, not into the
+      neighbour's file.</para>
+    <para>The commands for files are in the menu of a row of the tree
+      (the other button of the pointer) and in the card of an
+      element.</para>
+
+    <section xml:id="files-split">
+      <title>An Element Becomes a File of Its Own</title>
+      <para>A chapter has grown inside the master file and should have
+        its own. In the tree, click the chapter's row with the other
+        button and choose <guimenuitem>a file of its own
+        …</guimenuitem>. The menu asks for the name, a path from where the
+        document lies, and proposes one beside the files of the
+        neighbouring chapters. Change it if you like and press
+        <keycap>Enter</keycap>.</para>
+      <para>Three things change, and nothing else:</para>
+      <itemizedlist>
+        <listitem>
+          <para>in the master file, a reference
+            (<literal>&amp;usage;</literal>) stands where the chapter
+            stood;</para>
+        </listitem>
+        <listitem>
+          <para>the document type declaration of the master file declares
+            the entity, behind the others and indented as they are. A
+            document that had no internal subset gets one;</para>
+        </listitem>
+        <listitem>
+          <para>the chapter, with everything in it, is the new file, byte
+            for byte what it was where it stood.</para>
+        </listitem>
+      </itemizedlist>
+      <para>The new file is written when you save: first the new file,
+        then the file that refers to it. It is never written over a file
+        that already lies there under that name.</para>
+      <para>Any element that stands among elements can become a file: a
+        chapter, a section, an appendix. The document element cannot (it
+        is the master file), and neither can an element that stands in a
+        line of text.</para>
+    </section>
+
+    <section xml:id="files-join">
+      <title>A File Stops Being One</title>
+      <para><guimenuitem>no file of its own</guimenuitem> is the way
+        back. What the file held stands where the reference stood, and the
+        declaration of the entity goes. A chapter made a file and then
+        made no file again leaves the master file exactly as it was
+        read.</para>
+      <para>The file itself stays on disk. The editor never deletes a
+        file; remove it yourself when you are sure.</para>
+    </section>
+
+    <section xml:id="files-rename">
+      <title>A File Gets Another Name</title>
+      <para><guimenuitem>name its file anew …</guimenuitem> asks for the
+        new path. The declaration then names the new path, and the
+        reference stays as it is. The file is moved when the document is
+        saved, and never onto a file that lies there. In the card of an
+        element the same is done by typing over the file's name and
+        pressing <keycap>Enter</keycap>.</para>
+    </section>
+
+    <section xml:id="files-include">
+      <title>A File of the Directory Comes Into the Document</title>
+      <para>A colleague sends a chapter as a file. Put it into the
+        directory beside the others, click with the other button on the
+        row of the chapter it should follow, and choose
+        <guimenuitem>a file behind it …</guimenuitem>. The menu offers the
+        XML files beside the document that are not part of it yet. Choose
+        one: a reference to it comes in behind the element, declared in
+        the master file, and the caret goes to what came in.</para>
+      <para>The file is refused if there is no such file, if it is a part
+        of the document already, or if the document does not take at that
+        place what the file holds.</para>
+      <para>Bringing a file in opens the document anew, and the page says
+        so: what you did before cannot be undone any more.</para>
+    </section>
+
+    <section xml:id="files-modules-more">
+      <title>What Else to Know</title>
+      <itemizedlist>
+        <listitem>
+          <para>These four commands change which file holds what, not the
+            document. The pages stay as they are, and
+            <guibutton>undo</guibutton> does not take them back. Making a
+            file and ending one are each other's way back.</para>
+        </listitem>
+        <listitem>
+          <para>If you remove an element that is a file, its reference
+            goes with it. The file is then no part of the document, is not
+            written any more, and lies where it lay. Undo the removal and
+            it is a part again.</para>
+        </listitem>
+        <listitem>
+          <para>A file that holds more than one element, or text between
+            elements, belongs to no element. The tree shows its name, with
+            an ellipsis behind it, at the element it begins with. It is
+            written as it was read, and an element of it that moves
+            elsewhere is written into the file around.</para>
+        </listitem>
+        <listitem>
+          <para>An element in its new file keeps the indentation it had
+            where it stood.</para>
+        </listitem>
+        <listitem>
+          <para>A file that is brought in is declared under the name of
+            its file.</para>
+        </listitem>
+      </itemizedlist>
+      <para>When a file command cannot be carried out, the menu or the
+        card says why, for instance <computeroutput>there is a file of
+        that name</computeroutput>, or <computeroutput>no name of a file
+        where the document lies: a path below it, without "..", quotes or
+        &amp;</computeroutput>.</para>
+    </section>
+  </section>
+
+  <section xml:id="files-outside">
+    <title>A File Changes Under the Editor</title>
+    <para>You have the book open and, in a terminal, pull your
+      colleague's changes; or a script regenerates a chapter; or you fix
+      something quickly in a text editor. The application notices. It
+      looks at the sizes and the times of the files of the directory
+      whenever its window gets the keyboard again, and every two seconds
+      while the window is visible, and it takes in what changed.</para>
+    <variablelist>
+      <varlistentry>
+        <term>A file you did not change in the editor</term>
+        <listitem>
+          <para>is taken as it now lies on disk. The pages show it a
+            moment later, and the page says <computeroutput>taken in from
+            the directory</computeroutput> with the names.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A file you changed in the editor too</term>
+        <listitem>
+          <para>is merged, line by line: what each side made of what both
+            began with. Your typing stays, the other changes come in, the
+            caret stays in its element, and the document counts as
+            changed, to be saved.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The same lines changed on both sides</term>
+        <listitem>
+          <para>Here somebody has to give way, and it is the editor: those
+            lines are as they lie in the directory, and what you typed
+            <emphasis>in those lines</emphasis> is gone. The rest of your
+            typing stays. The bar names the file, and the message stays
+            until your next key.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The two together are no valid document</term>
+        <listitem>
+          <para>Then that file is taken whole as it lies on disk, and the
+            page says that what was changed here in it is gone.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>What lies on disk is itself not a document that opens</term>
+        <listitem>
+          <para>Somebody saved a file half done. It is not taken in, the
+            page says so, and you go on with what you have.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A file of the document is gone from the directory</term>
+        <listitem>
+          <para>The page says so. The document still has it, and saving
+            writes it again.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A stylesheet or a picture changed</term>
+        <listitem>
+          <para>It is taken as it lies and the pages are set again,
+            without the document being opened anew. This is how you work
+            on a stylesheet: edit it in a text editor beside the
+            application and watch the pages follow.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Two things you should know before you rely on this.</para>
+    <para>First, where both sides changed the same lines there is no
+      <quote>mine</quote> to choose afterwards: what you typed into those
+      lines is kept nowhere. If you expect such a collision, save and
+      commit before you pull.</para>
+    <para>Second, when a file of the document is taken in, the document is
+      opened anew, and what you did before can no longer be undone.</para>
+  </section>
+
+  <section xml:id="files-pdf">
+    <title>The PDF</title>
+    <para><guibutton>PDF</guibutton> writes the document as a PDF beside
+      its file and under its name: <filename>manual.pdf</filename> for
+      <filename>manual.xml</filename>. It writes the document as it
+      stands in the editor, whether saved or not, and says what it
+      did:</para>
+    <screen>manual.pdf written: 42 pages, 1.9 MB, in 410 ms -- the document as it stands (it is not saved)</screen>
+    <para>The PDF is written by the engine that set the pages you see,
+      from the same text with the same stylesheet. Its pages are those
+      pages. It also carries the links the stylesheet made: the table of
+      contents and the references lead where they say.</para>
+    <section xml:id="files-fonts">
+      <title>Fonts</title>
+      <para>The pages are set with the fonts of your machine. The program
+        lists the font files that lie where the system keeps its fonts,
+        and the page takes those of the families the stylesheets of the
+        directory name, together with the faces the engine falls back on
+        where a family is missing or lacks a character. The canvas draws
+        with these files and the PDF embeds them. The line under the bar
+        names the families that were taken.</para>
+      <para>If the machine has none of the families, the pages are set
+        with the standard fonts, which have no file, and the line says
+        <computeroutput>the standard fonts</computeroutput>. The pages
+        are then not the pages of a machine that has the fonts.</para>
+      <para>The option <option>--fonts</option> with a directory tells the
+        program to take the font files of that directory in place of the
+        system's; <option>--no-fonts</option> tells it to take
+        none.</para>
+      <para>Limits: a family is found by its name written between quotes
+        in a stylesheet and by the name of its file. A name that a
+        stylesheet puts together from parts, or a font file named
+        otherwise than its family, is not found. Font files of more than
+        12 MB are left out. And a font installed while the page is open is
+        noticed only when the page is loaded again.</para>
+    </section>
+  </section>
+</chapter>

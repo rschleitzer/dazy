@@ -1,0 +1,246 @@
+<chapter xml:id="inline">
+  <title>Marks and Elements in a Line</title>
+  <para>Technical writing lives on the small elements in a line of text:
+    a file name, a command, a term where it is introduced, a stressed
+    word. This chapter is about the first row of the bar, which lays
+    such elements over text and takes them away again, with and without
+    a selection.</para>
+
+  <section xml:id="inline-row">
+    <title>The First Row of the Bar</title>
+    <para>From left to right the row holds four kinds of things.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Icons</term>
+        <listitem>
+          <para>A heavy B, a slanted I, an x with a small 2 below it, an x
+            with a small 2 above it, and two angle brackets: bold, italic,
+            subscript, superscript and code. These are the elements for
+            which everybody knows a picture. Which element each of them
+            stands for is said by the document type; for DocBook they are
+            <code>emphasis</code> with the role <code>strong</code>,
+            <code>emphasis</code>, <code>subscript</code>,
+            <code>superscript</code> and <code>code</code>. Rest the
+            pointer on an icon to read its name, its element, and a line
+            on when to use it.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A button for every element the document uses in text</term>
+        <listitem>
+          <para>DocBook allows about eighty elements with text inside a
+            paragraph. No bar can show them all, and no author uses them
+            all. So the buttons are the elements <emphasis>this
+            document</emphasis> already uses in its text, each by the name
+            its declaration gives it (<guibutton>literal</guibutton>,
+            <guibutton>filename</guibutton>,
+            <guibutton>command</guibutton>), the one used most often
+            first. A large reference manual may come to twenty of them,
+            many a book to fewer than ten.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The field <guilabel>element …</guilabel></term>
+        <listitem>
+          <para>Any other element, by its name (<xref
+            linkend="inline-field"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The list <guilabel>xref →</guilabel></term>
+        <listitem>
+          <para>A reference to another part of the document (<xref
+            linkend="links-xref"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>The buttons follow the caret. After every command the editor
+      asks the document type what the document takes where the caret now
+      stands, and shows it:</para>
+    <itemizedlist>
+      <listitem>
+        <para>a button is shown <emphasis>pressed</emphasis> where the
+          caret, or the whole selection, is in its element;</para>
+      </listitem>
+      <listitem>
+        <para>a button is <emphasis>greyed</emphasis> and cannot be
+          pressed where the document does not take its element. Between
+          two paragraphs all of them are grey, because no text stands
+          there.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="inline-selection">
+    <title>With a Selection</title>
+    <para>Select a word and press <guibutton>filename</guibutton>. The
+      word is now a <code>filename</code>, the page shows it as the
+      stylesheet sets file names, and the button is pressed. Press it
+      again and the element is gone; the word stays.</para>
+    <para>A selection may be larger than one word, and the editor does
+      what is needed to keep the document well formed and valid:</para>
+    <itemizedlist>
+      <listitem>
+        <para>A selection that runs through several elements is covered
+          in as many pieces as those elements make. Select from the middle
+          of one paragraph to the middle of the next and press the italic
+          icon: each paragraph gets an <code>emphasis</code> of its
+          own.</para>
+      </listitem>
+      <listitem>
+        <para>Taking an element away from a part of its text splits it.
+          Select the middle word of a three-word <code>emphasis</code>,
+          press the italic icon, and two emphases remain, one before the
+          word and one behind it.</para>
+      </listitem>
+      <listitem>
+        <para>An element is laid inside another where the document type
+          allows that: a <code>replaceable</code> in a
+          <code>userinput</code>, a <code>code</code> in an
+          <code>emphasis</code>.</para>
+      </listitem>
+    </itemizedlist>
+    <para>A button that carries the name of an element means that element
+      whatever its attributes. An element that has an icon, as
+      <code>emphasis</code> has, gets no second button by its
+      name.</para>
+  </section>
+
+  <section xml:id="inline-empty">
+    <title>Without a Selection: The Element That Waits</title>
+    <para>You are typing a sentence and the next word is a command. Press
+      <guibutton>command</guibutton> with nothing selected. Three things
+      happen at once:</para>
+    <orderedlist>
+      <listitem>
+        <para>An empty <code>command</code> element comes into the
+          document at the caret, and the caret stands in it. The path
+          shows <computeroutput>… › para ›
+          command</computeroutput>.</para>
+      </listitem>
+      <listitem>
+        <para>The caret takes the shape of the text that element will
+          have, before a single character is typed: its height and its
+          place on the line, slanted for an emphasis, small and low for a
+          subscript.</para>
+      </listitem>
+      <listitem>
+        <para>The button is pressed.</para>
+      </listitem>
+    </orderedlist>
+    <para>Now type the command. When you are done, press
+      <keycap>Right</keycap> once. The caret steps over the end of the
+      element, back into the paragraph, and you go on with the
+      sentence.</para>
+    <para>The whole of it, the element and what you typed into it, is one
+      thing to undo.</para>
+    <para>An empty element that was not used does not stay. If you press
+      the button and then change your mind, the element goes away again as
+      if it had never come, with nothing left to undo: when you press the
+      button a second time, when you move the caret elsewhere, when you do
+      anything else to the document, and before the document is saved. You
+      cannot litter a document with empty elements this way.</para>
+  </section>
+
+  <section xml:id="inline-keys">
+    <title>Bold and Italic by Key</title>
+    <para><keycap>Ctrl</keycap>+<keycap>B</keycap> and
+      <keycap>Ctrl</keycap>+<keycap>I</keycap>
+      (<keycap>Command</keycap> on a Mac) do what the bold and the italic
+      icon do, with a selection and without one. With nothing selected the
+      caret becomes heavier or slanted at once, and what you type is bold
+      or italic.</para>
+    <para>What <quote>bold</quote> means is the document type's affair.
+      DocBook has no element for it; it has</para>
+    <programlisting>&lt;emphasis role="strong"&gt;must not&lt;/emphasis&gt;</programlisting>
+    <para>and that is what the bold icon and
+      <keycap>Ctrl</keycap>+<keycap>B</keycap> write. A text that is
+      already marked <code>role="bold"</code> counts as bold too. Since
+      bold and italic are the same element in DocBook, told apart by one
+      attribute, a piece of text is one or the other, not both.</para>
+  </section>
+
+  <section xml:id="inline-field">
+    <title>Any Other Element</title>
+    <para>The first time you need an element the document has not used
+      yet, there is no button for it. Click into the field
+      <guilabel>element …</guilabel> and begin to type its name. A list
+      under the field shows the elements that the document takes with
+      text at the caret and that have no button, narrowed as you type;
+      where the document type has a line of advice for an element, the
+      list shows it beside the name.</para>
+    <para>Press <keycap>Enter</keycap> to take the element whose name you
+      typed, or the first one that begins with what you typed; or click a
+      name in the list. The element is laid over the selection, or comes
+      in empty at the caret, exactly as if you had pressed a button. From
+      then on it is an element the document uses, and it has its button.
+      <keycap>Escape</keycap> leaves the field without taking
+      anything. If the field turns red, no element of that name can stand
+      at the caret.</para>
+    <para>The field cannot be used where no element with text can stand,
+      for example between two paragraphs.</para>
+  </section>
+
+  <section xml:id="inline-attributes">
+    <title>Elements That Need an Attribute</title>
+    <para>What an element is besides its name are its attributes. They
+      are set in the card of the element (<xref
+      linkend="elements-card"/>), not in the bar: no button stands for an
+      element with a certain value, with the one exception of the bold
+      icon.</para>
+    <para>Some elements, however, are nothing without an attribute. A
+      DocBook <code>link</code> must say where it leads. When you choose
+      such an element, a small card opens under the button first and asks
+      for what is needed: for a <code>link</code> its
+      <code>linkend</code>, offered as a list of the IDs the document has;
+      for an <code>olink</code> its <code>targetdoc</code>,
+      <code>targetptr</code> and <code>localinfo</code>. Fill it in and
+      press <guibutton>insert</guibutton>. The element is laid over the
+      selection together with the attribute, in one step; with nothing
+      selected it comes in at the caret.</para>
+    <section xml:id="inline-unset">
+      <title>When the Stylesheet Objects</title>
+      <para>The document type is not the only judge. A stylesheet may be
+        unable to set a document that the DTD accepts; the stylesheets
+        for DocBook, for example, stop at a <code>link</code> that leads
+        nowhere. If a command leaves such a document, the editor takes the
+        command back as if it had not been given and tells you what the
+        engine said:</para>
+      <screen>not done: the stylesheet does not set the document so -- ...</screen>
+      <para>Your selection is what it was before, and there is nothing to
+        undo or redo.</para>
+    </section>
+  </section>
+
+  <section xml:id="inline-not">
+    <title>What the First Row Does Not Do</title>
+    <itemizedlist>
+      <listitem>
+        <para>An element that stands in a line but takes no text itself,
+          such as a reference or an equation, has no button. It comes in
+          through the catalogue of the caret (<xref
+          linkend="elements-catalogue"/>), a reference through its list.</para>
+      </listitem>
+      <listitem>
+        <para>The field offers what the document takes at the caret. With
+          a long selection that reaches through other elements, an element
+          offered there may still be refused for a part of the
+          selection.</para>
+      </listitem>
+      <listitem>
+        <para>Where the selection reaches into other elements and the
+          element is laid in several pieces, the pieces come without the
+          attributes that were asked for.</para>
+      </listitem>
+      <listitem>
+        <para>Switching a mark <emphasis>off</emphasis> with nothing
+          selected, in the middle of text that has it, works for what you
+          type next but shows nothing until you type.</para>
+      </listitem>
+      <listitem>
+        <para>Bold and italic at once cannot be written in DocBook this
+          way.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+</chapter>

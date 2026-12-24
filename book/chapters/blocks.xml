@@ -1,0 +1,426 @@
+<chapter xml:id="blocks">
+  <title>Paragraphs, Lists, Sections, Terms and Tables</title>
+  <para>Some things an author does all day are more than one element at a
+    time: turning paragraphs into a list, beginning a section, adding a
+    row to a table. The catalogue could do them piece by piece; the second
+    row of the bar and a few keys do them in one step. This chapter goes
+    through them, and ends with text that keeps its lines.</para>
+
+  <section xml:id="blocks-row">
+    <title>The Second Row of the Bar</title>
+    <para>The second row holds the commands for paragraphs and what is
+      around them. Each button carries the name of the element that
+      comes, so for DocBook you read, from left to right:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Button</entry>
+            <entry>What it does</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><guibutton>section</guibutton> or <guibutton>sect1 …</guibutton></entry>
+            <entry>begins a section at the paragraph of the caret</entry>
+          </row>
+          <row>
+            <entry><guibutton>→</guibutton>, <guibutton>←</guibutton></entry>
+            <entry>the section of the caret one level deeper, one level less deep (shown in a section)</entry>
+          </row>
+          <row>
+            <entry><guibutton>varlistentry</guibutton></entry>
+            <entry>makes the paragraph a term with its explanation</entry>
+          </row>
+          <row>
+            <entry><guibutton>×</guibutton></entry>
+            <entry>makes the entry of the caret a paragraph again (shown in an entry)</entry>
+          </row>
+          <row>
+            <entry>the two list icons</entry>
+            <entry><code>itemizedlist</code> and <code>orderedlist</code>: the paragraphs selected become items, or paragraphs again</entry>
+          </row>
+          <row>
+            <entry><guibutton>listitem →</guibutton>, <guibutton>listitem ←</guibutton></entry>
+            <entry>the item of the caret into a list of its own in the item before it, and out again (shown in an item)</entry>
+          </row>
+          <row>
+            <entry><guibutton>informaltable 2×3</guibutton></entry>
+            <entry>a table of two rows and three columns</entry>
+          </row>
+          <row>
+            <entry><guibutton>row ↑</guibutton>, <guibutton>row ↓</guibutton>, <guibutton>column ←</guibutton>, <guibutton>column →</guibutton>, <guibutton>row ×</guibutton>, <guibutton>column ×</guibutton></entry>
+            <entry>rows and columns added and removed (shown in a table)</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>The buttons that only make sense at certain places appear only
+      there. The list icons and <guibutton>varlistentry</guibutton> are shown
+      pressed where the caret is in what they make.</para>
+    <para>Which elements stand behind these commands the editor does not
+      know by itself. It is told, for a document type, what its paragraph
+      is, what its lists and their items are, how its sections are named;
+      for DocBook the application brings this along. The document type
+      still decides over every result.</para>
+  </section>
+
+  <section xml:id="blocks-para">
+    <title>Paragraphs and the Enter Key</title>
+    <para><keycap>Enter</keycap> in a paragraph makes two paragraphs of
+      it at the caret. The caret is then at the beginning of the second.
+      <keycap>Backspace</keycap> there joins them again.</para>
+    <para>What <keycap>Enter</keycap> does elsewhere follows from what the
+      document can take:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>The caret is in</entry>
+            <entry><keycap>Enter</keycap></entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>a paragraph</entry>
+            <entry>makes two paragraphs of it</entry>
+          </row>
+          <row>
+            <entry>a heading (<code>title</code>)</entry>
+            <entry>makes what stands behind the caret the first paragraph under the heading; a section has no second title</entry>
+          </row>
+          <row>
+            <entry>a list item</entry>
+            <entry>makes two items of it; in an item that is empty, ends the list</entry>
+          </row>
+          <row>
+            <entry>a term of a <code>variablelist</code></entry>
+            <entry>goes on to what is said of the term</entry>
+          </row>
+          <row>
+            <entry>a table cell</entry>
+            <entry>makes two paragraphs in the cell; the cell stays one cell</entry>
+          </row>
+          <row>
+            <entry>a <code>programlisting</code> or other text that keeps its lines</entry>
+            <entry>ends the line</entry>
+          </row>
+          <row>
+            <entry>between elements</entry>
+            <entry>puts the keyboard into the catalogue of the place (<xref linkend="structure-insert"/>)</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>A paragraph that has no content yet takes no room of its own
+      on a page set by the DocBook stylesheets. The caret stands in it all
+      the same, and the path shows it.</para>
+    <para>DocBook has no element that breaks a line within a paragraph,
+      so <keycap>Shift</keycap>+<keycap>Enter</keycap>, which makes such
+      a break in document types that have one, does nothing in a DocBook
+      document.</para>
+  </section>
+
+  <section xml:id="blocks-lists">
+    <title>Lists</title>
+    <para>Put the caret into a paragraph, or select several paragraphs,
+      and press the icon with the three dots and lines. Every paragraph
+      the selection touches becomes an item of an
+      <code>itemizedlist</code>:</para>
+    <programlisting>&lt;para&gt;Unpack the archive.&lt;/para&gt;
+&lt;para&gt;Run the installer.&lt;/para&gt;</programlisting>
+    <para>becomes</para>
+    <programlisting>&lt;itemizedlist&gt;
+  &lt;listitem&gt;
+    &lt;para&gt;Unpack the archive.&lt;/para&gt;
+  &lt;/listitem&gt;
+  &lt;listitem&gt;
+    &lt;para&gt;Run the installer.&lt;/para&gt;
+  &lt;/listitem&gt;
+&lt;/itemizedlist&gt;</programlisting>
+    <para>The paragraphs keep their name; an item comes around each and
+      the list around all of them. They become <emphasis>one</emphasis>
+      list, also together with a list of the same kind that stands
+      directly before or behind them. The icon with 1 2 3 does the same
+      for an <code>orderedlist</code>. Pressed in a list of the other
+      kind, a list icon turns the items into items of its kind.</para>
+    <para>Press the icon again and the items become plain paragraphs. If
+      they were in the middle of a list, the list is parted around them:
+      one list before, the paragraphs, one list behind.</para>
+    <section xml:id="blocks-lists-keys">
+      <title>The Keys in a List</title>
+      <variablelist>
+        <varlistentry>
+          <term><keycap>Enter</keycap></term>
+          <listitem>
+            <para>Makes a new item: the paragraph becomes two, and the
+              item two with them. In an item whose one paragraph is
+              empty, <keycap>Enter</keycap> ends the list: the empty item
+              becomes a plain paragraph. So you type a list as
+              everywhere else: item, <keycap>Enter</keycap>, item,
+              <keycap>Enter</keycap>, <keycap>Enter</keycap>.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><keycap>Backspace</keycap> at the beginning of an
+            item</term>
+          <listitem>
+            <para>Makes the item a plain paragraph again, in the place of
+              its list.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><keycap>Tab</keycap></term>
+          <listitem>
+            <para>Moves the item one level in: it becomes the item of a
+              list inside the item before it. If that item already ends
+              with a list, it joins that list. The button
+              <guibutton>listitem →</guibutton> does the same.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><keycap>Shift</keycap>+<keycap>Tab</keycap></term>
+          <listitem>
+            <para>Moves the item one level out: it becomes an item of the
+              list around, behind the item its list stood in. What stood
+              behind it in the inner list (the items after it, and
+              whatever followed that list in the outer item) goes with it
+              as its own content, so that nothing changes its place in
+              the text. The button <guibutton>listitem ←</guibutton> does
+              the same.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+    </section>
+    <section xml:id="blocks-lists-more">
+      <title>More Than One Paragraph in an Item</title>
+      <para>Since <keycap>Enter</keycap> in an item makes a new item, a
+        second paragraph within one item is brought in by its place.
+        Leave the paragraph with
+        <keycap>Alt</keycap>+<keycap>Down</keycap>; the caret stands
+        behind the paragraph, still in the item. Type
+        <userinput>para</userinput> and press <keycap>Enter</keycap>. A
+        <code>programlisting</code> or a <code>note</code> in an item
+        comes in the same way.</para>
+    </section>
+  </section>
+
+  <section xml:id="blocks-sections">
+    <title>Sections</title>
+    <para>A section is a title and what follows it. You make one out of
+      the paragraph that is to be its heading.</para>
+    <para>Type the heading as a paragraph of its own, leave the caret in
+      it, and press the section button. Three things happen as one
+      command:</para>
+    <itemizedlist>
+      <listitem>
+        <para>the section the caret was in ends before that
+          paragraph;</para>
+      </listitem>
+      <listitem>
+        <para>the paragraph becomes the <code>title</code> of a new
+          section on the same level;</para>
+      </listitem>
+      <listitem>
+        <para>everything that followed the paragraph in the old section
+          now belongs to the new one. If nothing followed, the new
+          section gets an empty paragraph under its heading.</para>
+      </listitem>
+    </itemizedlist>
+    <para>There is one exception. If the section the caret is in would be
+      left with nothing but its heading, the new section is made
+      <emphasis>inside</emphasis> it, one level deeper. The same happens
+      where the caret is in no section at all, for example in the
+      paragraphs at the beginning of a chapter.</para>
+    <section xml:id="blocks-sections-levels">
+      <title>Deeper and Less Deep</title>
+      <para>In a section the bar shows two arrows beside the section
+        button.</para>
+      <para><guibutton>→</guibutton> moves the section of the caret one
+        level deeper: it becomes the last section inside the section
+        before it, and the sections it holds go deeper with it.</para>
+      <para><guibutton>←</guibutton> moves it one level out: it comes to
+        stand behind the section it was in, and the sections that stood
+        behind it there become its own. As with list items, no text
+        changes its place on the page by this; only the levels of the
+        headings change.</para>
+      <para>A section keeps its attributes, its <code>xml:id</code>
+        above all, through all of this.</para>
+    </section>
+    <section xml:id="blocks-sections-undo">
+      <title>A Heading Becomes a Paragraph Again</title>
+      <para><keycap>Backspace</keycap> at the beginning of a heading turns
+        the heading into a paragraph and dissolves its section: what the
+        section held now follows what stood before it. If something
+        refers to the section, it is not dissolved, and the page says
+        that something refers to what would go.</para>
+    </section>
+    <section xml:id="blocks-sections-names">
+      <title><code>section</code> or <code>sect1</code></title>
+      <para>DocBook has two families of sections: <code>section</code>,
+        which nests in itself to any depth, and <code>sect1</code> to
+        <code>sect5</code>, which say their level in their name. The
+        editor works with whichever the caret is in, and the button shows
+        it: <guibutton>section</guibutton> in the first case,
+        <guibutton>sect1 …</guibutton> in the second. In a chapter that
+        has no section yet it takes the family the document uses
+        elsewhere. With the numbered family, moving a section deeper
+        renames it and those in it, <code>sect2</code> to
+        <code>sect3</code> and so on.</para>
+    </section>
+  </section>
+
+  <section xml:id="blocks-terms">
+    <title>Terms and Their Explanations</title>
+    <para>A <code>variablelist</code> is a list of terms, each with what
+      is said of it. This book uses many of them.</para>
+    <para>Type the term as a paragraph and press
+      <guibutton>varlistentry</guibutton>. The paragraph becomes the
+      <code>term</code> of an entry, and an empty paragraph comes in
+      under it for the explanation:</para>
+    <programlisting>&lt;variablelist&gt;
+  &lt;varlistentry&gt;
+    &lt;term&gt;port&lt;/term&gt;
+    &lt;listitem&gt;
+      &lt;para&gt;&lt;/para&gt;
+    &lt;/listitem&gt;
+  &lt;/varlistentry&gt;
+&lt;/variablelist&gt;</programlisting>
+    <para>Press <keycap>Enter</keycap> in the term to go on to the
+      explanation, and type it. For the next term press
+      <guibutton>varlistentry</guibutton> again: with the caret in an
+      entry, the button makes a new entry behind it and puts the caret
+      into its term.</para>
+    <para><keycap>Backspace</keycap> at the beginning of a term, or the
+      button <guibutton>×</guibutton>, makes the term a paragraph again;
+      what was said of it follows as paragraphs.</para>
+  </section>
+
+  <section xml:id="blocks-tables">
+    <title>Tables</title>
+    <para><guibutton>informaltable 2×3</guibutton> brings in a table of
+      two rows and three columns behind the paragraph of the caret, with
+      empty cells and the caret in the first. It is a CALS table, as
+      DocBook has them, with everything such a table needs:</para>
+    <programlisting>&lt;informaltable&gt;
+  &lt;tgroup cols="3"&gt;
+    &lt;tbody&gt;
+      &lt;row&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;/row&gt;
+      &lt;row&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;/row&gt;
+    &lt;/tbody&gt;
+  &lt;/tgroup&gt;
+&lt;/informaltable&gt;</programlisting>
+    <para>If the document takes no table where the paragraph stands (the
+      paragraph is in a place that holds paragraphs only), the table
+      comes in behind what holds the paragraph. If nothing follows the
+      table, a plain paragraph is added behind it so that you can go on
+      writing.</para>
+    <section xml:id="blocks-tables-keys">
+      <title>Moving and Typing in a Table</title>
+      <itemizedlist>
+        <listitem>
+          <para><keycap>Tab</keycap> goes to the next cell and selects
+            what is in it, so that typing replaces it.
+            <keycap>Shift</keycap>+<keycap>Tab</keycap> goes back. Behind
+            the last cell of the table <keycap>Tab</keycap> makes a new
+            row and goes into it. To fill a table, type and press
+            <keycap>Tab</keycap>.</para>
+        </listitem>
+        <listitem>
+          <para>A click is in the cell whose column it is in, and
+            <keycap>Up</keycap> and <keycap>Down</keycap> stay in the
+            column.</para>
+        </listitem>
+        <listitem>
+          <para><keycap>Enter</keycap> in a cell makes a second paragraph
+            in that cell.</para>
+        </listitem>
+        <listitem>
+          <para>A selection does not reach across cells for erasing: what
+            is selected from one cell into another is neither removed nor
+            typed over.</para>
+        </listitem>
+      </itemizedlist>
+    </section>
+    <section xml:id="blocks-tables-shape">
+      <title>Rows and Columns</title>
+      <para>With the caret in a table the bar shows six more
+        buttons. <guibutton>row ↑</guibutton> and <guibutton>row
+        ↓</guibutton> add a row over or under the row of the caret.
+        <guibutton>column ←</guibutton> and <guibutton>column
+        →</guibutton> add a column left or right of its column, in every
+        row, in the head of the table as in its body.
+        <guibutton>row ×</guibutton> and <guibutton>column ×</guibutton>
+        remove the row or the column of the caret; with the last one the
+        table goes.</para>
+      <para>The editor keeps the bookkeeping of a CALS table right while
+        it does this: the <code>cols</code> count follows the columns, and
+        where the table describes its columns with <code>colspec</code>
+        elements, one comes and goes with each column. The only row of a
+        table's head goes together with the head.</para>
+    </section>
+    <section xml:id="blocks-tables-not">
+      <title>What Tables Do Not Have Yet</title>
+      <itemizedlist>
+        <listitem>
+          <para>cells that span rows or columns;</para>
+        </listitem>
+        <listitem>
+          <para>column widths;</para>
+        </listitem>
+        <listitem>
+          <para>a command for a table with a title, or for a head
+            row;</para>
+        </listitem>
+        <listitem>
+          <para>a selection across cells that is removed from each of
+            them.</para>
+        </listitem>
+      </itemizedlist>
+      <para>One more thing to know: with the DocBook stylesheets an empty
+        cell behind the first cell of a row has no place on the page until
+        something is typed into it. You cannot click into it, but
+        <keycap>Tab</keycap> goes there all the same.</para>
+      <remark>Question: is a thead brought in through the
+        catalogue of the place before tbody usable today? If
+        so, say it in the list above instead of “no command for a
+        head row”.</remark>
+    </section>
+  </section>
+
+  <section xml:id="blocks-verbatim">
+    <title>Text That Keeps Its Lines</title>
+    <para>In a <code>programlisting</code>, a <code>screen</code>, a
+      <code>literallayout</code> and a <code>synopsis</code> the lines
+      are the author's, not the stylesheet's. There
+      <keycap>Enter</keycap> ends a line, as it does in a file, and does
+      not begin a new element. Every space counts and is a step of the
+      caret.</para>
+    <para>Such an element is brought in through the catalogue. With the
+      caret in a paragraph, click <guibutton>insert …</guibutton>, type
+      <userinput>prog</userinput>, and take
+      <code>programlisting</code> under <guilabel>behind
+      para</guilabel>; or go to the place between two elements and type
+      the name there. The caret then stands in the empty listing.</para>
+    <para>To leave a listing, step out with
+      <keycap>Alt</keycap>+<keycap>Down</keycap>, and bring in the next
+      paragraph by typing <userinput>para</userinput> and
+      <keycap>Enter</keycap>.</para>
+    <para>The words of a <code>programlisting</code>, a
+      <code>screen</code> and a <code>synopsis</code> are not checked for
+      spelling.</para>
+  </section>
+
+  <section xml:id="blocks-other">
+    <title>Everything Else</title>
+    <para>Notes and warnings, examples, block quotations, procedures:
+      DocBook has many more elements that stand among paragraphs, and the
+      bar has no button for them. They come in through the catalogue
+      (<xref linkend="elements-catalogue"/> and <xref
+      linkend="structure-insert"/>), or they are laid around paragraphs
+      that are already there (<xref linkend="structure-wrap"/>). A
+      paragraph you have written and now want to be a
+      <code>note</code>: select it as an element, and take
+      <code>note</code> from the card under the caret.</para>
+  </section>
+</chapter>
