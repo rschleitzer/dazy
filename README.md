@@ -2500,9 +2500,10 @@ not there -- and so are the
 appendices of the keys, of the hints a document type gives and of the local
 program -- how it is installed with nothing built, for which systems, what
 the installer checks and that the programs are not signed, with
-`install.sh` tried without the network on a stand-in for a release; what
-its build needs; where it keeps things on each system --, and of what is
-not here. The chapter on starting begins with the line that installs.
+`install.sh` tried without the network on a stand-in for a release, one
+that has no archive for the system yet among them; what its build needs,
+and what a release is made of and where; where it keeps things on each
+system --, and of what is not here. The chapter on starting begins with the line that installs.
 Written too
 are the part for whoever sets up a document type -- what the editor does
 with a document type alone, on the pages of the stylesheet the application
@@ -2531,7 +2532,8 @@ chapter is made (an example holds that the chapter has every one), with
 what the switches show and hide, how the pages are numbered, what stays on
 one page, shades and frames, text in columns, an index made of the index
 terms and set in columns, where a footnote stands, and words parted by
-pattern files the example writes itself, as examples say it; and a stylesheet of one's own over them --
+pattern files the example writes itself -- by the engine as a program and
+on the application's pages --, as examples say it; and a stylesheet of one's own over them --
 a parameter, a procedure and a rule said again, what a rule must keep so
 that its pages are still edited, and the stylesheet written beside its
 pages in the application.
@@ -2556,7 +2558,7 @@ stylesheets beside the book, an outfit with a stamp that holds, the
 language server beside the engine, a browser for the pages, or the
 application (`DAZY_APP` for one already built by `app/build.sh`; without
 it the runner builds one when the first command needs it), or the
-installation script with a shell and tar, is
+installation script with a shell and tar, or curl, is
 skipped by name where that is not there (two commands are held against
 DocBook 5.0 and 1.79: what also works). The part for an author was gone
 through in the application built from the tree, key by key and click by
@@ -2574,9 +2576,7 @@ again); a chapter without a template is written by hand. Not here: an
 author and a licence on the title page, the stylesheet's panel, the line
 about a made stylesheet with its button and the application's part of the
 outfit driven in a browser as examples that are run again (they were
-looked at by hand), and
-the part for an author was not held against the running editor step by
-step.
+looked at by hand).
 
 ## License
 

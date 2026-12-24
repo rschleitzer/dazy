@@ -78,7 +78,11 @@
     </informaltable>
     <para>A step up or down keeps the caret at the same distance from the
       left edge as far as the lines allow, also through a run of several
-      such steps.</para>
+      such steps. A page up or down goes as many lines as the fullest
+      page of the document has, less one; in a book whose pages differ
+      much in their lines that is not always the page the window goes.
+      The end of the document is the end of its text, also where a
+      footnote stands under it on the last page.</para>
     <para>One thing will surprise you the first time. When the caret leaves
       a paragraph by an arrow key alone, it does not jump into the next
       paragraph at once. It first rests <emphasis>between</emphasis> the
@@ -278,7 +282,12 @@
       <varlistentry>
         <term>As plain text</term>
         <listitem>
-          <para>What is copied has a line for every paragraph. When text
+          <para>What is copied has a line for every paragraph, and it
+            is the text as the page sets it: the end of a line of the
+            file and the indentation of the next are one space, no space
+            stands at the ends of a paragraph, text that keeps its lines
+            keeps them, and a reference is the words the page shows for
+            it. When text
             is pasted, its first line goes on in the paragraph of the
             caret and every further line becomes a paragraph of its own;
             where the document takes no second paragraph (in a heading,
@@ -289,14 +298,25 @@
       <varlistentry>
         <term>As formatted text</term>
         <listitem>
-          <para>Bold, italic, bulleted and numbered lists and paragraphs
-            are carried along, in both directions. What you
+          <para>Bold, italic, code, text set low or high, bulleted and
+            numbered lists and paragraphs are carried along, in both
+            directions. What you
             copy from a word processor or a web page and paste into a
             DocBook document arrives as <code>emphasis</code>,
+            <code>code</code>, <code>subscript</code>,
+            <code>superscript</code>,
             <code>itemizedlist</code> and <code>orderedlist</code> as far
-            as the document takes them at that place. Everything else of
+            as the document takes them at that place. The text of a link
+            arrives as a <code>link</code> with its address, where the
+            document type has such an element and takes it there, and as
+            text where not. Everything else of
             the formatting is left out; the text itself always
             arrives.</para>
+          <para>Two things about links are not there yet. A link that
+            is copied goes out as its text, without its address. And a
+            link whose text is bold or italic in part does not come in
+            as one link over that text: look at what arrived (<xref
+            linkend="links-address"/>).</para>
         </listitem>
       </varlistentry>
     </variablelist>
@@ -314,10 +334,21 @@
     <para>The document type decides after every step. A command that
       would leave an invalid document changes nothing, and the page says
       why, in a line beside the buttons that stays until your next key.
-      The line names the element that objects and the first of what it
-      would take. This is the Enter key in the title of a book, which
-      would make a paragraph where a book has none:</para>
-    <screen>not done: book does not take para there -- it takes titleabbrev, subtitle, info, glossary, bibliography, index, toc, dedication</screen>
+      The line names the element that objects and what it would take at
+      that place. This is the Enter key in the title of a book that has
+      no chapter yet, which would make a paragraph where a book has
+      none:</para>
+    <screen>not done: book does not take para there -- it takes glossary, bibliography, index, toc, dedication, acknowledgements, preface, chapter and 9 more</screen>
+    <para>In a book that has a chapter the same key asks for nothing:
+      it goes on to the heading of the chapter, the next place for text,
+      and makes nothing.</para>
+    <para>What the element takes is said with the likeliest first: text,
+      then what the document has already, then what makes a paragraph or
+      a section, then what holds paragraphs. Eight names are said, with
+      the number of those left out; rest the pointer on the line and it
+      shows them all. A command that takes something a level deeper or
+      less deep says why it does not, in words of its own:</para>
+    <screen>not done: an item goes deeper into the item before it, and this is the first of its list</screen>
     <para>Other reasons you may read there:</para>
     <itemizedlist>
       <listitem>

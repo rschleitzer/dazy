@@ -17,7 +17,8 @@ const printed = feet(editor.description);
 console.log(`index terms shown where they stand: ${shown}; the index is on the last of ${editor.description.pages.length} pages, numbered ${printed[index - 1]}:`);
 const page = editor.description.pages[index - 1], links = page.ops.filter(op => op[0] === 'link');
 for (const l of all.filter(l => l.number === index && l.line !== l.page.lines[0])) {
-  const link = links.find(op => op[2] >= l.line[1] - 1000 && op[2] < l.line[1] + l.line[3] / 2);
+  // (the link at the line's height and in its column: an index is set in columns)
+  const link = links.find(op => op[2] >= l.line[1] - 1000 && op[2] < l.line[1] + l.line[3] / 2 && op[1] >= l.line[0] - 1000 && op[1] < l.line[0] + l.line[2] + 1000);
   let to = '';
   if (link) {
     await editor.follow(index - 1, link[1] + 1000, link[2] + 2000);

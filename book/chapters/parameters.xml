@@ -216,7 +216,7 @@ a line of the contents: "Tide Tables ... 1"</screen>
       <filename>param.dsl</filename> where the stylesheets lie and this
       chapter as it was made, and says how many parameters the file
       defines and whether each has its entry here:</para>
-    <screen>param.dsl defines 179 parameters in 19 groups; the chapter lists 179 in 19
+    <screen>param.dsl defines 183 parameters in 20 groups; the chapter lists 183 in 20
     sections
 defined and not in the chapter: none
 in the chapter and not defined: none
@@ -346,7 +346,9 @@ definitions the chapter does not print as the file has them: none</screen>
       <varlistentry>
         <term><code>%page-number-restart%</code><indexterm><primary>%page-number-restart%</primary></indexterm></term>
         <listitem>
-          <para>Do the pages of every chapter begin at 1 again?</para>
+          <para>Do the pages of every chapter begin at 1 again? (Of
+            what is numbered 1, 2, 3: a preface goes on behind
+            the pages before it.)</para>
           <programlisting>(define %page-number-restart% #f)</programlisting>
         </listitem>
       </varlistentry>
@@ -382,9 +384,9 @@ definitions the chapter does not print as the file has them: none</screen>
       <varlistentry>
         <term><code>%page-balance-columns?%</code><indexterm><primary>%page-balance-columns?%</primary></indexterm></term>
         <listitem>
-          <para>Are the columns of the last page of a chapter, and
-            those of an index, of one height? (It takes the
-            engine a while for a long index.)</para>
+          <para>Are the columns of the last page of a chapter of one
+            height? (An index has its own:
+            <code>%index-balance-columns%</code>.)</para>
           <programlisting>(define %page-balance-columns?% #f)</programlisting>
         </listitem>
       </varlistentry>
@@ -1227,11 +1229,13 @@ definitions the chapter does not print as the file has them: none</screen>
         <listitem>
           <para>A listing of no more lines than this stands on ONE
             page – where the rest of a page does not hold it, it
-            begins the next --; a longer one is divided where a
-            page ends. <code>#f</code>: every listing is
-            divided, as 1.79 does. (The larger the number, the
-            more room is left at the feet of pages.)</para>
-          <programlisting>(define %verbatim-keep-lines% 10)</programlisting>
+            begins the next, however a longer one is divided.
+            <code>#f</code>: none is kept for its length;
+            <code>%verbatim-min-lines%</code> says how a listing
+            is divided, and keeps the shortest whole. (The
+            larger the number, the more room is left at the feet
+            of pages.)</para>
+          <programlisting>(define %verbatim-keep-lines% #f)</programlisting>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -1306,6 +1310,19 @@ definitions the chapter does not print as the file has them: none</screen>
         <listitem>
           <para>What stands between a line's number and the line.</para>
           <programlisting>(define ($linenumber-space$) (literal "\U-00A0;"))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%verbatim-min-lines%</code><indexterm><primary>%verbatim-min-lines%</primary></indexterm></term>
+        <listitem>
+          <para>Where a listing is divided, no fewer lines than this
+            stand at the foot of the page and at the head of the
+            next – so one of fewer than twice as many is not
+            divided at all. <code>#f</code>: it is divided at
+            any line. (Of a listing that is one paragraph: one
+            with numbers or marks beside it is the row of a
+            table, divided where the page ends.)</para>
+          <programlisting>(define %verbatim-min-lines% 3)</programlisting>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -1469,6 +1486,14 @@ definitions the chapter does not print as the file has them: none</screen>
         </listitem>
       </varlistentry>
       <varlistentry>
+        <term><code>%index-balance-columns%</code><indexterm><primary>%index-balance-columns%</primary></indexterm></term>
+        <listitem>
+          <para>Are the columns of an index of one height on its
+            last page?</para>
+          <programlisting>(define %index-balance-columns% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
         <term><code>%index-repeat-primary%</code><indexterm><primary>%index-repeat-primary%</primary></indexterm></term>
         <listitem>
           <para>Is the word of an entry of the index said again
@@ -1597,6 +1622,29 @@ definitions the chapter does not print as the file has them: none</screen>
         <listitem>
           <para>A picture is never higher than this.</para>
           <programlisting>(define %graphic-max-height% 180mm)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-what-stays-together">
+    <title>What Stays Together</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%lead-in-colon%</code><indexterm><primary>%lead-in-colon%</primary></indexterm></term>
+        <listitem>
+          <para>Does a paragraph that ends with a colon stay on the
+            page with the listing, the list, the figure, the
+            table or the example that follows it?</para>
+          <programlisting>(define %lead-in-colon% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%lead-in-max-length%</code><indexterm><primary>%lead-in-max-length%</primary></indexterm></term>
+        <listitem>
+          <para>A paragraph of no more characters than this stays
+            with such a thing behind it too, whatever it ends
+            with; <code>#f</code>: none does.</para>
+          <programlisting>(define %lead-in-max-length% #f)</programlisting>
         </listitem>
       </varlistentry>
     </variablelist>
@@ -1829,11 +1877,14 @@ definitions the chapter does not print as the file has them: none</screen>
         the pages after every setting, and an index term of which the
         pages show nothing where it stands comes and goes as a whole.
         The arrow keys cross it in one step, and whatever sends the
-        caret there selects it. Switched on, each of its parts has a
-        place on the page and is text like any other:</para>
+        caret into it puts the caret behind it: nothing on the page
+        would show that it is selected, and the next key would take it
+        away. Switched on, each of its parts has a place on the page
+        and is text like any other:</para>
       <screen>%show-indexterms% #f, the editor asked: the pages show nothing of the index
     term where it stands, and it is a whole; two steps from before it end in
-    para; sent into it, the index term is selected as a whole
+    para; sent into it, the caret is in para, and a character typed there is
+    NOT in it
 %show-indexterms% #t, the editor asked: the pages show the index term where it
     stands, and it is text like any other; two steps from before it end in
     para &gt; indexterm &gt; primary; sent into it, the caret is in para &gt; indexterm
@@ -1870,8 +1921,8 @@ definitions the chapter does not print as the file has them: none</screen>
         Lights 7
     the first chapter begins on the fourth page of the book, which prints 4
 %page-number-restart% defined #t:
-    7 pages, numbered i, ii, i, 1, 2, 1, 1
-    the contents name Before You Sail i, Tides 1, Tide Tables 2, Winds 1,
+    7 pages, numbered i, ii, iii, 1, 2, 1, 1
+    the contents name Before You Sail iii, Tides 1, Tide Tables 2, Winds 1,
         Lights 1
     the first chapter begins on the fourth page of the book, which prints 1</screen>
     <para>The contents name a page as it is numbered, so a reader finds
@@ -1883,7 +1934,9 @@ definitions the chapter does not print as the file has them: none</screen>
       one to choose for an engine that does not count on behind a chapter
       (<xref linkend="pages-older"/>).</para>
     <para><code>%page-number-restart%</code> begins every chapter at 1
-      again, and a preface at i. The contents then name several pages 1,
+      again, and every appendix. A preface is not begun again: it goes
+      on behind the pages before it, so no two pages before the text
+      have one number. The contents then name several pages 1,
       as the last lines of the output show: such numbers find a page only
       together with the name of its chapter, which stands at the head of
       a page from the second of a chapter on. The number itself stands in
@@ -1900,54 +1953,101 @@ definitions the chapter does not print as the file has them: none</screen>
       say what must not be parted there. A heading is never the last line
       of its page: it goes to the next with what follows it, and so does
       the title over a table or an example. A figure is not divided and
-      has its title on its page. And a listing of no more lines than
-      <code>%verbatim-keep-lines%</code> says stands on one page: where
-      the rest of a page does not hold it, it begins the next. The
-      example lays paragraphs of one line before a listing, before the
-      section of the guide and before its figure, so that each comes to
-      stand at the foot of the chapter's first page:</para>
-    <screen>%verbatim-keep-lines% is 10; a listing behind 15 paragraphs of one line:
-  of 11 lines: lines 1 to 6 on page 1, 7 to 11 on page 2
-  of 10 lines: all of it on page 2
-    defined #f, of 10 lines: lines 1 to 6 on page 1, 7 to 10 on page 2
-    defined 11, of 11 lines: all of it on page 2
+      has its title on its page. A paragraph that ends with a colon
+      stays with what it announces. And a listing is not divided at any
+      line: no fewer lines than <code>%verbatim-min-lines%</code> says
+      stand at the foot of a page and at the head of the next. The
+      example lays paragraphs of one line before a listing, before a
+      paragraph with a colon, before the section of the guide and before
+      its figure, one more at a time, so that each comes to stand at the
+      foot of the chapter's first page thirty times, a line further down
+      each time:</para>
+    <screen>%verbatim-min-lines% is 3, %verbatim-keep-lines% is #f; a listing behind 1 to
+    30 paragraphs of one line:
+  of 5 lines: never divided
+  of 6 lines: divided 2 times, with 3 lines at the foot of a page and 3 at the
+      head of the next
+  of 12 lines: divided 6 times, with 3 to 9 lines at the foot of a page and 3
+      to 9 at the head of the next
+    %verbatim-min-lines% defined #f, of 12 lines: divided 7 times, with 2 to
+        11 lines at the foot of a page and 1 to 10 at the head of the next
+    %verbatim-keep-lines% defined 12, of 12 lines: never divided
+%lead-in-colon% is #t; "The lines are these:" before a listing of five lines,
+    behind 1 to 30 paragraphs:
+  the last of its page with the listing on the next: 0 times; behind 16
+      paragraphs both begin page 2
+    defined #f: 3 times
+  "The things are these:" before a list, the last of its page with the list on
+      the next: 0 times
+    defined #f: once
+%lead-in-max-length% is #f; "Here are the lines." before the listing, the last
+    of its page: 3 times
+    defined 40: 0 times
 the heading of a section behind 1 to 30 paragraphs: on the page of the
     paragraph under it 30 times of 30
-  behind 17 paragraphs page 1 has 59.58 pt left over the rule of its footnote,
+  behind 16 paragraphs page 1 has 78.48 pt left over the rule of its footnote,
       and a heading takes 38.79 pt with the room over it: the heading is the
       first line of the text on page 2, its paragraph under it
 the picture of a figure and its title behind 1 to 30 paragraphs: on one page
     30 times of 30; behind 21 paragraphs both are on page 2</screen>
-    <para>The second line about the heading is the case to look at:
-      the page had room left for the heading alone, and the heading went
-      to the next page with its paragraph.</para>
-    <para>A listing one line longer than the parameter says is divided
-      where the page ends, and so is every listing with the parameter
-      defined <code>#f</code>. Keeping costs room: the lines a kept
-      listing would have had on the first page stay empty there. The
-      larger the number, the more room is left at the feet of pages, and
-      in a book of many listings a large number costs pages. The lines
-      counted are those of the document. A line that is longer than the
-      text is wide and goes on in the next (<code>%verbatim-wrap%</code>)
-      is counted once.</para>
+    <para>The first lines are about a listing. With three lines at the
+      least on either side, a listing of five lines cannot be divided:
+      where the rest of a page does not hold it, it begins the next. One
+      of six lines is divided in one way only, three and three. A longer
+      one is divided where the page ends, unless that left one or two
+      lines alone. Where it would leave them at the foot, the listing
+      begins the next page, and where it would leave them at the head,
+      a line or two more go over with them. With the parameter defined
+      <code>#f</code> a listing is divided at any line, and the output
+      has a single line at the head of a page.</para>
+    <indexterm><primary>listing</primary><secondary>divided at the foot of a page</secondary></indexterm>
+    <para><code>%verbatim-keep-lines%</code> is the second parameter of
+      a listing, and it is off as the stylesheets come. With a number, a
+      listing of no more lines than that stands on one page whole,
+      however long the rest of its page is. Keeping costs room: the
+      lines a kept listing would have had on the first page stay empty
+      there. The larger the number, the more room is left at the feet of
+      pages, and in a book of many listings a large number costs pages.
+      The lines counted for it are those of the document: a line that is
+      longer than the text is wide and goes on in the next
+      (<code>%verbatim-wrap%</code>) is counted once.</para>
+    <indexterm><primary>paragraph</primary><secondary>that ends with a colon</secondary></indexterm>
+    <para>The lines in the middle are about the paragraph that
+      announces something. One that ends with a colon stays on the page
+      with the listing, the list, the figure, the table or the example
+      behind it (<code>%lead-in-colon%</code>), and a paragraph before a
+      formula does so whatever it ends with. In thirty places the
+      paragraph of the example is never the last line of its page with
+      its listing at the head of the next, and the output names the
+      place to look at: the page had room for the paragraph, and it went
+      to the next page with the listing. With the parameter defined
+      <code>#f</code> it stays behind three times.</para>
+    <para>The engine takes all of a kept paragraph along, not its last
+      lines. That is why the rule goes by the colon and not by every
+      paragraph before a listing: a long paragraph taken to the next
+      page leaves as much room at the foot of its own. A paragraph that
+      announces without a colon can be added by its length:
+      <code>%lead-in-max-length%</code>, off as the stylesheets come,
+      is a number of characters, and a paragraph of no more than that
+      stays with what follows it, as the last two lines about paragraphs
+      show. One case is not held. A listing with numbers or marks beside
+      it is the row of a table (<xref linkend="parameters-numbered"/>),
+      and where it is longer than the rest of the page, the paragraph
+      before it may stay behind.</para>
     <para>The heading and the figure have no parameter: they are kept
-      always. One more thing has: a reference page that is shorter than a
-      page stays on one (<code>%refentry-keep%</code>). And one thing is
-      not kept: the paragraph that announces a listing. Where a kept
-      listing goes to the next page, the line that ends in a colon stays
-      behind as the last of its page, as it does here and there in this
-      book. Only a paragraph before a formula goes with what it
-      announces.</para>
+      always. One more thing has one: a reference page that is shorter
+      than a page stays on one (<code>%refentry-keep%</code>).</para>
     <para>For whoever edits, this means that one key can move more than
-      one line. A line typed above a kept listing at the foot of a page
-      takes the whole listing to the next page, and a line taken away
-      brings it back (<xref linkend="pages-breaks"/>).</para>
+      one line. A line typed above a short listing at the foot of a page
+      takes the whole listing to the next page, and the paragraph that
+      announces it too; a line taken away brings both back (<xref
+      linkend="pages-breaks"/>).</para>
     <section xml:id="parameters-numbered">
       <title>A Listing Longer Than a Page</title>
       <indexterm><primary>listings</primary><secondary>longer than a page</secondary></indexterm>
       <indexterm><primary>listings</primary><secondary>numbered lines</secondary></indexterm>
       <para>A listing of more lines than a page holds is divided
-        whatever the parameter says. Where its lines are numbered, by
+        whatever the parameters say. Where its lines are numbered, by
         <code>linenumbering="numbered"</code> on the listing or by one
         of the parameters that number all listings of a kind, the
         numbers are a column of their own beside the listing, and the
@@ -2000,7 +2100,9 @@ the picture of a figure and its title behind 1 to 30 paragraphs: on one page
 %shade-verbatim% defined #t:
     the listing: on a rectangle filled with #f0f0f0, 160 mm wide and 20.29 pt
         high, 4 pt from its left edge and 4 pt from its upper one
-    the listing with its lines numbered: nothing is drawn behind it
+    the listing with its lines numbered: on a rectangle filled with #f0f0f0,
+        160 mm wide and 20.29 pt high, 29.52 pt from its left edge and 4 pt
+        from its upper one
 %sidebar-frame% is #f:
     the sidebar: no frame; a line of 0.5 pt in #999999 over it and one under
         it
@@ -2038,10 +2140,11 @@ all three switched on, %frame-margin% is 4pt; defined 8pt:
       further in than the margin says, and the note's has the word
       <quote>Note</quote> between itself and the frame. A frame and a
       shade go on from page to page with what is in them.</para>
-    <para>One limit shows in the output: a listing whose lines are
-      numbered, or which has the marks of callouts beside it, has no
-      shade. It is set as a table with its numbers, and the shade is made
-      for a listing that stands alone.</para>
+    <para>A listing whose lines are numbered, or which has the marks of
+      callouts beside it, has its shade too, as the third line about the
+      listing shows. The shade is as wide as the text of the page, the
+      numbers stand on it, and the lines of the listing begin further
+      in.</para>
   </section>
 
   <section xml:id="parameters-columns">
@@ -2056,18 +2159,18 @@ all three switched on, %frame-margin% is 4pt; defined 8pt:
       page:</para>
     <screen>%page-n-columns% is 1: the chapter on pages 1 to 3; on page 1 paragraphs 1 to
     19 at 25 mm from the left edge
-    defined 2: the chapter on pages 1 and 2; on page 1 paragraphs 1 to 19 at
-        25 mm, paragraphs 20 to 54 at 111.3 mm
+    defined 2: the chapter on pages 1 and 2; on page 1 paragraphs 1 to 24 at
+        25 mm, paragraphs 25 to 59 at 111.3 mm
     the lines of the contents: 2 lines at 25 mm; the heading of the chapter 25
         mm from the left edge, in the first column
 %page-column-sep% is 0.5in; three columns with 5mm between them: the chapter
-    on page 1; paragraphs 1 to 16 at 25 mm, paragraphs 17 to 51 at 80 mm,
-    paragraphs 52 to 70 at 135 mm
+    on page 1; paragraphs 1 to 22 at 25 mm, paragraphs 23 to 57 at 80 mm,
+    paragraphs 58 to 70 at 135 mm
 %page-balance-columns?% is #f: the last page of the chapter in two columns has
-    23 lines at 25 mm
-    defined #t: 13 lines at 25 mm, 10 lines at 111.3 mm
-the picture of the figure: 160 mm wide in one column, 160 mm in two, where a
-    column is 73.6 mm wide; with width="70mm" on its imagedata 70 mm
+    18 lines at 25 mm
+    defined #t: 11 lines at 25 mm, 7 lines at 111.3 mm
+the picture of the figure: 160 mm wide in one column, 73.6 mm in two, which is
+    the width of a column; with width="70mm" on its imagedata 70 mm
 %titlepage-n-columns% 1 (as it is): the title of the book is one line, "The
     Harbour Guide"
 %titlepage-n-columns% 2: the title of the book is 2 lines, "The Harbour" and
@@ -2078,13 +2181,11 @@ the picture of the figure: 160 mm wide in one column, 160 mm in two, where a
       are of one height. <code>%titlepage-n-columns%</code> is the same
       number for a title page, where it is rarely wanted: the title of
       the guide no longer fits its line.</para>
-    <para>Two limits. A picture is as wide as it says, or as wide as the
-      text of the page; it is not made to fit a column. The picture of
-      the guide's figure says no width and runs over the column beside
-      it, so in columns a picture is given its width, with
-      <code>width</code> on its <code>imagedata</code>. And a table that
-      is divided goes on on the next page, not in the next
-      column.</para>
+    <para>A picture is as wide as it says, and no wider than its
+      column. The picture of the guide's figure says no width: across a
+      page it takes the width of the text, and in two columns that of
+      its column, as the line about it shows. One limit: a table that is
+      divided goes on on the next page, not in the next column.</para>
   </section>
 
   <section xml:id="parameters-index">
@@ -2124,25 +2225,27 @@ a click on "ports" in the index: the caret is in book &gt; chapter &gt; section 
       <indexterm><primary>index</primary><secondary>in columns</secondary></indexterm>
       <indexterm><primary>columns</primary><secondary>of an index</secondary></indexterm>
       <para>An index begins a page and stands in two columns under its
-        heading, which goes across the page. The index of the guide
-        above is too short to show it, so the next example files a
-        hundred terms more:</para>
+        heading, which goes across the page. Both columns begin at one
+        height under it. The index of the guide above has five lines,
+        three in its first column and two in its second; the next
+        example files a hundred terms more:</para>
       <screen>the index as the stylesheets are: it begins a page, numbered 5, and has 2
     pages; its heading stands 25 mm from the left edge
-  page 5: 41 lines at 25 mm (A to F), 41 lines at 108.2 mm (G to L)
-  page 6: 44 lines at 25 mm (M to R), 16 lines at 108.2 mm (S to T)
+  page 5: 42 lines at 25 mm (A to F), 42 lines at 108.2 mm (G to L)
+  page 6: 29 lines at 25 mm (M to P), 29 lines at 108.2 mm (Q to T)
+  on page 5 the first line of each column begins 40 mm from the upper edge
 "tides" is filed twice in one paragraph, and "low water" is a range that
     begins and ends in it: the index says "tides, 1" and "low water, 1"
-%page-balance-columns?% is #f
-    defined #t: 2 pages; the last: 30 lines at 25 mm, 30 lines at 108.2 mm
+%index-balance-columns% is #t
+    defined #f: 2 pages; the last: 43 lines at 25 mm, 15 lines at 108.2 mm
 %index-columns% is 2
-    defined 3: 2 pages; the first: 41 lines at 25 mm, 41 lines at 80.4 mm, 41
+    defined 3: 2 pages; the first: 42 lines at 25 mm, 42 lines at 80.4 mm, 41
         lines at 135.9 mm
     defined 1: 4 pages; the first: 42 lines at 25 mm
 %index-column-sep% is 18pt
-    defined 10mm: 2 pages; the first: 41 lines at 25 mm, 41 lines at 110 mm
-an entry with sixty lines under it, in two columns: the lines are 44 at 25 mm
-    on page 2, 16 at 108.2 mm on page 2; its word is said once
+    defined 10mm: 2 pages; the first: 42 lines at 25 mm, 42 lines at 110 mm
+an entry with sixty lines under it, in two columns: the lines are 30 at 25 mm
+    on page 2, 30 at 108.2 mm on page 2; its word is said once
 an entry with sixty lines under it, %index-columns% 1: the lines are 45 at 25
     mm on page 2, 15 at 25 mm on page 3; its word is said once
 an entry with sixty lines under it, %index-columns% 1 and
@@ -2160,11 +2263,13 @@ an entry with sixty lines under it, %index-columns% 1 and
         parameter decides this: the stylesheets
         write the number of every term, and the engine leaves out the
         one that says the page before it again.</para>
-      <para>The last page of an index ends where its entries end, the
-        first column full and the second as long as what is left. With
-        <code>%page-balance-columns?%</code> the two are of one height.
-        This book is set so. The parameter is the one for the columns of
-        a page's text, and it holds for both.</para>
+      <para>On the last page of an index the columns are of one height:
+        what is left of the entries is divided between them
+        (<code>%index-balance-columns%</code>). With <code>#f</code> the
+        first column is filled and the second is as long as what is
+        left. The parameter is the index's own. The one for the columns
+        of a page's text, <code>%page-balance-columns?%</code>, is off
+        as the stylesheets come and does not reach an index.</para>
       <para>The end of the output is about an entry with more lines
         under it than a column holds. In columns it goes on in the next
         column or on the next page, and its word is not said again
@@ -2266,14 +2371,51 @@ patterns/hyph-de.pat.txt: hafen1meis wasser1stand niedrig1was
     <programlisting>SP_ENCODING=utf-8 DAZZLE_HYPHENATION=$HOME/hyphenation \
     dazzle -t pdf -o book.pdf -V '(define %hyphenation% #t)' \
     -d docbook/dsssl/dazy.dsl docbook/xml.dcl book.xml</programlisting>
-    <para>That is where parted words are to be had: with the engine run
-      as a program. The application lays no pattern files before its
-      engine and has no setting for them, so on its pages, and in the
-      PDF it writes, every word is whole whatever the switch says. A
-      stylesheet with the switch on gives the two different lines, and
-      now and then different pages. Leave it off in the stylesheet the
-      book is edited with, and give it for the run that writes the PDF
-      that goes out, as the command above does.</para>
+    <para>That is the engine run as a program. The application parts
+      words by the same files where it is told of them. Start it with
+      the directory they lie in:</para>
+    <screen><userinput>dazy --hyphenation ~/hyphenation mybook</userinput></screen>
+    <indexterm><primary>--hyphenation (option)</primary></indexterm>
+    <para>Or name the directories in your own settings, under
+      <literal>"hyphenation"</literal> (<xref
+      linkend="program-files"/>). The program hands the files to the
+      page, the page lays them before its engine, and the pages and the
+      PDF it writes are those the command line above sets with the same
+      directory. The stylesheet still has to switch
+      <code>%hyphenation%</code> on. The example starts the program at
+      a directory with a book, the outfit and a stylesheet of one line
+      that does, with the two pattern files from above:</para>
+    <screen>dazy --hyphenation &lt;the directory of the two files&gt; &lt;the directory of the
+    book&gt; book.xml book.dsl:
+  under the bar: set by book.dsl | words parted by the patterns for de, en,
+      where the stylesheet asks for it
+    in the paragraph of the book's language, en: har-bourmaster
+    in the paragraph that says xml:lang="de": Niedrig-wasser
+    in the paragraph that says xml:lang="fr": none
+the same program, the address with ?hyphenation=none:
+  under the bar: set by book.dsl | nothing about words parted
+    in the paragraph of the book's language, en: none
+    in the paragraph that says xml:lang="de": none
+    in the paragraph that says xml:lang="fr": none
+dazy &lt;the directory of the book&gt; book.xml book.dsl, no patterns named:
+  under the bar: set by book.dsl | nothing about words parted
+    in the paragraph of the book's language, en: none
+    in the paragraph that says xml:lang="de": none
+    in the paragraph that says xml:lang="fr": none
+the console of the pages: nothing but the hints no command is made of</screen>
+    <para>The line under the bar names the languages there are patterns
+      for. <literal>?hyphenation=none</literal> behind the address sets
+      the pages without them, to see what they change. Of very many
+      pattern files the page takes those of the languages the documents
+      of the directory name first, and of the others as many as twelve
+      megabytes hold. Patterns laid into the directory while a page is
+      open are not seen by that page, and the dictionaries of the
+      spelling and the patterns know nothing of each other.</para>
+    <para>Without patterns every word is whole whatever the switch
+      says. So a book that is edited on a machine without them and set
+      for the press on one that has them gets other lines there, and now
+      and then other pages: give the editor the patterns the press
+      has.</para>
   </section>
 
   <section xml:id="parameters-179">
@@ -2491,11 +2633,10 @@ patterns/hyph-de.pat.txt: hafen1meis wasser1stand niedrig1was
     <code>#f</code>; 2pt), the mark of a callout is a number in
     parentheses (<code>%callout-fancy-bug%</code> <code>#f</code>: few
     fonts have the circles), an admonition has no picture by default as
-    there, a short listing stays on one page
-    (<code>%verbatim-keep-lines%</code> <code>10</code>; 1.79 keeps
-    none), and the columns of an index are balanced only where
-    <code>%page-balance-columns?%</code> says so (1.79 sets its index in
-    two columns too).</para>
+    there, a listing is not divided with fewer than three lines on a
+    page (<code>%verbatim-min-lines%</code>; 1.79 divides anywhere), and
+    a paragraph that ends with a colon stays with what it announces
+    (<code>%lead-in-colon%</code>).</para>
   <para><emphasis role="strong">New, or under another name:</emphasis></para>
   <informaltable>
     <tgroup cols="2">
@@ -2556,7 +2697,15 @@ patterns/hyph-de.pat.txt: hafen1meis wasser1stand niedrig1was
         </row>
         <row>
           <entry>the index in two columns, always</entry>
-          <entry><code>%index-columns%</code>, <code>%index-column-sep%</code>, <code>%index-repeat-primary%</code></entry>
+          <entry><code>%index-columns%</code>, <code>%index-column-sep%</code>, <code>%index-balance-columns%</code>, <code>%index-repeat-primary%</code></entry>
+        </row>
+        <row>
+          <entry>a paragraph kept with the formula behind it</entry>
+          <entry><code>%lead-in-colon%</code>, <code>%lead-in-max-length%</code>: with a listing, a list, a figure, a table, an example too</entry>
+        </row>
+        <row>
+          <entry>a listing divided wherever the page ends</entry>
+          <entry><code>%verbatim-min-lines%</code>, <code>%verbatim-keep-lines%</code></entry>
         </row>
         <row>
           <entry><code>%shade-verbatim%</code> of the HTML stylesheets</entry>
@@ -2568,7 +2717,7 @@ patterns/hyph-de.pat.txt: hafen1meis wasser1stand niedrig1was
         </row>
         <row>
           <entry>–</entry>
-          <entry><code>%math-font-family%</code>, <code>%graphic-max-height%</code>, <code>%verbatim-keep-lines%</code>, <code>%linenumber-max-lines%</code>, <code>%table-frame-default%</code>, <code>%table-rule-thickness%</code>, <code>%table-cell-margin%</code></entry>
+          <entry><code>%math-font-family%</code>, <code>%graphic-max-height%</code>, <code>%linenumber-max-lines%</code>, <code>%table-frame-default%</code>, <code>%table-rule-thickness%</code>, <code>%table-cell-margin%</code></entry>
         </row>
       </tbody>
     </tgroup>

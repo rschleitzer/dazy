@@ -84,3 +84,5 @@ console.log('on the pages:', shown_of(other.editor.description).filter(line => /
 console.log('a whole while the pages show nothing of it:', (await other.editor.whole_unless_shown(hints.handles.unless_shown)).join(' ') || 'none');
 await other.editor.find('upkeep', { exact: true }); await other.editor.step(1);
 console.log('typed behind a keyword:', await other.editor.insert(' and care'), flat(await other.core.xml()).match(/<keyword>upkeep.*?<\/keyword>/)[0], '| in', await path_of(other.editor));
+await other.editor.find('store', { exact: true }); await other.editor.step(1);
+console.log('typed behind the text of the index word:', await other.editor.insert('room'), flat(await other.core.xml()).match(/<ix>store.*?<\/ix>/)?.[0] ?? '(the index word is as it was)', '| in', await path_of(other.editor));

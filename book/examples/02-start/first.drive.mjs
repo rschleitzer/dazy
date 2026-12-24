@@ -1,7 +1,8 @@
 // A first book, as somebody makes it who starts the application for the
 // first time: an empty directory, the button that begins a book, a title,
 // a heading, two paragraphs, a word made bold, the book saved. Real
-// clicks and keys, in a browser without a window.
+// clicks and keys, in a browser without a window: one click on the
+// button, the keys, and a double click on a word.
 import { application, open, helpers, COMMAND } from './browser.mjs';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,14 +23,12 @@ try {
   console.log('the button pressed, the book opened:', await page.until('typeof dazy === "object" && dazy.editor && document.querySelectorAll(".dazy-page").length > 0'));
   console.log('in the directory:', readdirSync(directory).sort().join(', '), '| in docbook/:', ['dazy.dtd', 'xml.dcl', 'dsssl'].filter(name => readdirSync(join(directory, 'docbook')).includes(name)).join(', '));
   console.log('the path:', await path(), '| pages:', await page.evaluate('dazy.editor.description.pages.length'));
-  // the title page is white: a click on it gives the keys to the text
-  const sheet = await page.evaluate(`(() => { const box = document.querySelector('.dazy-page').getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + 300 }; })()`);
-  await page.click(sheet.x, sheet.y);
-  console.log('a click on the title page: the keys are the text\'s:', await page.evaluate('document.activeElement === dazy.view.input'), '| the path:', await path());
+  // the title page is white, and the keys are the text's without a click
+  console.log('nothing clicked: the keys are the text\'s:', await page.evaluate('document.activeElement === dazy.view.input'));
   await page.type('Tide Tables');
   console.log('typed:', await xml('/<title>.*?<\\/title>/'), '|', await state());
-  for (let i = 0; i < 3; i++) await page.key('ArrowRight');
-  console.log('the right arrow three times:', await path());
+  await page.key('Enter');
+  console.log('Enter in the title of the book:', await path());
   await page.type('Reading a Table');
   await page.key('Enter');
   console.log('a heading typed, Enter:', await path());

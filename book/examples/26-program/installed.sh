@@ -101,5 +101,25 @@ case "$1" in
     install || true
     version
     ;;
-  *) echo "installed.sh: install, started, newer or refused"; exit 2 ;;
+  lacking)
+    # a release that came out without this system: the newest by its
+    # name, with an archive for another system alone -- asked the way the
+    # releases of the repository are, by an address (RELEASES in what is
+    # said), not as a directory
+    asked() { DAZY_INSTALL_BASE="file://$world/fetched" sh "$DAZY_INSTALL" "$@" 2>&1 | grep -v "^curl: " | sed "s|file://$world/fetched|RELEASES|g" | plain; }
+    pack 2026-01-31-0123abc
+    echo 2026-02-28-4567def > fetched/latest
+    : > fetched/dazy-2026-02-28-4567def-another-system.tar.gz
+    echo "-- the newest release has no archive for this system yet; \$ sh install.sh"
+    asked || true
+    there
+    echo "\$ DAZY_VERSION=2026-01-31-0123abc sh install.sh"
+    DAZY_VERSION=2026-01-31-0123abc asked | sed -n '/done:/p'
+    version
+    pack 2026-02-28-4567def
+    echo "-- the archive for this system was handed in; \$ sh install.sh"
+    asked | sed -n '/done:/p'
+    version
+    ;;
+  *) echo "installed.sh: install, started, newer, refused or lacking"; exit 2 ;;
 esac

@@ -12,7 +12,7 @@
     <indexterm><primary>installing</primary><secondary>the program</secondary></indexterm>
     <indexterm><primary>release</primary></indexterm>
     <para>The application is handed out built: an archive for each
-      system hangs on every release of the repository, and a script
+      system hangs on a release of the repository, and a script
       installs the one of your machine. On macOS and Linux:</para>
     <screen><userinput>curl -fsSL https://raw.githubusercontent.com/rschleitzer/dazy/main/install.sh | sh</userinput></screen>
     <para>On Windows, in PowerShell:</para>
@@ -60,8 +60,10 @@
         <filename>dazy-<replaceable>day</replaceable>-<replaceable>commit</replaceable>-<replaceable>system</replaceable>.tar.gz</filename>
         (<filename>.zip</filename> for Windows), after the day and the
         commit of the release, and has a file of the same name ending in
-        <filename>.sha256</filename> beside it. Elsewhere the program is
-        built (<xref linkend="program-build"/>).</para>
+        <filename>.sha256</filename> beside it. A release may come out
+        without the archive of one of these systems and get it later
+        (<xref linkend="program-install-lacking"/>). On any other system
+        the program is built (<xref linkend="program-build"/>).</para>
     </section>
 
     <section xml:id="program-install-does">
@@ -229,6 +231,53 @@ dazy-install: a line that put home/.dazy/bin on your PATH is yours to take out
     home/.config/dazy</screen>
     </section>
 
+    <section xml:id="program-install-lacking">
+      <title>A Release Without an Archive for Your System</title>
+      <indexterm><primary>release</primary><secondary>without an archive for a system</secondary></indexterm>
+      <indexterm><primary>installing</primary><secondary>no archive for this system</secondary></indexterm>
+      <para>The program is built on a machine of each system. Where
+        none was to be had for one of them on the day of a release,
+        the release comes out without that system and gets its
+        archive later, under the name it would have had. In between,
+        the script finds the newest release, asks it for the archive
+        of your system, and stops. Here the stand-in for the newest
+        release has an archive for another system alone, and
+        <literal>RELEASES</literal> is written for the address the
+        archives are fetched from:</para>
+      <screen>-- the newest release has no archive for this system yet; $ sh install.sh
+dazy-install: fetching RELEASES/dazy-2026-02-28-4567def-SYSTEM.tar.gz
+dazy-install: error: the release 2026-02-28-4567def has no archive for SYSTEM
+    (RELEASES/dazy-2026-02-28-4567def-SYSTEM.tar.gz): a release before the
+    application was handed out, or a name that is none --
+    https://github.com/rschleitzer/dazy/releases lists them
+    (no home/.dazy)
+$ DAZY_VERSION=2026-01-31-0123abc sh install.sh
+dazy-install: done: dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)
+$ home/.dazy/bin/dazy --version
+dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)
+-- the archive for this system was handed in; $ sh install.sh
+dazy-install: done: dazy 2026-02-28-4567def, a stand-in for a release (SYSTEM)
+$ home/.dazy/bin/dazy --version
+dazy 2026-02-28-4567def, a stand-in for a release (SYSTEM)</screen>
+      <para>Nothing was installed, and a release installed before is
+        as it was. Above the error <command>curl</command> says a line
+        of its own about the address, which is left out here. The
+        words of the error are older than this case: they speak of a
+        release before the application was handed out, and of a name
+        that is none. Where the release named is the newest, it is
+        neither. Its page among the releases of the repository says
+        so under <quote>Not in this release yet</quote>, with the
+        systems it lacks.</para>
+      <para>There are three ways on from there, and the example goes
+        two of them. <code>DAZY_VERSION</code> with the name of the
+        release before installs that one. The line that installs, run
+        again once the archive was handed in, takes the newest. And
+        the program can be built, on any day (<xref
+        linkend="program-build"/>). On Windows the script says the
+        same error, and <code>$env:DAZY_VERSION</code> names the
+        release.</para>
+    </section>
+
     <section xml:id="program-install-hand">
       <title>By Hand, and Not Signed</title>
       <indexterm><primary>signing</primary></indexterm>
@@ -264,12 +313,14 @@ dazy-install: a line that put home/.dazy/bin on your PATH is yours to take out
         release installs and works on its system is not shown here; it
         is held by the workflow that makes a release, in the repository
         (<filename>.github/workflows/release.yml</filename>): six
-        machines that have built nothing install what was built, with
-        <filename>install.sh</filename> or
+        machines that have built nothing, one of each system, install
+        what was built, with <filename>install.sh</filename> or
         <filename>install.ps1</filename>, and run
         <filename>tests/fresh.mjs</filename> under node, which goes from
         the installed command to a book begun in an empty directory, a
-        sentence typed into it and saved, and its PDF written. The
+        sentence typed into it and saved, and its PDF written. An
+        archive hangs on a release only when its own machine has proved
+        it so. The
         script for Windows was not run for this book. And on Windows
         and Linux the program itself is new: it is built and tried
         there by that workflow and has not been lived with as on
@@ -372,13 +423,50 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
       in an archive says them.</para>
     <indexterm><primary>tools/release.sh</primary></indexterm>
     <indexterm><primary>tools/pins</primary></indexterm>
+    <section xml:id="program-release">
+      <title>What a Release Is Made Of, and Where</title>
+      <indexterm><primary>release</primary><secondary>how one is made</secondary></indexterm>
+      <para>The workflow of the repository runs that script on several
+        machines. One of them, a Linux machine, builds what is the same
+        for every system: the page, the archive with the editor for a
+        web page of your own
+        (<filename>dazy-<replaceable>day</replaceable>-<replaceable>commit</replaceable>-web.zip</filename>),
+        this book as a PDF, and after the release the pages to try the
+        editor on. Six machines build the program for their system and
+        lay that one page beside it, and six more, which have built
+        nothing, install each archive and try it (<xref
+        linkend="program-install-run"/>).</para>
+      <para>Three things follow for a reader. The book of a release is
+        set on Linux, in the Liberation fonts, with DejaVu for a
+        character those have not; the script says the fonts a book was
+        set in. Set on your machine, with the fonts the stylesheets name
+        first where it has them, the same book may break its lines and
+        its pages elsewhere (<xref linkend="files-fonts"/>). The archive
+        for a web page is the same file wherever it is packed from the
+        same files: its entries stand in the order of their names, each
+        with the time of the commit, and the script says the checksum of
+        every file in it, so two builds can be held against each
+        other.</para>
+      <para>And a release is laid out with what was built and proved,
+        not with all or nothing. A machine for one system may not be to
+        be had on a given day; macOS machines are asked for only where
+        they must be, for the two programs for macOS and their proofs.
+        The part of the workflow that waits for such a machine fails
+        alone. The release can then be laid out without that system,
+        which its text names, and the system is handed in later: built
+        at the commit of the release, with the page taken out of an
+        archive of that release, so that it has the page the others
+        have. What the script for installing says in between is in
+        <xref linkend="program-install-lacking"/>.</para>
+    </section>
   </section>
 
   <section xml:id="program-arguments">
     <title>Arguments and Options</title>
     <indexterm><primary>dazy (the program)</primary><secondary>arguments and options</secondary></indexterm>
     <screen><userinput>dazy [--port <replaceable>n</replaceable>] [--fonts <replaceable>directory</replaceable>]... [--no-fonts]
-     [--dictionary <replaceable>language</replaceable>=<replaceable>path</replaceable>]... [--page <replaceable>directory</replaceable>]
+     [--dictionary <replaceable>language</replaceable>=<replaceable>path</replaceable>]... [--hyphenation <replaceable>directory</replaceable>]...
+     [--page <replaceable>directory</replaceable>]
      [<replaceable>directory</replaceable> [<replaceable>document</replaceable> [<replaceable>stylesheet</replaceable> [<replaceable>declaration</replaceable>]]]]</userinput></screen>
     <variablelist>
       <varlistentry>
@@ -435,6 +523,20 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
             <filename>/dictionaries/de_DE.dic</filename>. May be given
             more than once; the first is the dictionary for text that
             says no language.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--hyphenation</option><indexterm><primary>--hyphenation (option)</primary></indexterm>
+          <replaceable>directory</replaceable></term>
+        <listitem>
+          <para>A directory of patterns words are parted by at the end
+            of a line, where the stylesheet asks for it:
+            <filename>hyph-<replaceable>language</replaceable>.pat.txt</filename>
+            and the <filename>.hyp.txt</filename> beside it, as the
+            engine reads them from the command line (<xref
+            linkend="parameters-hyphenation"/>). May be given more than
+            once; of two files of one name the directory named first has
+            it.</para>
         </listitem>
       </varlistentry>
     </variablelist>
@@ -517,9 +619,11 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
           directory</term>
         <listitem>
           <para>Your own settings, read by the program:
-            <literal>{"dictionaries": {"de": "/path/to/de_DE"}}</literal>
-            names dictionaries of the machine, behind those named at the
-            start. The configuration directory is
+            <literal>{"dictionaries": {"de": "/path/to/de_DE"}, "hyphenation": ["/path/to/patterns"]}</literal>
+            names dictionaries of the machine and directories of
+            patterns, each behind those named at the start;
+            <literal>"hyphenation"</literal> may also be one path. The
+            configuration directory is
             <filename>dazy</filename> under <code>XDG_CONFIG_HOME</code>
             where that is set; else on Windows
             <filename>%APPDATA%\dazy</filename>, and on macOS and Linux
@@ -604,6 +708,13 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
         <listitem>
           <para>Set with the standard fonts, not with those of the
             machine.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>hyphenation=none</literal></term>
+        <listitem>
+          <para>Set without the patterns the program was started with:
+            every word whole.</para>
         </listitem>
       </varlistentry>
       <varlistentry>

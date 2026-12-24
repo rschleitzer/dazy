@@ -47,8 +47,8 @@
 #                    node on the PATH, and the script in DAZY_OUTFIT.
 #                    A line `# needs: docbook`, `# needs: outfit`,
 #                    `# needs: server`, `# needs: chrome`, `# needs:
-#                    application` or `# needs: install` in it (several in
-#                    one line): the
+#                    application`, `# needs: install` or `# needs: curl`
+#                    in it (several in one line): the
 #                    command is SKIPPED by name where that is not there --
 #                    the document type of DocBook 5.0 and the DocBook
 #                    DSSSL Stylesheets 1.79 beside the book
@@ -59,7 +59,8 @@
 #                    server for DSSSL beside the engine, a browser, or
 #                    the application itself (the program and its page,
 #                    in DAZY_APP for the command), or the installation
-#                    script with a shell and tar to try it with
+#                    script with a shell and tar to try it with, or
+#                    curl (which fetches from an address that is a file)
 #   expected/        what the commands of the directory gave:
 #     name.out       what name.cmd wrote to the standard output
 #     name.err       what it wrote to the standard error (no file: nothing)
@@ -239,6 +240,7 @@ pass() {
       case " $need " in *" server "*) if [ -z "$server" ]; then skipped+=("$name/$base (no language server for DSSSL beside the engine)"); continue; fi ;; esac
       case " $need " in *" chrome "*) if [ -z "$chrome" ]; then skipped+=("$name/$base (no browser, or a node without WebSocket: set CHROME)"); continue; fi ;; esac
       case " $need " in *" install "*) if [ -z "$install" ]; then skipped+=("$name/$base (no installation script, or no tar)"); continue; fi ;; esac
+      case " $need " in *" curl "*) if ! command -v curl > /dev/null 2>&1; then skipped+=("$name/$base (no curl)"); continue; fi ;; esac
       case " $need " in *" application "*) the_application; if [ -z "$app" ]; then skipped+=("$name/$base (no application: set DAZY_APP to a directory app/build.sh wrote, or SCALY to build one)"); continue; fi ;; esac
       if [ -z "$any" ]; then
         any=1

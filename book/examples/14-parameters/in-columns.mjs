@@ -38,11 +38,12 @@ else {
   const balanced = chapter_of(await pages_of(book, '(define %page-n-columns% 2) (define %page-balance-columns?% #t)'));
   console.log(`%page-balance-columns?% is ${is('%page-balance-columns?%')}: the last page of the chapter in two columns has ${two.at(-1).columns.map(column_said).join(', ')}`);
   console.log(`    defined #t: ${balanced.at(-1).columns.map(column_said).join(', ')}`);
-  // a picture is as wide as it says, or as the text of the page (the
+  // a picture is as wide as it says, or as its column (the
   // frame the guide's picture draws is 238 of its 240 units wide)
-  const wide = description => { const drawn = description.pages.flatMap(page => page.ops.filter(op => op[0] === 'line' && op[6] === '#333355')); return mm((Math.max(...drawn.map(op => Math.max(op[1], op[3]))) - Math.min(...drawn.map(op => Math.min(op[1], op[3])))) * 240 / 238); };
+  const width = description => { const drawn = description.pages.flatMap(page => page.ops.filter(op => op[0] === 'line' && op[6] === '#333355')); return (Math.max(...drawn.map(op => Math.max(op[1], op[3]))) - Math.min(...drawn.map(op => Math.min(op[1], op[3])))) * 240 / 238; };
+  const wide = description => mm(width(description));
   const narrow = await pages_of(book.replace('fileref="plan.svg"', 'fileref="plan.svg" width="70mm"'), '(define %page-n-columns% 2)');
-  console.log(`the picture of the figure: ${wide(await pages_of(book))} mm wide in one column, ${wide(description)} mm in two, where a column is ${mm(right.x - left.x - 36000)} mm wide; with width="70mm" on its imagedata ${wide(narrow)} mm`);
+  console.log(`the picture of the figure: ${wide(await pages_of(book))} mm wide in one column, ${Math.abs(width(description) - (right.x - left.x - 36000)) < 300 ? `${mm(right.x - left.x - 36000)} mm in two, which is the width of a column` : `${wide(description)} mm in two, where a column is ${mm(right.x - left.x - 36000)} mm wide`}; with width="70mm" on its imagedata ${wide(narrow)} mm`);
 }
 // a title page in columns
 {

@@ -31,15 +31,20 @@ console.log(`the index as the stylesheets are: it begins a page, numbered ${now.
 // (the letters over the groups of a column: "A to F")
 const letters = column => { const found = column.lines.filter(l => /^[A-Z]$/.test(l.text)).map(l => l.text); return found.length === 0 ? 'no letter' : found.length === 1 ? found[0] : `${found[0]} to ${found.at(-1)}`; };
 for (const page of now.pages) console.log(`  page ${page.printed}: ${page.columns.map(column => `${column.lines.length} lines at ${mm(column.x)} mm (${letters(column)})`).join(', ')}`);
+// (where the columns of its first page begin under the heading)
+{
+  const tops = now.pages[0].columns.map(column => mm(column.lines[0].line[1]));
+  console.log(`  on page ${now.pages[0].printed} the first line of ${tops.every(top => top === tops[0]) ? `each column begins ${tops[0]} mm` : `the columns begin ${tops.join(' mm and ')} mm`} from the upper edge`);
+}
 const once = name => now.lines.find(l => l.text.startsWith(name + ','))?.text ?? `no line for ${name}`;
 console.log(`"tides" is filed twice in one paragraph, and "low water" is a range that begins and ends in it: the index says "${once('tides')}" and "${once('low water')}"`);
 
-for (const [name, values] of [['%page-balance-columns?%', ['#t']], ['%index-columns%', ['3', '1']], ['%index-column-sep%', ['10mm']]]) {
+for (const [name, values] of [['%index-balance-columns%', ['#f']], ['%index-columns%', ['3', '1']], ['%index-column-sep%', ['10mm']]]) {
   if (!is(name)) { console.log(`${name}: param.dsl does not define it`); continue; }
   console.log(`${name} is ${is(name)}`);
   for (const value of values) {
     const other = index_of(await pages_of(book, `(define ${name} ${value})`));
-    console.log(`    defined ${value}: ${other.pages.length} pages; ${name === '%page-balance-columns?%' ? 'the last: ' + columns_said(other.pages.at(-1)) : 'the first: ' + columns_said(other.pages[0])}`);
+    console.log(`    defined ${value}: ${other.pages.length} pages; ${name === '%index-balance-columns%' ? 'the last: ' + columns_said(other.pages.at(-1)) : 'the first: ' + columns_said(other.pages[0])}`);
   }
 }
 
