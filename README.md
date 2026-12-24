@@ -2556,7 +2556,8 @@ through an editor under node, two pages in a browser, the stylesheets set
 and edited, a stylesheet for DocBook with the language server for DSSSL
 and the document it sets, and a first book made in the application itself
 by clicks and keys -- an empty directory, the button that begins a book,
-a title, a heading, two paragraphs, a word made bold, the book saved. Those examples lie under `book/examples/`, a directory for a
+a title, a heading, two paragraphs, a word made bold, the book saved --,
+and a link with bold text in it put in from the clipboard and copied again. Those examples lie under `book/examples/`, a directory for a
 chapter by its number: the files the chapter shows -- the memo with its
 document type, hints, handles and stylesheets, the notice of a host, the
 two pages, a harbour guide in DocBook with two stylesheets over the dazy

@@ -1,0 +1,20 @@
+a line of 195 characters in a listing; %verbatim-wrap% is #t, %verbatim-wrap-char% is #\U-00AC, %verbatim-wrap-indent% is 2:
+    1: "tides --port west -- ... -day 3 --berth 13¬" begins where the lines of the listing begin, ends with the sign ¬
+    2: "--day 4 --berth 14 - ... -day 7 --berth 17¬" begins 2 characters in, ends with the sign ¬
+    3: "--day 8 --berth 18 --day 9 --berth 19 --done" begins 2 characters in, ends as the line of the document ends
+  %verbatim-wrap-char% defined #f:
+    1: "tides --port west -- ... --day 3 --berth 13" begins where the lines of the listing begin, ends with no sign
+    2: "--day 4 --berth 14 - ... --day 7 --berth 17" begins 2 characters in, ends with no sign
+    3: "--day 8 --berth 18 --day 9 --berth 19 --done" begins 2 characters in, ends as the line of the document ends
+  %verbatim-wrap-char% defined #\\ and %verbatim-wrap-indent% defined 6:
+    1: "tides --port west -- ... -day 3 --berth 13\" begins where the lines of the listing begin, ends with the sign \
+    2: "--day 4 --berth 14 - ... 6 --day 7 --berth\" begins 6 characters in, ends with the sign \
+    3: "17 --day 8 --berth 1 ...  --berth 19 --done" begins 6 characters in, ends as the line of the document ends
+  %verbatim-wrap-indent% defined #f:
+    1: "tides --port west -- ... -day 3 --berth 13¬" begins where the lines of the listing begin, ends with the sign ¬
+    2: "--day 4 --berth 14 - ... -day 7 --berth 17¬" begins where the lines of the listing begin, ends with the sign ¬
+    3: "--day 8 --berth 18 --day 9 --berth 19 --done" begins where the lines of the listing begin, ends as the line of the document ends
+  %verbatim-wrap% defined #f:
+    1: "tides --port west -- ...  --berth 19 --done" begins where the lines of the listing begin, ends as the line of the document ends, and runs 230 mm over the margin
+  the same listing with linenumbering="numbered":
+    1: "tides --port west -- ...  --berth 19 --done" begins where the lines of the listing begin, ends as the line of the document ends, and runs 248.1 mm over the margin

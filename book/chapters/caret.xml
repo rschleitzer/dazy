@@ -309,14 +309,24 @@
             as the document takes them at that place. The text of a link
             arrives as a <code>link</code> with its address, where the
             document type has such an element and takes it there, and as
-            text where not. Everything else of
+            text where not: one element over exactly the text of the
+            link, with what is bold or italic in it. A link that is
+            copied goes out with its address (<xref
+            linkend="links-address"/>). Everything else of
             the formatting is left out; the text itself always
             arrives.</para>
-          <para>Two things about links are not there yet. A link that
-            is copied goes out as its text, without its address. And a
-            link whose text is bold or italic in part does not come in
-            as one link over that text: look at what arrived (<xref
-            linkend="links-address"/>).</para>
+          <para>Here a sentence from a web page is put into a paragraph
+            of the application, and the paragraph copied again (the
+            example <filename>book/examples/03-caret</filename> of the
+            repository, run again with the others):</para>
+          <screen>put in behind "Ask first." and a blank, as HTML:
+    &lt;p&gt;The &lt;a href="https://harbour.example/office"&gt;harbour &lt;b&gt;office&lt;/b&gt;&lt;/a&gt; knows &lt;code&gt;tides --port west&lt;/code&gt;.&lt;/p&gt;
+the paragraph:
+    &lt;para&gt;Ask first. The &lt;link xlink:href="https://harbour.example/office"&gt;harbour &lt;emphasis role="strong"&gt;office&lt;/emphasis&gt;&lt;/link&gt; knows &lt;code&gt;tides --port west&lt;/code&gt;.&lt;/para&gt;
+the paragraph copied, as text:
+    Ask first. The harbour office knows tides --port west.
+and as HTML:
+    &lt;p&gt;Ask first. The &lt;a href="https://harbour.example/office"&gt;harbour &lt;b&gt;office&lt;/b&gt;&lt;/a&gt; knows &lt;code&gt;tides --port west&lt;/code&gt;.&lt;/p&gt;</screen>
         </listitem>
       </varlistentry>
     </variablelist>

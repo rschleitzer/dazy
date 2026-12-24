@@ -260,7 +260,7 @@
       pages, and in a book of many listings a large number costs pages.
       The lines counted for it are those of the document: a line that is
       longer than the text is wide and goes on in the next
-      (<code>%verbatim-wrap%</code>) is counted once.</para>
+      (<xref linkend="parameters-wrapped"/>) is counted once.</para>
     <indexterm><primary>paragraph</primary><secondary>that ends with a colon</secondary></indexterm>
     <para>The lines in the middle are about the paragraph that
       announces something. One that ends with a colon stays on the page
@@ -310,6 +310,48 @@
         not divide such a listing: one of more lines than the parameter
         says is set without its numbers and marks, as the middle of the
         output shows.</para>
+    </section>
+    <section xml:id="parameters-wrapped">
+      <title>A Line Longer Than the Text Is Wide</title>
+      <indexterm><primary>listings</primary><secondary>a line broken where the text ends</secondary></indexterm>
+      <para>A listing keeps its lines, and a line of it can be longer
+        than a line of the page. As the stylesheets come, such a line is
+        broken where the text ends (<code>%verbatim-wrap%</code>), and
+        two things say that it was: a sign at the end of what was broken
+        (<code>%verbatim-wrap-char%</code>), and what is left of the
+        line standing in by two characters
+        (<code>%verbatim-wrap-indent%</code>). A line that ends where
+        the document ends it has neither, so the two are told apart. The
+        example gives the guide a listing of three lines, the second of
+        them much too long, and asks the page what became of it:</para>
+      <screen>@@wexp 14-parameters/wrapped.out@@</screen>
+      <para>The sign is a not sign, ¬. Every font has it, the standard
+        fonts of a PDF too, and no language a listing is written in
+        uses it, so nobody takes it for part of the line. Other signs
+        were weighed. A backslash, which the third case of the example
+        defines, is what a shell takes for a line that goes on, and in
+        anything but a shell it would be read as part of the text. An
+        arrow that turns back (<code>#\U-21A9</code>) is in few
+        typewriter faces, and the engine takes it from whatever other
+        font of the machine has it. <code>#f</code> sets no sign. The
+        indent is counted in characters of the listing, and with
+        <code>#f</code> the rest begins where the lines begin. The sign
+        and the indent are the page's: neither is in the document, and
+        neither is copied with the line.</para>
+      <para>A <code>screen</code>, a <code>programlisting</code>, a
+        <code>synopsis</code> and a <code>literallayout</code> are set
+        so. With <code>%verbatim-wrap%</code> defined <code>#f</code> a
+        long line runs over the margin and off the page. And a listing
+        with numbers or the marks of callouts beside it is never broken:
+        those stand at the lines of the document, and a stylesheet does
+        not know which line of the page began one. Its long line runs
+        over the margin too, as the end of the output shows, so a
+        listing that is numbered wants lines that fit. An older engine
+        takes both parameters and does nothing with them: the line is
+        broken, has no sign, and goes on at the margin (<xref
+        linkend="pages-older"/>).</para>
+      <para>This book is set so. Its first such line is the one that
+        installs the program (<xref linkend="start-program"/>).</para>
     </section>
   </section>
 
