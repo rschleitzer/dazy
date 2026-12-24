@@ -720,7 +720,8 @@ export class Editor {
   }
 
   // where the caret is to be drawn: { page, x, top, height }, null where the
-  // page does not show it
+  // page does not show it; with `over: true` in a paragraph without
+  // content under the last line a page has room for
   // Of a caret between elements: { page, x, top, width, height: 0, between:
   // { within, before, behind } } -- a line across the page where such a
   // place has room (Geometry `gap`), and the names of the element it is
@@ -752,6 +753,10 @@ export class Editor {
     }
     const box = this.geometry.box(edge.line);
     const caret = { page: box.page, x: edge.x, top: box.top, height: await this.#like_height(edge.line) ?? box.height };
+    // (a paragraph without content at the foot of a page that is full:
+    // the caret is under the last line, where the page has no room for a
+    // line, and says so -- what is typed there begins the next page)
+    if (this.geometry.lines[edge.line]?.over) caret.over = true;
     if (this.exact) {
       // (a paragraph without content: the engine says with its mark how
       // it would set its text, and the caret is as that text would be)

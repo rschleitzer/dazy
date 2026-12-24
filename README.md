@@ -666,7 +666,11 @@ typed into it will stand, as high as its line and of the shape of its
 text: the engine makes no line for the paragraph and says with its mark
 the line it would have (an engine built from a dazzle of 2026-12-24 that
 says ten numbers with such a mark; `tests/web/exact.mjs` holds the line
-typed into against the line said). With an older engine it is as high as a
+typed into against the line said). Such a paragraph makes no page: behind
+the last line a page has room for, the caret stands under that line, and
+what is typed there begins the next page -- the engine says with the mark
+that the line has no room (an eleventh number, 1), and `caret()` says
+`over` then. With an older engine it is as high as a
 line of the nearest paragraph like it -- one made for an element of its
 name, in an element of the name of the one it is in --, where the pages
 have one: the line beside it may be a heading's (it was as high as that).

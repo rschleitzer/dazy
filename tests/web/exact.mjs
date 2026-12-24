@@ -421,6 +421,50 @@ for (const exact of [true, false]) {
   await of.undo(); await of.undo();
 }
 
+// ---- a paragraph without content at the foot of a page that is full ----
+//
+// A paragraph without content makes no page. Behind the last line a page
+// has room for, at the end of the document, the engine marks it on that
+// page and says that its line has no room there (an eleventh number): the
+// caret stands under the last line and says so too, and the character
+// typed there is the first line of a page more. (An engine that says no
+// line with such a mark is not asked; one that says the line and not that
+// it has no room marks the paragraph on that page all the same, and the
+// caret says nothing.)
+let says_over = 0;
+if (says_line > 0) {
+  const of = await editor_given({ ...handles, exact: true });
+  let last = -1;
+  for (let e = 0, n = await of.core.elements(); e < n; e++) {
+    const node = await of.core.element_node(e);
+    if (await of.core.name(node) === 'para') last = node;
+  }
+  await of.core.keep(0, last, await of.core.units(last), true); await of.core.keep(1, last, await of.core.units(last), true);
+  await of.fresh();
+  const pages = of.description.pages.length;
+  // paragraphs of a letter behind it, until one of them is on a page more
+  let more = 0;
+  while (more < 120 && of.description.pages.length === pages) {
+    await of.enter(); await of.insert('x'); await of.fresh();
+    more++;
+  }
+  check(of.description.pages.length === pages + 1, `paragraphs typed behind the last one of the book: ${more}, and ${of.description.pages.length} pages of ${pages}`);
+  // the letter of the last of them taken back: it has no content, and the page it was on is gone
+  await of.undo(); await of.fresh();
+  const { focus } = await of.selection(), empty = await of.core.element_index(focus.holder);
+  const made = of.geometry.lines.find(l => l.made && l.empty === empty), caret = await of.caret();
+  const above = made ? of.geometry.lines.filter(l => !l.made && l.page === made.page && l.runs.length > 0 && l.note === undefined).map(l => l.top + l.height) : [];
+  check(of.description.pages.length === pages && made && made.page === pages - 1, `the paragraph without content behind a full page makes no page: ${of.description.pages.length} pages, marked on page ${made ? made.page + 1 : '-'}`);
+  check(made?.shape && above.length > 0 && made.top >= Math.max(...above) - 1, `under its last line: ${JSON.stringify(made && { top: made.top, height: made.height, over: made.over })}, the lines end at ${Math.max(...above)}`);
+  check(caret && caret.page === pages - 1 && caret.top === made?.top && caret.over === (made?.over ? true : undefined), `the caret is there, and says that the line has no room where the engine says it: ${JSON.stringify(caret)}`);
+  if (made?.over) says_over++;
+  await of.insert('x'); await of.fresh();
+  const typed = await of.caret(), line = of.geometry.lines.find(l => !l.made && l.paragraph === empty);
+  check(of.description.pages.length === pages + 1 && line && line.page === pages && typed.page === pages && !typed.over, `the character typed is the first line of a page more: page ${line ? line.page + 1 : '-'} of ${of.description.pages.length}, the caret ${JSON.stringify(typed)}`);
+  // and a paragraph without content that has room says nothing of it
+  check(of.geometry.lines.every(l => !l.over), 'no other line says it has no room');
+}
+
 // ---- found over the end of a line of the file ----
 //
 // "with\n      <code>code" in the file is "with code" on the page: it is
@@ -478,4 +522,4 @@ for (const exact of [true, false]) {
 }
 
 if (failed) { console.log(`dazy-exact: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-exact: PASS (${checks} checks: a step of the caret rests at every tag in a line; the caret as high as the text of where it is, and slanted with it; what is typed stands where the caret is, put there by the keys or by a click; an element switched on with nothing selected comes in empty, the caret slanted in an emphasis at once, and goes again where nothing is typed into it; a mark of the handles likewise, \"bold\" with its attribute and a heavier caret; bold and italic together one emphasis in the other, each switched by itself, the caret slanted and heavy; a mark switched off behind a text or in the middle of it parts it there, the caret between the halves in the shape of what is typed next, and the halves are one again where nothing is typed; switched on or off it holds for all that is typed; an editor that is not told so is what it was; the caret in a paragraph without content is as high as a line of a paragraph like it, whatever stands beside it${says_line ? ', and of the line and the shape the engine says with the mark of that paragraph: the first character typed stands in that line' : ' (the engine says no line with the mark of such a paragraph)'}; a text is found and replaced over the end of a line of the file, by either editor)`);
+console.log(`dazy-exact: PASS (${checks} checks: a step of the caret rests at every tag in a line; the caret as high as the text of where it is, and slanted with it; what is typed stands where the caret is, put there by the keys or by a click; an element switched on with nothing selected comes in empty, the caret slanted in an emphasis at once, and goes again where nothing is typed into it; a mark of the handles likewise, \"bold\" with its attribute and a heavier caret; bold and italic together one emphasis in the other, each switched by itself, the caret slanted and heavy; a mark switched off behind a text or in the middle of it parts it there, the caret between the halves in the shape of what is typed next, and the halves are one again where nothing is typed; switched on or off it holds for all that is typed; an editor that is not told so is what it was; the caret in a paragraph without content is as high as a line of a paragraph like it, whatever stands beside it${says_line ? ', and of the line and the shape the engine says with the mark of that paragraph: the first character typed stands in that line' : ' (the engine says no line with the mark of such a paragraph)'}${says_over ? '; behind a page that is full it makes no page, the caret under the last line says that the line has no room there, and what is typed begins a page more' : says_line ? '; behind a page that is full it makes no page and what is typed begins a page more (the engine does not say that the line has no room there)' : ''}; a text is found and replaced over the end of a line of the file, by either editor)`);
