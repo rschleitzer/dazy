@@ -1,11 +1,17 @@
 // app/page/local.mjs -- a text of this machine, edited where it lies.
 //
-// The page app/serve.scaly serves: the files of the directory it was
-// started at are read into the two libraries (the core, the engine), the
-// document it was started with -- or the one `?document=` names, set by
-// `?stylesheet=` -- is opened and set, and what is changed is written back
-// into the files it was read from, with the save button or Ctrl+S (Cmd+S).
-// Without a document the page lists the XML files of the directory.
+// The page app/serve.scaly serves, for the directory its address names
+// (`?d=` and a key; without one the directory the program was started
+// at): the files of that directory are read into the two libraries (the
+// core, the engine), its document -- the one the program was started
+// with, the one the directory's own settings name, or the one
+// `?document=` names, set by `?stylesheet=` -- is opened and set, and what
+// is changed is written back into the files it was read from, with the
+// save button or Ctrl+S (Cmd+S). A directory without a document known is
+// shown as the list of its XML files, and where no stylesheet is known
+// one is chosen from those of the directory; a program started without a
+// directory shows those opened last and asks for one with the system's
+// dialog.
 //
 // THE HANDLES say what a hand calls the elements of these documents (see
 // Editor): `?handles=` names a file of the directory; without it a file
@@ -270,7 +276,7 @@ try {
     // the Enter key makes, what a list is, and what comes in from the
     // clipboard as bold.
     const pretended = (asked.get('bar') ?? handles.bar ?? (files['/work/' + handles_name] ? 'handles' : 'elements')) === 'handles';
-    const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration, stops: true, exact: true, ...handles, spelling });
+    const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration, stops: true, exact: true, written: true, ...handles, spelling });
     started = performance.now();
     const opened = await editor.open(name);
     if (opened.status !== 0) throw new Error(`${name} is not opened (${opened.status})\n${opened.messages}`);
@@ -363,7 +369,10 @@ try {
     };
     view.on_change = async () => {
       if (held && !saving) {
-        const now = (await texts.changed()).length > 0;
+        // (a place made for what is typed next -- an element laid empty,
+        // one parted at the caret -- is nothing changed: it goes again
+        // where nothing is typed into it, and it is not written)
+        const now = await core.placed() ? changed : (await texts.changed()).length > 0;
         // (what was just said -- a taking in, a reason -- stays until the
         // next key or button)
         if (!said_now && (now !== changed || state.className === 'wrong')) { tell(now ? 'changed' : '', now ? 'changed' : ''); said_now = false; }
@@ -651,6 +660,11 @@ try {
     // its attributes, what comes in before and behind it -- where the
     // pointer is; on a misspelled word it is a line of that word's menu.
     view.on_context = at => path.card_at(at);
+    // ... and F2 or Alt+Enter with the caret at an element that comes and
+    // goes as a whole (a reference, an equation) opens the card of that
+    // element, which the view has selected: what it refers to, its
+    // attributes. (A plain click on one selects it and opens nothing.)
+    view.on_atom = at => { if (at.keyboard) path.card_at(at); };
     const more = async at => { const here = await path.here(); return here ? [{ label: `${here.name} …`, open: () => path.card_at(at) }] : []; };
     words(document.getElementById('words'), editor, view, { learned, more });
     const spelled = [];

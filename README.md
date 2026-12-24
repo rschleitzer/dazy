@@ -176,7 +176,8 @@ misspelled word the caret is in (`on_misspelled`, with `keyboard: true` and
 where the caret is); F2 and Alt+Enter ask for the element that comes and
 goes as a whole at the caret (`on_atom`, likewise) — F2 as a cell of a
 sheet is opened with it, Alt+Enter as the key beside it that asks for what
-a thing is. F10 and F8 alone are left to whoever shows the editor.
+a thing is; in the application they open the card of that element (a
+reference: what it refers to). F10 and F8 alone are left to whoever shows the editor.
 
 What the pages say is beside them, for whoever reads the screen with
 other keys than the caret's (`blocks.mjs`): every page is a group with its
@@ -220,10 +221,22 @@ marks the elements that made one. (What breaks a line within a paragraph
 the stylesheet does not say: the editor is given the name of that element,
 or has no such key.) A paragraph without content is set as the engine sets
 it -- with this stylesheet, without a line of its own --, and the caret
-stands in it all the same.
+stands in it all the same. So it does where the paragraph is made by the
+rule of ANOTHER element, in a mode -- the first paragraph of a list item,
+which the rule of the item sets behind its bullet; a heading, which the
+rule of its section sets behind its number: such an element has no mark of
+its own, the engine names it with the line, and while it has no content
+the caret stands in that line behind what the stylesheet wrote there (an
+item that just came in: behind its bullet), and a click there is in it. Of
+two such lines of one element -- a heading and its line in the contents --
+it is the one behind where the element before it begins.
 
 An element the host has said comes and goes as a whole (a field, say) is
-one thing to the caret too: a step crosses it, a click selects it, it is a
+one thing to the caret too: a step crosses it, a click on its text selects
+it (one that has no character of its own -- a reference, whose text the
+stylesheet writes -- is selected by a click on that text where the editor
+is told so, `written`: the application is; without it such a click is a
+place beside the element), it is a
 word of its own, the backspace key behind it takes it, and what is copied
 over it has its text. The host fills one (`editor.fill`: its content
 becomes a text, a line break where the text has a line feed) -- a step of
@@ -380,7 +393,13 @@ element that comes and goes as a whole. What is found is selected;
 character found was in (found bold, it is bold), and finds the next;
 `replace_all` does it for every place, but where the user may not change
 the document, and is taken back as one. Ctrl+F is given to whoever shows
-the editor (`on_find`); the sample page has a bar for it.
+the editor (`on_find`); the sample page has a bar for it. Not here: what a
+stylesheet does not show is in the document all the same -- the text of an
+element its rule sets nothing for (DocBook's `info` under the stylesheets
+for DocBook, a footnote where they set none) is found, the arrow keys step
+into it, and what is typed there changes the document with nothing on the
+page: the caret is not drawn then, and the path and the tree are what say
+where it is.
 
 Beside the page the editor answers three things a structured document is
 asked: its structure (`outline`, the elements in their order and depth --
@@ -404,7 +423,10 @@ there, asked of the automaton of the content model that decides every step;
 of each element whether it takes text and what attributes it must have. An
 element of it comes in whole (`make`): with the least it must hold to be
 valid, found by the same automaton -- a note with a paragraph, a section
-with its title and a paragraph, where a model leaves the choice the
+with its title and a paragraph where the document type asks for the title
+(the fixture's does, and `docbook/dazy.dtd`; the DTD of DocBook 5.0 asks
+for none, and a section comes in as a paragraph), where a model leaves the
+choice the
 paragraph of these documents --, with the attributes given, the caret in
 the first place for text it has. What takes text is at the caret a mark
 like any other (`mark_named`). `web/path.mjs` makes of this a row for a
@@ -422,7 +444,9 @@ comes in and leaves the document valid, what it does not offer is refused
 in its extent and no other element's do, and what comes in is written,
 read again and set as the pages shown. Not here: tags in the text; an
 element that must hold one which must have an attribute is named and not
-made (a figure, whose picture must name its file); what comes in is the
+made (in the fixture's document type a figure, whose picture must name its
+file; in DocBook 5.0 a `calloutlist`, a `programlistingco`, a `screenco` --
+a figure there may be a paragraph and is made); what comes in is the
 least, not what a hand would want (a row has one cell).
 
 **The caret stands between elements, too.** A place in an element that
@@ -833,8 +857,9 @@ are handed to the page to read and not to write. What is not spelled as the
 dictionary of its language has it is marked; the other button of the
 pointer on a marked word shows what might be meant, and "is right". A word
 called right is kept while the page is open -- and written into `dazy.words`
-beside the document, a word a line, if that file is there: it is read with
-the next document of the directory. `?language=` names the language of what
+at the top of the directory that is open, a word a line, if that file is
+there: the words are the directory's, one list for the documents in it
+and in its subdirectories, read with the next document that is opened. `?language=` names the language of what
 says none; without it that is the first dictionary's.
 
 A book is held so: of its pages only those near what the window shows are
@@ -905,7 +930,12 @@ old ones till then. How far a key reaches is held in a book of 168 pages
 chapter, the first character of a new paragraph, a mark in a paragraph
 and one in a heading, an element laid around a paragraph and its tags
 taken away, and the steps back -- the engine says one or two pages for
-each, and never the book. Not here: that fifth
+each, and never the book. And a hand that does not rest
+(`tests/web/changes.mjs`): the Enter key and the key that takes back in
+turn, a hundred and twenty times beside DocBook's document type, with the
+whole document never asked for between them -- each is set with what the
+engine kept, the file is what it was, and the pages behind them are the
+file's (an engine before 2026-12-24 set nothing after sixty-five). Not here: that fifth
 of a second is the document written and read whole, and the layout from
 the first page; one key in some
 hundreds makes a line more that moves lines to other pages, and takes twice
@@ -1028,8 +1058,9 @@ a single emphasis -- the caret between the halves of a parted mark has
 the shape of the character it stands at, since the paragraph shows no
 text of its own; the first step of the caret out of a place made for
 what is typed next takes the place away and leaves the caret where it
-stood before the mark was switched; and while such a place lies the
-application says "changed", as it does for the empty element.
+stood before the mark was switched. (While such a place lies, or an
+element laid empty, the application does not say "changed" for it and its
+save button stays as it was: the place is nothing to write.)
 
 **The card of an element opens at the element** (`on_context` of a
 `View`, `card_at` of the path's bar; the application's page has it). A
@@ -1113,7 +1144,8 @@ never where it stands; several may speak of one element. The parser
 reads them with the document type, wherever its declarations are, and
 those written in a document are not among them. A TIP (`tip`) is one line
 for who chooses: the application shows it where the pointer rests on a
-button of the bar or a name of the path, under the names of a catalogue
+button of the bar or a name of the path, beside a name in the list of the
+field `element …`, under the names of a catalogue
 for the one that is marked or pointed at -- a line that stays in sight
 while a long list is moved under it --, under the name in the card of
 an element, and beside an attribute and each value it is declared to
@@ -1153,8 +1185,10 @@ DocBook; every role has its icon -- and by
 `element_bar`): a heavy B, a slanted I, an x with a small 2 under it or
 over it, two angles for code, three lines behind three dots or behind
 1 2 3 -- pictures of sixteen by sixteen in the colour of the text, one
-for every role of the vocabulary. In the application's bar what a hand
-calls bold, italic, low, high or code has a button with its icon before
+for every role of the vocabulary. In the application's bar every role in
+a line that the document type gives an element -- of bold, italic,
+underline, strike, low, high, code and link those it has: DocBook's hints
+give bold, italic, low, high and code -- has a button with its icon before
 the elements by their names -- also one told by the value of an
 attribute, which has no button by its name: bold, DocBook's `emphasis`
 with a `role` --; it is the editor's mark of that name, pressed where the
@@ -1162,7 +1196,8 @@ caret is in it -- two of them where a text is bold and italic --, and
 with nothing selected its element comes in empty and
 the caret has its shape at once. An element that is such a mark by its
 name alone has no second button, and the button of a list shows the
-list's icon; the name and the tip are said where the pointer rests.
+list's icon; the name and the tip are said where the pointer rests --
+as every button and list of the application says what it does there.
 DOCBOOK HAS HINTS OF ITS OWN (`app/handles/docbook.ed`): processing
 instructions and nothing else, no declaration of DocBook in it and none
 changed -- tips for some hundred of its elements and for the attributes a
@@ -1273,7 +1308,13 @@ by an attribute --: what is copied is written with them, and what
 is put in is read for them -- from the elements and the style attributes of
 HTML, and from what a word processor makes of a list -- and comes into the
 document as far as the editor was given elements for them and the document
-takes them there; everything else of HTML is left out. With the Shift key
+takes them there; everything else of HTML is left out. The first paragraph
+of what is put in goes on in the paragraph of the caret, as its text (a
+list's first item is an item where that paragraph has nothing in it); an
+item behind it is a list, also where the items of these documents HOLD
+their paragraphs (DocBook's: an item behind an item is the next item, a
+list of the other kind a list of its own, a plain paragraph put into an
+item a paragraph of that item). With the Shift key
 held (Ctrl+Shift+V) what is put in is the text.
 
 It needs Scaly 0.2.38 or newer: the tests of the package call `print`, and
@@ -1293,7 +1334,12 @@ once has no place the editor could tell). An engine older than 2026-12-24
 works, and where it is kept by a page it sets nothing any more after some
 fifty changes that are more than text: it read the document type again for
 each and kept what it read; the newer one takes the document type it has,
-and the setting that follows a run of changes gives their memory back.
+and the setting that follows a run of changes gives their memory back. And
+where a paragraph comes in behind another in the cell of a table, the
+caret stands under that one with an engine that says an element which sets
+nothing at the end of a cell as beginning under the cell's last line
+(dazzle's README says so of its marks); with one that does not, at the top
+of the cell.
 
 With an engine that sets the whole document every time (dazzle's `Engine`:
 the sample page, most of the tests) the page is set anew, all of it, for

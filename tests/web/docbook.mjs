@@ -100,6 +100,8 @@ async function caret(said, at = 0, to = at) {
 // with an engine that keeps: how often the pages of keys set from what it
 // kept were those of the whole document, and how often not before it was set
 let loose_same = 0, loose_other = 0;
+// how often a command left the caret in an element without content
+let hollow_seen = 0;
 // the pages of a text, as the engine sets it
 async function pages_of(name, content) {
   engine_files.write('/work/' + name, content);
@@ -131,6 +133,13 @@ async function round(what, at_once = false) {
     shown = JSON.stringify({ ...editor.description, version: 1 });
   }
   check(shown === of_file, `${what}: the pages of the file written are not the pages shown`);
+  // (a command that leaves the caret in an element without content: the
+  // page shows it there -- an item that just came in, behind its bullet)
+  const focus = await core.kept(1);
+  if (focus && !await editor.between() && (await core.edge(focus.holder, focus.at, true)).kind === 2 && (await core.edge(focus.holder, focus.at, false)).kind === 2) {
+    hollow_seen++;
+    check(await editor.caret() !== null, `${what}: the caret is in ${await core.name(focus.holder)}, which has no content, and the page shows none`);
+  }
   return written;
 }
 // a command, and the round behind it
@@ -179,6 +188,19 @@ await round('opened');
   // ... at the end of an item an empty one, and in that the list ends
   await caret(' item.', 6);
   await worked('the Enter key at the end of an item', () => editor.enter(), '<listitem><para> item.</para></listitem><listitem><para/></listitem>');
+  {
+    // the item that came in has nothing but its bullet, which the rule of
+    // the item sets with its first paragraph in a mode: the caret stands
+    // behind the bullet, in the bullet's line, and a click there finds it
+    const shown = await editor.caret(), item = (await core.kept(1)).holder;
+    const line = shown && editor.geometry.lines.find(l => l.page === shown.page && l.top === shown.top && l.empty !== undefined);
+    check(!!line && line.width > 0 && shown.x === line.x + line.width && shown.height === line.height,
+      `the caret in an item that came in is behind its bullet, as high as its line: ${JSON.stringify(shown)}`);
+    await caret(' item.', 2);
+    check(!!line && await editor.click(line.page, line.x + line.width + 20000, line.top + line.height / 2) && (await core.kept(1)).holder === item,
+      'a click behind the bullet of an item without content is in its paragraph');
+    await caret(item, 0);
+  }
   await worked('the Enter key in an item without content', () => editor.enter(), '<listitem><para> item.</para></listitem></itemizedlist><para/><itemizedlist><listitem><para>The second item');
   await worked('typed there', () => editor.insert('Between two lists.'), '</itemizedlist><para>Between two lists.</para><itemizedlist>');
   // the Backspace key at the beginning of an item's first paragraph: a plain paragraph
@@ -396,6 +418,29 @@ await round('opened');
   check(await file() === original, 'taken back: the file as it was');
 }
 
+// ---- lists from the clipboard ----
+{
+  // what a clipboard calls bullets and numbers are DocBook's lists, whose
+  // items hold their paragraphs: the first paragraph put in goes on in
+  // the paragraph of the caret, an item behind it is a list, an item
+  // behind an item the next item, a list of the other kind a list of its
+  // own, and a paragraph behind them a paragraph
+  await caret('Before the list.', 16);
+  await worked('lists put in behind text', () => editor.paste_html('<p>More.</p><ul><li>one</li><li>two</li></ul><ol><li>three</li></ol><p>plain</p>'),
+    '<para>Before the list.More.</para><itemizedlist><listitem><para>one</para></listitem><listitem><para>two</para></listitem></itemizedlist><orderedlist><listitem><para>three</para></listitem></orderedlist><para>plain</para><itemizedlist>');
+  check(await editor.undo() && await file() === original, 'taken back in one: the file as it was');
+  // ... in an item: an item put in is the next item
+  await caret('The first item.', 15);
+  await worked('items put in at the end of an item', () => editor.paste_html('<ul><li>And more.</li><li>Another.</li></ul>'),
+    '<listitem><para>The first item.And more.</para></listitem><listitem><para>Another.</para></listitem><listitem><para>The second item');
+  check(await editor.undo() && await file() === original, 'taken back: the file as it was');
+  // ... and a plain paragraph put into an item is a paragraph of that item
+  await caret('The first item.', 15);
+  await worked('paragraphs put in at the end of an item', () => editor.paste_html('<p>And more.</p><p>Its second.</p>'),
+    '<listitem><para>The first item.And more.</para><para>Its second.</para></listitem>');
+  check(await editor.undo() && await file() === original, 'taken back: the file as it was');
+}
+
 // ---- a reference ----
 {
   const targets = editor.targets();
@@ -405,6 +450,30 @@ await round('opened');
   check(written.includes('<para>Before<xref linkend="picture"/> the list.</para>'), 'in the file it stands in its line');
   // it shows the title of what it refers to, and goes as a whole
   check(JSON.stringify(editor.description).includes('"pages"') && editor.geometry.lines.some(l => l.paragraph === undefined) === false, 'the page is set with it');
+  {
+    // It has no character of its own: what the page shows there the
+    // stylesheet wrote. A click on that text is beside the reference --
+    // and where the editor is told so (`written`) it selects it, as a
+    // click on the text of an element that goes as a whole does.
+    const behind = await editor.selection();
+    let reference = -1;
+    for (let e = 0, n = await core.elements(); e < n && reference < 0; e++) if (await core.name(await core.element_node(e)) === 'xref') reference = await core.element_node(e);
+    const [box] = await editor.extent(reference);
+    check(!!box && box.width > 0, `a reference shows what the stylesheet wrote for it: ${JSON.stringify(box)}`);
+    const x = box.x + box.width / 2, y = box.top + box.height / 2;
+    check(await editor.click(box.page, x, y) && !await editor.selected() && await editor.atom_at(box.page, x, y) === -1,
+      'a click on the text of a reference is a place beside it');
+    editor.written = true;
+    const picked = await editor.click(box.page, x, y), now = await editor.selection();
+    check(picked && await editor.selected() && now.anchor.holder === await core.parent(reference) && now.focus.at === now.anchor.at + 1 && await core.unit(now.anchor.holder, now.anchor.at).then(u => u.node) === reference,
+      'told that what is written for an element is that element, a click on the text of a reference selects it');
+    check(await editor.atom_at(box.page, x, y) === reference, 'and the element at that point is the reference');
+    check(await editor.atom_at(box.page, box.x + box.width + 9000, y) === -1 && await editor.click(box.page, box.x + box.width + 9000, y) && !await editor.selected(),
+      'a click behind it is in the text');
+    editor.written = false;
+    await core.keep(0, behind.anchor.holder, behind.anchor.at, true);
+    await core.keep(1, behind.focus.holder, behind.focus.at, true);
+  }
   await worked('the Backspace key behind it: it goes as a whole', () => editor.erase(-1), '<para>Before the list.</para>');
   check(!await editor.refer('nowhere'), 'no reference to what is not there');
   await editor.undo(); await editor.undo();
@@ -831,4 +900,4 @@ if (failures.length > 0) {
   for (const f of failures) console.log('  ' + f);
   process.exit(1);
 }
-console.log(`dazy-docbook${kept ? ' (an engine that keeps)' : ''}: PASS (${kept ? `the document set whole ${editor.settings} times and ${editor.keys} keys from the pages kept -- their pages those of the whole document ${loose_same} times of ${loose_same + loose_other} before it was set; ` : ''}${checks} checks; ${rounds} times the document valid, written, read by a second core as the same and its file set as the pages shown: a heading, lists whose items hold paragraphs, text that keeps its lines, sections, a table as CALS has it, marks told by an attribute and marks in marks, a reference, a list of terms, the extent of every element, the catalogue, spelling by the language of a part, the caret between elements, elements laid around elements)`);
+console.log(`dazy-docbook${kept ? ' (an engine that keeps)' : ''}: PASS (${kept ? `the document set whole ${editor.settings} times and ${editor.keys} keys from the pages kept -- their pages those of the whole document ${loose_same} times of ${loose_same + loose_other} before it was set; ` : ''}${checks} checks; ${rounds} times the document valid, written, read by a second core as the same and its file set as the pages shown, ${hollow_seen} times a caret shown in an element without content: a heading, lists whose items hold paragraphs, text that keeps its lines, sections, a table as CALS has it, marks told by an attribute and marks in marks, a reference, a list of terms, the extent of every element, the catalogue, spelling by the language of a part, the caret between elements, elements laid around elements)`);

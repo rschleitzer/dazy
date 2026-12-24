@@ -89,7 +89,7 @@ export const FILE_WHY = { 1: 'this cannot be a file of its own, or is none', 2: 
   7: 'the file is not declared in the document\'s own file', 8: 'there is no such file', 9: 'the document does not take what that file holds there' };
 
 export class Editor {
-  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [], enter = {}, blocks = [], verbatim = [], inline = {}, sections = null, entries = null, references = null, spelling = null, stops = false, exact = false }) {
+  constructor({ core, engine, prolog = '', stylesheet, declaration = '', work = '/work', arguments: more = [], line_break = '', marks = {}, values = {}, attributes = {}, paragraph = '', lists = {}, table = null, islands = [], dissolving = [], enter = {}, blocks = [], verbatim = [], inline = {}, sections = null, entries = null, references = null, spelling = null, stops = false, exact = false, written = false }) {
     this.core = core;
     this.engine = engine;
     // THE ARROW KEYS REST BETWEEN ELEMENTS (`stops`): a step left or right
@@ -112,6 +112,14 @@ export class Editor {
     // caret shows where that is by its shape -- as high as the text there,
     // where it stands, slanted where that is (`caret`: `ink`).
     this.exact = exact;
+    // WHAT A STYLESHEET WROTE FOR AN ELEMENT IS THAT ELEMENT TO A CLICK
+    // (`written`): an element that comes and goes as a whole and has no
+    // character of its own -- a reference, for which a stylesheet writes
+    // the number or the title of what it refers to -- is selected by a
+    // click on that text, as one that has text is by a click on its text.
+    // Without it the click is at the nearest character of the document,
+    // beside the element.
+    this.written = written;
     // What these documents say of their languages, for the spelling (see
     // `dictionary`): `language` the attributes that say what language a
     // part is in ('xml:lang'), `rest` the language of what says none, and
@@ -432,7 +440,7 @@ export class Editor {
       const told = this.blocks_told, stood = new Map();
       for (const [element, inner] of told.stood) if (moved(element) >= 0 && moved(inner) >= 0) stood.set(moved(element), moved(inner));
       const of = set => new Set(Array.from(set, moved).filter(e => e >= 0));
-      this.blocks_told = { seen: of(told.seen), bare: of(told.bare), stood, moded: of(told.moded) };
+      this.blocks_told = { seen: of(told.seen), bare: of(told.bare), stood, moded: of(told.moded), lone: of(told.lone) };
     }
     for (const [number, bytes] of set.changed) {
       pages[number] = JSON.parse(DECODER.decode(bytes));
@@ -456,8 +464,8 @@ export class Editor {
   // other); those of them without content are lines of their own all the
   // same (Geometry).
   async #placed(pages, whole) {
-    if (whole) this.blocks_told = { seen: new Set(), bare: new Set(), stood: new Map(), moded: new Set() };
-    const { seen, bare, stood, moded } = this.blocks_told;
+    if (whole) this.blocks_told = { seen: new Set(), bare: new Set(), stood: new Map(), moded: new Set(), lone: new Set() };
+    const { seen, bare, stood, moded, lone } = this.blocks_told;
     const asked = new Set(), newly = [];
     for (const page of pages)
       for (const [element, , , paragraph] of page.marks || []) {
@@ -485,7 +493,27 @@ export class Editor {
       if (seen.has(inner)) stood.delete(element);
       else await this.core.block_at(inner);
     }
-    this.geometry = new Geometry(this.description, { bare, stood });
+    // (And a paragraph made IN A MODE for an element without content --
+    // the first paragraph of an item that just came in, set behind its
+    // bullet by the rule of the item; a heading with nothing in it yet:
+    // the engine names the element with the line and marks none, and the
+    // line holds no character of the document. Such an element is asked
+    // too; `lone`: those that have no content.)
+    const alone = l => l[6] < 0 && l[8] >= 0 && l[7] !== 1 && l[5].every(r => r[5] < 0 || r[4] < 1);
+    const looked = new Set();
+    for (const page of pages)
+      for (const l of page.lines || []) {
+        if (!alone(l) || looked.has(l[8])) continue;
+        looked.add(l[8]);
+        if (await this.core.block_at(l[8])) lone.add(l[8]);
+        else lone.delete(l[8]);
+      }
+    if (!whole && lone.size > 0) {
+      const now = new Set();
+      for (const page of this.description.pages) for (const l of page.lines || []) if (alone(l)) now.add(l[8]);
+      for (const element of [...lone]) if (!now.has(element)) lone.delete(element);
+    }
+    this.geometry = new Geometry(this.description, { bare, stood, lone });
     // (and the elements a paragraph was made for in a mode, where their
     // characters have their place)
     for (const element of this.geometry.moded) {
@@ -850,6 +878,18 @@ export class Editor {
   async click(page, x, y, extend = false) {
     await this.fresh();
     this.column = null;
+    if (this.written && !extend) {
+      const atom = await this.#written_at(page, x, y);
+      if (atom >= 0) {
+        await this.#away();
+        const parent = await this.core.parent(atom), offset = await this.core.offset(atom);
+        await this.core.keep(ANCHOR, parent, offset, true);
+        await this.core.keep(FOCUS, parent, offset + 1, true);
+        this.bound = 'before';
+        this.typing = false;
+        return true;
+      }
+    }
     if (!await this.#go(this.geometry.hit(page, x, y), extend, true)) return false;
     if (!await this.selected()) {
       await this.#out_of_white();
@@ -862,10 +902,26 @@ export class Editor {
   // a click would select it): its node, -1 where none is.
   async atom_at(page, x, y) {
     await this.fresh();
+    if (this.written) {
+      const atom = await this.#written_at(page, x, y);
+      if (atom >= 0) return atom;
+    }
     const edge = this.geometry.hit(page, x, y);
     if (!edge) return -1;
     const { holder, at } = await this.#place(edge);
     return at < 0 ? -1 : this.core.atom(holder);
+  }
+
+  // the element that comes and goes as a whole whose text, written by the
+  // stylesheet, a point of a page is in (see `written`): its node, -1
+  async #written_at(page, x, y) {
+    for (const element of this.geometry.made_at(page, x, y).reverse()) {
+      const node = await this.core.element_node(element);
+      if (node < 0 || await this.core.first(node) >= 0) continue;
+      const atom = await this.core.atom(node);
+      if (atom >= 0) return atom;
+    }
+    return -1;
   }
 
   // What an element says, line by line: its text, a new line where it has
@@ -2961,7 +3017,12 @@ export class Editor {
     const bare = begun >= 0 && await this.core.units(begun) === 0;
     let first = true, any = false, listed = false;
     for (const paragraph of paragraphs) {
-      if (!first && !await this.core.break_paragraph()) await breaks();
+      const known = paragraph.list ? this.lists[paragraph.list] : null;
+      // (in an item that HOLDS paragraphs an item that comes in, and what
+      // comes behind one, is the next item, as the Enter key makes it
+      // there; a plain paragraph put into an item is a paragraph of it)
+      if (!first && !(this.held && (listed || known) && await this.core.held(this.list_names)
+        ? await this.core.item_break(this.list_names) : await this.core.break_paragraph())) await breaks();
       if (!first) any = true;
       for (const run of paragraph.runs) {
         if (run.br) { if (await breaks()) any = true; continue; }
@@ -2969,11 +3030,19 @@ export class Editor {
         any = true;
         await this.#marks_typed(Array.from(run.text).length, run.marks ?? []);
       }
-      const known = paragraph.list ? this.lists[paragraph.list] : null;
-      if (known && (!first || bare)) await this.core.list_on(known.list, known.item, this.plain, this.list_names);
+      if (known && (!first || bare)) {
+        if (!this.held) await this.core.list_on(known.list, known.item, this.plain, this.list_names);
+        // (an item that holds its paragraph: one of this list it is
+        // already where the item before it was; of the other kind it
+        // leaves that list first)
+        else if (!await this.core.held([known.list])) {
+          if (await this.core.held(this.list_names)) await this.core.held_off(this.list_names);
+          await this.core.held_on(known.list, known.item, this.plain, this.list_names);
+        }
+      }
       // (a paragraph behind an item this made is an item by the Enter key: it is none where it came as none)
-      else if (!known && !first && listed && await this.core.listed(this.list_names)) await this.core.list_off(this.plain, this.list_names);
-      listed = !!known;
+      else if (!known && !first && listed && await this.#listed(this.list_names)) await this.#list_off();
+      listed = !!known && (!first || bare);
       first = false;
     }
     if (!any) return false;

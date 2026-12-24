@@ -35,6 +35,14 @@
 // of the last of its lines, behind what the stylesheet wrote, or where the
 // element begins if it has no line.
 //
+// And a paragraph made IN A MODE for an element without content -- the
+// first paragraph of a list item, which the rule of the item sets behind
+// its bullet; a heading, which the rule of a section sets -- has no mark of
+// its own: the engine names the element with the line, and the line holds
+// no character of the document. `lone` is the set of such elements that
+// have no content; the line is theirs, with one edge behind what the
+// stylesheet set there.
+//
 // PARAGRAPHS SIDE BY SIDE (the cells of a row of a table) begin at one
 // height and at different x: the marks say so. A point in the band of such
 // a row is in the paragraph whose column it is in, however many lines its
@@ -102,7 +110,7 @@ const LINKS = new WeakMap();
 // such page; a link alone can name it, and names none then: -1.) What
 // was kept of the page's places (`PARTS`) is moved with it: everything
 // in a part that is an element.
-const LINE_ELEMENTS = ['paragraph', 'made_for_paragraph', 'moded', 'empty', 'made_for', 'bare', 'stood'];
+const LINE_ELEMENTS = ['paragraph', 'made_for_paragraph', 'moded', 'empty', 'made_for', 'bare', 'stood', 'lone'];
 export function shift_page(page, { at, was, now }) {
   const from = at + was, by = now - was;
   let touched = false, gone = false;
@@ -177,7 +185,7 @@ function part_of(page, p, bare, stood, placed) {
   // one of them becomes a line: before the first line of a paragraph that
   // comes behind it in the document
   const put = (b, height) => {
-    lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: b.y + height, runs: [], others: [], literal: 0, paragraph: b.element, made_for_paragraph: b.element, moded: -1, empty: b.element, at: b.x, made: true, made_for: b.element, beside: height < 0, bare: undefined, stood: undefined });
+    lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: b.y + height, runs: [], others: [], literal: 0, paragraph: b.element, made_for_paragraph: b.element, moded: -1, empty: b.element, at: b.x, made: true, made_for: b.element, beside: height < 0, bare: undefined, stood: undefined, lone: undefined });
   };
   lines_of.forEach((l, index) => {
     const [x, top, width, height, baseline, line_runs, paragraph, , moded = -1] = l;
@@ -188,7 +196,7 @@ function part_of(page, p, bare, stood, placed) {
     // stylesheet's)
     // (every line has every field: a line's are written again for every
     // geometry it is in)
-    const line = { page: p, line: index, x, top, width, height, baseline, runs: [], others: [], literal: 0, paragraph, made_for_paragraph: paragraph, moded, empty: undefined, at: undefined, made: false, made_for: -1, beside: false, bare: undefined, stood: undefined };
+    const line = { page: p, line: index, x, top, width, height, baseline, runs: [], others: [], literal: 0, paragraph, made_for_paragraph: paragraph, moded, empty: undefined, at: undefined, made: false, made_for: -1, beside: false, bare: undefined, stood: undefined, lone: undefined };
     const at = lines.length;
     lines.push(line);
     // a bare paragraph with a line: the caret stands behind what the
@@ -198,6 +206,13 @@ function part_of(page, p, bare, stood, placed) {
     // that line sets no character of the document
     const inner = paragraph >= 0 ? inner_of(paragraph) : undefined;
     if (inner !== undefined && line_runs.every(r => r[5] < 0 || r[4] < 1)) line.stood = inner;
+    // a paragraph made IN A MODE for an element without content -- the
+    // first paragraph of an item that just came in, behind its bullet; a
+    // heading still to be written: no character of the document is in
+    // the line, and the engine names the element with it. Which of such
+    // lines is the element's place (a heading has one in the contents
+    // too) is not this page's to say: `lone`
+    if (paragraph < 0 && moded >= 0 && l[7] !== 1 && line_runs.every(r => r[5] < 0 || r[4] < 1) && is_bare(moded)) line.lone = moded;
     for (const [rx, rwidth, op, char, count, element, offset, mode] of line_runs) {
       if (element < 0 || count < 1) { line.others.push({ x: rx, width: rwidth }); continue; }
       const run = { element, own: offset, count, line: at, local: at, x: rx, width: rwidth, op: op >= 0 ? page.ops[op] : null, char, mode: mode === 1, again: l[7] === 1, xs: null, taken: 0 };
@@ -241,14 +256,20 @@ function still(part, bare, stood, placed) {
 }
 
 export class Geometry {
-  constructor(description, { bare = new Set(), stood = new Map(), fresh = false } = {}) {
+  constructor(description, { bare = new Set(), stood = new Map(), lone = null, fresh = false } = {}) {
     this.description = description;
+    // (`lone`: the elements without content a paragraph was made for IN A
+    // MODE -- no mark says them, the line does; without content as the
+    // bare ones are)
+    if (lone && lone.size > 0) bare = new Set([...bare, ...lone]);
     // the lines in reading order: { page, line, x, top, width, height, baseline, runs }
     // (the runs of a line are those that are places: of text shown more
     // than once, the runs of its one place)
     // (and of a paragraph without a character: empty its element, at the x
     // of its one edge, made if the engine has no such line)
     this.lines = [];
+    // (the lines made in a mode for an element without content: `lone`)
+    const alone = [];
     // element -> its runs, in the order of its own characters:
     // { own, count, line (index into this.lines), xs: the count + 1 edges }
     this.runs = new Map();
@@ -321,6 +342,7 @@ export class Geometry {
         }
         line.empty = undefined;
         line.at = undefined;
+        if (line.lone !== undefined) alone.push(at);
         if (line.bare !== undefined && !this.empties.has(line.bare)) {
           line.empty = line.bare;
           line.at = line.x + line.width;
@@ -370,6 +392,43 @@ export class Geometry {
       if (line.paragraph >= 0 || !(line.moded >= 0) || line.runs.length === 0) continue;
       line.paragraph = line.moded;
       this.moded.add(line.moded);
+    }
+    // ... and one made in a mode for an element WITHOUT content is that
+    // element's line, the caret behind what the stylesheet set there (the
+    // bullet of an item, the number of a heading, "Figure 2.1." of a
+    // caption). Of several such lines of one element -- its heading, and
+    // its line in the contents -- the first at or behind where the element
+    // before it in the document begins: a heading is behind where its
+    // section begins, the line of contents that stand before the text is
+    // not. (Contents BEHIND the text, of a heading the stylesheet makes
+    // no line for while it is empty, would be taken: the page says no
+    // more.) It is the element's place before a line made for it where an
+    // element around it begins -- that one stood for want of this.
+    if (alone.length > 0) {
+      const of = new Map();
+      for (const at of alone) {
+        const element = this.lines[at].lone;
+        if (!of.has(element)) of.set(element, []);
+        of.get(element).push(at);
+      }
+      for (const [element, lines] of of) {
+        const had = this.empties.get(element);
+        if (had !== undefined && !this.lines[had].made) continue;
+        let from = -1;
+        for (let e = element - 1; e >= 0; e--) {
+          const start = starts.get(e);
+          if (start) { from = start.line; break; }
+        }
+        const at = lines.find(line => line >= from && this.lines[line].empty === undefined);
+        if (at === undefined) continue;
+        if (had !== undefined) { this.lines[had].empty = undefined; this.lines[had].at = undefined; }
+        const line = this.lines[at];
+        line.empty = element;
+        line.at = line.x + line.width;
+        line.paragraph = element;
+        this.empties.set(element, at);
+        this.moded.add(element);
+      }
     }
     this.lines.forEach((l, i) => {
       if (!(l.paragraph >= 0) || !this.#has(l)) return;
@@ -608,6 +667,19 @@ export class Geometry {
     for (const r of l.runs) if (r.xs[0] >= mark.x - 1) stop = Math.min(stop, r.xs[0]);
     for (const o of l.others) if (o.x >= mark.x - 1 && o.x < stop) to = Math.max(to, Math.min(stop, o.x + o.width));
     return { page: l.page, x: mark.x, top: l.top, width: to - mark.x, height: l.height };
+  }
+
+  // ... and the elements whose such text a point is in, the innermost
+  // last: an element in another may begin where that one begins.
+  made_at(page, x, y) {
+    const line = this.line_at(page, y, x), found = [];
+    if (line < 0 || y < this.lines[line].top || y >= this.lines[line].top + this.lines[line].height) return found;
+    for (const [element, at] of this.within) {
+      if (at !== line) continue;
+      const box = this.made(element);
+      if (box && box.width > 0 && x >= box.x && x < box.x + box.width) found.push(element);
+    }
+    return found.sort((a, b) => a - b);
   }
 
   // WHERE A PLACE BETWEEN ELEMENTS HAS ROOM. The page shows no such place:

@@ -45,7 +45,9 @@
 // where the pointer rests on it, and the list of the field says it
 // beside the name.
 // `icons`: the icons of the document type's ROLES (`icons_of` of
-// web/icons.mjs). What a hand calls bold, italic, low, high or code has a
+// web/icons.mjs). Every role in a line the document type gives an element
+// (bold, italic, underline, strike, low, high, code, link: DocBook's hints
+// give five of them) has a
 // button with its icon before the elements by their names -- also one
 // that is told by the value of an attribute, which has no button by its
 // name: bold, DocBook's `emphasis` with a `role` --, pressed where the
@@ -222,6 +224,7 @@ export function element_bar(element, editor, view, told, { handles = {}, history
     const select = document.createElement('select');
     select.className = 'element';
     const label = handles.references.element + ' →';
+    select.title = `a reference to an element that has an ID (${handles.references.element}), placed at the caret`;
     const fill = () => select.replaceChildren(new Option(label, ''), ...editor.targets().map(({ id, element: name }) => new Option(`${id} (${name})`, id)));
     fill();
     select.addEventListener('mousedown', fill);
@@ -240,6 +243,7 @@ export function element_bar(element, editor, view, told, { handles = {}, history
   let section = null;
   if (handles.sections) {
     section = button('section', () => editor.section());
+    section.title = 'the paragraph of the caret the heading of a section; the first paragraph of a section, of a section in it';
     in_section.push(button('→', () => editor.section_level(1)), button('←', () => editor.section_level(-1)));
     in_section[0].title = 'the section of the caret a level deeper';
     in_section[1].title = 'the section of the caret a level less deep';

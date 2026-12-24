@@ -120,6 +120,7 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
   insert.type = 'button';
   insert.className = 'dazy-insert';
   insert.textContent = 'insert …';
+  if (tips) insert.title = 'what the document takes at the caret, and before and behind its paragraph';
   insert.hidden = true;
   element.append(crumbs, insert);
 
