@@ -29,6 +29,8 @@ export const ICONS = {
   sup: svg(scripted(6.8)),
   code: svg(angles),
   link: svg('<path d="M6.8 9.2a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.9.9"/><path d="M9.2 6.8a2.8 2.8 0 0 0-4 0l-2 2a2.8 2.8 0 0 0 4 4l.9-.9"/>'),
+  // (a line ended: down and back to the left)
+  break: svg('<path d="M13 3.5v4.2a2 2 0 0 1-2 2H3.5"/><path d="M6.3 6.9 3.5 9.7l2.8 2.8"/>'),
   // ---- paragraphs and around them ----
   paragraph: svg('<path d="M10.5 2.5v11M7.5 2.5v11M12.5 2.5H6.8a3 3 0 0 0 0 6h.7"/>'),
   heading: svg('<path d="M3.5 3v10M12.5 3v10M3.5 8h9" stroke-width="1.9"/>'),

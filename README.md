@@ -760,7 +760,11 @@ save and go, go without, or stay. A DIRECTORY SAYS ITSELF WHAT IT NEEDS:
 its settings (`.dazy/settings.json` in it: `document`, `stylesheet`,
 `declaration`) are read with every opening, behind what is named when
 the program is started; where no stylesheet is known the page offers the
-stylesheets of the directory and the one chosen is written there, once;
+stylesheets of the directory and the one chosen is written there, once
+(a directory whose only stylesheets are those of a copy of the outfit for
+DocBook is set with that copy's, and nothing is chosen or written; one
+that has no stylesheet at all is set with one made from the document
+type, "A stylesheet made from the document type" below);
 where no document is named the one the directory has is opened, of
 several the one this browser had open there last, else each is a link.
 The settings are the program's to read and write and are not among the
@@ -1151,7 +1155,8 @@ while a long list is moved under it --, under the name in the card of
 an element, and beside an attribute and each value it is declared to
 take (`tips` of `element_bar` and `path_bar`, `tips_of`). A ROLE (`role`)
 is what a hand calls an element -- in a line `bold`, `italic`,
-`underline`, `strike`, `sub`, `sup`, `code`, `link`; of paragraphs and
+`underline`, `strike`, `sub`, `sup`, `code`, `link`, and `break` for the
+element that ends a line in a paragraph; of paragraphs and
 around them `paragraph`, `heading`, `list-ordered`, `list-unordered`,
 `list-item`, `quote`, `codeblock`, `table`, `row`, `cell`, `image`,
 `figure` --, by the element alone or by a value of one of its attributes;
@@ -1164,8 +1169,9 @@ roles -- so Ctrl+B lays what the document type calls bold, and what comes
 in from the clipboard as bold is that element --, the paragraph, the
 lists with their item (and whether it holds paragraphs: the document
 type says), the table, the sections with their heading and what the
-Enter key makes behind it, what keeps its lines, the headings for who
-reads the page, and the attributes a link must have. The application
+Enter key makes behind it, what keeps its lines, the element that ends a
+line in a paragraph (no mark: the editor's `line_break`), the headings
+for who reads the page, and the attributes a link must have. The application
 lays them UNDER the handles written beside a document, name by name.
 Every hint is HELD AGAINST THE DOCUMENT TYPE: one that names an element,
 an attribute or a value that is not declared, a context that does not
@@ -1360,7 +1366,7 @@ that are other, for a key set from the pages kept, and -- if it has
 ```sh
 tests/run.sh        # needs an installed Scaly, and dazzle's package opensp
 tests/web.sh        # also node and a wasi-sdk, and a dazzle to build the engine from
-tests/app.sh        # the same: the program of app/ started at a directory, and what its page does there; directories opened
+tests/app.sh        # the same: the program of app/ started at a directory, and what its page does there; directories opened; the outfit for DocBook laid into one
 ```
 
 The package `opensp` is dazzle's: `packages/opensp` is a link to
@@ -1512,6 +1518,147 @@ is a more exact editor. With this one, against the DTD of 5.0:
   element has is refused, a reference to nothing likewise.
 - **What came with DocBook 5.1 and 5.2 is in the catalogue**: 28 elements,
   and what changed in the old ones -- a section, a chapter, a glossary may
+## A stylesheet made from the document type
+
+The editor edits the page a stylesheet makes, and a document type without
+a stylesheet had no page. `web/plain.mjs` MAKES ONE: out of what the
+document type declares -- its elements, what each holds, its attributes --
+and what it says its elements are for (the hints, above), the text of a
+stylesheet in DSSSL that dazzle sets its documents with, and the pages can
+be edited. `plain_of(core)` makes it for the document type a core has
+open (`under`: hints laid under one that says none itself, as `hints_of`
+takes them), `plain_sheet({ elements, attributes, hints, doctype })` of
+what was asked already; `text` is the stylesheet, one file, and `left`
+says what nothing was made of, a line each.
+
+EVERY ELEMENT HAS A RULE, by its role where the hints say one and by what
+it holds where they say none. An element that holds TEXT is a paragraph
+where it stands among paragraphs and a piece of the line where it stands
+in one: where the document type leaves no choice the rule says which, and
+where it leaves one -- an element that stands in a paragraph here and
+under a section there -- the rule asks on the page what it stands in. One
+that holds ELEMENTS is what they are, one under the other, and in a line
+one beside the other with a space between. One that holds NOTHING shows
+its name, small and grey -- a thing to see and to click on --, and where
+an attribute of it refers to another element it shows what that one is
+called, the text of its heading, as a link to it; an element in a line
+with such an attribute leads there too. BY THE ROLES: a heading is set by
+its level, in steps -- `depth` by how deep its context is nested, one
+below the heading of what holds that context where one is said, and
+where the heading of sections stands in what holds sections (the title
+of a chapter) it is a step larger there, anywhere else the title of what
+it is in --; a paragraph; a list whose items have a bullet -- a dash in a
+list in a list -- or their number, the mark hanging before the first
+line: an item that holds text makes that line itself, in one that holds
+paragraphs its first paragraph does, in its own rule, and an item that
+begins with a list has its mark on a line of its own; text that keeps its
+lines; a quotation, set in from both sides; a figure; a table with its
+rows and cells, each made by its own element, a row without content as
+high as a line, the rows also where they stand in elements between the
+table and them, what the table holds beside its rows before and behind
+it; a picture from the file its attribute names, as large as it is and as
+wide as the text at most, in a line as high as the line; and in a line
+bold, italic, underline, strike, low, high, code, a link and a break. A
+role told by the value of an attribute is a branch of the element's rule,
+a role in a context a rule of the element there. For that last one the
+hints got a role, `break`: the element that ends a line in a paragraph,
+which holds nothing -- it is no mark, and out of it comes the editor's
+`line_break`.
+
+THE STYLESHEET IS WRITTEN TO BE WRITTEN ON. Sizes and fonts stand first,
+then what the rules share -- a procedure each for a heading, an item, a
+table, with a comment that says what it does and why --, then the rules
+by what they are, each a few lines, with the tip of the document type
+beside a role; the elements no hint speaks of stand together, a line
+each, with how one of them is given a rule of its own. Nothing is in it
+that no rule needs: a document type without a list has nothing about
+lists. And it is such that its pages can be edited, by the rules the
+stylesheets for DocBook are held to: an element that holds text makes its
+own paragraph or its own sequence in its own rule and has a place on the
+page while it is empty; every element is processed where it stands; a
+line the stylesheet writes by itself is made in a mode, so that an
+element that holds paragraphs is none; the pages end with a place for
+the last empty element; and nothing a valid document holds stops the
+engine -- a reference to nothing shows its name. The text is ASCII, and
+what it takes from the document type -- a name, a value, a tip -- is
+written so that it is no markup to the parser that reads a stylesheet.
+
+THE APPLICATION sets a document with it where its directory has no
+stylesheet: none named when the program is started, none in the
+directory's settings, no copy of the outfit for DocBook and no file
+`.dsl` to choose from (where it has some, the list of them offers
+"none of them: a stylesheet made from the document type"). The document
+type is read, the stylesheet made -- for a DocBook document with
+DocBook's hints laid under -- and laid before the engine and the language
+server under the name of the document type beside the document
+(`memo.dsl`; a name no file has), AS IF IT WERE A FILE: the document is
+edited on its pages, and the panel of the stylesheet shows and changes it
+like any other. It is no file: a line of the bar says that these pages
+are set with a stylesheet made from the document type, how many elements
+by their roles, and the button there, "keep the stylesheet", writes it
+into the directory -- as it stands in the panel, where it was changed
+there; never over a file -- and names it in the directory's settings.
+From then on it is the directory's stylesheet. Until then the page makes
+it again each time it is opened, from the document type as it is then.
+And AN XML DOCUMENT NEEDS NO DECLARATION NAMED: where none is, a file
+`xml.dcl` beside the document or at the top of the directory is taken,
+and without one the page's own -- a directory with a document type and a
+document is all the application needs. WHAT HOLDS NOTHING COMES AND GOES
+AS A WHOLE there: where no handles are written for a document (no
+`dazy.json` beside it, and not DocBook's), the elements its document type
+declares EMPTY -- but for the one the hints call a break -- are what the
+handles call `atomic`: a click on the name one of them shows selects it,
+and one key takes it away.
+
+Held in `tests/web/plain.mjs`, for five document types: the letter of the
+fixtures, which says nothing, and the same with hints; the memo of the
+book's examples with its hints; a report written there that uses every
+role, with its hints and without; and DocBook as `docbook/dazy.dtd`
+declares it, with DocBook's hints laid under. Of each: the stylesheet is
+ASCII and no markup, has a rule for every element and for nothing else,
+and is the same text when it is made again; the engine sets the document
+without a message; dazzle's language server for DSSSL finds no problem
+in it, not a definition that is not used; every element that takes text
+has a place on the pages, without content and with a text in it; and an
+editor types, splits and joins on those pages, lays marks, makes a list,
+a table and a section -- with an engine that sets the whole document and
+with one that keeps what it made --, each command valid, its caret on a
+page, the pages shown those of the file as it is written. With python3 a
+document for each of DocBook's 412 elements (`docbook/tests/every-element.py`)
+is set without a message, and each of its 196 elements that take text is
+asked for its place. `tests/app.mjs` holds the keeping: the stylesheet
+sets the letter while it is no file, is written into the directory, never
+over a file, and named in its settings. In Chrome, at copies of a memo, a
+report and the fixtures: a directory of a document type and a document
+opened, set and typed into; the stylesheet shown in its panel without a
+problem, changed there, and kept as it stood; the page opened anew with
+it as the directory's; "none of them" in a directory that has
+stylesheets; and a click on the name of an element that holds nothing,
+which selects it, the Backspace key, which takes it away, and "undo".
+
+Not here: numbers before headings and items counted through lists; a
+table of contents, running heads, footnotes at the foot of the page; an
+element hidden because it is said ABOUT the document -- everything a
+document holds is on its pages; the columns of a table by what the
+document says of them, cells that span, a head set again on the next
+page, and what stands among the rows of a table and is no row (not
+shown); a picture whose file is not there (nothing is shown, and no
+message), and an image by anything but a role with `src`; a link to an
+address (the editor follows those itself); a term with its explanation,
+and whatever else the roles have no word for -- such elements are set by
+what they hold. DocBook's hints say no table and no picture: a DocBook
+table is paragraphs in the stylesheet made for it, and DocBook has
+stylesheets of its own. The heading of what holds sections is one size
+for a book, a part and a chapter. The stylesheet is made for the
+document at hand: another document of the type, whose document element
+stands only in lines there (a document that is one `em`), is set as a
+line that is no paragraph of its own. The names of elements beyond ASCII are written as
+they are, and the file is then no ASCII. The stylesheet is not made
+again when the document type changes while a document is open, and one
+that was kept is never made again: it is a file, and whoever changes the
+document type changes it. The page says of a hint that names a role the
+editor has no command for only in the console.
+
   be a title alone, so a glossary, an index and a table of contents are
   among what can be laid around a paragraph.
 - **A counted list says how it counts**: `orderedlist` has its
@@ -1532,18 +1679,21 @@ Enter key or a new section 10 to 40 ms more of 70 to 280 -- measured with
 an engine that read the document type again for a change that is more than
 text; one of 2026-12-24 or newer does not.
 
-Not here: **stylesheets for it** -- the pages are made by the DSSSL
-stylesheets written for DocBook 4, which know nothing of what came later
-(the 28 new elements are set as their text, in red, as those
-stylesheets set whatever they have no rule for) and stop at a `formalpara`
-whose title is empty, so that one does not come in from the catalogue: it
-is taken back, and the engine's message is said. The application does not
+The stylesheets written for it are "DocBook's stylesheets", below. The
+DocBook DSSSL Stylesheets 1.79 set it too, as far as DocBook 4 goes, for
+which they were written: they know nothing of what came later (the 28 new
+elements are set as their text, in red, as those stylesheets set whatever
+they have no rule for) and stop at a `formalpara` whose title is empty, so
+that under them one does not come in from the catalogue: it is taken back,
+and the engine's message is said.
+
+Not here: the application does not
 lay this DTD under a document: a document names it itself, with a copy
 beside it. The hints are still laid under by the name of the document
-element, whatever document type it has. Nothing copies the DTD or
-stylesheets into the directory of a book, and nothing says that a copy
-there is older than this one. The Schematron rules of DocBook are held
-nowhere.
+element, whatever document type it has. (What copies the DTD and the
+stylesheets into the directory of a book, and says that a copy there is
+older than this one: "The outfit for DocBook", below.) The Schematron rules
+of DocBook are held nowhere.
 
 ## DocBook's stylesheets
 
@@ -1592,8 +1742,9 @@ iii; line numbers in listings and callout areas; an index made from
 some eighty parameters of 1.79 (listed in `docbook/dsssl/README.md`); a
 rule of their own for 83 of the 412 elements, which the `default` rule sets
 readably and so that they can be edited, and nothing more; MathML edited
-on the page. The application does not lay these stylesheets under a
-document yet: a document names its stylesheet, as before; and its handles
+on the page. The application sets a document with these stylesheets where
+its directory has a copy of them ("The outfit for DocBook", below) and lays
+none under a document of a directory that has not; and its handles
 say of an index term that it goes as a whole, so the parts of one that is
 shown are written on the page only by an editor whose handles do not.
 
@@ -1631,6 +1782,115 @@ skipped by name where that is not there. The chapters of these parts are
 made from templates in `book/src/` by `book/tools/build.py`, which takes
 every listing from those files and some of the outputs from what was
 recorded (`--check` says whether a chapter is what its template gives); a
+## The outfit for DocBook
+
+What a DocBook document is read, set and edited with is an OUTFIT, and a
+book keeps a COPY of it in its own directory: the document type
+(`docbook/dazy.dtd`), the SGML declaration for XML (`docbook/xml.dcl`), the
+catalogue that names both (`docbook/catalog`), the stylesheets
+(`docbook/dsssl/`: `dazy.dsl`, the files it is made of, the two stylesheets
+over it, their README) and the hints for whoever edits
+(`app/handles/docbook.ed`) -- files that print with dazzle alone. Nothing
+of the editor is among them, and the document type needs no character sets
+beside it. A book is set with ITS copy, in a terminal and in
+the application: the page that was edited stays the page that is printed,
+whatever dazy has meanwhile.
+
+- **A stamp says what a copy is** (`docbook/dazy.outfit`, copied with it):
+  the version -- a number that counts up, one for every outfit that is
+  committed and differs --, the day, and every file with the SHA-256 of its
+  text, a line end of two characters counted as one, so that a checkout
+  which converts line ends has changed nothing. By its stamp a copy is
+  found in a directory, held against a newer outfit, and known to be
+  UNCHANGED: every file it names lies there as it was written.
+- **A script writes it**: `python3 docbook/outfit.py <directory>` (python3
+  and nothing else) lays the outfit into a directory that has none, and in
+  the place of an older copy that is unchanged -- saying what changed, what
+  is new and what went, which it takes away --; where the copy is this
+  outfit already it writes nothing. It says how a document is set with the
+  copy (`dazzle -t pdf -o book.pdf -d <directory>/dsssl/dazy.dsl
+  <directory>/xml.dcl book.xml`) and how a document names its document
+  type there; a document that names it by the public identifier alone is
+  set too, through the copy's catalogue. `--check <directory>` says what
+  lies there. The repository of a book runs it again to take a newer
+  outfit.
+- **A changed copy is left as it is.** What a book wants otherwise it says
+  in a stylesheet of its own over `dsssl/dazy.dsl`, not in the copy: a copy
+  in which a file is not what its stamp says, or is gone, is named with
+  those files, nothing is written, and the status is 1. Nothing is written
+  either into a directory without a stamp that has other files of these
+  names, over a copy that is newer, or from an outfit whose own stamp does
+  not hold. A copy half written -- some files the newer ones, the stamp the
+  old -- is taken on, not held for a changed one.
+- **The stamp goes on with the files**: `outfit.py --stamp` writes it anew
+  where a file of the outfit changed, with the next version -- once
+  between two commits, however often it is stamped while the files are
+  worked on --, and `docbook/tests/run.sh` fails where a file changed and
+  the stamp did not.
+- **The application sets a book with the copy in its directory**: where no
+  stylesheet is named and the directory has none outside the copy, the
+  copy's `dsssl/dazy.dsl` sets the document; where no declaration is named
+  its `xml.dcl` is read before the document; and its hints are laid under
+  a DocBook document -- by where the two lie: the copy beside the document
+  or beside a directory the document is in, of several the nearest. The
+  line under the bar says the version of every copy in the directory, and
+  the files of one that were changed. The files a copy's stylesheet is
+  made of are not among the stylesheets the page offers to choose from.
+- **It says when dazy has a newer outfit, and writes it only when it is
+  asked to**: `app/build.sh` lays the outfit into what it builds, and the
+  page holds the copies of the directory against it (`app/page/outfit.mjs`).
+  A newer one is said in a line of the bar, with two buttons: "take version
+  2" writes it in the place of the copy and opens the document anew -- a
+  document that is not saved is to be saved first --, "not now" puts the
+  line away until the next outfit. Until then the pages are the copy's.
+  Over a changed copy there is no such button: the line names the files
+  that differ, and they stay. A copy newer than the application's outfit
+  is said and not touched.
+- **A directory without anything gets a book**: where a directory has no
+  document, a button lays the outfit into `docbook/` and makes `book.xml`
+  -- a book of one chapter of one paragraph with nothing in them, which
+  names its document type in the copy --, and the page opens it, the caret
+  in its title. Where a directory has documents and no stylesheet is
+  known, a button lays the outfit alone: beside the stylesheets to choose
+  from, and -- where the directory has none, and a DocBook document is
+  set with a stylesheet made from its document type -- in the line of the
+  bar that says so. Nothing is written where a file of such a
+  name lies.
+
+Held by `docbook/tests/outfit.sh` (in `docbook/tests/run.sh`: the stamp;
+the script into a directory, again, over a changed copy, with a newer
+outfit made outside the repository; a document set by dazzle with a copy
+alone, the same PDF as with the outfit here) and by `tests/outfit.mjs` (in
+`tests/app.sh`: the page's part against the program, with a second program
+whose page has a newer outfit; the empty book opened by the core, set by
+the engine with its copy, typed into and saved). In a browser, at
+directories with a `git init` of their own: a book begun in an empty
+directory, its title typed and saved; a newer outfit taken, after which
+`git diff` shows the stamp and the one file that differed and the lines
+are set in the newer size; a changed copy named and left. Two books kept
+elsewhere -- 154 and 313 pages with the stylesheets they have today --
+were set at copies of their directories with a copy of the outfit laid in,
+unchanged and naming `dazy.dtd`: valid, without a message, 129 and 261
+pages, 119 and 246 with a stylesheet of their own over it; the application
+opens both with their copies.
+
+*Not here:* a file taken away by the page -- one the newer outfit has no
+longer stays in the directory when the application takes it, is named, and
+is the copy's no longer (the script takes it away); a copy written over on
+demand -- a changed copy is taken away by hand before the outfit is written
+anew; the script in what `app/build.sh` builds -- whoever has the
+application without this repository takes a newer outfit with its button;
+an outfit for another document type (the stamp knows one name, DocBook);
+the handles (`app/handles/docbook.json`), which are the application's and
+not the copy's; a book begun under another name, in another language or
+as an article. A document in a directory below the one that is open, which
+names its document type by a path from where it lies, is not set by the
+editor: it hands the engine the document at the top of the directory -- a
+book the page begins lies there. Two copies written from a tree that was
+not committed may have one version and differ. And the books that are to
+keep such copies -- this repository's own in `book/` among them -- are not
+moved to one yet.
+
 chapter without a template is written by hand. An outline still, a
 paragraph a chapter and a remark that
 says what is to come: the chapters on DocBook's document type and

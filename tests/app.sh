@@ -3,7 +3,11 @@
 # that serves it (app/serve.scaly) started at a copy of tests/data, and
 # tests/app.mjs under node as the page behind it; and tests/open.mjs, which
 # starts it itself -- without a directory, with a second one, from a
-# "terminal" -- to open directories as an editor of code does.
+# "terminal" -- to open directories as an editor of code does; and
+# tests/outfit.mjs, which starts it at directories without anything -- the
+# outfit for DocBook laid there, held against a newer one, an empty book
+# begun (SKIPPED by name where the build has no outfit: a file of it
+# changed and its stamp did not).
 # What the program keeps for the user it keeps in a directory of the test
 # (XDG_CONFIG_HOME), never in the user's own.
 #
@@ -60,4 +64,6 @@ if [ -z "$address" ]; then echo "dazy-app: FAIL (the program did not say its add
 app=$?
 "$NODE" --no-warnings tests/open.mjs "$WORK/app" tests/data "$WORK/open"
 open=$?
-[ "$app" -eq 0 ] && [ "$open" -eq 0 ]
+"$NODE" --no-warnings tests/outfit.mjs "$WORK/app" "$WORK/outfit"
+outfit=$?
+[ "$app" -eq 0 ] && [ "$open" -eq 0 ] && [ "$outfit" -eq 0 ]

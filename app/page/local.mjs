@@ -27,12 +27,21 @@
 // it stands at its places; "its rules" goes from the element the caret is
 // in to the rules that can be for it, "on the pages" marks what a rule can
 // be for. The texts are written into their files with the panel's save.
+//
+// A DIRECTORY WITHOUT A STYLESHEET is set with one MADE from the document
+// type of its document (plain.mjs): out of what the document type declares
+// and what it says its elements are for. The page says so in a line of
+// its bar, and the button there writes the stylesheet into the directory
+// -- from then on it is the directory's, a file like any other. And an
+// XML document for which no SGML declaration is named is read with the
+// one this page has.
 import { MemoryFiles } from './wasi.mjs';
 import { Core, LOCKED, ATOMIC, REFUSED, INVALID } from './core.mjs';
 import { Session } from './engine.mjs';
 import { Editor, prolog_of, FILE_WHY } from './editor.mjs';
 import { View } from './view.mjs';
 import { Desk, Texts, Watch, is_read, fonts_wanted } from './desk.mjs';
+import { Outfit } from './outfit.mjs';
 import { EngineBeside } from './beside.mjs';
 import { bar } from './bar.mjs';
 import { element_bar } from './elements.mjs';
@@ -132,8 +141,61 @@ try {
     document.addEventListener('keydown', event => { if (event.key === 'Escape' && !panel.hidden) close(); });
   }
   let name = asked.get('document') ?? config.document;
-  const stylesheet = asked.get('stylesheet') ?? config.stylesheet;
-  const declaration = asked.get('declaration') ?? config.declaration;
+  let stylesheet = asked.get('stylesheet') ?? config.stylesheet;
+  let declaration = asked.get('declaration') ?? config.declaration;
+  // THE OUTFIT FOR DOCBOOK (outfit.mjs): a book keeps a copy of what it is
+  // read, set and edited with in its own directory -- docbook/outfit.py
+  // writes one, known by its stamp --, and is set with THAT copy, by where
+  // it lies: where no stylesheet is named and the directory has none
+  // outside the copy, the copy's dsssl/dazy.dsl sets the document, and
+  // where no declaration is named its xml.dcl is read before it. What this
+  // page has of a newer outfit it SAYS, further down; it writes one into
+  // the directory only for a button.
+  const outfit = new Outfit(desk);
+  let copies = [], parts = new Set(), has_xml = true;
+  if (directory) {
+    try {
+      const lying = await desk.tree();
+      has_xml = lying.some(([path]) => /\.xml$/i.test(path));
+      copies = await outfit.copies(lying);
+      parts = await outfit.parts(copies);
+      const near = Outfit.nearest(copies, name);
+      const in_copy = path => copies.some(copy => copy.at === '' || path.startsWith(copy.at + '/'));
+      if (near && !stylesheet && !lying.some(([path]) => /\.(dsl|dsssl)$/i.test(path) && !in_copy(path))) stylesheet = Outfit.file(near, 'dsssl/dazy.dsl');
+      if (near && !declaration) declaration = Outfit.file(near, 'xml.dcl');
+    } catch (error) { console.error(error); }
+  }
+  // NO STYLESHEET -- none named, none kept in the directory's settings, no
+  // copy of the outfit, and no file .dsl in the directory to choose from:
+  // the document is set with one MADE from its document type (further
+  // down, where the document is opened). `?made` asks for that though the
+  // directory has stylesheets.
+  let making = false;
+  if (directory && !stylesheet) {
+    try { making = asked.has('made') || !(await desk.tree()).some(([path]) => /\.(dsl|dsssl)$/i.test(path)); } catch (error) { console.error(error); }
+  }
+  // a button that has the outfit written into the directory -- with a
+  // book begun, or by itself --, where this page has one: the page is
+  // opened anew when it is done, and says why where it is not
+  const offer = async (into, label, command) => {
+    const own = await outfit.own().catch(() => null);
+    if (!own) return;
+    const button = document.createElement('button'), note = document.createElement('span');
+    button.type = 'button';
+    button.textContent = label(own);
+    note.className = 'note';
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      let result = { done: false, why: 'failed', names: [] };
+      try { result = await command(); } catch (error) { console.error(error); }
+      if (result.done) location.reload();
+      else { button.disabled = false; note.textContent = `not done: ${Outfit.why(result)}`; }
+    });
+    const row = document.createElement('div');
+    row.append(button, note);
+    into.append(row);
+  };
+  const offer_book = into => offer(into, own => `begin a book here: book.xml, and the outfit for DocBook (version ${own.version}) in docbook/`, () => outfit.begin());
   // (a document of the directory as an address of this page)
   const document_at = path => {
     const to = new URLSearchParams(location.search);
@@ -144,7 +206,7 @@ try {
   // memory, by the directory's key -- nothing of it is written into the
   // directory)
   const kept_document = () => { try { return localStorage.getItem(`dazy.document.${directory.key}`) ?? ''; } catch { return ''; } };
-  if (directory && stylesheet && !name) {
+  if (directory && (stylesheet || making) && !name) {
     // no document named: the one the directory has is opened, and of
     // several each is a link
     said.textContent = 'looking for the documents of the directory';
@@ -163,6 +225,8 @@ try {
         link.textContent = path;
         said.appendChild(link);
       }
+      // (a directory without a document: an empty book begun there)
+      if (found.length === 0) await offer_book(said);
     }
   }
   if (!directory) {
@@ -176,11 +240,12 @@ try {
     // (the bar is a document's)
     document.getElementById('top').hidden = true;
     await fill_directories(list);
-  } else if (!stylesheet) {
+  } else if (!stylesheet && !making) {
     // NO STYLESHEET KNOWN: those of the directory to choose from, and the
     // one chosen is the directory's from then on (its .dazy/settings.json)
     document.title = `${name_of(directory.path)} — dazy`;
-    const sheets = (await desk.tree()).map(([path]) => path).filter(path => /\.(dsl|dsssl)$/i.test(path))
+    // (not the files a copy of the outfit's stylesheet is made of)
+    const sheets = (await desk.tree()).map(([path]) => path).filter(path => /\.(dsl|dsssl)$/i.test(path) && !parts.has(path))
       .sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b));
     said.textContent = sheets.length > 0 ? 'The stylesheet this directory is set with -- chosen once, and kept in its .dazy/settings.json:'
       : 'The directory has no stylesheet (a file .dsl): a document is edited as the page a stylesheet makes of it.';
@@ -195,6 +260,18 @@ try {
       });
       said.appendChild(link);
     }
+    // (or none of them: one made from the document type)
+    if (has_xml && sheets.length > 0) {
+      const link = document.createElement('a'), to = new URLSearchParams(location.search);
+      to.set('made', '');
+      link.href = `?${to}`;
+      link.textContent = 'none of them: a stylesheet made from the document type';
+      said.appendChild(link);
+    }
+    // (and where it has no copy of the outfit for DocBook: that laid there,
+    // in a directory without anything with a book begun)
+    if (!has_xml) await offer_book(said);
+    else if (copies.length === 0) await offer(said, own => `lay the outfit for DocBook here (version ${own.version}, into docbook/): a DocBook document is then set with its stylesheets`, () => outfit.lay('docbook'));
   } else if (!name) {
     document.title = `${name_of(directory.path)} — dazy`;
   } else {
@@ -205,8 +282,51 @@ try {
     const { files, left, tree } = await desk.files({ told: (read, all) => { said.textContent = `reading the directory: ${read} of ${all} files`; } });
     if (!files['/work/' + name]) throw new Error(`${name} is not in the directory${left.includes(name) ? ' as a file this page reads (too large?)' : ''}`);
     const read_ms = Math.round(performance.now() - started);
+    // AN XML DOCUMENT IS READ WITH THE SGML DECLARATION FOR XML. Where none
+    // is named -- at the start, in the directory's settings, by a copy of
+    // the outfit --, a file xml.dcl beside the document or at the top of
+    // the directory is taken, and without one the page's own, laid before
+    // the libraries: a directory needs none to have its documents read.
+    let own_declaration = false;
+    if (!declaration && /^\uFEFF?\s*<\?xml\s/.test(new TextDecoder().decode(files['/work/' + name].subarray(0, 200)))) {
+      const beside_it = name.slice(0, name.lastIndexOf('/') + 1) + 'xml.dcl';
+      if (files['/work/' + beside_it]) declaration = beside_it;
+      else if (files['/work/xml.dcl']) declaration = 'xml.dcl';
+      else {
+        const own = await fetch('xml.dcl');
+        if (own.ok) {
+          files['/work/.dazy-xml.dcl'] = new Uint8Array(await own.arrayBuffer());
+          declaration = '.dazy-xml.dcl';
+          own_declaration = true;
+        }
+      }
+    }
     said.textContent = `opening ${name}`;
     const core = new Core(await WebAssembly.compileStreaming(fetch('core.wasm')), { cwd: '/work', files: new MemoryFiles(files) });
+    // THE STYLESHEET IS MADE where the directory has none (`making`): the
+    // document type is read, and out of what it declares and what it says
+    // its elements are for -- a DocBook document has DocBook's hints laid
+    // under -- comes the text of a stylesheet (plain.mjs). It is laid
+    // before the libraries under the name of the document type, beside the
+    // document, as if it were a file: the engine sets with it, the panel
+    // shows and changes it. It is a file of the directory only when the
+    // button "keep the stylesheet" has written it.
+    let made = null;
+    if (making) {
+      said.textContent = `making a stylesheet from the document type of ${name}`;
+      const first = await core.open(name, { declaration });
+      if (first.status !== 0) throw new Error(`${name} is not opened (${first.status})\n${first.messages}`);
+      const { plain_of } = await import('./plain.mjs');
+      const of_docbook = DOCBOOK.has((/<!DOCTYPE\s+([^\s>\[]+)/.exec(new TextDecoder().decode(files['/work/' + name])) ?? [])[1]);
+      const sheet_made = await plain_of(core, { under: of_docbook ? lines_of(await (await fetch('handles/docbook.ed')).text()) : null });
+      const beside_document = name.slice(0, name.lastIndexOf('/') + 1), type = (sheet_made.doctype || 'document').replace(/[^\w.-]/g, '-');
+      stylesheet = `${beside_document}${type}.dsl`;
+      for (let n = 2; files['/work/' + stylesheet]; n++) stylesheet = `${beside_document}${type}-${n}.dsl`;
+      files['/work/' + stylesheet] = new TextEncoder().encode(sheet_made.text);
+      core.files.write('/work/' + stylesheet, files['/work/' + stylesheet]);
+      for (const line of sheet_made.left) console.warn('the stylesheet made: nothing is made of ' + line);
+      made = { kept: false, docbook: of_docbook, ...sheet_made.made };
+    }
     // the engine beside the page, in a worker (?engine=here: in the page itself)
     const engine_module = await WebAssembly.compileStreaming(fetch('engine.wasm'));
     // THE FONTS OF THIS MACHINE: the files of the families the stylesheets
@@ -260,7 +380,10 @@ try {
     // DocBook's handles.
     let hints = null;
     const docbook = DOCBOOK.has((/<!DOCTYPE\s+([^\s>\[]+)/.exec(text) ?? [])[1]);
-    const laid_under = docbook ? lines_of(await (await fetch('handles/docbook.ed')).text()) : null;
+    // (those of the copy of the outfit the document is set with, where it has one)
+    const near_copy = docbook ? Outfit.nearest(copies, name) : null;
+    const copy_hints = near_copy ? files['/work/' + Outfit.file(near_copy, 'docbook.ed')] ?? null : null;
+    const laid_under = docbook ? lines_of(copy_hints ? new TextDecoder().decode(copy_hints) : await (await fetch('handles/docbook.ed')).text()) : null;
     if ((await core.open(name, { declaration })).status === 0) hints = await hints_of(core, { under: laid_under });
     if (hints) {
       const made = hints.handles;
@@ -269,7 +392,16 @@ try {
       const wrong = hints.errors.length + hints.warnings.length;
       for (const line of hints.errors) console.error('hint: ' + line);
       for (const line of [...hints.warnings, ...hints.left.map(l => 'nothing is made of ' + l)]) console.warn('hint: ' + line);
-      handles_said += `; ${hints.own ? 'the document type\'s hints' : 'hints: DocBook\'s'}${wrong > 0 ? ` (${wrong} of them to look at: the console)` : ''}`;
+      handles_said += `; ${hints.own ? 'the document type\'s hints' : copy_hints ? 'hints: the outfit\'s' : 'hints: DocBook\'s'}${wrong > 0 ? ` (${wrong} of them to look at: the console)` : ''}`;
+    }
+    // WHAT HOLDS NOTHING COMES AND GOES AS A WHOLE where no handles were
+    // written for the document (no dazy.json beside it, and not
+    // DocBook's): the elements its document type declares EMPTY -- but
+    // for the one that ends a line in a paragraph -- are `atomic`. A
+    // click on what a stylesheet shows for one of them (its name, in a
+    // stylesheet that was made) selects it, and one key takes it away.
+    if (!files['/work/' + handles_name] && !docbook && handles.atomic === undefined) {
+      try { handles.atomic = (await core.elements_declared()).filter(e => e.content === 'empty' && e.name !== handles.line_break).map(e => e.name); } catch { /* the document is not open: the editor says why */ }
     }
     const tips = tips_of(hints), icons = icons_of(hints, handles);
     // (what is in no language of its own is in the one `?language=` names,
@@ -446,10 +578,67 @@ try {
     // (and what is told after every command, of the place the caret begins at)
     await view.run(() => {});
     const pages = editor.description.pages.length;
-    said.textContent = `${name}, set by ${stylesheet}: ${pages} page${pages === 1 ? '' : 's'}; the directory read in ${read_ms} ms, the document opened and set in ${open_ms} ms`
+    said.textContent = `${name}, set by ${made ? `${stylesheet}, a stylesheet made from the document type (no file yet)` : stylesheet}: ${pages} page${pages === 1 ? '' : 's'}; the directory read in ${read_ms} ms, the document opened and set in ${open_ms} ms`
       + `; ${families.length > 0 ? `the fonts of this machine (${families.join(', ')})` : 'the standard fonts'}`
       + (held ? `; saved into ${texts.paths.length === 1 ? 'its file' : `its ${texts.paths.length} files`}${handles_said}`
         : `\nNOT SAVED IN PLACE: the files are not held -- ${WHY[texts.why.why] ?? texts.why.why}${texts.why.path ? ` (${texts.why.path}, byte ${texts.why.at})` : ''}`);
+    // THE OUTFIT OF THE DIRECTORY, said: the version of each copy, what was
+    // changed in it, and whether this page has a newer or an older one.
+    // The document is set with the copy either way. A newer outfit is
+    // offered in a line of the bar -- for this version until it is taken
+    // or put off -- and written only for its button, never over a copy
+    // that was changed; the document is then opened anew.
+    try {
+      const own = await outfit.own(), line = document.getElementById('outfit'), notes = [];
+      const put_off = `dazy.outfit.${directory.key}`;
+      for (const copy of copies) {
+        const state = await outfit.state(copy.at, path => files['/work/' + path] ?? null);
+        if (!state) continue;
+        const at = `${copy.at || '.'}/`;
+        notes.push(`version ${state.version} of ${state.date} in ${at}`
+          + (state.changed.length ? ` -- CHANGED there: ${state.changed.join(', ')}` : '')
+          + (state.newer ? ` -- dazy has version ${state.has}` : state.older ? ` -- newer than the one this dazy has, ${state.has}` : ''));
+        let before = '';
+        try { before = localStorage.getItem(put_off) ?? ''; } catch { /* a browser that keeps nothing */ }
+        if (!state.newer || before === `${copy.at}:${state.has}`) continue;
+        const row = document.createElement('div'), text = document.createElement('span');
+        text.textContent = `dazy has a newer outfit for DocBook, version ${own.version} of ${own.date}; these pages are set with the copy in ${at}, version ${state.version}`
+          + (state.changed.length ? ` -- which was changed (${state.changed.join(', ')}) and is not written over: what a book wants otherwise stands in a stylesheet of its own over dsssl/dazy.dsl` : '');
+        row.appendChild(text);
+        const choice = (label, title, command) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = label;
+          b.title = title;
+          b.addEventListener('mousedown', event => event.preventDefault());
+          b.addEventListener('click', () => command(b));
+          row.appendChild(b);
+        };
+        if (state.changed.length === 0) choice(`take version ${own.version}`, `Write the newer outfit into ${at} and open the document anew`, async button => {
+          if (changed || sheet_changed()) { tell('save first: with the newer outfit the document is opened anew', 'wrong'); return; }
+          button.disabled = true;
+          // (the page's own writing is nothing to take in)
+          saving = true;
+          let result = { done: false, why: 'failed', names: [] };
+          try { result = await outfit.lay(copy.at); } catch (error) { console.error(error); }
+          saving = false;
+          if (result.done) { leaving = true; location.reload(); return; }
+          button.disabled = false;
+          tell(`the outfit is not taken: ${Outfit.why(result)}`, 'wrong');
+        });
+        choice('not now', 'Leave the copy as it is; this line comes again with the next outfit', () => {
+          try { localStorage.setItem(put_off, `${copy.at}:${state.has}`); } catch { /* as above */ }
+          row.remove();
+          if (line.childElementCount === 0) line.hidden = true;
+          under();
+          view.input.focus({ preventScroll: true });
+        });
+        line.appendChild(row);
+        line.hidden = false;
+      }
+      if (notes.length > 0) said.textContent += `; the outfit for DocBook: ${notes.join('; ')}`;
+      under();
+    } catch (error) { console.error(error); }
     // finding and replacing (Ctrl+F, Cmd+F)
     finder(document.getElementById('find'), editor, view);
     // (also where the keys are not in the text: the page was just opened)
@@ -513,6 +702,45 @@ try {
     // what it said stands at its places. The texts are written with the
     // panel's own save, never over a file another hand wrote meanwhile.
     const sheet_root = document.getElementById('sheet'), sheet_button = document.getElementById('sheet-button'), rules_button = document.getElementById('rules-button');
+    // THE STYLESHEET THAT WAS MADE IS KEPT for a button: written into the
+    // directory as the file it is named as here -- one that is not there;
+    // never over a file --, and named in the directory's settings as the
+    // stylesheet it is set with. Until then a line of the bar says what
+    // these pages are set with; the page makes the stylesheet again each
+    // time it is opened, from the document type as it is then.
+    const made_line = document.getElementById('made');
+    const keep_made = async bytes => {
+      if (!await desk.make(stylesheet, bytes)) return false;
+      made.kept = true;
+      files['/work/' + stylesheet] = bytes;
+      const settled = await desk.settle({ stylesheet });
+      if (made_line) made_line.hidden = true;
+      under();
+      tell(`the stylesheet is the file ${stylesheet} now${settled ? ' -- the stylesheet this directory is set with' : ', but NOT kept as the directory\'s: its settings were not written'}`, settled ? '' : 'wrong');
+      return true;
+    };
+    if (made && made_line) {
+      const text = document.createElement('span'), keep = document.createElement('button');
+      const by_roles = made.roles > 0 ? `${made.roles} of its elements by what the document type says they are for, the others` : 'its elements';
+      text.textContent = `these pages are set with a stylesheet made from the document type -- ${by_roles} by what they hold -- and it is no file yet:`;
+      keep.type = 'button';
+      keep.textContent = `keep the stylesheet (${stylesheet})`;
+      keep.title = 'Write the stylesheet into the directory: it is then the stylesheet this directory is set with, to be changed like any other';
+      keep.addEventListener('mousedown', event => event.preventDefault());
+      keep.addEventListener('click', async () => {
+        keep.disabled = true;
+        // (with its text changed in the panel: as it stands there, through the panel's save)
+        if (sheet && sheet.sheets.changed().includes(stylesheet)) await save_sheet();
+        else if (!await keep_made(sheet ? sheet.coupled.bytes(stylesheet) : files['/work/' + stylesheet])) tell(`the stylesheet is not written: there is a file ${stylesheet}, or the directory does not take it`, 'wrong');
+        keep.disabled = made.kept;
+        view.input.focus({ preventScroll: true });
+      });
+      made_line.replaceChildren(text, keep);
+      // (a DocBook document has stylesheets of its own: the outfit)
+      if (made.docbook && copies.length === 0) await offer(made_line, own => `or lay the outfit for DocBook here (version ${own.version}, into docbook/), which has DocBook's own stylesheets`, () => outfit.lay('docbook'));
+      made_line.hidden = false;
+      under();
+    }
     let sheet_starting = null, applying = 0, sheet_server = null;
     const uri_of = path => 'file://' + ('/work/' + path).split('/').map(encodeURIComponent).join('/');
     // what the server reads: the files of the directory that can be text of a stylesheet or a document type
@@ -581,7 +809,8 @@ try {
         engine, editor,
         run: command => view.run(command),
         read: path => desk.read(path),
-        write: (path, bytes) => desk.write(path, bytes),
+        // (the stylesheet that was made is no file yet: saving it keeps it)
+        write: (path, bytes) => (made && !made.kept && path === stylesheet ? keep_made(bytes) : desk.write(path, bytes)),
         // (what was written is what lies there: the page's own writing is nothing to take in)
         wrote: (path, bytes) => { files['/work/' + path] = bytes; sheet_server.files.write('/work/' + path, bytes); },
       });
@@ -677,8 +906,9 @@ try {
       chooser.addEventListener('change', () => {
         const to = new URLSearchParams(location.search);
         to.set('document', chooser.value);
-        to.set('stylesheet', stylesheet);
-        if (declaration) to.set('declaration', declaration);
+        // (not one that was made and is no file: the next document has its own made)
+        if (!made || made.kept) to.set('stylesheet', stylesheet);
+        if (declaration && !own_declaration) to.set('declaration', declaration);
         // (if the user stays with what is not saved: the name of this one again)
         setTimeout(() => { chooser.value = name; }, 0);
         location.search = to.toString();

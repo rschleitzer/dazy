@@ -38,7 +38,10 @@
 // lines of the same, as it lies there where both changed a line, not at
 // all where it is no document --, a file that is gone from the directory
 // made again with the next save, a part in a new file with the document that names it,
-// and a stylesheet without the document being opened anew.
+// and a stylesheet without the document being opened anew; a stylesheet
+// made from the document type (plain.mjs) sets the letter while it is no
+// file, is written into the directory -- never over a file -- and named
+// in the directory's settings.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { join, resolve } from 'node:path';
@@ -591,5 +594,28 @@ check(on_disk('parts/second.xml').length === second.length + 1 && on_disk('parts
   check(existsSync(join(directory, 'chapters', 'first.xml')), 'and the chapter\'s file lies where it lay: it is no part of the book');
 }
 
+// ---- a directory without a stylesheet: one made from the document type, and kept ----
+// (what the page does there, local.mjs: the stylesheet lies before the
+// libraries as if it were a file, and is a file of the directory when it
+// was written -- one that was not there -- and named in its settings)
+if (directory) {
+  const { plain_of } = await load('plain.mjs');
+  const desk = new Desk(base);
+  const { files } = await desk.files();
+  const core = new Core(core_module, { cwd: '/work', files: new wasi.MemoryFiles(files) });
+  check((await core.open('letter.xml', { declaration: 'xml.dcl' })).status === 0, 'the letter is opened for its document type');
+  const made = await plain_of(core);
+  const path = 'made/letter.dsl', bytes = new TextEncoder().encode(made.text);
+  check(made.doctype === 'letter' && !(await desk.tree()).some(([lies]) => lies === path), 'a stylesheet is made from the document type of the letter, and is no file');
+  // (set with it while it is no file)
+  const before = await open(desk, 'letter.xml', path, 'xml.dcl', { ['/work/' + path]: bytes });
+  check(before.editor.description.pages.length > 0, 'the letter is set with the stylesheet that was made');
+  check(await desk.make(path, bytes) && readFileSync(join(directory, path), 'utf8') === made.text, 'kept: it is written into the directory, as the file it was named as');
+  check(!await desk.make(path, new TextEncoder().encode('another')) && readFileSync(join(directory, path), 'utf8') === made.text, 'never over a file that is there');
+  check(await desk.settle({ stylesheet: path }) && JSON.parse(readFileSync(join(directory, '.dazy', 'settings.json'), 'utf8')).stylesheet === path, 'and it is named in the settings of the directory as its stylesheet');
+  const after = await open(desk, 'letter.xml', path, 'xml.dcl');
+  check(JSON.stringify(after.editor.description) === JSON.stringify(before.editor.description), 'the letter read from the directory with it has the same pages');
+}
+
 if (failed) { console.log(`dazy-app: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-app: PASS (${checks} checks: what the server refuses; the font files it was started with, said and read, and a page set with one; a letter read from the directory through it, set, typed into and saved where it lies; a file another hand wrote left alone; keys that do not wait for their pages; a letter of three files saved into the file that changed; the PDF written beside the text; a chapter made a file of its own, its file named anew, taken out with its file and brought in again, and taken back; files that changed in the directory taken in, with what was changed here, and as they lie there where both changed the same lines; a file that is gone made again)`);
+console.log(`dazy-app: PASS (${checks} checks: what the server refuses; the font files it was started with, said and read, and a page set with one; a letter read from the directory through it, set, typed into and saved where it lies; a file another hand wrote left alone; keys that do not wait for their pages; a letter of three files saved into the file that changed; the PDF written beside the text; a chapter made a file of its own, its file named anew, taken out with its file and brought in again, and taken back; files that changed in the directory taken in, with what was changed here, and as they lie there where both changed the same lines; a file that is gone made again; a stylesheet made from the document type, written into the directory and named as its own)`);

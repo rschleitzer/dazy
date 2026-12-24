@@ -65,6 +65,7 @@ const good = `<?ed-version 1?>
 <?ed element="table" role="table"?>
 <?ed element="row" role="row"?>
 <?ed element="cell" role="cell"?>
+<?ed element="br" role="break"?>
 <?ed element="p" attr="role" value="motto" role="quote"?>
 <?ed attlist="p" attr="align" tip="Where the lines of the paragraph stand"?>
 <?ed attlist="p" attr="align"
@@ -76,6 +77,7 @@ const mistakes = [
   ['<?ed attlist="p" attr="nope" tip="x"?>', 'no attribute "nope"'],
   ['<?ed attlist="p" attr="align" value="middle" tip="x"?>', '"middle" is no value'],
   ['<?ed element="b" role="heavy"?>', 'is no role'],
+  ['<?ed element="b" role="break"?>', 'holds nothing'],
   ['<?ed element="b" colour="red"?>', 'no name this vocabulary has'],
   ['<?ed element="li" context="p" tip="x"?>', 'does not take'],
   ['<?ed element="b"?>', 'says nothing'],
@@ -103,7 +105,7 @@ if (opened.status !== 0) {
   process.exit(1);
 }
 const lines = await core.hints();
-check(lines.length === 16 + mistakes.length && lines[0] === 'ed-version 1' && !lines.some(l => l.startsWith('editor') || l.startsWith('other') || l.includes('not the document')),
+check(lines.length === 17 + mistakes.length && lines[0] === 'ed-version 1' && !lines.some(l => l.startsWith('editor') || l.startsWith('other') || l.includes('not the document')),
   `the processing instructions "ed" of the document type, and no other: ${lines.length} -- ${lines.slice(0, 2).join(' | ')}`);
 check(lines.some(l => /^ed attlist="p" attr="align"\s+value="justify"/.test(l)), 'one written over two lines is one');
 const elements = await core.elements_declared();
@@ -127,13 +129,14 @@ for (const [written, why] of mistakes) {
   check(said !== undefined && said.includes(why), `${written} is refused -- ${why}: ${said ?? hints.errors.join(' / ').slice(0, 200)}`);
 }
 check(hints.errors.length === mistakes.length && hints.warnings.length === 0, `and nothing else: ${hints.errors.length} errors, ${hints.warnings.join(' / ')}`);
-check(hints.roles.length === 11 && !hints.roles.some(r => r.role === 'heavy') && hints.roles.find(r => r.role === 'quote').values.join() === 'motto', `the roles: ${hints.roles.map(r => `${r.role}=${r.element}`).join(' ')}`);
+check(hints.roles.length === 12 && !hints.roles.some(r => r.role === 'heavy') && hints.roles.find(r => r.role === 'quote').values.join() === 'motto', `the roles: ${hints.roles.map(r => `${r.role}=${r.element}`).join(' ')}`);
 
 // ---- the handles they make: those written by hand, but for what no role says ----
 const by_hand = JSON.parse(text_of('/work/letter.json'));
 const made = hints.handles;
 check(JSON.stringify(made.marks) === JSON.stringify(by_hand.marks), `the marks: ${JSON.stringify(made.marks)}`);
 check(made.paragraph === by_hand.paragraph && JSON.stringify(made.lists) === JSON.stringify(by_hand.lists), `the paragraph and the lists: ${made.paragraph} ${JSON.stringify(made.lists)}`);
+check(made.line_break === by_hand.line_break && made.marks.break === undefined, `what ends a line in a paragraph, which is no mark: ${made.line_break}`);
 check(JSON.stringify(made.table) === JSON.stringify({ table: 'table', row: 'row', cell: 'cell' }), `the table: ${JSON.stringify(made.table)}`);
 check(JSON.stringify(made.roles) === JSON.stringify({ head: { heading: 1 } }) && made.sections === undefined, `the heading, for who reads the page: ${JSON.stringify(made.roles)}`);
 check(hints.left.length === 1 && hints.left[0].startsWith('quote'), `and what nothing is made of is said: ${hints.left.join(' / ')}`);
@@ -222,7 +225,7 @@ check(hints.left.length === 1 && hints.left[0].startsWith('quote'), `and what no
   check(h.errors.length === 1 && h.errors[0].includes('version 2') && h.version === null && h.handles.marks.bold === 'b', 'another version of the vocabulary is said');
   const parsed = parse_hint(`ed element = "a"  tip='it said "no"' ?`);
   check(parsed.wrong === null && parsed.given.element === 'a' && parsed.given.tip === 'it said "no"', `the pseudo-attributes of a hint: ${JSON.stringify(parsed)}`);
-  check(ROLES.inline.length === 8 && ROLES.block.length === 12, 'the roles of the vocabulary');
+  check(ROLES.inline.length === 9 && ROLES.block.length === 12, 'the roles of the vocabulary');
 }
 
 // ---- the icons of the roles ----
@@ -232,7 +235,7 @@ check(hints.left.length === 1 && hints.left[0].startsWith('quote'), `and what no
   const icons = icons_of(hints, hints.handles);
   check(icons.marks.map(m => m.handle).join() === 'bold,italic' && icons.marks[0].plain && icons.marks[0].element === 'b' && icons.marks[0].svg === ICONS.bold
     && icons.marks[0].title === 'bold (b): Heavy: what must not be missed', `the marks that are roles, with their icons and what they are: ${JSON.stringify(icons.marks.map(m => m.title))}`);
-  check(icons.element('ul') === ICONS['list-unordered'] && icons.element('ol') === ICONS['list-ordered'] && icons.element('br') === null && icons_of(null) === null, 'the icon of a list, by its element; none without a role');
+  check(icons.element('ul') === ICONS['list-unordered'] && icons.element('ol') === ICONS['list-ordered'] && icons.element('br') === ICONS.break && icons.element('letter') === null && icons_of(null) === null, 'the icon of a list, by its element; none without a role');
   const other = read_hints(['ed element="b" role="bold" icon="heading"'], { elements });
   check(icons_of(other, { marks: { bold: 'b' } }).marks[0].svg === ICONS.heading, 'a hint may name another icon than its role\'s');
 }

@@ -15,6 +15,8 @@
 # server for DSSSL (dssslls.wasm, dssslls.mjs: dazzle's web/build.sh
 # dssslls), with which the page shows the stylesheet beside the pages;
 # without it the page has no such panel.
+# And under page/outfit/docbook the outfit for DocBook as docbook/outfit.py
+# writes it (needs python3; without it the page knows of no outfit).
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 OUT="${1:?usage: app/build.sh out-dir [scaly-binary]}"
@@ -53,8 +55,21 @@ fi
 pages="$engine/pages.mjs"
 [ -f "$pages" ] || pages="$dazzle/web/dazzle/pages.mjs"
 cp "$pages" "$OUT/page/pages.mjs" || { echo "app: FAIL -- no pages.mjs (dazzle's web/dazzle/pages.mjs)"; exit 1; }
-cp web/geometry.mjs web/blocks.mjs web/clipboard.mjs web/editor.mjs web/view.mjs web/bar.mjs web/elements.mjs web/path.mjs web/tree.mjs web/words.mjs web/find.mjs web/hints.mjs web/icons.mjs web/code.mjs web/sheets.mjs web/sheet.mjs web/sheet-server.mjs web/sheet-worker.mjs app/page/index.html app/page/local.mjs app/page/desk.mjs app/page/merge.mjs app/page/beside.mjs app/page/engine-worker.mjs "$OUT/page/" || exit 1
+cp web/geometry.mjs web/blocks.mjs web/clipboard.mjs web/editor.mjs web/view.mjs web/bar.mjs web/elements.mjs web/path.mjs web/tree.mjs web/words.mjs web/find.mjs web/hints.mjs web/icons.mjs web/plain.mjs web/code.mjs web/sheets.mjs web/sheet.mjs web/sheet-server.mjs web/sheet-worker.mjs app/page/index.html app/page/local.mjs app/page/desk.mjs app/page/merge.mjs app/page/beside.mjs app/page/outfit.mjs app/page/engine-worker.mjs "$OUT/page/" || exit 1
 mkdir -p "$OUT/page/handles" && cp app/handles/*.json app/handles/*.ed "$OUT/page/handles/" || exit 1
+# the SGML declaration for XML: what the page reads an XML document with
+# where its directory names none
+cp docbook/xml.dcl "$OUT/page/xml.dcl" || exit 1
+# THE OUTFIT FOR DOCBOOK (docbook/outfit.py writes it, with its stamp): what
+# the page holds the copy in a book's directory against, and lays into a
+# directory when it is asked to (app/page/outfit.mjs). Without python3, or
+# where a file of the outfit changed and its stamp did not, the build has
+# none, and the page says nothing of an outfit.
+rm -rf "$OUT/page/outfit"
+if ! outfit="$(python3 -I docbook/outfit.py "$OUT/page/outfit/docbook" 2>&1)"; then
+  rm -rf "$OUT/page/outfit"
+  echo "app: the outfit for DocBook is NOT in this build -- $(echo "$outfit" | head -1)"
+fi
 cat > "$OUT/dazy" <<'SH'
 #!/bin/sh
 # dazy [<directory> [document [stylesheet [declaration]]]] -- the editor at a

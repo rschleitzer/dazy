@@ -39,6 +39,16 @@ The DTD fixes the namespaces, so a parser that reads it knows them also
 where the document does not say them. A document that is to be read
 without its DTD says them itself, as any DocBook document does.
 
+## How a book gets it
+
+A book keeps a copy in its own directory, with the stylesheets and the
+SGML declaration it is set with: `python3 outfit.py <directory>` writes
+that copy -- the outfit for DocBook, with a stamp of its version
+(`dazy.outfit`) --, says how a document is set with it by dazzle, and is
+run again when the book takes a newer one; a copy that was changed it
+leaves as it is. The README of the repository says the rest ("The outfit
+for DocBook").
+
 ## How it stands to DocBook 5.2.1
 
 **Valid is what this DTD takes, and it takes every valid DocBook 5.2.1

@@ -45,25 +45,15 @@
 # in text, one laid over text by its name and taken from it.
 # tests/web/links.mjs: the links a stylesheet makes are followed -- the
 # line of a chapter in the contents, a reference.
-# tests/web/exact.mjs: every place is its own -- a step rests at the tags
-# in a line, the caret shows where it is, what is typed stands there.
-# tests/web/hints.mjs: the processing instructions `ed` of a document type
-# -- tips and what a hand calls its elements -- read with it, held against
-# it, and made the editor's handles; DocBook's (app/handles/docbook.ed)
-# laid under a DocBook document, and held strictly against DocBook's own
-# document type (docbook/dazy.dtd); the icons of the roles.
-# tests/web/code.mjs: the text surface a stylesheet is edited on -- what it
-# tells of a change, what it takes back, what it draws.
-# tests/web/sheets.mjs: the stylesheet of a document edited beside it --
-# what the language server for DSSSL says of its texts (colours, problems,
-# what can stand at a place, definitions, the rules for an element, another
-# name), the document set again with the stylesheet as it is typed, one the
-# engine refuses, saving; SKIPPED by name where the engine's directory has
-# no language server (dssslls.wasm, dssslls.mjs).
-# docbook/tests/editor.mjs: the editor over the dazy stylesheets for DocBook
-# (docbook/dsssl) with DocBook's own document type -- every element of the
-# catalogue that takes text comes in, is typed into, emptied and taken away
-# on the page --, with an engine that sets anew and with one that keeps.
+# tests/web/plain.mjs: a stylesheet made from the document type
+# (web/plain.mjs) -- for the letter with hints and without, for the memo of
+# the book's examples, for a report that uses every role and for DocBook
+# with its hints: the engine sets the documents without a message, the
+# language server finds no problem in it, every element that takes text
+# has a place, and an editor types, splits and joins on those pages; with
+# python3, a document for every element of DocBook
+# (docbook/tests/every-element.py) is set too, else that part is SKIPPED by
+# name.
 #
 # The engine: DAZZLE_WEB names a directory with engine.wasm, engine.mjs,
 # library.mjs and wasi.mjs (what dazzle's web/build.sh dazzle <dir> writes),
@@ -171,4 +161,12 @@ sheets=$?
 docsheets=$?
 "$NODE" --no-warnings docbook/tests/editor.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json docbook/dazy.dtd docbook/dsssl kept
 [ $? -eq 0 ] || docsheets=1
-[ "$docsheets" -eq 0 ] && [ "$code" -eq 0 ] && [ "$sheets" -eq 0 ] && [ "$changes" -eq 0 ] && [ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$declared" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]
+# a stylesheet made from the document type
+every=""
+if command -v python3 > /dev/null 2>&1 && mkdir "$WORK/every" && cp docbook/dazy.dtd "$WORK/every/dazy.dtd" \
+  && python3 -I docbook/tests/every-element.py docbook/dazy.dtd "$WORK/every" > "$WORK/every.log" 2>&1; then
+  every="$WORK/every"
+fi
+"$NODE" --no-warnings tests/web/plain.mjs "$WORK/core" "$engine" tests/data book/examples/16-setup/memo book/examples/17-hints/memo/memo.ed app/handles/docbook.ed app/handles/docbook.json docbook/dazy.dtd $every
+plain=$?
+[ "$plain" -eq 0 ] && [ "$docsheets" -eq 0 ] && [ "$code" -eq 0 ] && [ "$sheets" -eq 0 ] && [ "$changes" -eq 0 ] && [ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$declared" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]

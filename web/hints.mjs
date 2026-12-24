@@ -36,8 +36,8 @@
 // are read, HELD AGAINST THE DOCUMENT TYPE -- a hint that names what is
 // not declared is a mistake, and is said --, and made what the editor
 // already takes: its handles (`handles_of`: "bold" is the element `b`,
-// the lists, the table, the sections), and the tips a bar and a card
-// show (`tips_of`).
+// the lists, the table, the sections, the break in a paragraph), and the
+// tips a bar and a card show (`tips_of`).
 //
 //   const hints = await hints_of(core);      // null: the document type says nothing
 //   const hints = await hints_of(core, { under: lines_of(text) });
@@ -51,10 +51,13 @@
 // value of an attribute; a table whose rows are not its children (CALS);
 // the roles `quote`, `image` and `figure`, which the editor has no command
 // for -- all of them are read, checked and kept (`roles`, `left`).
+//
+// The role `break` is no mark: it is the element that ends a line in a
+// paragraph (it holds nothing), the editor's `line_break`.
 
 // what a hand calls the elements: in a line of text, and paragraphs and around them
 export const ROLES = {
-  inline: ['bold', 'italic', 'underline', 'strike', 'sub', 'sup', 'code', 'link'],
+  inline: ['bold', 'italic', 'underline', 'strike', 'sub', 'sup', 'code', 'link', 'break'],
   block: ['paragraph', 'heading', 'list-ordered', 'list-unordered', 'list-item', 'quote', 'codeblock', 'table', 'row', 'cell', 'image', 'figure'],
 };
 // the vocabulary this reads (`<?ed-version 1?>`)
@@ -169,6 +172,7 @@ export function read_hints(lines, { elements = [], attributes = {}, lenient = fa
     if (src !== undefined && role !== 'image') { refuse('src= is an image\'s'); continue; }
     if (src !== undefined && !attribute(element, src)) { refuse(`"${element}" has no attribute "${src}"`); continue; }
     if (preferred !== undefined && preferred !== 'yes' && preferred !== 'no') { refuse('preferred= is "yes" or "no"'); continue; }
+    if (role === 'break' && (attr !== undefined || declared.get(element).content !== 'empty')) { refuse('a break is an element that holds nothing (EMPTY), told by its name'); continue; }
     // (the values of one attribute of one element that are one role are one way to say it)
     const same = hints.roles.find(r => r.role === role && r.element === element && r.attribute === (attr ?? null) && r.context === (context ?? null));
     if (same) {
@@ -231,10 +235,10 @@ const chosen = (hints, role, fits = () => true) => {
 
 // THE HANDLES OF THE EDITOR OUT OF THE ROLES: what `new Editor({...})`
 // and a bar take -- `marks` (a role in a line by its own name: "bold",
-// "sub"), `paragraph`, `lists` ("bullets", "numbers"), `table`,
-// `sections`, `verbatim`, `enter`, `roles` (the headings, for who reads
-// the page) and `asked` (the attributes a link must have). `left`: the
-// roles nothing is made of, a line each with why.
+// "sub"), `line_break`, `paragraph`, `lists` ("bullets", "numbers"),
+// `table`, `sections`, `verbatim`, `enter`, `roles` (the headings, for who
+// reads the page) and `asked` (the attributes a link must have). `left`:
+// the roles nothing is made of, a line each with why.
 export function handles_of(hints, { elements = [], attributes = {} } = {}) {
   const declared = new Map(elements.map(e => [e.name, e]));
   const takes = (parent, child) => { const p = declared.get(parent); return !!p && (p.content === 'any' || p.holds.includes(child)); };
@@ -243,6 +247,8 @@ export function handles_of(hints, { elements = [], attributes = {} } = {}) {
   for (const role of ROLES.inline) {
     const is = chosen(hints, role);
     if (!is) continue;
+    // (what ends a line in a paragraph is no mark)
+    if (role === 'break') { handles.line_break = is.element; continue; }
     (handles.marks ??= {})[role] = is.attribute === null ? is.element : { element: is.element, attribute: is.attribute, values: is.values };
     if (role === 'link') {
       const required = (attributes[is.element] ?? []).filter(a => a.required && a.name !== is.attribute).map(a => a.name);

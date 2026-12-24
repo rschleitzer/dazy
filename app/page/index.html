@@ -12,17 +12,23 @@
   #top button:disabled { color: #999; }
   #name { font-weight: 600; margin-right: 8px; }
   /* (the directory the page works in, and those to go to) */
-  #directory[hidden], #directories[hidden], #leave[hidden], #start[hidden], #top[hidden] { display: none; }
+  #directory[hidden], #directories[hidden], #leave[hidden], #outfit[hidden], #made[hidden], #start[hidden], #top[hidden] { display: none; }
   #directory::after { content: " ▾"; color: #777; }
   #directories { position: fixed; z-index: 30; left: 16px; top: 40px; min-width: 18em; max-width: 46em; max-height: 70vh; overflow: auto; padding: 8px; background: #fff; border: 1px solid #bbb; border-radius: 6px; box-shadow: 0 2px 10px rgba(0, 0, 0, .2); }
-  #directories button, #start button { font: inherit; padding: 3px 10px; border: 1px solid #b5b5bd; border-radius: 4px; background: #fff; }
-  #directories .note, #start .note { margin-left: 8px; color: #a14a00; }
+  #directories button, #start button, #said button { font: inherit; padding: 3px 10px; border: 1px solid #b5b5bd; border-radius: 4px; background: #fff; }
+  #directories .note, #start .note, #said .note { margin-left: 8px; color: #a14a00; }
   #directories a, #start a { display: block; padding: 3px 4px; border-radius: 4px; color: #1a3f9c; text-decoration: none; font-weight: 600; }
   #directories a:hover, #start a:hover { background: #e8eefc; }
   #directories a span, #start a span { font-weight: 400; color: #777; font-size: 12px; }
   #directories a[aria-current="true"] { color: #222; }
   #directories h4, #start h4 { margin: 10px 0 3px; font: 600 12px system-ui, sans-serif; color: #666; }
   #leave { flex: 0 0 100%; order: 3; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 0; color: #a14a00; }
+  /* (dazy has a newer outfit than the copy the directory keeps: said, and taken on the button) */
+  #outfit { flex: 0 0 100%; order: 4; color: #a14a00; }
+  #outfit div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 0; }
+  /* (the pages are set with a stylesheet made from the document type: said, and kept on the button) */
+  #made { flex: 0 0 100%; order: 5; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 4px 0; color: #a14a00; }
+  #made .note { color: #a14a00; }
   #start { padding: 24px 16px; max-width: 60em; }
   #start h1 { font-size: 20px; margin: 0 0 12px; }
   #name[hidden] { display: none; }
@@ -47,6 +53,7 @@
   #state.wrong { color: #b00020; }
   #said { padding: 8px 16px; min-height: 1.2em; white-space: pre-wrap; }
   #said a { display: block; padding: 2px 0; }
+  #said div { margin-top: 8px; }
   #pages { display: flex; flex-direction: column; align-items: safe center; overflow-x: auto; gap: 16px; padding: 16px; }
   #structure { position: fixed; left: 0; top: var(--top, 64px); bottom: 0; width: 270px; box-sizing: border-box; padding: 6px 4px 12px 6px; overflow: auto; background: #f4f4f6; border-right: 1px solid #d3d3da; z-index: 1; }
   #structure[hidden] { display: none; }
@@ -93,6 +100,8 @@
   <span id="state"></span>
   <div id="path"></div>
   <div id="leave" hidden></div>
+  <div id="outfit" hidden></div>
+  <div id="made" hidden></div>
 </div>
 <div id="directories" hidden></div>
 <div id="start" hidden></div>

@@ -38,6 +38,13 @@
 #      (The editor over these stylesheets is tests/editor.mjs, run with
 #      the editor's other tests under node.)
 #
+#   6. The outfit (outfit.sh): its stamp, ../dazy.outfit, says the files as
+#      they lie here -- it fails where a file of the outfit changed and
+#      the stamp did not (python3 docbook/outfit.py --stamp) --, and
+#      ../outfit.py writes it into a directory, takes a newer one, leaves
+#      a changed copy as it is; with the engine, a document is set with a
+#      copy alone.
+#
 # Needs python3 and xmllint. Exit status 0 when nothing failed.
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -233,6 +240,15 @@ for path in sys.argv[1:]:
   done
   [ "$count" -lt 3 ] || echo "ok    stoppers.xml set by all three: references that name nothing, numbers that are none, cells that name no column"
 fi
+
+echo
+echo "== The outfit"
+while read -r line; do
+  case "$line" in
+    FAIL*) fail "${line#FAIL  }" ;;
+    ok*|SKIPPED*) echo "$line" ;;
+  esac
+done < <("$HERE/outfit.sh" "$ENGINE" 2>&1)
 
 echo
 [ -z "$skipped" ] || echo "skipped:$skipped"
