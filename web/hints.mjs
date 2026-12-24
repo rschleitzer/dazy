@@ -29,6 +29,11 @@
 //   role       what a hand calls it (ROLES)
 //   level      of a heading: a number, or `depth` -- as deep as its context is nested
 //   src        of an image: the attribute that names the file
+//   columns    of a table: the attribute that counts its columns
+//   around     of a table: the element it comes in with, where it stands in one
+//   width      of a column: the attribute that says how wide it is
+//   name       of a column: the attribute that names it
+//   align      of a column or a cell: the attribute that says where its text stands
 //   icon       an icon other than the role's own
 //   preferred  `yes`: this one, where more than one is the role in a context
 //
@@ -36,8 +41,12 @@
 // are read, HELD AGAINST THE DOCUMENT TYPE -- a hint that names what is
 // not declared is a mistake, and is said --, and made what the editor
 // already takes: its handles (`handles_of`: "bold" is the element `b`,
-// the lists, the table, the sections, the break in a paragraph), and the
-// tips a bar and a card show (`tips_of`).
+// the lists, the list of terms, the table, the sections, the break in a
+// paragraph, what refers to another element), and the tips a bar and a
+// card show (`tips_of`). A stylesheet is made of the same roles
+// (web/plain.mjs), and some of them are said for that alone: what is the
+// head of a table, a footnote, a remark set apart, what is said about the
+// document and what stands on its title page.
 //
 //   const hints = await hints_of(core);      // null: the document type says nothing
 //   const hints = await hints_of(core, { under: lines_of(text) });
@@ -48,22 +57,59 @@
 //
 // Not here: a role that depends on where the caret is (of several
 // candidates the preferred is the role everywhere); a list told by the
-// value of an attribute; a table whose rows are not its children (CALS);
-// the roles `quote`, `image` and `figure`, which the editor has no command
-// for -- all of them are read, checked and kept (`roles`, `left`).
+// value of an attribute; a table whose rows stand deeper than in an
+// element in an element of it; a list of terms whose terms are its
+// children (the editor's has an entry around a term and what is said of
+// it); the roles `quote`, `image` and `figure`, which the editor has no
+// command for -- all of them are read, checked and kept (`roles`, `left`).
 //
-// The role `break` is no mark: it is the element that ends a line in a
-// paragraph (it holds nothing), the editor's `line_break`.
+// THE ROLES THAT ARE NO MARKS AND NO PARAGRAPHS:
+//
+//   break       the element that ends a line in a paragraph (it holds
+//               nothing): the editor's `line_break`
+//   footnote    stands in a line and is set at the foot of its page; it
+//               comes in from the catalogue with what it must hold
+//   reference   holds nothing and refers to another element by an
+//               attribute the document type declares as one that does
+//               (IDREF): it shows what that one is called, and comes and
+//               goes as a whole (`references`, `atomic`)
+//   caption     the title of what is no section -- of a figure, a table, a
+//               list, a remark: a paragraph whatever the pages say
+//               (`blocks`), and the Enter key in it makes a paragraph
+//               behind it (`enter`)
+//   list-terms, term, definition
+//               terms, each with what is said of it (`entries`: the
+//               element around a term and its definition is the one of
+//               the list that holds both)
+//   table-head, table-foot
+//               what holds the rows that are the head and the foot of a
+//               table; `column` what describes a column of one (it holds
+//               nothing), with the attributes that say its width, its name
+//               and where its text stands. A table whose rows stand in an
+//               element between is the editor's too (`body`), and so is
+//               one that comes in with an element around it (`around`)
+//               and counts its columns (`columns`)
+//   note        a remark set apart from the text
+//   meta        said ABOUT the document and no part of its text: a
+//               stylesheet leaves it out. Where it stands in a line, it
+//               comes and goes as a whole while the pages show nothing of
+//               it (`atomic`, `unless_shown`)
+//   title-page  what stands on a page of its own before the text
 
 // what a hand calls the elements: in a line of text, and paragraphs and around them
 export const ROLES = {
-  inline: ['bold', 'italic', 'underline', 'strike', 'sub', 'sup', 'code', 'link', 'break'],
-  block: ['paragraph', 'heading', 'list-ordered', 'list-unordered', 'list-item', 'quote', 'codeblock', 'table', 'row', 'cell', 'image', 'figure'],
+  inline: ['bold', 'italic', 'underline', 'strike', 'sub', 'sup', 'code', 'link', 'break', 'footnote', 'reference'],
+  block: ['paragraph', 'heading', 'caption', 'list-ordered', 'list-unordered', 'list-item', 'list-terms', 'term', 'definition', 'quote', 'note', 'codeblock',
+    'table', 'table-head', 'table-foot', 'row', 'cell', 'column', 'image', 'figure', 'meta', 'title-page'],
 };
+// (the roles in a line that are marks: laid over text and taken from it)
+const NO_MARKS = ['break', 'footnote', 'reference'];
 // the vocabulary this reads (`<?ed-version 1?>`)
 export const VERSION = 1;
 
-const NAMES = ['element', 'attlist', 'attr', 'value', 'context', 'tip', 'role', 'level', 'src', 'icon', 'preferred'];
+const NAMES = ['element', 'attlist', 'attr', 'value', 'context', 'tip', 'role', 'level', 'src', 'columns', 'around', 'width', 'name', 'align', 'icon', 'preferred'];
+// what is said of a role alone, and the roles each is said of
+const OF_ROLES = { level: ['heading'], src: ['image'], columns: ['table'], around: ['table'], width: ['column'], name: ['column'], align: ['column', 'cell'] };
 const ALL_ROLES = new Set([...ROLES.inline, ...ROLES.block]);
 // the handles of the editor's lists, by the role of a list
 const LISTS = { 'list-unordered': 'bullets', 'list-ordered': 'numbers' };
@@ -100,7 +146,7 @@ export function parse_hint(line) {
 // Answers { version, elements, attributes, roles, errors, warnings }:
 //   elements    { name: { tip, tips: { context: tip } } }
 //   attributes  { element: { attribute: { tip, values: { value: tip } } } }
-//   roles       [{ role, element, attribute, values, context, level, src, icon, preferred, tip }]
+//   roles       [{ role, element, attribute, values, context, level, src, columns, around, width, name, align, icon, preferred, tip }]
 // A hint with a mistake is left out and said in `errors`.
 // `lenient`: for hints that were not written for this document type alone
 // (those of DocBook, laid under whatever version a document has) -- one
@@ -124,7 +170,7 @@ export function read_hints(lines, { elements = [], attributes = {}, lenient = fa
     }
     if (target !== 'ed') { refuse(`"${target}" is no target of the hints`); continue; }
     if (wrong) { refuse(wrong); continue; }
-    const { element, attlist, attr, value, context, tip, role, level, src, icon, preferred } = given;
+    const { element, attlist, attr, value, context, tip, role, level, src, columns, around, width, name, align, icon, preferred } = given;
     if ((element === undefined) === (attlist === undefined)) { refuse('a hint is about an element OR about an attribute of one (element=, or attlist= with attr=)'); continue; }
     const about = element ?? attlist;
     if (!declared.has(about)) { absent(`no element "${about}" is declared`); continue; }
@@ -135,7 +181,7 @@ export function read_hints(lines, { elements = [], attributes = {}, lenient = fa
     // ---- about an attribute: a tip for it, or for one of its values ----
     if (attlist !== undefined) {
       if (attr === undefined) { refuse('attlist= names the element; attr= says which attribute'); continue; }
-      const more = ['context', 'role', 'level', 'src', 'icon', 'preferred'].find(name => name in given);
+      const more = ['context', 'role', ...Object.keys(OF_ROLES), 'icon', 'preferred'].find(name => name in given);
       if (more) { refuse(`"${more}" is said of an element, not of an attribute`); continue; }
       if (tip === undefined) { refuse('it says nothing (tip=)'); continue; }
       const of = ((hints.attributes[attlist] ??= {})[attr] ??= { tip: null, values: {} });
@@ -154,7 +200,7 @@ export function read_hints(lines, { elements = [], attributes = {}, lenient = fa
     }
     if (tip === undefined && role === undefined) { refuse('it says nothing (tip= or role=)'); continue; }
     if (role === undefined) {
-      const more = ['attr', 'level', 'src', 'icon', 'preferred'].find(name => name in given);
+      const more = ['attr', ...Object.keys(OF_ROLES), 'icon', 'preferred'].find(name => name in given);
       if (more) { refuse(`"${more}" is said of a role (role=)`); continue; }
       const of = (hints.elements[element] ??= { tip: null, tips: {} });
       if (context === undefined) {
@@ -173,6 +219,26 @@ export function read_hints(lines, { elements = [], attributes = {}, lenient = fa
     if (src !== undefined && !attribute(element, src)) { refuse(`"${element}" has no attribute "${src}"`); continue; }
     if (preferred !== undefined && preferred !== 'yes' && preferred !== 'no') { refuse('preferred= is "yes" or "no"'); continue; }
     if (role === 'break' && (attr !== undefined || declared.get(element).content !== 'empty')) { refuse('a break is an element that holds nothing (EMPTY), told by its name'); continue; }
+    // ---- what the newer roles are said of, and what is said of them ----
+    const kind = declared.get(element).content, texts = ['mixed', 'text', 'any'].includes(kind);
+    const stray = ['columns', 'around', 'width', 'name', 'align'].find(said => said in given && !OF_ROLES[said].includes(role));
+    if (stray) { refuse(`${stray}= is said of ${OF_ROLES[stray].map(r => `a ${r}`).join(' or ')}`); continue; }
+    // (an attribute or an element a role names and this document type has
+    // not: a mistake -- or, of hints not written for it alone, passed over,
+    // and the role stays without it)
+    const names = { columns, around, width, name, align };
+    const undeclared = ['columns', 'width', 'name', 'align'].filter(said => said in given && !attribute(element, given[said]));
+    if (around !== undefined && !declared.has(around)) undeclared.push('around');
+    if (undeclared.length > 0 && !lenient) { refuse(undeclared[0] === 'around' ? `no element "${around}" is declared` : `"${element}" has no attribute "${given[undeclared[0]]}"`); continue; }
+    for (const said of undeclared) { names[said] = undefined; hints.passed++; }
+    if (names.around !== undefined && !takes(around, element)) { refuse(`"${around}" does not take "${element}"`); continue; }
+    if (role === 'column' && (attr !== undefined || kind !== 'empty')) { refuse('a column is an element that holds nothing (EMPTY), told by its name: what it says is in its attributes'); continue; }
+    if (role === 'reference' && (attr !== undefined || kind !== 'empty' || !(attributes[element] ?? []).some(a => a.refers))) {
+      refuse('a reference is an element that holds nothing (EMPTY) and has an attribute that refers to another element (IDREF), told by its name'); continue;
+    }
+    if ((role === 'caption' || role === 'term') && !texts) { refuse(`a ${role} is an element that holds text`); continue; }
+    if (['footnote', 'note', 'definition', 'title-page'].includes(role) && kind === 'empty') { refuse(`"${element}" holds nothing (EMPTY), and a ${role} holds text or elements`); continue; }
+    if (['footnote', 'list-terms', 'title-page', 'table-head', 'table-foot'].includes(role) && attr !== undefined) { refuse(`a ${role} is told by its name`); continue; }
     // (the values of one attribute of one element that are one role are one way to say it)
     const same = hints.roles.find(r => r.role === role && r.element === element && r.attribute === (attr ?? null) && r.context === (context ?? null));
     if (same) {
@@ -183,8 +249,9 @@ export function read_hints(lines, { elements = [], attributes = {}, lenient = fa
     }
     hints.roles.push({
       role, element, attribute: attr ?? null, values: attr === undefined ? [] : [value], context: context ?? null,
-      level: level === undefined ? null : level === 'depth' ? 'depth' : Number(level), src: src ?? null, icon: icon ?? null,
-      preferred: preferred === 'yes', tip: tip ?? null,
+      level: level === undefined ? null : level === 'depth' ? 'depth' : Number(level), src: src ?? null,
+      columns: names.columns ?? null, around: names.around ?? null, width: names.width ?? null, name: names.name ?? null, align: names.align ?? null,
+      icon: icon ?? null, preferred: preferred === 'yes', tip: tip ?? null,
     });
     // (the tip of an element that is told by nothing but its name is the element's)
     if (tip !== undefined && attr === undefined) {
@@ -211,6 +278,12 @@ export function read_hints(lines, { elements = [], attributes = {}, lenient = fa
   for (const row of of_role('row'))
     if (!of_role('cell').some(cell => takes(row.element, cell.element)))
       hints.errors.push(`the row "${row.element}" takes no element that is a cell`);
+  for (const part of [...of_role('table-head'), ...of_role('table-foot')])
+    if (!of_role('row').some(row => takes(part.element, row.element)))
+      hints.errors.push(`the ${part.role} "${part.element}" takes no element that is a row`);
+  for (const list of of_role('list-terms'))
+    if (!of_role('term').some(term => within(list.element, term.element)))
+      hints.errors.push(`the list of terms "${list.element}" takes no element that is a term, nor one that holds one`);
   // more than one that is a role in one context, and none preferred
   const groups = new Map();
   for (const r of hints.roles) {
@@ -219,7 +292,8 @@ export function read_hints(lines, { elements = [], attributes = {}, lenient = fa
   }
   for (const [key, group] of groups) {
     // (the lists of a document type are several, and so are their parts)
-    if (group.length < 2 || ['list-item', 'codeblock', 'quote', 'image', 'figure', 'heading', 'cell', 'row'].includes(group[0].role)) continue;
+    if (group.length < 2 || ['list-item', 'codeblock', 'quote', 'image', 'figure', 'heading', 'cell', 'row',
+      'caption', 'term', 'definition', 'note', 'table-head', 'table-foot', 'column', 'meta', 'title-page'].includes(group[0].role)) continue;
     if (group.filter(r => r.preferred).length === 1) continue;
     const [role, context] = key.split('\t');
     hints.warnings.push(`${group.map(r => `"${r.element}"`).join(' and ')} are both "${role}"${context ? ` in "${context}"` : ''}: preferred="yes" says which; the first is taken`);
@@ -236,9 +310,12 @@ const chosen = (hints, role, fits = () => true) => {
 // THE HANDLES OF THE EDITOR OUT OF THE ROLES: what `new Editor({...})`
 // and a bar take -- `marks` (a role in a line by its own name: "bold",
 // "sub"), `line_break`, `paragraph`, `lists` ("bullets", "numbers"),
-// `table`, `sections`, `verbatim`, `enter`, `roles` (the headings, for who
-// reads the page) and `asked` (the attributes a link must have). `left`:
-// the roles nothing is made of, a line each with why.
+// `entries` (a list of terms), `table`, `sections`, `verbatim`, `enter`,
+// `blocks` (what is a paragraph whatever the pages say), `references`,
+// `roles` (the headings, for who reads the page), `asked` (the attributes
+// a link must have), and for a page that protects what comes and goes as
+// a whole `atomic` and `unless_shown`. `left`: the roles nothing is made
+// of, a line each with why.
 export function handles_of(hints, { elements = [], attributes = {} } = {}) {
   const declared = new Map(elements.map(e => [e.name, e]));
   const takes = (parent, child) => { const p = declared.get(parent); return !!p && (p.content === 'any' || p.holds.includes(child)); };
@@ -249,6 +326,14 @@ export function handles_of(hints, { elements = [], attributes = {} } = {}) {
     if (!is) continue;
     // (what ends a line in a paragraph is no mark)
     if (role === 'break') { handles.line_break = is.element; continue; }
+    // (what refers to another element comes and goes as a whole)
+    if (role === 'reference') {
+      handles.references = { element: is.element, attribute: (attributes[is.element] ?? []).find(a => a.refers).name };
+      handles.atomic = [...new Set([...(handles.atomic ?? []), ...hints.roles.filter(r => r.role === 'reference').map(r => r.element)])];
+      continue;
+    }
+    // (a footnote comes in from the catalogue, with what it must hold)
+    if (NO_MARKS.includes(role)) continue;
     (handles.marks ??= {})[role] = is.attribute === null ? is.element : { element: is.element, attribute: is.attribute, values: is.values };
     if (role === 'link') {
       const required = (attributes[is.element] ?? []).filter(a => a.required && a.name !== is.attribute).map(a => a.name);
@@ -274,13 +359,47 @@ export function handles_of(hints, { elements = [], attributes = {} } = {}) {
     const holds = declared.get(item.element)?.content === 'elements';
     (handles.lists ??= {})[handle] = holds ? { list: list.element, item: item.element, holds: true } : { list: list.element, item: item.element };
   }
-  // ---- a table whose rows are its children ----
+  // ---- a list of terms: the list, the entry that holds a term and what is said of it ----
+  const terms = chosen(hints, 'list-terms');
+  if (terms) {
+    let found = null;
+    for (const entry of declared.get(terms.element)?.holds ?? []) {
+      if (found || declared.get(entry)?.content !== 'elements') continue;
+      const term = chosen(hints, 'term', r => r.attribute === null && takes(entry, r.element));
+      const item = term && chosen(hints, 'definition', r => r.attribute === null && takes(entry, r.element));
+      if (item) found = { list: terms.element, entry, term: term.element, item: item.element };
+    }
+    if (found) handles.entries = found;
+    else left.push(`list-terms: "${terms.element}" -- no element of it holds a term and its definition (the editor's list of terms has an entry around the two)`);
+  }
+  // ---- a table: its rows its children, or those of an element between ----
   const table = chosen(hints, 'table');
   if (table) {
-    const row = chosen(hints, 'row', r => takes(table.element, r.element));
-    const cell = row && chosen(hints, 'cell', r => takes(row.element, r.element));
-    if (table.attribute !== null || !row || !cell) left.push(`table: "${table.element}" -- its rows are not its children, or a part of it is told by an attribute`);
-    else handles.table = { table: table.element, row: row.element, cell: cell.element };
+    const heads = new Set(hints.roles.filter(r => r.role === 'table-head' || r.role === 'table-foot').map(r => r.element));
+    let row = chosen(hints, 'row', r => r.attribute === null && takes(table.element, r.element)), body = null;
+    if (!row) {
+      // (of several that hold rows and are neither said to be the head nor the foot, the last)
+      for (const part of declared.get(table.element)?.holds ?? []) {
+        if (heads.has(part) || declared.get(part)?.content !== 'elements') continue;
+        const held = chosen(hints, 'row', r => r.attribute === null && takes(part, r.element));
+        if (held) { row = held; body = part; }
+      }
+    }
+    const cell = row && chosen(hints, 'cell', r => r.attribute === null && takes(row.element, r.element));
+    if (table.attribute !== null || !row || !cell) left.push(`table: "${table.element}" -- its rows are neither its children nor those of an element of it, or a part of it is told by an attribute`);
+    else {
+      handles.table = { table: table.element, row: row.element, cell: cell.element };
+      if (table.around) handles.table.around = table.around;
+      if (body) handles.table.body = body;
+      if (table.columns) handles.table.columns = table.columns;
+      const column = chosen(hints, 'column', r => takes(table.element, r.element));
+      if (column) {
+        handles.table.column = column.element;
+        if (column.name) handles.table.column_name = column.name;
+      }
+      // (a cell that takes the paragraph of these documents: the Enter key in one makes the next)
+      if (handles.paragraph && takes(cell.element, handles.paragraph)) handles.table.paragraphs = true;
+    }
   }
   // ---- headings: the heading of a section, and a heading by itself ----
   const headings = hints.roles.filter(r => r.role === 'heading' && r.attribute === null);
@@ -299,6 +418,19 @@ export function handles_of(hints, { elements = [], attributes = {} } = {}) {
     const level = heading.level === 'depth' || heading.level === null ? (heading.context === null ? 1 : 2) : heading.level;
     const known = (handles.roles ??= {})[heading.element];
     if (!known || known.heading > level) handles.roles[heading.element] = { heading: level };
+  }
+  // ---- what is a paragraph whatever the pages say: a caption, a term ----
+  const blocks = [...new Set(hints.roles.filter(r => (r.role === 'caption' || r.role === 'term') && r.attribute === null).map(r => r.element))];
+  if (blocks.length > 0) handles.blocks = blocks;
+  // (the Enter key in a caption: a paragraph behind it)
+  if (handles.paragraph)
+    for (const r of hints.roles) if (r.role === 'caption' && r.attribute === null && !(r.element in (handles.enter ?? {}))) (handles.enter ??= {})[r.element] = handles.paragraph;
+  // ---- said about the document, in a line: a whole while the pages show nothing of it ----
+  const hidden = [...new Set(hints.roles.filter(r => r.role === 'meta' && r.attribute === null && r.context === null
+    && elements.some(e => e.content === 'mixed' && e.holds.includes(r.element))).map(r => r.element))];
+  if (hidden.length > 0) {
+    handles.atomic = [...new Set([...(handles.atomic ?? []), ...hidden])];
+    handles.unless_shown = hidden;
   }
   for (const role of ['quote', 'image', 'figure'])
     for (const r of hints.roles.filter(r => r.role === role)) left.push(`${role}: "${r.element}" -- the editor has no command for it`);

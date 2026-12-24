@@ -1220,29 +1220,58 @@ while a long list is moved under it --, under the name in the card of
 an element, and beside an attribute and each value it is declared to
 take (`tips` of `element_bar` and `path_bar`, `tips_of`). A ROLE (`role`)
 is what a hand calls an element -- in a line `bold`, `italic`,
-`underline`, `strike`, `sub`, `sup`, `code`, `link`, and `break` for the
-element that ends a line in a paragraph; of paragraphs and
-around them `paragraph`, `heading`, `list-ordered`, `list-unordered`,
-`list-item`, `quote`, `codeblock`, `table`, `row`, `cell`, `image`,
-`figure` --, by the element alone or by a value of one of its attributes;
+`underline`, `strike`, `sub`, `sup`, `code`, `link`, `break` for the
+element that ends a line in a paragraph, `footnote`, and `reference` for
+one that holds nothing and refers to another; of paragraphs and
+around them `paragraph`, `heading`, `caption` (the title of what is no
+section: of a figure, a table, a list, a remark), `list-ordered`,
+`list-unordered`, `list-item`, `list-terms` with `term` and `definition`,
+`quote`, `note` (a remark set apart), `codeblock`, `table` with
+`table-head`, `table-foot`, `row`, `cell` and `column`, `image`,
+`figure`, `meta` (said ABOUT the document, no part of its text) and
+`title-page` --, by the element alone or by a value of one of its
+attributes;
 `level` is a heading's, a number or `depth` for the heading of what is
 nested in itself, `src` the attribute of an image that names its file,
+`columns` the attribute of a table that counts its columns and `around`
+the element it comes in with, `width`, `name` and `align` the attributes
+of a column that say how wide it is, what it is called and where its text
+stands (`align` of a cell too),
 `icon` an icon other than the role's own, and `preferred="yes"` says
 which, where more than one is a role in one context. Out of the roles
 come THE EDITOR'S HANDLES (`handles_of`): the marks by the names of their
 roles -- so Ctrl+B lays what the document type calls bold, and what comes
 in from the clipboard as bold is that element --, the paragraph, the
 lists with their item (and whether it holds paragraphs: the document
-type says), the table, the sections with their heading and what the
+type says), the list of terms with the entry around a term and what is
+said of it (the element of the list that holds both), the table -- its
+rows its children or those of an element between, the element it comes
+in with, the attribute that counts its columns and the element that
+describes one, as CALS has them --, the sections with their heading and what the
 Enter key makes behind it, what keeps its lines, the element that ends a
-line in a paragraph (no mark: the editor's `line_break`), the headings
-for who reads the page, and the attributes a link must have. The application
+line in a paragraph (no mark: the editor's `line_break`), what refers to
+another element by the attribute its document type declares as one that
+does, the headings
+for who reads the page, and the attributes a link must have; a caption
+and a term are paragraphs whatever the pages say, and the Enter key in a
+caption makes a paragraph behind it. For a page that protects what comes
+and goes as a whole they say `atomic` -- a reference, and what is said
+about the document in a line of text -- and of the latter `unless_shown`:
+a whole only while the pages show nothing of it. A footnote, a remark, the
+head of a table and the title page need no handle: a footnote comes in
+from the catalogue with the paragraph it must hold and is edited at the
+foot of its page, and the stylesheet made from the document type (below)
+sets each of them as what it is. The application
 lays them UNDER the handles written beside a document, name by name.
 Every hint is HELD AGAINST THE DOCUMENT TYPE: one that names an element,
 an attribute or a value that is not declared, a context that does not
 take the element, a role or a name the vocabulary has not, or another
-version, is left out and said, a line each (`errors`); a list without an
-item, a table without a row and a row without a cell are said too; and
+version, is left out and said, a line each (`errors`) -- also a caption or
+a term that holds no text, a column or a reference that holds something,
+a reference without an attribute that refers, a width said of what is no
+column; a list without an
+item, a table without a row, a row without a cell, a head or a foot of a
+table without a row and a list of terms without a term are said too; and
 more than one for a role in one context, none preferred, is a warning,
 the first taken. `catalogue_of` is all of it as one thing to write down
 -- every element with what it holds, its attributes as they are
@@ -1275,15 +1304,26 @@ changed -- tips for some hundred of its elements and for the attributes a
 hand sets, each saying when the element is taken and not the one beside
 it, and the roles: `emphasis` italic and with its `role` bold,
 `subscript`, `superscript`, `code`, `para`, the two lists and their item,
-the headings of `sect1` to `sect5` and of `section`, what keeps its
-lines. The application lays them under every DocBook document whose
+`procedure` and its `step`, the headings of `sect1` to `sect5` and of
+`section`, `bridgehead`, what keeps its lines; `variablelist` with `term`
+and the `listitem` of an entry; `tgroup` as the table -- it counts its
+columns in `cols` and comes in with `informaltable` --, `colspec` with
+`colwidth`, `colname` and `align`, `thead`, `tfoot`, `row` and `entry`,
+and the tables written as HTML writes them (`table` and `informaltable`
+with `tr`, `td`, `th`, `col`); `imagedata` the picture, by `fileref`;
+`figure`; the titles of a figure, a table and an example, and `caption`;
+`footnote`; `xref` the reference; the six admonitions and `sidebar`
+remarks; `blockquote`; `info` the title page of a book, an article and a
+set; `indexterm`, `titleabbrev`, `keywordset` and `subjectset` said about
+the document. The application lays them under every DocBook document whose
 document type says nothing itself (`under` of `hints_of`, `lines_of`), as
 it lays DocBook's handles: read leniently there -- a hint about what a
 version of DocBook has not is passed over, not said --, and held against
 the document type all the same; a document type that wants them among
 its declarations takes the file in as a parameter entity. Against
-DocBook 5.2.1 as `docbook/dazy.dtd` declares it none of its 163 hints is
-passed over, and every role makes its handle (`tests/web/hints.mjs` holds
+DocBook 5.2.1 as `docbook/dazy.dtd` declares it none of its hints is
+passed over, and the table, the list of terms and the reference its roles
+make are those of the handles written by hand (`tests/web/hints.mjs` holds
 them against it strictly); against the DTD of 5.0 the nineteen about what
 DocBook has since then are -- `danger`, `formalgroup`, `topic`, `meta`,
 `result`, the names and synopses of enumerations, macros, unions and
@@ -1291,8 +1331,9 @@ second names of types. Not here: an icon in
 the bar for a role that is no mark and no list (the heading, the table),
 and in the bar out of the handles; a role that depends on where the caret is (of several
 candidates the preferred is the role everywhere); a list told by the
-value of an attribute, and a table whose rows are not its children
-(CALS: the handles say what is between) -- both are read and checked,
+value of an attribute, a table whose rows stand deeper than in an element
+of it, and a list of terms whose terms are its children -- they are read
+and checked,
 and said to be left (`left`), as `quote`, `image` and `figure` are,
 which the editor has no command for; a value of an attribute that is not
 declared as a group of names is taken as it is written; a hint written
@@ -1483,13 +1524,44 @@ beside the page.
   the coloured text, letter on letter: selecting, the clipboard, composed
   characters and the keys of the system are the browser's. Only the lines
   in sight are drawn. Taking back is the surface's, a text's by itself: a
-  word typed is a step, a new line with its white space is, another name
-  given to a name is one step in each file; what was changed in a file is
-  still to take back when the file is shown again.
+  word typed is a step, a new line with its white space is; another name
+  given to a name, a fix and a replacing in all files are one step in each
+  file, also in one that is not shown; what was changed in a file is still
+  to take back when the file is shown again.
 - **What is wrong stands under its text and in a list**, as it is typed:
   the errors and warnings of every file that is open, the hints of the one
   shown. A row of the list goes to its place; the pointer resting on a
-  place says what is wrong there and what the name there is.
+  place says what is wrong there and what the name there is. The traps of a
+  stylesheet the server knows are among them, each at the words it is
+  about: a definition that hides a flow object class and every `make` the
+  engine then refuses, a characteristic asked for where there is none, the
+  children of the root, markup in a string or behind a semicolon, a unit
+  the engine has not, a keyword only the option `-2` reads without its
+  question mark, an extension the engine binds under no backend.
+- **What the server offers to put right is put right**: a line with a
+  problem it has a fix for says so behind its end ("fix"), and so does the
+  row of the list and what the pointer is told there. The command key with
+  `.` lists the fixes for what is wrong at the caret, or in its line; the
+  Enter key takes one, a click on the word behind the line or on the
+  button of the row does the same -- the character that begins markup in a
+  string written by its number, `pica` for `pi`, the question mark of a
+  keyword, the element of the document asked for in the rule of the root,
+  a name defined that nothing defines, a definition nothing uses taken
+  away. A fix is one step to take back, and the pages are set again behind
+  it as behind a key.
+- **Lines are folded away**: a mark before the first line of a rule, a
+  definition, a mode, any expression over several lines and a block of
+  comment lines folds what follows that line and brings it back
+  (Ctrl+Shift+[ and Ctrl+Shift+], on a Mac the Option and the command key
+  with them, for what the caret is in); the line says how many lines are
+  away, and in red or yellow that something in them is wrong. "fold rules"
+  folds every rule of the file to its first line, and then brings all
+  back. What is folded stays so while a hand types elsewhere, and with its
+  file when another is shown; a jump into it -- from a list, from the page
+  -- brings it back, and so does a line end typed or erased where it
+  begins. What is selected over it is copied, cut and typed over with it.
+  The text area holds only the lines that are shown: every place the
+  surface is asked about, and tells, is one of the text as it is.
 - **What can stand at the caret** is offered as a name is typed, and with
   Ctrl+Space; the arrows choose, the Enter or the Tab key takes. The call
   the caret is in stands in a line above the text, the argument being
@@ -1504,8 +1576,43 @@ beside the page.
 - **A line begun is indented** as the language is: the Enter key puts the
   caret where what follows will stand. The Tab key sets the white space of
   the lines selected.
-- **A text is found in the file** (the command key with F; the Enter key
-  for the next, with the Shift key for the one before).
+- **A text is found and replaced, in the file and in all files**: the
+  command key with F, the keys in the stylesheet, opens its own bar -- the
+  document's finding is for the keys in the document; whoever has the keys
+  decides. Every place of what is typed there is marked in the text and
+  counted ("3 of 28"), the Enter key and the command key with G go to the
+  next, with the Shift key to the one before; as a pattern (a regular
+  expression) where that is switched on, capitals told from small letters
+  where that is. "in all files" (the command key with Shift+F) lists every
+  place in the files of the specification, file by file, to go from.
+  "replace" puts the other text in the place selected and goes on, "all"
+  in every place of the file as one step to take back, "all files" in
+  every file -- one step in each, taken back there; what a pattern took in
+  its parentheses may be named (`$1`).
+- **The parenthesis at the caret is marked with its partner**; Alt+Up
+  selects the expression around what is selected, as the server reads the
+  text, and Alt+Down what was selected before; the command key with `/`
+  makes the lines selected a comment, and code again.
+- **Taking back, over the document and the stylesheet**: each has its own
+  history -- the document one, every file of the stylesheet one --, and
+  the keys take back where they are, never in the other: a key in the
+  document does not take a change of the stylesheet back where nobody
+  looks. The buttons "undo" and "redo" are of whoever has the keys, and
+  say whose they are. What was taken back is said: in the stylesheet the
+  file and the line, in the document the page, which is brought into sight
+  where it is not -- and, where the stylesheet was changed AFTER what the
+  key took back in the document, that this change stands as it is and
+  which keys take it back.
+- **A stylesheet of the document's own over the one shown** ("my own …"):
+  a file beside the document that uses the stylesheet the pages are set
+  with and has nothing of its own yet -- as `docbook/README.md` lays a book
+  out --, written into the directory (never over a file), named as the
+  stylesheet the directory is set with, and the page opened anew with it:
+  the same pages. In a file that stylesheet uses, "define in mine" writes
+  the definition the caret is in -- a parameter of `param.dsl`, a
+  procedure -- again into it, under a line that says where it comes from,
+  and shows it there selected: what is typed over it is what the pages are
+  set with, and a copy of an outfit stays as it was written.
 - **The pages follow the stylesheet.** When the hand has rested for 0.7 s
   the document is set again with the stylesheet as it stands, and the line
   under the buttons says so with the time it took. While the server finds
@@ -1575,12 +1682,18 @@ calls on its way: the rule is said, at its first line. The rule of a part
 of a page while the stylesheet as it stands is not the one the pages are
 set with (an error in it, or the engine refused it) is the rule of the
 stylesheet the engine last took, looked for where that text is now.
-Folding; the fixes
-the server offers for a problem; who calls a procedure; a name looked for
-in all files; finding in all files, and replacing; several carets; a new
-file. A file of the specification that lies outside the directory is not
-shown. A renaming is taken back file by file. What is typed into a
-stylesheet is not taken back by the document's "undo", and the PDF is
+Who calls a procedure; a name of the stylesheet looked for by what it is
+(a text is found in all files); several carets; a new file but the
+stylesheet of one's own; lines moved, a column selected, the pages of the
+text in small beside it. One history over the document and the
+stylesheet -- the last change taken back wherever it was -- was weighed
+and not built: what a key takes back would then be decided by the order
+of two hands' work, not by where the keys are. A change over several
+files -- another name, a replacing -- is taken back file by file. Folded
+lines are not written with the file, and a page opened anew has none
+folded. A fix is offered for the text as the server last judged it: typed
+on, it is asked for again when the hand rests. A file of the
+specification that lies outside the directory is not shown. The PDF is
 written with the stylesheet the pages were last set with. Taking back from
 a menu of the browser is the surface's only where the browser asks first
 (`beforeinput`); the keys always are. On a host's page there is none of
@@ -1588,12 +1701,18 @@ this: the view's `mark_elements(nodes)` is all the editor's own modules
 got for it.
 
 `tests/web/code.mjs` holds the surface without a browser -- what it tells
-of a change, what it takes back, through 4000 changes drawn by chance, and
-what it draws --, `tests/web/sheets.mjs` the texts with the server and the
+of a change, what it takes back, through 4000 changes drawn by chance,
+lines folded away with what is typed, erased and selected around them, the
+same 3000 commands given to a surface that folds and to one that does not,
+and what it draws --, `tests/web/sheets.mjs` the texts with the server and the
 engine as the page has them: a stylesheet of two files, its colours, a
 problem typed in and out, what can stand at a place, definitions, the rules
 for an element, another name, the document set with it, a stylesheet the
-engine refuses, saving and a file another hand wrote. It is skipped by name
+engine refuses, the traps of a stylesheet with the fixes the server offers
+put in, what can be folded, a text and a pattern found and replaced, a
+stylesheet of one's own over another, saving and a file another hand wrote.
+The panel itself -- its bar, its lists, its keys -- is held by a Chrome
+that is driven, not under node. It is skipped by name
 where the engine's directory has no language server. `tests/web/rules.mjs`
 holds which rule set what, with that stylesheet of two files: the title of
 a chapter, a paragraph, what stands in a line, the first paragraph of a
@@ -1646,12 +1765,52 @@ it; a picture from the file its attribute names, as large as it is and as
 wide as the text at most, in a line as high as the line; and in a line
 bold, italic, underline, strike, low, high, code, a link and a break. A
 role told by the value of an attribute is a branch of the element's rule,
-a role in a context a rule of the element there. For that last one the
-hints got a role, `break`: the element that ends a line in a paragraph,
-which holds nothing -- it is no mark, and out of it comes the editor's
-`line_break`.
+a role in a context a rule of the element there.
 
-THE STYLESHEET IS WRITTEN TO BE WRITTEN ON. Sizes and fonts stand first,
+AND BY THE ROLES THAT ARE NO MARKS AND NO PARAGRAPHS. A FOOTNOTE has its
+number where it stands, small and high, and what it holds at the foot of
+the page it is called on (dazzle's `page-footnote`: a line over the first
+of a page, what does not fit goes on at the foot of the next) -- the
+number before its first paragraph as an item has its mark, every
+characteristic of its text said anew, so that a footnote called in a
+heading is no heading; the editor edits it there. A REFERENCE says what
+its target is called -- its heading, with its number where it has one --
+as a link. TERMS: a term heavy on a line of its own, what is said of it
+standing in under it. A REMARK stands in with a line over it and under
+it, and one that begins with no title has a word over it, the name of
+its element as it is written (Note for `note`). A CAPTION is the title of
+what it is in. A TABLE has its columns as the document describes them --
+the width a share of what is left (`2*`, `30%`) or a length (`3cm`), the
+text of a cell where the cell says, else where its column says --, the
+rows of its head heavy and set again where the table goes on on the next
+page, those of its foot at its end; an element that is a table and holds
+another that is one (DocBook's `table` around `tgroup`) is what it
+holds. WHAT IS SAID ABOUT THE DOCUMENT is left out (`%show-meta%` shows
+it where it stands, each part with its place), and THE TITLE PAGE has its
+lines in the middle, the title of the document large, and what follows
+it begins on a new page.
+
+THE DOCUMENT AS A WHOLE, where the roles say what its sections are. The
+headings of sections have their NUMBERS before them -- 1, 1.1, 1.1.1:
+which one a section is among those of its name in what holds it, behind
+the number of that; the document itself has none. A document with three
+sections or more has its CONTENTS before its first: a line for each down
+to the second level, with its number, its heading and the page it begins
+on, a link to it. The title of the document stands AT THE HEAD OF ITS
+PAGES, the number of the page at the foot. And what holds sections in
+something that holds such -- a chapter of a book whose title has no
+level of its own -- begins on A PAGE OF ITS OWN, a sequence of pages with
+its heading at their head beside the document's, none on the first.
+Each is A PARAMETER AT THE HEAD OF THE FILE, beside the measures of the
+page: `%heading-numbers%`, `%contents-depth%`, `%contents-from%`,
+`%contents-title%`, `%chapters%` (the elements that begin on a page of
+their own -- name the element of a chapter there where the document type
+gave its title a level) and `%show-meta%`; `%numbered%` further down is
+what is counted. A heading shown again -- in the contents, at the head of
+a page, by a reference -- is taken as a string, without a footnote that
+is called in it: nothing of the document is processed a second time.
+
+THE STYLESHEET IS WRITTEN TO BE WRITTEN ON. Sizes, fonts and parameters stand first,
 then what the rules share -- a procedure each for a heading, an item, a
 table, with a comment that says what it does and why --, then the rules
 by what they are, each a few lines, with the tip of the document type
@@ -1685,7 +1844,18 @@ by their roles, and the button there, "keep the stylesheet", writes it
 into the directory -- as it stands in the panel, where it was changed
 there; never over a file -- and names it in the directory's settings.
 From then on it is the directory's stylesheet. Until then the page makes
-it again each time it is opened, from the document type as it is then.
+it again each time it is opened, from the document type as it is then --
+and WHEN THE DOCUMENT TYPE CHANGES UNDER THE OPEN DOCUMENT: a file it is
+read from (`.dtd`, `.ent`, `.mod`, `.ed`) written by another hand is
+taken in, the document is read again with it, what was typed and not
+saved carried along, and the stylesheet is made again from the document
+type as it is now; the line that says what was taken in says so. One
+that was written on in its panel, or kept, is not made again: of A
+STYLESHEET THAT WAS MADE AND KEPT the page says which elements the
+document type declares that it has no rule for (`unruled` of
+`web/plain.mjs`) -- when it is opened, in the line of the bar, and when
+the document type changes under it. No server of the stylesheet's
+language can know that; the document type says it.
 And AN XML DOCUMENT NEEDS NO DECLARATION NAMED: where none is, a file
 `xml.dcl` beside the document or at the top of the directory is taken,
 and without one the page's own -- a directory with a document type and a
@@ -1696,10 +1866,18 @@ declares EMPTY -- but for the one the hints call a break -- are what the
 handles call `atomic`: a click on the name one of them shows selects it,
 and one key takes it away.
 
-Held in `tests/web/plain.mjs`, for five document types: the letter of the
+Held in `tests/web/plain.mjs`, for six document types: the letter of the
 fixtures, which says nothing, and the same with hints; the memo of the
 book's examples with its hints; a report written there that uses every
-role, with its hints and without; and DocBook as `docbook/dazy.dtd`
+role of a paragraph and of a line, with its hints and without; a manual
+written there that is a document as a whole -- title page, what is said
+about it, chapters and sections, footnotes, a reference, terms, remarks,
+a table of forty rows with columns, head and foot --, of which the pages
+are asked: the title page by itself, the contents with numbers and links
+before the first chapter, a chapter on a page of its own, the titles at
+the head of the pages and no footnote in them, the footnotes at the foot
+with their numbers, the head of the table on both of its pages, and each
+parameter switched; and DocBook as `docbook/dazy.dtd`
 declares it, with DocBook's hints laid under. Of each: the stylesheet is
 ASCII and no markup, has a rule for every element and for nothing else,
 and is the same text when it is made again; the engine sets the document
@@ -1707,7 +1885,12 @@ without a message; dazzle's language server for DSSSL finds no problem
 in it, not a definition that is not used; every element that takes text
 has a place on the pages, without content and with a text in it; and an
 editor types, splits and joins on those pages, lays marks, makes a list,
-a table and a section -- with an engine that sets the whole document and
+a table and a section, takes a footnote from the catalogue and types at
+the foot of the page, makes a list of terms of a paragraph, a table whose
+rows stand in its body, a reference -- and the contents follow a heading
+that is typed on and a section that comes in, the head of a table on the
+next page what is typed into it -- with an engine that sets the whole
+document and
 with one that keeps what it made --, each command valid, its caret on a
 page, the pages shown those of the file as it is written. With python3 a
 document for each of DocBook's 412 elements (`docbook/tests/every-element.py`)
@@ -1720,29 +1903,49 @@ opened, set and typed into; the stylesheet shown in its panel without a
 problem, changed there, and kept as it stood; the page opened anew with
 it as the directory's; "none of them" in a directory that has
 stylesheets; and a click on the name of an element that holds nothing,
-which selects it, the Backspace key, which takes it away, and "undo".
+which selects it, the Backspace key, which takes it away, and "undo";
+and at a copy of the manual: a heading typed on and its line of the
+contents, a footnote from the catalogue typed at the foot of its page and
+a click into one that was there, a paragraph made the term of a list of
+terms, a table from its button with the Tab key from cell to cell, the
+head of a table typed into on both of its pages; the document type
+written anew under the open document -- the stylesheet made again, with
+the rule of the element that came, what was typed still there --, the
+stylesheet kept, the document type written once more, and the line that
+says which element the stylesheet has no rule for.
 
-Not here: numbers before headings and items counted through lists; a
-table of contents, running heads, footnotes at the foot of the page; an
-element hidden because it is said ABOUT the document -- everything a
-document holds is on its pages; the columns of a table by what the
-document says of them, cells that span, a head set again on the next
-page, and what stands among the rows of a table and is no row (not
-shown); a picture whose file is not there (nothing is shown, and no
-message), and an image by anything but a role with `src`; a link to an
-address (the editor follows those itself); a term with its explanation,
-and whatever else the roles have no word for -- such elements are set by
-what they hold. DocBook's hints say no table and no picture: a DocBook
-table is paragraphs in the stylesheet made for it, and DocBook has
-stylesheets of its own. The heading of what holds sections is one size
-for a book, a part and a chapter. The stylesheet is made for the
+Not here: a label before a number ("Chapter 1", "Table 2") and numbers
+of figures and tables, with lists of them; an appendix counted with
+letters, a preface that is not counted -- each element is counted among
+those of its name (take a name out of `%numbered%` and it has no number
+and no line in the contents); a heading by itself, one that begins no
+section, in the contents; a text shown again with the marks it has in
+the document; pages that differ left and right, and other numbers for
+the pages before the text; cells that span, and what stands among the
+rows of a table and is neither row nor column (not shown); a picture
+whose file is not there (nothing is shown, and no message), and an image
+by anything but a role with `src`; a link to an address (the editor
+follows those itself); the last line of a remark is not kept with it
+where a page ends; and whatever the roles have no word for -- such
+elements are set by what they hold. A chapter whose title the document
+type gives a level is no chapter to the stylesheet until `%chapters%`
+names it: a section of the first level that holds sections looks the
+same in an article. For DOCBOOK the stylesheet made is close to the
+stylesheets of this repository where the hints reach -- title page,
+contents, chapters on their own pages, tables in both forms, pictures,
+footnotes, lists of terms, remarks, procedures --, and DocBook has those
+stylesheets: the title of a chapter that stands in its `info` is set as
+a title of what it is in, and what `info` holds anywhere but on the
+title page is set where it stands. The heading of what holds sections is
+one size for a book, a part and a chapter. The stylesheet is made for the
 document at hand: another document of the type, whose document element
 stands only in lines there (a document that is one `em`), is set as a
 line that is no paragraph of its own. The names of elements beyond ASCII are written as
-they are, and the file is then no ASCII. The stylesheet is not made
-again when the document type changes while a document is open, and one
-that was kept is never made again: it is a file, and whoever changes the
-document type changes it. The page says of a hint that names a role the
+they are, and the file is then no ASCII. When the document type changes
+under an open document, the bar and the handles -- made of the hints when
+the page was opened -- follow only when the page is loaded again; and a
+stylesheet that was kept gets no rule written into it: the page says
+what it lacks. The page says of a hint that names a role the
 editor has no command for only in the console.
 
 ## DocBook's document type

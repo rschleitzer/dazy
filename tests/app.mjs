@@ -465,6 +465,35 @@ check(on_disk('parts/second.xml').length === second.length + 1 && on_disk('parts
     check(saved.written.join() === 'parts/first.xml' && readFileSync(join(directory, 'parts', 'first.xml')).equals(lay_there), `saved: it lies there again as it lay (${JSON.stringify(saved)})`);
     await watch.look();
   }
+  // the document TYPE written by another hand -- a file that is none of
+  // the document's: said to be one the type is read from (`typed`), the
+  // document is read again with it, and what was typed here goes along
+  {
+    const type = on_disk('letter.dtd'), typed = path => /\.dtd$/.test(path);
+    const declares = async name => (await d.core.elements_declared()).some(e => e.name === name);
+    await into_line(-1);
+    await d.editor.insert('V');
+    write('letter.dtd', type + '<!ELEMENT aside (#PCDATA)>\n');
+    let seen = await watch.look();
+    got = await d.texts.take_in(seen.changed, d.lay, d.had);
+    check(seen.changed.join() === 'letter.dtd' && got.taken.join() === 'letter.dtd' && !got.opened && !await declares('aside'), `a file of the document type, not said to be one: laid there, and the document stays as it was read (${JSON.stringify(got)})`);
+    write('letter.dtd', type + '<!ELEMENT aside (#PCDATA)>\n<!ELEMENT margin (#PCDATA)>\n');
+    seen = await watch.look();
+    got = await d.texts.take_in(seen.changed, d.lay, d.had, typed);
+    check(got.taken.join() === 'letter.dtd' && got.opened && got.failed.length === 0 && await declares('aside') && await declares('margin'), `said to be one, the document is read again with it: ${JSON.stringify(got)}`);
+    check(/V/.test(await d.core.xml()) && (await d.texts.changed()).length === 1, `and what was typed here is in it, to be saved (${(await d.texts.changed()).join()})`);
+    // (a document type the document is none of: not taken in, all as it was)
+    write('letter.dtd', '<!ELEMENT letter EMPTY>\n');
+    seen = await watch.look();
+    got = await d.texts.take_in(seen.changed, d.lay, d.had, typed);
+    check(got.failed.join() === 'letter.dtd' && got.taken.length === 0 && await declares('margin') && /V/.test(await d.core.xml()), `a document type the document is none of is not taken in: ${JSON.stringify(got)}`);
+    write('letter.dtd', type);
+    seen = await watch.look();
+    got = await d.texts.take_in(seen.changed, d.lay, d.had, typed);
+    check(got.opened && !await declares('aside') && /V/.test(await d.core.xml()), 'and as it lay at first, it is taken in again');
+    saved = await d.texts.save();
+    await watch.look();
+  }
   // what lies there is no document: not taken in, the document as it was
   const e = await open(new Desk(base), 'three.xml', 'letter.dsl', 'xml.dcl');
   const watch_e = new Watch(desk3, await desk3.tree());

@@ -327,6 +327,22 @@ try {
       for (const line of sheet_made.left) console.warn('the stylesheet made: nothing is made of ' + line);
       made = { kept: false, docbook: of_docbook, ...sheet_made.made };
     }
+    // (the files a document type is read from: where one of them changes
+    // under the open document, the document is read again -- see `lay`)
+    const of_type = path => /\.(dtd|ent|mod|ed)$/i.test(path);
+    // WHAT A STYLESHEET THAT WAS MADE AND KEPT LACKS: the document type may
+    // have gone on since -- the elements it declares now for which the
+    // stylesheet has no rule (null: it is not one that was made here, or
+    // it has a rule for every element). No server of the stylesheet's
+    // language can know this: it is the document type that says it.
+    const lacking = async text => {
+      text ??= new TextDecoder().decode(files['/work/' + stylesheet] ?? new Uint8Array());
+      if (!/made by dazy from the\s+document type/.test(text.slice(0, 1200))) return null;
+      try {
+        const { unruled } = await import('./plain.mjs');
+        return unruled(text, (await core.elements_declared()).map(e => e.name));
+      } catch (error) { console.error(error); return null; }
+    };
     // the engine beside the page, in a worker (?engine=here: in the page itself)
     const engine_module = await WebAssembly.compileStreaming(fetch('engine.wasm'));
     // THE FONTS OF THIS MACHINE: the files of the families the stylesheets
@@ -400,8 +416,9 @@ try {
     // for the one that ends a line in a paragraph -- are `atomic`. A
     // click on what a stylesheet shows for one of them (its name, in a
     // stylesheet that was made) selects it, and one key takes it away.
-    if (!files['/work/' + handles_name] && !docbook && handles.atomic === undefined) {
-      try { handles.atomic = (await core.elements_declared()).filter(e => e.content === 'empty' && e.name !== handles.line_break).map(e => e.name); } catch { /* the document is not open: the editor says why */ }
+    // (with those the hints say come and go as a whole: a reference, what is said about the document in a line)
+    if (!files['/work/' + handles_name] && !docbook) {
+      try { handles.atomic = [...new Set([...(handles.atomic ?? []), ...(await core.elements_declared()).filter(e => e.content === 'empty' && e.name !== handles.line_break).map(e => e.name)])]; } catch { /* the document is not open: the editor says why */ }
     }
     const tips = tips_of(hints), icons = icons_of(hints, handles);
     // (what is in no language of its own is in the one `?language=` names,
@@ -505,10 +522,55 @@ try {
     // screen -- the first of them, and how many more.
     const some = (names, most = 3) => names.length <= most ? names.join(', ') : `${names.slice(0, most).join(', ')} and ${names.length - most} more`;
     for (const what of ['keydown', 'mousedown']) document.addEventListener(what, () => { said_now = false; }, true);
+    // WHAT IS TAKEN BACK, AND WHERE. The document has its history and every
+    // file of the stylesheet its own, and the keys take back where they
+    // are -- never in the other: a key in the document that took a change
+    // of the stylesheet back would do it where nobody looks. The two
+    // buttons are of whoever has the keys, and say so. What was taken back
+    // is said: by the stylesheet's panel in its line, for the document in
+    // the bar -- with the page it was on, which is brought into sight where
+    // it is not (the caret stays where it was: what a key takes back may
+    // be pages away), and, where the stylesheet was changed AFTER what
+    // the key took back, that this stands as it is and which keys take it
+    // back (`last_change`: where the last change was).
+    const last_change = { where: '', path: '' };
+    let history_asked = null, settings_seen = editor.settings, sheet_setting = false, pages_seen = [...(editor.description?.pages ?? [])];
+    const in_sheet = () => sheet !== null && sheet.focused();
+    const UNDO_TITLE = undo_button.title, REDO_TITLE = redo_button.title;
     const show = async () => {
-      undo_button.disabled = !await core.can_undo();
-      redo_button.disabled = !await core.can_redo();
+      const there = in_sheet();
+      undo_button.disabled = there ? !sheet.can_undo() : !await core.can_undo();
+      redo_button.disabled = there ? !sheet.can_redo() : !await core.can_redo();
+      undo_button.title = there ? `Take back the last change of ${sheet.current}: the keys are in the stylesheet` : UNDO_TITLE;
+      redo_button.title = there ? `Take again what was taken back in ${sheet.current}: the keys are in the stylesheet` : REDO_TITLE;
       save_button.disabled = !held || !changed || saving;
+    };
+    // (the keys went from the pages to the stylesheet, or back: the buttons are the other's)
+    document.addEventListener('focusin', () => { show(); });
+    window.addEventListener('keydown', event => {
+      const letter = event.key.toLowerCase();
+      if (['Meta', 'Control', 'Shift', 'Alt'].includes(event.key)) return;
+      history_asked = (event.metaKey || event.ctrlKey) && !event.altKey && (letter === 'z' || letter === 'y' && event.ctrlKey && !event.metaKey) && !in_sheet()
+        ? { again: letter === 'y' || event.shiftKey, at: performance.now() } : null;
+    }, true);
+    const history_told = async () => {
+      if (editor.settings === settings_seen) return;
+      settings_seen = editor.settings;
+      // (the first page that is another than it was: where the change is)
+      const pages = editor.description?.pages ?? [], other = pages.findIndex((one, at) => one !== pages_seen[at]);
+      pages_seen = [...pages];
+      const asked = history_asked;
+      history_asked = null;
+      // (the pages set again with the stylesheet: no change of the document)
+      if (sheet_setting) return;
+      if (!asked || performance.now() - asked.at > 5000) { last_change.where = 'document'; return; }
+      const frame = other >= 0 ? view.frames[other]?.frame : null;
+      if (frame) {
+        const box = frame.getBoundingClientRect();
+        if (box.bottom < 80 || box.top > window.innerHeight - 80) frame.scrollIntoView({ block: 'center' });
+      }
+      tell(`${asked.again ? 'taken again' : 'taken back'} in the document${other >= 0 ? `, on page ${other + 1}` : ''}${last_change.where === 'sheet'
+        ? ` -- the stylesheet (${last_change.path}) was changed after that and stands as it is: with the keys in it, they take its changes back` : ''}`, changed ? 'changed' : '');
     };
     const save = async () => {
       if (!held || saving) return;
@@ -542,6 +604,7 @@ try {
         changed = now;
       }
       await as_shown();
+      await history_told();
       await show();
       for (const tell_one of told) await tell_one();
       // The pages of keys set from what the engine kept are what they are
@@ -552,9 +615,15 @@ try {
     };
     save_button.addEventListener('mousedown', event => event.preventDefault());
     save_button.addEventListener('click', () => { save(); view.input.focus({ preventScroll: true }); });
-    for (const [button, command] of [[undo_button, () => editor.undo()], [redo_button, () => editor.redo()]]) {
+    for (const [button, again] of [[undo_button, false], [redo_button, true]]) {
       button.addEventListener('mousedown', event => event.preventDefault());
-      button.addEventListener('click', () => { view.run(command); view.input.focus({ preventScroll: true }); });
+      button.addEventListener('click', () => {
+        // (with the keys in the stylesheet the buttons are its own)
+        if (in_sheet()) { if (again) sheet.redo(); else sheet.undo(); show(); return; }
+        history_asked = { again, at: performance.now() };
+        view.run(again ? () => editor.redo() : () => editor.undo());
+        view.input.focus({ preventScroll: true });
+      });
     }
     window.addEventListener('keydown', event => {
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's') {
@@ -762,6 +831,19 @@ try {
       made_line.hidden = false;
       under();
     }
+    // A stylesheet that was made, kept and written on, under a document
+    // type that has more elements now: the line says which have no rule.
+    async function lacks_shown(lacks) {
+      if (!made_line || (made && !made.kept)) return;
+      if (!lacks || lacks.length === 0) { if (!made_line.hidden) { made_line.hidden = true; under(); } return; }
+      const text = document.createElement('span');
+      text.textContent = `this stylesheet was made from the document type, which has ${lacks.length} element${lacks.length === 1 ? '' : 's'} it has no rule for: ${lacks.slice(0, 24).join(', ')}${lacks.length > 24 ? ', ...' : ''} -- what stands in ${lacks.length === 1 ? 'it' : 'them'} is set without a paragraph of its own until a rule is written`;
+      text.title = lacks.join(', ');
+      made_line.replaceChildren(text);
+      made_line.hidden = false;
+      under();
+    }
+    if (!made) await lacks_shown(await lacking());
     let sheet_starting = null, applying = 0, sheet_server = null;
     const uri_of = path => 'file://' + ('/work/' + path).split('/').map(encodeURIComponent).join('/');
     // what the server reads: the files of the directory that can be text of a stylesheet or a document type
@@ -770,7 +852,9 @@ try {
     let refused_sheet = false;
     const apply_sheet = async () => {
       const started = performance.now();
-      const result = await sheet.coupled.apply();
+      sheet_setting = true;
+      let result;
+      try { result = await sheet.coupled.apply(); } finally { sheet_setting = false; }
       // (typed back to what the engine has: what it said of the other text is said no longer)
       if (result.same && refused_sheet) sheet.say('the stylesheet is again the one the pages are set with');
       refused_sheet = !!(result.failed || result.held);
@@ -910,9 +994,36 @@ try {
       });
       await coupled.sheets.begin(stylesheet, { document: name, declaration });
       sheet = sheet_panel(sheet_root, coupled, {
-        on_edit: () => { clearTimeout(applying); applying = setTimeout(apply_sheet, 700); },
+        on_edit: () => { clearTimeout(applying); applying = setTimeout(apply_sheet, 700); last_change.where = 'sheet'; last_change.path = sheet?.current ?? stylesheet; show(); },
         save: over => save_sheet(Array.isArray(over) ? over : []),
         on_rule,
+        // (a step of a file taken back or again there: the panel said it; the buttons may be others)
+        on_history: () => { show(); },
+        // A STYLESHEET OF ONE'S OWN OVER THE ONE THE PAGES ARE SET WITH: a
+        // file beside the document that uses it and has nothing of its own
+        // yet, written (never over a file), named as the stylesheet this
+        // directory is set with, and the page opened anew with it -- what a
+        // book changes it changes THERE, not in a copy of an outfit.
+        // (not where the stylesheet is such a one already, or one that was made and is no file yet)
+        own: !held || (made && !made.kept) || /<external-specification\b/i.test(new TextDecoder().decode(files['/work/' + stylesheet] ?? new Uint8Array())) ? null : {
+          label: 'my own …',
+          title: `A stylesheet of this document's own over ${stylesheet}: a file beside the document that uses it, in which a parameter or a rule is written again -- it is written into the directory and is the stylesheet this directory is set with from then on`,
+          command: async () => {
+            const [{ sheet_over, path_from }] = await Promise.all([import('./sheets.mjs')]);
+            const beside = name.slice(0, name.lastIndexOf('/') + 1), stem = name.slice(beside.length).replace(/\.[^.]*$/, '');
+            let path = `${beside}${stem}.dsl`;
+            for (let n = 2; files['/work/' + path] !== undefined; n++) path = `${beside}${stem}-${n}.dsl`;
+            const over = path_from(beside, stylesheet);
+            const bytes = new TextEncoder().encode(sheet_over(over, `${path.slice(beside.length)}: the stylesheet of ${name.slice(beside.length)}, over ${over}.`));
+            if (!await desk.make(path, bytes)) { sheet.say(`${path} is not written: there is such a file, or the directory does not take it`, 'wrong'); return; }
+            files['/work/' + path] = bytes;
+            const settled = await desk.settle({ stylesheet: path });
+            sheet.say(`${path} is written${settled ? ', and is the stylesheet this directory is set with' : ' -- but NOT kept as the directory\'s: its settings were not written'}`, settled ? 'changed' : 'wrong');
+            const to = new URLSearchParams(location.search);
+            to.set('stylesheet', path);
+            leave(`${location.pathname}?${to}`);
+          },
+        },
       });
       await sheet.show(stylesheet);
       rules_button.hidden = false;
@@ -1016,11 +1127,34 @@ try {
     // program did -- is noticed and taken in (Texts.take_in): when the
     // window gets the keys again, and every two seconds while it is seen.
     const watch = new Watch(desk, tree);
+    // (what a taking in says of the document type, where that changed)
+    let type_said = '';
     const lay = async (next, whole) => {
       for (const [path, bytes] of Object.entries(next)) {
         files['/work/' + path] = bytes;
         core.files.write('/work/' + path, bytes);
         engine.files.write('/work/' + path, bytes);
+      }
+      // THE DOCUMENT TYPE IS ANOTHER NOW (a file it is read from is among
+      // them, and the document is read again with it): a stylesheet that
+      // was made from it and is no file yet -- and was not written on in
+      // its panel -- is made again, from the document type as it is now.
+      const retyped = whole && Object.keys(next).some(of_type);
+      let remade = false;
+      if (retyped && made && !made.kept && !(sheet && sheet.sheets.changed().includes(stylesheet))) {
+        try {
+          if ((await core.open(name, { declaration })).status === 0) {
+            const { plain_of } = await import('./plain.mjs');
+            const again = await plain_of(core, { under: made.docbook ? lines_of(await (await fetch('handles/docbook.ed')).text()) : null });
+            const bytes = new TextEncoder().encode(again.text);
+            next = { ...next, [stylesheet]: bytes };
+            files['/work/' + stylesheet] = bytes;
+            core.files.write('/work/' + stylesheet, bytes);
+            engine.files.write('/work/' + stylesheet, bytes);
+            Object.assign(made, again.made);
+            remade = true;
+          }
+        } catch (error) { console.error(error); }
       }
       // the stylesheet's panel takes what lies there too, where a text of
       // it is not changed here; one that is stays as it is here, and is
@@ -1046,6 +1180,15 @@ try {
           if (engine.renew) await engine.renew();
           if ((await editor.open(name)).status !== 0) return false;
           await settle();
+          // (said by who took the files in; what the bar calls the elements
+          // was made of the hints when the page was opened)
+          if (retyped) {
+            const lacks = remade ? null : await lacking(sheet ? new TextDecoder().decode(sheet.coupled.bytes(stylesheet)) : undefined);
+            type_said = remade ? ' -- the document type changed: its stylesheet, which is no file yet, was made again from it'
+              : lacks && lacks.length > 0 ? ` -- the document type has ${lacks.length} element${lacks.length === 1 ? '' : 's'} now that the stylesheet has no rule for: ${lacks.slice(0, 12).join(', ')}${lacks.length > 12 ? ', ...' : ''}`
+                : ' -- the document type changed: the document was read again with it';
+            await lacks_shown(lacks);
+          }
         } else await editor.restyle();
       } catch (error) {
         console.error(error);
@@ -1102,7 +1245,8 @@ try {
           // (the caret stays in its element, where that is still there)
           const focus = await core.kept(1);
           const at = focus ? { index: await core.element_index(focus.holder), name: await core.name(focus.holder), at: focus.at } : null;
-          const result = await texts.take_in(ours, lay, path => files['/work/' + path] ?? null);
+          type_said = '';
+          const result = await texts.take_in(ours, lay, path => files['/work/' + path] ?? null, of_type);
           // (also where what lies there was not taken: the document was opened anew as it was)
           if (result.opened && at && at.index >= 0) {
             const node = await core.element_node(at.index);
@@ -1121,7 +1265,7 @@ try {
           if (result.failed.length > 0)
             tell(`what lies in the directory now is no document that opens and sets: ${some(result.failed)} -- not taken in`, 'wrong', whole);
           else if (result.taken.length > 0)
-            tell(`taken in from the directory: ${some(result.taken)}${result.merged.length ? ` -- with what was changed here (${some(result.merged)})` : ''}${lost.length ? ' -- ' + lost.join('; ') : ''}`,
+            tell(`taken in from the directory: ${some(result.taken)}${result.merged.length ? ` -- with what was changed here (${some(result.merged)})` : ''}${lost.length ? ' -- ' + lost.join('; ') : ''}${type_said}`,
               lost.length ? 'wrong' : result.merged.length ? 'changed' : '', whole);
           else if (gone.length > 0) tell(lost.join('; '), 'wrong', whole);
         });

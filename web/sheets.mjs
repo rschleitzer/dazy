@@ -23,6 +23,11 @@
 //   await sheets.definition(path, offset)            // [{ path, from, to }]
 //   await sheets.rules('para')                       // the rules that can be for an element: [{ path, from, to, line, mode }]
 //   await sheets.form_at(path, offset)               // the rule a place is in -- of an element, default, root, of an ID
+//   await sheets.fixes(path, problem)                // what the server offers to put right: [{ title, edits }]
+//   await sheets.folds(path)                         // what can be folded: [[first line, last line], ...]
+//   await sheets.around(path, from, to)              // the expressions around a stretch, each inside the next
+//   await sheets.found(what, { pattern, exact })     // a text, or a pattern, in every file of the specification
+//   matches(text, what, options), replaced(text, what, by, options)   // ... and in one text
 //   sheets.named('print/dbblock.dsl')                // the path of a file as the engine names it
 //   sheets.said_by_engine(stderr)                    // the engine's messages, kept at their places
 //   sheets.changed()                                 // the paths whose text is not what lies in the directory
@@ -34,6 +39,99 @@
 import { lines_of, line_at } from './code.mjs';
 
 const SEVERE = 1;
+
+// Where a text has `what`: [{ from, to }], one behind the other. `pattern`:
+// `what` is a regular expression (it throws where it is none; `^` and `$`
+// are the ends of a line); `exact`: capitals are told from small letters.
+// A match of no length is none.
+export function matches(text, what, { pattern = false, exact = false } = {}) {
+  const out = [];
+  if (!what) return out;
+  if (pattern) {
+    const expression = new RegExp(what, exact ? 'gm' : 'gim');
+    for (let m = expression.exec(text); m; m = expression.exec(text)) {
+      if (m[0].length === 0) { expression.lastIndex++; continue; }
+      out.push({ from: m.index, to: m.index + m[0].length });
+    }
+    return out;
+  }
+  const hay = exact ? text : text.toLowerCase(), needle = exact ? what : what.toLowerCase();
+  // (a letter may be longer in small than in capitals: then the text is searched as it is)
+  const sound = hay.length === text.length && needle.length === what.length;
+  for (let at = (sound ? hay : text).indexOf(sound ? needle : what); at >= 0; at = (sound ? hay : text).indexOf(sound ? needle : what, at + what.length)) out.push({ from: at, to: at + what.length });
+  return out;
+}
+
+// A text with `by` in the place of every `what` (or of those `only` says:
+// [{ from, to }] among its matches): { text, changes, count } -- `changes`
+// [{ from, to, text }] the last first, each of the text as it is before
+// the others are put in. With a pattern, `by` may name what its
+// parentheses took (`$1`, `$&`).
+export function replaced(text, what, by, { pattern = false, exact = false, only = null } = {}) {
+  const changes = [];
+  for (const m of matches(text, what, { pattern, exact })) {
+    if (only && !only.some(o => o.from === m.from && o.to === m.to)) continue;
+    let now = by;
+    if (pattern) {
+      // (what the pattern took, said by the match where it stands: what is before it may decide)
+      const here = new RegExp(what, exact ? 'my' : 'imy');
+      here.lastIndex = m.from;
+      const whole = text.replace(here, by);
+      now = whole.slice(m.from, whole.length - (text.length - m.to));
+    }
+    if (now !== text.slice(m.from, m.to)) changes.push({ from: m.from, to: m.to, text: now });
+  }
+  changes.reverse();
+  let out = text;
+  for (const c of changes) out = out.slice(0, c.from) + c.text + out.slice(c.to);
+  return { text: out, changes, count: changes.length };
+}
+
+// A STYLESHEET OF ONE'S OWN OVER ANOTHER: the text of a file that uses the
+// stylesheet at `base` and has nothing of its own yet -- what is defined
+// in it is taken in the place of what the other defines, a rule written
+// in it before a rule of the same pattern there. `base`: the path of the
+// other from where the new file lies (`path_from`); `said`: a line for the
+// comment at its head (two hyphens in it would end the comment).
+export function sheet_over(base, said = '') {
+  const file = base.split('/').pop(), entity = /^[A-Za-z][A-Za-z0-9.-]*$/.test(file) ? file : 'base.dsl';
+  return `<!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN" [
+<!ENTITY ${entity} SYSTEM "${base}" CDATA DSSSL>
+]>
+<!--
+    ${said.replace(/--+/g, '-')}
+    What is defined here is taken in the place of what ${base}
+    defines; a rule written here is taken before a rule of the same
+    pattern there. Everything else is that stylesheet's.
+-->
+<style-sheet>
+<style-specification use="base">
+<style-specification-body>
+
+</style-specification-body>
+</style-specification>
+<external-specification id="base" document="${entity}">
+</style-sheet>
+`;
+}
+// the path of a file of the directory from the directory another lies in ('' the root, or 'a/b/')
+export function path_from(directory, path) {
+  const from = directory.split('/').filter(part => part), to = path.split('/');
+  let same = 0;
+  while (same < from.length && same < to.length - 1 && from[same] === to[same]) same++;
+  return [...from.slice(same).map(() => '..'), ...to.slice(same)].join('/');
+}
+// A definition written again into a stylesheet that has a body: { from,
+// to, text, at, end } -- the change that puts `form` (the text of the
+// definition) at the end of the first body of `text`, under a line of
+// comment that says `note`, and where the form stands then (`at`..`end`).
+// null where the text has no body.
+export function defined_again(text, form, note) {
+  const close = text.search(/<\/style-specification-body\s*>/i);
+  if (close < 0) return null;
+  const lead = (close === 0 || text[close - 1] === '\n' ? '' : '\n') + (close >= 2 && text[close - 2] !== '\n' && text[close - 1] === '\n' ? '\n' : '') + `;; ${note.replace(/\n/g, ' ')}\n`;
+  return { from: close, to: close, text: `${lead}${form}\n\n`, at: close + lead.length, end: close + lead.length + form.length };
+}
 
 export class Sheets {
   constructor(server, { root = '/work', read = () => null } = {}) {
@@ -392,6 +490,82 @@ export class Sheets {
     return found ? { ...found, nth } : null;
   }
 
+  // ---- what the server offers to put right ---------------------------------------------------------
+
+  // The fixes the server has for a problem of a file (one of `problems`):
+  // [{ title, edits }] -- `edits` [{ path, from, to, text }], those of a
+  // file the last first, each of the text as it stands: put in in that
+  // order they are the fix. None for what the engine said, and for most
+  // of what only a hand can decide.
+  async fixes(path, problem) {
+    if (!problem.code || problem.source === 'dazzle' || !this.capabilities?.codeActionProvider) return [];
+    const range = { start: this.position(path, problem.from), end: this.position(path, problem.to) };
+    const actions = await this.server.request('textDocument/codeAction', { textDocument: { uri: this.uri(path) }, range, context: { diagnostics: [{ range, code: problem.code, severity: problem.severity, message: problem.message }] } }) ?? [];
+    const out = [];
+    for (const action of actions) {
+      const edits = [];
+      let whole = !!action.edit;
+      for (const [uri, list] of Object.entries(action.edit?.changes ?? {})) {
+        const p = this.path_of(uri);
+        if (p === null || !await this.open(p)) { whole = false; break; }
+        for (const e of this.#edits(p, list)) edits.push({ path: p, ...e });
+      }
+      if (whole && edits.length > 0) out.push({ title: action.title, edits });
+    }
+    return out;
+  }
+
+  // ---- the shape of a text ---------------------------------------------------------
+
+  // What can be folded in a file: [[first, last], ...] -- lines from 0,
+  // the line it begins in and the last line of it --, as the server says
+  // it (a rule, a definition, a mode, any expression over several lines,
+  // the declarations before them), and the blocks of comment lines,
+  // three and more, which it may not say.
+  async folds(path) {
+    const t = this.texts.get(path);
+    const said = this.capabilities?.foldingRangeProvider ? await this.server.request('textDocument/foldingRange', { textDocument: { uri: this.uri(path) } }) ?? [] : [];
+    const out = new Map();
+    for (const r of said) if (r.endLine > r.startLine && !(out.get(r.startLine) >= r.endLine)) out.set(r.startLine, r.endLine);
+    const comment = line => /^\s*;/.test(t.text.slice(t.starts[line], line + 1 < t.starts.length ? t.starts[line + 1] - 1 : t.text.length));
+    for (let line = 0; line < t.starts.length; line++) {
+      if (!comment(line)) continue;
+      let last = line;
+      while (last + 1 < t.starts.length && comment(last + 1)) last++;
+      if (last - line >= 2 && !out.has(line)) out.set(line, last);
+      line = last;
+    }
+    return [...out].sort((a, b) => a[0] - b[0]);
+  }
+
+  // The expressions around a stretch of a file, each inside the next:
+  // [{ from, to }], the nearest first -- what a selection grows to.
+  async around(path, from, to = from) {
+    if (!this.capabilities?.selectionRangeProvider) return [];
+    const found = await this.server.request('textDocument/selectionRange', { textDocument: { uri: this.uri(path) }, positions: [this.position(path, from)] });
+    const out = [];
+    for (let r = found?.[0]; r; r = r.parent) {
+      const range = this.#range(path, r.range);
+      if (range.from <= from && range.to >= to && !(range.from === from && range.to === to) && !out.some(o => o.from === range.from && o.to === range.to)) out.push(range);
+    }
+    return out;
+  }
+
+  // A text, or a pattern, in every file of the specification -- the files
+  // opened --: [{ path, from, to }], file by file in the order of the
+  // specification. It throws where a pattern is none.
+  async found(what, options = {}) {
+    matches('', what, options);
+    const paths = await this.files();
+    for (const path of this.texts.keys()) if (!paths.includes(path)) paths.push(path);
+    const out = [];
+    for (const path of paths) {
+      if (!await this.open(path)) continue;
+      for (const m of matches(this.texts.get(path).text, what, options)) out.push({ path, ...m });
+    }
+    return out;
+  }
+
   // ---- what the server changes ---------------------------------------------------------
 
   // the edits of one file, applied from the last to the first: what was
@@ -427,7 +601,9 @@ export class Sheets {
 
   // The name at a place is `name` from now on, in every file of the
   // specification: the files are opened, and their texts changed. Answers
-  // { paths, count }, or { refused } with the server's reason.
+  // { paths, count, files }, or { refused } with the server's reason --
+  // `files` [{ path, before, changes }]: the text of each as it was, and
+  // what was changed in it ([{ from, to, text }], the last first).
   async rename(path, offset, name) {
     let answer;
     try { answer = await this.server.request('textDocument/rename', { ...this.#at(path, offset), newName: name }); } catch (error) { return { refused: error.message }; }
@@ -439,12 +615,15 @@ export class Sheets {
       if (p === null || !await this.open(p)) return { refused: `${uri} is no file of the directory` };
       paths.push([p, edits]);
     }
+    const files = [];
     for (const [p, edits] of paths) {
-      let text = this.texts.get(p).text;
-      for (const e of this.#edits(p, edits)) { text = text.slice(0, e.from) + e.text + text.slice(e.to); count++; }
+      const before = this.texts.get(p).text, changes = this.#edits(p, edits);
+      let text = before;
+      for (const e of changes) { text = text.slice(0, e.from) + e.text + text.slice(e.to); count++; }
+      files.push({ path: p, before, changes });
       await this.replace(p, text);
     }
-    return { paths: paths.map(([p]) => p), count };
+    return { paths: paths.map(([p]) => p), count, files };
   }
 
   // ---- the directory ---------------------------------------------------------

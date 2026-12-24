@@ -25,7 +25,7 @@ if (!process.argv[2]) {
   console.log('usage: node code.mjs <core-dir>');
   process.exit(2);
 }
-const { Surface, changed, lines_of, line_at } = await import(pathToFileURL(join(core_dir, 'code.mjs')).href);
+const { Surface, changed, lines_of, line_at, BEFORE } = await import(pathToFileURL(join(core_dir, 'code.mjs')).href);
 
 const failures = [];
 let checks = 0, failed = 0;
@@ -123,6 +123,14 @@ s.set('(define (f)\n(g)\n(h))\n', 'two');
 const steps = s.history.done.length;
 s.group(() => { s.put(16, 16, '  '); s.put(12, 12, '  '); });
 check(steps === 0 && s.history.done.length === 1 && s.text === '(define (f)\n  (g)\n  (h))\n', 'two stretches put in as one step', s.text);
+// (whoever asks, while they are put in, what could be taken back does not part them)
+{
+  const asked = [], q = new Surface(new Part('div', doc), { on_input: () => asked.push(q.step()?.changes ?? 0) });
+  q.set('abc\n', 'q');
+  check(q.step() === null && q.step(true) === null, 'a text just shown has no step');
+  q.group(() => { q.put(2, 2, 'X'); q.put(1, 1, 'Y'); q.put(0, 0, 'Z'); });
+  check(asked.join() === '1,2,3' && q.history.done.length === 1 && q.step().changes === 3 && q.undo() && q.text === 'abc\n' && q.step() === null && q.step(true).changes === 3, 'asked in between what the last step is, the three are still one', [asked, q.history.done.length]);
+}
 check(s.undo() && s.text === '(define (f)\n(g)\n(h))\n' && s.redo() && s.text === '(define (f)\n  (g)\n  (h))\n', 'taken back and again as one');
 s.go(17);
 typed(s, '\n');
@@ -200,6 +208,144 @@ for (const name of ['a', 'b', 'c']) {
 check(back === 3, 'everything taken back, each text is what it began as', back);
 check(again === 3, 'and taken again as often, what it ended as', again);
 
+// ---- lines folded away ---------------------------------------------------------------
+// (a hand that erases says which way, as a browser does)
+const backspace = s => { s.area.tell('beforeinput', { inputType: 'deleteContentBackward' }); erased(s); };
+const erase_forward = s => {
+  const a = s.area;
+  a.tell('beforeinput', { inputType: 'deleteContentForward' });
+  if (a.selectionStart === a.selectionEnd) { if (a.selectionStart < a.value.length) a.setRangeText('', a.selectionStart, a.selectionStart + 1, 'end'); } else a.setRangeText('', a.selectionStart, a.selectionEnd, 'end');
+  a.tell('input');
+};
+// what a surface shows, worked out from its text and what it says is folded
+const view_of = s => { let out = '', at = 0; for (const f of s.folds) { out += s.text.slice(at, f.from); at = f.to; } return out + s.text.slice(at); };
+{
+  const LINES = ['(define (f)', '  (g)', '  (h))', '(element para', '  (make paragraph', '    (process-children)))', '(root 1)', ''];
+  const whole = LINES.join('\n'), at = (line, column = 0) => LINES.slice(0, line).reduce((n, l) => n + l.length + 1, 0) + column;
+  let said = [], folded = 0;
+  const f = new Surface(new Part('div', doc), { on_input: c => said.push(c), on_fold: () => folded++ });
+  f.set(whole, 'f');
+  f.foldable = new Map([[0, 2], [3, 5], [4, 5]]);
+  check(f.fold(3) && f.text === whole && f.area.value === LINES.filter((l, i) => i < 4 || i > 5).join('\n') && f.folded.join() === '3' && folded === 1,
+    'lines folded away are not in the text area, and the text is what it was', f.area.value);
+  check(!f.fold(3) && !f.fold(6) && !f.fold(4), 'what is folded is not folded again, nor a line nothing is said of, nor one that is away');
+  f.go(at(6, 5));
+  check(f.caret === at(6, 5) && f.area.selectionStart === at(6, 5) - (at(6) - at(4)) && f.folded.join() === '3', 'the caret behind them: a place of the text, and another of what is shown', [f.caret, f.area.selectionStart]);
+  check(f.place(at(6)).y === 4 * 19 && f.place(at(5, 3)).y === 3 * 19 && f.at(BEFORE + 2 * 8 + 1, 4 * 19 + 3) === at(6, 2), 'a line behind them stands a line under the one before them; a place that is away is at the end of that line', [f.place(at(6)), f.at(BEFORE + 17, 79)]);
+  f.draw(true);
+  const marks = f.layer.children.filter(c => c.className.startsWith('dazy-code-fold')).map(c => c.textContent + (c.className.endsWith('away') ? '!' : '')), rows = f.layer.children.filter(c => c.className === 'dazy-code-line');
+  check(marks.join('') === '\u25BE\u25B8!' && rows.length === 6 && rows[3].children.at(-1).className.includes('b-fold') && /2 lines/.test(rows[3].children.at(-1).textContent),
+    'a mark before each line something can be folded behind, another where it is, and the line says how many lines are away', [marks, rows.length]);
+  // typed in the line before them, and at the beginning of the line behind them
+  said = [];
+  f.go(at(3, LINES[3].length));
+  typed(f, 'X');
+  check(f.text === whole.replace('(element para', '(element paraX') && said.length === 1 && said[0].from === at(3, LINES[3].length) && said[0].line === 3 && f.folded.join() === '3', 'a letter typed at the end of the line before them is that line\'s, and they stay away', said);
+  f.undo();
+  f.go(at(6));
+  typed(f, 'Y');
+  check(f.text === whole.replace('(root 1)', 'Y(root 1)') && f.folded.join() === '3' && f.caret === at(6) + 1, '... and one typed before the line behind them is that line\'s', f.text);
+  f.undo();
+  check(f.text === whole && f.folded.join() === '3', 'taken back, they are still away');
+  // the line end before them erased from either side
+  f.go(at(6));
+  backspace(f);
+  check(f.text === whole.replace('(process-children)))\n(root', '(process-children)))(root') && f.folded.length === 0 && f.area.value === f.text && f.caret === at(6) - 1, 'the key that erases backwards before the line behind them joins it to the last line that was away, and they are back', [f.text, f.caret]);
+  f.undo();
+  f.fold(3);
+  f.go(at(3, LINES[3].length));
+  erase_forward(f);
+  check(f.text === whole.replace('para\n  (make', 'para  (make') && f.folded.length === 0 && f.area.value === f.text, 'the key that erases forwards behind the line before them joins the first of them to it', f.text);
+  f.undo();
+  // a line end typed before them
+  f.fold(3);
+  f.go(at(3, LINES[3].length));
+  typed(f, '\n');
+  check(f.text === whole.replace('para\n', 'para\n\n') && f.folded.length === 0 && f.caret === at(4), 'a line end typed behind the line before them brings them back, the new line before them', [f.text, f.caret]);
+  f.undo();
+  // a selection over all of them, and one that ends in them
+  f.fold(3);
+  f.go(at(3, 3), at(6, 2));
+  check(f.folded.join() === '3', 'a selection from before them to behind them leaves them away');
+  typed(f, '-');
+  check(f.text === whole.slice(0, at(3, 3)) + '-' + whole.slice(at(6, 2)) && f.folded.length === 0, 'typed over, it takes them with it', f.text);
+  f.undo();
+  check(f.text === whole && f.area.value === whole, 'taken back, they are there');
+  f.fold(3);
+  const before_jump = folded;
+  f.go(at(5, 4));
+  check(f.folded.length === 0 && f.caret === at(5, 4) && folded === before_jump + 1, 'a jump into what is away brings it back, and says so');
+  f.fold(3);
+  f.go(0);
+  f.put(at(4, 2), at(4, 2), ';');
+  check(f.folded.length === 0 && f.text === whole.slice(0, at(4, 2)) + ';' + whole.slice(at(4, 2)), 'a change put into what is away brings it back', f.text);
+  f.fold(3);
+  check(f.undo() && f.text === whole && f.folded.length === 0 && f.area.value === whole, '... and so does one taken back there');
+  // several, one in another, all
+  f.fold(4);
+  check(f.folded.join() === '4' && f.fold(3) && f.folded.join() === '3', 'folded around what is folded: one');
+  check(f.fold(0) && f.folded.join() === '0,3' && f.area.value === [LINES[0], LINES[3], LINES[6], ''].join('\n'), 'two at once', f.area.value);
+  f.go(at(6, 1));
+  typed(f, 'Z');
+  check(f.text === whole.replace('(root', '(Zroot') && f.folded.join() === '0,3' && f.area.value === view_of(f), 'a letter behind both is where it was typed', f.text);
+  f.undo();
+  check(f.unfold(0) && f.folded.join() === '3' && !f.unfold(0) && f.unfold_all() && f.folded.length === 0 && !f.unfold_all(), 'one brought back, then all');
+  check(f.fold_all([[0, 2], [3, 5], [4, 5]]) === 2 && f.folded.join() === '0,3', 'all that is said, the inner one with the outer');
+  // copied with what is away
+  f.go(at(3, 1), at(6, 3));
+  let copied = null;
+  check(f.area.tell('copy', { clipboardData: { setData: (kind, text) => { copied = text; } } }) === true && copied === whole.slice(at(3, 1), at(6, 3)), 'a selection over lines that are away is copied with them', copied);
+  // another text, and this one again: still folded
+  f.set('(other)\n', 'g');
+  check(f.folded.length === 0 && f.area.value === '(other)\n', 'another text has nothing folded');
+  f.set(whole, 'f');
+  check(f.folded.join() === '0,3' && f.area.value === view_of(f) && f.caret === at(3, 1), 'a text shown again is folded as it was', [f.folded, f.caret]);
+  // a text that is not shown changed: a step of its own when it is shown
+  const kept = f.change_kept('g', '(other)\n', [{ from: 1, to: 6, text: 'another' }, { from: 0, to: 0, text: ';; ' }]);
+  check(kept === ';; (another)\n' && f.text === whole, 'a text that is not shown is changed');
+  f.change_kept('h', '(never shown)\n', [{ from: 1, to: 6, text: 'now' }]);
+  f.set(kept, 'g');
+  check(f.text === kept && f.history.done.length === 1 && f.undo() && f.text === '(other)\n' && !f.undo() && f.redo() && f.text === kept, '... and shown, that is one step to take back there', f.text);
+  f.set('(now shown)\n', 'h');
+  check(f.undo() && f.text === '(never shown)\n', '... also in a text that was never shown before');
+}
+// the same hand at a surface that folds and at one that does not
+{
+  let seed2 = 20261225;
+  const chance2 = n => { seed2 = (seed2 * 1103515245 + 12345) & 0x7fffffff; return seed2 % n; };
+  const began2 = Array.from({ length: 30 }, (_, i) => `${'  '.repeat(i % 3)}(line ${i})`).join('\n') + '\n';
+  const mirror2 = { text: began2 };
+  const a = new Surface(new Part('div', doc), { on_input: c => { mirror2.text = mirror2.text.slice(0, c.from) + c.text + mirror2.text.slice(c.to); } }), b = new Surface(new Part('div', doc));
+  a.set(began2, 'x');
+  b.set(began2, 'x');
+  let other = 0, folds = 0, most = 0, with_folds = 0;
+  for (let i = 0; i < 3000 && other === 0; i++) {
+    const what = chance2(24), length = b.text.length, both = fn => { fn(a); fn(b); };
+    clock.now += chance2(4) === 0 ? 2000 : 10;
+    if (what < 5) {
+      // (lines of the text folded away, where they are whole lines)
+      const lines = a.starts.length, first = chance2(lines), last = first + 1 + chance2(4);
+      if (a.fold(first, last)) folds++;
+    } else if (what < 6) a.unfold(a.folded[chance2(a.folded.length || 1)] ?? -1);
+    else if (what < 12) { const at = chance2(length + 1), word = WORDS[chance2(WORDS.length)]; both(s => { s.go(at); typed(s, word); }); }
+    else if (what < 14) { const at = chance2(length + 1), to = Math.min(length, at + chance2(40)), word = WORDS[chance2(WORDS.length)]; both(s => { s.go(at, to); typed(s, word); }); }
+    else if (what < 17) { const at = chance2(length + 1); both(s => { s.go(at); backspace(s); }); }
+    else if (what < 19) { const at = chance2(length + 1); both(s => { s.go(at); erase_forward(s); }); }
+    else if (what < 20) { const at = chance2(length + 1), to = Math.min(length, at + chance2(60)); both(s => { s.go(at, to); backspace(s); }); }
+    else if (what < 21) { const at = chance2(length + 1), to = Math.min(length, at + chance2(5)), word = WORDS[chance2(WORDS.length)]; both(s => s.put(at, to, word)); }
+    else if (what < 23) both(s => s.undo());
+    else both(s => s.redo());
+    most = Math.max(most, a.folds.length);
+    if (a.folds.length > 0) with_folds++;
+    const whole_lines = a.folds.every(f => f.from > 0 && a.text[f.from - 1] === '\n' && a.text[f.to - 1] === '\n' && f.to > f.from), apart = a.folds.every((f, n) => n === 0 || f.from > a.folds[n - 1].to);
+    if (a.text !== b.text || a.text !== mirror2.text || a.area.value !== view_of(a) || !whole_lines || !apart || (what >= 6 && (a.caret !== b.caret)) || a.shown_starts.length !== a.area.value.split('\n').length) {
+      other++;
+      check(false, `command ${i} (${what}): the surface that folds is not the text of the one that does not`, { same: a.text === b.text, told: a.text === mirror2.text, shown: a.area.value === view_of(a), whole_lines, apart, carets: [a.caret, b.caret], folds: a.folds });
+    }
+  }
+  check(other === 0 && folds > 200 && most > 2 && with_folds > 1500, 'through 3000 commands with lines folded away and brought back, the text is the text of a surface that folds nothing, and what is shown is that text without the lines away', [other, folds, most, with_folds]);
+}
+
 // ---- what is drawn ---------------------------------------------------------------
 const d = new Surface(new Part('div', doc));
 const lines = ['(element para', '\t(make paragraph', '    font-size: 10pt))'];
@@ -217,8 +363,8 @@ check(spans(rows[2]).join('|') === 'k-property=font-size:|w-2=10pt', '... and a 
 check(rows[1].style.top === '19px' && d.layer.children.filter(c => c.className === 'dazy-code-under').length === 1, 'a line stands where its number says; a stretch marked has a box under it');
 // a place on the screen: a tab goes to the next multiple of eight
 const tab_line = lines[0].length + 1;
-check(d.place(tab_line + 1).x === 6 + 8 * 8 && d.place(tab_line + 1).y === 19 && d.place(3).x === 6 + 3 * 8, 'the place of a letter, a tab counted as wide as it is', d.place(tab_line + 1));
-check(d.at(6 + 3 * 8 + 2, 5) === 3 && d.at(6 + 8 * 8 + 2, 19 + 5) === tab_line + 1 && d.at(6 + 60 * 8, 5) === -1, 'and the letter at a point; none behind the end of a line', [d.at(6 + 3 * 8 + 2, 5), d.at(6 + 8 * 8 + 2, 24), d.at(6 + 60 * 8, 5)]);
+check(d.place(tab_line + 1).x === BEFORE + 8 * 8 && d.place(tab_line + 1).y === 19 && d.place(3).x === BEFORE + 3 * 8, 'the place of a letter, a tab counted as wide as it is', d.place(tab_line + 1));
+check(d.at(BEFORE + 3 * 8 + 2, 5) === 3 && d.at(BEFORE + 8 * 8 + 2, 19 + 5) === tab_line + 1 && d.at(BEFORE + 60 * 8, 5) === -1, 'and the letter at a point; none behind the end of a line', [d.at(BEFORE + 3 * 8 + 2, 5), d.at(BEFORE + 8 * 8 + 2, 24), d.at(BEFORE + 60 * 8, 5)]);
 
 if (failed > 0) {
   console.log(`dazy-code: FAIL (${failed} of ${checks})`);
@@ -227,4 +373,6 @@ if (failed > 0) {
 }
 console.log(`dazy-code: PASS (${checks} checks: the text surface without a browser -- a change said as the one stretch that is another, words and erasures as steps to take back, `
   + `several changes as one, every text with a history of its own; 4000 changes drawn by chance in three texts, ${taken_back} of them taken back, the text told always the text there; `
+  + `lines folded away -- typed before and behind them, a line end erased from either side, a selection over them, a jump and a change into them, copied with them, kept with their text -- `
+  + `and 3000 commands of the same hand at a surface that folds and at one that does not, the same text; a text that is not shown changed as a step of its own; `
   + `lines in their colours with flaws under them, and places on the screen)`);

@@ -439,13 +439,17 @@ export class Texts {
   //  - Any other file (a stylesheet, a picture, a file the document now
   //    names) is taken as it lies there; where no file of the document
   //    changed the document stays open, and its pages are set again.
+  // `typed(path)` says of such a file that the document TYPE is read from
+  // it: then the document is opened again as for a file of its own -- its
+  // declarations are the parser's, and the page may have made things of
+  // them.
   // What was changed here in files that did not change there is carried
   // over. Where the document is opened anew, what could be taken back
   // cannot any more. { taken, merged, overruled, dropped, failed, opened
   // }: paths, and whether the document was opened anew -- `failed` when
   // what lies there now is no document, or does not set (it stays as it
   // was).
-  async take_in(paths, lay, had = () => null) {
+  async take_in(paths, lay, had = () => null, typed = () => false) {
     const next = {}, back = {}, there = new Map(), taken = [], merged = [], overruled = [];
     const mine = [];
     let whole = false;
@@ -460,6 +464,8 @@ export class Texts {
         next[path] = lies;
         if (has) back[path] = has;
         taken.push(path);
+        // (a file the document type is read from: the document is read again with it)
+        if (typed(path)) whole = true;
         continue;
       }
       if (same_bytes(lies, this.lying[i])) continue;

@@ -78,6 +78,18 @@ const mistakes = [
   ['<?ed attlist="p" attr="align" value="middle" tip="x"?>', '"middle" is no value'],
   ['<?ed element="b" role="heavy"?>', 'is no role'],
   ['<?ed element="b" role="break"?>', 'holds nothing'],
+  ['<?ed element="b" role="column"?>', 'a column is an element that holds nothing'],
+  ['<?ed element="b" role="reference"?>', 'a reference is an element that holds nothing (EMPTY) and has an attribute that refers'],
+  ['<?ed element="br" role="footnote"?>', 'a footnote holds text or elements'],
+  ['<?ed element="ul" role="caption"?>', 'a caption is an element that holds text'],
+  ['<?ed element="ul" role="term"?>', 'a term is an element that holds text'],
+  ['<?ed element="p" role="paragraph" width="align"?>', 'width= is said of a column'],
+  ['<?ed element="p" role="paragraph" align="align"?>', 'align= is said of a column or a cell'],
+  ['<?ed element="table" role="table" columns="nope"?>', 'has no attribute "nope"'],
+  ['<?ed element="table" role="table" around="p"?>', '"p" does not take "table"'],
+  ['<?ed element="table" role="table" around="nope"?>', 'no element "nope"'],
+  ['<?ed element="p" attr="role" value="motto" role="footnote"?>', 'a footnote is told by its name'],
+  ['<?ed element="p" tip="x" name="align"?>', '"name" is said of a role'],
   ['<?ed element="b" colour="red"?>', 'no name this vocabulary has'],
   ['<?ed element="li" context="p" tip="x"?>', 'does not take'],
   ['<?ed element="b"?>', 'says nothing'],
@@ -181,16 +193,23 @@ check(hints.left.length === 1 && hints.left[0].startsWith('quote'), `and what no
 // ---- what the roles need of each other, and several that are one role ----
 {
   const some = [
-    { name: 'doc', content: 'elements', holds: ['sec', 'p', 'list', 'tab', 'pic'] }, { name: 'sec', content: 'elements', holds: ['title', 'p', 'sec'] },
-    { name: 'title', content: 'mixed', holds: [] }, { name: 'p', content: 'mixed', holds: ['b', 'strong', 'hi', 'a'] },
+    { name: 'doc', content: 'elements', holds: ['sec', 'p', 'list', 'tab', 'pic', 'defs', 'wrap', 'box', 'about'] }, { name: 'sec', content: 'elements', holds: ['title', 'p', 'sec'] },
+    { name: 'title', content: 'mixed', holds: [] }, { name: 'p', content: 'mixed', holds: ['b', 'strong', 'hi', 'a', 'fn', 'xr', 'ix'] },
+    { name: 'defs', content: 'elements', holds: ['cap', 'ent'] }, { name: 'ent', content: 'elements', holds: ['term', 'def'] }, { name: 'term', content: 'mixed', holds: ['b'] }, { name: 'def', content: 'elements', holds: ['p'] },
+    { name: 'fn', content: 'elements', holds: ['p'] }, { name: 'xr', content: 'empty', holds: [] }, { name: 'ix', content: 'mixed', holds: [] }, { name: 'about', content: 'elements', holds: ['title', 'ix'] },
+    { name: 'cap', content: 'mixed', holds: ['b'] }, { name: 'wrap', content: 'elements', holds: ['cap', 'tab'] }, { name: 'box', content: 'elements', holds: ['cap', 'p'] },
+    { name: 'thead', content: 'elements', holds: ['tr'] }, { name: 'tfoot', content: 'elements', holds: ['tr'] }, { name: 'col', content: 'empty', holds: [] },
     { name: 'b', content: 'mixed', holds: [] }, { name: 'strong', content: 'mixed', holds: [] }, { name: 'hi', content: 'mixed', holds: [] }, { name: 'a', content: 'mixed', holds: [] },
     { name: 'list', content: 'elements', holds: ['item'] }, { name: 'item', content: 'elements', holds: ['p'] },
-    { name: 'tab', content: 'elements', holds: ['body'] }, { name: 'body', content: 'elements', holds: ['tr'] }, { name: 'tr', content: 'elements', holds: ['td'] }, { name: 'td', content: 'mixed', holds: [] },
+    { name: 'tab', content: 'elements', holds: ['cap', 'col', 'thead', 'tfoot', 'body'] }, { name: 'body', content: 'elements', holds: ['tr'] }, { name: 'tr', content: 'elements', holds: ['td'] }, { name: 'td', content: 'mixed', holds: ['p'] },
     { name: 'pic', content: 'empty', holds: [] }, { name: 'pre', content: 'mixed', holds: [] },
   ];
   const attributes = {
     hi: [{ name: 'rend', required: false, tokens: null }], list: [{ name: 'type', required: false, tokens: ['ordered', 'plain'] }],
     a: [{ name: 'href', required: true, tokens: null }, { name: 'rel', required: false, tokens: null }], pic: [{ name: 'fileref', required: true, tokens: null }],
+    xr: [{ name: 'kind', required: false, tokens: null }, { name: 'to', required: true, refers: true, tokens: null }],
+    tab: [{ name: 'cols', required: true, tokens: null }], col: [{ name: 'w', required: false, tokens: null }, { name: 'id', required: false, tokens: null }, { name: 'al', required: false, tokens: ['left', 'right'] }],
+    td: [{ name: 'al', required: false, tokens: ['left', 'right'] }],
   };
   const read = lines => { const h = read_hints(lines, { elements: some, attributes }); return { ...h, ...handles_of(h, { elements: some, attributes }) }; };
   // a list without an item, a table without a row, a row without a cell
@@ -219,13 +238,39 @@ check(hints.left.length === 1 && hints.left[0].startsWith('quote'), `and what no
     `an item that holds paragraphs, a link with what it must have, and an image kept: ${JSON.stringify(h.handles)}`);
   // a list told by an attribute, a table whose rows are not its children: read, checked, and said to be left
   h = read(['ed element="list" attr="type" value="ordered" role="list-ordered"', 'ed element="item" role="list-item"', 'ed element="tab" role="table"', 'ed element="tr" role="row"', 'ed element="td" role="cell"']);
-  check(h.errors.length === 0 && !h.handles.lists && !h.handles.table && h.left.length === 2, `what the editor has no command for yet is left, and said: ${h.left.join(' / ')}`);
+  check(h.errors.length === 0 && !h.handles.lists && h.left.length === 1 && JSON.stringify(h.handles.table) === JSON.stringify({ table: 'tab', row: 'tr', cell: 'td', body: 'body' }),
+    `a list told by an attribute is left, and said; a table whose rows stand in an element of it is the editor's, of several such the last: ${h.left.join(' / ')} ${JSON.stringify(h.handles.table)}`);
+  // ---- the roles that are no marks and no paragraphs ----
+  // a table as CALS has it: an element around it, its head and its foot, its columns counted and described
+  h = read(['ed element="tab" role="table" columns="cols" around="wrap"', 'ed element="thead" role="table-head"', 'ed element="tfoot" role="table-foot"', 'ed element="tr" role="row"', 'ed element="td" role="cell" align="al"',
+    'ed element="col" role="column" width="w" name="id" align="al"', 'ed element="p" role="paragraph"', 'ed element="cap" role="caption"']);
+  check(h.errors.length === 0 && h.warnings.length === 0 && JSON.stringify(h.handles.table) === JSON.stringify({ table: 'tab', row: 'tr', cell: 'td', around: 'wrap', body: 'body', columns: 'cols', column: 'col', column_name: 'id', paragraphs: true })
+    && h.roles.find(r => r.role === 'column').width === 'w' && h.roles.find(r => r.role === 'cell').align === 'al',
+    `a table with an element around it, a head, a foot and its columns: ${JSON.stringify(h.handles.table)} ${h.errors.join(' / ')}`);
+  check(h.handles.blocks.join() === 'cap' && JSON.stringify(h.handles.enter) === JSON.stringify({ cap: 'p' }), `a caption is a paragraph whatever the pages say, and the Enter key in it makes a paragraph: ${JSON.stringify(h.handles.blocks)} ${JSON.stringify(h.handles.enter)}`);
+  h = read(['ed element="tab" role="table"', 'ed element="body" role="table-head"', 'ed element="tr" role="row"', 'ed element="td" role="cell"', 'ed element="p" role="table-foot"']);
+  check(h.errors.length === 1 && h.errors[0].includes('the table-foot "p" takes no element that is a row') && h.handles.table.body === 'tfoot', `a head and a foot hold rows; what is the head is not the body: ${h.errors.join(' / ')} ${JSON.stringify(h.handles.table)}`);
+  // terms, each with what is said of it: the entry is the element of the list that holds both
+  h = read(['ed element="defs" role="list-terms"', 'ed element="term" role="term"', 'ed element="def" role="definition"', 'ed element="p" role="paragraph"']);
+  check(h.errors.length === 0 && JSON.stringify(h.handles.entries) === JSON.stringify({ list: 'defs', entry: 'ent', term: 'term', item: 'def' }) && h.handles.blocks.join() === 'term' && h.left.length === 0,
+    `a list of terms: ${JSON.stringify(h.handles.entries)}`);
+  h = read(['ed element="defs" role="list-terms"', 'ed element="def" role="definition"']);
+  check(h.errors.length === 1 && h.errors[0].includes('the list of terms "defs" takes no element that is a term') && !h.handles.entries, `a list of terms needs its term: ${h.errors.join(' / ')}`);
+  h = read(['ed element="ent" role="list-terms"', 'ed element="term" role="term"', 'ed element="def" role="definition"']);
+  check(h.errors.length === 0 && !h.handles.entries && h.left.length === 1 && h.left[0].startsWith('list-terms'), `one whose terms are its children is left, and said: ${h.left.join(' / ')}`);
+  // what refers to another element, a footnote, and what is said about the document
+  h = read(['ed element="xr" role="reference"', 'ed element="fn" role="footnote"', 'ed element="ix" role="meta"', 'ed element="about" role="meta"', 'ed element="box" role="note"', 'ed element="about" context="doc" role="title-page"', 'ed element="b" role="bold"']);
+  check(h.errors.length === 0 && h.warnings.length === 0 && JSON.stringify(h.handles.references) === JSON.stringify({ element: 'xr', attribute: 'to' }) && h.handles.atomic.join() === 'xr,ix' && h.handles.unless_shown.join() === 'ix'
+    && JSON.stringify(h.handles.marks) === JSON.stringify({ bold: 'b' }) && h.left.length === 0,
+    `a reference with the attribute that refers; it and what is said about the document in a line come and go as a whole, the second while the pages show nothing of it; a footnote and a remark are no marks: ${JSON.stringify(h.handles)} ${h.errors.join(' / ')}`);
+  h = read(['ed element="pic" role="reference"', 'ed element="xr" attr="kind" value="x" role="reference"', 'ed element="pic" role="note"', 'ed element="tab" role="column"']);
+  check(h.errors.length === 4 && !h.handles.references, `a reference refers, a remark holds something, a column nothing: ${h.errors.join(' / ')}`);
   // another version; and the pseudo-attributes as they are written
   h = read(['ed-version 2', 'ed element="b" role="bold"']);
   check(h.errors.length === 1 && h.errors[0].includes('version 2') && h.version === null && h.handles.marks.bold === 'b', 'another version of the vocabulary is said');
   const parsed = parse_hint(`ed element = "a"  tip='it said "no"' ?`);
   check(parsed.wrong === null && parsed.given.element === 'a' && parsed.given.tip === 'it said "no"', `the pseudo-attributes of a hint: ${JSON.stringify(parsed)}`);
-  check(ROLES.inline.length === 9 && ROLES.block.length === 12, 'the roles of the vocabulary');
+  check(ROLES.inline.length === 11 && ROLES.block.length === 22, 'the roles of the vocabulary');
 }
 
 // ---- the icons of the roles ----
@@ -248,7 +293,7 @@ if (ed_path) {
   const docbook = core_given();
   await docbook.open('docbook.xml', { declaration: 'xml.dcl' });
   const laid = await hints_of(docbook, { under });
-  check(laid.own === false && laid.errors.length === 0 && laid.warnings.length === 0 && laid.left.length === 0 && laid.passed > 0,
+  check(laid.own === false && laid.errors.length === 0 && laid.warnings.length === 0 && laid.left.every(line => /^(quote|image|figure): /.test(line)) && laid.passed > 0,
     `held against the fixture's document type: nothing wrong, ${laid.passed} about what it has not passed over -- ${[...laid.errors, ...laid.warnings, ...laid.left].join(' / ').slice(0, 300)}`);
   const by_hand = JSON.parse(readFileSync(resolve(docbook_handles_path), 'utf8'));
   const made = laid.handles;
@@ -295,7 +340,20 @@ if (ed_path && docbook_dtd) {
   check(elements.length > 380 && strict.errors.length === 0 && strict.warnings.length === 0 && strict.passed === 0,
     `DocBook's hints held strictly against its ${elements.length} elements: ${[...strict.errors, ...strict.warnings].join(' / ').slice(0, 400)}`);
   const made = handles_of(strict, { elements, attributes });
-  check(made.left.length === 0 && made.handles.paragraph === 'para' && made.handles.marks.sup === 'superscript' && made.handles.lists.numbers.list === 'orderedlist', 'and every role of them makes a handle there');
+  check(made.left.length === 4 && made.left.every(line => /^(quote|image|figure): /.test(line)) && made.handles.paragraph === 'para' && made.handles.marks.sup === 'superscript' && made.handles.lists.numbers.list === 'orderedlist',
+    `and every role of them makes a handle there, but those the editor has no command for: ${made.left.join(' / ')}`);
+  // (the table, the list of terms and the reference are those written by hand, and what comes and goes as a whole is among those)
+  const by_hand = JSON.parse(readFileSync(resolve(docbook_handles_path), 'utf8'));
+  const same = (a, b) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
+  check(same(made.handles.table, by_hand.table) && same(made.handles.entries, by_hand.entries) && same(made.handles.references, by_hand.references),
+    `the table, the list of terms and the reference they make are those written by hand: ${JSON.stringify([made.handles.table, made.handles.entries, made.handles.references])}`);
+  // (the hints say more elements that are about the document than the handles written by hand protect: those win in the application)
+  check(made.handles.atomic.every(name => by_hand.atomic.includes(name) || made.handles.unless_shown.includes(name)) && by_hand.unless_shown.every(name => made.handles.unless_shown.includes(name))
+    && made.handles.blocks.every(name => by_hand.blocks.includes(name) || name === 'caption') && made.handles.enter.title === by_hand.enter.title,
+    `what comes and goes as a whole, what does so only while the pages show nothing of it, what is a paragraph whatever the pages say: ${JSON.stringify([made.handles.atomic, made.handles.unless_shown, made.handles.blocks, made.handles.enter])}`);
+  check(strict.roles.filter(r => r.role === 'note').length === 7 && strict.roles.filter(r => r.role === 'caption').length === 4 && strict.roles.filter(r => r.role === 'title-page').map(r => r.context).join() === 'book,article,set'
+    && strict.roles.find(r => r.role === 'image').src === 'fileref' && strict.roles.find(r => r.role === 'column').width === 'colwidth',
+    'the remarks, the titles of what is no section, the title page, the picture and the column of DocBook');
   // the elements that are DocBook's since 5.0 and that a hand takes have a tip too
   const tips = tips_of(strict);
   const since = ['danger', 'formalgroup', 'topic', 'buildtarget', 'enumname', 'macroname', 'typedefname', 'unionname', 'templatename'];

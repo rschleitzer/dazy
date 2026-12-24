@@ -49,8 +49,8 @@
 // what is wrong, what can stand at the caret, what a name is, where it is
 // defined and back, the outline, another name for a name in every file,
 // the lines indented as they are typed, and finding a text.
-import { Surface, changed, lines_of } from './code.mjs';
-import { Sheets } from './sheets.mjs';
+import { Surface, changed, lines_of, line_at, pair_at } from './code.mjs';
+import { Sheets, matches, replaced, defined_again } from './sheets.mjs';
 
 const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8', { fatal: true });
 
@@ -297,6 +297,17 @@ const STYLE = `
 .dazy-sheet-list button.made { background: #f0f8f2; }
 .dazy-sheet-list button.made:hover { background: #dcefe2; }
 .dazy-sheet-list button:disabled { color: #555; cursor: default; }
+.dazy-sheet-list .row { display: flex; align-items: stretch; }
+.dazy-sheet-list .row > button:first-child { flex: 1 1 auto; min-width: 0; }
+.dazy-sheet-list .row > button.fix { flex: 0 0 auto; width: auto; margin: 1px 6px 1px 0; padding: 0 7px; border: 1px solid #d4a72c; border-radius: 3px; background: #fff8c5; color: #7d4e00; }
+.dazy-sheet-list .row > button.fix:hover { background: #fbe98c; }
+.dazy-sheet-find { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 3px 6px; background: #f3f3f6; border-bottom: 1px solid #d3d3da; }
+.dazy-sheet-find[hidden] { display: none; }
+.dazy-sheet-find input { font: 12px ui-monospace, monospace; padding: 2px 5px; border: 1px solid #b5b5bd; border-radius: 4px; width: 12em; }
+.dazy-sheet-find button { font: 12px system-ui, sans-serif; padding: 1px 6px; border: 1px solid #b5b5bd; border-radius: 4px; background: #fff; }
+.dazy-sheet-find button[aria-pressed="true"] { background: #dbe9ff; border-color: #6a9bea; }
+.dazy-sheet-find .count { font: 11px ui-monospace, monospace; color: #555; min-width: 5.5em; }
+.dazy-sheet-find .count.wrong { color: #b00020; }
 .dazy-code-list { position: fixed; z-index: 40; min-width: 14em; max-width: 34em; max-height: 14em; overflow: auto; background: #fff; border: 1px solid #bbb; border-radius: 4px; box-shadow: 0 2px 10px rgba(0, 0, 0, .2); font: 12px ui-monospace, monospace; }
 .dazy-code-list div { padding: 1px 8px; white-space: nowrap; cursor: default; }
 .dazy-code-list div[aria-selected="true"] { background: #cfdcf8; }
@@ -363,8 +374,23 @@ export function rule_lines(name, within, set, named) {
 // for "show on the pages what this rule set" (`rule`: its entry of the
 // outline -- of an element, a default rule, the root rule, the rule of an
 // ID; `where`: what Coupled `made_by` finds that rule by),
+// `on_history({ again, path, line })` after a step of a text was taken back
+// or again here, `own: { label, title, command }` a button of the page's
+// among the panel's (a stylesheet of one's own over the one shown),
 // `say(text, kind)`.
-export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rule = null } = {}) {
+//
+// The keys, with the caret in the text: Ctrl+Space what can stand here;
+// F12 to the definition, Shift+F12 the places of a name, Alt+Left back; F2
+// another name; Tab the white space of the lines; the command key (Ctrl,
+// on a Mac Cmd) with Z and with Shift+Z, or Ctrl+Y: taken back and again;
+// with `.` the fixes the server offers for what is wrong at the caret or
+// in its line; with F find and replace, with G (Shift: backwards) the next
+// place found, with Shift+F a text in all files; with `/` the lines
+// selected made a comment, or code again; with S saved. Ctrl+Shift+[ and
+// Ctrl+Shift+] (on a Mac the Option and the command key with [ and ]) fold
+// what the caret is in and bring it back. Alt+Up selects the expression
+// around what is selected, Alt+Down what was selected before.
+export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rule = null, on_history = null, own = null } = {}) {
   const doc = root.ownerDocument, sheets = coupled.sheets;
   if (!doc.getElementById('dazy-sheet-style')) {
     const style = doc.createElement('style');
@@ -385,15 +411,19 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
   const head = make('div', 'dazy-sheet-head'), line = make('div', 'dazy-sheet-line'), calling = make('div', 'dazy-sheet-call'), text = make('div', 'dazy-sheet-text'), list = make('div', 'dazy-sheet-list');
   line.setAttribute('role', 'status');
   calling.setAttribute('aria-label', 'The call the caret is in');
-  const chooser = make('select'), outline = make('select'), finding = make('input');
+  const chooser = make('select'), outline = make('select'), finding = make('input'), replacing = make('input'), findbar = make('div', 'dazy-sheet-find'), count = make('span', 'count');
   chooser.setAttribute('aria-label', 'File of the stylesheet');
   chooser.title = 'The files of the stylesheet: another one shown';
   outline.setAttribute('aria-label', 'Outline');
   outline.title = 'What this file defines, and its rules: go there';
-  finding.setAttribute('aria-label', 'Find in this file');
+  finding.setAttribute('aria-label', 'Find in the stylesheet');
   finding.placeholder = 'find';
   finding.title = 'Find in this file: Enter the next, Shift+Enter the one before';
-  finding.hidden = true;
+  replacing.setAttribute('aria-label', 'Replace with');
+  replacing.placeholder = 'replace with';
+  replacing.title = 'What stands in the place of what is found: Enter replaces the place selected and goes to the next';
+  count.setAttribute('role', 'status');
+  findbar.hidden = true;
   const popup = make('div', 'dazy-code-list'), card = make('div', 'dazy-code-card');
   popup.hidden = true;
   card.hidden = true;
@@ -402,6 +432,19 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
   doc.body.appendChild(card);
 
   let current = '', colours = { lines: [], version: 0 }, quiet = false, said_line = false;
+  // what is laid under the text: the places of the name at the caret, the
+  // places found, the parenthesis at the caret with its partner
+  let same = [], hits = [], pair = [];
+  const remark = () => {
+    const [a, b] = surface.selection;
+    surface.marked = [...same, ...hits.map(h => ({ ...h, kind: h.from === a && h.to === b ? 'here' : 'found' })), ...pair.map(at => ({ from: at, to: at + 1, kind: 'pair' }))];
+    surface.draw(true);
+  };
+  // the fixes the server offers for the problems of the file shown, by problem
+  let fixes = { path: '', version: -1, by: new Map() }, fixing = 0;
+  const fix_key = p => `${p.code} ${p.from} ${p.to}`;
+  // what a selection was before it grew
+  const grown = [];
   const back = [];
   // one thing after the other: what is asked of the server is asked of the text as it then is
   let turn = Promise.resolve();
@@ -416,6 +459,10 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
       hide_card();
       if (quiet) return;
       const path = current;
+      // (a fix was offered for the text as it was; what is found is found in the text as it is)
+      if (surface.badges.size > 0) surface.badges = new Map();
+      grown.length = 0;
+      if (!findbar.hidden) searched();
       // (the places that are listed stand where they stood: behind what was typed they moved with it)
       const moved = change.text.length - (change.to - change.from);
       for (const w of found.where) if (w.path === path && w.from >= change.to) { w.from += moved; w.to += moved; }
@@ -440,10 +487,17 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
       on_edit?.();
       state();
     },
-    on_caret: () => { if (!quiet) around(); },
+    on_caret: () => { if (!quiet) { around(); if (!findbar.hidden) counted(); } },
     on_key: event => key(event),
-    on_point: ({ offset, command }) => { close_popup(); if (command) go_to_definition(offset); },
+    on_point: ({ offset, command }) => { close_popup(); grown.length = 0; if (command) go_to_definition(offset); },
     on_hover: at => hover(at),
+    on_badge: ({ line, kind }) => { if (kind === 'fix') fix_here(line); },
+    on_fold: () => state(),
+    on_history: ({ again, changes }) => {
+      const at = line_at(surface.starts, Math.min(changes[0].from, surface.text.length)) + 1;
+      say(`${again ? 'taken again' : 'taken back'} in ${current}: line ${at}${changes.length > 1 ? ` and ${changes.length - 1} more place${changes.length === 2 ? '' : 's'}` : ''}`);
+      on_history?.({ again, path: current, line: at });
+    },
   });
 
   // ---- what is shown ---------------------------------------------------------
@@ -460,8 +514,26 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
   theirs_button.hidden = true;
   const over_button = button('write over it', 'This file was written by another hand while it is changed here: write the text as it stands here over the file in the directory, and lose what the other hand wrote', () => save?.([current]));
   over_button.hidden = true;
-  head.append(chooser, back_button, outline, finding, state_button, pages_button, theirs_button, over_button);
-  root.replaceChildren(head, line, calling, text, list);
+  const fold_button = button('fold rules', 'Fold every rule of this file to its first line -- and, where something is folded, bring all of it back', () => run(() => fold_rules()));
+  // (in a file the stylesheet of the document uses: what the caret is in defined again in that stylesheet itself)
+  const again_button = button('define in mine', '', () => define_again());
+  again_button.hidden = true;
+  head.append(chooser, back_button, outline, state_button, pages_button, fold_button, again_button, ...(own ? [button(own.label, own.title, own.command)] : []), theirs_button, over_button);
+  const toggle = (label, title) => {
+    const b = button(label, title, () => { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); searched(true); });
+    b.setAttribute('aria-pressed', 'false');
+    return b;
+  };
+  const pattern_button = toggle('.*', 'What is looked for is a pattern (a regular expression); what it is replaced with may name what its parentheses took ($1)');
+  const exact_button = toggle('Aa', 'Capitals are told from small letters');
+  findbar.append(finding, pattern_button, exact_button, count,
+    button('\u2191', 'The place before (Shift+Enter)', () => find_step(false)), button('\u2193', 'The next place (Enter)', () => find_step(true)),
+    button('in all files', 'Every place in the files of the stylesheet, as a list', () => list_found()),
+    replacing, button('replace', 'Replace the place selected, and go to the next', () => replace_one()),
+    button('all', 'Replace every place in this file: one step to take back', () => replace_all(false)),
+    button('all files', 'Replace every place in every file of the stylesheet: one step to take back in each', () => replace_all(true)),
+    button('\u00d7', 'Close (Escape)', () => close_find()));
+  root.replaceChildren(head, findbar, line, calling, text, list);
 
   // what the buttons say of the texts
   function state() {
@@ -469,6 +541,9 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
     state_button.disabled = changed_paths.length === 0 || !save;
     state_button.textContent = changed_paths.length > 1 ? `save ${changed_paths.length} files` : 'save';
     back_button.disabled = back.length === 0;
+    fold_button.textContent = surface.folds.length > 0 ? 'unfold all' : 'fold rules';
+    again_button.hidden = current === sheets.main || !/<\/style-specification-body\s*>/i.test(sheets.text(sheets.main) ?? '');
+    again_button.title = `Define what the caret is in again in ${sheets.main}, the stylesheet of the document: what is written there is taken in the place of this -- a parameter, a procedure`;
     theirs_button.hidden = over_button.hidden = !sheets.conflicts().includes(current);
     for (const option of chooser.options) option.textContent = (changed_paths.includes(option.value) ? '● ' : '') + option.value;
     surface.area.readOnly = !!coupled.fixed(current);
@@ -501,8 +576,84 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
     if (path !== current || now.version !== sheets.texts.get(path).version) return;
     colours = now;
     surface.wrong = sheets.problems(path);
+    surface.foldable = new Map(await sheets.folds(path));
+    if (path !== current) return;
     surface.draw(true);
     problems();
+    // (what the server offers to put right, when the hand rests a moment)
+    clearTimeout(fixing);
+    fixing = setTimeout(() => run(() => look_for_fixes(path)), 150);
+  }
+
+  // ---- what the server offers to put right ---------------------------------------------------------
+
+  // The fixes for the problems of the file shown, asked problem by problem
+  // (the hints last, and no more than a hundred and fifty): a line with
+  // one says so behind its end, and so does its row of the list.
+  async function look_for_fixes(path) {
+    if (path !== current) return;
+    const version = sheets.texts.get(path).version, by = new Map();
+    const all = sheets.problems(path).filter(p => p.code && p.source !== 'dazzle').sort((a, b) => a.severity - b.severity).slice(0, 150);
+    for (const p of all) {
+      const found = await sheets.fixes(path, p);
+      if (found.length > 0) by.set(fix_key(p), found);
+      if (path !== current || version !== sheets.texts.get(path).version) return;
+    }
+    fixes = { path, version, by };
+    const badges = new Map();
+    for (const p of all) {
+      const found = by.get(fix_key(p));
+      if (!found) continue;
+      const at = sheets.position(path, p.from).line;
+      if (!badges.has(at)) badges.set(at, [{ kind: 'fix', text: 'fix', title: `${found.map(f => f.title).join('\n')}\n(the command key with . where the caret is in this line)` }]);
+    }
+    surface.badges = badges;
+    surface.draw(true);
+    problems();
+  }
+  const fixes_of = (path, p) => (path === current && fixes.path === path && fixes.version === sheets.texts.get(path)?.version ? fixes.by.get(fix_key(p)) ?? [] : []);
+
+  // Changes put into files, as if typed: `by_path` a file's [{ from, to,
+  // text }], the last first, each of the text as it stands when it is put
+  // in. In the file shown they are one step to take back; in another they
+  // are one step of that file, taken back when it is shown. A file that is
+  // not to be changed here is passed over, and named.
+  async function change_files(by_path) {
+    const passed = [];
+    for (const [path, changes] of by_path) {
+      if (coupled.fixed(path)) { passed.push(path); continue; }
+      if (path === current) { surface.group(() => { for (const c of changes) surface.put(c.from, c.to, c.text, -1, true); }); continue; }
+      surface.change_kept(path, sheets.text(path), changes);
+      for (const c of changes) await sheets.edit(path, c.from, c.to, c.text);
+    }
+    on_edit?.();
+    state();
+    return passed;
+  }
+  async function apply_fix(fix) {
+    const by_path = new Map();
+    for (const e of fix.edits) by_path.set(e.path, [...(by_path.get(e.path) ?? []), { from: e.from, to: e.to, text: e.text }]);
+    const first = fix.edits.find(e => e.path === current);
+    const passed = await change_files(by_path);
+    if (first) surface.go(Math.min(first.from + first.text.length, surface.text.length));
+    const others = [...by_path.keys()].filter(path => path !== current && !passed.includes(path));
+    say(`put right: ${fix.title}${others.length ? ` (also in ${others.join(', ')})` : ''}${passed.length ? ` -- not in ${passed.join(', ')}, which is not changed here` : ''}`, passed.length ? 'wrong' : '');
+  }
+  // The fixes for what is wrong at the caret, or in its line (`at_line`:
+  // in that line), to choose from.
+  function fix_here(at_line = -1) {
+    run(async () => {
+      const path = current, at = surface.caret, row = at_line >= 0 ? at_line : sheets.position(path, at).line;
+      const all = sheets.problems(path).filter(p => p.code && p.source !== 'dazzle');
+      let near = at_line >= 0 ? [] : all.filter(p => p.from <= at && at <= Math.max(p.to, p.from + 1));
+      if (near.length === 0) near = all.filter(p => sheets.position(path, p.from).line === row);
+      const items = [];
+      for (const p of near) for (const fix of await sheets.fixes(path, p)) items.push({ label: fix.title, detail: p.message.length > 70 ? p.message.slice(0, 67) + '\u2026' : p.message, apply: () => run(() => apply_fix(fix)), from: p.from });
+      if (path !== current) return;
+      if (items.length === 0) { say(near.length > 0 ? 'the server offers no fix for what is wrong here' : 'nothing is wrong at the caret, or in its line', 'changed'); return; }
+      if (at_line >= 0) surface.go(items[0].from);
+      open_list(items, items[0].from);
+    });
   }
 
   // what is wrong, in every file that is open, and what the engine said
@@ -522,7 +673,20 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
         row.title = p.message;
         row.addEventListener('mousedown', event => event.preventDefault());
         row.addEventListener('click', () => show(path, p.from, p.to, true));
-        rows.push(row);
+        const offered = fixes_of(path, p);
+        if (offered.length === 0) { rows.push(row); continue; }
+        // (with what the server offers to put it right)
+        const both = make('div', 'row');
+        both.append(row, ...offered.slice(0, 2).map(fix => {
+          const b = make('button', 'fix', 'fix');
+          b.type = 'button';
+          b.title = fix.title;
+          b.setAttribute('aria-label', `Fix: ${fix.title}`);
+          b.addEventListener('mousedown', event => event.preventDefault());
+          b.addEventListener('click', () => run(() => (fixes_of(path, p).includes(fix) ? apply_fix(fix) : say('the text is another since this was offered', 'changed'))));
+          return b;
+        }));
+        rows.push(both);
       }
     }
     const title = `${all.length} to look at${errors ? `, ${errors} of them error${errors === 1 ? '' : 's'}` : ''}${all.length > rows.length ? ` (the first ${rows.length} shown)` : ''}`;
@@ -595,8 +759,10 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
         colours = { lines: [], version: 0 };
         surface.wrong = [];
         surface.marked = [];
+        same = []; pair = []; hits = []; grown.length = 0;
         surface.set(sheets.text(path), path);
         quiet = false;
+        if (!findbar.hidden) searched();
         await fill_files();
         await fill_outline();
         await painted(path);
@@ -643,10 +809,11 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
     looking = setTimeout(() => run(async () => {
       const path = current, at = surface.caret;
       if (!path) return;
-      const [call, same] = [await sheets.signature(path, at), await sheets.same(path, at)];
+      const [call, found] = [await sheets.signature(path, at), await sheets.same(path, at)];
       if (path !== current || at !== surface.caret) return;
-      surface.marked = same;
-      surface.draw(true);
+      same = found;
+      pair = pair_at(surface.text, at) ?? [];
+      remark();
       // the call the caret is in, the argument being written heavy: a line of its own
       if (call) {
         const parts = call.active ? [call.label.slice(0, call.active[0]), call.label.slice(call.active[0], call.active[1]), call.label.slice(call.active[1])] : [call.label, '', ''];
@@ -660,7 +827,8 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
     if (!at || !popup.hidden) { hide_card(); return; }
     run(async () => {
       // what is wrong there, and what the name there is
-      const flaws = sheets.problems(current).filter(p => p.from <= at.offset && at.offset < Math.max(p.to, p.from + 1)).map(p => `${p.source === 'dazzle' ? 'the engine: ' : ''}${p.message}`);
+      const flaws = sheets.problems(current).filter(p => p.from <= at.offset && at.offset < Math.max(p.to, p.from + 1))
+        .map(p => `${p.source === 'dazzle' ? 'the engine: ' : ''}${p.message}${fixes_of(current, p).map(fix => `\n\u2192 fix: ${fix.title} (the command key with .)`).join('')}`);
       const said = await sheets.hover(current, at.offset);
       if (!said && flaws.length === 0) { hide_card(); return; }
       card.textContent = [...flaws, ...(said ? [said.text] : [])].join('\n\n');
@@ -683,6 +851,11 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
       .sort((a, b) => Number(b.filter.toLowerCase().startsWith(typed)) - Number(a.filter.toLowerCase().startsWith(typed)) || a.sort.localeCompare(b.sort)).slice(0, 200);
     // (a name that is whole is no question)
     if (offered.length === 0 || !asked && offered.length === 1 && offered[0].text === sheets.text(path).slice(offered[0].from, at)) { close_popup(); return; }
+    open_list(offered, offered[0].from);
+  }
+  // a list under a place of the text, to choose from with the arrows and the Enter key
+  function open_list(items, at) {
+    offered = items;
     chosen = 0;
     popup.replaceChildren(...offered.map((item, i) => {
       const row = make('div');
@@ -692,7 +865,7 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
       return row;
     }));
     mark_chosen();
-    const where = surface.place(offered[0].from);
+    const where = surface.place(at);
     popup.style.left = Math.max(4, Math.min(where.x, doc.documentElement.clientWidth - 360)) + 'px';
     const below = where.y + where.height + 2;
     popup.style.top = (below + 230 > doc.documentElement.clientHeight ? Math.max(4, where.y - 230) : below) + 'px';
@@ -705,6 +878,7 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
     const item = offered[chosen];
     close_popup();
     if (!item) return;
+    if (item.apply) { item.apply(); return; }
     surface.put(item.from, surface.caret, item.text, item.from + item.caret);
   }
 
@@ -773,6 +947,8 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
         run(async () => {
           const done = await sheets.rename(path, at, name);
           if (done.refused) { say(`not renamed: ${done.refused}`, 'wrong'); surface.focus(); return; }
+          // (in the file shown one step; in each of the others one of its own, taken back when it is shown)
+          for (const file of done.files) if (file.path !== current) surface.change_kept(file.path, file.before, file.changes);
           sync();
           await fill_files();
           await painted(current);
@@ -786,20 +962,176 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
     });
   }
 
-  function find(forward) {
-    const what = finding.value;
-    if (!what) return;
-    const t = surface.text.toLowerCase(), w = what.toLowerCase(), [a, b] = surface.selection;
-    let at = forward ? t.indexOf(w, b) : t.lastIndexOf(w, a - 1);
-    if (at < 0) at = forward ? t.indexOf(w) : t.lastIndexOf(w);
-    if (at < 0) { say(`"${what}" is not in this file`, 'changed'); return; }
-    surface.go(at, at + what.length);
-    finding.focus();
+  // ---- finding and replacing ---------------------------------------------------------
+
+  const find_options = () => ({ pattern: pattern_button.getAttribute('aria-pressed') === 'true', exact: exact_button.getAttribute('aria-pressed') === 'true' });
+  // the places of what is looked for in the file shown, laid under the
+  // text and counted; `go`: to the first at or behind the caret
+  function searched(go = false) {
+    hits = [];
+    count.className = 'count';
+    count.title = '';
+    if (!findbar.hidden && finding.value) {
+      try { hits = matches(surface.text, finding.value, find_options()); } catch (error) { count.textContent = 'no pattern'; count.className = 'count wrong'; count.title = error.message; remark(); return; }
+    }
+    if (go && hits.length > 0) find_step(true, true); else { counted(); remark(); }
   }
-  finding.addEventListener('keydown', event => {
-    if (event.key === 'Enter') { event.preventDefault(); find(!event.shiftKey); }
-    if (event.key === 'Escape') { event.preventDefault(); finding.hidden = true; surface.focus(); }
+  function counted() {
+    if (count.className !== 'count') return;
+    const [a, b] = surface.selection, at = hits.findIndex(h => h.from === a && h.to === b);
+    count.textContent = findbar.hidden || !finding.value ? '' : hits.length === 0 ? 'none' : at >= 0 ? `${at + 1} of ${hits.length}` : `${hits.length}`;
+  }
+  // the next place found, or the one before; `here`: the one at the caret, where one begins there
+  function find_step(forward, here = false) {
+    if (hits.length === 0) { if (finding.value && count.className === 'count') say(`"${finding.value}" is not in this file`, 'changed'); return false; }
+    const [a, b] = surface.selection, now = hits.findIndex(h => h.from === a && h.to === b);
+    let at;
+    if (here) at = Math.max(0, hits.findIndex(h => h.from >= a));
+    else if (now >= 0) at = (now + (forward ? 1 : hits.length - 1)) % hits.length;
+    else if (forward) at = Math.max(0, hits.findIndex(h => h.from >= a));
+    else { at = hits.length - 1; for (let i = hits.length - 1; i >= 0; i--) if (hits[i].to <= a) { at = i; break; } }
+    // (the keys stay where they are: in the bar, where they were there)
+    const keys = findbar.contains(doc.activeElement) ? doc.activeElement : null;
+    surface.go(hits[at].from, hits[at].to);
+    keys?.focus();
+    counted();
+    remark();
+    return true;
+  }
+  function open_find(all = false) {
+    const [a, b] = surface.selection, selected = surface.text.slice(a, b);
+    findbar.hidden = false;
+    if (selected && !selected.includes('\n')) finding.value = selected;
+    finding.focus();
+    finding.select();
+    searched();
+    if (all) list_found();
+  }
+  function close_find() {
+    findbar.hidden = true;
+    hits = [];
+    remark();
+    surface.focus();
+  }
+  // every place in the files of the stylesheet, as a list to go from
+  function list_found() {
+    run(async () => {
+      const what = finding.value;
+      if (!what) return;
+      let where;
+      try { where = await sheets.found(what, find_options()); } catch (error) { say(`no pattern: ${error.message}`, 'wrong'); return; }
+      if (where.length === 0) { say(`"${what}" is in no file of the stylesheet`, 'changed'); places('', []); return; }
+      const files = new Set(where.map(w => w.path)).size;
+      await fill_files();
+      places(`${where.length} place${where.length === 1 ? '' : 's'} of "${what}" in ${files} file${files === 1 ? '' : 's'}${where.length > 400 ? ' (the first 400 shown)' : ''}`, where.slice(0, 400));
+    });
+  }
+  function replace_one() {
+    run(async () => {
+      const [a, b] = surface.selection;
+      let done;
+      try { done = replaced(surface.text, finding.value, replacing.value, { ...find_options(), only: [{ from: a, to: b }] }); } catch { return; }
+      if (coupled.fixed(current)) { say(`${current} is not changed here`, 'wrong'); return; }
+      // (the selection is no place found, or reads so already: on to the next)
+      if (done.count > 0) { const c = done.changes[0]; surface.put(c.from, c.to, c.text); searched(); find_step(true, true); } else find_step(true);
+    });
+  }
+  function replace_all(everywhere) {
+    run(async () => {
+      const what = finding.value, by = replacing.value, options = find_options();
+      if (!what) return;
+      let paths = [current];
+      try { if (everywhere) paths = [...new Set((await sheets.found(what, options)).map(m => m.path))]; else matches('', what, options); } catch (error) { say(`no pattern: ${error.message}`, 'wrong'); return; }
+      const by_path = new Map();
+      let all = 0;
+      for (const path of paths) {
+        const done = replaced(sheets.text(path), what, by, options);
+        if (done.count > 0) { by_path.set(path, done.changes); all += done.count; }
+      }
+      if (all === 0) { say(`nothing to replace: "${what}" is ${everywhere ? 'in no file of the stylesheet' : 'not in this file'}, or reads so already`, 'changed'); return; }
+      const passed = await change_files(by_path);
+      await fill_files();
+      const files = by_path.size - passed.length;
+      say(`${everywhere ? `replaced in ${files} file${files === 1 ? '' : 's'}, a step to take back in each` : 'replaced in this file, one step to take back'}: ${all} place${all === 1 ? '' : 's'}${passed.length ? ` -- not in ${passed.join(', ')}, which is not changed here` : ''}`, passed.length ? 'wrong' : 'changed');
+      said_line = true;
+      searched();
+    });
+  }
+  finding.addEventListener('input', () => searched(true));
+  findbar.addEventListener('keydown', event => {
+    const command = event.metaKey || event.ctrlKey, letter = event.key.toLowerCase();
+    if (event.key === 'Escape') { event.preventDefault(); close_find(); }
+    else if (event.key === 'Enter' && event.target === finding) { event.preventDefault(); find_step(!event.shiftKey); }
+    else if (event.key === 'Enter' && event.target === replacing) { event.preventDefault(); replace_one(); }
+    // (the keys are the stylesheet's here: not the document's finding)
+    else if (command && !event.altKey && letter === 'f') { event.preventDefault(); event.stopPropagation(); if (event.shiftKey) list_found(); else { finding.focus(); finding.select(); } }
+    else if (command && !event.altKey && letter === 'g') { event.preventDefault(); find_step(!event.shiftKey); }
   });
+
+  // ---- folding, selecting, comments ---------------------------------------------------------
+
+  // what the caret is in folded to its first line (the innermost that is
+  // not), or what is folded behind its line brought back
+  function fold_here(fold) {
+    const at = line_at(surface.starts, surface.caret);
+    if (!fold) { if (!surface.unfold(at)) say('nothing is folded behind this line', 'changed'); return; }
+    const around = [...surface.foldable].filter(([first, last]) => first <= at && last >= at).sort((a, b) => b[0] - a[0]);
+    if (!around.some(([first]) => surface.fold(first))) say('nothing to fold here', 'changed');
+  }
+  async function fold_rules() {
+    if (surface.folds.length > 0) { surface.unfold_all(); say('all that was folded is back'); return; }
+    const ranges = (await sheets.outline(current)).filter(o => o.form).map(o => [sheets.position(current, o.from).line, sheets.position(current, o.to).line]).filter(([first, last]) => last > first);
+    if (ranges.length === 0) { say('no rule of this file is longer than a line', 'changed'); return; }
+    const folded = surface.fold_all(ranges);
+    say(`${folded} rule${folded === 1 ? '' : 's'} folded to ${folded === 1 ? 'its' : 'their'} first line -- a jump into one brings it back, the button all of them`);
+  }
+  // The definition the caret is in, written again into the stylesheet of
+  // the document itself (the main file, where that uses the file shown):
+  // one step of that file, which is shown with the definition selected.
+  function define_again() {
+    run(async () => {
+      const main = sheets.main, t = sheets.text(current);
+      const o = (await sheets.outline(current)).filter(e => e.depth === 0 && !e.form && e.from <= surface.caret && e.to >= surface.caret && /^\(define\s/.test(t.slice(e.from, e.from + 12))).pop();
+      if (!o) { say('the caret is in no definition', 'wrong'); return; }
+      if (!await sheets.open(main)) return;
+      const there = (await sheets.outline(main)).find(e => e.depth === 0 && !e.form && e.name === o.name);
+      if (there) { say(`${main} defines ${o.name} already: there it is`, 'changed'); show(main, there.at, there.at + o.name.length, true); return; }
+      const change = defined_again(sheets.text(main), t.slice(o.from, o.to), `${o.name}: defined again, in the place of what ${current} defines`);
+      if (!change || coupled.fixed(main)) { say(`${main} has no body to write it into, or is not changed here`, 'wrong'); return; }
+      await change_files(new Map([[main, [change]]]));
+      await fill_files();
+      show(main, change.at, change.end, true);
+      say(`${o.name} is defined again in ${main}: what is written there is taken`, 'changed');
+    });
+  }
+  // the expression around what is selected, selected; and back
+  function grow() {
+    run(async () => {
+      const [a, b] = surface.selection, around = await sheets.around(current, a, b);
+      if (around.length === 0) return;
+      grown.push([a, b]);
+      surface.go(around[0].from, around[0].to);
+    });
+  }
+  function shrink() {
+    const was = grown.pop();
+    if (was) surface.go(was[0], was[1]);
+  }
+  // the lines selected made a comment, or code again where each is one
+  function comment() {
+    const [a, b] = surface.selection, t = surface.text, starts = surface.starts;
+    const first = line_at(starts, a), last = Math.max(first, line_at(starts, b > a && t[b - 1] === '\n' ? b - 1 : b));
+    const lines = [];
+    for (let i = first; i <= last; i++) { const from = starts[i], to = i + 1 < starts.length ? starts[i + 1] - 1 : t.length; if (t.slice(from, to).trim() !== '') lines.push({ from, text: t.slice(from, to) }); }
+    if (lines.length === 0 || coupled.fixed(current)) return;
+    const off = lines.every(l => /^\s*;/.test(l.text)), indent = Math.min(...lines.map(l => /^[ \t]*/.exec(l.text)[0].length));
+    surface.group(() => {
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const l = lines[i];
+        if (off) { const m = /^(\s*);+ ?/.exec(l.text); surface.put(l.from + m[1].length, l.from + m[0].length, '', -1, true); } else surface.put(l.from + indent, l.from + indent, ';; ', -1, true);
+      }
+    });
+  }
 
   // a key in the text, before the text area takes it; true where it was taken here
   function key(event) {
@@ -819,7 +1151,14 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
     if (event.key === 'F2') { rename(); return true; }
     if (event.key === 'ArrowLeft' && event.altKey && command === false && back.length > 0) { go_back(); return true; }
     if (event.key === 'Tab' && !command && !event.altKey) { const [a, b] = surface.selection; run(() => indent(a, b)); return true; }
-    if (command && !event.altKey && event.key.toLowerCase() === 'f') { finding.hidden = false; finding.focus(); finding.select(); return true; }
+    if (command && !event.altKey && event.key.toLowerCase() === 'f') { open_find(event.shiftKey); return true; }
+    if (command && !event.altKey && event.key.toLowerCase() === 'g' && !findbar.hidden) { find_step(!event.shiftKey); return true; }
+    if (command && !event.altKey && !event.shiftKey && event.key === '.') { fix_here(); return true; }
+    if (command && !event.altKey && !event.shiftKey && event.key === '/') { comment(); return true; }
+    // (by the key's place on the board: with the Option key it writes another sign)
+    if ((event.code === 'BracketLeft' || event.code === 'BracketRight') && (event.metaKey && event.altKey || event.ctrlKey && event.shiftKey)) { fold_here(event.code === 'BracketLeft'); return true; }
+    if (event.altKey && !command && !event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) { if (event.key === 'ArrowUp') grow(); else shrink(); return true; }
+    if (event.key === 'Escape' && !findbar.hidden) { close_find(); return true; }
     if (command && !event.altKey && event.key.toLowerCase() === 's') { save?.(); return true; }
     return false;
   }
@@ -833,6 +1172,15 @@ export function sheet_panel(root, coupled, { on_edit = null, save = null, on_rul
     get current() { return current; },
     // whether the keys are in the panel
     focused: () => root.contains(doc.activeElement),
+    // the last step of the file shown taken back, and taken again (what
+    // the keys do with the caret in the text); whether there is one
+    undo: () => surface.undo(),
+    redo: () => surface.redo(),
+    can_undo: () => surface.step(false) !== null && !coupled.fixed(current),
+    can_redo: () => surface.step(true) !== null && !coupled.fixed(current),
+    // what the keys and the buttons do, for whoever has others
+    find: (all = false) => open_find(all),
+    fix_here, fold_here, fold_rules: () => run(() => fold_rules()), comment, grow, shrink, define_again,
     // "Its rules", for an element by its name: listed, and the first gone
     // to. `made`: a question that answers which rules SET this element
     // where it stands (Coupled `set_for` of it; given true where it is

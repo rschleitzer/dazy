@@ -64,13 +64,15 @@
 # laid under a DocBook document, and held strictly against DocBook's own
 # document type (docbook/dazy.dtd); the icons of the roles.
 # tests/web/code.mjs: the text surface a stylesheet is edited on -- what it
-# tells of a change, what it takes back, what it draws.
+# tells of a change, what it takes back, lines folded away, what it draws.
 # tests/web/sheets.mjs: the stylesheet of a document edited beside it --
 # what the language server for DSSSL says of its texts (colours, problems,
 # what can stand at a place, definitions, the rules for an element, another
 # name), the document set again with the stylesheet as it is typed, one the
-# engine refuses, saving; SKIPPED by name where the engine's directory has
-# no language server (dssslls.wasm, dssslls.mjs).
+# engine refuses, the fixes the server offers put in, what can be folded,
+# a text found and replaced in all files, a stylesheet of one's own over
+# another, saving; SKIPPED by name where the engine's directory has no
+# language server (dssslls.wasm, dssslls.mjs).
 # tests/web/rules.mjs: which rule of the stylesheet set a part of a page --
 # from an element to the rule that set it, with its mode and the rules it
 # was come to from, and from a rule to what it set; with the stylesheet
@@ -84,8 +86,10 @@
 # on the page --, with an engine that sets anew and with one that keeps.
 # tests/web/plain.mjs: a stylesheet made from the document type
 # (web/plain.mjs) -- for the letter with hints and without, for the memo of
-# the book's examples, for a report that uses every role and for DocBook
-# with its hints: the engine sets the documents without a message, the
+# the book's examples, for a report that uses every role of a paragraph and
+# of a line, for a manual that is a document as a whole (a title page,
+# numbered sections, the contents, footnotes, terms, a table with a head)
+# and for DocBook with its hints: the engine sets the documents without a message, the
 # language server finds no problem in it, every element that takes text
 # has a place, and an editor types, splits and joins on those pages; with
 # python3, a document for every element of DocBook
