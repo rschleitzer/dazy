@@ -4,14 +4,17 @@ DSSSL stylesheets for DocBook 5.2.1 as `../dazy.dtd` declares it, written
 for dazzle and for an editor that works on the page: a book, an article, or
 any element of DocBook by itself, set to a PDF and to the pages the editor
 shows. They are written new -- no rule is taken from another stylesheet --
-and are MIT, as the repository.
+and are MIT: the text of the licence is the file `LICENSE` of the outfit,
+in the directory above this one.
 
     cd <where the document is>
     SP_ENCODING=utf-8 dazzle -t pdf -o book.pdf -d <here>/dazy.dsl <here>/../xml.dcl book.xml
 
 The SGML declaration for XML is named as a file before the document, not in
 a catalogue: a catalogue's `SGMLDECL` is applied to the stylesheet too,
-which is SGML and not XML.
+which is SGML and not XML -- that of a catalogue given with `-c`, and that
+of a file named `catalog` beside the stylesheet. The outfit's catalogue
+names none.
 
 This is the print side, and its core: what a technical book uses. What is
 not here stands at the end.
@@ -166,13 +169,26 @@ They are made for a page that is edited.
   (`%verbatim-wrap%`; not beside numbers or marks).
 - **An index that holds no entries is made of the index terms**
   (`index.dsl`): every term of the book a line under what it is filed
-  under, in the order of an alphabet the stylesheet writes down (the
-  engine compares texts only by a language a stylesheet defines), with
-  the number of its page, which leads there; a range from where it begins
-  to its end, `see` and `see also`, a letter over each group. The number
-  of a page is the engine's to set and not a stylesheet's to look at: a
-  term that stands twice on one page has that number twice, and a range
-  on one page says it twice with the dash between.
+  under, with the number of its page, which leads there; a range from
+  where it begins to its end, `see` and `see also`, a letter over each
+  group. The order is that of an alphabet the stylesheet writes down (the
+  engine compares texts only by a language a stylesheet defines): by the
+  letters and digits of a term, whatever signs stand in it or before it
+  -- `-a` under A, `%bf-size%` under B, `color:` beside `color`
+  (`%index-file-by-letters%`; `#f` files a term that begins with a sign
+  among the signs, before the digits) --, a letter with a mark behind the
+  plain one, small before capital. Terms are ONE line only where their
+  text is the same: `-a` and `-A`, `Enter` and `enter()` are two, side by
+  side, and so are two terms that say the same `sortas`. Over what begins
+  with a digit stands "Numbers", and "Symbols" over what has neither
+  letter nor digit. The number of a page is the engine's to set and not a
+  stylesheet's to look at: a term that stands twice on one page has that
+  number twice, and a range on one page says it twice with the dash
+  between.
+- **The head of a table has the line of the table's frame over it as its
+  own**: the engine draws the frame where a table begins and ends, and
+  sets the head again on every page the table goes on to -- without a
+  line over it, so the cells of the head's first row ask for it.
 - **A reference says what it is told to** (`xrefstyle`): `select: label
   title page` for pieces with a comma between them (`label`, `labelname`,
   `labelnumber`, `title`, `quotedtitle`, `page`, `Page`, `pageabbrev`),
@@ -311,6 +327,7 @@ have the circles), and an admonition has no picture by default as there.
 | `%show-comments%` for `remark` alone | `%show-annotations%`, `%show-indexterms%`, `%indexterm-color-rgb%` beside it |
 | what is in `info` and on no list of a title page is set nowhere | `%titlepage-shows-rest%` (`#t`: on the back of the title page) |
 | a long line of a listing runs over the margin | `%verbatim-wrap%` (`#t`: it is broken) |
+| no index is made (a script makes one of the HTML) | `%index-file-by-letters%`, for the index made of the index terms |
 | -- | `%math-font-family%`, `%graphic-max-height%`, `%verbatim-keep-lines%`, `%linenumber-max-lines%`, `%table-frame-default%`, `%table-rule-thickness%`, `%table-cell-margin%` |
 
 **Not here, and why:**
@@ -345,13 +362,21 @@ have the circles), and an admonition has no picture by default as there.
   and callout marks beside a listing that is longer than a page (the row
   of a table is not divided), a page number said once for a term that
   stands twice on a page, a matrix (`mml:mtable` is set in a row), the
-  degree of a root in the hook of its sign.
+  degree of a root in the hook of its sign; a word that is wider than the
+  column of its cell and has no place to be broken at runs into the next
+  cell (a line is broken at a space and behind a hyphen, never in a word),
+  and the head of a table may stand alone at the foot of a page.
 - **`olink` resolved** (an `olink` is its content, or its `targetptr`), and
   the named styles of `xrefstyle` (only `select:` and `template:`).
 - **An index of anything but the alphabet the stylesheet knows.** The
   letters of the Latin alphabet with their marks are in their order; a
-  term in another script is filed behind them, in the order of the
-  document.
+  term in another script is filed behind them, under its first letter, in
+  the order of the document. And three things of an index only the engine
+  can do: the word of an entry said again where its lines go on, on the
+  next page (a stylesheet does not know where a page ends); two columns
+  (a table of two cells is one row, and a row is not divided between
+  pages; rows of pairs would read across the page, not down it); a page
+  number once for a term that stands twice on a page.
 - **MathML edited on the page.** The signs of a formula are set one by one,
   each spaced by its class; a formula comes and goes as a whole. What is
   set: `math mrow mi mn mo mtext mspace mfrac msup msub msubsup msqrt

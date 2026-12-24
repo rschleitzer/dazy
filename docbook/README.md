@@ -44,10 +44,31 @@ without its DTD says them itself, as any DocBook document does.
 A book keeps a copy in its own directory, with the stylesheets and the
 SGML declaration it is set with: `python3 outfit.py <directory>` writes
 that copy -- the outfit for DocBook, with a stamp of its version
-(`dazy.outfit`) --, says how a document is set with it by dazzle, and is
-run again when the book takes a newer one; a copy that was changed it
-leaves as it is. The README of the repository says the rest ("The outfit
-for DocBook").
+(`dazy.outfit`) and the text of its licence (`LICENSE`, MIT) --, says how
+a document is set with it by dazzle, and is run again when the book takes
+a newer one; a copy that was changed it leaves as it is. The README of the
+repository says the rest ("The outfit for DocBook").
+
+A book then lies so:
+
+    book.xml            the document: <!DOCTYPE book PUBLIC "..." "docbook/dazy.dtd">
+    book.dsl            its own stylesheet, over the outfit's:
+                        <!ENTITY dazy.dsl SYSTEM "docbook/dsssl/dazy.dsl" CDATA DSSSL>
+    docbook/            the copy, as it was written -- nothing is laid into it
+
+    SP_ENCODING=utf-8 dazzle -t pdf -o book.pdf -d book.dsl docbook/xml.dcl book.xml
+
+The SGML declaration is named as a file before the document, and nowhere
+else. **A file named `catalog` beside a stylesheet must not name one**
+(`SGMLDECL`): dazzle reads the catalogue that lies beside each file it
+reads, a declaration named there is the stylesheet's too, and a
+stylesheet read as XML fails at once ("unknown declaration type
+"element""). So the outfit's catalogue names the document type and no
+declaration; a book that has a catalogue of its own for other things --
+character entity sets -- leaves `SGMLDECL` out of it, or lays its
+stylesheet into a directory of its own (`style/book.dsl`, over
+`../docbook/dsssl/dazy.dsl`). The same holds for a catalogue given with
+`-c`.
 
 ## How it stands to DocBook 5.2.1
 

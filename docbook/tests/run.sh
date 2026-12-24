@@ -38,7 +38,10 @@
 #      pages, numbered listings, callouts, a reference page, an index made
 #      of the index terms, footnotes -- as it is and with one parameter
 #      after the other defined otherwise; every parameter of param.dsl has
-#      its comment over it and its name in the README of the stylesheets.
+#      its comment over it and its name in the README of the stylesheets;
+#      a book laid as the README says -- the document, a stylesheet of its
+#      own over the copy's, the copy -- is set wherever that stylesheet
+#      lies; the outfit carries the text of its licence.
 #      (The editor over these stylesheets is tests/editor.mjs, run with
 #      the editor's other tests under node.)
 #
@@ -282,6 +285,56 @@ for path in sys.argv[1:]:
     if [ -n "$said" ]; then fail "sheets/stoppers.xml is not set by $sheet: $said"; else count=$((count + 1)); fi
   done
   [ "$count" -lt 3 ] || echo "ok    stoppers.xml set by all three: references that name nothing, numbers that are none, cells that name no column"
+  # How a book lies (../README.md, "How a book gets it"): the document, a
+  # stylesheet of its own beside it, the copy of the outfit under it. The
+  # engine reads the catalogue that lies beside each file it reads, and a
+  # declaration named there is a stylesheet's too -- so the outfit's
+  # catalogue names none, and a stylesheet is set wherever it lies.
+  book="$WORK/arranged"
+  mkdir -p "$book/docbook/dsssl" "$book/style"
+  (cd "$HERE/.." && cp LICENSE catalog dazy.dtd xml.dcl "$book/docbook/" && cp dsssl/*.dsl "$book/docbook/dsssl/")
+  public="$(sed -n 's/^PUBLIC "\([^"]*\)".*/\1/p' "$HERE/../catalog")"
+  printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE book PUBLIC "%s" "docbook/dazy.dtd">\n<book xmlns="http://docbook.org/ns/docbook" version="5.2"><title>A Book</title>\n<chapter><title>One</title><para>Text.</para></chapter>\n</book>\n' "$public" > "$book/book.xml"
+  printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE book PUBLIC "%s">\n<book xmlns="http://docbook.org/ns/docbook" version="5.2"><title>A Book</title>\n<chapter><title>One</title><para>Text.</para></chapter>\n</book>\n' "$public" > "$book/public.xml"
+  own_sheet() {
+    printf '<!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN" [\n<!ENTITY dazy.dsl SYSTEM "%s" CDATA DSSSL>\n]>\n<style-sheet>\n<style-specification use="dazy">\n<style-specification-body>\n(define %%bf-size%% 12pt)\n</style-specification-body>\n</style-specification>\n<external-specification id="dazy" document="dazy.dsl">\n</style-sheet>\n' "$2" > "$1"
+  }
+  own_sheet "$book/book.dsl" "docbook/dsssl/dazy.dsl"
+  own_sheet "$book/style/book.dsl" "../docbook/dsssl/dazy.dsl"
+  own_sheet "$book/docbook/inside.dsl" "dsssl/dazy.dsl"
+  book_says() {
+    local said
+    said="$(cd "$book" && SP_ENCODING=utf-8 "$ENGINE" -t pdf -o book.pdf "$@" 2>&1)"
+    local status=$?
+    if [ $status -ne 0 ] || [ -n "$said" ]; then echo "status $status: $(echo "$said" | head -1)"; fi
+  }
+  held=0
+  said="$(book_says -d book.dsl docbook/xml.dcl book.xml)"
+  if [ -n "$said" ]; then fail "a stylesheet of its own beside the document, over the copy's: $said"; else held=$((held + 1)); fi
+  said="$(book_says -d style/book.dsl docbook/xml.dcl book.xml)"
+  if [ -n "$said" ]; then fail "a stylesheet of its own in a directory of its own: $said"; else held=$((held + 1)); fi
+  said="$(book_says -d docbook/inside.dsl docbook/xml.dcl book.xml)"
+  if [ -n "$said" ]; then fail "a stylesheet beside the outfit's catalogue is not set (the catalogue names a declaration?): $said"; else held=$((held + 1)); fi
+  said="$(book_says -c docbook/catalog -d book.dsl docbook/xml.dcl public.xml)"
+  if [ -n "$said" ]; then fail "the outfit's catalogue given with -c, for a document that names only the public identifier: $said"; else held=$((held + 1)); fi
+  [ "$held" -lt 4 ] || echo "ok    a book as the README lays it -- the document, its own stylesheet over the copy's, the copy -- is set: the stylesheet beside the document, in a directory of its own, beside the outfit's catalogue; and with that catalogue given, a document that names only the public identifier"
+  # ... and what the README warns of is so: a catalogue beside a
+  # stylesheet that names a declaration stops it
+  printf 'SGMLDECL "docbook/xml.dcl"\n' > "$book/catalog"
+  said="$(book_says -d book.dsl docbook/xml.dcl book.xml)"
+  rm -f "$book/catalog"
+  case "$said" in
+    "status 1:"*"unknown declaration type"*) echo "ok    and a catalogue beside a stylesheet that names an SGML declaration stops it, as the README says: the stylesheet is read as XML" ;;
+    *) fail "a catalogue that names a declaration beside a stylesheet does not stop it as the README says: ${said:-set without a message}" ;;
+  esac
+  # the outfit carries the text of its licence, and the stylesheets point at it
+  if cmp -s "$HERE/../LICENSE" "$HERE/../../LICENSE" && python3 -I "$HERE/../outfit.py" --list | grep -qx "LICENSE" \
+     && ! grep -l "LICENSE of the repository" "$SHEETS"/*.dsl "$SHEETS/README.md" > /dev/null \
+     && grep -q "LICENSE of the outfit" "$SHEETS/dazy.dsl"; then
+    echo "ok    the outfit carries the text of its licence (LICENSE, the repository's), and the stylesheets name that file"
+  else
+    fail "the licence of the outfit: docbook/LICENSE is not the repository's, is not a file of the outfit, or a stylesheet points elsewhere"
+  fi
 fi
 
 echo

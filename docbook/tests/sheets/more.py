@@ -107,6 +107,8 @@ def main():
     if not plain:
         print('FAIL  ' + '\nFAIL  '.join(failed))
         return 1
+    # (the small documents written into the directory are read with the document type beside them)
+    shutil.copy(os.path.join(os.path.dirname(document), '..', '..', 'dazy.dtd'), os.path.join(work, 'dazy.dtd'))
 
     # ---- title pages
     check(page_of(plain, "The Pilot's Book") == 1 and page_of(plain, 'Dr. Ada Mole Quay') == 1,
@@ -220,7 +222,7 @@ def main():
     if index >= 0:
         made = [line for line, ops in lines(plain[index])]
         one = str(page_of(plain, 'Tides come and go.'))
-        want = ['Symbols', '42fathoms,' + one, 'M', 'Moon;seetides', 'T', f'tides,{one},{number}', f'neap,{number};seealsomoon', f'spring,{one}\u2013{number}']
+        want = ['Numbers', '42fathoms,' + one, 'M', 'Moon;seetides', 'T', f'tides,{one}', f'neap,{number};seealsomoon', f'spring,{one}\u2013{number}', f'Tides,{number}']
         at = [made.index(line) if line in made else -1 for line in want]
         check(all(i >= 0 for i in at) and at == sorted(at), f'the index made of the index terms is not {want}: {made}')
         links = [op for op in plain[index]['ops'] if op[0] == 'link']
@@ -243,6 +245,56 @@ def main():
     rules = [op for op in addresses[there - 1]['ops'] if op[0] == 'line' and address is not None and 0 < address[2] - op[2] < 30000] if there else []
     check(address is not None and address[5] == '#000000' and len(rules) == 1 and rules[0][6] == '#000000',
           'a footnote called in a link, and the rule over it, are in the colour of the link')
+
+    # ---- the index: how its terms are filed
+    #      (terms that differ in their capitals or in their text alone are
+    #      lines of their own, side by side; one that begins with a sign is
+    #      filed by its first letter or digit; "Symbols" is what has neither,
+    #      whatever it says it is sorted as)
+    filed = os.path.join(work, 'more-index.xml')
+    term = lambda text, more='': f'<indexterm><primary{more}>{text}</primary></indexterm>'
+    with open(filed, 'w') as out:
+        out.write('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE book SYSTEM "dazy.dtd">\n'
+                  '<book xmlns="http://docbook.org/ns/docbook" version="5.2"><title>Filed</title>\n'
+                  '<chapter><title>One</title><para>Text' + term('-a') + term('-A') + term('Enter') + term('enter()') + term('color:')
+                  + term('%bf-size%') + term('--option') + term('Tidenhub', ' sortas="tide"') + term('tide table', ' sortas="tide"')
+                  + term('42 fathoms') + term('+') + term('*', ' sortas="042"') + '<indexterm><primary>apple</primary><secondary>red</secondary></indexterm></para></chapter>\n'
+                  '<chapter><title>Two</title><para>More' + term('color:') + term('-A') + term('Enter') + term('color') + term('Tidenhub', ' sortas="tide"')
+                  + '<indexterm><primary>Apple</primary><secondary>green</secondary></indexterm>'
+                  '<indexterm><primary>apple</primary><secondary>green</secondary></indexterm></para></chapter>\n<index/>\n</book>\n')
+
+    def index_lines(all_pages):
+        at = next((n for n, page in enumerate(all_pages) if any(line == 'Index' and ops[0][4] > 15000 for line, ops in lines(page))), -1)
+        return [line for line, ops in lines(all_pages[at]) if line != 'Index' and ops[0][2] < 780000] if at >= 0 else []
+
+    by_letters = pages(of=filed)
+    p_one, p_two = str(page_of(by_letters, 'Text')), str(page_of(by_letters, 'More'))
+    both = f'{p_one},{p_two}'
+    want = ['Symbols', '+,' + p_one, '*,' + p_one, 'Numbers', '42fathoms,' + p_one, 'A', '-a,' + p_one, '-A,' + both, 'apple', 'green,' + p_two, 'red,' + p_one, 'Apple', 'green,' + p_two,
+            'B', '%bf-size%,' + p_one, 'C', 'color,' + p_two, 'color:,' + both, 'E', 'enter(),' + p_one, 'Enter,' + both, 'O', '--option,' + p_one,
+            'T', 'Tidenhub,' + both, 'tidetable,' + p_one]
+    check(index_lines(by_letters) == want, f'the index is not filed by letters: {index_lines(by_letters)}')
+    by_signs = pages('%index-file-by-letters% #f', of=filed)
+    want = ['Symbols', '%bf-size%,' + p_one, '+,' + p_one, '--option,' + p_one, '-a,' + p_one, '-A,' + both, '*,' + p_one, 'Numbers', '42fathoms,' + p_one,
+            'A', 'apple', 'green,' + p_two, 'red,' + p_one, 'Apple', 'green,' + p_two, 'C', 'color,' + p_two, 'color:,' + both,
+            'E', 'Enter,' + both, 'enter(),' + p_one, 'T', 'Tidenhub,' + both, 'tidetable,' + p_one]
+    check(index_lines(by_signs) == want, f'%index-file-by-letters% #f: the index is not filed with the signs first: {index_lines(by_signs)}')
+
+    # ---- a table that goes on: the line of its frame over the head set again
+    long_table = os.path.join(work, 'more-table.xml')
+    with open(long_table, 'w') as out:
+        out.write('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE article SYSTEM "dazy.dtd">\n'
+                  '<article xmlns="http://docbook.org/ns/docbook" version="5.2"><title>Tables</title>\n'
+                  '<informaltable><tgroup cols="2"><thead><row><entry>Head one</entry><entry>Head two</entry></row></thead><tbody>\n'
+                  + ''.join(f'<row><entry>row {i}</entry><entry>value {i}</entry></row>\n' for i in range(1, 60))
+                  + '</tbody></tgroup></informaltable>\n</article>\n')
+    table = pages(of=long_table)
+    check(len(table) == 2, f'the long table is on {len(table)} pages, not 2')
+    for n, page in enumerate(table[:2]):
+        head = next((op for op in texts(page) if op[6] == 'Head'), None)
+        over = [op for op in page['ops'] if op[0] == 'line' and op[2] == op[4] and head is not None and 0 < head[2] - op[2] < 20000]
+        check(head is not None and len(over) > 0 and sum(op[3] - op[1] for op in over) >= 160 / 25.4 * 72000 - 500,
+              f'page {n + 1} of a table that goes on: its head has no line over it, as wide as the table')
 
     # ---- pages
     restart = pages('%page-number-restart% #t')
@@ -279,7 +331,6 @@ def main():
                   '<article xmlns="http://docbook.org/ns/docbook" version="5.2"><info><title>On Bars</title>'
                   '<author><personname>Ada Quay</personname></author><abstract><para>Bars move.</para></abstract>'
                   '<edition>First</edition></info>\n<section><title>Sand</title><para>It drifts.</para></section>\n</article>\n')
-    shutil.copy(os.path.join(os.path.dirname(document), '..', '..', 'dazy.dtd'), os.path.join(work, 'dazy.dtd'))
     head = pages(of=article)
     check(len(head) == 1 and says(head, 'On Bars') and says(head, 'Ada Quay') and says(head, 'Bars move.') and says(head, 'First') and says(head, '1. Sand'),
           'an article: its title, its author and its abstract at its head, the text under them')

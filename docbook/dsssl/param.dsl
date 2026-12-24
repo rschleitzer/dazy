@@ -526,6 +526,13 @@
 
 ;; ==== Bibliographies and glossaries
 
+;; Is a term of an index made of the index terms filed by its letters
+;; and digits, whatever signs stand before them ("-a" under A,
+;; "%bf-size%" under B), and under "Symbols" only what has neither? #f: a
+;; term that begins with a sign is filed among the signs, before the
+;; digits and the letters.
+(define %index-file-by-letters% #t)
+
 ;; Are only those entries of a bibliography set that the document refers
 ;; to?
 (define biblio-filter-used #f)

@@ -122,7 +122,7 @@
           ((holds-empty? (children (node-list-first rest))) #t)
           (else (loop (node-list-rest rest))))))
 
-(define (page-sequence format head content #!optional (open? #t))
+(define (pages-for format head content #!optional (open? #t))
   (make simple-page-sequence
     page-width: %page-width%
     page-height: %page-height%
@@ -199,7 +199,7 @@
 ;; group in them.
 (define (component-pages nd content)
   (if (own-pages? nd)
-      (page-sequence (if (front-matter? nd) "i" "1")
+      (pages-for (if (front-matter? nd) "i" "1")
                      (if %chap-app-running-heads% (running-head nd) (empty-sosofo))
                      content
                      (open-end-of-component? nd))
@@ -216,7 +216,7 @@
   (let ((top (node-property 'document-element (current-node) default: (empty-node-list))))
     (if (and (not (node-list-empty? top)) (named? top '("set" "book")))
         (process-children)
-        (page-sequence "1"
+        (pages-for "1"
                        (if (and %chap-app-running-heads%
                                 (not (node-list-empty? top))
                                 (not (node-list-empty? (title-of top))))

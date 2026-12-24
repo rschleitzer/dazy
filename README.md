@@ -1828,8 +1828,10 @@ one's own says again, and lists the parameters.
   the foot of their page, admonitions, the lists, CALS and HTML tables,
   listings with numbered lines and with the marks of callouts beside
   them, pictures, MathML, synopses, messages, a glossary, a bibliography,
-  reference pages, and an index made of the index terms of the text, with
-  page numbers that lead to their places; in the PDF the links and the
+  reference pages, and an index made of the index terms of the text --
+  filed by their letters whatever signs stand before them, terms that
+  differ in their capitals side by side --, with page numbers that lead
+  to their places; in the PDF the links and the
   outline; at the head of a page its chapter, at the foot its number, at
   the outer edge for a book printed on both sides. The words the
   stylesheets write are English or German by `xml:lang`.
@@ -1874,7 +1876,8 @@ one's own says again, and lists the parameters.
 iii; what the engine does not do yet -- columns, floats, hyphenation, a
 frame around a block, a listing kept on one page, line numbers and callout
 marks beside a listing longer than a page, a page number said once for two
-terms of the index on one page; `olink` resolved; an index of anything but
+terms of the index on one page, an index in two columns, a word wider than
+its cell broken; `olink` resolved; an index of anything but
 the Latin alphabet in its order; MathML edited on the page. Footnotes at
 the foot of the page want an engine that has `page-footnote` (a dazzle of
 2026-12-24 or newer); with an older one `bop-footnotes` `#f` sets them
@@ -1890,10 +1893,10 @@ whose handles do not.
 What a DocBook document is read, set and edited with is an OUTFIT, and a
 book keeps a COPY of it in its own directory: the document type
 (`docbook/dazy.dtd`), the SGML declaration for XML (`docbook/xml.dcl`), the
-catalogue that names both (`docbook/catalog`), the stylesheets
+catalogue that names the document type (`docbook/catalog`), the stylesheets
 (`docbook/dsssl/`: `dazy.dsl`, the files it is made of, the two stylesheets
-over it, their README) and the hints for whoever edits
-(`app/handles/docbook.ed`) -- files that print with dazzle alone. Nothing
+over it, their README), the text of its licence (`docbook/LICENSE`) and the
+hints for whoever edits (`app/handles/docbook.ed`) -- files that print with dazzle alone. Nothing
 of the editor is among them, and the document type needs no character sets
 beside it. A book is set with ITS copy, in a terminal and in
 the application: the page that was edited stays the page that is printed,

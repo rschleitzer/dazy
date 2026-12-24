@@ -48,6 +48,7 @@
     ("answer" "A:")
     ("see" "Siehe")
     ("index-symbols" "Symbole")
+    ("index-numbers" "Zahlen")
     ("index-see" "siehe")
     ("index-seealso" "siehe auch")
     ("seealso" "Siehe auch")

@@ -13,10 +13,10 @@
 
 THE OUTFIT is what a DocBook document is read, set and edited with: the
 document type (dazy.dtd), the SGML declaration for XML (xml.dcl), the
-catalogue that names both (catalog), the stylesheets (dsssl/: dazy.dsl,
-its files, two stylesheets over it, their README) and the hints a
-document type gives an editor (docbook.ed). It prints with dazzle alone;
-nothing of an editor is in it.
+catalogue that names the document type (catalog), the stylesheets (dsssl/:
+dazy.dsl, its files, two stylesheets over it, their README), the hints a
+document type gives an editor (docbook.ed) and the text of its licence
+(LICENSE). It prints with dazzle alone; nothing of an editor is in it.
 
 A book keeps a COPY of it in its own directory and is set with that copy:
 the page that was edited stays the page that is printed, whatever dazy
@@ -58,7 +58,7 @@ NOTE = """\
 # The dazy outfit for DocBook: what a DocBook document is read, set and
 # edited with -- dazy.dtd (DocBook 5.2.1 as a DTD), xml.dcl, catalog, the
 # stylesheets in dsssl/ (dsssl/README.md) and the hints for an editor
-# (docbook.ed).
+# (docbook.ed). MIT: the text is the file LICENSE.
 #
 # This directory is a COPY, written by docbook/outfit.py of dazy, which is
 # run again to take a newer one. Its files are not changed here: what a
@@ -73,7 +73,7 @@ NOTE = """\
 def files_here():
     """The files of the outfit where this script lies: [(name in a copy, path)]."""
     out = []
-    for name in ("catalog", "dazy.dtd", "xml.dcl"):
+    for name in ("LICENSE", "catalog", "dazy.dtd", "xml.dcl"):
         out.append((name, os.path.join(HERE, name)))
     # (the hints lie with the application that lays them under a document)
     hints = os.path.join(HERE, "docbook.ed")
@@ -243,6 +243,10 @@ def how_set(directory):
     print("and names its document type so:")
     print('    <!DOCTYPE book PUBLIC "%s" "%s/dazy.dtd">' % (public.group(1) if public else "...", at))
     print("What a book wants otherwise: a stylesheet of its own over %s/dsssl/dazy.dsl (%s/dsssl/README.md)." % (at, at))
+    print("It lies beside the document, is named with -d in place of dazy.dsl, and names the outfit's so:")
+    print('    <!ENTITY dazy.dsl SYSTEM "%s/dsssl/dazy.dsl" CDATA DSSSL>' % at)
+    print("Nothing is laid into %s itself. And a file named catalog beside a stylesheet must name no" % at)
+    print("SGML declaration (SGMLDECL): it would be the stylesheet's too, which is no XML.")
 
 
 def lay(directory):

@@ -7,8 +7,8 @@
     number, notes and examples run in under "NOTE n" and "EXAMPLE n",
     productions as "[n] name = alternative | alternative".
 
-    Copyright (c) 2026 Ralf Schleitzer. MIT, see LICENSE of the
-    repository.
+    Copyright (c) 2026 Ralf Schleitzer. MIT: the text is the file
+    LICENSE of the outfit, in the directory above this one.
 -->
 <style-sheet>
 <style-specification use="dazy">

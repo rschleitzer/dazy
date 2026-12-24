@@ -10,8 +10,8 @@
 
       dazzle -t pdf -o book.pdf -d scaly.dsl xml.dcl book.xml
 
-    Copyright (c) 2026 Ralf Schleitzer. MIT, see LICENSE of the
-    repository.
+    Copyright (c) 2026 Ralf Schleitzer. MIT: the text is the file
+    LICENSE of the outfit, in the directory above this one.
 -->
 <style-sheet>
 <style-specification use="dazy">

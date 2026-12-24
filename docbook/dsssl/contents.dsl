@@ -90,7 +90,7 @@
                 (if (node-list-empty? those)
                     out
                     (sosofo-append out
-                      (page-sequence "i" (empty-sosofo)
+                      (pages-for "i" (empty-sosofo)
                         (make display-group
                           (with-mode titles-heading (process-node-list (node-list-first those)))
                           (titles-lines those))

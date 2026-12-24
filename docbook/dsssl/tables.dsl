@@ -226,13 +226,18 @@
         ((equal? said "bottom") 'end)
         (else 'start)))
 
-(define (cell head? column span rows quadding row-align col-line? row-line? content)
+;; (`top-line?`: a cell of the first row of a head has the line of the
+;; table's frame over it as its own, so that the head has it also where
+;; the table goes on, on the next page -- the frame of the table is drawn
+;; where the table begins and where it ends, not at the head set again.)
+(define (cell head? column span rows quadding row-align col-line? row-line? top-line? content)
   (if column
       (make table-cell
         column-number: column
         n-columns-spanned: span
         n-rows-spanned: rows
         cell-row-alignment: row-align
+        cell-before-row-border: (border-if top-line?)
         cell-after-column-border: (border-if col-line?)
         cell-after-row-border: (border-if row-line?)
         cell-before-row-margin: %table-cell-margin%
@@ -249,6 +254,7 @@
         n-columns-spanned: span
         n-rows-spanned: rows
         cell-row-alignment: row-align
+        cell-before-row-border: (border-if top-line?)
         cell-after-column-border: (border-if col-line?)
         cell-after-row-border: (border-if row-line?)
         cell-before-row-margin: %table-cell-margin%
@@ -283,7 +289,17 @@
           (cell-row-align (cell-says "valign" nd))
           (line-wanted? "colsep" nd frame)
           (line-wanted? "rowsep" nd frame)
+          (head-top? nd frame)
           (cell-content))))
+
+;; Is this a cell of the first row of a head, of a table with a line over
+;; it?
+(define (head-top? entry frame)
+  (let ((row (parent entry)))
+    (and (equal? (gi (parent row)) "thead")
+         (node-list-empty? (previous-element row))
+         (frame-side? frame 'top)
+         #t)))
 
 ;; A table in a cell.
 (element entrytbl
@@ -357,6 +373,9 @@
           (cell-row-align (attr "valign"))
           lined?
           lined?
+          (and lined?
+               (equal? (gi (parent (parent nd))) "thead")
+               (node-list-empty? (previous-element (parent nd))))
           (cell-content))))
 
 (element td (html-cell #f))

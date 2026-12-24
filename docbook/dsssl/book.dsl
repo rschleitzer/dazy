@@ -66,16 +66,16 @@
          (body (children-except nd %division-front%)))
     (sosofo-append
       (if (titlepage-wanted? nd)
-          (page-sequence "i" (empty-sosofo) (titlepage nd)
+          (pages-for "i" (empty-sosofo) (titlepage nd)
                          (let ((shown (titlepage-candidates nd)))
                            (or (node-list-empty? shown) (holds-empty? shown))))
           (empty-sosofo))
       (if (contents-wanted? nd)
-          (page-sequence "i" (empty-sosofo) (contents nd) #f)
+          (pages-for "i" (empty-sosofo) (contents nd) #f)
           (empty-sosofo))
       (lists-of-titles nd)
       (if (and (equal? (gi nd) "book") (not %component-pages%))
-          (page-sequence "1" (running-head nd) (process-node-list body) (open-end? body))
+          (pages-for "1" (running-head nd) (process-node-list body) (open-end? body))
           (process-node-list body)))))
 
 ;; ------------------------------------------------- a part and a reference
@@ -96,7 +96,7 @@
     (if (own-pages? nd)
         (sosofo-append
           (if page?
-              (page-sequence "1" (empty-sosofo)
+              (pages-for "1" (empty-sosofo)
                 (sosofo-append
                   (if (titlepage-wanted? nd) (titlepage nd) (empty-sosofo))
                   (if toc-here? (contents nd) (empty-sosofo))
