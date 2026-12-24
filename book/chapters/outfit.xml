@@ -2,15 +2,372 @@
   <title>The DocBook Outfit</title>
   <para>A DocBook document needs three things before the editor can show
     a page of it: a document type, hints that tell the editor what the
-    elements are for, and stylesheets that make the pages. This chapter
-    will describe the outfit that brings the three together: what is in
-    it, which version of DocBook it is, and how a directory gets its copy
-    and keeps it up to date.</para>
-  <remark>To be written. This chapter waits for the outfit and for the
-    new stylesheets: neither is settled in the software, and nothing
-    about the outfit's files, their names or the way they are copied into
-    a directory is described here. Planned sections: what the outfit is
-    and why a directory holds a copy of it; the document type; the hints
-    that come with it (see <xref linkend="hints"/>); the stylesheets;
-    starting a new document with the outfit; updating the copy.</remark>
+    elements are for, and stylesheets that make the pages. dazy brings
+    the three together as the <firstterm>outfit</firstterm> for DocBook,
+    and a book keeps a <emphasis>copy</emphasis> of it in its own
+    directory. The book is read, set and edited with that copy and with
+    nothing else, in the application and in a terminal. The page that
+    was edited therefore stays the page that is printed, whatever the
+    editor has become meanwhile; a newer outfit comes into the directory
+    when you take it, and not before.</para>
+  <para>This chapter says what the outfit holds, how a directory gets its
+    copy, how a copy is known and kept, and how a newer outfit is taken.
+    What its script says is printed as the examples under
+    <filename>book/examples/12-outfit</filename> gave it, with three
+    things taken out that another outfit has otherwise: its version is
+    written <literal>N</literal>, the day <literal>DATE</literal>, and
+    the number of its files <literal>F</literal>. A line that is longer
+    than the page is wide goes on in the next, further in.</para>
+
+  <section xml:id="outfit-what">
+    <title>What Is in It</title>
+    <para>A copy is one directory, by habit <filename>docbook/</filename>
+      beside the document. At its top lie</para>
+    <screen>at its top: catalog dazy.dtd dazy.outfit docbook.ed dsssl/ xml.dcl</screen>
+    <variablelist>
+      <varlistentry>
+        <term><filename>dazy.dtd</filename></term>
+        <listitem>
+          <para>The document type: DocBook 5.2.1 written as a DTD.
+            DocBook itself defines that version by a schema of another
+            kind, which the parser of the engine does not read; this DTD
+            is a variant by the name of dazy that takes every valid
+            DocBook 5.2.1 document a DTD can take and says what a DTD
+            can say of it. A more exact document type is a more exact
+            editor: what must have a title comes in with it, and what
+            the document type does not take is not offered.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>xml.dcl</filename></term>
+        <listitem>
+          <para>The SGML declaration for XML, a file the parser reads
+            before the document.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>catalog</filename></term>
+        <listitem>
+          <para>The catalogue that names both, so that a document may
+            name its document type by the public identifier
+            alone.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>dsssl/</filename></term>
+        <listitem>
+          <para>The dazy stylesheets for DocBook: the main file
+            <filename>dazy.dsl</filename>, the files it is made of, the
+            two stylesheets over it that serve as examples, and their
+            <filename>README.md</filename>. <xref linkend="pages"/>,
+            <xref linkend="parameters"/> and <xref linkend="adapting"/>
+            are about them.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>docbook.ed</filename></term>
+        <listitem>
+          <para>The hints for whoever edits: what an author calls
+            DocBook's elements, and a line of help for many of them
+            (<xref linkend="hints"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>dazy.outfit</filename></term>
+        <listitem>
+          <para>The stamp: which outfit this copy is (<xref
+            linkend="outfit-stamp"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Nothing of the editor is among these files. A book with its
+      copy prints with the engine alone, on a machine that has never seen
+      dazy.</para>
+  </section>
+
+  <section xml:id="outfit-copy">
+    <title>How a Directory Gets Its Copy</title>
+    <para>There are two ways, and they write the same files.</para>
+    <section xml:id="outfit-copy-script">
+      <title>With the Script</title>
+      <para>The repository of dazy has a script that needs python3 and
+        nothing else, <filename>docbook/outfit.py</filename>. Give it
+        the directory the copy is to lie in. Run in the directory of the
+        harbour guide (<xref linkend="parameters-guide"/>), with the
+        path of the script shortened here:</para>
+      <screen>$ python3 outfit.py docbook
+  written: the outfit for DocBook, version N of DATE, into docbook (F files
+      and its stamp, dazy.outfit)
+  A document is set with it by dazzle:
+      SP_ENCODING=utf-8 dazzle -t pdf -o book.pdf -d docbook/dsssl/dazy.dsl
+          docbook/xml.dcl book.xml
+  and names its document type so:
+      &lt;!DOCTYPE book PUBLIC "-//dazy//DTD DocBook V5.2.1-Based Variant dazy
+          V1.0//EN" "docbook/dazy.dtd"&gt;
+  What a book wants otherwise: a stylesheet of its own over
+      docbook/dsssl/dazy.dsl (docbook/dsssl/README.md).
+  (status 0)</screen>
+      <para>It says what it wrote, how a document is set with the copy
+        in a terminal, and how a document names its document type there.
+        The directory of the guide is then</para>
+      <screen>guide.xml
+plan.svg
+docbook/
+  catalog
+  dazy.dtd
+  dazy.outfit
+  docbook.ed
+  xml.dcl
+  dsssl/
+    dazy.dsl
+    ...</screen>
+      <para>and the guide, which begins with the two lines the script
+        printed, is set with it and opened by the editor. A document
+        that names its document type by the public identifier alone is
+        set too, through the copy's catalogue:</para>
+      <screen>the guide set by docbook/dsssl/dazy.dsl of the copy: status 0, the engine said
+    nothing, 3 pages
+opened by the editor: status 0; "Tide Tables" found in book &gt; chapter &gt;
+    section &gt; title
+the document type named by its public identifier alone: status 0, the engine
+    said nothing</screen>
+    </section>
+    <section xml:id="outfit-copy-application">
+      <title>In the Application</title>
+      <para>An application built from the repository carries the outfit
+        with it, and writes it when you ask. Where a directory holds a
+        DocBook document and neither a stylesheet nor a copy of the
+        outfit, the page offers a button that begins <guibutton>lay the
+        outfit for DocBook here</guibutton>, with the version it will
+        write; it lays the copy into
+        <filename>docbook/</filename>.</para>
+      <para>Open a directory with nothing in it, and the page says that
+        the directory has no document and offers <guibutton>begin a book
+        here</guibutton>, naming <filename>book.xml</filename> and the
+        outfit. The button lays the copy into
+        <filename>docbook/</filename> and makes
+        <filename>book.xml</filename>: a book of one chapter of one
+        paragraph, all three still empty, which names its document type
+        in the copy. The page opens it with the caret in the title of
+        the book. Type the title, and go on from there with
+        <keycap>Enter</keycap>.</para>
+      <para>Neither button writes where a file of such a name lies
+        already.</para>
+    </section>
+    <section xml:id="outfit-copy-used">
+      <title>How the Copy Is Found and Used</title>
+      <para>The application needs no setting for a book with a copy
+        (<xref linkend="start-settings"/>). Where no stylesheet is named
+        and the directory has none outside the copy, the copy's
+        <filename>dsssl/dazy.dsl</filename> sets the document; where no
+        declaration is named, the copy's <filename>xml.dcl</filename> is
+        read before the document; and the copy's hints are laid under a
+        DocBook document. The copy that counts is found by where it
+        lies: beside the document, or beside a directory the document is
+        in; of several, the nearest. The line under the bar names it at
+        its end:</para>
+      <screen>… hints: the outfit's; the outfit for DocBook: version N of DATE in docbook/</screen>
+      <para>A stylesheet of your own over the copy's is named as the
+        stylesheet of the directory, as before (<xref
+        linkend="parameters-where"/>). The files the copy's stylesheet is
+        made of are not offered where the page lists stylesheets to
+        choose from.</para>
+    </section>
+  </section>
+
+  <section xml:id="outfit-stamp">
+    <title>The Stamp</title>
+    <para><filename>dazy.outfit</filename> is a small text file that is
+      copied with the outfit. It says which outfit a copy is, and by it
+      a copy is known to be unchanged:</para>
+    <screen>the stamp begins:
+  dazy outfit: DocBook
+  version: N
+  date: DATE
+  from: &lt;the repository of dazy&gt; (docbook/outfit.py)
+and has a line for every file, as:
+  &lt;sha-256&gt;  dsssl/dazy.dsl</screen>
+    <para>The version is a number that counts up, one for every outfit
+      that differs from the one before. Under it stands every file of
+      the outfit with a checksum of its text. A line end counts the same
+      whether it is one character or two, so that a checkout which
+      converts line ends has changed nothing. The script reads the stamp
+      when it is asked what lies in a directory:</para>
+    <screen>$ python3 outfit.py --check docbook
+  docbook: the outfit for DocBook, version N of DATE
+  unchanged: F files as they were written
+  (status 0)
+written again: docbook has the outfit for DocBook, version N of DATE: nothing
+    to write (status 0)</screen>
+  </section>
+
+  <section xml:id="outfit-changed">
+    <title>A Copy Is Not Changed</title>
+    <para>The files of a copy are the outfit's, not the book's. What a
+      book wants otherwise it says in a stylesheet of its own that lies
+      beside the copy and is laid over it (<xref
+      linkend="parameters-where"/>, <xref linkend="adapting"/>); the
+      document type and the hints it leaves as they are. A copy that was
+      changed all the same is somebody's work, and nothing writes over
+      it. Here a line was added to a file of the copy, and the script
+      run again:</para>
+    <screen>$ python3 outfit.py docbook
+  NOT written: the copy in docbook (version N) was CHANGED -- dsssl/param.dsl.
+  It stays as it is. What a book wants otherwise stands in a stylesheet of its
+      own over
+  dsssl/dazy.dsl; to take the outfit as it is, take the copy away and write it
+      anew.
+  (status 1)
+the line is still there: true
+$ python3 outfit.py --check docbook
+  docbook: the outfit for DocBook, version N of DATE
+  CHANGED there: dsssl/param.dsl
+  (status 1)</screen>
+    <para>The script names the file and writes nothing, and so does the
+      application, which says <computeroutput>CHANGED there</computeroutput>
+      with the names of the files at the end of the line under the bar.
+      The same check, for a file whose line ends became two characters,
+      for a file that was taken away, and for a directory that has a
+      file of such a name and no stamp:</para>
+    <screen>a file with line ends of two characters (longer by its lines): unchanged: F
+    files as they were written (status 0)
+a file taken away: CHANGED there: dsssl/scaly.dsl (gone) (status 1)
+$ python3 outfit.py other
+  NOT written: other has no stamp (dazy.outfit) and files of these names that
+      are others: dazy.dtd
+  (status 1)
+written there: nothing | its file: "another document type\n"</screen>
+    <para>To have the outfit as it is again, move what you changed into
+      a stylesheet of your own, take the copy away, and write it
+      anew.</para>
+  </section>
+
+  <section xml:id="outfit-newer">
+    <title>Taking a Newer Outfit</title>
+    <para>The stylesheets and the document type go on being worked on,
+      and every outfit that differs has the next version. A book does
+      not follow by itself. It is set with its copy until you take the
+      newer one, at a moment of your choosing: not the week before the
+      book goes to press.</para>
+    <section xml:id="outfit-newer-script">
+      <title>With the Script</title>
+      <para>Run the script of the newer dazy on the same directory. It
+        writes the newer outfit in the place of an older copy that is
+        unchanged and says what changed, what is new, and what went,
+        which it takes away. The example makes a newer outfit beside
+        the one of the repository (one file changed, one more, one
+        less), stamps it, and lays it over the copy of a book:</para>
+      <screen>$ python3 outfit.py --stamp
+  stamped: version N+1 (F files)
+  (status 0)
+$ python3 outfit.py docbook
+  taken: the outfit for DocBook in docbook was version N and is version N+1 of
+      DATE
+    changed: dsssl/param.dsl
+    new: dsssl/more.dsl
+    gone: dsssl/standard.dsl
+  A document is set with it by dazzle:
+      SP_ENCODING=utf-8 dazzle -t pdf -o book.pdf -d docbook/dsssl/dazy.dsl
+          docbook/xml.dcl book.xml
+  and names its document type so:
+      &lt;!DOCTYPE book PUBLIC "-//dazy//DTD DocBook V5.2.1-Based Variant dazy
+          V1.0//EN" "docbook/dazy.dtd"&gt;
+  What a book wants otherwise: a stylesheet of its own over
+      docbook/dsssl/dazy.dsl (docbook/dsssl/README.md).
+  (status 0)
+in the copy: the changed file is the newer one true | the new one is there
+    true | the one that went is gone true</screen>
+      <para>An older outfit does not write over a newer copy:</para>
+      <screen>$ python3 outfit.py docbook
+  NOT written: docbook has version N+1, newer than this outfit (N)
+  (status 1)</screen>
+      <para>A book in a repository of its own takes a newer outfit as
+        one commit: the stamp and the files that differ.</para>
+    </section>
+    <section xml:id="outfit-newer-application">
+      <title>In the Application</title>
+      <para>The application holds the copies of the directory you open
+        against the outfit it was built with. The pages are the copy's
+        either way. Where it has a newer one it says so, in a line of
+        its own under the bar, with two buttons:</para>
+      <screen>dazy has a newer outfit for DocBook, version N+1 of DATE; these pages are
+    set with the copy in docbook/, version N   [take version N+1] [not now]</screen>
+      <variablelist>
+        <varlistentry>
+          <term><guibutton>take version …</guibutton></term>
+          <listitem>
+            <para>writes the newer outfit in the place of the copy and
+              opens the document anew, set with it. A document or a
+              stylesheet with changes that are not saved is to be saved
+              first; the page says so and writes nothing.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><guibutton>not now</guibutton></term>
+          <listitem>
+            <para>puts the line away until the next outfit. The line
+              under the bar goes on saying which version the copy is and
+              which one dazy has.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+      <para>Over a copy that was changed there is no button to take
+        anything: the files that differ are named, and they stay. A copy
+        that is newer than the outfit of the application, because a
+        colleague took one with a newer dazy, is said and not
+        touched.</para>
+    </section>
+  </section>
+
+  <section xml:id="outfit-not">
+    <title>What Is Not There</title>
+    <itemizedlist>
+      <listitem>
+        <para>The application does not take a file away. A file the
+          newer outfit has no longer stays in the directory when the
+          button takes the outfit, is named, and is the copy's no
+          longer; the script takes it away.</para>
+      </listitem>
+      <listitem>
+        <para>Nothing writes over a changed copy on demand. It is taken
+          away by hand.</para>
+      </listitem>
+      <listitem>
+        <para>The script is in the repository and not in what the build
+          of the application writes. Whoever has the application
+          without the repository takes a newer outfit with its
+          button.</para>
+      </listitem>
+      <listitem>
+        <para>There is an outfit for DocBook and for no other document
+          type. For a document type of your own, the files a directory
+          needs are laid there by hand (<xref linkend="setup"/>).</para>
+      </listitem>
+      <listitem>
+        <para>The handles for DocBook are the application's and not the
+          copy's (<xref linkend="setup-application"/>).</para>
+      </listitem>
+      <listitem>
+        <para>The book the application begins is
+          <filename>book.xml</filename>, a book: not an article, not
+          under another name.</para>
+      </listitem>
+      <listitem>
+        <para>A document in a directory below the one that is open,
+          which names its document type by a path from where it lies,
+          is not set by the editor: a document lies at the top of the
+          directory that is opened.</para>
+      </listitem>
+      <listitem>
+        <para>DocBook's own rules beyond the document type, those its
+          schema writes as assertions, are held nowhere.</para>
+      </listitem>
+    </itemizedlist>
+    <remark>This book itself is not moved to a copy of the outfit yet: it
+      is written against the document type of DocBook 5.0 and set with
+      the DocBook DSSSL Stylesheets 1.79, both laid beside it by hand.
+      The dazy stylesheets set it too. Until it is moved it has no
+      footnote and no index of its own: the 1.79 stylesheets put the
+      text of a footnote on no page.</remark>
+  </section>
 </chapter>

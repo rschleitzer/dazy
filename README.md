@@ -1919,41 +1919,67 @@ moved to one yet.
 with the editor itself: `dazy-book.xml` and a file for each chapter. The
 part for an author is written -- starting the application, the caret, marks
 and elements in a line, the path with its cards and the catalogue, the
-structure, paragraphs, lists, sections and tables, links, finding and
-spelling, files and the PDF, and what is not there -- and so are the
+structure, paragraphs, lists, sections and tables, footnotes at the foot
+of their page, links, finding and spelling, files and the PDF, and what is
+not there -- and so are the
 appendices of the keys, of the hints a document type gives and of the local
 program with what its build needs, and of what is not here. Written too
 are the part for whoever sets up a document type -- what the editor does
-with a document type alone, hints, handles, and what a stylesheet must do
-so that its pages can be edited, all of it on one small document type of
-the book's own --, the part for whoever puts the editor into a page of
+with a document type alone, on the pages of the stylesheet the application
+makes from it where a directory has none, what that stylesheet makes of
+the roles and how it is kept and written on, hints, handles, and what a
+stylesheet must do so that its pages can be edited, all of it on one small
+document type of the book's own --, the part for whoever puts the editor into a page of
 their own -- the pieces and the smallest page that edits, the editor
 without a screen with its commands by name, the view with what a page
 listens to and its panels, and rules, fields and files of a host, with
 what was added for the application told from what a page had before --,
-and of the part about setting DocBook the chapter on how a page is made.
+and the part about setting DocBook: the outfit -- what a copy holds, how a
+directory gets one from the script and from the application, the stamp, a
+changed copy left as it is, a newer outfit taken --, with what the script
+says printed as an example gave it and no version, day or number of files
+in it that is not read from the tree; how a page is made, on the dazy
+stylesheets for DocBook with the DocBook DSSSL Stylesheets 1.79 as what
+also works; the parameters of those stylesheets,
+the list taken from `docbook/dsssl/param.dsl` and its README when the
+chapter is made, with what the switches show and hide, an index made of
+the index terms, and where a footnote stands, as examples say it; and a stylesheet of one's own over them --
+a parameter, a procedure and a rule said again, what a rule must keep so
+that its pages are still edited, and the stylesheet written beside its
+pages in the application.
 The examples of these parts were run as they are printed: every hint read
 by the reader against a document type, the handles and the commands
 through an editor under node, two pages in a browser, the stylesheets set
-and edited. Those examples lie under `book/examples/`, a directory for a
+and edited, a stylesheet for DocBook with the language server for DSSSL
+and the document it sets. Those examples lie under `book/examples/`, a directory for a
 chapter by its number: the files the chapter shows -- the memo with its
 document type, hints, handles and stylesheets, the notice of a host, the
-two pages --, the checks of what it says, and what each gave
+two pages, a harbour guide in DocBook with two stylesheets over the dazy
+stylesheets --, the checks of what it says, and what each gave
 (`expected/`). `book/examples/run.sh` runs them all again and compares,
 with the pieces built from this tree as `tests/web.sh` builds them
-(`DAZZLE_WEB` for an engine already built); what needs DocBook's document
-type and stylesheets beside the book, or a browser for the two pages, is
+(`DAZZLE_WEB` for an engine already built) and with a copy of the outfit
+for DocBook that `docbook/outfit.py` of this tree writes for them (`OUTFIT`
+for another one; where the outfit's stamp does not hold its files are laid
+by hand); what needs the document type of DocBook 5.0 and the 1.79
+stylesheets beside the book, an outfit with a stamp that holds, the
+language server beside the engine, or a browser for the two pages, is
 skipped by name where that is not there. The chapters of these parts are
 made from templates in `book/src/` by `book/tools/build.py`, which takes
 every listing from those files and some of the outputs from what was
-recorded (`--check` says whether a chapter is what its template gives); a
-chapter without a template is written by hand. An outline still, a
-paragraph a chapter and a remark that
-says what is to come: the chapters on DocBook's document type and
-stylesheets as a directory gets them, on their parameters and on a
-stylesheet of one's own. Not here: the document type and the stylesheets
-the book is set with -- they are laid beside it by hand --, and the part
-for an author was not held against the running editor step by step.
+recorded (`--check` says whether a chapter is what its template gives: one
+that takes from the stylesheets is another when they changed, and is made
+again); a chapter without a template is written by hand. Not here: a copy
+of the outfit for the book itself -- it is written against the document
+type of DocBook 5.0 and set with the 1.79 stylesheets, both laid beside it
+by hand; the dazy stylesheets set it too, on fewer pages, and since the
+1.79 stylesheets put the text of a footnote on no page the book has no
+footnote and no index of its own --, the stylesheet's panel, the line
+about a made stylesheet with its button and the application's part of the
+outfit driven in a browser as examples that are run again (they were
+looked at by hand), and
+the part for an author was not held against the running editor step by
+step.
 
 ## License
 

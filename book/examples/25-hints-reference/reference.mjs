@@ -31,6 +31,7 @@ if (process.argv[1].endsWith('reference.mjs')) {
   await show('the form, over two lines and with the other quotes', 'letter', `<?ed attlist="p" attr="align"\n     value="justify" tip="Both edges straight"?>\n<?ed element='i' tip='Slanted: a title, a word of another language -- "so"'?>`);
   await show('a role by the element alone', 'letter', '<?ed element="b" role="bold"?>');
   await show('a role by a value of an attribute', 'memo', '<?ed element="em" attr="kind" value="strong" role="bold"?>');
+  await show('a break', 'letter', '<?ed element="br" role="break"?>');
   await show('another icon', 'letter', '<?ed element="b" role="bold" icon="heading"?>');
   await show('an icon that is no role\'s', 'letter', '<?ed element="b" role="bold" icon="zebra"?>');
   await show('the letter\'s hints', 'letter', `<?ed-version 1?>
@@ -60,7 +61,7 @@ if (process.argv[1].endsWith('reference.mjs')) {
     '<?ed element="zebra" tip="x"?>', '<?ed element="b" context="zebra" tip="x"?>', '<?ed attlist="p" attr="zebra" tip="x"?>', '<?ed element="p" attr="zebra" value="x" role="quote"?>',
     '<?ed attlist="p" value="left" tip="x"?>', '<?ed attlist="p" attr="align" value="zebra" tip="x"?>', '<?ed attlist="p" tip="x"?>',
     '<?ed attlist="p" attr="align" tip="x" role="bold"?>', '<?ed attlist="p" attr="align"?>', '<?ed element="p"?>',
-    '<?ed element="li" context="p" tip="x"?>', '<?ed element="b" tip="x" level="1"?>', '<?ed element="b" role="heavy"?>',
+    '<?ed element="li" context="p" tip="x"?>', '<?ed element="b" tip="x" level="1"?>', '<?ed element="b" role="heavy"?>', '<?ed element="b" role="break"?>',
     '<?ed element="p" attr="align" role="quote"?>', '<?ed element="b" role="bold" level="1"?>', '<?ed element="head" role="heading" level="one"?>',
     '<?ed element="head" role="heading" level="depth"?>', '<?ed element="b" role="bold" src="id"?>', '<?ed element="b" role="bold" preferred="maybe"?>',
     '<?ed element="b" tip=unquoted?>',

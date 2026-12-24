@@ -164,7 +164,7 @@
       <varlistentry>
         <term><code>role</code></term>
         <listitem>
-          <para>What an author calls the element: one of the twenty
+          <para>What an author calls the element: one of the twenty-one
             roles of <xref linkend="hr-roles"/>. Only with
             <code>element</code>.</para>
         </listitem>
@@ -192,7 +192,7 @@
         <term><code>icon</code></term>
         <listitem>
           <para>An icon other than the role's own: the name of one of the
-            twenty roles, whose icon is shown instead. Only with
+            twenty-one roles, whose icon is shown instead. Only with
             <code>role</code>.</para>
         </listitem>
       </varlistentry>
@@ -256,7 +256,7 @@
   <section xml:id="hr-roles">
     <title>Roles</title>
     <para>A role is what an author calls an element, in words every
-      editor shares. The vocabulary has eight roles for elements in a
+      editor shares. The vocabulary has nine roles for elements in a
       line of text and twelve for paragraphs and what is around them.
       Out of the roles the editor makes its <firstterm>handles</firstterm>
       (<xref linkend="handles"/>): what a key means for documents of this
@@ -328,10 +328,22 @@
               <entry>two links of a chain</entry>
               <entry>the mark <quote>link</quote>; the attributes the element must have are asked for before it comes in</entry>
             </row>
+            <row>
+              <entry><literal>break</literal></entry>
+              <entry>an arrow down and back to the left</entry>
+              <entry>no mark: the element that ends a line in a paragraph, made by <keycap>Shift</keycap>+<keycap>Enter</keycap></entry>
+            </row>
           </tbody>
         </tgroup>
       </informaltable>
-      <para>Each of these roles becomes a mark of the editor under the
+      <para>A <literal>break</literal> is an element that holds nothing,
+        told by its name alone:</para>
+      <programlisting>&lt;?ed element="br" role="break"?&gt;</programlisting>
+      <para>Out of it comes the handle <literal>line_break</literal>
+        (<xref linkend="handles-paragraphs"/>), and a stylesheet made from
+        the document type ends the line there (<xref
+        linkend="hints-plain"/>).</para>
+      <para>Each of the other roles becomes a mark of the editor under the
         name of the role. In the application's bar a mark that is a role
         has a button with the role's icon, before the buttons of the
         elements by their names; an element that is such a mark by its
@@ -636,7 +648,11 @@
             </row>
             <row>
               <entry><computeroutput>"R" is no role (…)</computeroutput></entry>
-              <entry>a role the vocabulary does not have; the message lists the twenty it has</entry>
+              <entry>a role the vocabulary does not have; the message lists the twenty-one it has</entry>
+            </row>
+            <row>
+              <entry><computeroutput>a break is an element that holds nothing (EMPTY), told by its name</computeroutput></entry>
+              <entry>the role <literal>break</literal> for an element that is not declared <literal>EMPTY</literal>, or told by an attribute</entry>
             </row>
             <row>
               <entry><computeroutput>a role told by an attribute is told by a value of it (value=)</computeroutput></entry>

@@ -46,6 +46,7 @@ export async function lab(dir, doc, dsl, options = {}, { keeps = false, more = {
   const core = core_of(files);
   const engine = new (keeps ? Session : Engine)(engine_module, { env: ENV, cwd: '/work', files: new MemoryFiles(files) });
   const text = new TextDecoder().decode(files['/work/' + doc]);
+  // (`declaration` among the options: another one than xml.dcl beside the document)
   const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet: dsl, declaration: 'xml.dcl', ...options });
   const opened = await editor.open(doc);
   return { files, core, engine, editor, opened };
@@ -91,4 +92,90 @@ export function docbook_files(more = {}) {
 export async function docbook(doc, more, options = {}) {
   const handles = JSON.parse(text_of('docbook.json'));
   return lab(docbook_files(more), doc, 'dsssl-stylesheets/print/docbook.dsl', { stops: true, exact: true, ...handles, ...options }, { keeps: true });
+}
+
+// DocBook as a book has it: a copy of the outfit for DocBook in docbook/
+// beside the document -- the document type, the SGML declaration, the
+// dazy stylesheets for DocBook, the hints, the stamp --, as
+// docbook/outfit.py writes it (run.sh lays one into docbook/ here), with
+// `more` beside it.
+export function dazy_files(more = {}) {
+  const files = files_of('docbook', 'docbook/');
+  for (const [name, content] of Object.entries(more)) files['/work/' + name] = typeof content === 'string' ? new TextEncoder().encode(content) : content;
+  return files;
+}
+export const SHEET = 'docbook/dsssl/dazy.dsl', DECLARATION = 'docbook/xml.dcl';
+// A document written against another DocBook document type, held against
+// the copy's: the system identifier in its document type declaration is
+// another.
+export const as_dazy = bytes => new TextDecoder().decode(bytes).replace(/(<!DOCTYPE\s+\S+\s+SYSTEM\s+")[^"]*"/, '$1docbook/dazy.dtd"');
+// An editor as the application makes one for a DocBook document, over
+// `doc` of `more`, set by `sheet` (the copy's stylesheet, or one over it
+// that `more` holds).
+export async function dazy(doc, more, options = {}, sheet = SHEET) {
+  const handles = JSON.parse(text_of('docbook.json'));
+  return lab(dazy_files(more), doc, sheet, { stops: true, exact: true, declaration: DECLARATION, ...handles, ...options }, { keeps: true });
+}
+// What the engine makes of `doc` by itself, as a command line would have
+// it: the pages' description, or what it said. `more`: arguments before
+// the stylesheet (-V "(define ...)").
+export async function set_alone(files, doc, sheet = SHEET, more = [], declaration = DECLARATION) {
+  const held = new MemoryFiles({ ...files });
+  const engine = new Engine(engine_module, { env: ENV, cwd: '/work', files: held });
+  const { status, stderr } = await engine.run(['-t', 'canvas', '--origins', '-o', 'pages.json', ...more, '-d', sheet, declaration, doc]);
+  return { status, said: stderr.trim(), description: status === 0 ? JSON.parse(held.text('/work/pages.json')) : null };
+}
+// The lines of all pages as text, each with the number of its page.
+export const lines_of = description => description.pages.flatMap((page, number) => page.lines.map(line => ({ page: number + 1, line, text: said(page, line) })));
+// A stylesheet over the copy's that says `body` again -- a parameter
+// defined, a rule --, as a file beside the document would.
+export const over = body => `<!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN" [
+<!ENTITY dazy.dsl SYSTEM "docbook/dsssl/dazy.dsl" CDATA DSSSL>
+]>
+<style-sheet>
+<style-specification use="dazy">
+<style-specification-body>
+${body}
+</style-specification-body>
+</style-specification>
+<external-specification id="dazy" document="dazy.dsl">
+</style-sheet>
+`;
+
+// A STYLESHEET MADE FROM THE DOCUMENT TYPE (plain.mjs), for `doc` of a
+// directory as the application makes one where the directory has no
+// stylesheet: { files, made } -- `made.text` the stylesheet, laid into
+// `files` under `name` (a file of that name the directory has is not
+// taken). The document type's hints are read where it has some.
+export async function made_for(dir, doc, name) {
+  const { plain_of } = await import('./plain.mjs');
+  const files = files_of(dir);
+  for (const path of Object.keys(files)) if (/\.(dsl|dsssl)$/.test(path)) delete files[path];
+  const core = core_of(files);
+  const opened = await core.open(doc, { declaration: 'xml.dcl' });
+  if (opened.status !== 0) throw new Error(`${doc} is not opened: ${opened.messages}`);
+  const made = await plain_of(core);
+  files['/work/' + name] = new TextEncoder().encode(made.text);
+  return { files, made };
+}
+// The rules of a stylesheet's text, a line each: what begins a rule, to
+// the end of its line (a rule over several lines by its first).
+export const rules_of = text => text.split('\n').filter(line => /^\((element|mode|default)\b/.test(line)).map(line => line.replace(/\s+$/, ''));
+// The lines of all pages with a text, each with the faces and sizes of its
+// pieces: [{ text, faces, x }], lengths in points.
+export function shown_of(description) {
+  const out = [];
+  for (const page of description.pages) for (const line of page.lines) {
+    const pieces = line[5].filter(run => run[2] >= 0);
+    if (pieces.length === 0) continue;
+    let text = '', end = null;
+    for (const run of line[5]) {
+      if (run[2] >= 0 && end !== null && run[0] - end > 500 && !text.endsWith(' ')) text += ' ';
+      text += run[2] < 0 ? ' ' : page.ops[run[2]][6].slice(run[3], run[3] + run[4]);
+      end = run[0] + run[1];
+    }
+    const faces = [...new Set(pieces.map(run => { const op = page.ops[run[2]]; return `${description.fonts[op[3]].standard} ${op[4] / 1000}`; }))];
+    out.push({ text: text.replace(/\s+/g, ' ').trim(), faces: faces.join(', '), x: line[0] / 1000, whose: pieces.every(run => run[5] < 0) ? "the stylesheet's" : pieces.some(run => run[5] < 0) ? 'both' : "the document's", line, page });
+  }
+  return out;
 }

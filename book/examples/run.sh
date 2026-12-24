@@ -7,11 +7,15 @@
 #   SCALY        the tool the core is built with (default: the `scaly` on
 #                the PATH), as tests/web.sh takes it
 #   DAZZLE_WEB   a directory with engine.wasm and engine.mjs (what dazzle's
-#                web/build.sh dazzle <dir> writes); without it the engine is
-#                built from the dazzle the package opensp under packages/
-#                belongs to
+#                web/build.sh dazzle <dir> writes), and for the stylesheet
+#                edited beside its pages dssslls.wasm and dssslls.mjs (its
+#                web/build.sh dssslls <dir>); without it the engine and
+#                the language server are built from the dazzle the package
+#                opensp under packages/ belongs to
 #   DAZY_PIECES  a directory with the pieces already built, as
 #                web/app/build.sh writes it: then nothing is built
+#   OUTFIT       the script that writes the outfit for DocBook (default:
+#                docbook/outfit.py of this tree), with the outfit beside it
 #   NODE         the node to run with (default: the one on the PATH)
 #   CHROME       the browser the two pages are opened in (default: a Chrome
 #                or Chromium where one usually is)
@@ -30,13 +34,21 @@
 #                    documents' directories each with xml.dcl (and
 #                    hinted/, the memo with the document type that takes
 #                    its hints in), tests/data as data/, DocBook's handles
-#                    as docbook.json, and the files of the chapter -- with
-#                    node on the PATH.
-#                    A line `# needs: docbook` or `# needs: chrome` in it:
-#                    the command is SKIPPED by name where that is not there
-#                    -- DocBook's document type and stylesheets beside the
-#                    book (book/docbook.dtd, book/dsssl-stylesheets: they
-#                    are not in the repository), or a browser
+#                    as docbook.json, docbook/ (a copy of the outfit for
+#                    DocBook, written by docbook/outfit.py: dazy.dtd,
+#                    xml.dcl, the dazy stylesheets in dsssl/, the hints,
+#                    its stamp), and the files of the chapter -- with
+#                    node on the PATH, and the script in DAZY_OUTFIT.
+#                    A line `# needs: docbook`, `# needs: outfit`,
+#                    `# needs: server` or `# needs: chrome` in it: the
+#                    command is SKIPPED by name where that is not there --
+#                    the document type of DocBook 5.0 and the DocBook
+#                    DSSSL Stylesheets 1.79 beside the book
+#                    (book/docbook.dtd, book/dsssl-stylesheets: they are
+#                    not in the repository), an outfit whose stamp holds
+#                    (while its files are worked on the copy is laid by
+#                    hand, without a stamp) and python3, the language
+#                    server for DSSSL beside the engine, or a browser
 #   expected/        what the commands of the directory gave:
 #     name.out       what name.cmd wrote to the standard output
 #     name.err       what it wrote to the standard error (no file: nothing)
@@ -76,6 +88,15 @@ if [ -z "$pieces" ]; then
   rc=$?
   if [ "$rc" -eq 3 ]; then echo "examples: SKIP (no wasi-sdk: set WASI_SDK)"; exit 0; fi
   if [ "$rc" -ne 0 ]; then echo "examples: FAIL (build of the pieces)"; tail -8 "$WORK/build.log"; exit 1; fi
+  # (with the engine built here, the language server is built beside it, as
+  # tests/web.sh does, where that dazzle builds one)
+  if [ -z "${DAZZLE_WEB:-}" ]; then
+    dazzle="$(cd -P "$ROOT/packages/opensp" 2>/dev/null && cd ../.. && pwd)"
+    if [ -n "$dazzle" ] && grep -q dssslls "$dazzle/web/build.sh" 2>/dev/null; then
+      scalyc="$(dirname "$SCALY")/$(basename "$SCALY" | sed 's/^scaly/scalyc/')"
+      ( cd "$dazzle" && web/build.sh dssslls "$pieces" "$scalyc" ) >> "$WORK/build.log" 2>&1
+    fi
+  fi
 fi
 for f in core.wasm core.mjs wasi.mjs library.mjs editor.mjs geometry.mjs hints.mjs engine.wasm engine.mjs pages.mjs view.mjs bar.mjs path.mjs; do
   if [ ! -f "$pieces/$f" ]; then echo "examples: FAIL -- no $f in $pieces"; exit 1; fi
@@ -104,6 +125,32 @@ if [ -f "$BASE/memo/memo-hinted.dtd" ]; then
   cp "$BASE/memo/memo.xml" "$BASE/memo/memo.dsl" "$BASE/memo/memo.ed" "$BASE/memo/xml.dcl" "$BASE/hinted/"
   cp "$BASE/memo/memo-hinted.dtd" "$BASE/hinted/memo.dtd"
 fi
+# (DocBook as a book has it: a copy of the outfit for DocBook in docbook/,
+# written by the script that writes it into the directory of a book. Where
+# the outfit is being worked on and its stamp does not hold, the script
+# writes nothing: then its files are laid by hand, without a stamp, and
+# what needs a stamped copy is skipped by name.)
+OUTFIT="${OUTFIT:-$ROOT/docbook/outfit.py}"
+outfit_dir="$(dirname "$OUTFIT")"
+outfit=
+if [ ! -f "$outfit_dir/dsssl/dazy.dsl" ]; then echo "examples: FAIL -- no dsssl/dazy.dsl beside $OUTFIT"; exit 1; fi
+if command -v python3 > /dev/null 2>&1 && python3 -I "$OUTFIT" "$BASE/docbook" > "$WORK/outfit.log" 2>&1; then
+  outfit=1
+else
+  rm -rf "$BASE/docbook"; mkdir -p "$BASE/docbook/dsssl"
+  cp "$outfit_dir/dazy.dtd" "$outfit_dir/xml.dcl" "$outfit_dir/catalog" "$BASE/docbook/"
+  cp "$outfit_dir"/dsssl/*.dsl "$outfit_dir/dsssl/README.md" "$BASE/docbook/dsssl/"
+  if [ -f "$outfit_dir/docbook.ed" ]; then cp "$outfit_dir/docbook.ed" "$BASE/docbook/"; else cp "$ROOT/app/handles/docbook.ed" "$BASE/docbook/"; fi
+fi
+export DAZY_OUTFIT="$OUTFIT"
+# (the language server for DSSSL, with which a stylesheet is edited beside
+# its pages: beside the pieces, or beside the engine)
+server=
+for d in "$pieces" "${DAZZLE_WEB:-}"; do
+  if [ -n "$d" ] && [ -f "$d/dssslls.wasm" ] && [ -f "$d/dssslls.mjs" ]; then
+    cp "$d/dssslls.wasm" "$d/dssslls.mjs" "$BASE/"; server=1; break
+  fi
+done
 ln -s "$NODE" "$WORK/bin/node"
 export PATH="$WORK/bin:$PATH"
 export DAZY_BOOK="$BOOK"
@@ -148,6 +195,8 @@ pass() {
       need="$(sed -n 's/^# needs: *//p' "$cmd" | tr '\n' ' ')"
       case " $need " in *" chrome "*) [ "$kind" = browser ] || continue ;; *) [ "$kind" = plain ] || continue ;; esac
       case " $need " in *" docbook "*) if [ -z "$docbook" ]; then skipped+=("$name/$base (no DocBook beside the book)"); continue; fi ;; esac
+      case " $need " in *" outfit "*) if [ -z "$outfit" ]; then skipped+=("$name/$base (the outfit's stamp does not hold, or no python3: python3 docbook/outfit.py --check)"); continue; fi ;; esac
+      case " $need " in *" server "*) if [ -z "$server" ]; then skipped+=("$name/$base (no language server for DSSSL beside the engine)"); continue; fi ;; esac
       case " $need " in *" chrome "*) if [ -z "$chrome" ]; then skipped+=("$name/$base (no browser, or a node without WebSocket: set CHROME)"); continue; fi ;; esac
       if [ -z "$any" ]; then
         any=1

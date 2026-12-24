@@ -5,10 +5,80 @@
     rules for the screen. It reads the engine's description of the pages,
     which says where the text of every line comes from. A stylesheet
     written for print alone gives the editor most of what it needs
-    without knowing. This chapter says exactly what the editor relies on,
-    so that you can tell why a place on your page can or cannot be
-    clicked into, with a stylesheet for the memo of <xref
-    linkend="setup-example"/> as the example.</para>
+    without knowing. This chapter begins with the stylesheet nobody has
+    to write, the one the application makes from the document type, kept
+    and written on. Then it says exactly what the editor relies on, so
+    that you can tell why a place on a page of your own stylesheet can
+    or cannot be clicked into, with a stylesheet for the memo of <xref
+    linkend="setup-example"/>, written by hand, as the example.</para>
+
+  <section xml:id="stylesheet-kept">
+    <title>Begin with the One That Was Made</title>
+    <para>A directory without a stylesheet is set with one the
+      application makes from the document type and its hints (<xref
+      linkend="setup-plain"/>, <xref linkend="hints-plain"/>). As long as
+      it is made anew at every opening it follows the document type, and
+      nothing you might change in it would last. The button
+      <guibutton>keep the stylesheet</guibutton> in the line of the bar
+      that speaks of it ends that: it writes the stylesheet into the
+      directory under the name of the document type,
+      <filename>memo.dsl</filename> for a memo, and names it in the
+      settings of the directory (<xref linkend="start-settings"/>). It
+      never writes over a file. From then on the file is the directory's
+      stylesheet, yours to change, and it is not made again: whoever
+      adds an element to the document type afterwards writes its rule.
+      An element without a rule is still set, as its text.</para>
+    <para>The stylesheet is written to be written on. The example makes
+      it for the memo with its hints and prints how it begins, the parts
+      it has, and what it defines before its first rule:</para>
+    <screen>@@wlines 19-stylesheet/kept.out 1 43@@</screen>
+    <para>Sizes and fonts stand first, each a name with a value. Then
+      comes what the rules share, a procedure each for a heading, an
+      item, a table, with a comment that says what it does and why. Then
+      the rules, each a few lines, with the tip of the document type
+      beside a role. The elements no hint speaks of stand together at
+      the end, a line each, under a comment that shows how one of them
+      is given a rule of its own. Nothing is in the file that no rule
+      needs: a document type without a table has nothing about
+      tables.</para>
+    <para>Two changes show the two ways of writing on it. One line at
+      the top makes the text larger, and everything that is given in
+      sizes of the text follows. And the <code>note</code>, which had no
+      role and was set by what it holds, gets a rule written out, as the
+      comment in the stylesheet says:</para>
+    <programlisting>(define %text-size% 12pt)
+
+(element note
+  (make display-group
+    start-indent: (+ (inherited-start-indent) 8mm)
+    font-posture: 'italic
+    (process-children)))</programlisting>
+    <screen>@@wlines 19-stylesheet/kept.out 44 46@@</screen>
+    <para>The headings grew with the text, the paragraph of the note
+      stands in, and it is still a paragraph of its own to the editor:
+      the rule makes a group and leaves the paragraph to its own rule.
+      That is the first of the things the rest of this chapter spells
+      out, and the stylesheet that was made keeps all of them. The
+      comment at its head names the two that matter most.</para>
+    <para>The place to make such changes is the application itself: the
+      button <guibutton>stylesheet</guibutton> shows the file beside the
+      pages, also while it is no file yet, and the pages follow what is
+      typed (<xref linkend="adapting-pages"/>). The language server
+      that marks mistakes there has nothing to say of the stylesheet as
+      it was made or as it was written on above, and names a mistake
+      where one is typed:</para>
+    <screen>@@wlines 19-stylesheet/kept.out 47 49@@</screen>
+    <para>What the made stylesheet does not do is what you write into it
+      once it is kept. It numbers no headings, makes no table of
+      contents and no running heads, and sets no footnotes at the foot
+      of the page. It hides nothing: everything a document holds is on
+      its pages, also what is said <emphasis>about</emphasis> the
+      document. Of a table it knows the rows and the cells, not the
+      widths of its columns or a cell that spans. And whatever the roles
+      have no word for, a term with its explanation for one, is set by
+      what it holds. For DocBook there is no need for it: DocBook has
+      stylesheets of its own (<xref linkend="outfit"/>).</para>
+  </section>
 
   <section xml:id="stylesheet-memo">
     <title>A Stylesheet for Memos</title>
@@ -17,7 +87,7 @@
       the element becomes on the page. This one sets a memo on a small
       page:</para>
     <programlisting>@@file 19-stylesheet/memo/memo.dsl@@</programlisting>
-    <para>It was written the way one writes for print. The sample memo
+    <para>It was written by hand, the way one writes for print. The sample memo
       comes out as one page of fourteen lines, and every one of the
       things below can be seen on it.</para>
   </section>
@@ -362,9 +432,20 @@
     <title>Changing the Stylesheet</title>
     <para>The application notices a file of the stylesheet saved by
       another program, reads the stylesheet again and sets the document
-      with it; the caret stays where it was. Writing a stylesheet is
-      therefore done with a text editor beside the window: save, and look
-      at the page.</para>
+      with it; the caret stays where it was. A stylesheet can therefore
+      be written with a text editor beside the window: save, and look at
+      the page.</para>
+    <para>It can also be written in the window. The application shows
+      the stylesheet of whatever document is open beside its pages, in
+      its colours and with what the engine's language server knows of
+      it: the problems in it as they are typed, what can stand at a
+      place, where a name is defined, the rules that can be for the
+      element the caret is in and the elements a rule can be for. The
+      document is set again a moment after the last key, without the
+      stylesheet being saved, and a stylesheet the engine does not take
+      leaves the pages as they are. <xref linkend="adapting-pages"/>
+      shows all of it on a stylesheet for DocBook; none of it is
+      particular to DocBook.</para>
     <para>The fonts a stylesheet names between quotes are the ones the
       application loads from the machine (<xref
       linkend="files-fonts"/>).</para>

@@ -3,13 +3,2061 @@
   <para>Most of what a publisher wants to change about the look of a
     DocBook book is a parameter of the stylesheets: the size of the paper
     and the margins, the fonts and their sizes, whether sections are
-    numbered, what the table of contents lists. This chapter will be the
-    guide to those parameters, grouped by what they change, each with its
-    default and an example.</para>
-  <remark>To be written. This chapter waits for the outfit and for the
-    new stylesheets; the set of parameters they will have is not settled.
-    Planned sections: where a parameter is set; the page; fonts
-    and sizes; headings and numbering; the table of contents and the
-    lists of figures and tables; lists, admonitions and listings; tables;
-    references; the title page.</remark>
+    numbered, what the table of contents lists. The dazy stylesheets for
+    DocBook keep all of these in one file, <filename>param.dsl</filename>,
+    each a name with a value. This chapter shows where a parameter is
+    changed, lists every one of them as that file has it, and says what
+    the switches show and hide while a book is being written.</para>
+  <para>The list in this chapter and the lines of output are not typed
+    into the book. The list is taken from <filename>param.dsl</filename>
+    when the chapter is made, and every output is what an example gave
+    when it was last run (<filename>book/examples/14-parameters</filename>
+    in the repository); the examples are run again with the editor's
+    tests and say so when a default has become another. A line of output
+    that is longer than the page is wide goes on in the next line,
+    further in.</para>
+
+  <section xml:id="parameters-guide">
+    <title>A Guide to Try Them On</title>
+    <para>The examples of this chapter and the next set one small book, a
+      harbour guide of one chapter. It has a little of everything a
+      parameter is seen on: a footnote, a remark, an index term, an
+      annotation, a reference, a link, a figure, a section, a listing, a
+      note and two sidebars.</para>
+    <programlisting>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;!DOCTYPE book PUBLIC "-//dazy//DTD DocBook V5.2.1-Based Variant dazy V1.0//EN"
+  "docbook/dazy.dtd"&gt;
+&lt;book xml:id="guide" xml:lang="en"&gt;
+&lt;title&gt;The Harbour Guide&lt;/title&gt;
+&lt;chapter xml:id="tides"&gt;
+&lt;title&gt;Tides&lt;/title&gt;
+&lt;para xml:id="twice"&gt;The tide&lt;indexterm&gt;&lt;primary&gt;tides&lt;/primary&gt;&lt;/indexterm&gt;
+comes in twice a day&lt;footnote&gt;&lt;para&gt;Nearly: a tidal day has 24 hours and
+50 minutes.&lt;/para&gt;&lt;/footnote&gt; and goes out again &lt;remark&gt;check the
+hours&lt;/remark&gt;. The plan is &lt;xref linkend="plan"/&gt;; the harbour office is
+at &lt;link xlink:href="https://harbour.example/office"&gt;the quay&lt;/link&gt;.&lt;/para&gt;
+&lt;annotation annotates="twice"&gt;&lt;para&gt;Say where the hours are
+from.&lt;/para&gt;&lt;/annotation&gt;
+&lt;figure xml:id="plan"&gt;
+&lt;title&gt;The harbour at low water&lt;/title&gt;
+&lt;mediaobject&gt;&lt;imageobject&gt;&lt;imagedata fileref="plan.svg"/&gt;&lt;/imageobject&gt;
+&lt;/mediaobject&gt;
+&lt;/figure&gt;
+&lt;section xml:id="tables"&gt;
+&lt;title&gt;Tide Tables&lt;/title&gt;
+&lt;para&gt;A table is read with &lt;command&gt;tides&lt;/command&gt;:&lt;/para&gt;
+&lt;programlisting&gt;tides --port west --days 2&lt;/programlisting&gt;
+&lt;note&gt;&lt;para&gt;The west port falls dry at low water.&lt;/para&gt;&lt;/note&gt;
+&lt;sidebar role="log"&gt;&lt;para&gt;12 March: high water at 06:12, low water at
+12:31.&lt;/para&gt;&lt;/sidebar&gt;
+&lt;sidebar&gt;&lt;para&gt;The east port is closed in winter.&lt;/para&gt;&lt;/sidebar&gt;
+&lt;/section&gt;
+&lt;/chapter&gt;
+&lt;/book&gt;</programlisting>
+    <para>Its directory holds, beside <filename>guide.xml</filename> and
+      the picture, a copy of the outfit for DocBook in
+      <filename>docbook/</filename> (<xref linkend="outfit"/>): the
+      document type the guide names in its second line, and the
+      stylesheets in <filename>docbook/dsssl/</filename>, with
+      <filename>dazy.dsl</filename> as the main file. Set by that file
+      as it is, the pages say this of themselves:</para>
+    <screen>set by docbook/dsssl/dazy.dsl: status 0, the engine said nothing
+the paper: 210 x 297 mm
+the text begins 25 mm from the left edge and is 160 mm wide; the heading of
+    the chapter 25 mm from the top
+the text: 10.5 pt in Times-Roman, its lines 13.65 pt apart
+the heading of the chapter: "Chapter 1. Tides", 19.35 pt in Helvetica-Bold
+the heading of the section: "1.1. Tide Tables", 15.15 pt
+the title of the figure: "Figure 1.1. The harbour at low water"
+the listing: 9.45 pt in Courier
+the reference to the figure: "Figure 1.1" in #00408c
+the pages: 3, numbered i, ii, 3
+a line of the contents: "Chapter 1. Tides ... 3"
+a line of the contents: "1.1. Tide Tables ... 3"</screen>
+    <para>Those are the defaults in short: A4 with margins of 25
+      millimetres, a text of 10.5 points with its lines 1.3 sizes apart,
+      chapters called <quote>Chapter</quote> and numbered, sections
+      numbered through their chapter, figures too, references in a dark
+      blue. The pages before the first chapter are numbered i, ii; the
+      chapter begins on page 3.</para>
+    <note>
+      <para>The faces named in these outputs, Times-Roman, Helvetica-Bold
+        and Courier, are the standard faces of a PDF, which the examples
+        are set with so that they give the same numbers on every machine.
+        The application sets with the fonts of your machine that the
+        parameters name (<xref linkend="files-fonts"/>).</para>
+    </note>
+  </section>
+
+  <section xml:id="parameters-where">
+    <title>Where a Parameter Is Set</title>
+    <para>A parameter is never changed in <filename>param.dsl</filename>.
+      That file is the outfit's, and a copy of the outfit that was
+      changed takes no newer one (<xref linkend="outfit-changed"/>). It is changed in a stylesheet of your own
+      that uses the dazy stylesheets and says again what it wants
+      otherwise. Such a stylesheet can be very small. This is
+      <filename>house.dsl</filename>, beside the guide:</para>
+    <programlisting>&lt;!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN" [
+&lt;!ENTITY dazy.dsl SYSTEM "docbook/dsssl/dazy.dsl" CDATA DSSSL&gt;
+]&gt;
+&lt;style-sheet&gt;
+&lt;style-specification use="dazy"&gt;
+&lt;style-specification-body&gt;
+
+;; A smaller book: A5, narrower margins, a smaller text.
+(define %paper-type% "A5")
+(define %left-margin% 18mm)
+(define %right-margin% 18mm)
+(define %bf-size% 9.5pt)
+
+;; "1 Tides" for "Chapter 1. Tides"; sections without numbers.
+(define %component-label-with-name% #f)
+(define %label-title-sep% " ")
+(define %section-autolabel% #f)
+
+;; Links in the colour of the text.
+(define %link-color-rgb% #f)
+
+&lt;/style-specification-body&gt;
+&lt;/style-specification&gt;
+&lt;external-specification id="dazy" document="dazy.dsl"&gt;
+&lt;/style-sheet&gt;</programlisting>
+    <para>The first six lines and the last four are always the same.
+      They name the main file of the dazy stylesheets, say that this
+      stylesheet uses its specification, and say where that
+      specification is. Between them stands what is yours: here nine
+      parameters, each defined again with
+      <code>(define <replaceable>name</replaceable> <replaceable>value</replaceable>)</code>.
+      A line that begins with a semicolon is a comment.</para>
+    <para>The directory is then set with <filename>house.dsl</filename>
+      and no longer with <filename>docbook/dsssl/dazy.dsl</filename>: it is the
+      stylesheet the directory names in its settings (<xref
+      linkend="start-settings"/>), or the one you choose when the
+      application asks. The same guide now says:</para>
+    <screen>set by house.dsl: status 0, the engine said nothing
+the paper: 148 x 210 mm
+the text begins 18 mm from the left edge and is 112 mm wide; the heading of
+    the chapter 25 mm from the top
+the text: 9.5 pt in Times-Roman, its lines 12.35 pt apart
+the heading of the chapter: "1 Tides", 17.5 pt in Helvetica-Bold
+the heading of the section: "Tide Tables", 13.71 pt
+the title of the figure: "Figure 1.1 The harbour at low water"
+the listing: 8.55 pt in Courier
+the reference to the figure: "Figure 1.1" in #000000
+the pages: 3, numbered i, ii, 3
+a line of the contents: "1 Tides ... 3"
+a line of the contents: "Tide Tables ... 3"</screen>
+    <para>Three things are worth seeing in that output.</para>
+    <itemizedlist>
+      <listitem>
+        <para>A parameter that is computed from another follows it.
+          <filename>house.dsl</filename> names the paper and two margins;
+          the width of the text, which <filename>param.dsl</filename>
+          computes from the paper and the margins, is 112 millimetres
+          without having been mentioned. The same holds for the size of
+          the text: the headings, the listing and the distance of the
+          lines are all given in sizes of the text and became smaller
+          with it.</para>
+      </listitem>
+      <listitem>
+        <para>A length is written with its unit and without a space:
+          <code>18mm</code>, <code>9.5pt</code>, <code>2em</code>,
+          <code>8.5in</code>. A name of a font or of a paper is a string
+          between double quotes. <code>#t</code> is yes and
+          <code>#f</code> is no. A word with a quote before it, as
+          <code>'start</code>, is one of a few fixed values.</para>
+      </listitem>
+      <listitem>
+        <para>The engine says nothing about a parameter it does not know.
+          A name written wrong, <code>%bf-sise%</code>, is simply a name
+          of your own that nothing uses, and the pages stay as they
+          were. The stylesheet beside its pages says so where it shows
+          the file (<xref linkend="adapting-pages"/>).</para>
+      </listitem>
+    </itemizedlist>
+    <section xml:id="parameters-once">
+      <title>For One Run</title>
+      <para>Where the engine is run from a command line, to write a PDF
+        in a script, a parameter can be given for that one run with
+        <option>-V</option> and the definition. Run on the guide with
+        nothing given, with another paper, for printing on both sides,
+        and with two definitions:</para>
+      <screen>(nothing given): 210 x 297 mm, the text 10.5 pt, the number of page 3 104.2 mm
+    from the left edge
+-V (define %paper-type% "A5"): 148 x 210 mm, the text 10.5 pt, the number of
+    page 3 73.2 mm from the left edge
+-V (define %two-side% #t): 210 x 297 mm, the text 10.5 pt, the number of page
+    3 183.3 mm from the left edge
+-V (define %paper-type% "A5") -V (define %bf-size% 9pt): 148 x 210 mm, the
+    text 9 pt, the number of page 3 73.3 mm from the left edge</screen>
+      <para>The page number moves to the outer edge of a right-hand page
+        when the book is printed on both sides. The application has no
+        such switch for one sitting: what its pages are set with is the
+        stylesheet of the directory.</para>
+    </section>
+  </section>
+
+  <section xml:id="parameters-list">
+    <title>The Parameters</title>
+    <para>What follows is <filename>param.dsl</filename> itself, group by
+      group: the name of a parameter, what the file says of it, and the
+      line that defines it, with its default. To change one, copy its
+      line into your own stylesheet and give it another value.</para>
+  <section xml:id="param-pages">
+    <title>Pages</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%paper-type%</code></term>
+        <listitem>
+          <para>The paper, by its name: "A3" "A4" "A5" "A6" "B5"
+            "USletter" "USlegal" "USlandscape" "A4landscape".</para>
+          <programlisting>(define %paper-type% "A4")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%page-width%</code></term>
+        <listitem>
+          <para>The width of the paper; it follows from the paper's
+            name.</para>
+          <programlisting>(define %page-width%
+  (case %paper-type%
+    (("A3") 297mm) (("A4") 210mm) (("A5") 148mm) (("A6") 105mm)
+    (("B5") 176mm) (("USletter") 8.5in) (("USlegal") 8.5in)
+    (("USlandscape") 11in) (("A4landscape") 297mm)
+    (else 210mm)))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%page-height%</code></term>
+        <listitem>
+          <para>The height of the paper; it follows from the paper's
+            name.</para>
+          <programlisting>(define %page-height%
+  (case %paper-type%
+    (("A3") 420mm) (("A4") 297mm) (("A5") 210mm) (("A6") 148mm)
+    (("B5") 250mm) (("USletter") 11in) (("USlegal") 14in)
+    (("USlandscape") 8.5in) (("A4landscape") 210mm)
+    (else 297mm)))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%left-margin%</code></term>
+        <listitem>
+          <para>The margin at the left of a page.</para>
+          <programlisting>(define %left-margin% 25mm)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%right-margin%</code></term>
+        <listitem>
+          <para>The margin at the right of a page.</para>
+          <programlisting>(define %right-margin% 25mm)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%top-margin%</code></term>
+        <listitem>
+          <para>The margin over the text.</para>
+          <programlisting>(define %top-margin% 25mm)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%bottom-margin%</code></term>
+        <listitem>
+          <para>The margin under the text.</para>
+          <programlisting>(define %bottom-margin% 28mm)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%header-margin%</code></term>
+        <listitem>
+          <para>How far the head of a page stands from the paper's
+            upper edge.</para>
+          <programlisting>(define %header-margin% 14mm)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%footer-margin%</code></term>
+        <listitem>
+          <para>How far the foot of a page stands from the paper's
+            lower edge.</para>
+          <programlisting>(define %footer-margin% 14mm)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%text-width%</code></term>
+        <listitem>
+          <para>How wide the text is: the paper less the two
+            margins.</para>
+          <programlisting>(define %text-width% (- %page-width% (+ %left-margin% %right-margin%)))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%two-side%</code></term>
+        <listitem>
+          <para>Is the book printed on both sides of the paper? Then
+            the head and the number of a page stand at its outer
+            edge. (The margins are the same on both sides.)</para>
+          <programlisting>(define %two-side% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%component-pages%</code></term>
+        <listitem>
+          <para>Has every chapter, appendix, preface its own pages?
+            <code>#f</code>: the body of a book is one flow, a
+            chapter beginning where the one before it ends, and
+            the head of a page is the book's title.</para>
+          <programlisting>(define %component-pages% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%page-number-restart%</code></term>
+        <listitem>
+          <para>Do the pages of every chapter begin at 1 again?</para>
+          <programlisting>(define %page-number-restart% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%article-page-number-restart%</code></term>
+        <listitem>
+          <para>Do the pages of every article of a book begin at 1
+            again?</para>
+          <programlisting>(define %article-page-number-restart% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%chap-app-running-heads%</code></term>
+        <listitem>
+          <para>Is the title of the chapter at the head of its
+            pages, from the second on?</para>
+          <programlisting>(define %chap-app-running-heads% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%chap-app-running-head-autolabel%</code></term>
+        <listitem>
+          <para>Does that head say the chapter's number before its
+            title ("Chapter 3. Tides")?</para>
+          <programlisting>(define %chap-app-running-head-autolabel% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-type">
+    <title>Type</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%body-font-family%</code></term>
+        <listitem>
+          <para>The family of the text.</para>
+          <programlisting>(define %body-font-family% "Times New Roman")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%title-font-family%</code></term>
+        <listitem>
+          <para>The family of headings and titles.</para>
+          <programlisting>(define %title-font-family% "Helvetica")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%mono-font-family%</code></term>
+        <listitem>
+          <para>The family of listings and of everything a computer
+            says or is told.</para>
+          <programlisting>(define %mono-font-family% "Courier New")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%admon-font-family%</code></term>
+        <listitem>
+          <para>The family of the word over an admonition and of its
+            title.</para>
+          <programlisting>(define %admon-font-family% %title-font-family%)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%guilabel-font-family%</code></term>
+        <listitem>
+          <para>The family of what stands on a screen: labels,
+            buttons, menus.</para>
+          <programlisting>(define %guilabel-font-family% %title-font-family%)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%refentry-name-font-family%</code></term>
+        <listitem>
+          <para>The family of the names of a reference page.</para>
+          <programlisting>(define %refentry-name-font-family% %mono-font-family%)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%math-font-family%</code></term>
+        <listitem>
+          <para>The family of mathematics set from MathML.</para>
+          <programlisting>(define %math-font-family% "Latin Modern Math")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%visual-acuity%</code></term>
+        <listitem>
+          <para>How good the reader's eyes are: "tiny" "normal"
+            "presbyopic" "large-type". The size of the text
+            follows from it.</para>
+          <programlisting>(define %visual-acuity% "normal")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%bf-size%</code></term>
+        <listitem>
+          <para>The size of the text.</para>
+          <programlisting>(define %bf-size%
+  (case %visual-acuity%
+    (("tiny") 8pt)
+    (("normal") 10.5pt)
+    (("presbyopic") 12pt)
+    (("large-type") 24pt)
+    (else 10.5pt)))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%line-spacing-factor%</code></term>
+        <listitem>
+          <para>The distance from line to line, as a factor of the
+            size.</para>
+          <programlisting>(define %line-spacing-factor% 1.3)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%min-leading%</code></term>
+        <listitem>
+          <para>The least room between two lines; <code>#f</code>
+            for none asked.</para>
+          <programlisting>(define %min-leading% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%hsize-bump-factor%</code></term>
+        <listitem>
+          <para>Each level of heading is this much larger than the
+            one under it.</para>
+          <programlisting>(define %hsize-bump-factor% 1.13)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%smaller-size-factor%</code></term>
+        <listitem>
+          <para>The size of what is set smaller – an admonition, a
+            legal notice – as a factor of the text's.</para>
+          <programlisting>(define %smaller-size-factor% 0.9)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%footnote-size-factor%</code></term>
+        <listitem>
+          <para>The size of a footnote, as a factor of the text's.</para>
+          <programlisting>(define %footnote-size-factor% 0.9)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%verbatim-size-factor%</code></term>
+        <listitem>
+          <para>The size of a listing and of monospaced text in a
+            line, as a factor of the text around it.
+            <code>#f</code>: a listing is as large as its
+            columns allow
+            (<code>%verbatim-default-width%</code>).</para>
+          <programlisting>(define %verbatim-size-factor% 0.9)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%ss-size-factor%</code></term>
+        <listitem>
+          <para>The size of a subscript or superscript, as a factor
+            of its line's.</para>
+          <programlisting>(define %ss-size-factor% 0.7)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%ss-shift-factor%</code></term>
+        <listitem>
+          <para>How far a subscript or superscript is moved from the
+            line, as a factor of its size.</para>
+          <programlisting>(define %ss-shift-factor% 0.35)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%default-quadding%</code></term>
+        <listitem>
+          <para>How the lines of a paragraph are set:
+            <code>'start</code> (ragged at the right)
+            <code>'justify</code> <code>'center</code>
+            <code>'end</code>.</para>
+          <programlisting>(define %default-quadding% 'start)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%hyphenation%</code></term>
+        <listitem>
+          <para>Are words divided at the end of a line? (Asked of
+            the engine; its backend for PDF does not divide
+            yet.)</para>
+          <programlisting>(define %hyphenation% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-spacing-and-indents">
+    <title>Spacing and Indents</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%para-sep%</code></term>
+        <listitem>
+          <para>The room between two paragraphs.</para>
+          <programlisting>(define %para-sep% (/ %bf-size% 2))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%block-sep%</code></term>
+        <listitem>
+          <para>The room around a block: a list, a table, a figure,
+            a listing.</para>
+          <programlisting>(define %block-sep% %bf-size%)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%para-indent%</code></term>
+        <listitem>
+          <para>How far the first line of a paragraph is moved in.</para>
+          <programlisting>(define %para-indent% 0pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%para-indent-firstpara%</code></term>
+        <listitem>
+          <para>The same for a paragraph that is the first of what
+            it stands in.</para>
+          <programlisting>(define %para-indent-firstpara% 0pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%body-start-indent%</code></term>
+        <listitem>
+          <para>How far the text stands in from the left margin
+            (headings begin at the margin).</para>
+          <programlisting>(define %body-start-indent% 0pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%blockquote-start-indent%</code></term>
+        <listitem>
+          <para>How far a quotation stands in at the left.</para>
+          <programlisting>(define %blockquote-start-indent% 2em)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%blockquote-end-indent%</code></term>
+        <listitem>
+          <para>How far a quotation stands in at the right.</para>
+          <programlisting>(define %blockquote-end-indent% 2em)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%epigraph-start-indent%</code></term>
+        <listitem>
+          <para>How far an epigraph stands in at the left.</para>
+          <programlisting>(define %epigraph-start-indent% (* %text-width% 0.55))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%epigraph-end-indent%</code></term>
+        <listitem>
+          <para>How far an epigraph stands in at the right.</para>
+          <programlisting>(define %epigraph-end-indent% 0pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%list-indent%</code></term>
+        <listitem>
+          <para>How far the text of a list item stands in from its
+            mark.</para>
+          <programlisting>(define %list-indent% 1.6em)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%term-indent%</code></term>
+        <listitem>
+          <para>How far what a term means stands in under the term.</para>
+          <programlisting>(define %term-indent% 2em)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%admon-indent%</code></term>
+        <listitem>
+          <para>How far an admonition and an annotation stand in.</para>
+          <programlisting>(define %admon-indent% 1.6em)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-headings-and-titles">
+    <title>Headings and Titles</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%head-before-factor%</code></term>
+        <listitem>
+          <para>The room over a heading, as a factor of its size.</para>
+          <programlisting>(define %head-before-factor% 0.9)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%head-after-factor%</code></term>
+        <listitem>
+          <para>The room under a heading, as a factor of its size.</para>
+          <programlisting>(define %head-after-factor% 0.45)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%division-title-quadding%</code></term>
+        <listitem>
+          <para>Where the title of a set, a book, a part stands on
+            its title page: <code>'start</code>
+            <code>'center</code> <code>'end</code>.</para>
+          <programlisting>(define %division-title-quadding% 'center)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%division-subtitle-quadding%</code></term>
+        <listitem>
+          <para>Where their subtitle stands.</para>
+          <programlisting>(define %division-subtitle-quadding% 'center)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%component-title-quadding%</code></term>
+        <listitem>
+          <para>Where the title of a chapter, an appendix, a preface
+            stands.</para>
+          <programlisting>(define %component-title-quadding% 'start)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%component-subtitle-quadding%</code></term>
+        <listitem>
+          <para>Where their subtitle stands.</para>
+          <programlisting>(define %component-subtitle-quadding% 'start)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%article-title-quadding%</code></term>
+        <listitem>
+          <para>Where the title of an article stands.</para>
+          <programlisting>(define %article-title-quadding% 'center)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%article-subtitle-quadding%</code></term>
+        <listitem>
+          <para>Where its subtitle stands.</para>
+          <programlisting>(define %article-subtitle-quadding% 'center)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%section-title-quadding%</code></term>
+        <listitem>
+          <para>Where the heading of a section stands.</para>
+          <programlisting>(define %section-title-quadding% 'start)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%section-subtitle-quadding%</code></term>
+        <listitem>
+          <para>Where its subtitle stands.</para>
+          <programlisting>(define %section-subtitle-quadding% 'start)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%formal-object-title-font-weight%</code></term>
+        <listitem>
+          <para>The weight of the title of a figure, an example, an
+            equation: <code>'bold</code> <code>'medium</code>.</para>
+          <programlisting>(define %formal-object-title-font-weight% 'bold)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%table-title-font-weight%</code></term>
+        <listitem>
+          <para>The weight of the title of a table.</para>
+          <programlisting>(define %table-title-font-weight% 'bold)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%default-title-end-punct%</code></term>
+        <listitem>
+          <para>What stands behind a title that runs into its
+            paragraph (a formalpara) where the title does not
+            end in a punctuation mark itself.</para>
+          <programlisting>(define %default-title-end-punct% ".")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%content-title-end-punct%</code></term>
+        <listitem>
+          <para>The characters such a title may end in so that
+            nothing is put behind it.</para>
+          <programlisting>(define %content-title-end-punct% '(#\. #\! #\? #\:))</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-labels-and-numbers">
+    <title>Labels and Numbers</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%chapter-autolabel%</code></term>
+        <listitem>
+          <para>Have chapters and appendices their number ("Chapter
+            3", "Appendix B")?</para>
+          <programlisting>(define %chapter-autolabel% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%section-autolabel%</code></term>
+        <listitem>
+          <para>Have sections their number ("3.2")?</para>
+          <programlisting>(define %section-autolabel% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%label-preface-sections%</code></term>
+        <listitem>
+          <para>Are the sections of a preface numbered?</para>
+          <programlisting>(define %label-preface-sections% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%component-label-with-name%</code></term>
+        <listitem>
+          <para>Is the name of the thing in the label of a chapter
+            and an appendix ("Chapter 3")? <code>#f</code>: the
+            number alone ("3").</para>
+          <programlisting>(define %component-label-with-name% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%label-title-sep%</code></term>
+        <listitem>
+          <para>What stands between a label and its title.</para>
+          <programlisting>(define %label-title-sep% ". ")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%formal-number-by-component%</code></term>
+        <listitem>
+          <para>Are figures, tables, examples and equations numbered
+            in their chapter ("3.2")? <code>#f</code>: through
+            the document ("17").</para>
+          <programlisting>(define %formal-number-by-component% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%formal-number-sep%</code></term>
+        <listitem>
+          <para>What stands between the chapter's number and the
+            figure's.</para>
+          <programlisting>(define %formal-number-sep% ".")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%equation-autolabel%</code></term>
+        <listitem>
+          <para>Has an equation without a title its number at the
+            right?</para>
+          <programlisting>(define %equation-autolabel% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%footnote-number-restarts%</code></term>
+        <listitem>
+          <para>Do footnotes begin at 1 in every chapter?</para>
+          <programlisting>(define %footnote-number-restarts% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>bop-footnotes</code></term>
+        <listitem>
+          <para>Does a footnote stand at the foot of the page it is
+            called on? <code>#f</code>: behind its chapter,
+            among the notes.</para>
+          <programlisting>(define bop-footnotes #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%footnote-ulinks%</code></term>
+        <listitem>
+          <para>Is the address of a link said in a footnote, where
+            the link has a text that is not the address? (Only
+            with footnotes at the foot of the page.)</para>
+          <programlisting>(define %footnote-ulinks% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%qanda-inherit-numeration%</code></term>
+        <listitem>
+          <para>Has a numbered question the number of its section
+            before its own ("3.2.1")?</para>
+          <programlisting>(define %qanda-inherit-numeration% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%default-simplesect-level%</code></term>
+        <listitem>
+          <para>The level of heading a simplesect has where it
+            stands in no section.</para>
+          <programlisting>(define %default-simplesect-level% 4)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-title-pages">
+    <title>Title Pages</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%generate-set-titlepage%</code></term>
+        <listitem>
+          <para>Has a set a title page?</para>
+          <programlisting>(define %generate-set-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-book-titlepage%</code></term>
+        <listitem>
+          <para>Has a book a title page?</para>
+          <programlisting>(define %generate-book-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-part-titlepage%</code></term>
+        <listitem>
+          <para>Has a part a title page?</para>
+          <programlisting>(define %generate-part-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-reference-titlepage%</code></term>
+        <listitem>
+          <para>Has a reference a title page?</para>
+          <programlisting>(define %generate-reference-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-article-titlepage%</code></term>
+        <listitem>
+          <para>Has an article its title, its authors and its
+            abstract at its head?</para>
+          <programlisting>(define %generate-article-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-article-titlepage-on-separate-page%</code></term>
+        <listitem>
+          <para>Are they on a page of their own?</para>
+          <programlisting>(define %generate-article-titlepage-on-separate-page% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-partintro-on-titlepage%</code></term>
+        <listitem>
+          <para>Is the introduction of a part (partintro) on its
+            title page? <code>#f</code>: on the page behind it.</para>
+          <programlisting>(define %generate-partintro-on-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%titlepage-in-info-order%</code></term>
+        <listitem>
+          <para>Is a title page set in the order of the document?
+            <code>#f</code>: in the order of the lists of what
+            stands on it (titlepage.dsl).</para>
+          <programlisting>(define %titlepage-in-info-order% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%titlepage-shows-rest%</code></term>
+        <listitem>
+          <para>Is what an info holds and no list of a title page
+            names set on the back of the title page?
+            <code>#f</code>: only what the lists name is on a
+            page.</para>
+          <programlisting>(define %titlepage-shows-rest% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%author-othername-in-middle%</code></term>
+        <listitem>
+          <para>Has the middle name of a person its place between
+            the first name and the surname? <code>#f</code>:
+            behind the surname.</para>
+          <programlisting>(define %author-othername-in-middle% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%honorific-punctuation%</code></term>
+        <listitem>
+          <para>What stands behind an honorific ("Dr") where it has
+            no point itself.</para>
+          <programlisting>(define %honorific-punctuation% ".")</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-contents-and-lists-of-titles">
+    <title>Contents and Lists of Titles</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%generate-set-toc%</code></term>
+        <listitem>
+          <para>Has a set a table of contents?</para>
+          <programlisting>(define %generate-set-toc% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-book-toc%</code></term>
+        <listitem>
+          <para>Has a book a table of contents?</para>
+          <programlisting>(define %generate-book-toc% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-part-toc%</code></term>
+        <listitem>
+          <para>Has a part a table of contents?</para>
+          <programlisting>(define %generate-part-toc% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-part-toc-on-titlepage%</code></term>
+        <listitem>
+          <para>Is it on the part's title page? <code>#f</code>: on
+            the page behind it.</para>
+          <programlisting>(define %generate-part-toc-on-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-reference-toc%</code></term>
+        <listitem>
+          <para>Has a reference a table of contents?</para>
+          <programlisting>(define %generate-reference-toc% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-reference-toc-on-titlepage%</code></term>
+        <listitem>
+          <para>Is it on the reference's title page?</para>
+          <programlisting>(define %generate-reference-toc-on-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-article-toc%</code></term>
+        <listitem>
+          <para>Has an article a table of contents?</para>
+          <programlisting>(define %generate-article-toc% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-article-toc-on-titlepage%</code></term>
+        <listitem>
+          <para>Is it under the article's title? <code>#f</code>: on
+            a page of its own.</para>
+          <programlisting>(define %generate-article-toc-on-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%toc-section-depth%</code></term>
+        <listitem>
+          <para>How deep the sections go that have a line in the
+            contents.</para>
+          <programlisting>(define %toc-section-depth% 2)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-book-lot-list%</code></term>
+        <listitem>
+          <para>The lists of titles a book has behind its contents:
+            names out of "figure" "table" "example" "equation",
+            in this order.</para>
+          <programlisting>(define %generate-book-lot-list% '())</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-heading-level%</code></term>
+        <listitem>
+          <para>Are headings told to the engine with their level,
+            for the outline of the PDF?</para>
+          <programlisting>(define %generate-heading-level% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-formal-objects">
+    <title>Formal Objects</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%figure-title-after%</code></term>
+        <listitem>
+          <para>Has a figure its title under it? <code>#f</code>:
+            over it, where the document has it.</para>
+          <programlisting>(define %figure-title-after% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%table-title-after%</code></term>
+        <listitem>
+          <para>Has a table its title under it?</para>
+          <programlisting>(define %table-title-after% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%example-title-after%</code></term>
+        <listitem>
+          <para>Has an example its title under it?</para>
+          <programlisting>(define %example-title-after% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%figure-rules%</code></term>
+        <listitem>
+          <para>Is there a line over and under a figure?</para>
+          <programlisting>(define %figure-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%table-rules%</code></term>
+        <listitem>
+          <para>Is there a line over and under a table?</para>
+          <programlisting>(define %table-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%example-rules%</code></term>
+        <listitem>
+          <para>Is there a line over and under an example?</para>
+          <programlisting>(define %example-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%equation-rules%</code></term>
+        <listitem>
+          <para>Is there a line over and under an equation?</para>
+          <programlisting>(define %equation-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%informalfigure-rules%</code></term>
+        <listitem>
+          <para>Is there a line over and under a figure without a
+            title?</para>
+          <programlisting>(define %informalfigure-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%informaltable-rules%</code></term>
+        <listitem>
+          <para>Is there a line over and under a table without a
+            title?</para>
+          <programlisting>(define %informaltable-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%informalexample-rules%</code></term>
+        <listitem>
+          <para>Is there a line over and under an example without a
+            title?</para>
+          <programlisting>(define %informalexample-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%informalequation-rules%</code></term>
+        <listitem>
+          <para>Is there a line over and under an equation without a
+            title?</para>
+          <programlisting>(define %informalequation-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%object-rule-thickness%</code></term>
+        <listitem>
+          <para>How thick those lines are.</para>
+          <programlisting>(define %object-rule-thickness% 0.5pt)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-lists">
+    <title>Lists</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%simplelist-column-width%</code></term>
+        <listitem>
+          <para>How wide the columns of a simple list set as a table
+            are; <code>#f</code>: they share the width of the
+            text.</para>
+          <programlisting>(define %simplelist-column-width% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%may-format-variablelist-as-table%</code></term>
+        <listitem>
+          <para>May a list of terms be set as a table, the terms in
+            the first column? Then one that says how long its
+            terms are (termlength) is.</para>
+          <programlisting>(define %may-format-variablelist-as-table% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%always-format-variablelist-as-table%</code></term>
+        <listitem>
+          <para>Is every list of terms set as a table?</para>
+          <programlisting>(define %always-format-variablelist-as-table% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%default-variablelist-termlength%</code></term>
+        <listitem>
+          <para>How wide the column of the terms is where the list
+            does not say: in characters.</para>
+          <programlisting>(define %default-variablelist-termlength% 20)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-listings">
+    <title>Listings</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%verbatim-default-width%</code></term>
+        <listitem>
+          <para>The number of characters a line of a listing has
+            room for where the listing says its width, or where
+            <code>%verbatim-size-factor%</code> is
+            <code>#f</code>: the size is chosen so that they
+            fit.</para>
+          <programlisting>(define %verbatim-default-width% 80)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%verbatim-wrap%</code></term>
+        <listitem>
+          <para>Is a line of a listing that is longer than the text
+            is wide broken where the text ends, and goes on in
+            the next line? <code>#f</code>: it runs over the
+            margin, and the listing is made to fit by its size
+            (<code>%verbatim-size-factor%</code>) or its width
+            (<code>%verbatim-default-width%</code>).</para>
+          <programlisting>(define %verbatim-wrap% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%verbatim-keep-lines%</code></term>
+        <listitem>
+          <para>A listing of no more lines than this asks to stand
+            on ONE page; a longer one is divided where a page
+            ends. <code>#f</code>: none asks. (The engine's
+            backend for PDF does not keep yet.)</para>
+          <programlisting>(define %verbatim-keep-lines% 30)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%number-programlisting-lines%</code></term>
+        <listitem>
+          <para>Have the lines of every program listing their
+            numbers? (One listing asks for its own with
+            linenumbering="numbered".)</para>
+          <programlisting>(define %number-programlisting-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%number-screen-lines%</code></term>
+        <listitem>
+          <para>Have the lines of every screen their numbers?</para>
+          <programlisting>(define %number-screen-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%number-synopsis-lines%</code></term>
+        <listitem>
+          <para>Have the lines of every synopsis their numbers?</para>
+          <programlisting>(define %number-synopsis-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%number-funcsynopsisinfo-lines%</code></term>
+        <listitem>
+          <para>Have the lines of every funcsynopsisinfo their
+            numbers?</para>
+          <programlisting>(define %number-funcsynopsisinfo-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%number-literallayout-lines%</code></term>
+        <listitem>
+          <para>Have the lines of every literallayout their numbers?</para>
+          <programlisting>(define %number-literallayout-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%number-address-lines%</code></term>
+        <listitem>
+          <para>Have the lines of every address their numbers?</para>
+          <programlisting>(define %number-address-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%linenumber-mod%</code></term>
+        <listitem>
+          <para>Every how many lines a number stands (the first line
+            has one always).</para>
+          <programlisting>(define %linenumber-mod% 5)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%linenumber-length%</code></term>
+        <listitem>
+          <para>How many characters wide the numbers are.</para>
+          <programlisting>(define %linenumber-length% 3)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%linenumber-padchar%</code></term>
+        <listitem>
+          <para>What a number is filled up with at its left.</para>
+          <programlisting>(define %linenumber-padchar% "\U-00A0;")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>$linenumber-space$</code></term>
+        <listitem>
+          <para>What stands between a line's number and the line.</para>
+          <programlisting>(define ($linenumber-space$) (literal "\U-00A0;"))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%linenumber-max-lines%</code></term>
+        <listitem>
+          <para>A listing of more lines than this is not numbered:
+            the numbers are a column beside the listing, and the
+            engine does not divide the row of a table between
+            two pages.</para>
+          <programlisting>(define %linenumber-max-lines% 45)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%indent-programlisting-lines%</code></term>
+        <listitem>
+          <para>Are the lines of every program listing moved in?
+            <code>#f</code>, or a string: they are moved in by
+            as many characters as it has.</para>
+          <programlisting>(define %indent-programlisting-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%indent-screen-lines%</code></term>
+        <listitem>
+          <para>Are the lines of every screen moved in?
+            <code>#f</code>, or a string.</para>
+          <programlisting>(define %indent-screen-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%indent-synopsis-lines%</code></term>
+        <listitem>
+          <para>Are the lines of every synopsis moved in?
+            <code>#f</code>, or a string.</para>
+          <programlisting>(define %indent-synopsis-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%indent-funcsynopsisinfo-lines%</code></term>
+        <listitem>
+          <para>Are the lines of every funcsynopsisinfo moved in?
+            <code>#f</code>, or a string.</para>
+          <programlisting>(define %indent-funcsynopsisinfo-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%indent-literallayout-lines%</code></term>
+        <listitem>
+          <para>Are the lines of every literallayout moved in?
+            <code>#f</code>, or a string.</para>
+          <programlisting>(define %indent-literallayout-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%indent-address-lines%</code></term>
+        <listitem>
+          <para>Are the lines of every address moved in?
+            <code>#f</code>, or a string.</para>
+          <programlisting>(define %indent-address-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%callout-fancy-bug%</code></term>
+        <listitem>
+          <para>Is the mark of a callout a number in a filled
+            circle? <code>#f</code>: the number in parentheses.
+            (The circles are characters few fonts have. The
+            marks of the areas of a listing stand in a column of
+            their own at its right, each at its line.)</para>
+          <programlisting>(define %callout-fancy-bug% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-synopses-and-reference-pages">
+    <title>Synopses and Reference Pages</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%funcsynopsis-style%</code></term>
+        <listitem>
+          <para>How the synopsis of a function is written:
+            <code>'ansi</code> (the parameters with their types
+            between the parentheses) or <code>'kr</code> (their
+            names there, and their declarations under the line).</para>
+          <programlisting>(define %funcsynopsis-style% 'ansi)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%kr-funcsynopsis-indent%</code></term>
+        <listitem>
+          <para>How far those declarations are moved in.</para>
+          <programlisting>(define %kr-funcsynopsis-indent% 12pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%funcsynopsis-decoration%</code></term>
+        <listitem>
+          <para>Is the name of the function bold and are the names
+            of its parameters italic?</para>
+          <programlisting>(define %funcsynopsis-decoration% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%refentry-generate-name%</code></term>
+        <listitem>
+          <para>Has the line of a reference page's names the heading
+            "Name" over it?</para>
+          <programlisting>(define %refentry-generate-name% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%refentry-new-page%</code></term>
+        <listitem>
+          <para>Does a reference page begin a new page where the
+            chapter around it goes on?</para>
+          <programlisting>(define %refentry-new-page% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%refentry-keep%</code></term>
+        <listitem>
+          <para>Does a reference page ask to stay on one page?
+            (Asked of the engine; its backend for PDF does not
+            keep yet.)</para>
+          <programlisting>(define %refentry-keep% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%refentry-xref-italic%</code></term>
+        <listitem>
+          <para>Is a cross-reference to a reference page set in
+            italics?</para>
+          <programlisting>(define %refentry-xref-italic% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%refentry-xref-manvolnum%</code></term>
+        <listitem>
+          <para>Has a cross-reference to a reference page its
+            section of the manual behind it ("ls(1)")?</para>
+          <programlisting>(define %refentry-xref-manvolnum% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-bibliographies-and-glossaries">
+    <title>Bibliographies and Glossaries</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>biblio-filter-used</code></term>
+        <listitem>
+          <para>Are only those entries of a bibliography set that
+            the document refers to?</para>
+          <programlisting>(define biblio-filter-used #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>biblio-number</code></term>
+        <listitem>
+          <para>Have the entries of a bibliography numbers ("[3]")?</para>
+          <programlisting>(define biblio-number #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>biblio-xref-title</code></term>
+        <listitem>
+          <para>Does a cross-reference to an entry of a bibliography
+            say its title? <code>#f</code>: its abbreviation,
+            its number, or its ID.</para>
+          <programlisting>(define biblio-xref-title #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>firstterm-bold</code></term>
+        <listitem>
+          <para>Is a term that is used for the first time
+            (firstterm) bold? <code>#f</code>: italic.</para>
+          <programlisting>(define firstterm-bold #f)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-links">
+    <title>Links</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%link-color-rgb%</code></term>
+        <listitem>
+          <para>The colour of a link, as three numbers from 0 to 1
+            for red, green and blue; <code>#f</code> for the
+            colour of the text.</para>
+          <programlisting>(define %link-color-rgb% '(0 0.25 0.55))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%show-ulinks%</code></term>
+        <listitem>
+          <para>Does the address of a link stand behind its text
+            ("text (address)") where the two differ?</para>
+          <programlisting>(define %show-ulinks% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-language">
+    <title>Language</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%default-language%</code></term>
+        <listitem>
+          <para>The language of the words the stylesheets write
+            where the document says none, and where it says one
+            they have no words for.</para>
+          <programlisting>(define %default-language% "en")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%gentext-language%</code></term>
+        <listitem>
+          <para>A language for those words whatever the document
+            says; <code>#f</code>: what the document says.</para>
+          <programlisting>(define %gentext-language% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-pictures">
+    <title>Pictures</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%graphic-default-extension%</code></term>
+        <listitem>
+          <para>What is put behind the name of a picture's file that
+            does not end in one of
+            <code>%graphic-extensions%</code>; <code>#f</code>:
+            nothing.</para>
+          <programlisting>(define %graphic-default-extension% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%graphic-extensions%</code></term>
+        <listitem>
+          <para>The extensions a file's name is known as a picture's
+            by.</para>
+          <programlisting>(define %graphic-extensions%
+  '("eps" "epsf" "gif" "tif" "tiff" "jpg" "jpeg" "png" "pdf" "svg"))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%graphic-max-height%</code></term>
+        <listitem>
+          <para>A picture is never higher than this.</para>
+          <programlisting>(define %graphic-max-height% 180mm)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-tables">
+    <title>Tables</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%table-frame-default%</code></term>
+        <listitem>
+          <para>Which sides of a table have a line where the table
+            does not say (frame): "all" "sides" "top" "bottom"
+            "topbot" "none".</para>
+          <programlisting>(define %table-frame-default% "all")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%table-rule-thickness%</code></term>
+        <listitem>
+          <para>How thick the lines of a table are.</para>
+          <programlisting>(define %table-rule-thickness% 0.5pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%table-cell-margin%</code></term>
+        <listitem>
+          <para>The room between a cell's edge and what is in it.</para>
+          <programlisting>(define %table-cell-margin% 3pt)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-admonitions">
+    <title>Admonitions</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%admon-graphics%</code></term>
+        <listitem>
+          <para>Has an admonition a picture at its head – of a note,
+            a tip, a warning?</para>
+          <programlisting>(define %admon-graphics% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%admon-graphics-path%</code></term>
+        <listitem>
+          <para>Where those pictures are, seen from the document.</para>
+          <programlisting>(define %admon-graphics-path% "../images/")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%admon-graphics-extension%</code></term>
+        <listitem>
+          <para>What their files' names end in.</para>
+          <programlisting>(define %admon-graphics-extension% ".svg")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>$admon-graphic$</code></term>
+        <listitem>
+          <para>The file of the picture for an admonition: the path,
+            its name, the extension.</para>
+          <programlisting>(define ($admon-graphic$ #!optional (nd (current-node)))
+  (string-append %admon-graphics-path% (gi nd) %admon-graphics-extension%))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>$admon-graphic-width$</code></term>
+        <listitem>
+          <para>How wide the picture of an admonition is.</para>
+          <programlisting>(define ($admon-graphic-width$ #!optional (nd (current-node))) 0.3in)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-what-is-in-a-document-for-whoever-writes-it">
+    <title>What Is in a Document for Whoever Writes It</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%show-comments%</code></term>
+        <listitem>
+          <para>Is a remark – an editor's comment on the text – set,
+            in italics? <code>#f</code> for a document that goes
+            out.</para>
+          <programlisting>(define %show-comments% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%show-annotations%</code></term>
+        <listitem>
+          <para>Is an annotation – a note on something else in the
+            document – set where it stands, smaller and in
+            italics? What a page does not show cannot be edited
+            on it; <code>#f</code> for a document that goes out.</para>
+          <programlisting>(define %show-annotations% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%show-indexterms%</code></term>
+        <listitem>
+          <para>Is an index term set where it stands, small and
+            between angle marks? <code>#f</code>: an index term
+            is nothing on the page.</para>
+          <programlisting>(define %show-indexterms% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%indexterm-color-rgb%</code></term>
+        <listitem>
+          <para>The colour of an index term that is shown, as
+            <code>%link-color-rgb%</code>.</para>
+          <programlisting>(define %indexterm-color-rgb% '(0.45 0.2 0.6))</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  </section>
+
+  <section xml:id="parameters-shown">
+    <title>What Is Shown While You Write</title>
+    <para>A document holds things that are for whoever writes it and not
+      for whoever reads the book: a remark to oneself, an annotation of a
+      paragraph, the terms a passage is to be filed under in an index.
+      Each has a switch, and one more decides whether a figure has its
+      title under it or over it. The example sets the guide with every
+      switch as <filename>param.dsl</filename> has it and then defined the
+      other way:</para>
+    <screen>%figure-title-after% is #t: the title of the figure stands under the picture
+    defined #f: the title of the figure stands over the picture
+%show-comments% is #t: the remark is on the page
+    defined #f: the remark is not on the page
+%show-annotations% is #t: the annotation is on the page
+    defined #f: the annotation is not on the page
+%show-indexterms% is #f: the paragraph begins "The tide comes": the index term
+    is not on the page
+    defined #t: the paragraph begins "The tide‹tides› comes": the index term
+        is on the page
+%show-ulinks% is #f: the link reads "the quay"
+    defined #t: the link reads "the quay (https://harbour.example/office)"</screen>
+    <para>A remark and an annotation are on the page as the stylesheets
+      come, in italics; an index term is not, and where it is switched on
+      it stands in its line, small and between angle marks, at the place
+      the index points to (<xref linkend="parameters-index"/>). The text
+      of a link is a link in the PDF
+      either way; <code>%show-ulinks%</code> prints the address behind
+      it for a reader of paper.</para>
+    <para>The title of a figure stands under the picture, as a caption
+      does, though the document has it first. For the editor this means
+      one thing to know: the order on the page is not the order of the
+      document there, and the place <emphasis>before</emphasis> the title
+      (<xref linkend="structure-places"/>) is found behind the picture.
+      A table and an example have their titles over them.</para>
+    <section xml:id="parameters-hidden">
+      <title>What a Switch Hides Is Still in the Document</title>
+      <para>Switching something off takes it from the page, not from the
+        file. The editor can still put the caret into it, from the tree
+        or with the arrow keys or by a search, and what is typed there is
+        in the document; only nothing shows it:</para>
+      <screen>%show-comments% #t: the caret in the remark stands on page 3; a character
+    typed there is in the document, and the caret moves on behind it
+%show-comments% #f: the caret in the remark stands on page 3; a character
+    typed there is in the document, and the caret stays where it was
+%show-annotations% #t: the caret in the annotation stands on page 3; a
+    character typed there is in the document, and the caret moves on behind it
+%show-annotations% #f: the caret in the annotation has no place on a page; a
+    character typed there is in the document, and nothing shows it
+%show-indexterms% #t: the caret in the index term stands on page 3; a
+    character typed there is in the document, and the caret moves on behind it
+%show-indexterms% #f: the caret in the index term stands on page 3; a
+    character typed there is in the document, and the caret stays where it was</screen>
+      <para>So leave these switches on while the book is written, and
+        set them to <code>#f</code> in the stylesheet a book goes out
+        with. Two stylesheets over the dazy stylesheets, one for writing
+        and one for the press, differ in three lines.</para>
+    </section>
+  </section>
+
+  <section xml:id="parameters-index">
+    <title>An Index</title>
+    <para>No parameter makes an index. The document does: where it has
+      an <code>index</code> that holds no entries, the stylesheets fill
+      it from the index terms of the book. Each term is a line under
+      what it is filed under, a letter over each group, with the number
+      of the page the term stands on. The example gives the guide a
+      second index term, with a secondary, and an empty
+      <code>index</code> at its end:</para>
+    <screen>opened: 0
+index terms shown where they stand: 0; the index is on page 4, the last of 4:
+  Index
+  P
+  ports
+  west, 3   [its number leads into section &gt; note &gt; para &gt; indexterm &gt;
+      primary]
+  T
+  tides, 3   [its number leads into para &gt; indexterm &gt; primary]
+a click on "ports" in the index: the caret is in book &gt; chapter &gt; section &gt;
+    note &gt; para &gt; indexterm &gt; primary</screen>
+    <para>The number of a page is a link in the PDF, and in the
+      application it leads to the term in the text. The words of the
+      index are the document's, shown again: a click on one puts the
+      caret into the index term it comes from, and a term corrected
+      there is corrected in the index. So an index is proofread on its
+      own page, with the index terms switched off in the text. A term
+      with <code>class="startofrange"</code> and the one that ends it
+      give a range of pages, and <code>see</code> and
+      <code>seealso</code> are said as such. An index whose entries are
+      written out in the document is set as it is written.</para>
+  </section>
+
+  <section xml:id="parameters-footnotes">
+    <title>Footnotes</title>
+    <para>A footnote has its number where it stands in the text, and
+      <code>%footnote-number-restarts%</code> begins the numbers anew
+      with every chapter. Where its text stands is a switch,
+      <code>bop-footnotes</code> (the name is the one it had in the
+      DocBook DSSSL Stylesheets, and has no percent signs). The example
+      makes the chapter of the guide sixty paragraphs longer, so that it
+      runs over several pages with its footnote on the first of them,
+      and asks, with the switch as it is and the other way:</para>
+    <screen>bop-footnotes is #t: the chapter on pages 3 to 6, the number of the footnote
+    in the text on page 3, its text ("1. Nearly: a tidal day has 24 hours and
+    50 minutes.") on page 3: at the foot of the page its number is on
+    defined #f: the chapter on pages 3 to 6, the number of the footnote in the
+        text on page 3, its text ("1. Nearly: a tidal day has 24 hours and 50
+        minutes.") on page 6: behind the text of its chapter</screen>
+    <para>As the stylesheets come, the text of a footnote stands at the
+      foot of the page it is called on, under a short rule, and there
+      it is edited (<xref linkend="blocks-footnotes"/>). With
+      <code>#f</code> the footnotes of a chapter stand together behind
+      it. That is also the setting for an engine older than the day
+      footnotes at the foot of the page came into it.</para>
+    <para>With footnotes at the foot of the page, a third parameter can
+      print the address of every link there, for a reader of paper, in
+      the place of <code>%show-ulinks%</code>, which prints it in the
+      line:</para>
+    <screen>%footnote-ulinks% #f (as it is): the footnotes of the guide are "1. Nearly: a
+    tidal day has 24 hours and 50 minutes."
+%footnote-ulinks% #t: the footnotes of the guide are "1. Nearly: a tidal day
+    has 24 hours and 50 minutes.", "2. https://harbour.example/office"</screen>
+  </section>
+
+  <section xml:id="parameters-179">
+    <title>For Those Who Know the DocBook DSSSL Stylesheets</title>
+    <para>The parameters have the names they had in the DocBook DSSSL
+      Stylesheets 1.79 wherever they mean the same, so that a
+      customization written for those is mostly read as it was. The rest
+      of this section is what the dazy stylesheets say about it in their
+      own <filename>README.md</filename>, taken from there as the list
+      above is taken from <filename>param.dsl</filename>: which names are
+      here unchanged, which defaults differ, what is new or has another
+      name, and which parameters of 1.79 are not here, with the
+      reason.</para>
+  <para><code>param.dsl</code> holds every parameter with a comment over it
+    that says what it does. The names of the DocBook DSSSL Stylesheets
+    1.79 are kept where the meaning is the same, so a customisation
+    written for those reads mostly as it did.</para>
+  <para><emphasis role="strong">Here, with the old name and
+    meaning:</emphasis></para>
+  <itemizedlist>
+    <listitem>
+      <para><emphasis>pages:</emphasis> <code>%paper-type%</code>
+        <code>%page-width%</code> <code>%page-height%</code>
+        <code>%left-margin%</code> <code>%right-margin%</code>
+        <code>%top-margin%</code> <code>%bottom-margin%</code>
+        <code>%header-margin%</code> <code>%footer-margin%</code>
+        <code>%two-side%</code> <code>%page-number-restart%</code>
+        <code>%article-page-number-restart%</code>
+        <code>%chap-app-running-heads%</code>
+        <code>%chap-app-running-head-autolabel%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>type:</emphasis> <code>%body-font-family%</code>
+        <code>%title-font-family%</code>
+        <code>%mono-font-family%</code>
+        <code>%admon-font-family%</code>
+        <code>%guilabel-font-family%</code>
+        <code>%refentry-name-font-family%</code>
+        <code>%visual-acuity%</code> <code>%bf-size%</code>
+        <code>%line-spacing-factor%</code>
+        <code>%min-leading%</code> <code>%hsize-bump-factor%</code>
+        <code>%smaller-size-factor%</code>
+        <code>%footnote-size-factor%</code>
+        <code>%verbatim-size-factor%</code>
+        <code>%ss-size-factor%</code> <code>%ss-shift-factor%</code>
+        <code>%default-quadding%</code> <code>%hyphenation%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>spacing and indents:</emphasis>
+        <code>%para-sep%</code> <code>%block-sep%</code>
+        <code>%para-indent%</code>
+        <code>%para-indent-firstpara%</code>
+        <code>%body-start-indent%</code>
+        <code>%blockquote-start-indent%</code>
+        <code>%blockquote-end-indent%</code>
+        <code>%epigraph-start-indent%</code>
+        <code>%epigraph-end-indent%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>headings and titles:</emphasis>
+        <code>%head-before-factor%</code>
+        <code>%head-after-factor%</code>
+        <code>%division-title-quadding%</code>
+        <code>%division-subtitle-quadding%</code>
+        <code>%component-title-quadding%</code>
+        <code>%component-subtitle-quadding%</code>
+        <code>%article-title-quadding%</code>
+        <code>%article-subtitle-quadding%</code>
+        <code>%section-title-quadding%</code>
+        <code>%section-subtitle-quadding%</code>
+        <code>%formal-object-title-font-weight%</code>
+        <code>%table-title-font-weight%</code>
+        <code>%default-title-end-punct%</code>
+        <code>%content-title-end-punct%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>labels and numbers:</emphasis>
+        <code>%chapter-autolabel%</code>
+        <code>%section-autolabel%</code>
+        <code>%label-preface-sections%</code>
+        <code>%qanda-inherit-numeration%</code>
+        <code>%default-simplesect-level%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>title pages:</emphasis>
+        <code>%generate-set-titlepage%</code>
+        <code>%generate-book-titlepage%</code>
+        <code>%generate-part-titlepage%</code>
+        <code>%generate-reference-titlepage%</code>
+        <code>%generate-article-titlepage%</code>
+        <code>%generate-article-titlepage-on-separate-page%</code>
+        <code>%generate-partintro-on-titlepage%</code>
+        <code>%titlepage-in-info-order%</code>
+        <code>%author-othername-in-middle%</code>
+        <code>%honorific-punctuation%</code>, and the lists
+        <code>(set-titlepage-recto-elements)</code>
+        <code>(set-titlepage-verso-elements)</code>
+        <code>(book-titlepage-recto-elements)</code>
+        <code>(book-titlepage-verso-elements)</code>
+        <code>(part-titlepage-recto-elements)</code>
+        <code>(part-titlepage-verso-elements)</code>
+        <code>(reference-titlepage-recto-elements)</code>
+        <code>(reference-titlepage-verso-elements)</code>
+        <code>(article-titlepage-recto-elements)</code>
+        <code>(article-titlepage-verso-elements)</code> in
+        <code>titlepage.dsl</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>contents:</emphasis>
+        <code>%generate-set-toc%</code>
+        <code>%generate-book-toc%</code>
+        <code>%generate-part-toc%</code>
+        <code>%generate-part-toc-on-titlepage%</code>
+        <code>%generate-reference-toc%</code>
+        <code>%generate-reference-toc-on-titlepage%</code>
+        <code>%generate-article-toc%</code>
+        <code>%generate-article-toc-on-titlepage%</code>
+        <code>%generate-heading-level%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>formal objects:</emphasis>
+        <code>%figure-rules%</code> <code>%table-rules%</code>
+        <code>%example-rules%</code> <code>%equation-rules%</code>
+        <code>%informalfigure-rules%</code>
+        <code>%informaltable-rules%</code>
+        <code>%informalexample-rules%</code>
+        <code>%informalequation-rules%</code>
+        <code>%object-rule-thickness%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>lists:</emphasis>
+        <code>%simplelist-column-width%</code>
+        <code>%may-format-variablelist-as-table%</code>
+        <code>%always-format-variablelist-as-table%</code>
+        <code>%default-variablelist-termlength%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>listings:</emphasis>
+        <code>%verbatim-default-width%</code>
+        <code>%number-programlisting-lines%</code>
+        <code>%number-screen-lines%</code>
+        <code>%number-synopsis-lines%</code>
+        <code>%number-funcsynopsisinfo-lines%</code>
+        <code>%number-literallayout-lines%</code>
+        <code>%number-address-lines%</code>
+        <code>%linenumber-mod%</code>
+        <code>%linenumber-length%</code>
+        <code>%linenumber-padchar%</code>
+        <code>($linenumber-space$)</code>
+        <code>%indent-programlisting-lines%</code>
+        <code>%indent-screen-lines%</code>
+        <code>%indent-synopsis-lines%</code>
+        <code>%indent-funcsynopsisinfo-lines%</code>
+        <code>%indent-literallayout-lines%</code>
+        <code>%indent-address-lines%</code> (the lines are moved in
+        by the width of the string; the string itself is not written
+        before each) <code>%callout-fancy-bug%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>synopses and reference pages:</emphasis>
+        <code>%funcsynopsis-style%</code>
+        <code>%kr-funcsynopsis-indent%</code>
+        <code>%funcsynopsis-decoration%</code>
+        <code>%refentry-generate-name%</code>
+        <code>%refentry-new-page%</code>
+        <code>%refentry-keep%</code>
+        <code>%refentry-xref-italic%</code>
+        <code>%refentry-xref-manvolnum%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>bibliographies and glossaries:</emphasis>
+        <code>biblio-filter-used</code> <code>biblio-number</code>
+        <code>biblio-xref-title</code> <code>firstterm-bold</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>footnotes, links, language, pictures:</emphasis>
+        <code>bop-footnotes</code> <code>%footnote-ulinks%</code>
+        <code>%show-ulinks%</code> <code>%default-language%</code>
+        <code>%gentext-language%</code>
+        <code>%graphic-default-extension%</code>
+        <code>%graphic-extensions%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>admonitions:</emphasis>
+        <code>%admon-graphics%</code>
+        <code>%admon-graphics-path%</code>
+        <code>%admon-graphics-extension%</code>
+        <code>($admon-graphic$)</code>
+        <code>($admon-graphic-width$)</code> (no pictures come with
+        the stylesheets: the path names where one's own are, a file
+        for each kind of admonition by its name)</para>
+    </listitem>
+    <listitem>
+      <para><emphasis>what is for whoever writes:</emphasis>
+        <code>%show-comments%</code></para>
+    </listitem>
+  </itemizedlist>
+  <para><emphasis role="strong">Other defaults than 1.79:</emphasis> the
+    paper is A4 (was US letter), the text 10.5pt (10pt), the margins 25
+    mm and 28 mm at the foot, sections are numbered
+    (<code>%section-autolabel%</code> <code>#t</code>), the monospaced
+    face is Courier New, the title of a figure stands under it (1.79 as
+    it was released has every title over its object: the list of
+    <code>($object-titles-after$)</code> is empty there), a footnote
+    stands at the foot of its page (<code>bop-footnotes</code>
+    <code>#t</code>; 1.79 <code>#f</code>, and at the foot only with its
+    backend for TeX), a title page is in the order of the document
+    (<code>%titlepage-in-info-order%</code> <code>#t</code>), no least
+    room between lines is asked (<code>%min-leading%</code>
+    <code>#f</code>; 2pt), the mark of a callout is a number in
+    parentheses (<code>%callout-fancy-bug%</code> <code>#f</code>: few
+    fonts have the circles), and an admonition has no picture by default
+    as there.</para>
+  <para><emphasis role="strong">New, or under another name:</emphasis></para>
+  <informaltable>
+    <tgroup cols="2">
+      <thead>
+        <row>
+          <entry>1.79</entry>
+          <entry>here</entry>
+        </row>
+      </thead>
+      <tbody>
+        <row>
+          <entry><code>($generate-book-lot-list$)</code></entry>
+          <entry><code>%generate-book-lot-list%</code>, a list of names</entry>
+        </row>
+        <row>
+          <entry><code>(toc-depth nd)</code></entry>
+          <entry><code>%toc-section-depth%</code></entry>
+        </row>
+        <row>
+          <entry><code>($object-titles-after$)</code></entry>
+          <entry><code>%figure-title-after%</code>, <code>%table-title-after%</code>, <code>%example-title-after%</code></entry>
+        </row>
+        <row>
+          <entry><code>%block-start-indent%</code></entry>
+          <entry><code>%admon-indent%</code>, <code>%list-indent%</code>, <code>%term-indent%</code></entry>
+        </row>
+        <row>
+          <entry><code>%body-width%</code></entry>
+          <entry><code>%text-width%</code></entry>
+        </row>
+        <row>
+          <entry>the templates of the localisation</entry>
+          <entry><code>%component-label-with-name%</code> (<code>#f</code> for "3" in place of "Chapter 3"), <code>%label-title-sep%</code>, <code>%formal-number-sep%</code>, <code>%formal-number-by-component%</code></entry>
+        </row>
+        <row>
+          <entry>a rule of one's own</entry>
+          <entry><code>%link-color-rgb%</code>, <code>%equation-autolabel%</code>, <code>%footnote-number-restarts%</code>, <code>%component-pages%</code> (<code>#f</code> makes the body one flow, a chapter beginning where the one before it ends)</entry>
+        </row>
+        <row>
+          <entry><code>%show-comments%</code> for <code>remark</code> alone</entry>
+          <entry><code>%show-annotations%</code>, <code>%show-indexterms%</code>, <code>%indexterm-color-rgb%</code> beside it</entry>
+        </row>
+        <row>
+          <entry>what is in <code>info</code> and on no list of a title page is set nowhere</entry>
+          <entry><code>%titlepage-shows-rest%</code> (<code>#t</code>: on the back of the title page)</entry>
+        </row>
+        <row>
+          <entry>a long line of a listing runs over the margin</entry>
+          <entry><code>%verbatim-wrap%</code> (<code>#t</code>: it is broken)</entry>
+        </row>
+        <row>
+          <entry>–</entry>
+          <entry><code>%math-font-family%</code>, <code>%graphic-max-height%</code>, <code>%verbatim-keep-lines%</code>, <code>%linenumber-max-lines%</code>, <code>%table-frame-default%</code>, <code>%table-rule-thickness%</code>, <code>%table-cell-margin%</code></entry>
+        </row>
+      </tbody>
+    </tgroup>
+  </informaltable>
+  <para><emphasis role="strong">Not here, and why:</emphasis></para>
+  <informaltable>
+    <tgroup cols="2">
+      <thead>
+        <row>
+          <entry>parameter of 1.79</entry>
+          <entry>why not</entry>
+        </row>
+      </thead>
+      <tbody>
+        <row>
+          <entry><code>tex-backend</code> <code>mif-backend</code> <code>rtf-backend</code> <code>default-backend</code> <code>(print-backend)</code></entry>
+          <entry>the stylesheets are written for one engine and branch for none</entry>
+        </row>
+        <row>
+          <entry><code>%page-n-columns%</code> <code>%titlepage-n-columns%</code> <code>%page-column-sep%</code> <code>%page-balance-columns?%</code></entry>
+          <entry>the engine sets one column</entry>
+        </row>
+        <row>
+          <entry><code>%writing-mode%</code></entry>
+          <entry>the engine sets from left to right</entry>
+        </row>
+        <row>
+          <entry><code>formal-object-float</code></entry>
+          <entry>the engine has no floats</entry>
+        </row>
+        <row>
+          <entry><code>%callout-default-col%</code></entry>
+          <entry>the marks of the areas stand in a column of their own beside the listing, not in its lines</entry>
+        </row>
+        <row>
+          <entry><code>($table-element-list$)</code></entry>
+          <entry>a table is made of what the document has, by the rules for its parts</entry>
+        </row>
+        <row>
+          <entry><code>%olink-outline-ext%</code></entry>
+          <entry>an <code>olink</code> is not resolved: there is no database of other documents</entry>
+        </row>
+        <row>
+          <entry><code>biblio-citation-check</code></entry>
+          <entry>a stylesheet for a page that is edited does not complain of a citation without an entry</entry>
+        </row>
+        <row>
+          <entry><code>image-library</code> <code>image-library-filename</code></entry>
+          <entry>nothing in the print stylesheets of 1.79 uses them either</entry>
+        </row>
+        <row>
+          <entry><code>admon-graphic-default-extension</code></entry>
+          <entry>one name for it: <code>%admon-graphics-extension%</code></entry>
+        </row>
+        <row>
+          <entry><code>%programlisting-size-factor%</code></entry>
+          <entry>one name for it: <code>%verbatim-size-factor%</code></entry>
+        </row>
+      </tbody>
+    </tgroup>
+  </informaltable>
+  </section>
 </chapter>

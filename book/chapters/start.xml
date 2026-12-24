@@ -22,7 +22,9 @@
       </listitem>
       <listitem>
         <para>the stylesheet that makes its pages, with every file that
-          stylesheet includes;</para>
+          stylesheet includes (a directory that has none is set with a
+          stylesheet the application makes from the document type,
+          <xref linkend="setup-plain"/>);</para>
       </listitem>
       <listitem>
         <para>the pictures the document shows.</para>
@@ -34,28 +36,32 @@
   chapters/
     install.xml
     usage.xml
-  docbook.dtd
-  dsssl/
-    docbook.dsl
-    ...
+  docbook/
+    dazy.dtd
+    xml.dcl
+    dsssl/
+      dazy.dsl
+      ...
   figures/
     window.png</screen>
     <para>with a <filename>manual.xml</filename> that begins</para>
     <programlisting>&lt;?xml version="1.0" encoding="UTF-8"?&gt;
-&lt;!DOCTYPE book SYSTEM "docbook.dtd" [
+&lt;!DOCTYPE book PUBLIC "-//dazy//DTD DocBook V5.2.1-Based Variant dazy V1.0//EN"
+  "docbook/dazy.dtd" [
   &lt;!ENTITY install SYSTEM "chapters/install.xml"&gt;
   &lt;!ENTITY usage SYSTEM "chapters/usage.xml"&gt;
 ]&gt;
-&lt;book xmlns="http://docbook.org/ns/docbook" version="5.0"&gt;
+&lt;book xmlns="http://docbook.org/ns/docbook" version="5.2"&gt;
   &lt;title&gt;The Manual&lt;/title&gt;
   &amp;install;
   &amp;usage;
 &lt;/book&gt;</programlisting>
-    <remark>To be completed when the second part is written: where the
-      DTD and the stylesheets for DocBook come from, what their files are
-      called, and how a directory gets its copy of them. The names
-      docbook.dtd and
-      dsssl/docbook.dsl above are placeholders.</remark>
+    <para>The directory <filename>docbook/</filename> is the book's copy
+      of the outfit for DocBook: the document type, the stylesheets and
+      what else a DocBook document is read and set with. <xref
+      linkend="outfit"/> says what is in it and how a directory gets
+      one; the application lays it into an empty directory with a book
+      to begin with, if you ask it to.</para>
     <para>The program hands out no file or directory whose name begins
       with a dot, so a <filename>.git</filename> directory beside the
       document is left alone.</para>
@@ -71,11 +77,16 @@
     <para>The program prints an address of this machine and keeps running.
       Open the address in a browser. The number behind the colon is a free
       port the system chose.</para>
-    <para>A directory that is opened for the first time does not yet say
-      which stylesheet sets its documents. The page then lists the
-      stylesheets it finds in the directory, under the line</para>
+    <para>A directory with a copy of the outfit and no stylesheet of its
+      own is set with the copy's, and the document opens at once. A
+      directory that has stylesheets of its own does not yet say, when it
+      is opened for the first time, which of them sets its documents. The
+      page then lists the stylesheets it finds in the directory, under
+      the line</para>
     <screen>The stylesheet this directory is set with -- chosen once, and kept in its .dazy/settings.json:</screen>
-    <para>Click the one you want. The choice is written into the directory
+    <para>Click the one you want. The last entry of the list is
+      <guilabel>none of them: a stylesheet made from the document
+      type</guilabel>. The choice is written into the directory
       (<xref linkend="start-settings"/>), and you are not asked again.
       Then the document is opened: the one document the directory has, or,
       if it has several, the one you had open there last in this browser;
@@ -86,11 +97,14 @@
       before what the directory says of itself:</para>
     <screen><userinput>dazy <replaceable>directory</replaceable> <replaceable>document</replaceable> <replaceable>stylesheet</replaceable></userinput></screen>
     <para>A fourth argument names an SGML declaration, a file the parser
-      reads before the document.</para>
-    <remark>Settled: the DocBook outfit delivers the SGML declaration
-      (xml.dcl). To be written when the outfit exists: that a directory
-      set up from it needs no fourth argument, and when a document type of
-      one's own needs one.</remark>
+      reads before the document. An XML document needs none named: a
+      file <filename>xml.dcl</filename> beside the document or at the
+      top of the directory is taken, and without one the application's
+      own.</para>
+    <para>A directory with a copy of the outfit for DocBook needs
+      neither the third nor the fourth: where nothing else is named, its
+      documents are set with the copy's stylesheet and read with the
+      copy's declaration (<xref linkend="outfit-copy-used"/>).</para>
     <para>The program stays in the terminal until you stop it there, and
       the page works only as long as it runs: it is the page's hands on
       your directories.</para>
@@ -151,6 +165,20 @@
         </listitem>
       </varlistentry>
       <varlistentry>
+        <term><guibutton>stylesheet</guibutton>, <guibutton>its
+          rules</guibutton></term>
+        <listitem>
+          <para>For whoever looks after the look of the book.
+            <guibutton>stylesheet</guibutton> shows and hides, at the
+            right, the stylesheet that sets these pages, to be read and
+            changed beside them; <guibutton>its rules</guibutton> lists
+            the rules of that stylesheet for the element the caret is in
+            (<xref linkend="adapting-pages"/>). An author needs neither.
+            An application built without the language server for
+            stylesheets has neither.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
         <term>The bar</term>
         <listitem>
           <para>Two rows of buttons that are made from the document type
@@ -192,7 +220,7 @@
             setting took, the fonts the pages are set with, into how many
             files it is saved, and which dictionaries were read. For
             example:</para>
-          <screen>manual.xml, set by dsssl/docbook.dsl: 42 pages; the directory
+          <screen>manual.xml, set by docbook/dsssl/dazy.dsl: 42 pages; the directory
 read in 120 ms, the document opened and set in 610 ms; the fonts of
 this machine (Times New Roman, Arial, Courier New); saved into its 3
 files; handles: DocBook's; hints: DocBook's
@@ -317,11 +345,12 @@ spelling: en (49568 words, 22 ms); 14 words of your own (dazy.words)</screen>
       three things, each a path from the directory:</para>
     <programlisting>{
   "document": "manual.xml",
-  "stylesheet": "dsssl/docbook.dsl",
+  "stylesheet": "house.dsl",
   "declaration": "xml.dcl"
 }</programlisting>
     <para>The program reads it every time the directory is opened and
-      writes it when you choose a stylesheet on the page. Since it lies in
+      writes it when you choose a stylesheet on the page, or keep the one
+      the application made (<xref linkend="stylesheet-kept"/>). Since it lies in
       the directory, it travels with it: a colleague who opens a copy of
       the directory is not asked for the stylesheet.</para>
     <para>The document and the stylesheet cannot be changed from within a

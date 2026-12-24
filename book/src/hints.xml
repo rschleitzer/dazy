@@ -90,8 +90,11 @@ Something beside the matter; with type warning: what must not be missed</screen>
       <literal>italic</literal>, <literal>underline</literal>,
       <literal>strike</literal>, <literal>sub</literal>,
       <literal>sup</literal>, <literal>code</literal> and
-      <literal>link</literal>. A document type gives the ones it has
-      elements for. A tip written in a hint with a role serves for both:
+      <literal>link</literal>, which become marks, and
+      <literal>break</literal>, the element that ends a line within a
+      paragraph and holds nothing: it is no mark, it is what
+      <keycap>Shift</keycap>+<keycap>Enter</keycap> makes. A document
+      type gives the ones it has elements for. A tip written in a hint with a role serves for both:
       the element, or the icon, shows it.</para>
   </section>
 
@@ -178,6 +181,45 @@ Something beside the matter; with type warning: what must not be missed</screen>
     <para>These are exactly the entries of a handles file, which the next
       chapter explains one by one. For most document types the hints are
       all the setup there is.</para>
+  </section>
+
+  <section xml:id="hints-plain">
+    <title>What the Hints Do for the Page</title>
+    <para>The hints serve a second reader. Where a directory has no
+      stylesheet, the application makes one from the document type
+      (<xref linkend="setup-plain"/>), and an element the hints give a
+      role is set <emphasis>by its role</emphasis> there: a heading by
+      its level, in steps; a list with a bullet or a number hanging
+      before each item; text that keeps its lines in a typewriter face,
+      line by line; a quotation set in; a table with its rows and
+      cells; a picture from the file its attribute names; and in a line
+      bold, italic, underline, strike, low, high, code, a link and a
+      break. A role told by the value of an attribute becomes a branch
+      of the element's rule, and a role in a context a rule for the
+      element there. The memo again, its document type now with the
+      seventeen hints:</para>
+    <screen>@@wexp 17-hints/made-roles.out@@</screen>
+    <para>The line of the bar counts them: <computeroutput>8 of its
+      elements by what the document type says they are for, the others
+      by what they hold</computeroutput>.</para>
+    <para>Compare the page with the one the document type made alone
+      (<xref linkend="setup-plain"/>). The subject and the titles are
+      headings, the title of a section one step smaller than the
+      subject because its hint says <literal>level="depth"</literal>;
+      the items have their bullets, which the stylesheet writes;
+      <quote>Friday</quote> is slanted and the warning in the first
+      paragraph heavy, by the two hints for <code>em</code>; the
+      <code>pre</code> keeps its two lines; and the reference now says
+      what the section is called, because the stylesheet knows which
+      element is its heading. The <code>note</code>, the
+      <code>section</code> and the <code>see</code> have no role and
+      are set by what they hold, as before. The last line of the output
+      is an editor given the handles of the same hints: a new item has
+      its bullet at once, and the caret stands behind it.</para>
+    <para>So the first hour with a new document type goes like this:
+      write the DTD and a document, open the directory, and add a hint
+      wherever the page is plainer than it should be. No stylesheet has
+      been written yet, and the keys work too.</para>
   </section>
 
   <section xml:id="hints-mistakes">

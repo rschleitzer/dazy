@@ -96,8 +96,11 @@ Something beside the matter; with type warning: what must not be missed</screen>
       <literal>italic</literal>, <literal>underline</literal>,
       <literal>strike</literal>, <literal>sub</literal>,
       <literal>sup</literal>, <literal>code</literal> and
-      <literal>link</literal>. A document type gives the ones it has
-      elements for. A tip written in a hint with a role serves for both:
+      <literal>link</literal>, which become marks, and
+      <literal>break</literal>, the element that ends a line within a
+      paragraph and holds nothing: it is no mark, it is what
+      <keycap>Shift</keycap>+<keycap>Enter</keycap> makes. A document
+      type gives the ones it has elements for. A tip written in a hint with a role serves for both:
       the element, or the icon, shows it.</para>
   </section>
 
@@ -207,6 +210,81 @@ Something beside the matter; with type warning: what must not be missed</screen>
       all the setup there is.</para>
   </section>
 
+  <section xml:id="hints-plain">
+    <title>What the Hints Do for the Page</title>
+    <para>The hints serve a second reader. Where a directory has no
+      stylesheet, the application makes one from the document type
+      (<xref linkend="setup-plain"/>), and an element the hints give a
+      role is set <emphasis>by its role</emphasis> there: a heading by
+      its level, in steps; a list with a bullet or a number hanging
+      before each item; text that keeps its lines in a typewriter face,
+      line by line; a quotation set in; a table with its rows and
+      cells; a picture from the file its attribute names; and in a line
+      bold, italic, underline, strike, low, high, code, a link and a
+      break. A role told by the value of an attribute becomes a branch
+      of the element's rule, and a role in a context a rule for the
+      element there. The memo again, its document type now with the
+      seventeen hints:</para>
+    <screen>made for the document type memo: 8 elements by a role, 1 that holds text, 3
+    that hold elements, 1 that holds nothing; left over: 0
+its rules:
+  (mode mark-alone
+  (element ul
+  (element ol
+  (element item (item))
+  (element subject (heading 1))
+  (element (section title) (heading (+ 1 (nested "section"))))
+  (element title (caption))
+  (element p
+  (element pre
+  (element em
+  (element code
+  (element memo (process-children))
+  (element note (process-children))
+  (element section (process-children))
+  (element see (reference "to"))
+set with it: status 0, 1 page
+  1   [Times-Roman 8.925; the stylesheet's]
+  Moving the archive   [Helvetica-Bold 15.75; the document's]
+  The archive moves to the new machine on Friday. Nothing is lost, but for an
+      hour nothing can be saved.   [Times-Roman 10.5, Times-Italic 10.5,
+      Times-Bold 10.5; the document's]
+  Before the move   [Helvetica-Bold 13.125; the document's]
+  Close what you have open and run sync once.   [Times-Roman 10.5, Courier
+      9.45; the document's]
+  • Texts are copied as they are.   [Times-Roman 10.5; both]
+  • Pictures are copied last.   [Times-Roman 10.5; both]
+  After the move   [Helvetica-Bold 13.125; the document's]
+  Open the archive again as Before the move left it.   [Times-Roman 10.5;
+      both]
+  Do not open it before the hour is over.   [Times-Roman 10.5; the document's]
+  $ archive open   [Courier 9.45; the document's]
+  ready   [Courier 9.45; the document's]
+Enter at the end of the second item: 3 bullets on the page, the caret behind
+    the third</screen>
+    <para>The line of the bar counts them: <computeroutput>8 of its
+      elements by what the document type says they are for, the others
+      by what they hold</computeroutput>.</para>
+    <para>Compare the page with the one the document type made alone
+      (<xref linkend="setup-plain"/>). The subject and the titles are
+      headings, the title of a section one step smaller than the
+      subject because its hint says <literal>level="depth"</literal>;
+      the items have their bullets, which the stylesheet writes;
+      <quote>Friday</quote> is slanted and the warning in the first
+      paragraph heavy, by the two hints for <code>em</code>; the
+      <code>pre</code> keeps its two lines; and the reference now says
+      what the section is called, because the stylesheet knows which
+      element is its heading. The <code>note</code>, the
+      <code>section</code> and the <code>see</code> have no role and
+      are set by what they hold, as before. The last line of the output
+      is an editor given the handles of the same hints: a new item has
+      its bullet at once, and the caret stands behind it.</para>
+    <para>So the first hour with a new document type goes like this:
+      write the DTD and a document, open the directory, and add a hint
+      wherever the page is plainer than it should be. No stylesheet has
+      been written yet, and the keys work too.</para>
+  </section>
+
   <section xml:id="hints-mistakes">
     <title>Mistakes</title>
     <para>Every hint is held against the document type. A hint that names
@@ -226,7 +304,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
     <para>are answered with six errors</para>
     <screen>&lt;?ed element="remark" tip="A remark"?&gt;: no element "remark" is declared
 &lt;?ed attlist="note" attr="type" value="danger" tip="Harm is possible"?&gt;: "danger" is no value "type" of "note" is declared to take
-&lt;?ed element="em" role="heavy"?&gt;: "heavy" is no role (bold, italic, underline, strike, sub, sup, code, link, paragraph, heading, list-ordered, list-unordered, list-item, quote, codeblock, table, row, cell, image, figure)
+&lt;?ed element="em" role="heavy"?&gt;: "heavy" is no role (bold, italic, underline, strike, sub, sup, code, link, break, paragraph, heading, list-ordered, list-unordered, list-item, quote, codeblock, table, row, cell, image, figure)
 &lt;?ed element="item" context="p" tip="An item in a paragraph"?&gt;: "p" does not take "item"
 &lt;?ed element="code" tip=unquoted?&gt;: not read from "tip=unquoted": name="value" is expected
 the list "ul" takes no element that is a list-item</screen>

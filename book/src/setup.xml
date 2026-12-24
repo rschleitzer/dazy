@@ -3,10 +3,12 @@
   <para>The editor is built for no document type in particular. It reads
     the DTD and lets it decide over every step, and it needs to be told
     only what a DTD cannot say: what an element is for, what an author
-    calls it, and what a key means. This chapter shows how far the
-    document type alone carries, names the three other sources of that
-    knowledge, and says where the application looks for each. The three
-    chapters that follow take them one by one.</para>
+    calls it, and what a key means. Not even a stylesheet is needed to
+    begin: where a directory has none, the application makes one from
+    the document type. This chapter shows how far the document type
+    alone carries, on the page and for the keys, names the three other
+    sources of that knowledge, and says where the application looks for
+    each. The three chapters that follow take them one by one.</para>
 
   <section xml:id="setup-example">
     <title>A Document Type to Work With</title>
@@ -20,17 +22,87 @@
       attribute, code, and a reference to a section. A document of
       it:</para>
     <programlisting>@@file 16-setup/memo/memo.xml@@</programlisting>
-    <para>The stylesheet that sets it, <filename>memo.dsl</filename>, is
-      the subject of <xref linkend="stylesheet"/>. For now it is enough
-      that there is one: without a stylesheet there is no page, and the
-      editor edits pages.</para>
+    <para>These two files in a directory are all the application needs.
+      It reads an XML document without being told how, and the page it
+      shows is made by a stylesheet it makes itself.</para>
+  </section>
+
+  <section xml:id="setup-plain">
+    <title>No Stylesheet to Begin With</title>
+    <para>The editor edits the page a stylesheet makes, so a document
+      type without a stylesheet had no page to edit. The application
+      closes that gap. Where the directory of a document has no
+      stylesheet (none named when the program is started, none in the
+      settings of the directory, no file <filename>.dsl</filename> to
+      choose from), it reads the document type, writes a stylesheet
+      for it, and sets the document with that. The stylesheet has a
+      rule for every element the document type declares, made from
+      what the document type lets the element hold:</para>
+    <variablelist>
+      <varlistentry>
+        <term>An element that holds text</term>
+        <listitem>
+          <para>is a paragraph where it stands among paragraphs, and a
+            piece of the line where it stands in one.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>An element that holds elements</term>
+        <listitem>
+          <para>is what they are, one under the other.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>An element that holds nothing</term>
+        <listitem>
+          <para>shows its name, small and grey, as a thing to see and
+            to click on; and where one of its attributes refers to
+            another element, it shows what that element is called, as a
+            link to it.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>For the memo, with its document type and nothing else:</para>
+    <screen>@@wlines 16-setup/made.out 1 29@@</screen>
+    <para>The page is plain: one size, one face, a heading that looks
+      like a paragraph, list items without a mark, the lines of the
+      <code>pre</code> run together. But every character of the memo is
+      on it where the document has it, the reference shows the ID it
+      points to, and the page can be edited like any other:</para>
+    <screen>@@wlines 16-setup/made.out 30 33@@</screen>
+    <para>In the window, a line of the bar says what these pages are
+      and offers to keep them:</para>
+    <screen>these pages are set with a stylesheet made from the document type -- its
+    elements by what they hold -- and it is no file yet:
+                                           [keep the stylesheet (memo.dsl)]</screen>
+    <para>and the line under the bar begins <computeroutput>memo.xml,
+      set by memo.dsl, a stylesheet made from the document type (no
+      file yet)</computeroutput>.</para>
+    <para>Until that button is pressed the stylesheet is made again
+      each time the document is opened, from the document type as it is
+      then. That is the right state of things while a document type is
+      still being written: add an element to the DTD, open the document
+      again, and the element has its rule. What the button does, and
+      how the stylesheet is written on from there, is the beginning of
+      <xref linkend="stylesheet"/>.</para>
+    <para>The page gets better without a line of stylesheet being
+      written, by saying in the document type what its elements are
+      for. A heading is then set as a heading, a list has its bullets,
+      emphasis is slanted (<xref linkend="hints-plain"/>).</para>
+    <para>A directory that has stylesheets offers the made one as well:
+      under the list of its stylesheets stands <guilabel>none of them:
+      a stylesheet made from the document type</guilabel>. And where no
+      handles are written (<xref linkend="handles"/>), the application
+      takes every element the document type declares empty as a thing
+      that comes and goes as a whole, the <code>see</code> of the memo
+      for one, so that a click on its name selects it.</para>
   </section>
 
   <section xml:id="setup-alone">
     <title>How Far the Document Type Alone Carries</title>
-    <para>Give the editor the memo, its DTD and its stylesheet, and
-      nothing else. A good deal works, because all of it is asked of the
-      DTD:</para>
+    <para>Give the editor the memo and its DTD, with whatever stylesheet
+      makes the pages, and nothing else. A good deal works, because all
+      of it is asked of the DTD:</para>
     <itemizedlist>
       <listitem>
         <para>Typing, erasing, selecting, undo. Every step is held against
@@ -124,7 +196,7 @@
           </row>
           <row>
             <entry>The stylesheet</entry>
-            <entry>a DSSSL stylesheet</entry>
+            <entry>a DSSSL stylesheet: made from the document type until one is kept or written</entry>
             <entry>what the page looks like; with it, what is a paragraph, what is a link, how the text of an element is set (<xref linkend="stylesheet"/>)</entry>
           </row>
           <row>
@@ -141,7 +213,7 @@
       </tgroup>
     </informaltable>
     <para>The order of the table is the order of work. A document type
-      with a stylesheet can be edited. Hints make it pleasant and cost a
+      can be edited, on the pages of the stylesheet made from it. Hints make it pleasant and cost a
       line an element; they belong to the document type and travel with
       it. A handles file is needed only for what hints cannot say, or to
       say something else for one set of documents.</para>
