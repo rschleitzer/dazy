@@ -1617,22 +1617,39 @@ page built once, with the engine, the parser and the language server of
 dazzle at the commit `tools/pins` names and the package pdf at its (another
 commit, or a tree with changes, stops the script); the package's tests and
 `tests/web.sh` run against it; the web archive in the form it always had,
-with what came since beside it; the program for this system, the archive
+with what came since beside it -- the same file wherever it is built from
+the same files: its entries in the order of their names, each with the
+time of the commit, and the script says the checksum of every file in it
+--; the program for this system, the archive
 `dazy-<day>-<commit>-<system>` unpacked again and `tests/app.sh` run
 against what was unpacked (`DAZY_APP=<directory> tests/app.sh` does that
 for any unpacked or built application, with nothing built); and, where
-`DAZZLE` names the program, The dazy Book as a PDF. Every archive carries
+`DAZZLE` names the program, The dazy Book as a PDF -- set in the fonts of
+the machine, which the script says. Every archive carries
 `VERSION` -- the commits of dazy, dazzle and pdf, the Scaly and the
 wasi-sdk it was built with -- and the licences of the four. The workflow
 `release` (`.github/workflows/release.yml`, started by hand) runs that
 script on seven machines: one builds the page, the web archive and the
-book; six build the program for their system (Linux in a container of
+book -- on Linux, where the book is set in the Liberation fonts --; six
+build the program for their system (Linux in a container of
 AlmaLinux 9, for its glibc); and six more, which have built nothing,
 install what was built with `install.sh` or `install.ps1` and run
 `tests/fresh.mjs` -- from the installed command to a sentence saved in a
-book, under node. With `publish` it lays all of it out as the release
-`<day>-<commit>`. `tools/pins` is raised by hand, with the tests green at
-the new commits.
+book, under node. With `publish` it lays out as the release
+`<day>-<commit>` what was built AND proved so. `tools/pins` is raised by
+hand, with the tests green at the new commits.
+
+A machine for one system may not be to be had (macOS runs only where it
+must: the two programs for macOS and their proofs). Such a leg fails alone
+-- the other archives are built and proved --, and a release still comes
+out: by *Re-run failed jobs* on the run when a machine is there again
+(what was built is kept three days); with `-f without=darwin-arm64`, which
+lays the release out without a system whose leg did not pass, and says so
+in its text; and by handing that system in later, at the release's tag --
+`gh workflow run release --ref <day>-<commit> -f only=darwin-arm64 -f
+publish=true` builds that program alone, with the page taken out of an
+archive of the release (`tools/release.sh --page-from <archive>`), so that
+it has the page the others have.
 
 **The pages to try it on** (<https://rschleitzer.github.io/dazy/>) are
 `tools/site.sh <dir>`: a start page (`site/index.html`), the sample page as

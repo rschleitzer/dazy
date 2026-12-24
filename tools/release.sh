@@ -4,6 +4,10 @@
 #
 #   tools/release.sh [outdir]           # default dist/
 #   tools/release.sh --page [outdir]    # the page and the web archive alone
+#   tools/release.sh --page-from <application> [outdir]
+#                                       # the page OUT OF an application of
+#                                       # this commit: its archive, or the
+#                                       # directory it unpacks to
 #
 # What it makes, each with its checksum beside it (<name>.sha256):
 #
@@ -25,11 +29,25 @@
 #   dazy-<day>-<commit>-page.tar.gz     (with --page; no part of a release)
 #       the page as the application has it: the same for every system, so
 #       a release builds it once and each system's archive takes it
-#       (RELEASE_PAGE).
+#       (RELEASE_PAGE). --page-from writes the same file out of an
+#       application that was built before: a system handed in to a release
+#       later gets the page the others have, to the byte, and nothing is
+#       built for WebAssembly again.
 #   dazy-<day>-<commit>-book.pdf        (where DAZZLE names the program)
 #       The dazy Book, set with the outfit for DocBook of this tree. The
 #       program is to be the pinned dazzle's (the workflow builds it from
-#       the checkout); the engine must have nothing to say of the book.
+#       the checkout); an error the engine says of the book stops the
+#       script, and what it says otherwise is shown.
+#       The PDF holds the fonts of the machine it is set on, and the script
+#       says which: the stylesheets ask for Times New Roman, Arial and
+#       Courier New, and where those are not the engine takes the
+#       Liberation fonts, which have their widths (RELEASE_BOOK_FONTS).
+#
+# The web archive is the same file wherever it is built from the same
+# files: its entries in the order of their names, each with the time of the
+# commit and the same rights, nothing of the machine in it. The script says
+# the checksum of every file in it -- what two machines built differently
+# is then seen by name.
 #
 # The engine, the parser and the language server are dazzle's, and the
 # engine writes its PDF with the package pdf: the two commits tools/pins
@@ -58,6 +76,10 @@
 #   RELEASE_UNPINNED  1: build with the dazzle and the pdf that are there,
 #                     whatever their commits (VERSION says "NOT the pinned")
 #   DAZZLE            the program dazzle, for the book's PDF
+#   RELEASE_BOOK_FONTS  a pattern (grep -E) one of the fonts the book is
+#                     set in must match, e.g. "Liberation|Times": a machine
+#                     without the fonts asked for stops here instead of
+#                     handing out a book in the fourteen standard ones
 #
 # What it does:
 #   1. the page (unless RELEASE_PAGE): the engine and the language server
@@ -78,18 +100,27 @@
 set -eu
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
-PAGE_ONLY=""
-if [ "${1:-}" = "--page" ]; then PAGE_ONLY=1; shift; fi
-OUT="${1:-dist}"
-case "$OUT" in /*|[A-Za-z]:*) ;; *) OUT="$ROOT/$OUT" ;; esac
-
 say() { echo "release: $*"; }
 fail() { echo "release: FAIL -- $*"; exit 1; }
 skipped() { case " ${RELEASE_SKIP:-} " in *" $1 "*) echo "  dazy-$1: SKIPPED (RELEASE_SKIP)"; return 0 ;; esac; return 1; }
 
+PAGE_ONLY=""
+PAGE_FROM=""
+if [ "${1:-}" = "--page" ]; then PAGE_ONLY=1; shift
+elif [ "${1:-}" = "--page-from" ]; then
+  PAGE_FROM="${2:-}"
+  [ -n "$PAGE_FROM" ] || fail "usage: tools/release.sh --page-from <application archive or directory> [outdir]"
+  case "$PAGE_FROM" in /*|[A-Za-z]:*) ;; *) PAGE_FROM="$ROOT/$PAGE_FROM" ;; esac
+  shift 2
+fi
+OUT="${1:-dist}"
+case "$OUT" in /*|[A-Za-z]:*) ;; *) OUT="$ROOT/$OUT" ;; esac
+
 SCALY="${SCALY:-$(command -v scaly || true)}"
-[ -n "$SCALY" ] && [ -x "$SCALY" ] || fail "no scaly on the PATH (or \$SCALY): https://scaly.io"
-case "$SCALY" in /*|[A-Za-z]:*) ;; *) SCALY="$ROOT/$SCALY" ;; esac
+if [ -z "$PAGE_FROM" ]; then
+  [ -n "$SCALY" ] && [ -x "$SCALY" ] || fail "no scaly on the PATH (or \$SCALY): https://scaly.io"
+  case "$SCALY" in /*|[A-Za-z]:*) ;; *) SCALY="$ROOT/$SCALY" ;; esac
+fi
 
 EXE=""
 case "$(uname -s)" in
@@ -145,6 +176,36 @@ packed() { # the directory $2 under $1 as the archive $3 (a .zip, or a .tar.gz)
   esac
 }
 
+# ============================== the page out of an application (--page-from)
+if [ -n "$PAGE_FROM" ]; then
+  if [ -d "$PAGE_FROM" ]; then HAD="$PAGE_FROM"
+  else
+    [ -f "$PAGE_FROM" ] || fail "--page-from names no file and no directory: $PAGE_FROM"
+    mkdir -p "$W/had"
+    case "$PAGE_FROM" in
+      *.zip) ( cd "$W/had" && unzip -q "$PAGE_FROM" ) || fail "$PAGE_FROM did not unpack" ;;
+      *) tar -xzf "$PAGE_FROM" -C "$W/had" || fail "$PAGE_FROM did not unpack" ;;
+    esac
+    HAD="$(ls -d "$W/had"/*/ | head -1)"
+  fi
+  HAD="${HAD%/}"
+  [ -f "$HAD/VERSION" ] && [ -f "$HAD/page/core.wasm" ] && [ -f "$HAD/page/engine.wasm" ] && [ -f "$HAD/LICENSE-dazy.txt" ] || fail "$PAGE_FROM is no application of a release (VERSION, page/, the licences)"
+  # of THIS commit: an application of another one has another page
+  first="$(sed -n 1p "$HAD/VERSION" | tr -d '\r')"
+  case "$first" in
+    "dazy $DAY $COMMIT$dirty for "*) ;;
+    *) fail "$PAGE_FROM is \"$first\", and this tree is dazy $DAY $COMMIT$dirty" ;;
+  esac
+  mkdir -p "$W/dazy-$STAMP-page/licences"
+  cp -R "$HAD/page" "$W/dazy-$STAMP-page/page"
+  cp "$HAD"/LICENSE-*.txt "$W/dazy-$STAMP-page/licences/"
+  # (VERSION says the system and the Scaly of the program too: BUILT is what the page was built from)
+  tr -d '\r' < "$HAD/VERSION" | sed -e '1s/ for [^ ]*$//' -e 's/^\(scaly [^ ]*\) (the page), .*$/\1/' > "$W/dazy-$STAMP-page/BUILT"
+  packed "$W" "dazy-$STAMP-page" "$OUT/dazy-$STAMP-page.tar.gz"
+  say "OK -> $OUT/dazy-$STAMP-page.tar.gz ($(du -h "$OUT/dazy-$STAMP-page.tar.gz" | cut -f1)), the page of \"$first\""
+  exit 0
+fi
+
 # ---- what it is built with
 scaly_home=""
 for home in "${SCALY_HOME:-}" "$(cd "$(dirname "$SCALY")/.." 2>/dev/null && pwd)" "$(cd "$(dirname "$SCALY")/../.." 2>/dev/null && pwd)" "$(cd "$(dirname "$SCALY")/../toolchain" 2>/dev/null && pwd)"; do
@@ -169,8 +230,20 @@ book() {
   python3 -I docbook/outfit.py "$W/book/docbook" > "$W/book-outfit.log" 2>&1 || { head -3 "$W/book-outfit.log"; fail "the book's copy of the outfit"; }
   ( cd "$W/book" && SP_ENCODING=utf-8 "$DAZZLE" -t pdf -o "$OUT/dazy-$STAMP-book.pdf" -d style/dazy-book.dsl docbook/xml.dcl dazy-book.xml ) > "$W/book.log" 2>&1 \
     || { head -8 "$W/book.log"; fail "the book is not set"; }
-  [ ! -s "$W/book.log" ] || { head -8 "$W/book.log"; fail "the engine has something to say of the book"; }
+  # (an error of the book stops the release; what the engine says otherwise
+  # -- of a font it took in the place of another, on a machine that has
+  # other fonts -- is said here, and read by whoever lays the release out)
+  if grep -q ':E: ' "$W/book.log"; then grep ':E: ' "$W/book.log" | head -8; fail "the engine says errors of the book"; fi
+  [ ! -s "$W/book.log" ] || { say "the engine said of the book ($(wc -l < "$W/book.log" | tr -d ' ') lines):"; head -5 "$W/book.log" | sed 's/^/  /'; }
   head -c 5 "$OUT/dazy-$STAMP-book.pdf" | grep -q '%PDF-' || fail "the book is no PDF"
+  # the fonts it is set in: those of this machine, embedded (the name of
+  # each as the file says it, without the six letters of a subset)
+  fonts="$(LC_ALL=C grep -a -o '/BaseFont */[A-Za-z0-9+_-]*' "$OUT/dazy-$STAMP-book.pdf" | sed 's|^/BaseFont */||; s|^[A-Z]\{6\}+||' | sort -u | tr '\n' ' ')"
+  # (its pages: the objects of that type -- the page tree's own is /Pages)
+  say "the book has $(LC_ALL=C grep -a -o '/Type */Page[^s]' "$OUT/dazy-$STAMP-book.pdf" | wc -l | tr -d ' ') pages and is set in ${fonts:-fonts the file does not name in the clear}"
+  if [ -n "${RELEASE_BOOK_FONTS:-}" ]; then
+    echo "$fonts" | tr ' ' '\n' | grep -E -q "$RELEASE_BOOK_FONTS" || fail "none of the book's fonts is one of \"$RELEASE_BOOK_FONTS\": this machine has not the fonts the stylesheets ask for"
+  fi
   sum "$OUT/dazy-$STAMP-book.pdf"
   say "OK -> $OUT/dazy-$STAMP-book.pdf ($(du -h "$OUT/dazy-$STAMP-book.pdf" | cut -f1))"
 }
@@ -190,6 +263,8 @@ if [ -n "${RELEASE_PAGE:-}" ]; then
   cp -R "$TAKEN/page" "$PAGE"
   cp "$TAKEN/BUILT" "$W/BUILT"
   cp -R "$TAKEN/licences" "$W/licences"
+  # (of THIS commit: the archive is named by it, and VERSION says the page's)
+  [ "$(sed -n 1p "$W/BUILT")" = "dazy $DAY $COMMIT$dirty" ] || fail "$RELEASE_PAGE is the page of \"$(sed -n 1p "$W/BUILT")\", and this tree is dazy $DAY $COMMIT$dirty"
   say "the page of $RELEASE_PAGE: $(sed -n 1p "$W/BUILT")"
 else
   DAZZLE_REPO="$(cd -P packages/opensp 2> /dev/null && cd ../.. && pwd || true)"
@@ -293,12 +368,28 @@ else
   for f in dazzle.wasm engine.wasm wasi.mjs library.mjs engine.mjs run.mjs pages.mjs dssslls.wasm dssslls.mjs; do cp "$ENGINE/$f" "$W/$WEB/"; done
   cp "$PAGE/core.wasm" web/*.mjs "$W/licences"/LICENSE-*.txt "$W/$WEB/"
   cp "$W/BUILT" "$W/$WEB/VERSION"
-  # (flat, as it always was: the files, and no directory around them)
+  # (flat, as it always was: the files, and no directory around them.
+  # Written entry by entry -- in the order of the names, each with the time
+  # of the commit, the same rights and nothing else of this machine --, so
+  # that the same files are the same archive wherever it is built)
   rm -f "$OUT/$WEB.zip"
-  if [ "$os" = windows ]; then ( cd "$W/$WEB" && "$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe" -a -c -f "$(cygpath -w "$OUT/$WEB.zip")" * )
-  else ( cd "$W/$WEB" && zip -q -X "$OUT/$WEB.zip" * ); fi
+  python3 -I - "$W/$WEB" "$OUT/$WEB.zip" "$(git log -1 --format=%ct)" <<'PY' || fail "the web archive is not written"
+import os, sys, time, zipfile
+source, target, moment = sys.argv[1], sys.argv[2], int(sys.argv[3])
+when = time.gmtime(moment)[:6]
+with zipfile.ZipFile(target, 'w') as archive:
+    for name in sorted(os.listdir(source)):
+        entry = zipfile.ZipInfo(name, date_time=when)
+        entry.compress_type = zipfile.ZIP_DEFLATED
+        entry.create_system = 3
+        entry.external_attr = 0o100644 << 16
+        with open(os.path.join(source, name), 'rb') as file:
+            archive.writestr(entry, file.read(), compresslevel=9)
+PY
   sum "$OUT/$WEB.zip"
   say "OK -> $OUT/$WEB.zip ($(du -h "$OUT/$WEB.zip" | cut -f1))"
+  # what is in it, file by file: two machines that built another archive see here which file is another
+  ( cd "$W/$WEB" && for f in *; do { command -v sha256sum > /dev/null 2>&1 && sha256sum "$f" || shasum -a 256 "$f"; } | sed 's/^\([0-9a-f]*\) [ *]/    \1  /'; done )
 
   # the page for the other systems' archives, with what it was built from
   mkdir -p "$W/dazy-$STAMP-page"

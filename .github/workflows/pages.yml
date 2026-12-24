@@ -12,7 +12,8 @@
 # the default branch alone.)
 #
 # The engine is built from dazzle at the commit tools/pins names, as for a
-# release; the tool comes from scaly.io.
+# release; the tool comes from scaly.io. All of it is WebAssembly and
+# files: built on Linux, where a machine is soonest to be had.
 name: pages
 
 on:
@@ -33,13 +34,15 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  WASI_SDK_ARCHIVE: wasi-sdk-34.0-arm64-macos
+  # the wasi-sdk the modules are built with by hand, for this machine, by its checksum
+  WASI_SDK_ARCHIVE: wasi-sdk-34.0-x86_64-linux
   WASI_SDK_TAG: wasi-sdk-34
+  WASI_SDK_SHA256: b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4
 
 jobs:
   build:
     name: the pages
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -67,7 +70,7 @@ jobs:
           v="${{ inputs.scaly }}"
           [ -n "$v" ] || v="$(curl -fsSL --retry 3 https://scaly.io/downloads/latest | tr -d '[:space:]')"
           echo "scaly $v"
-          for a in "scaly-$v.tar.gz" "scaly-$v-darwin-arm64.tar.gz"; do
+          for a in "scaly-$v.tar.gz" "scaly-$v-linux-x86_64.tar.gz"; do
             curl -fsSL --retry 3 -o "$RUNNER_TEMP/$a" "https://scaly.io/downloads/$a"
             tar -xzf "$RUNNER_TEMP/$a" -C "$home"
           done
@@ -78,6 +81,7 @@ jobs:
           set -e
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/wasi-sdk.tar.gz" \
             "https://github.com/WebAssembly/wasi-sdk/releases/download/$WASI_SDK_TAG/$WASI_SDK_ARCHIVE.tar.gz"
+          echo "$WASI_SDK_SHA256  $RUNNER_TEMP/wasi-sdk.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/wasi-sdk.tar.gz" -C "$RUNNER_TEMP"
           [ -x "$RUNNER_TEMP/$WASI_SDK_ARCHIVE/bin/clang" ] || { echo "the archive did not yield bin/clang"; ls "$RUNNER_TEMP"; exit 1; }
           echo "WASI_SDK=$RUNNER_TEMP/$WASI_SDK_ARCHIVE" >> "$GITHUB_ENV"

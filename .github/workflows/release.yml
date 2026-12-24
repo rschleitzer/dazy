@@ -21,13 +21,17 @@
 # repository take the application from the release GitHub calls the latest.
 #
 # How it goes:
+#   plan     says the name of the release (<day>-<commit>), which systems
+#            this run builds, and where the page comes from.
 #   page     ONE machine builds what is the same for every system -- the
 #            page is WebAssembly and JavaScript -- with the engine, the
 #            parser and the language server of dazzle at the commit
 #            tools/pins names (and the package pdf at its), runs the
 #            package's tests and the editor's under node against it, packs
 #            the web archive, and sets the book with the dazzle of that
-#            commit.
+#            commit. On Linux: such a machine is soonest to be had, and the
+#            book is then set in fonts anyone may hand on (Liberation, with
+#            DejaVu for a character those have not).
 #   program  six machines build the program for their system, lay that page
 #            beside it, pack the archive, unpack it and run tests/app.sh
 #            against what was unpacked. Linux builds in a container of the
@@ -38,14 +42,35 @@
 #            node, which every runner has; then the installer removes it
 #            again. On Linux the installer runs once more in a container
 #            of the oldest system promised: the program starts there.
-#   publish  with `publish`, and only when all of that passed: the release
-#            <day>-<commit>, a prerelease until every file hangs on it; then
-#            the workflow `pages` is started, which lays the book of this
-#            release beside the pages to try dazy on.
+#   publish  with `publish`: the release <day>-<commit>, a prerelease until
+#            every file hangs on it; then the workflow `pages` is started,
+#            which lays the book of this release beside the pages to try
+#            dazy on.
+#
+# A machine that is not to be had: macOS runs only where it must -- the two
+# programs for macOS and their two proofs --, and GitHub gives up a job no
+# runner took after a quarter of an hour. Such a leg fails ALONE: the other
+# archives are built, and each is proved on its own machine. Only `publish`
+# asks for all of it, and three things get a release out all the same:
+#   - "Re-run failed jobs" on the run, when a runner is to be had again:
+#     what was built is kept for three days, and the release is laid out
+#     with the leg that was missing.
+#   - `without` names systems a release may be laid out WITHOUT (they are
+#     still built and taken where they pass): -f without=darwin-arm64. The
+#     release says which system it has not; the installer finds no archive
+#     for that system in it and says which release it asked.
+#   - `only` builds the systems it names and nothing else, and with
+#     `publish` hangs them on the release of this commit, which is there:
+#       gh workflow run release --ref <day>-<commit> -f only=darwin-arm64 -f publish=true
+#     (at the release's tag: the same commit, and the workflow as it was).
+#     Its page is not built again: it is taken OUT of an archive of that
+#     release, so the system handed in has the page the others have.
+# What is laid out is only what was PROVED: an archive whose `fresh` leg
+# did not pass is not hung on a release, in none of the three.
 #
 # Every archive is tools/release.sh, unchanged -- the same script builds
 # them on a developer's machine. The jobs hand the page and the archives to
-# each other as workflow artifacts kept for a day; what stays is the
+# each other as workflow artifacts kept for three days; what stays is the
 # release.
 #
 # The tool comes from scaly.io as its users get it.
@@ -61,6 +86,12 @@ on:
       skip:
         description: checks of tools/release.sh a runner cannot run, by name -- run web app (said in the log)
         default: ''
+      without:
+        description: systems a release may be laid out WITHOUT, where their leg did not pass (darwin-arm64 ...)
+        default: ''
+      only:
+        description: build these systems alone; with publish, hang them on the release of this commit that is there
+        default: ''
       scaly:
         description: the Scaly version on scaly.io to build with (empty -- the newest)
         default: ''
@@ -69,23 +100,94 @@ permissions:
   contents: write
 
 env:
-  WASI_SDK_ARCHIVE: wasi-sdk-34.0-arm64-macos
+  # the wasi-sdk the modules are built with by hand, for the page's machine, by its checksum
+  WASI_SDK_ARCHIVE: wasi-sdk-34.0-x86_64-linux
   WASI_SDK_TAG: wasi-sdk-34
+  WASI_SDK_SHA256: b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4
+  SYSTEMS: darwin-arm64 darwin-x86_64 linux-x86_64 linux-aarch64 windows-x86_64 windows-arm64
 
 jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      legs: ${{ steps.plan.outputs.legs }}
+      page: ${{ steps.plan.outputs.page }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: The release, the systems, the page
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ONLY: ${{ inputs.only }}
+          WITHOUT: ${{ inputs.without }}
+        run: |
+          set -e
+          tag="$(git log -1 --format=%cd --date=format:%Y-%m-%d)-$(git rev-parse --short=7 HEAD)"
+          echo "the release of this commit: $tag"
+          for s in $ONLY $WITHOUT; do
+            case " $SYSTEMS " in *" $s "*) ;; *) echo "\"$s\" is no system: $SYSTEMS"; exit 1 ;; esac
+          done
+          legs="$(jq -c --arg only "$ONLY" '{ include: [ .[] | .system as $system | select($only == "" or ((" " + $only + " ") | contains(" " + $system + " "))) ] }' <<'JSON'
+          [
+            { "system": "linux-x86_64",   "runner": "ubuntu-24.04",     "installer": "" },
+            { "system": "linux-aarch64",  "runner": "ubuntu-24.04-arm", "installer": "" },
+            { "system": "darwin-arm64",   "runner": "macos-26",         "installer": "" },
+            { "system": "darwin-x86_64",  "runner": "macos-15-intel",   "installer": "" },
+            { "system": "windows-x86_64", "runner": "windows-2025",     "installer": "LLVM-21.1.8-win64.exe" },
+            { "system": "windows-arm64",  "runner": "windows-11-arm",   "installer": "LLVM-21.1.8-woa64.exe" }
+          ]
+          JSON
+          )"
+          echo "$legs" | jq -r '.include[].system' | tr '\n' ' '; echo
+          # The page: built -- or, for systems handed in to a release that
+          # is there, the page of that release, out of one of its archives
+          page=build
+          if [ -n "$ONLY" ]; then
+            had="$(gh release view "$tag" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' 2> /dev/null \
+              | grep -E "^dazy-$tag-(linux|darwin)-[a-z0-9_]+\.tar\.gz$" | sort | tail -1 || true)"
+            if [ -n "$had" ]; then page="$had"; fi
+            if [ -z "$had" ] && [ "${{ inputs.publish }}" = true ]; then
+              echo "there is no release $tag with an application to hand \"$ONLY\" in to: a release is laid out by a run without \"only\""; exit 1
+            fi
+          fi
+          echo "the page: $page"
+          { echo "tag=$tag"; echo "legs=$legs"; echo "page=$page"; } >> "$GITHUB_OUTPUT"
+
   page:
     name: the page, the web archive, the book
-    runs-on: macos-26
+    needs: plan
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
         with:
           path: dazy
 
+      # ---- for systems handed in later: the page of the release that is
+      # there, out of one of its archives, held against its checksum
+      - name: The page of the release
+        if: needs.plan.outputs.page != 'build'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          had="${{ needs.plan.outputs.page }}"
+          gh release download "${{ needs.plan.outputs.tag }}" --repo "${{ github.repository }}" --pattern "$had" --pattern "$had.sha256" --dir "$RUNNER_TEMP/had"
+          ( cd "$RUNNER_TEMP/had" && sha256sum -c "$had.sha256" )
+          cd dazy
+          tools/release.sh --page-from "$RUNNER_TEMP/had/$had" "$GITHUB_WORKSPACE/page"
+          ls -l "$GITHUB_WORKSPACE/page"
+
+      # ---- else it is built.
       # dazzle and the package pdf at the commits tools/pins names, beside
       # this repository as on a developer's machine: packages/opensp is a
       # link into dazzle, dazzle's packages/pdf one into pdf
       - name: dazzle and pdf, at their pins
+        if: needs.plan.outputs.page == 'build'
         run: |
           set -e
           dazzle="$(sed -n 's/^dazzle  *//p' dazy/tools/pins)"
@@ -101,6 +203,7 @@ jobs:
           git -C pdf log -1 --format='pdf %H %cd' --date=short
 
       - name: Scaly, from scaly.io
+        if: needs.plan.outputs.page == 'build'
         run: |
           set -e
           home="$RUNNER_TEMP/scaly"
@@ -108,33 +211,56 @@ jobs:
           v="${{ inputs.scaly }}"
           [ -n "$v" ] || v="$(curl -fsSL --retry 3 https://scaly.io/downloads/latest | tr -d '[:space:]')"
           echo "scaly $v"
-          for a in "scaly-$v.tar.gz" "scaly-$v-darwin-arm64.tar.gz"; do
+          for a in "scaly-$v.tar.gz" "scaly-$v-linux-x86_64.tar.gz"; do
             curl -fsSL --retry 3 -o "$RUNNER_TEMP/$a" "https://scaly.io/downloads/$a"
             tar -xzf "$RUNNER_TEMP/$a" -C "$home"
           done
           ls "$home" "$home/libexec"
           echo "$home/libexec" >> "$GITHUB_PATH"
+          # (the tool calls clang for the lines of C a package has, and to
+          # link: the package's tests and the program dazzle are built here)
+          command -v clang > /dev/null || { sudo apt-get update -q > /dev/null; sudo apt-get install -y -q clang > /dev/null; }
+          clang --version | head -1
 
       - name: wasi-sdk
+        if: needs.plan.outputs.page == 'build'
         run: |
           set -e
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/wasi-sdk.tar.gz" \
             "https://github.com/WebAssembly/wasi-sdk/releases/download/$WASI_SDK_TAG/$WASI_SDK_ARCHIVE.tar.gz"
+          echo "$WASI_SDK_SHA256  $RUNNER_TEMP/wasi-sdk.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/wasi-sdk.tar.gz" -C "$RUNNER_TEMP"
           [ -x "$RUNNER_TEMP/$WASI_SDK_ARCHIVE/bin/clang" ] || { echo "the archive did not yield bin/clang"; ls "$RUNNER_TEMP"; exit 1; }
           echo "WASI_SDK=$RUNNER_TEMP/$WASI_SDK_ARCHIVE" >> "$GITHUB_ENV"
 
+      # The book's stylesheets ask for Times New Roman, Arial and Courier
+      # New; where those are not, the engine takes the Liberation fonts,
+      # which have their widths -- so the book of a release is set in fonts
+      # anyone may hand on (the SIL Open Font License), from the packages
+      # of the runner's own system. DejaVu for a character those have not.
+      - name: The Liberation fonts
+        if: needs.plan.outputs.page == 'build'
+        run: |
+          set -e
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q fonts-liberation fonts-dejavu-core > /dev/null
+          find /usr/share/fonts -iname 'Liberation*' -o -iname 'DejaVu*' | sort
+
       # the program that sets the book: the dazzle of the pinned commit
       - name: dazzle, the program
+        if: needs.plan.outputs.page == 'build'
         run: |
           set -e
           cd dazzle
           scaly build "packages/dazzle/$(tools/version.sh dazzle)/programs/dazzle.scaly" --release -o "$RUNNER_TEMP/dazzle"
-          "$RUNNER_TEMP/dazzle" -v || true
+          ls -l "$RUNNER_TEMP/dazzle"
 
       - name: The page, the web archive, the book
+        if: needs.plan.outputs.page == 'build'
         env:
           RELEASE_SKIP: ${{ inputs.skip }}
+          # (a runner whose fonts did not come stops here: no book in the fourteen standard fonts)
+          RELEASE_BOOK_FONTS: Liberation
         run: |
           set -e
           uname -a
@@ -151,31 +277,25 @@ jobs:
         with:
           name: page
           path: page/
-          retention-days: 1
+          retention-days: 3
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v7
+        if: needs.plan.outputs.page == 'build'
         with:
           name: assets-web
           path: assets/
-          retention-days: 1
+          retention-days: 3
           if-no-files-found: error
 
   program:
     name: ${{ matrix.system }}
-    needs: page
+    needs: [plan, page]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { system: linux-x86_64,   runner: ubuntu-24.04 }
-          - { system: linux-aarch64,  runner: ubuntu-24.04-arm }
-          - { system: darwin-arm64,   runner: macos-26 }
-          - { system: darwin-x86_64,  runner: macos-15-intel }
-          - { system: windows-x86_64, runner: windows-2025,   installer: LLVM-21.1.8-win64.exe }
-          - { system: windows-arm64,  runner: windows-11-arm, installer: LLVM-21.1.8-woa64.exe }
+      matrix: ${{ fromJSON(needs.plan.outputs.legs) }}
     steps:
       - uses: actions/checkout@v5
 
@@ -307,26 +427,22 @@ jobs:
         with:
           name: assets-${{ matrix.system }}
           path: dist/
-          retention-days: 1
+          retention-days: 3
           if-no-files-found: error
 
   # A machine that has built nothing: no Scaly, no compiler asked for, no
   # checkout of dazzle. The installer, the archive, node.
   fresh:
     name: fresh, ${{ matrix.system }}
-    needs: program
+    needs: [plan, page, program]
+    # a leg that failed takes its own proof with it, and no other: where
+    # the archive of a system was not built, its proof finds none and fails
+    if: ${{ !cancelled() && needs.page.result == 'success' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { system: linux-x86_64,   runner: ubuntu-24.04 }
-          - { system: linux-aarch64,  runner: ubuntu-24.04-arm }
-          - { system: darwin-arm64,   runner: macos-26 }
-          - { system: darwin-x86_64,  runner: macos-15-intel }
-          - { system: windows-x86_64, runner: windows-2025 }
-          - { system: windows-arm64,  runner: windows-11-arm }
+      matrix: ${{ fromJSON(needs.plan.outputs.legs) }}
     steps:
       # (the installer and the test, and nothing else of the tree)
       - uses: actions/checkout@v5
@@ -430,11 +546,31 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "the uninstall failed ($LASTEXITCODE)" }
           if (Test-Path $env:DAZY_PREFIX) { Get-ChildItem -Force $env:DAZY_PREFIX; throw "something was left" }
 
+      # what `publish` asks for before it lays an archive out: that it
+      # was installed and used here (the checksum of what was proved)
+      - name: Proved
+        shell: bash
+        run: |
+          set -e
+          mkdir -p proved
+          cat base/*.sha256 > "proved/proved-${{ matrix.system }}"
+          cat "proved/proved-${{ matrix.system }}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: proved-${{ matrix.system }}
+          path: proved/
+          retention-days: 3
+          if-no-files-found: error
+
   publish:
     name: publish
-    if: ${{ inputs.publish }}
-    needs: [page, program, fresh]
-    runs-on: ubuntu-latest
+    needs: [plan, page, program, fresh]
+    # (a leg that failed does not take the release with it where `without`
+    # names it: what is asked for is decided below, by what was proved)
+    if: ${{ !cancelled() && inputs.publish && needs.page.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: write
       actions: write
@@ -445,23 +581,69 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: proved-*
+          path: proofs
+          merge-multiple: true
+
       - name: The release
         env:
           GH_TOKEN: ${{ github.token }}
+          ONLY: ${{ inputs.only }}
+          WITHOUT: ${{ inputs.without }}
         run: |
           set -e
-          ls -l dist
+          repo="${{ github.repository }}"
+          tag="${{ needs.plan.outputs.tag }}"
           sha="${{ github.sha }}"
-          web="$(ls dist | grep -E '^dazy-.*-web\.zip$')"
-          tag="$(echo "$web" | sed -E 's/^dazy-([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]+)-web\.zip$/\1/')"
-          [ -n "$tag" ] && [ "${tag##*-}" = "${sha:0:7}" ] || { echo "no tag of commit ${sha:0:7} out of $web"; exit 1; }
-          # all of it, or nothing: six applications, the web archive, the book, a checksum beside each
-          for one in darwin-arm64.tar.gz darwin-x86_64.tar.gz linux-x86_64.tar.gz linux-aarch64.tar.gz windows-x86_64.zip windows-arm64.zip web.zip book.pdf; do
-            [ -f "dist/dazy-$tag-$one" ] && [ -f "dist/dazy-$tag-$one.sha256" ] || { echo "dazy-$tag-$one or its checksum is missing"; exit 1; }
-            ( cd dist && sha256sum -c "dazy-$tag-$one.sha256" )
+          mkdir -p dist proofs up
+          ls -l dist proofs
+          archive() { case "$1" in windows-*) echo "dazy-$tag-$1.zip" ;; *) echo "dazy-$tag-$1.tar.gz" ;; esac; }
+          taken() { # a file of this run with its checksum, held against it
+            [ -f "dist/$1" ] && [ -f "dist/$1.sha256" ] || return 1
+            ( cd dist && sha256sum -c "$1.sha256" ) || return 1
+            cp "dist/$1" "dist/$1.sha256" up/
+          }
+
+          # ---- what is laid out: of the systems only what was PROVED --
+          # built, and installed and used on a machine that built nothing
+          for system in ${ONLY:-$SYSTEMS}; do
+            if [ -f "proofs/proved-$system" ] && taken "$(archive "$system")"; then
+              echo "$system: built and proved"
+            elif case " $WITHOUT " in *" $system "*) true ;; *) false ;; esac; then
+              echo "::warning::$system is not in this release: its leg did not pass, and the release is laid out without it (handed in later: re-run the failed jobs, or a run with only=$system at the tag $tag)"
+            else
+              echo "$system was not built and proved: nothing is laid out (re-run the failed jobs; or dispatch with without=$system)"; exit 1
+            fi
           done
-          unzip -p "dist/$web" VERSION > built
-          cat built
+          if [ -z "$ONLY" ]; then
+            for one in "dazy-$tag-web.zip" "dazy-$tag-book.pdf"; do
+              taken "$one" || { echo "$one or its checksum is missing"; exit 1; }
+            done
+            ls up | grep -q -E "^dazy-$tag-(darwin|linux|windows)-" || { echo "no application was built and proved: nothing is laid out"; exit 1; }
+          fi
+          [ -n "$(ls up)" ] || { echo "nothing to lay out"; exit 1; }
+
+          # ---- onto the release: a new one is a prerelease until all hangs on it
+          if gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then there=1; else there=""; fi
+          if [ -n "$ONLY" ] && [ -z "$there" ]; then echo "there is no release $tag to hand $ONLY in to"; exit 1; fi
+          if [ -z "$there" ]; then
+            gh release create "$tag" --repo "$repo" --target "$sha" --prerelease --title "dazy $tag" --notes "Being laid out."
+          fi
+          gh release upload "$tag" up/* --repo "$repo" --clobber
+
+          # ---- what it says: written from what hangs on it NOW, so a
+          # system handed in later is said from then on
+          gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name' | sort > hanging
+          cat hanging
+          gh release download "$tag" --repo "$repo" --pattern "dazy-$tag-web.zip" --dir had
+          unzip -p "had/dazy-$tag-web.zip" VERSION > built
+          has=""; lacks=""
+          for system in $SYSTEMS; do
+            if grep -q -x "$(archive "$system")" hanging; then has="$has \`$system\`,"; else lacks="$lacks \`$system\`,"; fi
+          done
+          has="${has%,}"; has="${has# }"; lacks="${lacks%,}"
           {
             echo "dazy, ready to use with nothing built."
             echo
@@ -470,11 +652,15 @@ jobs:
             echo '    curl -fsSL https://raw.githubusercontent.com/rschleitzer/dazy/main/install.sh | sh        # macOS, Linux'
             echo '    irm https://raw.githubusercontent.com/rschleitzer/dazy/main/install.ps1 | iex             # Windows'
             echo
-            echo "or by hand: unpack the archive of your system (\`darwin-arm64\`, \`darwin-x86_64\`, \`linux-x86_64\`, \`linux-aarch64\`, \`windows-x86_64\`, \`windows-arm64\`) and start \`dazy <directory>\` in it. The programs are not signed; the README says what that means."
+            echo "or by hand: unpack the archive of your system ($has) and start \`dazy <directory>\` in it. The programs are not signed; the README says what that means."
+            if [ -n "$lacks" ]; then
+              echo
+              echo "**Not in this release yet:**$lacks. No machine to build it on was to be had when the release was laid out; it is handed in. Until then the installer finds no archive for that system here: \`DAZY_VERSION=<the release before>\` takes an older one, and dazy is built from its sources in three commands (README)."
+            fi
             echo
             echo "**\`dazy-$tag-web.zip\`** -- the editor for a web page, ready to be served: the core (\`core.wasm\`, \`core.mjs\`), the editor's modules, and beside them the engine they were built against (\`engine.wasm\`, \`engine.mjs\`, \`pages.mjs\`, \`wasi.mjs\`, \`library.mjs\`, \`dazzle.wasm\` with \`run.mjs\`) and the language server for DSSSL (\`dssslls.wasm\`, \`dssslls.mjs\`). The files lie where they lay in the releases before."
             echo
-            echo "**\`dazy-$tag-book.pdf\`** -- The dazy Book."
+            echo "**\`dazy-$tag-book.pdf\`** -- The dazy Book, set by the engine of this release on Linux, in the Liberation fonts."
             echo
             echo "Built by the release workflow from:"
             echo
@@ -482,11 +668,14 @@ jobs:
             echo
             echo "The licences of the four lie in every archive, a checksum beside each file."
           } > notes.md
-          gh release create "$tag" --repo "${{ github.repository }}" --target "$sha" --prerelease \
-            --title "dazy $tag" --notes-file notes.md 2> /dev/null || true
-          gh release upload "$tag" dist/* --repo "${{ github.repository }}" --clobber
-          gh release view "$tag" --repo "${{ github.repository }}" --json assets --jq '.assets[].name'
-          gh release edit "$tag" --repo "${{ github.repository }}" --prerelease=false --latest
-          # the pages to try it on, with this release's book beside them (a
-          # release this token makes starts no workflow by itself)
-          gh workflow run pages.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" || echo "the pages are not built: start the workflow pages by hand"
+          cat notes.md
+          gh release edit "$tag" --repo "$repo" --notes-file notes.md
+
+          # ---- a release laid out by this run is the latest from here on;
+          # one that systems were handed in to stays what it was
+          if [ -z "$ONLY" ]; then
+            gh release edit "$tag" --repo "$repo" --prerelease=false --latest
+            # the pages to try it on, with this release's book beside them (a
+            # release this token makes starts no workflow by itself)
+            gh workflow run pages.yml --repo "$repo" --ref "${{ github.ref_name }}" || echo "the pages are not built: start the workflow pages by hand"
+          fi
