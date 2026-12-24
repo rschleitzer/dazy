@@ -1042,9 +1042,38 @@ the first taken. `catalogue_of` is all of it as one thing to write down
 declared, its tips and roles --, for who wants it as JSON beside a
 document type. Held in `tests/web/hints.mjs` -- the handles the hints of
 the letter make are those written by hand for it, and an editor that has
-nothing but them makes bold, a list and a table -- and by
-`Check.test_hints`. Not here: no icon is drawn, and no bar is made of the
-roles' own icons; a role that depends on where the caret is (of several
+nothing but them makes bold, a list and a table; DocBook's hints laid
+under the book of the fixtures make the handles written by hand for
+DocBook; every role has its icon -- and by
+`Check.test_hints`. THE ROLES HAVE ICONS (`web/icons.mjs`, `icons` of
+`element_bar`): a heavy B, a slanted I, an x with a small 2 under it or
+over it, two angles for code, three lines behind three dots or behind
+1 2 3 -- pictures of sixteen by sixteen in the colour of the text, one
+for every role of the vocabulary. In the application's bar what a hand
+calls bold, italic, low, high or code has a button with its icon before
+the elements by their names -- also one told by the value of an
+attribute, which has no button by its name: bold, DocBook's `emphasis`
+with a `role` --; it is the editor's mark of that name, pressed where the
+caret is in it, and with nothing selected its element comes in empty and
+the caret has its shape at once. An element that is such a mark by its
+name alone has no second button, and the button of a list shows the
+list's icon; the name and the tip are said where the pointer rests.
+DOCBOOK HAS HINTS OF ITS OWN (`app/handles/docbook.ed`): processing
+instructions and nothing else, no declaration of DocBook in it and none
+changed -- tips for some hundred of its elements and for the attributes a
+hand sets, each saying when the element is taken and not the one beside
+it, and the roles: `emphasis` italic and with its `role` bold,
+`subscript`, `superscript`, `code`, `para`, the two lists and their item,
+the headings of `sect1` to `sect5` and of `section`, what keeps its
+lines. The application lays them under every DocBook document whose
+document type says nothing itself (`under` of `hints_of`, `lines_of`), as
+it lays DocBook's handles: read leniently there -- a hint about what a
+version of DocBook has not is passed over, not said --, and held against
+the document type all the same; a document type that wants them among
+its declarations takes the file in as a parameter entity. Against
+DocBook 5.0 none of its 144 hints is passed over. Not here: an icon in
+the bar for a role that is no mark and no list (the heading, the table),
+and in the bar out of the handles; a role that depends on where the caret is (of several
 candidates the preferred is the role everywhere); a list told by the
 value of an attribute, and a table whose rows are not its children
 (CALS: the handles say what is between) -- both are read and checked,

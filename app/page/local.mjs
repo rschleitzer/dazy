@@ -25,7 +25,8 @@ import { path_bar } from './path.mjs';
 import { tree_panel } from './tree.mjs';
 import { words } from './words.mjs';
 import { finder } from './find.mjs';
-import { hints_of, tips_of } from './hints.mjs';
+import { hints_of, tips_of, lines_of } from './hints.mjs';
+import { icons_of } from './icons.mjs';
 
 const said = document.getElementById('said');
 const state = document.getElementById('state');
@@ -109,18 +110,23 @@ try {
     // made, which opens the document again: an editor has its handles
     // from its beginning. What is wrong with a hint is said in the
     // console, and counted in the bar.
+    // A DocBook document whose document type says nothing has DocBook's
+    // (`handles/docbook.ed`: no declaration, hints alone), as it has
+    // DocBook's handles.
     let hints = null;
-    if ((await core.open(name, { declaration })).status === 0) hints = await hints_of(core);
+    const docbook = DOCBOOK.has((/<!DOCTYPE\s+([^\s>\[]+)/.exec(text) ?? [])[1]);
+    const laid_under = docbook ? lines_of(await (await fetch('handles/docbook.ed')).text()) : null;
+    if ((await core.open(name, { declaration })).status === 0) hints = await hints_of(core, { under: laid_under });
     if (hints) {
-      const under = hints.handles;
-      for (const key of ['marks', 'lists', 'roles', 'asked', 'enter']) if (under[key] || handles[key]) handles[key] = { ...(under[key] ?? {}), ...(handles[key] ?? {}) };
-      handles = { ...under, ...handles };
+      const made = hints.handles;
+      for (const key of ['marks', 'lists', 'roles', 'asked', 'enter']) if (made[key] || handles[key]) handles[key] = { ...(made[key] ?? {}), ...(handles[key] ?? {}) };
+      handles = { ...made, ...handles };
       const wrong = hints.errors.length + hints.warnings.length;
       for (const line of hints.errors) console.error('hint: ' + line);
       for (const line of [...hints.warnings, ...hints.left.map(l => 'nothing is made of ' + l)]) console.warn('hint: ' + line);
-      handles_said += `; the document type's hints${wrong > 0 ? ` (${wrong} of them to look at: the console)` : ''}`;
+      handles_said += `; ${hints.own ? 'the document type\'s hints' : 'hints: DocBook\'s'}${wrong > 0 ? ` (${wrong} of them to look at: the console)` : ''}`;
     }
-    const tips = tips_of(hints);
+    const tips = tips_of(hints), icons = icons_of(hints, handles);
     // (what is in no language of its own is in the one `?language=` names,
     // or the handles; without either, in that of the first dictionary)
     const spelling = { ...(handles.spelling ?? {}), ...(asked.get('language') ? { rest: asked.get('language') } : {}) };
@@ -157,7 +163,7 @@ try {
     const bar_told = [];
     const path = path_bar(document.getElementById('path'), editor, view, told, { asked: asked_for, used: !pretended, selected: !pretended, over: !pretended, tips });
     if (pretended) bar(document.getElementById('bar'), editor, view, handles, bar_told, { history: false });
-    else element_bar(document.getElementById('bar'), editor, view, bar_told, { handles, history: false, path, tips });
+    else element_bar(document.getElementById('bar'), editor, view, bar_told, { handles, history: false, path, tips, icons });
     told.push(...bar_told);
 
     // THE STRUCTURE beside the pages (the button shows and hides it; a

@@ -3,13 +3,17 @@
 // document type, held against it, and made the editor's handles and the
 // tips of a list to choose from.
 //
-//   node hints.mjs <core-dir> <engine-dir> <data-dir>
+//   node hints.mjs <core-dir> <engine-dir> <data-dir> [<docbook.ed> <docbook.json>]
 //
 // The letter, with a document type that says what its elements are for --
 // in a file of its own, as a document type is: the hints are read where
 // the declarations are. The handles they make are held against those
 // written by hand for the same document type (letter.json), and an editor
 // that has nothing but them makes bold, a list and a table.
+// With the two files of the application: DocBook's hints, laid under a
+// DocBook document whose document type says nothing -- held against the
+// document type of the fixture, which has a part of DocBook's elements --,
+// and the icons of their roles.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -25,7 +29,9 @@ const core_wasi = await load(core_dir, 'wasi.mjs');
 const { Engine } = await load(engine_dir, 'engine.mjs');
 const engine_wasi = await load(engine_dir, 'wasi.mjs');
 const { Editor, prolog_of } = await load(core_dir, 'editor.mjs');
-const { hints_of, read_hints, handles_of, tips_of, parse_hint, catalogue_of, ROLES } = await load(core_dir, 'hints.mjs');
+const { hints_of, read_hints, handles_of, tips_of, parse_hint, catalogue_of, lines_of, ROLES } = await load(core_dir, 'hints.mjs');
+const { icons_of, ICONS } = await load(core_dir, 'icons.mjs');
+const [ed_path, docbook_handles_path] = process.argv.slice(5, 7);
 
 const failures = [];
 let checks = 0, failed = 0;
@@ -105,7 +111,7 @@ check(elements.length === 14 && declared.p.content === 'mixed' && declared.ul.co
   `the elements the document type declares, with what each holds: ${elements.map(e => `${e.name}:${e.content}(${e.holds})`).join(' ')}`);
 
 const hints = await hints_of(core);
-check(hints.version === 1, 'the version of the vocabulary');
+check(hints.version === 1 && hints.own === true && hints.passed === 0, 'the version of the vocabulary; and they are the document type\'s own');
 // ---- the tips ----
 const tips = tips_of(hints);
 check(tips.element('b') === 'Heavy: what must not be missed' && tips.element('p') === 'A paragraph of the letter' && tips.element('br') === null && tips.element('nope') === null, 'the tip of an element; none where none is said');
@@ -217,9 +223,61 @@ check(hints.left.length === 1 && hints.left[0].startsWith('quote'), `and what no
   check(ROLES.inline.length === 8 && ROLES.block.length === 12, 'the roles of the vocabulary');
 }
 
+// ---- the icons of the roles ----
+{
+  check([...ROLES.inline, ...ROLES.block].every(role => typeof ICONS[role] === 'string' && ICONS[role].startsWith('<svg ') && ICONS[role].endsWith('</svg>') && !/(\s[\w-]+=)"[^"]*"[^<>]*\1"/.test(ICONS[role])),
+    'every role has an icon: a picture as text, no attribute said twice');
+  const icons = icons_of(hints, hints.handles);
+  check(icons.marks.map(m => m.handle).join() === 'bold,italic' && icons.marks[0].plain && icons.marks[0].element === 'b' && icons.marks[0].svg === ICONS.bold
+    && icons.marks[0].title === 'bold (b): Heavy: what must not be missed', `the marks that are roles, with their icons and what they are: ${JSON.stringify(icons.marks.map(m => m.title))}`);
+  check(icons.element('ul') === ICONS['list-unordered'] && icons.element('ol') === ICONS['list-ordered'] && icons.element('br') === null && icons_of(null) === null, 'the icon of a list, by its element; none without a role');
+  const other = read_hints(['ed element="b" role="bold" icon="heading"'], { elements });
+  check(icons_of(other, { marks: { bold: 'b' } }).marks[0].svg === ICONS.heading, 'a hint may name another icon than its role\'s');
+}
+
+// ---- DocBook's hints, laid under a DocBook document whose document type says nothing ----
+if (ed_path) {
+  const text = readFileSync(resolve(ed_path), 'utf8'), under = lines_of(text);
+  check(under.length > 100 && under[0] === 'ed-version 1' && under.every(l => /^ed(-version)? /.test(l)) && lines_of('<!-- <?ed element="x" tip="in a comment"?> --><?ed element="b"\n  tip="two lines"?><?other x?>').join('|') === 'ed element="b" tip="two lines"',
+    `the processing instructions of a file of hints, its comments passed over: ${under.length}`);
+  const docbook = core_given();
+  await docbook.open('docbook.xml', { declaration: 'xml.dcl' });
+  const laid = await hints_of(docbook, { under });
+  check(laid.own === false && laid.errors.length === 0 && laid.warnings.length === 0 && laid.left.length === 0 && laid.passed > 0,
+    `held against the fixture's document type: nothing wrong, ${laid.passed} about what it has not passed over -- ${[...laid.errors, ...laid.warnings, ...laid.left].join(' / ').slice(0, 300)}`);
+  const by_hand = JSON.parse(readFileSync(resolve(docbook_handles_path), 'utf8'));
+  const made = laid.handles;
+  check(made.paragraph === by_hand.paragraph && JSON.stringify(made.lists) === JSON.stringify(by_hand.lists) && JSON.stringify(made.enter) === JSON.stringify(by_hand.enter)
+    && made.marks.italic === by_hand.marks.italic && JSON.stringify(made.marks.bold) === JSON.stringify(by_hand.marks.bold) && made.marks.code === by_hand.marks.code && made.marks.sub === 'subscript'
+    && made.sections.title === by_hand.sections.title && by_hand.sections.levels.flat().join().includes(made.sections.levels.flat().join()),
+    `the handles they make are those written by hand for DocBook, and "sub" more: ${JSON.stringify(made).slice(0, 400)}`);
+  const tips = tips_of(laid);
+  check(tips.element('para').startsWith('A paragraph') && tips.element('listitem', 'varlistentry').startsWith('What is said of the term') && tips.element('listitem', 'itemizedlist').startsWith('An item of a list') && tips.attribute('emphasis', 'role') !== null,
+    'the tips of DocBook\'s elements');
+  // (the hints of a document type of its own are not mixed with them)
+  check((await hints_of(core, { under })).own === true && (await hints_of(core, { under })).handles.paragraph === 'p', 'a document type that says something itself has its own, and not these');
+  // an editor with the handles written by hand over those: the mark "sub", and the icons
+  const handles = { ...made, ...by_hand, marks: { ...made.marks, ...by_hand.marks } };
+  const icons = icons_of(laid, handles);
+  check(icons.marks.map(m => m.handle).join() === 'bold,italic,sub,code' && !icons.marks[0].plain && icons.marks[0].element === 'emphasis' && icons.marks[0].title.startsWith('bold (emphasis role="strong")')
+    && icons.element('itemizedlist') === ICONS['list-unordered'] && icons.element('orderedlist') === ICONS['list-ordered'],
+    `the icons of DocBook's roles: ${icons.marks.map(m => m.title.slice(0, 30)).join(' | ')}`);
+  const engine = new Engine(engine_module, { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: new engine_wasi.MemoryFiles(files) });
+  const editor = new Editor({ core: docbook, engine, prolog: prolog_of(text_of('/work/docbook.xml')), stylesheet: 'docbook.dsl', declaration: 'xml.dcl', exact: true, ...handles });
+  check((await editor.open('docbook.xml')).status === 0, 'the book opened by an editor with them');
+  let para = -1;
+  for (let e = 0, n = await docbook.elements(); e < n && para < 0; e++) { const node = await docbook.element_node(e); if (await docbook.name(node) === 'para' && (await docbook.xml(node)).includes('H<subscript>2</subscript>O')) para = node; }
+  const whole = await docbook.xml(para);
+  await docbook.keep(0, para, 1, true); await docbook.keep(1, para, 1, true);
+  const upright = await editor.caret();
+  check(await editor.toggle('sub') && (await docbook.xml(para)).includes('<subscript/>') && (await editor.marks_now()).sub === true && (await editor.caret()).ink?.height < (upright.ink?.height ?? upright.height),
+    `the mark "sub" of the hints, switched with nothing selected: its element, and the caret small -- ${(await docbook.xml(para)).slice(0, 50)}`);
+  check(await editor.toggle('sub') && await docbook.xml(para) === whole, 'and gone again');
+}
+
 if (failed > 0) {
   console.log(`dazy-hints: FAIL -- ${failed} of ${checks}`);
   for (const text of failures) console.log(text);
   process.exit(1);
 }
-console.log(`dazy-hints: PASS (${checks} checks: the processing instructions "ed" of a document type read with it, where its declarations are; the tip of an element, of one in a context, of an attribute and of a value; ${mistakes.length} hints that name what is not declared or say what the vocabulary has not, each refused and said; the handles the roles make held against those written by hand, and an editor that has nothing but them makes bold, a list and a table; what the roles need of each other; the catalogue as JSON)`);
+console.log(`dazy-hints: PASS (${checks} checks: the processing instructions "ed" of a document type read with it, where its declarations are; the tip of an element, of one in a context, of an attribute and of a value; ${mistakes.length} hints that name what is not declared or say what the vocabulary has not, each refused and said; the handles the roles make held against those written by hand, and an editor that has nothing but them makes bold, a list and a table; what the roles need of each other; the catalogue as JSON; an icon for every role${ed_path ? '; DocBook\'s hints laid under a DocBook document, held against its document type, with the handles and the icons they make' : ''})`);

@@ -40,6 +40,8 @@
 // show (`tips_of`).
 //
 //   const hints = await hints_of(core);      // null: the document type says nothing
+//   const hints = await hints_of(core, { under: lines_of(text) });
+//                                             // ... then those of a file laid under it
 //   hints.errors, hints.warnings              // what is wrong with them, a line each
 //   new Editor({ ..., ...hints.handles })     // what a hand calls the elements
 //   path_bar(..., { tips: tips_of(hints) })
@@ -97,14 +99,20 @@ export function parse_hint(line) {
 //   attributes  { element: { attribute: { tip, values: { value: tip } } } }
 //   roles       [{ role, element, attribute, values, context, level, src, icon, preferred, tip }]
 // A hint with a mistake is left out and said in `errors`.
-export function read_hints(lines, { elements = [], attributes = {} } = {}) {
-  const hints = { version: null, elements: {}, attributes: {}, roles: [], errors: [], warnings: [] };
+// `lenient`: for hints that were not written for this document type alone
+// (those of DocBook, laid under whatever version a document has) -- one
+// about an element or an attribute that is not declared is passed over
+// and counted (`passed`), not said.
+export function read_hints(lines, { elements = [], attributes = {}, lenient = false } = {}) {
+  const hints = { version: null, elements: {}, attributes: {}, roles: [], errors: [], warnings: [], passed: 0 };
   const declared = new Map(elements.map(e => [e.name, e]));
   const takes = (parent, child) => { const p = declared.get(parent); return !!p && (p.content === 'any' || p.holds.includes(child)); };
   const attribute = (element, name) => (attributes[element] ?? []).find(a => a.name === name) ?? null;
   for (const line of lines) {
     const { target, given, rest, wrong } = parse_hint(line);
     const refuse = why => hints.errors.push(`<?${line.trim()}?>: ${why}`);
+    // (what is not declared: a mistake, or not of this version)
+    const absent = why => { if (lenient) hints.passed++; else refuse(why); };
     if (target === 'ed-version') {
       if (!/^\d+$/.test(rest)) refuse('a version is a number');
       else if (Number(rest) !== VERSION) refuse(`version ${rest} of the hints is not read here (${VERSION} is)`);
@@ -116,8 +124,8 @@ export function read_hints(lines, { elements = [], attributes = {} } = {}) {
     const { element, attlist, attr, value, context, tip, role, level, src, icon, preferred } = given;
     if ((element === undefined) === (attlist === undefined)) { refuse('a hint is about an element OR about an attribute of one (element=, or attlist= with attr=)'); continue; }
     const about = element ?? attlist;
-    if (!declared.has(about)) { refuse(`no element "${about}" is declared`); continue; }
-    if (attr !== undefined && !attribute(about, attr)) { refuse(`"${about}" has no attribute "${attr}"`); continue; }
+    if (!declared.has(about)) { absent(`no element "${about}" is declared`); continue; }
+    if (attr !== undefined && !attribute(about, attr)) { absent(`"${about}" has no attribute "${attr}"`); continue; }
     if (value !== undefined && attr === undefined) { refuse('a value is a value of an attribute (attr=)'); continue; }
     if (value !== undefined && attribute(about, attr).tokens && !attribute(about, attr).tokens.includes(value)) { refuse(`"${value}" is no value "${attr}" of "${about}" is declared to take`); continue; }
 
@@ -138,8 +146,8 @@ export function read_hints(lines, { elements = [], attributes = {} } = {}) {
 
     // ---- about an element ----
     if (context !== undefined) {
-      if (!declared.has(context)) { refuse(`no element "${context}" is declared`); continue; }
-      if (!takes(context, element)) { refuse(`"${context}" does not take "${element}"`); continue; }
+      if (!declared.has(context)) { absent(`no element "${context}" is declared`); continue; }
+      if (!takes(context, element)) { absent(`"${context}" does not take "${element}"`); continue; }
     }
     if (tip === undefined && role === undefined) { refuse('it says nothing (tip= or role=)'); continue; }
     if (role === undefined) {
@@ -304,11 +312,21 @@ export function tips_of(hints) {
   };
 }
 
+// The processing instructions `ed` of a text -- a file of hints, a piece
+// of a document type --, each as Core `hints` says one.
+export function lines_of(text) {
+  return [...text.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<\?(ed(?:-[\w.-]+)?(?:\s[\s\S]*?)?)\?>/g)].map(found => found[1].replace(/\s+/g, ' ').trim());
+}
+
 // The hints of the document type a core has open: read, held against it,
 // with the handles they make (`handles`, `left`). Null where the document
-// type says none.
-export async function hints_of(core) {
-  const lines = await core.hints();
+// type says none. `under`: hints laid under a document type that says
+// none itself (lines, as `lines_of` gives them) -- read leniently, and
+// `own` is false then.
+export async function hints_of(core, { under = null } = {}) {
+  let lines = await core.hints();
+  const own = lines.length > 0;
+  if (!own && under) lines = under;
   if (lines.length === 0) return null;
   const elements = await core.elements_declared();
   const names = new Set(elements.map(e => e.name));
@@ -319,8 +337,8 @@ export async function hints_of(core) {
     for (const name of [given.element, given.attlist])
       if (name !== undefined && names.has(name) && !(name in attributes)) attributes[name] = await core.declared_named(name);
   }
-  const hints = read_hints(lines, { elements, attributes });
-  return { ...hints, ...handles_of(hints, { elements, attributes }) };
+  const hints = read_hints(lines, { elements, attributes, lenient: !own });
+  return { ...hints, ...handles_of(hints, { elements, attributes }), own };
 }
 
 // THE CATALOGUE of a document type for who edits its documents, as one
@@ -328,8 +346,8 @@ export async function hints_of(core) {
 // attributes as they are declared, its tips and what a hand calls it.
 // Where in an element another may stand is not in it: that is the
 // parser's automaton, asked at a place (Core `catalogue`).
-export async function catalogue_of(core) {
-  const hints = await hints_of(core) ?? { version: null, elements: {}, attributes: {}, roles: [], errors: [], warnings: [], handles: {}, left: [] };
+export async function catalogue_of(core, given = {}) {
+  const hints = await hints_of(core, given) ?? { version: null, elements: {}, attributes: {}, roles: [], errors: [], warnings: [], handles: {}, left: [] };
   const elements = {};
   for (const { name, content, holds } of await core.elements_declared()) {
     const told = hints.attributes[name] ?? {};

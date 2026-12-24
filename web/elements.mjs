@@ -44,6 +44,15 @@
 // among them (`tips_of` of web/hints.mjs): a button has its element's tip
 // where the pointer rests on it, and the list of the field says it
 // beside the name.
+// `icons`: the icons of the document type's ROLES (`icons_of` of
+// web/icons.mjs). What a hand calls bold, italic, low, high or code has a
+// button with its icon before the elements by their names -- also one
+// that is told by the value of an attribute, which has no button by its
+// name: bold, DocBook's `emphasis` with a `role` --, pressed where the
+// caret is in it; it is the editor's mark of that name (`toggle`), and an
+// element that is such a mark by its name alone has no second button. A
+// list's button shows the list's icon. The name is said where the
+// pointer rests.
 // A button keeps the keys where they are; the field takes them while it is
 // typed in and gives them back.
 
@@ -56,12 +65,14 @@ const STYLE = `
 .dazy-elements button[aria-disabled="true"] { color: #aaa; border-color: #ddd; background: #f6f6f8; }
 .dazy-elements input.element { width: 9em; padding: 2px 5px; border: 1px solid #b5b5bd; border-radius: 4px; }
 .dazy-elements input.element.wrong { border-color: #c0392b; background: #fdf0ee; }
+.dazy-elements button.icon { padding: 1px 5px; line-height: 0; }
+.dazy-elements button.icon svg { width: 18px; height: 18px; vertical-align: middle; }
 .dazy-elements .apart { width: 1px; align-self: stretch; background: #c8c8d0; margin: 0 3px; }
 `;
 
 let lists = 0;
 
-export function element_bar(element, editor, view, told, { handles = {}, history = true, path = null, tips = null } = {}) {
+export function element_bar(element, editor, view, told, { handles = {}, history = true, path = null, tips = null, icons = null } = {}) {
   if (!document.getElementById('dazy-elements-style')) {
     const style = document.createElement('style');
     style.id = 'dazy-elements-style';
@@ -93,7 +104,13 @@ export function element_bar(element, editor, view, told, { handles = {}, history
     return b;
   };
   // (a button that stands for an element says that element's tip)
-  const named = (b, name) => { const tip = tips?.element(name) ?? null; if (tip) b.title = tip; return b; };
+  // -- and the icon of its role, where it has one: then its name is said with the tip
+  const named = (b, name) => {
+    const tip = tips?.element(name) ?? null, picture = icons?.element(name) ?? null;
+    if (picture) { b.innerHTML = picture; b.classList.add('icon'); b.setAttribute('aria-label', name); }
+    if (tip || picture) b.title = picture ? (tip ? `${name}: ${tip}` : name) : tip;
+    return b;
+  };
   const apart = () => {
     const line = document.createElement('span');
     line.className = 'apart';
@@ -108,6 +125,28 @@ export function element_bar(element, editor, view, told, { handles = {}, history
   // ---- the elements the document uses in text ----
   const in_line = row('inline'), around = row('blocks');
   where = in_line;
+  // ---- what a hand calls them: the roles, by their icons ----
+  const roles = [];
+  for (const mark of icons?.marks ?? []) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'element icon';
+    b.innerHTML = mark.svg;
+    b.title = mark.title;
+    b.setAttribute('aria-label', mark.handle);
+    b.addEventListener('mousedown', event => event.preventDefault());
+    b.addEventListener('click', () => {
+      if (b.getAttribute('aria-disabled') === 'true') return back();
+      // (one that is asked for attributes when it comes in goes the way of its name)
+      if (mark.plain && path && path.asks(mark.element)) return lay(b, mark.element);
+      view.run(() => editor.toggle(mark.handle));
+      return back();
+    });
+    in_line.appendChild(b);
+    roles.push([mark, b]);
+  }
+  // (an element that is such a mark by its name alone has its button there)
+  const with_icon = new Set(roles.filter(([mark]) => mark.plain).map(([mark]) => mark.element));
   const marks = document.createElement('span');
   marks.className = 'marks';
   in_line.appendChild(marks);
@@ -131,7 +170,7 @@ export function element_bar(element, editor, view, told, { handles = {}, history
   field.setAttribute('list', known.id);
   in_line.appendChild(field);
   in_line.appendChild(known);
-  const offer = () => known.replaceChildren(...[...taken].filter(name => !buttons.has(name)).sort().map(name => {
+  const offer = () => known.replaceChildren(...[...taken].filter(name => !buttons.has(name) && !with_icon.has(name)).sort().map(name => {
     const option = new Option(name, name), tip = tips?.element(name) ?? null;
     if (tip) option.label = tip;
     return option;
@@ -245,7 +284,7 @@ export function element_bar(element, editor, view, told, { handles = {}, history
   const tell = async () => {
     // the elements used, each with a button: in the order of the first
     // look, the most used first, and what comes to be used behind them
-    const used = (await editor.used()).filter(entry => entry.text && !blocks.has(entry.name));
+    const used = (await editor.used()).filter(entry => entry.text && !blocks.has(entry.name) && !with_icon.has(entry.name));
     order ??= new Map(used.slice().sort((a, b) => b.count - a.count).map((entry, i) => [entry.name, i]));
     for (const { name } of used) if (!order.has(name)) order.set(name, order.size);
     const names = used.map(entry => entry.name).sort((a, b) => order.get(a) - order.get(b));
@@ -275,6 +314,13 @@ export function element_bar(element, editor, view, told, { handles = {}, history
     for (const [name, b] of buttons) {
       b.setAttribute('aria-pressed', String(now[name]));
       b.setAttribute('aria-disabled', String(!now[name] && !taken.has(name)));
+    }
+    if (roles.length > 0) {
+      const marked = await editor.marks_now();
+      for (const [mark, b] of roles) {
+        b.setAttribute('aria-pressed', String(marked[mark.handle] === true));
+        b.setAttribute('aria-disabled', String(marked[mark.handle] !== true && !taken.has(mark.element)));
+      }
     }
     field.disabled = taken.size === 0;
     if (document.activeElement === field) offer();

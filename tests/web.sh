@@ -39,7 +39,8 @@
 # in a line, the caret shows where it is, what is typed stands there.
 # tests/web/hints.mjs: the processing instructions `ed` of a document type
 # -- tips and what a hand calls its elements -- read with it, held against
-# it, and made the editor's handles.
+# it, and made the editor's handles; DocBook's (app/handles/docbook.ed)
+# laid under a DocBook document; the icons of the roles.
 #
 # The engine: DAZZLE_WEB names a directory with engine.wasm, engine.mjs,
 # library.mjs and wasi.mjs (what dazzle's web/build.sh dazzle <dir> writes);
@@ -119,6 +120,6 @@ links=$?
 "$NODE" --no-warnings tests/web/exact.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
 exact=$?
 # what a document type says to whoever edits its documents
-"$NODE" --no-warnings tests/web/hints.mjs "$WORK/core" "$engine" tests/data
+"$NODE" --no-warnings tests/web/hints.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.ed app/handles/docbook.json
 hints=$?
 [ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]
