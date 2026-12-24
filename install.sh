@@ -131,7 +131,7 @@ else
   from="${BASE:-https://github.com/$REPOSITORY/releases/download/$VERSION}"
   say "fetching $from/$ARCHIVE"
   fetch "$from/$ARCHIVE" "$WORK/$ARCHIVE" \
-    || fail "the release $VERSION has no archive for $SYSTEM ($from/$ARCHIVE): a release before the application was handed out, or a name that is none -- https://github.com/$REPOSITORY/releases lists them"
+    || fail "the release $VERSION has no archive for $SYSTEM ($from/$ARCHIVE): a release before the application was handed out, a name that is none, or a release this system's archive is still to be handed in to -- then run this again later, or take the release before it with DAZY_VERSION=<its name>; https://github.com/$REPOSITORY/releases lists them"
   fetch "$from/$ARCHIVE.sha256" "$WORK/$ARCHIVE.sha256" || fail "no checksum beside the archive ($from/$ARCHIVE.sha256): it is not installed unchecked"
 fi
 want="$(cut -d' ' -f1 < "$WORK/$ARCHIVE.sha256" | tr -d '[:space:]')"

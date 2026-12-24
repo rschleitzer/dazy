@@ -64,6 +64,10 @@ it listens on this machine alone.
   holds it against the checksum published beside it, starts the program
   once, and only then puts it in the place of an older one. Run again, it
   takes a newer release. `dazy --version` says which one is installed.
+  Where the newest release has no archive for this system yet -- a release
+  is laid out without a system no machine was to be had for, and that one
+  is handed in later -- the installer says so and installs nothing: run it
+  again later, or name the release before it with `DAZY_VERSION`.
 - **Gone again**: `curl -fsSL .../install.sh | sh -s -- uninstall`, on
   Windows `$env:DAZY_UNINSTALL = '1'` before the line that installs; or
   remove the directory.

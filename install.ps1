@@ -133,7 +133,7 @@ function Install-Dazy {
             $from = if ($base) { $base } else { "https://github.com/$repository/releases/download/$version" }
             Say "fetching $from/$archive"
             try { Invoke-WebRequest -UseBasicParsing -Uri "$from/$archive" -OutFile $dest }
-            catch { Say "error: the release $version has no archive for $system ($from/$archive): a release before the application was handed out, or a name that is none -- https://github.com/$repository/releases lists them"; return }
+            catch { Say "error: the release $version has no archive for $system ($from/$archive): a release before the application was handed out, a name that is none, or a release this system's archive is still to be handed in to -- then run this again later, or take the release before it with DAZY_VERSION=<its name>; https://github.com/$repository/releases lists them"; return }
             try { Invoke-WebRequest -UseBasicParsing -Uri "$from/$archive.sha256" -OutFile $sumFile }
             catch { Say "error: no checksum beside the archive ($from/$archive.sha256): it is not installed unchecked"; return }
         }
