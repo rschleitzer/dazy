@@ -138,7 +138,8 @@ export class Editor {
     // { element: 'emphasis', attribute: 'role', values: ['strong', 'bold'] }
     // -- the first value is the one written); the mark that is the element
     // alone (italic: 'emphasis') is then the element without that
-    // attribute, and of the marks of one element a text has one. `inline`
+    // attribute, and a text may have both, one element in the other,
+    // each switched by itself (`#kind`). `inline`
     // are marks like these: the many a document type has that are no keys
     // and no buttons, a list to choose from.
     this.told = {};
@@ -223,6 +224,9 @@ export class Editor {
     // marks switched with nothing selected: what is typed next has them
     // the other way than the text it is typed into
     this.pending = new Set();
+    // (the place made for what is typed next, where every place is its
+    // own: see `#turn`)
+    this.made = null;
     // marks with a value set with nothing selected (by what a hand calls
     // them; null: taken away): what is typed next has them so
     this.waiting = new Map();
@@ -567,6 +571,7 @@ export class Editor {
   // pages are set without it.
   async #away() {
     this.pending.clear(); this.waiting.clear();
+    this.made = null;
     if (this.exact && await this.core.hollow_drop()) await this.#renew();
   }
 
@@ -1225,13 +1230,17 @@ export class Editor {
     if (text.length === 0 || !await this.core.kept(FOCUS)) return false;
     // (a selection is never made while a run of typing goes on: every
     // movement ends the run)
-    // (what is typed into an element laid empty for it is one thing with
-    // that element's coming: no group of its own, which would take the
-    // element away)
-    if (!this.typing && !(this.exact && await this.core.hollow() >= 0)) await this.core.group();
+    // (what is typed at a place made for it -- an element laid empty, a
+    // mark parted where the caret stands -- is one thing with that place's
+    // coming: no group of its own, which would take the place away)
+    const placed = this.exact && await this.core.placed();
+    if (!this.typing && !placed) await this.core.group();
     // (between elements the document takes no text, and none is made room
     // for: what comes in there is chosen -- `catalogue`, `make`)
     if (!await this.core.type(text)) return false;
+    // (an element parted for the place and laid again empty between its
+    // halves is one with them again now that it holds text)
+    if (placed) { await this.core.place_typed(); this.made = null; }
     this.typing = true;
     if (this.pending.size > 0 || this.waiting.size > 0) await this.#mark_typed(Array.from(text).length);
     return this.#changed();
@@ -1264,28 +1273,18 @@ export class Editor {
   // what is selected, or taken from it where all of it has it. With
   // nothing selected the document does not change: what is typed next has
   // the mark the other way.
+  // TWO MARKS MAY BE ONE ELEMENT, told apart by an attribute -- italic an
+  // `emphasis`, bold an `emphasis` with a role --, and a text may have
+  // both, one element in the other: each is switched by itself (`#kind`).
   async toggle(handle) {
     const name = handle[0] === '=' ? handle.slice(1) : this.marks[handle];
     if (!name || !await this.core.kept(FOCUS)) return false;
     if (!await this.selected()) {
-      // (Where every place is its own, a mark switched ON comes in as its
-      // element, empty, the caret in it -- with the attribute that makes
-      // it this mark, "bold" an emphasis with its role --, and the caret
-      // shows at once how its text will be set; see `mark_element`. An
-      // element by its name alone has been through this there.)
-      if (this.exact && handle[0] !== '=') {
-        const told = this.told[handle], apart = this.apart[name];
-        const hollow = await this.core.hollow();
-        if (hollow >= 0 && await this.core.name(hollow) === name
-          && (told ? told.values.includes(await this.core.attribute(hollow, told.attribute)) : !apart || await this.core.attribute(hollow, apart) === null)) {
-          await this.core.hollow_drop();
-          return this.#changed();
-        }
-        if (!this.pending.has(handle) && !await this.#has(handle) && await this.core.hollow_lay(name, told ? { [told.attribute]: told.values[0] } : {})) {
-          this.typing = false;
-          return this.#changed();
-        }
-      }
+      // (where every place is its own, the place for what is typed next
+      // is made in the document, and the caret shows at once how its text
+      // will be set; see `#turn`. An element by its name alone has been
+      // through this in `mark_element`.)
+      if (this.exact && handle[0] !== '=') return this.#turn(handle);
       if (!this.pending.delete(handle)) this.pending.add(handle);
       return true;
     }
@@ -1297,27 +1296,123 @@ export class Editor {
     return true;
   }
 
+  // What tells a mark of the handles from the others of its element:
+  // { attribute, values } -- `values` those that make it this mark, the
+  // first the one written; [] for the mark that is the element WITHOUT
+  // the attribute --, null for a mark that has its element to itself (and
+  // for an element by its name alone, `=name`).
+  #kind(handle) {
+    if (handle[0] === '=') return null;
+    const told = this.told[handle], apart = this.apart[this.marks[handle]];
+    return told ? { attribute: told.attribute, values: told.values } : apart ? { attribute: apart, values: [] } : null;
+  }
+
+  // The mark of the handles an element is, by its name and its
+  // attributes; undefined for one that is none.
+  #mark_of(name, attributes = {}) {
+    let plain;
+    for (const [handle, element] of Object.entries(this.marks)) {
+      if (element !== name) continue;
+      const told = this.told[handle];
+      if (!told) plain = handle;
+      else if (told.values.includes(attributes[told.attribute])) return handle;
+    }
+    const apart = this.apart[name];
+    return apart && attributes[apart] !== undefined ? undefined : plain;
+  }
+
   // whether all that is selected has a mark (with nothing selected: what
   // is typed at the caret would have it)
   async #has(handle) {
     // (an element by its name alone, see `mark_element`)
     if (handle[0] === '=') return this.core.marked(handle.slice(1));
-    const name = this.marks[handle], told = this.told[handle];
-    if (told) return told.values.includes(await this.core.mark_value(name, told.attribute));
-    if (!await this.core.marked(name)) return false;
-    return !this.apart[name] || await this.core.mark_value(name, this.apart[name]) === null;
+    const name = this.marks[handle], kind = this.#kind(handle);
+    return kind ? this.core.marked_as(name, kind.attribute, kind.values) : this.core.marked(name);
   }
 
   // a mark laid over what is selected, or taken from it; whether the
   // document changed
   async #put(handle, on) {
     if (handle[0] === '=') return on ? this.core.mark(handle.slice(1)) : this.core.unmark(handle.slice(1));
-    const name = this.marks[handle], told = this.told[handle];
-    if (told) return this.core.mark_attribute(name, told.attribute, on ? told.values[0] : null);
-    if (!on) return this.core.unmark(name);
-    // (the element without what tells its other marks apart)
-    const cleared = this.apart[name] ? await this.core.mark_attribute(name, this.apart[name], null) : false;
-    return await this.core.mark(name) || cleared;
+    const name = this.marks[handle], kind = this.#kind(handle);
+    if (!kind) return on ? this.core.mark(name) : this.core.unmark(name);
+    if (await this.core.mark_as(name, kind.attribute, kind.values, on)) return true;
+    // (A document type that does not take the element in itself: of its
+    // marks a text has one there, and the one laid takes the place of the
+    // other -- the attribute set, or taken.)
+    if (!on || !await this.core.marked(name)) return false;
+    return this.core.mark_attribute(name, kind.attribute, kind.values.length > 0 ? kind.values[0] : null);
+  }
+
+  // THE PLACE FOR WHAT IS TYPED NEXT, MADE REAL (where every place is its
+  // own, with nothing selected). A mark switched there is not remembered
+  // for the next character: the document gets the place that character
+  // will stand in, and caret, bar and path say it at once.
+  //   switched ON   its element comes in empty, the caret in it (with the
+  //                 attribute that makes it this mark, "bold" an emphasis
+  //                 with its role); right behind or before such an
+  //                 element the caret goes INTO that instead
+  //   switched OFF  its element is parted where the caret stands, the
+  //                 caret between the halves -- in what it stood in
+  //                 besides, laid there again empty; at the end of the
+  //                 element the caret just goes out of it
+  // Several of them are ONE place (`this.made`: what was switched off
+  // and on since the caret came here), made anew from where the caret
+  // stood for every switch, so that a mark switched twice is the document
+  // as it was. Typed into, the place is the document's, one thing to take
+  // back with its text; left without a character it goes again as if it
+  // had never been made (`#away`, and the core's `group` before anything
+  // else is done). `id`: a handle, or `=name` for an element by its name
+  // with the attributes `given`. What the document does not take so is
+  // switched for what is typed next as it is elsewhere (`pending`).
+  async #turn(id, given = {}) {
+    // (switched in that other way before: switched back)
+    if (this.pending.delete(id)) return true;
+    const lying = await this.core.placed() && this.made ? this.made : { off: [], on: [] };
+    const next = { off: [...lying.off], on: [...lying.on] };
+    const off = next.off.indexOf(id), on = next.on.findIndex(key => key.id === id);
+    if (off >= 0) next.off.splice(off, 1);
+    else if (on >= 0) next.on.splice(on, 1);
+    else if (await this.#has(id)) next.off.push(id);
+    else next.on.push({ id, given });
+    this.typing = false;
+    if (!await this.#make_place(next)) {
+      await this.#make_place(lying);
+      this.pending.add(id);
+    }
+    await this.#collapse();
+    this.bound = 'before';
+    await this.#renew();
+    return true;
+  }
+
+  // the place made from where the caret stood before one was: false where
+  // the document does not take it (and it is as it was without any)
+  async #make_place(place) {
+    await this.core.hollow_drop();
+    this.made = null;
+    if (place.off.length + place.on.length === 0) return true;
+    const name_of = id => (id[0] === '=' ? id.slice(1) : this.marks[id]);
+    const told = id => { const kind = this.#kind(id); return kind ? [kind.attribute, kind.values] : []; };
+    // (Of two marks that are one element the one without the attribute
+    // comes in first, around the other: as `mark` lays them over a text.)
+    const on = [...place.on], inner = key => (this.#kind(key.id)?.values.length > 0 ? 1 : 0);
+    for (let a = 0; a < on.length; a++)
+      for (let b = a + 1; b < on.length; b++)
+        if (name_of(on[a].id) === name_of(on[b].id) && inner(on[a]) > inner(on[b])) [on[a], on[b]] = [on[b], on[a]];
+    let taken = await this.core.place_begin();
+    for (const id of place.off) taken = taken && await this.core.place_part(name_of(id), ...told(id));
+    for (const key of on) {
+      if (!taken) break;
+      const kind = this.#kind(key.id);
+      if (await this.core.place_enter(name_of(key.id), ...told(key.id))) continue;
+      taken = await this.core.place_lay(name_of(key.id), kind && kind.values.length > 0 ? { [kind.attribute]: kind.values[0] } : key.given);
+    }
+    if (!taken) return false;
+    // (nothing made: the caret went into a mark, or out of one, that
+    // begins or ends where it stood -- there is no place to take away)
+    if (await this.core.place_end()) this.made = place;
+    return true;
   }
 
   // A mark with a value (see `values`) laid over what is selected: a value
@@ -2128,26 +2223,14 @@ export class Editor {
   // such an element, it is laid WITH them, in one step: what a stylesheet
   // makes of an element may need them (a link without what it links to).
   async mark_element(name, attributes = {}) {
-    // (Where every place is its own and nothing is selected, the element
-    // comes in EMPTY, the caret in it: the engine says how such an element
-    // sets its text, and the caret shows it at once -- slanted in an
-    // emphasis -- where a mark switched for what is typed next shows
-    // nothing until a character is typed. Typed into, it is the
-    // document's, one thing to take back with its text; left empty it goes
-    // again as if it had never come -- `#away`, and the core's `group`
-    // before anything else is done. Pressed again, it goes at once. One
-    // the document does not take empty there is switched as before.)
-    if (this.exact && await this.core.kept(FOCUS) && !await this.selected()) {
-      const hollow = await this.core.hollow();
-      if (hollow >= 0 && await this.core.name(hollow) === name) {
-        await this.core.hollow_drop();
-        return this.#changed();
-      }
-      if (!await this.core.marked(name) && await this.core.hollow_lay(name, attributes)) {
-        this.typing = false;
-        return this.#changed();
-      }
-    }
+    // (Where every place is its own and nothing is selected, the place
+    // for what is typed next is made in the document: the element comes
+    // in EMPTY, the caret in it -- the engine says how such an element
+    // sets its text, and the caret shows it at once, slanted in an
+    // emphasis --, or, where the caret stands in one, that is parted
+    // there; see `#turn`. One the document does not take so is switched
+    // as before.)
+    if (this.exact && await this.core.kept(FOCUS) && !await this.selected()) return this.#turn('=' + name, attributes);
     const given = Object.entries(attributes);
     if (given.length === 0 || !await this.selected() || await this.core.marked(name)) return this.toggle('=' + name);
     if (!await this.core.kept(FOCUS)) return false;
@@ -2792,7 +2875,7 @@ export class Editor {
   async copy_rich() {
     const paragraphs = [];
     if (!await this.selected()) return paragraphs;
-    const mark_of = new Map(Object.entries(this.marks).map(([handle, name]) => [name, handle]));
+    // (the marks that are open, undefined for an element that is none)
     const open = [];
     let current = null;
     for (const token of await this.core.selected_tokens()) {
@@ -2802,11 +2885,13 @@ export class Editor {
         paragraphs.push(current);
       } else if (!current) continue;
       else if (token.open !== undefined) {
-        open.push(token.open);
+        // (an element may be one mark or another by an attribute: bold
+        // AND italic is one of them in the other)
+        open.push(this.#mark_of(token.open, token.attributes));
         if (token.open === this.line_break) current.runs.push({ br: true });
       } else if (token.close) open.pop();
       else {
-        const marks = Array.from(new Set(open.map(name => mark_of.get(name)).filter(handle => handle)));
+        const marks = Array.from(new Set(open.filter(handle => handle)));
         current.runs.push({ text: token.text, marks });
       }
     }
@@ -2824,11 +2909,9 @@ export class Editor {
   async #marks_typed(count, wanted) {
     const focus = await this.core.kept(FOCUS);
     await this.core.keep(ANCHOR, focus.holder, focus.at - count, false);
-    for (const [handle, name] of Object.entries(this.marks)) {
-      const has = await this.core.marked(name);
-      if (has === wanted.includes(handle)) continue;
-      if (has) await this.core.unmark(name);
-      else await this.core.mark(name);
+    for (const handle of Object.keys(this.marks)) {
+      const has = await this.#has(handle);
+      if (has !== wanted.includes(handle)) await this.#put(handle, !has);
     }
     await this.#collapse();
   }

@@ -23,7 +23,10 @@
 // opening, kept out of what the directory hands out --, and what is named
 // at the start before them; a program with a port of its own neither asks
 // the one that runs nor takes its place; the dictionaries of the user's
-// settings behind those named at the start; and the old way of starting.
+// settings behind those named at the start; and the old way of starting. Six programs started at the
+// same moment, five times: every directory among those opened last, once;
+// and the directory a program was started with among those it says
+// whatever became of the list.
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, statSync, cpSync, realpathSync, readdirSync } from 'node:fs';
 import { request } from 'node:http';
@@ -216,6 +219,44 @@ try {
   check((await asked(worded.address, 'GET', '/dictionary/xx.aff')).text === rules && (await asked(worded.address, 'GET', '/dictionary/en.aff')).text === rules,
     'each read where it lies; one named twice is the one named at the start');
 
+  // ---- programs started at the same moment: none of their directories is lost ----
+  // (the list of those opened last is read, changed and written by each)
+  {
+    const stop = child => new Promise(done => { child.removeAllListeners('exit'); child.on('exit', done); child.kill(); });
+    let lost = [], left = '', unlisted = 0;
+    const rounds = 5, each = 6;
+    for (let round = 0; round < rounds; round++) {
+      const config_of = join(work, 'together', `config ${round}`), dirs = [];
+      for (let i = 0; i < each; i++) {
+        dirs.push(join(work, 'together', `${round}-${i}`));
+        mkdirSync(dirs[i], { recursive: true });
+        cpSync(join(data_dir, 'xml.dcl'), join(dirs[i], 'xml.dcl'));
+      }
+      const programs = await Promise.all(dirs.map(dir => started(['--port', '0', dir], { XDG_CONFIG_HOME: config_of })));
+      const kept_now = readFileSync(join(config_of, 'dazy', 'directories'), 'utf8').split('\n').filter(l => l);
+      for (const dir of dirs) if (kept_now.filter(l => l === dir).length !== 1) lost.push(`round ${round}: ${dir.slice(work.length + 1)} ${kept_now.filter(l => l === dir).length} times among ${kept_now.length}`);
+      // each says them all, the one that was started first too
+      for (const program of programs) if ((await said(program.address, '/desk')).directories.length !== each) unlisted++;
+      const beside = readdirSync(join(config_of, 'dazy')).sort().join();
+      if (beside !== 'directories') left = beside;
+      await Promise.all(programs.map(program => stop(program.child)));
+    }
+    check(lost.length === 0, `${each} programs started at once, ${rounds} times: every directory among those opened last, once -- ${lost.slice(0, 4).join('; ')}`);
+    check(unlisted === 0 && left === '', `each of them says all of them, and nothing is left beside the list: ${unlisted} that did not, "${left}"`);
+    // a turn left by a program that ended with it is passed over
+    const config_of = join(work, 'together', 'config left'), dir = join(work, 'together', '0-0');
+    mkdirSync(join(config_of, 'dazy', 'directories.turn'), { recursive: true });
+    const began = Date.now(), late = await started(['--port', '0', dir], { XDG_CONFIG_HOME: config_of });
+    check(readFileSync(join(config_of, 'dazy', 'directories'), 'utf8') === dir + '\n' && readdirSync(join(config_of, 'dazy')).join() === 'directories' && Date.now() - began < 8000,
+      `a turn nobody gave back is passed over: ${readdirSync(join(config_of, 'dazy')).join()} after ${Date.now() - began} ms`);
+    // THE DIRECTORY A PROGRAM WAS STARTED WITH IS ALWAYS AMONG THOSE IT SAYS, whatever became of the list
+    writeFileSync(join(config_of, 'dazy', 'directories'), join(work, 'together', '0-1') + '\n');
+    const now = await said(late.address, '/desk');
+    check(now.directories.length === 2 && now.directories[0].path === dir && now.directories[0].key === now.started && (await asked(late.address, 'GET', `/d/${now.started}/tree`)).status === 200,
+      `a list that has lost the directory a program was started with: the program says it all the same -- ${JSON.stringify(now.directories.map(d => d.path.slice(work.length + 1)))}`);
+    await stop(late.child);
+  }
+
   // ---- what is kept: those opened last, as lines; nothing else of the user is touched ----
   const lines = readFileSync(join(kept, 'dazy', 'directories'), 'utf8').split('\n').filter(l => l);
   check(lines[0] === one && lines.includes(two) && lines.length <= 20 && readdirSync(join(kept, 'dazy')).sort().join() === 'directories,instance,settings.json',
@@ -232,4 +273,4 @@ if (failed > 0) {
   for (const text of failures) console.log(text);
   process.exit(1);
 }
-console.log(`dazy-open: PASS (${checks} checks: started without a directory; a directory opened through the system's dialog, its answer given, and by its path for a program that has read the secret of the one that runs -- never for a page; a directory named in a terminal handed to the program that runs; two directories open at once, each its own; the directories opened last; a directory's own settings, and what is named at the start before them; the dictionaries of the user's settings; the old way of starting)`);
+console.log(`dazy-open: PASS (${checks} checks: started without a directory; a directory opened through the system's dialog, its answer given, and by its path for a program that has read the secret of the one that runs -- never for a page; a directory named in a terminal handed to the program that runs; two directories open at once, each its own; the directories opened last; a directory's own settings, and what is named at the start before them; the dictionaries of the user's settings; the old way of starting; programs started at the same moment, none of their directories lost, and a program's own directory always among those it says)`);

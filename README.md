@@ -249,6 +249,23 @@ and what is typed next has the mark the other way. Text that is typed goes
 on as the character before it is: behind a mark it is in the mark, before
 it not.
 
+Two marks may be ONE element, told apart by the value of an attribute
+(`marks: { italic: 'emphasis', bold: { element: 'emphasis', attribute:
+'role', values: ['strong', 'bold'] } }`): the element without the
+attribute is the one mark, the element with it the other, and a text has
+both -- one element in the other, each laid and taken by itself, from the
+keys, the buttons and the clipboard (`Session.mark_as`, `marked_as`;
+`marks_now` says each as it is). THE ORDER IS FIXED: where the two cover
+the same text the element without the attribute is the outer one --
+the plain element around the one an attribute makes special, as a reader
+who knows the element alone sees the stretch that is emphasised whole --,
+whichever was laid first and wherever the selection was made, so that a
+mark switched off and on again writes the file as it was. Where they cover
+different text a mark's tags stand where the selection ended, and no tag
+that is there is moved. A document type that does not take the element in
+itself keeps one of them on a text: the mark laid takes the place of the
+other, its attribute set or taken.
+
 A mark may say more than that it is there -- a size, a colour. That is an
 attribute of its element, and the editor is given what a hand calls such a
 mark, its element and the attributes that are its value (`values: { size: {
@@ -725,10 +742,16 @@ directory's: the dictionaries may be named in the settings of the user
 `{"dictionaries": {"de": "/path/to/de_DE"}}`), behind those named at the
 start; there the program also keeps the directories opened last
 (`directories`, twenty) and, for the user alone, where it listens
-(`instance`). A program given a port of its own (`--port`) neither asks
+(`instance`). The list is one program's at a time (a directory beside
+it, `directories.turn`, is the turn, and one left by a program that died
+is passed over after two seconds): of several programs started at the
+same moment none loses its directory -- two started together had both
+read the list before either wrote it --, and a program says the directory
+it was started with among those opened last whatever became of the list. A program given a port of its own (`--port`) neither asks
 the one that runs nor takes its place, and its address is the directory
 it was started with, as before. Held in `tests/open.mjs`, which starts
-the program itself, and in a browser at copies of two books. Not here:
+the program itself -- six at once, five times over --, and in a browser
+at copies of two books. Not here:
 the dialog on a system that is no Mac; a directory taken off the list of
 those opened last (one that is gone is not shown); a document or a
 stylesheet chosen from within a document, and settings cleared -- the
@@ -966,15 +989,43 @@ the application saves (`rest`: it is nothing to write) -- with nothing
 left to take back or to take again. A mark of the handles switched with its key does the same
 (`toggle`): Ctrl+I lays what the handles call italic, Ctrl+B what they
 call bold -- for DocBook an `emphasis` with the `role` that makes it
-bold --, and in bold text the caret is heavier. A step that extends the selection
+bold --, and in bold text the caret is heavier; both, and the two
+elements lie one in the other, the caret slanted and heavy. THE CARET
+FOLLOWS THE BUTTON THE OTHER WAY TOO: a mark switched OFF where the caret
+stands in its text is PARTED there (`Session.place_part`) -- its element
+split at the caret, the caret between the halves, in what it stood in
+besides: bold switched off in text that is bold and italic leaves the
+caret in the emphasis around the two halves, slanted and no longer heavy
+--, and caret, buttons and the row of the path say at once how what is
+typed next will be set, because the place it will stand in is there. No
+style is guessed: the shape is that of the text of the element the caret
+is kept in, and where that element has no text of its own to say it --
+an emphasis that a bold one fills -- it is parted too and laid again
+empty between its halves, of which the engine says how it sets its text;
+with the first character typed its halves are one again around that
+character. At the END of a mark's text nothing is parted: the caret goes
+out of the mark, and switched on again right behind a mark, or right
+before one, it goes into that mark instead of laying a second beside it.
+Several switches are ONE place, made anew from where the caret stood for
+each, so that a mark switched twice is the document as it was; and the
+place goes as the empty element goes -- the halves one again, nothing to
+take back or again -- when the caret leaves without a character typed,
+when it is taken back, before any other change and before the
+application saves. Typed into, it is one thing to take back with its
+text. An element switched by its name does the same. A step that extends the selection
 takes a character every time, and so does a step over a word. Held in
-`tests/web/exact.mjs` and by `Check.test_moves`. Not here: two places
+`tests/web/exact.mjs` and by `Check.test_moves` and
+`Check.test_marks_of_a_kind`. Not here: two places
 whose text is set alike -- a `phrase` in a paragraph -- show the same
 caret, and only the row of the path tells them apart; an element without
 a character that stands in the document has no place in it for the keys,
-as before; a mark switched OFF with nothing selected, in an element that
-has text, is still switched for what is typed next and shows nothing
-until then.
+as before; in a PARAGRAPH all of whose text is in elements -- one that is
+a single emphasis -- the caret between the halves of a parted mark has
+the shape of the character it stands at, since the paragraph shows no
+text of its own; the first step of the caret out of a place made for
+what is typed next takes the place away and leaves the caret where it
+stood before the mark was switched; and while such a place lies the
+application says "changed", as it does for the empty element.
 
 **The card of an element opens at the element** (`on_context` of a
 `View`, `card_at` of the path's bar; the application's page has it). A
@@ -1103,7 +1154,8 @@ calls bold, italic, low, high or code has a button with its icon before
 the elements by their names -- also one told by the value of an
 attribute, which has no button by its name: bold, DocBook's `emphasis`
 with a `role` --; it is the editor's mark of that name, pressed where the
-caret is in it, and with nothing selected its element comes in empty and
+caret is in it -- two of them where a text is bold and italic --, and
+with nothing selected its element comes in empty and
 the caret has its shape at once. An element that is such a mark by its
 name alone has no second button, and the button of a list shows the
 list's icon; the name and the tip are said where the pointer rests.
@@ -1146,7 +1198,8 @@ lists are DocBook's, whose items hold paragraphs; the sections are
 the table is CALS'; `variablelist` is the list of terms; `programlisting`,
 `screen`, `literallayout` and `synopsis` keep their lines. To the handles `emphasis` is
 italic, and bold with the role `strong` or `bold` -- a mark told by the
-value of an attribute, of which a text has one --; in a bar out of the
+value of an attribute, and a text that is both has one `emphasis` in the other, the one with the
+role inside --; in a bar out of the
 handles `code`, `literal` and
 `replaceable` are buttons, and eighteen more of DocBook's inline elements a
 list to choose from (the one the selection has is shown): a mark is laid
@@ -1180,7 +1233,7 @@ paragraph of a note that came in, the first cell of a row of a table whose
 cells the rule of the row makes), shows in that paragraph. Not here: a cell
 without content behind the first of such a row has no place on the page
 until something is typed into it (the Tab key goes there all the same);
-bold AND italic; a figure or an equation placed, or
+a figure or an equation placed, or
 changed; a title for a table, a note or a figure made; `colspec` widths
 set; footnotes; what a book's own stylesheet over DocBook's sets (one of
 the three books' own does not set in the engine as a page runs it).
@@ -1201,7 +1254,9 @@ what is put in, every line goes on in a paragraph of its own, or behind a
 space where the document takes no second paragraph. As HTML
 (`clipboard.mjs`, which knows no document type and no browser) it carries
 what a hand calls bold, italic and underline, bullets and numbers,
-paragraphs and line breaks: what is copied is written with them, and what
+paragraphs and line breaks -- text that is bold and italic goes out as
+both and comes in as both, also where the two are one element told apart
+by an attribute --: what is copied is written with them, and what
 is put in is read for them -- from the elements and the style attributes of
 HTML, and from what a word processor makes of a list -- and comes into the
 document as far as the editor was given elements for them and the document

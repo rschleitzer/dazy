@@ -290,16 +290,65 @@ await round('opened');
 
 // ---- marks ----
 {
-  // bold is emphasis told by its role; italic is emphasis without one
+  // bold is emphasis told by its role; italic is emphasis without one --
+  // and a text has both, one emphasis in the other, each switched by itself
   const para = await saying('Before the list.');
+  const both = '<para><emphasis><emphasis role="strong">Before</emphasis></emphasis> the list.</para>';
+  const bold = '<para><emphasis role="strong">Before</emphasis> the list.</para>', italic = '<para><emphasis>Before</emphasis> the list.</para>';
+  const marks = async () => { const now = await editor.marks_now(); return `${now.bold ? 'bold' : '-'} ${now.italic ? 'italic' : '-'}`; };
   await caret(para, 0, 6);
-  check((await editor.marks_now()).bold === false && (await editor.marks_now()).italic === false, 'plain text has no mark');
-  await worked('bold', () => editor.toggle('bold'), '<para><emphasis role="strong">Before</emphasis> the list.</para>');
-  let now = await editor.marks_now();
-  check(now.bold === true && now.italic === false, `emphasis with the role is bold and not italic: ${JSON.stringify(now)}`);
-  await worked('italic over it', () => editor.toggle('italic'), '<para><emphasis>Before</emphasis> the list.</para>');
-  now = await editor.marks_now();
-  check(now.bold === false && now.italic === true, `emphasis without the role is italic and not bold: ${JSON.stringify(now)}`);
+  check(await marks() === '- -', 'plain text has no mark');
+  await worked('bold', () => editor.toggle('bold'), bold);
+  check(await marks() === 'bold -', `emphasis with the role is bold and not italic: ${await marks()}`);
+  await worked('italic over it: both', () => editor.toggle('italic'), both);
+  check(await marks() === 'bold italic', `an emphasis in an emphasis with the role is bold and italic: ${await marks()}`);
+  await worked('bold off, by itself', () => editor.toggle('bold'), italic);
+  check(await marks() === '- italic', `emphasis without the role is italic and not bold: ${await marks()}`);
+  // (whichever came first: the one without the role is the outer one)
+  await worked('bold over italic: the same two elements as italic over bold', () => editor.toggle('bold'), both);
+  await worked('italic off, by itself', () => editor.toggle('italic'), bold);
+  check(await marks() === 'bold -', `bold stays where italic went: ${await marks()}`);
+  await worked('and bold off', () => editor.toggle('bold'), '<para>Before the list.</para>');
+  // one thing to take back, each of them
+  for (const [was, state] of [[bold, 'bold -'], [both, 'bold italic'], [italic, '- italic'], [both, 'bold italic'], [bold, 'bold -']]) {
+    await editor.undo();
+    check((await xml()).includes(was) && await marks() === state, `a mark switched is one thing to take back: ${(await xml()).match(/<para>[^/]*Before.*? the list\.<\/para>/)} ${await marks()}, not ${was}`);
+  }
+  await editor.undo();
+  check(await file() === original, 'taken back: the file as it was');
+  // a selection that is partly one of them: what has it keeps it, the
+  // rest gets it, and the other mark is not touched
+  await caret(para, 0, 6);
+  await worked('italic', () => editor.toggle('italic'), italic);
+  {
+    const emphasis = await saying('Before');
+    await core.keep(0, emphasis, 3, true);
+    await core.keep(1, para, 5, true);
+    check(await marks() === '- -', `a selection partly italic is not italic: ${await marks()}`);
+    await worked('bold over text that is partly italic', () => editor.toggle('bold'),
+      '<para><emphasis>Bef<emphasis role="strong">ore</emphasis></emphasis><emphasis role="strong"> the</emphasis> list.</para>');
+    check(await marks() === 'bold -', `all of it is bold, a part italic: ${await marks()}`);
+    await worked('italic over it: the part that was not', () => editor.toggle('italic'),
+      '<para><emphasis>Bef<emphasis role="strong">ore the</emphasis></emphasis> list.</para>');
+    check(await marks() === 'bold italic', `all of it is both: ${await marks()}`);
+    await worked('bold off over it', () => editor.toggle('bold'), '<para><emphasis>Before the</emphasis> list.</para>');
+    check(await marks() === '- italic', `italic stays: ${await marks()}`);
+    await editor.undo();
+    // copied, both go out; put in, both come in -- and what comes in with one has one
+    const copied = await editor.copy_rich();
+    check(JSON.stringify(copied.map(p => p.runs)) === JSON.stringify([[{ text: 'ore the', marks: ['italic', 'bold'] }]]) || JSON.stringify(copied.map(p => p.runs)) === JSON.stringify([[{ text: 'ore the', marks: ['bold', 'italic'] }]]),
+      `text that is bold and italic is copied as ${JSON.stringify(copied.map(p => p.runs))}`);
+    check(/<b><i>ore the<\/i><\/b>|<i><b>ore the<\/b><\/i>/.test(await editor.copy_html()), `... as HTML: ${await editor.copy_html()}`);
+    await caret('Its only paragraph.', 3);
+    await worked('HTML that is bold and italic put in', () => editor.paste_html('<b><i>both</i></b><i>slanted</i><b>heavy</b>'),
+      '<para>Its<emphasis><emphasis role="strong">both</emphasis>slanted</emphasis><emphasis role="strong">heavy</emphasis> only paragraph.</para>');
+    await editor.undo();
+    for (let i = 0; i < 3; i++) await editor.undo();
+    check(await file() === original, 'taken back: the file as it was');
+  }
+  await caret(para, 0, 6);
+  await worked('italic', () => editor.toggle('italic'), italic);
+  check(await marks() === '- italic', 'italic');
   await worked('and off', () => editor.toggle('italic'), '<para>Before the list.</para>');
   // ... and in a heading, which is not made by the rule of its title but
   // by the rule of the section, with the title in a mode: an engine that
@@ -310,8 +359,7 @@ await round('opened');
   // the emphasis the document has with a role is bold
   const strong = await saying('Strong');
   await caret(strong, 1, 4);
-  now = await editor.marks_now();
-  check(now.bold === true && now.italic === false, 'the emphasis the document has with the role "strong" is bold');
+  check(await marks() === 'bold -', 'the emphasis the document has with the role "strong" is bold');
   // one of the many: chosen from the list; and a mark in a mark
   await caret(para, 7, 10);
   await worked('a mark of the many', () => editor.toggle('filename'), '<para>Before <filename>the</filename> list.</para>');
@@ -321,7 +369,7 @@ await round('opened');
   await worked('a mark in a mark', () => editor.toggle('replaceable'), '<filename>t<replaceable>he</replaceable></filename>');
   await caret(name, 0, 1);
   check(!await editor.toggle('keycap'), 'a mark the document does not take in another is not laid');
-  for (let i = 0; i < 5; i++) await editor.undo();
+  for (let i = 0; i < 4; i++) await editor.undo();
   check(await file() === original, 'taken back: the file as it was');
 }
 

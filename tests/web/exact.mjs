@@ -227,6 +227,122 @@ check(await core.xml(para) === whole, 'taken back');
   check(await core.xml(para) === whole, 'taken back');
 }
 
+// ---- bold and italic together, and a mark switched off in a text ----
+// Two marks that are one element -- italic an emphasis, bold an emphasis
+// with its role -- are one in the other, each switched by itself; and the
+// place for what is typed next is made in the document, so that caret,
+// marks and the place the caret is kept at say the same.
+{
+  const E = '<emphasis>', B = '<emphasis role="strong">', C = '</emphasis>';
+  // what stands between the H and the subscript, the place of the caret,
+  // its shape, and what the marks say
+  const state = async () => {
+    const caret = await editor.caret(), now = await editor.marks_now();
+    return `${(await core.xml(para)).match(/H(.*)<subscript>2/)[1]} ${await at(editor)} ${caret?.ink?.slant ? 'slanted' : 'upright'} ${caret?.ink?.bold ? 'heavy' : 'light'} ${now.bold ? 'bold' : '-'} ${now.italic ? 'italic' : '-'}`;
+  };
+  const holds = async (wanted, what) => { const is = await state(); check(is === wanted, `${what}: ${is} -- not ${wanted}`); };
+  const written = async xml => { for (let e = 0, n = await core.elements(); e < n; e++) { const node = await core.element_node(e); if (await core.xml(node) === xml) return node; } return -1; };
+  const none = ' para@0 upright light - -', both = `${E}<emphasis role="strong"/>${C} emphasis@0 slanted heavy bold italic`;
+  await put(editor, para, before);
+  await editor.toggle('bold'); await editor.toggle('italic');
+  await holds(both, 'bold, then italic, with nothing selected: one empty emphasis in the other, the caret slanted and heavy');
+  await editor.toggle('bold');
+  await holds('<emphasis/> emphasis@0 slanted light - italic', 'bold off by itself');
+  await editor.toggle('bold');
+  await holds(both, 'bold on again');
+  await editor.toggle('italic');
+  await holds('<emphasis role="strong"/> emphasis@0 upright heavy bold -', 'italic off by itself');
+  await editor.toggle('italic');
+  await holds(both, 'italic on again: the same two elements, whichever came first');
+  await editor.toggle('italic'); await editor.toggle('bold');
+  await holds(none, 'both off');
+  check(await core.xml(para) === whole && !await core.can_undo() && !await core.can_redo(), 'and the document is what it was, with nothing to take back or again');
+  // left without a character, or taken back while it lies
+  await editor.toggle('italic'); await editor.toggle('bold');
+  await editor.step(1);
+  await holds(none, 'both, and a step: gone');
+  check(!await core.can_undo() && !await core.can_redo(), '... as if it had never come');
+  await editor.toggle('italic'); await editor.toggle('bold');
+  check(await editor.undo() && await state() === none && !await core.can_undo() && !await core.can_redo(), `both, taken back while they lie: ${await state()}`);
+  // typed into: one thing with its text
+  await editor.toggle('italic'); await editor.toggle('bold');
+  await editor.insert('x'); await editor.insert('y');
+  await holds(`${E}${B}xy${C}${C} emphasis@2 slanted heavy bold italic`, 'typed into both');
+  // BOLD SWITCHED OFF BEHIND IT: the caret shows at once what is typed
+  // next -- slanted, no longer heavy --, in an emphasis laid for it,
+  // which is one with the first as soon as it holds text
+  await editor.toggle('bold');
+  await holds(`${E}${B}xy${C}${C}<emphasis/> emphasis@0 slanted light - italic`, 'bold off behind the text');
+  await editor.insert('z');
+  await holds(`${E}${B}xy${C}z${C} emphasis@2 slanted light - italic`, 'and typed on');
+  // ... AND IN THE MIDDLE OF IT: parted where the caret stands
+  const strong = await written(`${B}xy${C}`), lying = `${E}${B}xy${C}z${C} emphasis@1 slanted heavy bold italic`;
+  await put(editor, strong, 1);
+  await holds(lying, 'the caret between the x and the y');
+  await editor.toggle('bold');
+  await holds(`${E}${B}x${C}${B}y${C}z${C} emphasis@1 slanted light - italic`, 'bold off there: the bold parted, the caret between its halves and no longer heavy');
+  check((await editor.selection()).focus.holder !== strong, 'the caret is kept in the emphasis around them');
+  await editor.step(1);
+  await holds(lying, 'a step, and the halves are one again');
+  check(!await core.can_redo(), '... with nothing to take again');
+  await editor.toggle('bold'); await editor.toggle('bold');
+  await holds(lying, 'off and on again: as it was');
+  await editor.toggle('bold');
+  check(await editor.undo() && await state() === lying && !await core.can_redo(), `off, and taken back while it lies: ${await state()}`);
+  await editor.toggle('bold');
+  check(await editor.rest() && await state() === lying && !await core.can_redo(), `off, and the hand rests: ${await state()}`);
+  await editor.toggle('bold');
+  await editor.insert('q'); await editor.insert('r');
+  await holds(`${E}${B}x${C}qr${B}y${C}z${C} emphasis@3 slanted light - italic`, 'off, and typed: between the halves');
+  await editor.undo();
+  await holds(lying, 'one thing to take back');
+  // italic off in the middle: the bold it is in besides is laid there again
+  await editor.toggle('italic');
+  await holds(`${E}${B}x${C}${C}<emphasis role="strong"/>${E}${B}y${C}z${C} emphasis@0 upright heavy bold -`, 'italic off there: heavy and upright');
+  await editor.insert('w');
+  await holds(`${E}${B}x${C}${C}${B}w${C}${E}${B}y${C}z${C} emphasis@1 upright heavy bold -`, 'and typed');
+  await editor.undo();
+  // both off, in either order
+  await editor.toggle('bold'); await editor.toggle('italic');
+  const bare = `${E}${B}x${C}${C}${E}${B}y${C}z${C} para@1 upright light - -`;
+  await holds(bare, 'both off there: the caret in the paragraph, between the halves');
+  await editor.toggle('italic'); await editor.toggle('bold');
+  await holds(lying, 'both on again');
+  await editor.toggle('italic'); await editor.toggle('bold');
+  await holds(bare, 'both off in the other order');
+  await editor.insert('v');
+  await holds(`${E}${B}x${C}${C}v${E}${B}y${C}z${C} para@2 upright light - -`, 'and typed');
+  await editor.undo(); await editor.undo();
+  // an emphasis that has no text of its own says nothing a caret could
+  // be shaped by: it is parted too, and laid again empty
+  const filled = await written(`${B}xy${C}`);
+  await put(editor, filled, 1);
+  await editor.toggle('bold');
+  await holds(`${E}${B}x${C}${C}<emphasis/>${E}${B}y${C}${C} emphasis@0 slanted light - italic`, 'bold off in an emphasis that it fills');
+  await editor.insert('m');
+  await holds(`${E}${B}x${C}m${B}y${C}${C} emphasis@2 slanted light - italic`, 'typed: one emphasis again');
+  await editor.undo(); await editor.undo();
+  check(await core.xml(para) === whole && !await core.can_undo(), 'all of it taken back');
+  // a mark switched on right behind such a mark goes on in it
+  const slanted = await written('<emphasis>emphasis</emphasis>'), around = await core.parent(slanted), was = await core.xml(around);
+  await put(editor, slanted, 8);
+  await editor.toggle('italic');
+  let now = await editor.selection(), shape = (await editor.caret()).ink;
+  check(await core.xml(around) === was && now.focus.holder === around && shape.slant === false && (await editor.marks_now()).italic === false && !await core.can_undo(),
+    `italic off at the end of an emphasis: the caret out of it, upright, and the document as it was -- ${JSON.stringify(now.focus)} ${JSON.stringify(shape)}`);
+  await editor.toggle('italic');
+  now = await editor.selection(); shape = (await editor.caret()).ink;
+  check(await core.xml(around) === was && now.focus.holder === slanted && now.focus.at === 8 && shape.slant === true && !await core.can_undo(), `and on again: into it, no second emphasis beside it -- ${JSON.stringify(now.focus)}`);
+  // an element by its name alone is parted the same way
+  await put(editor, slanted, 3);
+  check(await editor.mark_element('emphasis') && (await core.xml(around)).includes('<emphasis>emp</emphasis><emphasis>hasis</emphasis>') && (await editor.caret()).ink.slant === false
+    && (await editor.marks_named(['emphasis'])).emphasis === false && (await editor.selection()).focus.holder === around, `an element switched off by its name in the middle of its text: ${(await core.xml(around)).slice(0, 80)}`);
+  await editor.insert('Z');
+  check((await core.xml(around)).includes('<emphasis>emp</emphasis>Z<emphasis>hasis</emphasis>'), 'and typed between the halves');
+  await editor.undo();
+  check(await core.xml(around) === was && !await core.can_undo(), 'taken back');
+}
+
 // a click: in the half of a character that is the character's
 {
   const g = editor.geometry, text = await core.own_text(para);
@@ -262,4 +378,4 @@ check(await core.xml(para) === whole, 'taken back');
 }
 
 if (failed) { console.log(`dazy-exact: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-exact: PASS (${checks} checks: a step of the caret rests at every tag in a line; the caret as high as the text of where it is, and slanted with it; what is typed stands where the caret is, put there by the keys or by a click; an element switched on with nothing selected comes in empty, the caret slanted in an emphasis at once, and goes again where nothing is typed into it; a mark of the handles likewise, \"bold\" with its attribute and a heavier caret; switched on or off it holds for all that is typed; an editor that is not told so is what it was)`);
+console.log(`dazy-exact: PASS (${checks} checks: a step of the caret rests at every tag in a line; the caret as high as the text of where it is, and slanted with it; what is typed stands where the caret is, put there by the keys or by a click; an element switched on with nothing selected comes in empty, the caret slanted in an emphasis at once, and goes again where nothing is typed into it; a mark of the handles likewise, \"bold\" with its attribute and a heavier caret; bold and italic together one emphasis in the other, each switched by itself, the caret slanted and heavy; a mark switched off behind a text or in the middle of it parts it there, the caret between the halves in the shape of what is typed next, and the halves are one again where nothing is typed; switched on or off it holds for all that is typed; an editor that is not told so is what it was)`);

@@ -1296,11 +1296,83 @@ procedure dazy_hollow() returns i32 mutable session extern {
     session.hollow()
 }
 
+; whether a place for what is typed next lies (that element, or a place
+; made: dazy_place_end)
+procedure dazy_placed() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.placed()
+        return 1
+    0
+}
+
 ; it goes again as if it had never come: 1 gone, 0 there was none
 procedure dazy_hollow_drop() returns i32 mutable session extern {
     if session = null
         return 0 - 2
     session.drop_hollow()
+}
+
+; ---- marks of a kind: told by an attribute of their element ----
+
+; mark, unmark (on 0) for the mark that is an element of the name with the
+; attribute at one of the values (a line each; "": WITHOUT the attribute)
+procedure dazy_mark_as(on: i32, name: pointer[u8], name_length: i32, attribute: pointer[u8], attribute_length: i32, values: pointer[u8], values_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.mark_as(given(name, name_length), given(attribute, attribute_length), given(values, values_length), on <> 0)
+}
+
+procedure dazy_marked_as(name: pointer[u8], name_length: i32, attribute: pointer[u8], attribute_length: i32, values: pointer[u8], values_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if session.marked_as(given(name, name_length), given(attribute, attribute_length), given(values, values_length))
+        return 1
+    0
+}
+
+; ---- the place for what is typed next, made real ----
+
+procedure dazy_place_begin() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.place_begin()
+}
+
+; the caret out of the marks of a name it is in (attribute "": of the name
+; alone; else of the kind, as dazy_mark_as says it)
+procedure dazy_place_part(name: pointer[u8], name_length: i32, attribute: pointer[u8], attribute_length: i32, values: pointer[u8], values_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.place_part_as(given(name, name_length), given(attribute, attribute_length), given(values, values_length))
+}
+
+procedure dazy_place_lay(name: pointer[u8], length: i32, attributes: pointer[u8], attributes_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.place_lay(given(name, length), given(attributes, attributes_length))
+}
+
+procedure dazy_place_end() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.place_end()
+}
+
+; what was typed at a place made stands in the document: the elements
+; parted for it that are the same again are one again
+procedure dazy_place_typed() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.place_typed()
+    1
+}
+
+; the caret into a mark that ends or begins where it stands: 1 moved
+procedure dazy_place_enter(name: pointer[u8], name_length: i32, attribute: pointer[u8], attribute_length: i32, values: pointer[u8], values_length: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.place_enter_as(given(name, name_length), given(attribute, attribute_length), given(values, values_length))
 }
 
 ; a step of one character that rests at the tags of the elements in a

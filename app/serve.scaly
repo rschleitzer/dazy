@@ -143,6 +143,10 @@ procedure pclose(stream: pointer[void]) returns i32 extern
 procedure fread(mutable data: pointer[u8], size: size_t, count: size_t, stream: pointer[void]) returns size_t extern
 procedure realpath(path: pointer[const_char], mutable resolved: pointer[u8]) returns pointer[const_char] extern
 procedure chmod(path: pointer[const_char], mode: i32) returns i32 extern
+; (whose turn it is to write what is kept: a directory is made for one of two that ask)
+procedure mkdir(path: pointer[const_char], mode: i32) returns i32 extern
+procedure rmdir(path: pointer[const_char]) returns i32 extern
+procedure usleep(micros: i32) returns i32 extern
 
 ; how deep the directory is listed, and how many files of it
 define TREE_DEPTH: int 24
@@ -334,7 +338,8 @@ procedure directory_made(path: String) returns bool
             var above text_of(whole.subslice(0, i))
             if Directory.exists(above) = false
             {
-                if Directory.create(above) = false
+                ; (not made, and there all the same: another program made it meanwhile)
+                if Directory.create(above) = false and Directory.exists(above) = false
                     return false
             }
         }
@@ -343,12 +348,50 @@ procedure directory_made(path: String) returns bool
     true
 }
 
-; a directory put first among those opened last
+; whether a path is among those opened last (`all`: what `last_read` gave)
+procedure among_last(all: String, path: Slice[u8]) returns bool
+{
+    let lines all.as_slice()
+    var begin: size_t 0
+    var i: size_t 0
+    while i < lines.length
+    {
+        if lines[i] = 10
+        {
+            if i > begin and lines.subslice(begin, i).equals(path)
+                return true
+            begin := i + 1
+        }
+        i := i + 1
+    }
+    false
+}
+
+; A directory put first among those opened last.
+; ONE PROGRAM AT A TIME: the list is read, changed and written again, and
+; of two programs started together both had read it before either wrote
+; -- the second laid its list over the first's, and the first's directory
+; was gone. So the list has a TURN, a directory beside it: the system
+; makes a directory for one of two that ask at once, the other waits and
+; reads what the first wrote. It is taken away when the list is written;
+; one left by a program that ended with it is passed over after two
+; seconds.
 procedure remembered(path: Slice[u8])
 {
     let d desk()
     if d.kept.get_length() = 0
         return
+    if directory_made(d.kept) = false
+        return
+    var turn kept_file("directories.turn")
+    var mine mkdir(turn.to_c_string(), 448) = 0
+    var waited 0
+    while mine = false and waited < 400
+    {
+        usleep(5000)
+        waited := waited + 1
+        mine := mkdir(turn.to_c_string(), 448) = 0
+    }
     let all last_read()
     let lines all.as_slice()
     var out StringBuilder()
@@ -371,13 +414,12 @@ procedure remembered(path: Slice[u8])
         }
         i := i + 1
     }
-    if directory_made(d.kept) = false
-        return
     ; (written beside it and laid in its place: whoever reads it reads one or the other, whole)
     var beside kept_file("directories.new")
     var path_of kept_file("directories")
     if File.write_from_string(beside, out.to_string())
         rename(beside.to_c_string(), path_of.to_c_string())
+    rmdir(turn.to_c_string())
 }
 
 ; the directory a key stands for ("" for a key that is none): the one
@@ -1170,6 +1212,17 @@ procedure desk_said(req: ref[Request], mutable res: ref[Response])
     let all last_read()
     let lines all.as_slice()
     var count 0
+    ; (THE DIRECTORY THIS PROGRAM WAS STARTED WITH IS ALWAYS AMONG THEM,
+    ; whatever became of the list: it is open here)
+    if d.root.get_length() > 0 and among_last(all, d.root.as_slice()) = false
+    {
+        count := 1
+        out.append "{\"key\":"
+        quoted(d.key, &out)
+        out.append ",\"path\":"
+        quoted(d.root, &out)
+        out.append "}"
+    }
     var begin: size_t 0
     var i: size_t 0
     while i < lines.length

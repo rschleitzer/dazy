@@ -444,6 +444,38 @@ export class Core {
   hollow() { return this.#ask('dazy_hollow'); }
   // it goes again: true if one went (the document is another)
   async hollow_drop() { return await this.#ask('dazy_hollow_drop') === 1; }
+  // ---- marks of a KIND ----
+  // Two marks may be one element, told apart by an attribute -- italic an
+  // `emphasis`, bold an `emphasis` with a `role` --, and a text may have
+  // both, one in the other. `mark`, `unmark` (`on` false) and `marked` for
+  // the mark that is an element of the name with `attribute` at one of
+  // `values` (the first is the one written); `values` [] is the mark that
+  // is the element WITHOUT the attribute.
+  async mark_as(name, attribute, values, on) { return await this.#ask('dazy_mark_as', [on ? 1 : 0], [name, attribute, values.join('\n')]) === 1; }
+  async marked_as(name, attribute, values) { return await this.#ask('dazy_marked_as', [], [name, attribute, values.join('\n')]) === 1; }
+  // THE PLACE FOR WHAT IS TYPED NEXT, MADE REAL (with nothing selected,
+  // where every place is its own): between `place_begin` and `place_end`
+  // the marks the caret is in are parted where it stands (`place_part`: of
+  // a name, or of a kind as `mark_as` says one) and the marks it is to
+  // have are laid there empty (`place_lay`), all of it ONE thing that
+  // goes again as an element laid empty does (`hollow`, `hollow_drop`).
+  // Each answers false where it could not be done -- then nothing of it
+  // is left. `place_end`: true if a place lies now, false if the document
+  // is as it was (the caret may have gone out of a mark that ended there).
+  // `placed`: whether such a place -- or an element laid empty -- lies.
+  async placed() { return await this.#ask('dazy_placed') === 1; }
+  async place_begin() { return await this.#ask('dazy_place_begin') === 1; }
+  async place_part(name, attribute = '', values = []) { return await this.#ask('dazy_place_part', [], [name, attribute, values.join('\n')]) === 1; }
+  async place_lay(name, attributes = {}) {
+    const lines = Object.entries(attributes).map(([n, v]) => `${n}\t${v}\n`).join('');
+    return await this.#ask('dazy_place_lay', [], [name, lines]) === 1;
+  }
+  async place_end() { return await this.#ask('dazy_place_end') === 1; }
+  // right behind what was typed at such a place: the elements parted for it
+  // that are the same again on both sides of a seam are one again
+  place_typed() { return this.#ask('dazy_place_typed'); }
+  // the caret into a mark that ends or begins right where it stands
+  async place_enter(name, attribute = '', values = []) { return await this.#ask('dazy_place_enter', [], [name, attribute, values.join('\n')]) === 1; }
   // every place is its own from now on (true): what is typed stands where
   // the caret is kept, not where the character before it is
   exact(on = true) { return this.#ask('dazy_exact', [on ? 1 : 0]); }
@@ -547,7 +579,13 @@ export class Core {
     return said.split('\n').filter(line => line).map(line => {
       const kind = line[0], rest = line.slice(2);
       if (kind === 'P') { const [paragraph, parent = ''] = rest.split(' '); return { paragraph, parent }; }
-      if (kind === 'S') return { open: rest };
+      if (kind === 'S') {
+        // (behind the name the attributes of the element: a mark may be told by one)
+        const [open, ...more] = rest.split('\t'), attributes = {};
+        const plain = text => text.replace(/\\(.)/g, (_, c) => (c === 'n' ? '\n' : c === 't' ? '\t' : c));
+        for (let i = 0; i + 1 < more.length; i += 2) attributes[more[i]] = plain(more[i + 1]);
+        return { open, attributes };
+      }
       if (kind === 'E') return { close: true };
       return { text: rest.replace(/\\(.)/g, (_, c) => (c === 'n' ? '\n' : c)) };
     });

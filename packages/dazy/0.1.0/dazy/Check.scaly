@@ -6252,4 +6252,156 @@ define Check
         }
         0
     }
+
+    ; TWO MARKS THAT ARE ONE ELEMENT, told apart by an attribute -- an
+    ; emphasis, and an emphasis with a role --: a text has both, one
+    ; element in the other, each laid and taken by itself; and the place
+    ; for what is typed next made in the document.
+    procedure test_marks_of_a_kind() returns int io
+    {
+        var folder String("/tmp/dazy-test-docbook")
+        Directory.create(folder)
+        File.write_from_string("/tmp/dazy-test-docbook/docbook.dtd", File.read_to_string("tests/data/docbook.dtd"))
+        File.write_from_string("/tmp/dazy-test-docbook/kinds.xml", "<?xml version=\"1.0\"?>\n<!DOCTYPE book SYSTEM \"docbook.dtd\">\n<book><title>T</title><chapter><title>C</title><para>one two three</para></chapter></book>\n")
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-docbook/kinds.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        ; book 0, title 1, chapter 2, title 3, para 4
+        let para s.element_node(4) as u32
+        let whole s.xml(para)
+        let role String("role")
+        let strong String("strong\nbold")
+        let none String("")
+        ; "two", bold: the emphasis with the first of the values
+        s.keep(0, para, 4, true)
+        s.keep(1, para, 7, true)
+        s.group()
+        if (s.mark_as("emphasis", role, strong, true) <> 1) || (s.xml(para).equals("<para>one <emphasis role=\"strong\">two</emphasis> three</para>") = false)
+            return 2
+        if (s.marked_as("emphasis", role, strong) = false) || s.marked_as("emphasis", role, none) || (s.marked("emphasis") = false)
+            return 3
+        ; italic over it: the emphasis without the role, AROUND the other
+        s.group()
+        if (s.mark_as("emphasis", role, none, true) <> 1) || (s.xml(para).equals("<para>one <emphasis><emphasis role=\"strong\">two</emphasis></emphasis> three</para>") = false)
+            return 4
+        if (s.marked_as("emphasis", role, strong) = false) || (s.marked_as("emphasis", role, none) = false)
+            return 5
+        ; bold taken by itself, and laid again: INSIDE the other, as it was
+        s.group()
+        if (s.mark_as("emphasis", role, strong, false) <> 1) || (s.xml(para).equals("<para>one <emphasis>two</emphasis> three</para>") = false) || s.marked_as("emphasis", role, strong)
+            return 6
+        s.group()
+        if (s.mark_as("emphasis", role, strong, true) <> 1) || (s.xml(para).equals("<para>one <emphasis><emphasis role=\"strong\">two</emphasis></emphasis> three</para>") = false)
+            return 7
+        ; italic taken by itself
+        s.group()
+        if (s.mark_as("emphasis", role, none, false) <> 1) || (s.xml(para).equals("<para>one <emphasis role=\"strong\">two</emphasis> three</para>") = false) || s.marked_as("emphasis", role, none)
+            return 8
+        ; the other value of the role is that mark too
+        var i: i32 0
+        while i < 5
+        {
+            s.undo()
+            i := i + 1
+        }
+        if s.xml(para).equals(whole) = false
+            return 9
+        s.keep(0, para, 4, true)
+        s.keep(1, para, 7, true)
+        s.group()
+        if (s.mark_attribute("emphasis", role, true, "bold") <> 1) || (s.marked_as("emphasis", role, strong) = false) || s.marked_as("emphasis", role, none)
+            return 10
+        s.undo()
+
+        ; THE PLACE FOR WHAT IS TYPED NEXT: only where every place is its own
+        s.keep(0, para, 4, true)
+        s.keep(1, para, 7, true)
+        s.group()
+        s.mark_as("emphasis", role, none, true)
+        s.group()
+        s.mark_as("emphasis", role, strong, true)
+        let both s.xml(para)
+        ; para: "one " and the emphasis (unit 4), in it the bold one (unit 0)
+        var outer: u32 0
+        var inner: u32 0
+        s.keep(1, para, 5, false)
+        outer := s.element_node(5) as u32
+        inner := s.element_node(6) as u32
+        s.keep(0, inner, 1, true)
+        s.keep(1, inner, 1, true)
+        if s.place_begin() <> 0
+            return 11
+        s.be_exact(true)
+        ; bold parted between the t and the w: the emphasis around it has
+        ; no text of its own, so it is parted too and laid again empty
+        if (s.place_begin() <> 1) || (s.place_part_as("emphasis", role, strong) <> 1) || (s.place_end() <> 1)
+            return 12
+        if s.xml(para).equals("<para>one <emphasis><emphasis role=\"strong\">t</emphasis></emphasis><emphasis/><emphasis><emphasis role=\"strong\">wo</emphasis></emphasis> three</para>") = false
+            return 13
+        if (s.placed() = false) || (s.hollow() < 0) || s.marked_as("emphasis", role, strong) || (s.marked_as("emphasis", role, none) = false)
+            return 14
+        ; it goes as if it had never been made, the caret where it stood
+        if (s.drop_hollow() <> 1) || (s.xml(para).equals(both) = false) || (stands(s, inner, 1) = false) || s.can_redo() || s.placed()
+            return 15
+        ; typed into, the halves of the emphasis are one again around it
+        s.place_begin()
+        s.place_part_as("emphasis", role, strong)
+        s.place_end()
+        if s.type("X") <> 1
+            return 16
+        s.place_typed()
+        if s.xml(para).equals("<para>one <emphasis><emphasis role=\"strong\">t</emphasis>X<emphasis role=\"strong\">wo</emphasis></emphasis> three</para>") = false
+            return 17
+        ; ... one thing to take back
+        if (s.undo() < 1) || (s.xml(para).equals(both) = false)
+            return 18
+        ; italic parted: the bold it is in besides is laid there again
+        s.keep(0, inner, 1, true)
+        s.keep(1, inner, 1, true)
+        if (s.place_begin() <> 1) || (s.place_part_as("emphasis", role, none) <> 1) || (s.place_end() <> 1)
+            return 19
+        if s.xml(para).equals("<para>one <emphasis><emphasis role=\"strong\">t</emphasis></emphasis><emphasis role=\"strong\"/><emphasis><emphasis role=\"strong\">wo</emphasis></emphasis> three</para>") = false
+            return 20
+        ; (a place that is made takes no more: it is made anew)
+        if (s.place_part_as("emphasis", role, strong) <> 0)
+            return 21
+        s.drop_hollow()
+        ; both parted: the bold laid again for the first goes with the
+        ; second, and the caret stands in the paragraph
+        s.keep(0, inner, 1, true)
+        s.keep(1, inner, 1, true)
+        if (s.place_begin() <> 1) || (s.place_part_as("emphasis", role, none) <> 1) || (s.place_part_as("emphasis", role, strong) <> 1) || (s.place_end() <> 1)
+            return 22
+        if (s.xml(para).equals("<para>one <emphasis><emphasis role=\"strong\">t</emphasis></emphasis><emphasis><emphasis role=\"strong\">wo</emphasis></emphasis> three</para>") = false) || (stands(s, para, 5) = false) || (s.hollow() >= 0) || (s.placed() = false)
+            return 23
+        ; taken back while it lies: gone, and nothing to take again
+        if (s.undo() < 1) || (s.xml(para).equals(both) = false) || s.can_redo() || (stands(s, inner, 1) = false)
+            return 24
+        ; at the end of a mark the caret goes out of it and nothing is made
+        s.keep(0, outer, 1, true)
+        s.keep(1, outer, 1, true)
+        if (s.place_begin() <> 1) || (s.place_part_as("emphasis", role, none) <> 1) || (s.place_end() <> 0) || (s.xml(para).equals(both) = false) || (stands(s, para, 5) = false) || s.placed()
+            return 25
+        ; ... and into it again: the mark that ends there is gone on with
+        if (s.place_enter_as("emphasis", role, none) <> 1) || (stands(s, outer, 1) = false) || (s.place_enter_as("emphasis", role, strong) <> 1) || (stands(s, inner, 3) = false)
+            return 26
+        ; both laid at a place in plain text, one in the other
+        s.keep(0, para, 2, true)
+        s.keep(1, para, 2, true)
+        if (s.place_begin() <> 1) || (s.place_lay("emphasis", "") <> 1) || (s.place_lay("emphasis", "role\tstrong\n") <> 1) || (s.place_end() <> 1)
+            return 27
+        if (s.xml(para).contains("<para>on<emphasis><emphasis role=\"strong\"/></emphasis>e ") = false) || (s.marked_as("emphasis", role, strong) = false) || (s.marked_as("emphasis", role, none) = false)
+            return 28
+        ; the next group of steps takes it away
+        s.group()
+        if (s.xml(para).equals(both) = false) || (stands(s, para, 2) = false)
+            return 29
+        s.close()
+        home.deallocate_extensions()
+        Page.release_page(home)
+        0
+    }
 }
