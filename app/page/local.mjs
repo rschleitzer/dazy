@@ -218,7 +218,8 @@ try {
       await show();
       // (behind the commands that are on their way)
       let result = null;
-      await view.run(async () => { result = await texts.save(); });
+      // (an element laid empty for what is typed next is nothing to write: it goes first)
+      await view.run(async () => { await editor.rest(); result = await texts.save(); });
       saving = false;
       if (result.moved.length > 0 || result.failed.length > 0) {
         tell([result.written.length ? `saved ${result.written.join(', ')}` : '',

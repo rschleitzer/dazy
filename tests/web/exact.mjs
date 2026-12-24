@@ -165,6 +165,37 @@ check(await core.xml(para) === whole, 'taken back');
   check((await core.xml(para)).includes('is <subscript>2</subscript>O') && !(await core.xml(para)).includes('<emphasis/>'), `the key that erases: the element goes, then the H: ${await tail(editor)}`);
   await editor.undo();
   check(await core.xml(para) === whole && !await core.can_undo(), 'taken back, and nothing more to take back');
+  // TAKEN BACK WHILE IT LIES it goes as if it had never come: nothing is
+  // left to take again -- taken again it would be an element of the
+  // document, and what is typed next would stand beside an empty one
+  await put(editor, para, before);
+  await editor.mark_element('emphasis');
+  check(await editor.undo() && await core.xml(para) === whole && !await core.can_undo() && !await core.can_redo(), `taken back while it lies: gone, and nothing to take again -- ${await tail(editor)}`);
+  check(!await editor.redo() && await core.xml(para) === whole, '"again" brings nothing back');
+  await editor.insert('q');
+  check(!(await core.xml(para)).includes('<emphasis/>') && (await core.xml(para)).replace('q', '') === whole, `and what is typed then stands beside no empty element: ${await tail(editor)}`);
+  await editor.undo();
+  check(await core.xml(para) === whole, 'taken back');
+  // IT IS NOTHING TO WRITE: before a document is saved the hand rests,
+  // and the bytes of its files are those they were
+  const bytes = async () => { const all = []; for (let i = 0, n = await core.file_count(); i < n; i++) all.push(new TextDecoder().decode(await core.file_bytes(i))); return all.join('\u0000'); };
+  const lying = await bytes();
+  await put(editor, para, before);
+  await editor.mark_element('emphasis');
+  const with_it = await bytes();
+  check(await editor.rest() && await core.xml(para) === whole && !await core.can_undo() && !await core.can_redo() && await bytes() === lying && with_it !== lying,
+    `the hand rests: the empty element goes, and the files are what they were (${with_it.includes('<emphasis/>') ? 'they held it while it lay' : 'they did not hold it'})`);
+  check(!await editor.rest(), 'and there is nothing more to rest from');
+  // A COMMAND REVOKED -- one that left what the stylesheet does not set --
+  // is taken back as if it had not been given: nothing to take again, the
+  // selection what it was
+  await put(editor, para, before);
+  await core.keep(0, para, before - 1, true);
+  const was = await editor.selection();
+  await editor.insert('Z');
+  check((await core.xml(para)) !== whole && await editor.revoke(was, 'after') && await core.xml(para) === whole && !await core.can_redo()
+    && JSON.stringify(await editor.selection()) === JSON.stringify(was) && editor.bound === 'after', `a command revoked: the document and the selection as before, nothing to take again -- ${JSON.stringify(await editor.selection())}`);
+  check(!await core.can_undo() && !await editor.revoke(was), 'and nothing more to revoke');
   // one small and low
   await put(editor, para, before + 2);
   const full = await editor.caret();

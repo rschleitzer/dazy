@@ -92,6 +92,12 @@ const STYLE = `
 .dazy-card .said { margin-top: 6px; color: #a14a00; }
 .dazy-card .tip { margin: 3px 0 4px; font: 12px system-ui, sans-serif; color: #555; }
 .dazy-card .tip:empty { display: none; }
+.dazy-card .under { position: sticky; bottom: -8px; margin: 6px -8px -8px; padding: 4px 8px 6px; background: #fff; border-top: 1px solid #e4e4ea; }
+.dazy-card .under:not(:has(> :not([hidden]))) { display: none; }
+.dazy-card .under .tip, .dazy-card .under .tip:empty { display: block; margin: 0; height: 3.75em; line-height: 1.25; overflow: hidden; }
+.dazy-card .under .tip[hidden] { display: none; }
+.dazy-card .under .said { margin-top: 2px; }
+.dazy-card > select { max-width: 100%; box-sizing: border-box; }
 .dazy-card:focus-within .entries button.chosen { background: #cfdcf8; border-color: #6d8fe0; }
 .dazy-card.dazy-offer { box-shadow: 0 1px 7px rgba(0, 0, 0, .2); }
 .dazy-card.dazy-offer:not(:focus-within) { max-height: 11.5em; }
@@ -186,7 +192,8 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
   const heading = (card, text) => { const h = document.createElement('h4'); h.textContent = text; card.appendChild(h); return h; };
   const say = (card, text) => {
     let said = card.querySelector('.said');
-    if (!said) { said = document.createElement('div'); said.className = 'said'; card.appendChild(said); }
+    // (in a catalogue: where it is in sight however long the list is)
+    if (!said) { said = document.createElement('div'); said.className = 'said'; (card.querySelector('.under') ?? card).appendChild(said); }
     said.textContent = text;
   };
 
@@ -280,19 +287,28 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
     const lists = document.createElement('div');
     card.appendChild(lists);
     // (what the document type says of the name that is marked, or pointed at)
-    const tip_of = new Map(), tip_line = document.createElement('div');
+    // -- a line of its own under the list, in sight while the list is
+    // moved under it, and as high for a short tip as for a long one: the
+    // card does not change its size with the name the pointer is over.
+    // What the card says of a name that was not taken stands there too.
+    const tip_of = new Map(), tip_line = document.createElement('div'), under = document.createElement('div');
     tip_line.className = 'tip';
-    if (tips) card.appendChild(tip_line);
+    under.className = 'under';
+    under.appendChild(tip_line);
+    if (tips) card.appendChild(under);
+    const say_tip = text => { tip_line.textContent = text; tip_line.title = text; };
     // the names that can be taken, in the order they are shown, and the
     // one the Enter key takes: marked, and moved by the arrow keys
     let names = [], chosen = -1;
     const mark = () => {
       names.forEach((b, i) => b.classList.toggle('chosen', i === chosen));
       const b = names[chosen];
-      tip_line.textContent = (b && tip_of.get(b)) ?? '';
+      say_tip((b && tip_of.get(b)) ?? '');
       if (!b) return;
       const around = card.getBoundingClientRect(), box = b.getBoundingClientRect();
-      if (box.bottom > around.bottom - 4) card.scrollTop += box.bottom - around.bottom + 4;
+      // (the line of the tip lies over the card's lower edge)
+      const low = around.bottom - (tips ? under.getBoundingClientRect().height : 0);
+      if (box.bottom > low - 4) card.scrollTop += box.bottom - low + 4;
       else if (box.top < around.top + 4) card.scrollTop -= around.top + 4 - box.top;
     };
     const show = () => {
@@ -325,8 +341,8 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
           if (tip) {
             tip_of.set(b, tip);
             if (entry.made) b.title = tip;
-            b.addEventListener('mouseenter', () => { tip_line.textContent = tip; });
-            b.addEventListener('mouseleave', () => { tip_line.textContent = tip_of.get(names[chosen]) ?? ''; });
+            b.addEventListener('mouseenter', () => say_tip(tip));
+            b.addEventListener('mouseleave', () => say_tip(tip_of.get(names[chosen]) ?? ''));
           }
           b.addEventListener('click', () => choose(card, entry, where));
           box.appendChild(b);
@@ -337,6 +353,8 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
       }
       if (!any) heading(lists, found.some(f => f.entries.length > 0) ? 'no such element there' : none);
       names = [...lists.querySelectorAll('button:not(:disabled)')];
+      // (no line where none of the names shown has a tip)
+      tip_line.hidden = tip_of.size === 0;
       chosen = names.indexOf(first);
       mark();
     };

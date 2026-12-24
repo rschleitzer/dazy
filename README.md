@@ -867,9 +867,11 @@ an `olink` for `targetdoc`, `targetptr` and `localinfo`, a `link` for its
 `linkend`); and the one element that is all that is selected -- the one
 just laid over a word -- is named in the row below with those it is in,
 its card a click away. A command that leaves a document the stylesheet
-does not set -- a link without what its rule links by -- is taken back,
-and the engine's message is said in the bar (`View.on_unset`), where the
-page stood with a changed document and its old pages. What a hand does to more than one element -- paragraphs the items
+does not set -- a link without what its rule links by -- is taken back
+as if it had not been given, nothing of it left to take again and the
+selection what it was before it (`revoke`), and the engine's message is
+said in the bar (`View.on_unset`), where the page stood with a changed
+document and its old pages. What a hand does to more than one element -- paragraphs the items
 of a list, a section begun, a table -- stays a command of the editor,
 and its button says the element that comes: `itemizedlist`, `sect1`,
 `varlistentry`, `informaltable`. The bar has two rows: what stands in a
@@ -914,8 +916,9 @@ emphasis the moment its button is pressed, before anything is typed. What
 is typed is in it, one thing to take back with its coming, until a step
 takes the caret out of it; and left empty it goes again as if it had never
 come -- when the caret goes elsewhere, when its button is pressed again,
-before any other change -- with nothing left to take back or to take
-again. A mark of the handles switched with its key does the same
+before any other change, when it is taken back while it lies, and before
+the application saves (`rest`: it is nothing to write) -- with nothing
+left to take back or to take again. A mark of the handles switched with its key does the same
 (`toggle`): Ctrl+I lays what the handles call italic, Ctrl+B what they
 call bold -- for DocBook an `emphasis` with the `role` that makes it
 bold --, and in bold text the caret is heavier. A step that extends the selection
@@ -1011,7 +1014,8 @@ reads them with the document type, wherever its declarations are, and
 those written in a document are not among them. A TIP (`tip`) is one line
 for who chooses: the application shows it where the pointer rests on a
 button of the bar or a name of the path, under the names of a catalogue
-for the one that is marked or pointed at, under the name in the card of
+for the one that is marked or pointed at -- a line that stays in sight
+while a long list is moved under it --, under the name in the card of
 an element, and beside an attribute and each value it is declared to
 take (`tips` of `element_bar` and `path_bar`, `tips_of`). A ROLE (`role`)
 is what a hand calls an element -- in a line `bold`, `italic`,

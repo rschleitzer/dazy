@@ -511,6 +511,19 @@ let lines_stepped = 0;
   const first = await core.xml();
   const home = async () => { await editor.document_edge(false); await editor.paragraph(1); await view.refresh(); };
   await home();
+  // A COMMAND THAT LEFT WHAT THE ENGINE DOES NOT SET is taken back for a
+  // page that listens (`on_unset`) as if it had not been given: the
+  // document and the selection as they were, and nothing to take again
+  {
+    const was = JSON.stringify(await editor.selection()), unset = [];
+    view.on_unset = told => unset.push(told);
+    const done = await view.run(async () => { await editor.insert('x'); throw new Error('the engine did not set the document: status 1\nno rule for it'); }).then(() => view.busy);
+    await settle(view);
+    check(await core.xml() === first && !await core.can_redo() && JSON.stringify(await editor.selection()) === was && unset.length === 1 && unset[0].back === true && unset[0].messages === 'no rule for it',
+      `a command the engine did not set: ${show(unset)}, the selection ${JSON.stringify(await editor.selection())} of ${was}, again ${await core.can_redo()}`);
+    // (without a listener it is an error as any other, and nothing is taken back)
+    view.on_unset = null;
+  }
   let reading = await agree(view, 'at the beginning of the long paragraph');
   const breaks = reading.breaks, text = reading.text;
   check(breaks.length >= 2 && text[breaks[0] - 1] === ' ', `the long paragraph is broken at ${show(breaks)} of ${show(text)}`);

@@ -1958,6 +1958,28 @@ define Check
         ; not told that every place is its own
         if (s.lay_hollow("br", "") <> 0) || (s.xml(p).equals(whole) = false)
             return 89
+        ; TAKEN BACK while it lies, it goes as if it had never come:
+        ; nothing is left to take again -- taken again it would be an
+        ; element of the document that nothing takes away any more
+        s.keep(0, p, 8, true)
+        s.keep(1, p, 8, true)
+        if s.lay_hollow("i", "") <> 1
+            return 91
+        if (s.undo() < 1) || (s.xml(p).equals(whole) = false) || s.can_redo() || (s.hollow() >= 0)
+            return 92
+        if (s.redo() <> 0) || (s.type("z") <> 1) || s.xml(p).contains("<i/>") || s.xml(p).contains("<i>z")
+            return 93
+        if (s.undo() < 1) || (s.xml(p).equals(whole) = false)
+            return 94
+        ; a group of steps revoked is taken back and not taken again
+        s.group()
+        if (s.type("q") <> 1) || (s.revoke() < 1) || (s.xml(p).equals(whole) = false) || s.can_redo()
+            return 95
+        ; (and so one revoked while an empty element lies)
+        s.keep(0, p, 8, true)
+        s.keep(1, p, 8, true)
+        if (s.lay_hollow("i", "") <> 1) || (s.revoke() < 1) || (s.xml(p).equals(whole) = false) || s.can_redo() || s.can_undo()
+            return 96
         s.be_exact(false)
         if (s.lay_hollow("i", "") <> 0) || (s.xml(p).equals(whole) = false)
             return 90

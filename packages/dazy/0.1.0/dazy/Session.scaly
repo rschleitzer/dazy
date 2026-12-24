@@ -7791,7 +7791,7 @@ define Session
         hollow_node := NONE
         if e < 0
             return 0
-        if undo() < 1
+        if take_back() < 1
             return 0
         document.forget_forth()
         1
@@ -7805,6 +7805,33 @@ define Session
 
     ; the last group taken back; how many steps that were
     procedure undo(mutable this: ref[Session]) returns i32
+    {
+        ; (An element laid empty for what is typed next, and nothing typed:
+        ; taken back it goes as if it had never come -- it is not a thing
+        ; to take AGAIN, which would bring it back as an element of the
+        ; document that nothing takes away any more.)
+        if hollow() >= 0
+        {
+            hollow_node := NONE
+            let n take_back()
+            document.forget_forth()
+            return n
+        }
+        take_back()
+    }
+
+    ; THE LAST GROUP TAKEN BACK AND NOT TO BE TAKEN AGAIN: a command that
+    ; left a document its stylesheet does not set is no step of the
+    ; history. How many steps that were.
+    procedure revoke(mutable this: ref[Session]) returns i32
+    {
+        let n undo()
+        document.forget_forth()
+        n
+    }
+
+    ; (the last group taken back, whatever it is)
+    procedure take_back(mutable this: ref[Session]) returns i32
     {
         ; (step by step: what each is to the text is seen before it goes
         ; -- a character taken back is the text of one run changed, as a

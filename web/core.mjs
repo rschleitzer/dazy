@@ -315,6 +315,9 @@ export class Core {
   // the last group taken back, or taken again; how many steps that were
   undo() { return this.#ask('dazy_undo'); }
   redo() { return this.#ask('dazy_redo'); }
+  // the last group of steps taken back AND NOT TO BE TAKEN AGAIN: how many
+  // steps that were (a command that left what the stylesheet does not set)
+  revoke() { return this.#ask('dazy_revoke'); }
 
   // ---- places ----
   // Keeps a place of the document in a slot (0 to 7) and carries it through

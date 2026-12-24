@@ -570,6 +570,16 @@ export class Editor {
     if (this.exact && await this.core.hollow_drop()) await this.#renew();
   }
 
+  // THE HAND RESTS: an element laid empty for what is typed next goes
+  // (true if one went) -- before the document is written, which is not to
+  // hold what nobody typed into. What was switched for what is typed next
+  // stays switched.
+  async rest() {
+    if (!this.exact || !await this.core.hollow_drop()) return false;
+    await this.#renew();
+    return true;
+  }
+
   // after a movement of the caret that the core made: the anchor follows
   // unless the selection is extended
   async #moved(extend, bound) {
@@ -2907,6 +2917,21 @@ export class Editor {
   // the last group of steps taken back, or taken again
   async undo() { return this.#history(() => this.core.undo()); }
   async redo() { return this.#history(() => this.core.redo()); }
+  // THE LAST COMMAND TAKEN BACK AS IF IT HAD NOT BEEN GIVEN: nothing of it
+  // is left to take again, and the selection is what it was before it
+  // (`was`: what `selection()` said then, `bound` the editor's then) --
+  // for a page that takes back a command the stylesheet did not set
+  // (`View.on_unset`). False where there was nothing to take back.
+  async revoke(was = null, bound = 'before') {
+    this.typing = false;
+    this.column = null;
+    this.pending.clear(); this.waiting.clear();
+    if (await this.core.revoke() < 1) return false;
+    for (const [slot, place] of [[ANCHOR, was?.anchor], [FOCUS, was?.focus]]) if (place) await this.core.keep(slot, place.holder, place.at, true);
+    this.bound = bound;
+    await this.#renew();
+    return true;
+  }
   async #history(take) {
     this.typing = false;
     this.column = null;

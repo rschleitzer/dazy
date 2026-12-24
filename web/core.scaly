@@ -583,6 +583,13 @@ procedure dazy_undo() returns i32 mutable session extern {
     session.undo()
 }
 
+; the last group taken back and not to be taken again
+procedure dazy_revoke() returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.revoke()
+}
+
 procedure dazy_redo() returns i32 mutable session extern {
     if session = null
         return 0 - 2

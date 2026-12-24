@@ -395,13 +395,16 @@ export class View {
     // (and a command that left a document the engine does not set -- the
     // stylesheet stops at an element it was given without what it needs
     // -- is taken back, and that is said to whoever listens: `on_unset`,
-    // with the engine's messages. Without a listener it is an error as
-    // any other.)
+    // with the engine's messages. Taken back as if it had not been given:
+    // nothing of it is left to take again, and the selection is what it
+    // was before it (Editor `revoke`). Without a listener it is an error
+    // as any other.)
     const kept = !this.on_unset ? asked : async () => {
+      const was = await this.editor.selection(), bound = this.editor.bound;
       try { return await asked(); } catch (error) {
         if (!/^the engine did not set/.test(error?.message ?? '')) throw error;
         let back = false;
-        try { back = await this.editor.undo(); } catch (again) { console.error(again); }
+        try { back = await this.editor.revoke(was, bound); } catch (again) { console.error(again); }
         this.on_unset({ messages: error.message.split('\n').slice(1).join('\n').trim(), back });
         return false;
       }
