@@ -48,6 +48,7 @@
 
   <section xml:id="host-rules">
     <title>Rules: Locked and Whole</title>
+    <indexterm><primary>rules of a host</primary></indexterm>
     <para>Rules are given to the core after the document is opened, and
       again whenever it is opened anew:</para>
     <programlisting>import { LOCKED, ATOMIC } from './core.mjs';
@@ -62,7 +63,7 @@ await core.protect(ATOMIC, 'field');</programlisting>
       all of them.</para>
     <variablelist>
       <varlistentry>
-        <term><code>LOCKED</code></term>
+        <term><code>LOCKED</code><indexterm><primary>LOCKED</primary></indexterm></term>
         <listitem>
           <para>Nothing in such an element changes by a command of the
             user. Typing into the head of the notice answers false, and
@@ -72,7 +73,7 @@ await core.protect(ATOMIC, 'field');</programlisting>
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>ATOMIC</code></term>
+        <term><code>ATOMIC</code><indexterm><primary>ATOMIC</primary></indexterm></term>
         <listitem>
           <para>Such an element comes and goes as a whole. A step of the
             caret crosses it, a click on its text selects it, it is a
@@ -100,6 +101,7 @@ await editor.set();                                  // a step given to the core
 
   <section xml:id="host-fields">
     <title>Fields</title>
+    <indexterm><primary>fields</primary></indexterm>
     <para>A field is an element that comes and goes as a whole and whose
       content the host decides.</para>
     <variablelist>
@@ -120,7 +122,7 @@ await editor.set();                                  // a step given to the core
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>editor.fill(node, text, attributes)</code></term>
+        <term><code>editor.fill(node, text, attributes)</code><indexterm><primary sortas="fill ()">fill()</primary></indexterm></term>
         <listitem>
           <para>The content of an element becomes a text, with a line
             break where the text has a line feed, and attributes are set
@@ -139,7 +141,7 @@ await editor.fill(tenant, 'Ada Lovelace');           // in the locked head</prog
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>editor.place(name, text, attributes)</code></term>
+        <term><code>editor.place(name, text, attributes)</code><indexterm><primary sortas="place ()">place()</primary></indexterm></term>
         <listitem>
           <para>An element by its name comes in at the caret, in the
             place of what is selected, saying a text and having
@@ -153,7 +155,7 @@ await editor.fill(tenant, 'Ada Lovelace');           // in the locked head</prog
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>editor.dissolve(node)</code></term>
+        <term><code>editor.dissolve(node)</code><indexterm><primary sortas="dissolve ()">dissolve()</primary></indexterm></term>
         <listitem>
           <para>A field gives way to what it says: its text takes its
             place, with its line breaks, and the caret is behind it. A
@@ -172,6 +174,7 @@ await editor.fill(tenant, 'Ada Lovelace');           // in the locked head</prog
 
   <section xml:id="host-islands">
     <title>Islands</title>
+    <indexterm><primary>islands</primary></indexterm>
     <para>An island is a part of the document that is written as a text
       of its own. With the caret in one, <quote>the beginning of the
       document</quote>, <quote>the end</quote> and <quote>select
@@ -184,6 +187,7 @@ await editor.fill(tenant, 'Ada Lovelace');           // in the locked head</prog
 
   <section xml:id="host-prolog">
     <title>What Stands Before the Document Element</title>
+    <indexterm><primary>prolog</primary></indexterm>
     <para>The core holds the document element and what is in it. The XML
       declaration, the document type declaration with its internal
       subset, and comments before the document element are kept in two
@@ -215,27 +219,27 @@ await editor.fill(tenant, 'Ada Lovelace');           // in the locked head</prog
         </thead>
         <tbody>
           <row>
-            <entry><code>source()</code></entry>
+            <entry><code>source()</code><indexterm><primary sortas="source ()">source()</primary></indexterm></entry>
             <entry><literal>{ held: true, why: 0 }</literal> if the files are held; else <literal>{ held: false, why, file, at }</literal>: why not, and where a file and the document parted.</entry>
           </row>
           <row>
-            <entry><code>file_count()</code></entry>
+            <entry><code>file_count()</code><indexterm><primary sortas="file count ()">file_count()</primary></indexterm></entry>
             <entry>How many files the document was read from: its own, file 0, and those of its external entities. 0 if they are not held.</entry>
           </row>
           <row>
-            <entry><code>file_path(file)</code>, <code>file_name(file)</code></entry>
+            <entry><code>file_path(file)</code><indexterm><primary sortas="file path ()">file_path()</primary></indexterm>, <code>file_name(file)</code><indexterm><primary sortas="file name ()">file_name()</primary></indexterm></entry>
             <entry>The path a file was read from, as the parser resolved it; and its name from where the document lies. Compare names, not paths.</entry>
           </row>
           <row>
-            <entry><code>file_changed(file)</code></entry>
+            <entry><code>file_changed(file)</code><indexterm><primary sortas="file changed ()">file_changed()</primary></indexterm></entry>
             <entry>Whether a file is to be written: it differs from what was read.</entry>
           </row>
           <row>
-            <entry><code>file_bytes(file)</code>, <code>file(file)</code></entry>
+            <entry><code>file_bytes(file)</code><indexterm><primary sortas="file bytes ()">file_bytes()</primary></indexterm>, <code>file(file)</code><indexterm><primary sortas="file ()">file()</primary></indexterm></entry>
             <entry>A file as it is to be written for the document as it stands: as bytes, and as text. Write the bytes; a text made of them has lost a byte order mark.</entry>
           </row>
           <row>
-            <entry><code>file_live(file)</code></entry>
+            <entry><code>file_live(file)</code><indexterm><primary sortas="file live ()">file_live()</primary></indexterm></entry>
             <entry>Whether a file is still of the document: a file whose element was taken out with the reference to it is not, and is not to be written.</entry>
           </row>
         </tbody>
@@ -321,6 +325,7 @@ if ((await core.source()).held) {
 
   <section xml:id="host-long">
     <title>Long Sessions</title>
+    <indexterm><primary>long sessions</primary></indexterm>
     <para>The core keeps every step for undo, and what a step replaced
       stays in its memory. <code>core.compact(keep)</code> moves the
       document onto fresh memory with the last <code>keep</code> groups
@@ -336,6 +341,7 @@ if ((await core.source()).held) {
 
   <section xml:id="host-stable">
     <title>What a Host Can Rely On</title>
+    <indexterm><primary>interfaces</primary><secondary>what a host can rely on</secondary></indexterm>
     <para>Nothing in the source promises compatibility, and this section
       cannot either. It says what the source and its tests show today
       about which parts a page that embeds the editor can build on, and

@@ -1915,8 +1915,19 @@ moved to one yet.
 
 ## The book
 
-`book/` is The dazy Book, a first draft, written in DocBook 5.0 and edited
-with the editor itself: `dazy-book.xml` and a file for each chapter. The
+`book/` is The dazy Book, a first draft: a DocBook document, read, set and
+edited with the outfit for DocBook it describes -- `dazy-book.xml`, a file
+for each chapter, and a stylesheet of the book's own over the outfit's
+(`style/dazy-book.dsl`). The copy of the outfit it names lies in
+`book/docbook/` and is not in the repository, since the outfit itself is:
+
+    python3 docbook/outfit.py book/docbook
+
+lays it, and `book/tools/build.py` and `book/examples/run.sh` do the same
+where it is not there. The book has a title page, footnotes at the foot
+of their pages and an index of some six hundred terms -- the keys, the
+parameters of the stylesheets, roles, hints, handles, the commands of the
+editor --, all three the outfit's work. The
 part for an author is written -- starting the application, the caret, marks
 and elements in a line, the path with its cards and the catalogue, the
 structure, paragraphs, lists, sections and tables, footnotes at the foot
@@ -1964,17 +1975,14 @@ for another one; where the outfit's stamp does not hold its files are laid
 by hand); what needs the document type of DocBook 5.0 and the 1.79
 stylesheets beside the book, an outfit with a stamp that holds, the
 language server beside the engine, or a browser for the two pages, is
-skipped by name where that is not there. The chapters of these parts are
+skipped by name where that is not there (two commands are held against
+DocBook 5.0 and 1.79: what also works). The chapters of these parts are
 made from templates in `book/src/` by `book/tools/build.py`, which takes
 every listing from those files and some of the outputs from what was
 recorded (`--check` says whether a chapter is what its template gives: one
 that takes from the stylesheets is another when they changed, and is made
-again); a chapter without a template is written by hand. Not here: a copy
-of the outfit for the book itself -- it is written against the document
-type of DocBook 5.0 and set with the 1.79 stylesheets, both laid beside it
-by hand; the dazy stylesheets set it too, on fewer pages, and since the
-1.79 stylesheets put the text of a footnote on no page the book has no
-footnote and no index of its own --, the stylesheet's panel, the line
+again); a chapter without a template is written by hand. Not here: an
+author and a licence on the title page, the stylesheet's panel, the line
 about a made stylesheet with its button and the application's part of the
 outfit driven in a browser as examples that are run again (they were
 looked at by hand), and

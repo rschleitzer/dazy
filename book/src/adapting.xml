@@ -1,5 +1,6 @@
 <chapter xml:id="adapting">
   <title>A Stylesheet of Your Own</title>
+  <indexterm><primary>stylesheet</primary><secondary>of your own</secondary></indexterm>
   <para>Where a parameter does not reach, the stylesheets are adapted: a
     small stylesheet of your own is laid over the dazy stylesheets for
     DocBook and says again what it wants otherwise. It can say three
@@ -77,6 +78,7 @@
 
   <section xml:id="adapting-language">
     <title>Just Enough of the Language</title>
+    <indexterm><primary>DSSSL</primary></indexterm>
     <para>The stylesheets are written in DSSSL, whose expressions are
       those of the programming language Scheme: everything is a pair of
       parentheses with what is done first and what it is done to behind
@@ -173,6 +175,7 @@
 
   <section xml:id="adapting-keep">
     <title>What a Rule of Yours Must Keep</title>
+    <indexterm><primary>rules</primary><secondary>what one must keep</secondary></indexterm>
     <para>The dazy stylesheets are written for a page that is edited, and
       a stylesheet over them can lose that for the elements it sets
       itself. <xref linkend="stylesheet"/> says in full what the editor
@@ -180,6 +183,7 @@
       down to three habits.</para>
     <section xml:id="adapting-keep-match">
       <title>Go On to the Rule Under Yours</title>
+      <indexterm><primary sortas="next match">next-match</primary></indexterm>
       <para>The rules of the stylesheets do more than is seen at first.
         The number of a list item is made by the rule of the item's first
         paragraph, so that the paragraph has its place behind the number
@@ -193,6 +197,7 @@
     </section>
     <section xml:id="adapting-keep-mode">
       <title>Write Your Own Lines in a Mode</title>
+      <indexterm><primary>modes</primary></indexterm>
       <para>An element is a paragraph to the editor where a rule made a
         paragraph for it (<xref linkend="stylesheet-paragraphs"/>). The
         sidebar holds paragraphs and must not become one itself. So
@@ -232,6 +237,8 @@
 
   <section xml:id="adapting-pages">
     <title>Writing It Beside the Pages</title>
+    <indexterm><primary>stylesheet</primary><secondary>written beside its pages</secondary></indexterm>
+    <indexterm><primary>panel of the stylesheet</primary></indexterm>
     <para>A stylesheet can be written in any text editor: the application
       notices a file that changed in the directory and sets the document
       again (<xref linkend="files-outside"/>). It is written better in
@@ -332,6 +339,7 @@
     </section>
     <section xml:id="adapting-pages-follow">
       <title>The Pages Follow</title>
+      <indexterm><primary>language server for DSSSL</primary></indexterm>
       <para>When your hand has rested for a little less than a second,
         the document is set again with the stylesheet as it stands, and
         the line under the buttons says so with the time it took. Change
@@ -359,6 +367,7 @@
     </section>
     <section xml:id="adapting-pages-rules">
       <title>From the Page to the Rule, and Back</title>
+      <indexterm><primary>rules</primary><secondary>of the element the caret is in</secondary></indexterm>
       <para>Two buttons connect the two halves of the window.</para>
       <para><guibutton>its rules</guibutton>, in the first row of the
         window, lists the rules that can be for the element the caret is
@@ -391,6 +400,7 @@
     </section>
     <section xml:id="adapting-pages-save">
       <title>Saving</title>
+      <indexterm><primary>stylesheet</primary><secondary>saving</secondary></indexterm>
       <para>The stylesheet is saved by the <guibutton>save</guibutton>
         button of the panel, which counts the changed files, and by the
         command key with <keycap>S</keycap> while the keys are in the
@@ -425,6 +435,34 @@
       <code>(attr "role")</code> and compare, as the sidebar's rule
       does, and never assume that a child, a title or a target is
       there.</para>
+  </section>
+
+  <section xml:id="adapting-book">
+    <title>A Small Example: The Stylesheet of This Book</title>
+    <indexterm><primary>stylesheet</primary><secondary>of this book</secondary></indexterm>
+    <para>This book is set with a stylesheet of its own,
+      <filename>style/dazy-book.dsl</filename> in its directory. It is
+      all three things in a few lines: a parameter, two procedures of
+      the stylesheets said again, and a rule.</para>
+    <programlisting>@@file ../style/dazy-book.dsl@@</programlisting>
+    <para>The two lists are how a title page is put together: what an
+      <code>info</code> holds is set on the front or on the back as the
+      lists name it, and with <code>%titlepage-in-info-order%</code>
+      off, in their order. The keys you read in this book, <keycap>Ctrl</keycap>+<keycap>B</keycap>,
+      are set by the last rule.</para>
+    <para>The stylesheet does not lie beside the book but in a
+      directory of its own, and names the main file by the path from
+      there. Where a stylesheet lies is free, with one exception worth
+      knowing:</para>
+    <screen>@@wlines 15-adapting/traps.out 8 9@@</screen>
+    <para>The engine reads every file with the catalogue it finds
+      beside that file. A catalogue that names the SGML declaration for
+      XML makes whatever lies beside it XML, and a stylesheet is not.
+      That is why the outfit keeps its catalogue in
+      <filename>docbook/</filename> and its stylesheets one directory
+      further down. A directory with a catalogue of its own at the top,
+      for another document type or from earlier days, keeps its
+      stylesheets apart from it.</para>
   </section>
 
   <section xml:id="adapting-others">

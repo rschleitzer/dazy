@@ -1,10 +1,10 @@
 // What the handles call bold and italic are one element in DocBook, told
 // apart by an attribute: they nest, each switched by itself; and a mark
 // switched off in the middle of its text parts its element at the caret.
-// (A small DocBook book; DocBook 5.0's own DTD.)
-import { docbook, read, flat, path_of } from './lab.mjs';
+// (A small DocBook book, with the outfit for DocBook.)
+import { dazy, as_dazy, read, flat, path_of } from './lab.mjs';
 
-const { core, editor } = await docbook('small.xml', { 'small.xml': read('db/small.xml') });
+const { core, editor } = await dazy('small.xml', { 'small.xml': as_dazy(read('db/small.xml')) });
 const para = async () => flat(await core.xml()).match(/<para>A [^]*?<\/para>/)[0];
 const marks = async () => Object.entries(await editor.marks_now()).filter(([, on]) => on).map(([name]) => name).join('+') || 'none';
 const caret = async () => { const ink = (await editor.caret())?.ink; return ink ? `${ink.slant ? 'slanted' : 'upright'}, ${ink.bold ? 'heavy' : 'not heavy'}` : 'no shape'; };

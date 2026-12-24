@@ -65,7 +65,8 @@ export async function node_of(core, name, nth = 0) {
   return -1;
 }
 
-// DocBook as the book itself is set: its document type and the stylesheets
+// DocBook as it was set for many years, and what also works: the document
+// type of DocBook 5.0 and the DocBook DSSSL Stylesheets 1.79, where they
 // lie beside the book (not in the repository); run.sh says where in
 // DAZY_BOOK, and skips what needs them where they are not.
 export function docbook_files(more = {}) {

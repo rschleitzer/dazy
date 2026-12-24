@@ -34,3 +34,13 @@ await tried('the less-than sign and the ampersand by their numbers', lead('\\U-0
   await editor.click(line.number - 1, line.line[0] + 10000, line.line[1] + 5000);
   console.log(`a paragraph written out as one string: "${line.text}" is ${line.line[5].every(run => run[5] < 0) ? "the stylesheet's" : "the document's"}; a click on it puts the caret into ${await path_of(editor)}`);
 }
+
+// where a stylesheet lies: beside a catalogue that names the SGML
+// declaration for XML it is read as XML too, and is not set
+{
+  const catalog = 'SGMLDECL "docbook/xml.dcl"\n';
+  const beside = await set_alone(dazy_files({ ...small, 'over.dsl': over(''), catalog }), 'small.xml', 'over.dsl');
+  console.log(`a stylesheet beside a catalog that names the declaration for XML: ${beside.status === 0 ? 'set' : 'not set -- ' + beside.said.split('\n')[0].replace(/^.*?:E: /, '')}`);
+  const apart = await set_alone(dazy_files({ ...small, 'style/over.dsl': over('').replace('"docbook/dsssl/dazy.dsl"', '"../docbook/dsssl/dazy.dsl"'), catalog }), 'small.xml', 'style/over.dsl');
+  console.log(`the same stylesheet in a directory of its own, style/: ${apart.status === 0 ? 'set, ' + apart.description.pages.length + ' pages' : 'not set -- ' + apart.said.split('\n')[0]}`);
+}

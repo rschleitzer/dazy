@@ -26,8 +26,13 @@ The last two stand on a line of their own and give whole elements; the
 others give text for a listing. A chapter without a template is written by
 hand and left alone. --check writes nothing and says which chapters are not
 what their templates give (exit 1 if any) -- a chapter that takes from the
-stylesheets is other when they changed: build it again."""
-import re, sys, os, glob
+stylesheets is other when they changed: build it again.
+
+The book is set with a copy of the outfit for DocBook in its directory,
+docbook/, which is not in the repository. Where it is not there, the
+chapters made, this script lays it (docbook/outfit.py of the repository);
+--check does not."""
+import re, sys, os, glob, subprocess
 S = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EX = os.path.join(S, 'examples')
 OUT = os.path.join(S, 'chapters')
@@ -70,6 +75,12 @@ def titled(text):
     words = text.split()
     return ' '.join(w if n and w in SMALL else w[:1].upper() + w[1:] for n, w in enumerate(words))
 
+def filed(name):
+    """The index term of a parameter: its name, filed by its letters."""
+    key = ' '.join(re.sub(r'[^A-Za-z0-9]+', ' ', name).lower().split())
+    return f'<indexterm><primary sortas="{key}">{esc(name)}</primary></indexterm>'
+
+
 def parameters(prefix):
     """param.dsl as sections: a section for each of its groups (a comment
     line of equal signs or dashes with the group's name), and in it a
@@ -95,7 +106,7 @@ def parameters(prefix):
         if not out[-1].startswith(('    <variablelist>', '      </varlistentry>')):
             out.append('    <variablelist>')
         out.append('      <varlistentry>')
-        out.extend(f'        <term><code>{esc(name)}</code></term>' for name in names)
+        out.extend(f'        <term><code>{esc(name)}</code>{filed(name)}</term>' for name in names)
         out.append('        <listitem>')
         for text in said:
             out.append('          <para>' + wrapped(prose(text), '            ', 64) + '</para>')
@@ -299,3 +310,8 @@ for name in names:
     print(name, len(re.sub(r'<[^>]+>', ' ', t).split()), 'words')
 if check and other:
     raise SystemExit(1)
+if not check and not os.path.exists(os.path.join(S, 'docbook', 'dazy.outfit')):
+    script = os.path.join(os.path.dirname(S), 'docbook', 'outfit.py')
+    if os.path.exists(script):
+        laid = subprocess.run([sys.executable, '-I', script, os.path.join(S, 'docbook')], capture_output=True, text=True)
+        print((laid.stdout or laid.stderr).split('\n')[0])

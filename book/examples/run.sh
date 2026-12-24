@@ -143,6 +143,14 @@ else
   if [ -f "$outfit_dir/docbook.ed" ]; then cp "$outfit_dir/docbook.ed" "$BASE/docbook/"; else cp "$ROOT/app/handles/docbook.ed" "$BASE/docbook/"; fi
 fi
 export DAZY_OUTFIT="$OUTFIT"
+# (and the book's own copy, docbook/ in its directory, which is not in the
+# repository: written where it is not there, a newer outfit taken in the
+# place of an unchanged copy; laid by hand where the script writes nothing
+# and no copy is there)
+if command -v python3 > /dev/null 2>&1 && python3 -I "$OUTFIT" "$BOOK/docbook" >> "$WORK/outfit.log" 2>&1; then :
+elif [ ! -f "$BOOK/docbook/dsssl/dazy.dsl" ]; then
+  rm -rf "$BOOK/docbook"; cp -R "$BASE/docbook" "$BOOK/docbook"
+fi
 # (the language server for DSSSL, with which a stylesheet is edited beside
 # its pages: beside the pieces, or beside the engine)
 server=

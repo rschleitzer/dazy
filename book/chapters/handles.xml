@@ -9,6 +9,7 @@
 
   <section xml:id="handles-file">
     <title>The File</title>
+    <indexterm><primary>handles</primary><secondary>the file</secondary></indexterm>
     <para>Handles are written as a JSON object. For the application the
       object is a file named <filename>dazy.json</filename> in the
       directory of the document; a page that embeds the editor passes the
@@ -67,7 +68,7 @@
     <title>Paragraphs and the Enter Key</title>
     <variablelist>
       <varlistentry>
-        <term><literal>"paragraph": "p"</literal></term>
+        <term><literal>"paragraph": "p"</literal><indexterm><primary sortas="paragraph handle">paragraph (handle)</primary></indexterm></term>
         <listitem>
           <para>The plain paragraph. Without it there are no list, table
             or term commands, and <keycap>Enter</keycap> between elements
@@ -75,7 +76,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>"enter": { "title": "p" }</literal></term>
+        <term><literal>"enter": { "title": "p" }</literal><indexterm><primary sortas="enter handle">enter (handle)</primary></indexterm></term>
         <listitem>
           <para>What <keycap>Enter</keycap> makes in an element of which
             the document takes no second: what stands behind the caret
@@ -83,7 +84,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>"verbatim": ["pre"]</literal></term>
+        <term><literal>"verbatim": ["pre"]</literal><indexterm><primary sortas="verbatim handle">verbatim (handle)</primary></indexterm></term>
         <listitem>
           <para>Elements whose text keeps its lines.
             <keycap>Enter</keycap> in one ends a line, and white space in
@@ -97,7 +98,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>"line_break": "br"</literal></term>
+        <term><literal>"line_break": "br"</literal><indexterm><primary sortas="line break handle">line_break (handle)</primary></indexterm></term>
         <listitem>
           <para>The element that breaks a line within a paragraph, for
             <keycap>Shift</keycap>+<keycap>Enter</keycap>. A stylesheet
@@ -107,7 +108,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>"blocks": ["title", "term", "entry"]</literal></term>
+        <term><literal>"blocks": ["title", "term", "entry"]</literal><indexterm><primary sortas="blocks handle">blocks (handle)</primary></indexterm></term>
         <listitem>
           <para>Elements that are paragraphs whatever the pages say. What
             is a paragraph the editor normally learns from the engine,
@@ -123,9 +124,10 @@
 
   <section xml:id="handles-marks">
     <title>Marks</title>
+    <indexterm><primary>marks</primary><secondary>handles</secondary></indexterm>
     <variablelist>
       <varlistentry>
-        <term><literal>"marks": { "bold": "b", "italic": "i" }</literal></term>
+        <term><literal>"marks": { "bold": "b", "italic": "i" }</literal><indexterm><primary sortas="marks handle">marks (handle)</primary></indexterm></term>
         <listitem>
           <para>What an author calls a mark, and the element that is it.
             The names are yours, with three that have keys:
@@ -151,7 +153,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>"inline": { "filename": "filename", "command": "command" }</literal></term>
+        <term><literal>"inline": { "filename": "filename", "command": "command" }</literal><indexterm><primary sortas="inline handle">inline (handle)</primary></indexterm></term>
         <listitem>
           <para>More marks of the same kind, for the many elements of a
             line that deserve no button. To the editor they are marks
@@ -161,7 +163,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>"values"</literal></term>
+        <term><literal>"values"</literal><indexterm><primary sortas="values handle">values (handle)</primary></indexterm></term>
         <listitem>
           <para>Marks that say more than that they are there: a size, a
             colour. Each is an element and the attributes that are its
@@ -181,7 +183,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>"attributes"</literal></term>
+        <term><literal>"attributes"</literal><indexterm><primary sortas="attributes handle">attributes (handle)</primary></indexterm></term>
         <listitem>
           <para>Attributes of a paragraph an author sets, each under the
             name he calls it. With <literal>values</literal> the bar has a
@@ -205,7 +207,7 @@
     <title>Lists, Sections, Terms, Tables</title>
     <variablelist>
       <varlistentry>
-        <term><literal>"lists"</literal></term>
+        <term><literal>"lists"</literal><indexterm><primary sortas="lists handle">lists (handle)</primary></indexterm></term>
         <listitem>
           <para>The lists, each the element that is the list and the
             element that is its item, under the names
@@ -231,7 +233,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>"sections"</literal></term>
+        <term><literal>"sections"</literal><indexterm><primary sortas="sections handle">sections (handle)</primary></indexterm></term>
         <listitem>
           <para>The element that is the heading of a section, and the
             names of the sections from the outermost in; one name for
@@ -256,7 +258,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>"entries"</literal></term>
+        <term><literal>"entries"</literal><indexterm><primary sortas="entries handle">entries (handle)</primary></indexterm></term>
         <listitem>
           <para>A list of terms: the list, its entry, the term, and the
             element that holds what is said of the term.</para>
@@ -264,7 +266,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>"table"</literal></term>
+        <term><literal>"table"</literal><indexterm><primary sortas="table handle">table (handle)</primary></indexterm></term>
         <listitem>
           <para>The elements that are the table, its row and its cell,
             and optionally the attribute that switches its
@@ -301,9 +303,11 @@
 
   <section xml:id="handles-whole">
     <title>References, and What Comes and Goes as a Whole</title>
+    <indexterm><primary>atomic elements</primary></indexterm>
+    <indexterm><primary>locked elements</primary></indexterm>
     <variablelist>
       <varlistentry>
-        <term><literal>"references": { "element": "see", "attribute": "to" }</literal></term>
+        <term><literal>"references": { "element": "see", "attribute": "to" }</literal><indexterm><primary sortas="references handle">references (handle)</primary></indexterm></term>
         <listitem>
           <para>The element that refers to another by its ID, and the
             attribute that holds the ID. The bar gets its list of the
@@ -312,7 +316,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>"asked": { "link": ["linkend"] }</literal></term>
+        <term><literal>"asked": { "link": ["linkend"] }</literal><indexterm><primary sortas="asked handle">asked (handle)</primary></indexterm></term>
         <listitem>
           <para>Attributes an element is asked for before it comes in,
             although its declaration does not demand them. For an element
@@ -324,7 +328,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>"atomic": ["see", "equation"]</literal></term>
+        <term><literal>"atomic": ["see", "equation"]</literal><indexterm><primary sortas="atomic handle">atomic (handle)</primary></indexterm></term>
         <listitem>
           <para>Elements that come and go as a whole. The user cannot
             change what is in such an element, nor its attributes; a step
@@ -335,7 +339,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>"locked": ["subject"]</literal></term>
+        <term><literal>"locked": ["subject"]</literal><indexterm><primary sortas="locked handle">locked (handle)</primary></indexterm></term>
         <listitem>
           <para>Elements in which the user changes nothing. A command
             that would is refused as protected.</para>
@@ -351,6 +355,7 @@
 
   <section xml:id="handles-spelling">
     <title>Spelling</title>
+    <indexterm><primary>spelling</primary><secondary>handles</secondary></indexterm>
     <programlisting>"spelling": {
   "language": ["xml:lang"],
   "skip": ["code", "pre"],
@@ -392,6 +397,7 @@
 
   <section xml:id="handles-screen">
     <title>For Who Reads the Screen</title>
+    <indexterm><primary>screen readers</primary><secondary>headings and labels</secondary></indexterm>
     <programlisting>"roles": { "subject": { "heading": 1 }, "title": { "heading": 2 } }</programlisting>
     <para>What elements are that the pages do not say of themselves. The
       editor writes the text of every page beside its picture for
@@ -406,6 +412,7 @@
 
   <section xml:id="handles-bar">
     <title>The Bar, and Two More Entries</title>
+    <indexterm><primary>bar</primary><secondary>of the handles or of the elements</secondary></indexterm>
     <para>The application has two bars and shows one of them.</para>
     <para>The bar made of the <emphasis>document type</emphasis> is the
       one the first part of this book describes: elements by their
@@ -424,7 +431,7 @@
       has.</para>
     <variablelist>
       <varlistentry>
-        <term><literal>"bar": "handles"</literal> or <literal>"bar": "elements"</literal></term>
+        <term><literal>"bar": "handles"</literal> or <literal>"bar": "elements"</literal><indexterm><primary sortas="bar handle">bar (handle)</primary></indexterm></term>
         <listitem>
           <para>Which bar the application shows. Without the entry, a
             document with a <filename>dazy.json</filename> beside it gets
@@ -436,7 +443,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>"stops": false</literal>, <literal>"exact": false</literal></term>
+        <term><literal>"stops": false</literal>, <literal>"exact": false</literal><indexterm><primary sortas="stops handle">stops (handle)</primary></indexterm></term>
         <listitem>
           <para>The application makes its editor with both switched on:
             the arrow keys rest between elements on their way out of a
@@ -457,7 +464,7 @@
       they are meant for, in <xref linkend="host"/>.</para>
     <variablelist>
       <varlistentry>
-        <term><literal>"islands": ["list", "head"]</literal></term>
+        <term><literal>"islands": ["list", "head"]</literal><indexterm><primary sortas="islands handle">islands (handle)</primary></indexterm></term>
         <listitem>
           <para>Elements that are written as texts of their own. With the
             caret in one, the beginning and the end of the document and
@@ -466,7 +473,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>"dissolving": ["field"]</literal></term>
+        <term><literal>"dissolving": ["field"]</literal><indexterm><primary sortas="dissolving handle">dissolving (handle)</primary></indexterm></term>
         <listitem>
           <para>Elements that come and go as a whole and that
             <keycap>Backspace</keycap> behind them does not remove but

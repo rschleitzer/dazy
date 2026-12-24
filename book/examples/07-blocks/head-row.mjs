@@ -1,8 +1,8 @@
 // A head row for a table has no command; the catalogue of the place
-// before tbody has it (a small DocBook book, DocBook 5.0's own DTD).
-import { docbook, read, flat, path_of, said } from './lab.mjs';
+// before tbody has it (a small DocBook book, with the outfit for DocBook).
+import { dazy, as_dazy, read, flat, path_of, said } from './lab.mjs';
 
-const { core, editor } = await docbook('small.xml', { 'small.xml': read('db/small.xml') });
+const { core, editor } = await dazy('small.xml', { 'small.xml': as_dazy(read('db/small.xml')) });
 await editor.find('Its paragraph', { exact: true }); await editor.step(1);
 console.log('a table:', await editor.insert_table(2, 2), (await path_of(editor)).replace(/^.* > tgroup/, 'tgroup'));
 console.log('out of the cell, three times:', await editor.leave(-1), await editor.leave(-1), await editor.leave(-1), JSON.stringify(await editor.between()).replace(/"holder":\d+,/, ''));
