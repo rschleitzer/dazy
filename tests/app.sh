@@ -12,13 +12,21 @@
 # (XDG_CONFIG_HOME), never in the user's own.
 #
 #   tests/app.sh [scaly-binary]   (default: SCALY, else the `scaly` on the PATH)
+#   DAZY_APP=<directory> tests/app.sh
+#
+# With DAZY_APP nothing is built: the directory is the application as an
+# archive of a release unpacks to, or as app/build.sh wrote it -- the
+# program, its starter, page/ --, and the tests run against THAT. So a
+# machine with nothing but node holds what was handed out (tools/release.sh,
+# and the release workflow on every system; on Windows under the bash that
+# Git brings).
 #
 # The engine: DAZZLE_WEB, as tests/web.sh. Needs node and a wasi-sdk;
 # SKIPPED by name without one of them.
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE/.." || exit 2
 SCALY="${1:-${SCALY:-$(command -v scaly 2>/dev/null)}}"
-if [ -z "$SCALY" ]; then
+if [ -z "$SCALY" ] && [ -z "${DAZY_APP:-}" ]; then
   echo "no scaly on the PATH: install Scaly (https://scaly.io) or set SCALY" >&2
   exit 2
 fi
@@ -27,13 +35,27 @@ if [ -z "$NODE" ] || ! "$NODE" -e 0 2>/dev/null; then
   echo "dazy-app: SKIP (no node that starts)"; exit 0
 fi
 WORK="$(mktemp -d)"
+# (Windows: a path with its drive, which the program, node and this shell all read)
+windows=""
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) windows=1; WORK="$(cygpath -m -l "$WORK")" ;; esac
 server=""
 trap '[ -n "$server" ] && kill "$server" 2>/dev/null && wait "$server" 2>/dev/null; rm -rf "$WORK"' EXIT
 
-app/build.sh "$WORK/app" "$SCALY" > "$WORK/build.log" 2>&1
-rc=$?
-if [ "$rc" -eq 3 ]; then echo "dazy-app: SKIP (no wasi-sdk: set WASI_SDK)"; exit 0; fi
-if [ "$rc" -ne 0 ]; then echo "dazy-app: FAIL (build)"; tail -8 "$WORK/build.log"; exit 1; fi
+if [ -n "${DAZY_APP:-}" ]; then
+  APP="$(cd "$DAZY_APP" 2>/dev/null && pwd)"
+  [ -n "$windows" ] && APP="$(cygpath -m "$APP")"
+  if [ -z "$APP" ] || [ ! -f "$APP/page/index.html" ]; then echo "dazy-app: FAIL ($DAZY_APP is no application: no page/index.html)"; exit 1; fi
+else
+  APP="$WORK/app"
+  app/build.sh "$APP" "$SCALY" > "$WORK/build.log" 2>&1
+  rc=$?
+  if [ "$rc" -eq 3 ]; then echo "dazy-app: SKIP (no wasi-sdk: set WASI_SDK)"; exit 0; fi
+  if [ "$rc" -ne 0 ]; then echo "dazy-app: FAIL (build)"; tail -8 "$WORK/build.log"; exit 1; fi
+fi
+# the starter; on Windows the program itself, which finds its page beside it
+# (its starter is for cmd.exe)
+START="$APP/dazy"
+[ -n "$windows" ] && START="$APP/dazy-serve.exe"
 
 mkdir -p "$WORK/texts" && cp tests/data/* "$WORK/texts/" || exit 1
 mkdir -p "$WORK/elsewhere" && cp tests/data/letter.aff tests/data/letter.dic "$WORK/elsewhere/" || exit 1
@@ -51,19 +73,19 @@ else
   printf 'a font' > "$WORK/fonts/Tiny.ttf"; printf 'a bold font' > "$WORK/fonts/more/Tiny Bold.ttf"
 fi
 printf 'another' > "$WORK/fonts/Other.otf"; printf 'no font' > "$WORK/fonts/notes.txt"
-XDG_CONFIG_HOME="$WORK/config" "$WORK/app/dazy" --port 0 --fonts "$WORK/fonts" --dictionary "en=$WORK/elsewhere/letter" "$WORK/texts" letter.xml letter.dsl xml.dcl > "$WORK/serve.log" 2>&1 &
+XDG_CONFIG_HOME="$WORK/config" "$START" --port 0 --fonts "$WORK/fonts" --dictionary "en=$WORK/elsewhere/letter" "$WORK/texts" letter.xml letter.dsl xml.dcl > "$WORK/serve.log" 2>&1 &
 server=$!
 address=""
 for _ in $(seq 1 50); do
-  address="$(sed -n 's/^dazy: \(http:[^ ]*\)$/\1/p' "$WORK/serve.log")"
+  address="$(tr -d '\r' < "$WORK/serve.log" | sed -n 's/^dazy: \(http:[^ ]*\)$/\1/p')"
   [ -n "$address" ] && break
   sleep 0.1
 done
 if [ -z "$address" ]; then echo "dazy-app: FAIL (the program did not say its address)"; cat "$WORK/serve.log"; exit 1; fi
-"$NODE" --no-warnings tests/app.mjs "$WORK/app/page" "$address" "$WORK/texts" "$WORK/fonts" "$real"
+"$NODE" --no-warnings tests/app.mjs "$APP/page" "$address" "$WORK/texts" "$WORK/fonts" "$real"
 app=$?
-"$NODE" --no-warnings tests/open.mjs "$WORK/app" tests/data "$WORK/open"
+"$NODE" --no-warnings tests/open.mjs "$APP" tests/data "$WORK/open"
 open=$?
-"$NODE" --no-warnings tests/outfit.mjs "$WORK/app" "$WORK/outfit"
+"$NODE" --no-warnings tests/outfit.mjs "$APP" "$WORK/outfit"
 outfit=$?
 [ "$app" -eq 0 ] && [ "$open" -eq 0 ] && [ "$outfit" -eq 0 ]

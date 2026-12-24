@@ -1,0 +1,36 @@
+; dazyhost -- what the program of app/ (serve.scaly) asks of the machine it
+; runs on and the systems answer each its own way: which system this is,
+; what another program says (the system's dialog for a directory), a path as
+; the system names it, a file laid in the place of another, a file for the
+; user alone.
+;
+; The answers are C, one file for macOS and Linux (dazyhost/host.c) and one
+; for Windows (dazyhost/host_windows.c): the tool takes the one whose name
+; fits the system it builds for. The program declares the five procedures
+; itself, as it declares what it asks of the C library; this package is
+; what brings their code into its link.
+;
+;   dazy_host_system()                 1 macOS, 2 Linux, 3 Windows, 0 another
+;   dazy_host_run(command, out, room)  the command run by the system's shell,
+;                                      what it writes read into `out`: how
+;                                      many bytes, -1 where it does not start
+;   dazy_host_real(path, out, room)    the path of a file or directory that
+;                                      is there, whole, with `/` between its
+;                                      names: its length, -1 for none
+;   dazy_host_replace(from, to)        the file `from` named `to`, in the
+;                                      place of a file that is there: 0 done
+;   dazy_host_private(path)            the file readable for its user alone
+;                                      (where a system has such a thing): 0
+
+package scaly 0.2.0
+
+define dazyhost
+{
+    ; the systems told apart
+    function macos() returns int
+        1
+    function linux() returns int
+        2
+    function windows() returns int
+        3
+}

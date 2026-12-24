@@ -33,9 +33,15 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, cpSync, realpathSync, readdirSync, rmSync, appendFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import * as paths from 'node:path';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
+
+// (a path is said with `/` between its names on every system, as the
+// program says it: on Windows node would say `\`)
+const windows = process.platform === 'win32';
+const slashed = path => (windows ? path.replace(/\\/g, '/') : path);
+const join = (...names) => slashed(paths.join(...names)), resolve = (...names) => slashed(paths.resolve(...names));
 
 const [app_dir, work_dir] = process.argv.slice(2, 4).map(p => p && resolve(p));
 if (!work_dir) {
@@ -83,7 +89,7 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
 // ---- the program started at a directory of this test ----
 mkdirSync(work_dir, { recursive: true });
-const work = realpathSync(work_dir);
+const work = slashed(realpathSync.native(work_dir));
 const texts = join(work, 'texts'), book_dir = join(work, 'a book'), kept = join(work, 'config');
 for (const dir of [texts, book_dir, kept]) mkdirSync(dir, { recursive: true });
 // (a page with a NEWER outfit: the build's, a file changed, one more, one less, the next version)

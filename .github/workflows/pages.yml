@@ -1,0 +1,122 @@
+# The pages on which dazy is tried in a browser with nothing installed:
+# https://rschleitzer.github.io/dazy/ -- the start page, the sample letter
+# (web/app), a small book in DocBook with the outfit, and The dazy Book of
+# the newest release. Static files, built by tools/site.sh and handed to
+# GitHub Pages (Settings > Pages > Source: GitHub Actions).
+#
+#   gh workflow run pages
+#
+# It runs when it is dispatched: by hand, and by the workflow `release`
+# when that has published. (Not on the event of a release: that runs at the
+# release's tag, and the environment of the pages takes deployments from
+# the default branch alone.)
+#
+# The engine is built from dazzle at the commit tools/pins names, as for a
+# release; the tool comes from scaly.io.
+name: pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      scaly:
+        description: the Scaly version on scaly.io to build with (empty -- the newest)
+        default: ''
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# one deployment at a time, and one that began is finished
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  WASI_SDK_ARCHIVE: wasi-sdk-34.0-arm64-macos
+  WASI_SDK_TAG: wasi-sdk-34
+
+jobs:
+  build:
+    name: the pages
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: dazy
+
+      - name: dazzle and pdf, at their pins
+        run: |
+          set -e
+          dazzle="$(sed -n 's/^dazzle  *//p' dazy/tools/pins)"
+          pdf="$(sed -n 's/^pdf  *//p' dazy/tools/pins)"
+          [ -n "$dazzle" ] && [ -n "$pdf" ] || { echo "tools/pins names no commits"; exit 1; }
+          git clone -q https://github.com/rschleitzer/dazzle.git dazzle
+          git -C dazzle checkout -q "$dazzle"
+          git clone -q https://github.com/rschleitzer/pdf.git pdf
+          git -C pdf checkout -q "$pdf"
+          ln -s ../../dazzle/packages/opensp dazy/packages/opensp
+          ln -s ../../pdf/packages/pdf dazzle/packages/pdf
+
+      - name: Scaly, from scaly.io
+        run: |
+          set -e
+          home="$RUNNER_TEMP/scaly"
+          mkdir -p "$home"
+          v="${{ inputs.scaly }}"
+          [ -n "$v" ] || v="$(curl -fsSL --retry 3 https://scaly.io/downloads/latest | tr -d '[:space:]')"
+          echo "scaly $v"
+          for a in "scaly-$v.tar.gz" "scaly-$v-darwin-arm64.tar.gz"; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$a" "https://scaly.io/downloads/$a"
+            tar -xzf "$RUNNER_TEMP/$a" -C "$home"
+          done
+          echo "$home/libexec" >> "$GITHUB_PATH"
+
+      - name: wasi-sdk
+        run: |
+          set -e
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/wasi-sdk.tar.gz" \
+            "https://github.com/WebAssembly/wasi-sdk/releases/download/$WASI_SDK_TAG/$WASI_SDK_ARCHIVE.tar.gz"
+          tar -xzf "$RUNNER_TEMP/wasi-sdk.tar.gz" -C "$RUNNER_TEMP"
+          [ -x "$RUNNER_TEMP/$WASI_SDK_ARCHIVE/bin/clang" ] || { echo "the archive did not yield bin/clang"; ls "$RUNNER_TEMP"; exit 1; }
+          echo "WASI_SDK=$RUNNER_TEMP/$WASI_SDK_ARCHIVE" >> "$GITHUB_ENV"
+
+      # The dazy Book of the newest release, where one has it: laid beside
+      # the pages, so that the start page leads to it
+      - name: The book of the newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/book"
+          tag="$(gh release view --repo "${{ github.repository }}" --json tagName --jq .tagName 2> /dev/null || true)"
+          if [ -n "$tag" ] && gh release download "$tag" --repo "${{ github.repository }}" --pattern 'dazy-*-book.pdf' --dir "$RUNNER_TEMP/book" 2> /dev/null; then
+            echo "SITE_BOOK=$(ls "$RUNNER_TEMP"/book/dazy-*-book.pdf | head -1)" >> "$GITHUB_ENV"
+            echo "SITE_RELEASE=$tag" >> "$GITHUB_ENV"
+            echo "the book of the release $tag"
+          else
+            echo "the newest release (${tag:-none}) has no book: the start page leads to the releases"
+          fi
+
+      - name: The pages
+        run: |
+          set -e
+          cd dazy
+          tools/site.sh "$GITHUB_WORKSPACE/site"
+          find "$GITHUB_WORKSPACE/site" -type f | wc -l
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  deploy:
+    name: deploy
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

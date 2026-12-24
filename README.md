@@ -10,6 +10,95 @@ on a canvas.
 
 The name is spoken like "daisy".
 
+## Try it
+
+In a browser, with nothing installed: <https://rschleitzer.github.io/dazy/>
+-- a letter and a small book in DocBook, each edited on its pages. Those
+pages read no file of your machine and save nothing; the application does.
+
+## Install it
+
+The application -- the editor for the texts of a directory of your machine
+-- is installed with nothing built and without administrator rights, and
+from there to the first sentence of a book it is three lines.
+
+macOS and Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rschleitzer/dazy/main/install.sh | sh
+mkdir mybook
+~/.dazy/bin/dazy mybook
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/rschleitzer/dazy/main/install.ps1 | iex
+mkdir mybook
+& "$env:USERPROFILE\.dazy\bin\dazy.cmd" mybook
+```
+
+`dazy` says an address of this machine (`http://127.0.0.1:<port>/`). Opened
+in a browser, the page finds the directory empty and offers *begin a book
+here*: it lays the outfit for DocBook into it and makes `book.xml`, set and
+ready to be typed into. Ctrl+S (on a Mac Cmd+S) saves it, the button *PDF*
+writes `book.pdf` beside it. The program runs until it is stopped (Ctrl+C);
+it listens on this machine alone.
+
+- **What there is an archive for**: macOS on Apple silicon and on Intel
+  (the programs are built for macOS 13 and newer, and run by the release
+  workflow on macOS 26 and 15), Linux on x86-64 and on arm64 with glibc
+  2.34 or newer (RHEL 9, Debian 12, Ubuntu 22.04 and what came after),
+  Windows 10 and newer on x64, Windows 11 on arm64. Elsewhere dazy is built
+  (see *Building*).
+- **What is installed, and where**: everything under `~/.dazy` (Windows:
+  `%USERPROFILE%\.dazy`; `DAZY_PREFIX` names another place) -- `app/` is
+  the archive of the release as it unpacks (the program `dazy-serve`, the
+  page with the engine and the outfit for DocBook, the licences, `VERSION`),
+  `bin/dazy` the command. Nothing else is written: the installer SAYS the
+  line that puts `dazy` on the `PATH`. What the program keeps for you -- the
+  directories opened last -- lies in `~/.config/dazy` (Windows:
+  `%APPDATA%\dazy`).
+- **What the installer checks**: it takes the archive for this system from
+  the newest release (`DAZY_VERSION=2026-12-24-0123abc` names another),
+  holds it against the checksum published beside it, starts the program
+  once, and only then puts it in the place of an older one. Run again, it
+  takes a newer release. `dazy --version` says which one is installed.
+- **Gone again**: `curl -fsSL .../install.sh | sh -s -- uninstall`, on
+  Windows `$env:DAZY_UNINSTALL = '1'` before the line that installs; or
+  remove the directory.
+- **By hand**: the archives hang on the
+  [releases](https://github.com/rschleitzer/dazy/releases), a `.sha256`
+  beside each. Unpack the one of your system and start `dazy <directory>`
+  in it (Windows: `dazy.cmd`).
+- **The programs are not signed.** No certificate of Apple's or of
+  Microsoft's says who built them; the checksum says only that an archive
+  is the one this repository's release workflow published. What that means
+  in practice: installed by the scripts above the program starts, because
+  what `curl` and PowerShell fetch is not marked as come from the web. An
+  archive fetched with a BROWSER is marked: macOS then refuses to start the
+  program in it until the mark is taken off (`xattr -dr
+  com.apple.quarantine <the unpacked directory>`), and Windows shows
+  "Windows protected your PC" before its first start (*More info*, *Run
+  anyway*; or `Unblock-File` on the archive before it is unpacked). A
+  scanner may hold back a program it has never seen. Whoever would rather
+  not trust a program built elsewhere builds it: three commands, below.
+- **What differs between the systems**: asking for a directory in the page
+  opens the system's own dialog -- on macOS and Windows always, on Linux
+  through `zenity` or `kdialog` where one is installed (without one a
+  directory is named when `dazy` is started). The pages are set with the
+  machine's fonts where it has the usual ones (Times New Roman, Arial,
+  Courier New, or Liberation and DejaVu), else with the standard fonts of
+  a PDF. On Windows and Linux the program is new: it is built and run by
+  the release workflow there -- installed, started at an empty directory,
+  a book begun, a sentence typed and saved --, and has not been lived with
+  as on macOS.
+
+A release also holds the editor for a web page of your own
+(`dazy-<day>-<commit>-web.zip`: the core, the modules, the engine they
+were built against, the language server for DSSSL) and The dazy Book as a
+PDF.
+
 ## What is here
 
 The document an editor works on, in `packages/dazy/<version>/dazy/`:
@@ -76,7 +165,12 @@ is --, `page/` is the page, and `build.sh` builds both:
 ```sh
 app/build.sh <dir>
 <dir>/dazy [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path without .aff and .dic>]... [<directory> [document [stylesheet [declaration]]]]
+<dir>/dazy --version
 ```
+
+(On Windows the program is `dazy-serve.exe` and its starter `dazy.cmd`. The
+program finds its page in the directory `page` beside itself; `--page
+<directory>` names another.)
 
 It says an address of this machine; a browser opens the directory there,
 or, started without one, what there is to open.
@@ -1498,6 +1592,53 @@ tests/app.sh        # the same: the program of app/ started at a directory, and 
 
 The package `opensp` is dazzle's: `packages/opensp` is a link to
 `packages/opensp` of a dazzle checkout beside this repository.
+
+### Building
+
+```sh
+git clone https://github.com/rschleitzer/dazzle.git && git clone https://github.com/rschleitzer/dazy.git
+ln -s ../../dazzle/packages/opensp dazy/packages/opensp
+cd dazy && app/build.sh <dir>          # then: <dir>/dazy <directory>
+```
+
+with an installed Scaly (<https://scaly.io>; a C compiler for the few lines
+of C the program has: `packages/dazyhost`), a wasi-sdk (`WASI_SDK`, else
+`~/opt/wasi-sdk-*`) and python3 (the outfit's script). `app/build.sh
+--program <dir>` builds the program and its starter alone, `--page <dir>`
+the page alone -- the page is WebAssembly and JavaScript, the same for
+every system.
+
+**A release** is `tools/release.sh [outdir]`, on the system it runs on: the
+page built once, with the engine, the parser and the language server of
+dazzle at the commit `tools/pins` names and the package pdf at its (another
+commit, or a tree with changes, stops the script); the package's tests and
+`tests/web.sh` run against it; the web archive in the form it always had,
+with what came since beside it; the program for this system, the archive
+`dazy-<day>-<commit>-<system>` unpacked again and `tests/app.sh` run
+against what was unpacked (`DAZY_APP=<directory> tests/app.sh` does that
+for any unpacked or built application, with nothing built); and, where
+`DAZZLE` names the program, The dazy Book as a PDF. Every archive carries
+`VERSION` -- the commits of dazy, dazzle and pdf, the Scaly and the
+wasi-sdk it was built with -- and the licences of the four. The workflow
+`release` (`.github/workflows/release.yml`, started by hand) runs that
+script on seven machines: one builds the page, the web archive and the
+book; six build the program for their system (Linux in a container of
+AlmaLinux 9, for its glibc); and six more, which have built nothing,
+install what was built with `install.sh` or `install.ps1` and run
+`tests/fresh.mjs` -- from the installed command to a sentence saved in a
+book, under node. With `publish` it lays all of it out as the release
+`<day>-<commit>`. `tools/pins` is raised by hand, with the tests green at
+the new commits.
+
+**The pages to try it on** (<https://rschleitzer.github.io/dazy/>) are
+`tools/site.sh <dir>`: a start page (`site/index.html`), the sample page as
+`web/app/build.sh` builds it, and a small book in DocBook
+(`site/book/book.xml`) with a copy of the outfit beside it, edited in the
+application's page without the program (`site/book/book.mjs` in the place
+of its module: no directory, nothing saved, the engine in a worker, the
+PDF handed to the browser). Every address in them is relative -- they are
+served under `/dazy/` --, and nothing answers but files. The workflow
+`pages` builds and deploys them, by hand and after a release.
 
 ## The stylesheet beside its pages
 

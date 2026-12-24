@@ -1,0 +1,492 @@
+# dazy, ready to use with nothing built: the application for six systems,
+# the editor for a web page, and the book. Dispatch by hand:
+#
+#   gh workflow run release                      # build and check
+#   gh workflow run release -f publish=true      # ... and lay it all out as a GitHub release
+#
+# What it makes:
+#   dazy-<day>-<commit>-darwin-arm64.tar.gz      macOS on Apple silicon
+#   dazy-<day>-<commit>-darwin-x86_64.tar.gz     macOS on Intel
+#   dazy-<day>-<commit>-linux-x86_64.tar.gz      Linux, glibc 2.34 and newer
+#   dazy-<day>-<commit>-linux-aarch64.tar.gz     Linux on arm64, glibc 2.34 and newer
+#   dazy-<day>-<commit>-windows-x86_64.zip       Windows 10 and newer
+#   dazy-<day>-<commit>-windows-arm64.zip        Windows 11 on arm64
+#       the application: the program dazy-serve, its starter, the page
+#       (the core, the engine, the language server for DSSSL, the modules,
+#       the handles, the outfit for DocBook), the licences, VERSION
+#   dazy-<day>-<commit>-web.zip                  the editor for a web page,
+#       in the form the releases before had it, with what came since beside it
+#   dazy-<day>-<commit>-book.pdf                 The dazy Book
+# each with its checksum beside it. install.sh and install.ps1 of this
+# repository take the application from the release GitHub calls the latest.
+#
+# How it goes:
+#   page     ONE machine builds what is the same for every system -- the
+#            page is WebAssembly and JavaScript -- with the engine, the
+#            parser and the language server of dazzle at the commit
+#            tools/pins names (and the package pdf at its), runs the
+#            package's tests and the editor's under node against it, packs
+#            the web archive, and sets the book with the dazzle of that
+#            commit.
+#   program  six machines build the program for their system, lay that page
+#            beside it, pack the archive, unpack it and run tests/app.sh
+#            against what was unpacked. Linux builds in a container of the
+#            oldest system promised.
+#   fresh    six machines that have built nothing: the installer of this
+#            repository takes the archive, and tests/fresh.mjs goes from
+#            the installed command to a sentence saved in a book -- under
+#            node, which every runner has; then the installer removes it
+#            again. On Linux the installer runs once more in a container
+#            of the oldest system promised: the program starts there.
+#   publish  with `publish`, and only when all of that passed: the release
+#            <day>-<commit>, a prerelease until every file hangs on it; then
+#            the workflow `pages` is started, which lays the book of this
+#            release beside the pages to try dazy on.
+#
+# Every archive is tools/release.sh, unchanged -- the same script builds
+# them on a developer's machine. The jobs hand the page and the archives to
+# each other as workflow artifacts kept for a day; what stays is the
+# release.
+#
+# The tool comes from scaly.io as its users get it.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: lay it out as a GitHub release named <day>-<commit>
+        type: boolean
+        default: false
+      skip:
+        description: checks of tools/release.sh a runner cannot run, by name -- run web app (said in the log)
+        default: ''
+      scaly:
+        description: the Scaly version on scaly.io to build with (empty -- the newest)
+        default: ''
+
+permissions:
+  contents: write
+
+env:
+  WASI_SDK_ARCHIVE: wasi-sdk-34.0-arm64-macos
+  WASI_SDK_TAG: wasi-sdk-34
+
+jobs:
+  page:
+    name: the page, the web archive, the book
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: dazy
+
+      # dazzle and the package pdf at the commits tools/pins names, beside
+      # this repository as on a developer's machine: packages/opensp is a
+      # link into dazzle, dazzle's packages/pdf one into pdf
+      - name: dazzle and pdf, at their pins
+        run: |
+          set -e
+          dazzle="$(sed -n 's/^dazzle  *//p' dazy/tools/pins)"
+          pdf="$(sed -n 's/^pdf  *//p' dazy/tools/pins)"
+          [ -n "$dazzle" ] && [ -n "$pdf" ] || { echo "tools/pins names no commits"; exit 1; }
+          git clone -q https://github.com/rschleitzer/dazzle.git dazzle
+          git -C dazzle checkout -q "$dazzle"
+          git clone -q https://github.com/rschleitzer/pdf.git pdf
+          git -C pdf checkout -q "$pdf"
+          ln -s ../../dazzle/packages/opensp dazy/packages/opensp
+          ln -s ../../pdf/packages/pdf dazzle/packages/pdf
+          git -C dazzle log -1 --format='dazzle %H %cd' --date=short
+          git -C pdf log -1 --format='pdf %H %cd' --date=short
+
+      - name: Scaly, from scaly.io
+        run: |
+          set -e
+          home="$RUNNER_TEMP/scaly"
+          mkdir -p "$home"
+          v="${{ inputs.scaly }}"
+          [ -n "$v" ] || v="$(curl -fsSL --retry 3 https://scaly.io/downloads/latest | tr -d '[:space:]')"
+          echo "scaly $v"
+          for a in "scaly-$v.tar.gz" "scaly-$v-darwin-arm64.tar.gz"; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$a" "https://scaly.io/downloads/$a"
+            tar -xzf "$RUNNER_TEMP/$a" -C "$home"
+          done
+          ls "$home" "$home/libexec"
+          echo "$home/libexec" >> "$GITHUB_PATH"
+
+      - name: wasi-sdk
+        run: |
+          set -e
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/wasi-sdk.tar.gz" \
+            "https://github.com/WebAssembly/wasi-sdk/releases/download/$WASI_SDK_TAG/$WASI_SDK_ARCHIVE.tar.gz"
+          tar -xzf "$RUNNER_TEMP/wasi-sdk.tar.gz" -C "$RUNNER_TEMP"
+          [ -x "$RUNNER_TEMP/$WASI_SDK_ARCHIVE/bin/clang" ] || { echo "the archive did not yield bin/clang"; ls "$RUNNER_TEMP"; exit 1; }
+          echo "WASI_SDK=$RUNNER_TEMP/$WASI_SDK_ARCHIVE" >> "$GITHUB_ENV"
+
+      # the program that sets the book: the dazzle of the pinned commit
+      - name: dazzle, the program
+        run: |
+          set -e
+          cd dazzle
+          scaly build "packages/dazzle/$(tools/version.sh dazzle)/programs/dazzle.scaly" --release -o "$RUNNER_TEMP/dazzle"
+          "$RUNNER_TEMP/dazzle" -v || true
+
+      - name: The page, the web archive, the book
+        env:
+          RELEASE_SKIP: ${{ inputs.skip }}
+        run: |
+          set -e
+          uname -a
+          node --version
+          python3 --version
+          cd dazy
+          DAZZLE="$RUNNER_TEMP/dazzle" tools/release.sh --page "$GITHUB_WORKSPACE/dist"
+          ls -l "$GITHUB_WORKSPACE/dist"
+          mkdir -p "$GITHUB_WORKSPACE/page" "$GITHUB_WORKSPACE/assets"
+          mv "$GITHUB_WORKSPACE"/dist/dazy-*-page.tar.gz "$GITHUB_WORKSPACE/page/"
+          mv "$GITHUB_WORKSPACE"/dist/* "$GITHUB_WORKSPACE/assets/"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: page
+          path: page/
+          retention-days: 1
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: assets-web
+          path: assets/
+          retention-days: 1
+          if-no-files-found: error
+
+  program:
+    name: ${{ matrix.system }}
+    needs: page
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: linux-x86_64,   runner: ubuntu-24.04 }
+          - { system: linux-aarch64,  runner: ubuntu-24.04-arm }
+          - { system: darwin-arm64,   runner: macos-26 }
+          - { system: darwin-x86_64,  runner: macos-15-intel }
+          - { system: windows-x86_64, runner: windows-2025,   installer: LLVM-21.1.8-win64.exe }
+          - { system: windows-arm64,  runner: windows-11-arm, installer: LLVM-21.1.8-woa64.exe }
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: page
+          path: page
+
+      # ---- macOS: the tool, and the archive
+      - name: Scaly, from scaly.io (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -e
+          home="$RUNNER_TEMP/scaly"
+          mkdir -p "$home"
+          v="${{ inputs.scaly }}"
+          [ -n "$v" ] || v="$(curl -fsSL --retry 3 https://scaly.io/downloads/latest | tr -d '[:space:]')"
+          echo "scaly $v"
+          for a in "scaly-$v.tar.gz" "scaly-$v-${{ matrix.system }}.tar.gz"; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$a" "https://scaly.io/downloads/$a"
+            tar -xzf "$RUNNER_TEMP/$a" -C "$home"
+          done
+          echo "$home/libexec" >> "$GITHUB_PATH"
+
+      - name: Build the archive (macOS)
+        if: runner.os == 'macOS'
+        env:
+          RELEASE_SKIP: ${{ inputs.skip }}
+        run: |
+          set -e
+          uname -a
+          node --version
+          RELEASE_PAGE="$(ls "$PWD"/page/dazy-*-page.tar.gz)" tools/release.sh dist
+          ls -l dist
+
+      # ---- Linux: built in a container of the oldest system promised
+      # (AlmaLinux 9, glibc 2.34) -- a program linked on the runner itself
+      # would ask for the runner's C library. The runner lends docker, and
+      # then node for the tests against what was unpacked.
+      - name: Build the archive (Linux, in AlmaLinux 9)
+        if: runner.os == 'Linux'
+        run: |
+          set -e
+          uname -a
+          docker run --rm -v "$PWD:/w" -e SCALY_VERSION="${{ inputs.scaly }}" -e SYSTEM="${{ matrix.system }}" almalinux:9 bash -ec '
+            dnf install -y -q clang gcc glibc-devel git tar gzip findutils > /dev/null
+            home=/opt/scaly
+            mkdir -p "$home"
+            v="$SCALY_VERSION"
+            [ -n "$v" ] || v="$(curl -fsSL --retry 3 https://scaly.io/downloads/latest | tr -d "[:space:]")"
+            echo "scaly $v"
+            for a in "scaly-$v.tar.gz" "scaly-$v-$SYSTEM.tar.gz"; do
+              curl -fsSL --retry 3 -o "/tmp/$a" "https://scaly.io/downloads/$a"
+              tar -xzf "/tmp/$a" -C "$home"
+            done
+            export PATH="$home/libexec:$PATH"
+            git config --global --add safe.directory /w
+            cd /w
+            ldd --version | head -1
+            # (the tests against the unpacked archive run on the runner, below: it has node)
+            RELEASE_SKIP=app RELEASE_PAGE="$(ls /w/page/dazy-*-page.tar.gz)" tools/release.sh dist
+          '
+          sudo chown -R "$(id -u):$(id -g)" dist
+          ls -l dist
+
+      - name: The archive unpacked, and the program started from it (Linux)
+        if: runner.os == 'Linux' && !contains(format(' {0} ', inputs.skip), ' app ')
+        run: |
+          set -e
+          node --version
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          tar -xzf dist/dazy-*-${{ matrix.system }}.tar.gz -C "$RUNNER_TEMP/unpacked"
+          DAZY_APP="$(ls -d "$RUNNER_TEMP"/unpacked/dazy-*)" tests/app.sh
+
+      # ---- Windows: the clang of LLVM 21 for the program's lines of C,
+      # unpacked, never installed -- the recipe of the Scaly repository's
+      # own release workflow
+      - name: LLVM 21.1.8, unpacked (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -e
+          command -v 7z > /dev/null || { echo "no 7z on this runner"; exit 1; }
+          curl -fsSL --retry 3 -o llvm21.exe \
+            "https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.8/${{ matrix.installer }}"
+          7z x -bso0 -bsp0 llvm21.exe "-o$(cygpath -w "$RUNNER_TEMP/llvm21")"
+          rm -f llvm21.exe
+          [ -f "$(cygpath -u "$RUNNER_TEMP")/llvm21/bin/clang.exe" ] || { echo "the archive did not yield bin/clang.exe"; exit 1; }
+          cygpath -w "$(cygpath -u "$RUNNER_TEMP")/llvm21/bin" >> "$GITHUB_PATH"
+
+      - name: Scaly, from scaly.io (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -e
+          home="$(cygpath -u "$RUNNER_TEMP")/scaly"
+          mkdir -p "$home"
+          v="${{ inputs.scaly }}"
+          [ -n "$v" ] || v="$(curl -fsSL --retry 3 https://scaly.io/downloads/latest | tr -d '[:space:]')"
+          echo "scaly $v"
+          curl -fsSL --retry 3 -o "$home/../scaly.tar.gz" "https://scaly.io/downloads/scaly-$v.tar.gz"
+          tar -xzf "$home/../scaly.tar.gz" -C "$home"
+          curl -fsSL --retry 3 -o "$home/../scaly.zip" "https://scaly.io/downloads/scaly-$v-${{ matrix.system }}.zip"
+          7z x -bso0 -bsp0 -y "$(cygpath -w "$home/../scaly.zip")" "-o$(cygpath -w "$home")"
+          ls "$home" "$home/libexec"
+          cygpath -w "$home/libexec" >> "$GITHUB_PATH"
+
+      - name: Build the archive (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          RELEASE_SKIP: ${{ inputs.skip }}
+          RELEASE_SYSTEM: ${{ matrix.system }}
+        run: |
+          set -e
+          clang -dumpmachine
+          node --version
+          RELEASE_PAGE="$(ls "$PWD"/page/dazy-*-page.tar.gz)" tools/release.sh dist
+          ls -l dist
+
+      - name: The name of the archive is the one promised
+        shell: bash
+        run: |
+          set -e
+          ls dist | grep -E "^dazy-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{7}-${{ matrix.system }}\.(tar\.gz|zip)$"
+          ls dist | grep -E "^dazy-.*-${{ matrix.system }}\.(tar\.gz|zip)\.sha256$"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: assets-${{ matrix.system }}
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
+
+  # A machine that has built nothing: no Scaly, no compiler asked for, no
+  # checkout of dazzle. The installer, the archive, node.
+  fresh:
+    name: fresh, ${{ matrix.system }}
+    needs: program
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: linux-x86_64,   runner: ubuntu-24.04 }
+          - { system: linux-aarch64,  runner: ubuntu-24.04-arm }
+          - { system: darwin-arm64,   runner: macos-26 }
+          - { system: darwin-x86_64,  runner: macos-15-intel }
+          - { system: windows-x86_64, runner: windows-2025 }
+          - { system: windows-arm64,  runner: windows-11-arm }
+    steps:
+      # (the installer and the test, and nothing else of the tree)
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            install.sh
+            install.ps1
+            tests/fresh.mjs
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: assets-${{ matrix.system }}
+          path: base
+
+      - name: Installed by install.sh
+        if: runner.os != 'Windows'
+        run: |
+          set -e
+          ls -l base
+          export DAZY_PREFIX="$RUNNER_TEMP/installed/.dazy"
+          DAZY_INSTALL_BASE="$PWD/base" sh install.sh
+          "$DAZY_PREFIX/bin/dazy" --version
+          # nothing lies outside the directory named
+          [ ! -e "$HOME/.dazy" ]
+
+      - name: From the installed command to a sentence in a book
+        if: runner.os != 'Windows'
+        run: |
+          set -e
+          node --version
+          node --no-warnings tests/fresh.mjs "$RUNNER_TEMP/installed/.dazy/bin/dazy" "$RUNNER_TEMP/installed/.dazy/app" "$RUNNER_TEMP/fresh"
+
+      - name: Removed again
+        if: runner.os != 'Windows'
+        run: |
+          set -e
+          DAZY_PREFIX="$RUNNER_TEMP/installed/.dazy" sh install.sh uninstall
+          [ ! -e "$RUNNER_TEMP/installed/.dazy" ] || { ls -la "$RUNNER_TEMP/installed/.dazy"; exit 1; }
+
+      # the oldest system promised, with nothing on it: the installer
+      # starts the program once, and installs only what started
+      - name: Installed on AlmaLinux 9 (glibc 2.34)
+        if: runner.os == 'Linux'
+        run: |
+          set -e
+          docker run --rm --network none -v "$PWD:/w:ro" almalinux:9 sh -ec '
+            ldd --version | head -1
+            cd /root
+            DAZY_INSTALL_BASE=/w/base sh /w/install.sh
+            ~/.dazy/bin/dazy --version
+            sh /w/install.sh uninstall
+            [ ! -e ~/.dazy ]
+          '
+
+      - name: Installed by install.ps1
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-ChildItem base
+          $env:DAZY_PREFIX = Join-Path $env:RUNNER_TEMP 'installed\.dazy'
+          $env:DAZY_INSTALL_BASE = Join-Path $PWD 'base'
+          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 failed ($LASTEXITCODE)" }
+          & (Join-Path $env:DAZY_PREFIX 'bin\dazy.cmd') --version
+          if ($LASTEXITCODE -ne 0) { throw "the installed command does not start ($LASTEXITCODE)" }
+          if (Test-Path (Join-Path $env:USERPROFILE '.dazy')) { throw "something lies outside the directory named" }
+
+      # (as the README says it, too: the script piped into iex)
+      - name: Installed again, the script piped into iex
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:DAZY_PREFIX = Join-Path $env:RUNNER_TEMP 'installed\.dazy'
+          $env:DAZY_INSTALL_BASE = Join-Path $PWD 'base'
+          # (in a PowerShell of its own, as a terminal is: there is no script file there)
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content install.ps1 -Raw | Invoke-Expression"
+          if (-not (Test-Path (Join-Path $env:DAZY_PREFIX 'app\dazy-serve.exe'))) { throw "nothing is installed" }
+          if (Test-Path (Join-Path $env:DAZY_PREFIX 'app.old')) { throw "the one before was left lying" }
+
+      - name: From the installed command to a sentence in a book (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node --version
+          $prefix = Join-Path $env:RUNNER_TEMP 'installed\.dazy'
+          node --no-warnings tests/fresh.mjs (Join-Path $prefix 'bin\dazy.cmd') (Join-Path $prefix 'app') (Join-Path $env:RUNNER_TEMP 'fresh')
+          if ($LASTEXITCODE -ne 0) { throw "tests/fresh.mjs failed" }
+
+      - name: Removed again (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:DAZY_PREFIX = Join-Path $env:RUNNER_TEMP 'installed\.dazy'
+          $env:DAZY_UNINSTALL = '1'
+          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+          if ($LASTEXITCODE -ne 0) { throw "the uninstall failed ($LASTEXITCODE)" }
+          if (Test-Path $env:DAZY_PREFIX) { Get-ChildItem -Force $env:DAZY_PREFIX; throw "something was left" }
+
+  publish:
+    name: publish
+    if: ${{ inputs.publish }}
+    needs: [page, program, fresh]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: assets-*
+          path: dist
+          merge-multiple: true
+
+      - name: The release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          ls -l dist
+          sha="${{ github.sha }}"
+          web="$(ls dist | grep -E '^dazy-.*-web\.zip$')"
+          tag="$(echo "$web" | sed -E 's/^dazy-([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]+)-web\.zip$/\1/')"
+          [ -n "$tag" ] && [ "${tag##*-}" = "${sha:0:7}" ] || { echo "no tag of commit ${sha:0:7} out of $web"; exit 1; }
+          # all of it, or nothing: six applications, the web archive, the book, a checksum beside each
+          for one in darwin-arm64.tar.gz darwin-x86_64.tar.gz linux-x86_64.tar.gz linux-aarch64.tar.gz windows-x86_64.zip windows-arm64.zip web.zip book.pdf; do
+            [ -f "dist/dazy-$tag-$one" ] && [ -f "dist/dazy-$tag-$one.sha256" ] || { echo "dazy-$tag-$one or its checksum is missing"; exit 1; }
+            ( cd dist && sha256sum -c "dazy-$tag-$one.sha256" )
+          done
+          unzip -p "dist/$web" VERSION > built
+          cat built
+          {
+            echo "dazy, ready to use with nothing built."
+            echo
+            echo "**The application** -- the editor for the texts of this machine: a program that serves the editor's page to a browser of the machine it runs on, with the engine that sets the pages, the language server for DSSSL and the outfit for DocBook. Installed without administrator rights by"
+            echo
+            echo '    curl -fsSL https://raw.githubusercontent.com/rschleitzer/dazy/main/install.sh | sh        # macOS, Linux'
+            echo '    irm https://raw.githubusercontent.com/rschleitzer/dazy/main/install.ps1 | iex             # Windows'
+            echo
+            echo "or by hand: unpack the archive of your system (\`darwin-arm64\`, \`darwin-x86_64\`, \`linux-x86_64\`, \`linux-aarch64\`, \`windows-x86_64\`, \`windows-arm64\`) and start \`dazy <directory>\` in it. The programs are not signed; the README says what that means."
+            echo
+            echo "**\`dazy-$tag-web.zip\`** -- the editor for a web page, ready to be served: the core (\`core.wasm\`, \`core.mjs\`), the editor's modules, and beside them the engine they were built against (\`engine.wasm\`, \`engine.mjs\`, \`pages.mjs\`, \`wasi.mjs\`, \`library.mjs\`, \`dazzle.wasm\` with \`run.mjs\`) and the language server for DSSSL (\`dssslls.wasm\`, \`dssslls.mjs\`). The files lie where they lay in the releases before."
+            echo
+            echo "**\`dazy-$tag-book.pdf\`** -- The dazy Book."
+            echo
+            echo "Built by the release workflow from:"
+            echo
+            sed 's/^/    /' built
+            echo
+            echo "The licences of the four lie in every archive, a checksum beside each file."
+          } > notes.md
+          gh release create "$tag" --repo "${{ github.repository }}" --target "$sha" --prerelease \
+            --title "dazy $tag" --notes-file notes.md 2> /dev/null || true
+          gh release upload "$tag" dist/* --repo "${{ github.repository }}" --clobber
+          gh release view "$tag" --repo "${{ github.repository }}" --json assets --jq '.assets[].name'
+          gh release edit "$tag" --repo "${{ github.repository }}" --prerelease=false --latest
+          # the pages to try it on, with this release's book beside them (a
+          # release this token makes starts no workflow by itself)
+          gh workflow run pages.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" || echo "the pages are not built: start the workflow pages by hand"

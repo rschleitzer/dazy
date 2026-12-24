@@ -1,0 +1,353 @@
+#!/usr/bin/env bash
+# tools/release.sh -- dazy as the archives of a release, built on the
+# system this runs on.
+#
+#   tools/release.sh [outdir]           # default dist/
+#   tools/release.sh --page [outdir]    # the page and the web archive alone
+#
+# What it makes, each with its checksum beside it (<name>.sha256):
+#
+#   dazy-<day>-<commit>-<system>.tar.gz (.zip on Windows)
+#       THE APPLICATION for one system -- darwin-arm64, darwin-x86_64,
+#       linux-x86_64, linux-aarch64, windows-x86_64, windows-arm64 --:
+#       the program dazy-serve, its starter `dazy` (dazy.cmd), the page
+#       (page/: the core, the engine, the language server for DSSSL, the
+#       editor's modules, the handles, the outfit for DocBook), the
+#       licences, and a file VERSION that says what it was built from.
+#   dazy-<day>-<commit>-web.zip
+#       THE EDITOR FOR A WEB PAGE, as the releases before had it: the core
+#       (core.wasm, core.mjs), the modules, and beside them the engine they
+#       were built against (engine.wasm, engine.mjs, pages.mjs, wasi.mjs,
+#       library.mjs, dazzle.wasm with run.mjs), the licences -- every name
+#       where it was, nothing in a directory; and, new beside them, the
+#       modules that came since and the language server for DSSSL
+#       (dssslls.wasm, dssslls.mjs) with VERSION.
+#   dazy-<day>-<commit>-page.tar.gz     (with --page; no part of a release)
+#       the page as the application has it: the same for every system, so
+#       a release builds it once and each system's archive takes it
+#       (RELEASE_PAGE).
+#   dazy-<day>-<commit>-book.pdf        (where DAZZLE names the program)
+#       The dazy Book, set with the outfit for DocBook of this tree. The
+#       program is to be the pinned dazzle's (the workflow builds it from
+#       the checkout); the engine must have nothing to say of the book.
+#
+# The engine, the parser and the language server are dazzle's, and the
+# engine writes its PDF with the package pdf: the two commits tools/pins
+# names -- dazzle in the checkout the package opensp under packages/ is
+# linked into, pdf in the checkout linked into THAT one as packages/pdf,
+# or as the tool fetched it. A release is built from those commits and from
+# nothing else -- another one, or files not committed there, stop this
+# script (RELEASE_UNPINNED=1 builds all the same, and the archives say so).
+#
+# What it needs:
+#   scaly           the tool, on the PATH or named by $SCALY (https://scaly.io),
+#                   and a C compiler for the few lines of C the program has
+#   for the page:   a wasi-sdk ($WASI_SDK, else ~/opt/wasi-sdk-*), python3
+#                   (the outfit's script), git, and the dazzle checkout
+#   for the checks: node
+#
+# What a build machine may say:
+#   RELEASE_PAGE      a page already built: the archive `--page` wrote, or
+#                     a directory that is one. Then nothing is built for
+#                     WebAssembly here, and no dazzle is needed.
+#   RELEASE_SYSTEM    the system's name in the archive, for a machine this
+#                     script takes for another (it asks uname, and on
+#                     Windows the registry)
+#   RELEASE_SKIP      checks this machine cannot run, by name ("web app")
+#                     -- said in the output, never silently
+#   RELEASE_UNPINNED  1: build with the dazzle and the pdf that are there,
+#                     whatever their commits (VERSION says "NOT the pinned")
+#   DAZZLE            the program dazzle, for the book's PDF
+#
+# What it does:
+#   1. the page (unless RELEASE_PAGE): the engine and the language server
+#      from the pinned dazzle (its web/build.sh), then app/build.sh --page.
+#      Checked: tests/run.sh, and tests/web.sh with that engine.
+#   2. the web archive, from the same files.
+#   3. the program for this system (app/build.sh --program) beside the
+#      page, the licences, VERSION: the application's archive.
+#      Checked: the archive UNPACKED, and tests/app.sh against what was
+#      unpacked (DAZY_APP) -- the program started at directories of the
+#      test, a document read, set, typed into and saved through it,
+#      directories opened, the outfit laid into one and a book begun.
+#   4. the book, where DAZZLE is named.
+#
+# The archives are named by the day and the commit of the tree, as the
+# releases before: a tree with changes that are not committed is refused
+# (RELEASE_DIRTY=1 builds it, for a trial -- the name then ends in "x").
+set -eu
+cd "$(dirname "$0")/.."
+ROOT="$PWD"
+PAGE_ONLY=""
+if [ "${1:-}" = "--page" ]; then PAGE_ONLY=1; shift; fi
+OUT="${1:-dist}"
+case "$OUT" in /*|[A-Za-z]:*) ;; *) OUT="$ROOT/$OUT" ;; esac
+
+say() { echo "release: $*"; }
+fail() { echo "release: FAIL -- $*"; exit 1; }
+skipped() { case " ${RELEASE_SKIP:-} " in *" $1 "*) echo "  dazy-$1: SKIPPED (RELEASE_SKIP)"; return 0 ;; esac; return 1; }
+
+SCALY="${SCALY:-$(command -v scaly || true)}"
+[ -n "$SCALY" ] && [ -x "$SCALY" ] || fail "no scaly on the PATH (or \$SCALY): https://scaly.io"
+case "$SCALY" in /*|[A-Za-z]:*) ;; *) SCALY="$ROOT/$SCALY" ;; esac
+
+EXE=""
+case "$(uname -s)" in
+  Darwin) os=darwin ;;
+  Linux)  os=linux ;;
+  MINGW*|MSYS*|CYGWIN*) os=windows; EXE=.exe ;;
+  *) fail "unknown system $(uname -s)" ;;
+esac
+case "$(uname -m)" in
+  arm64|aarch64) arch=arm64 ;;
+  x86_64|amd64)  arch=x86_64 ;;
+  *) fail "unknown machine $(uname -m)" ;;
+esac
+# an x64 shell on an arm64 Windows reports the shell's machine: the
+# system's own environment in the registry names the machine
+if [ "$os" = windows ]; then
+  native="$(MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' reg.exe query \
+      'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' /v PROCESSOR_ARCHITECTURE 2> /dev/null \
+    | tr -d '\r' | awk '$1 == "PROCESSOR_ARCHITECTURE" { print $NF }')"
+  if [ "${native:-${PROCESSOR_ARCHITECTURE:-}}" = ARM64 ]; then arch=arm64; fi
+fi
+[ "$os" = linux ] && [ "$arch" = arm64 ] && arch=aarch64
+SYSTEM="${RELEASE_SYSTEM:-$os-$arch}"
+
+# ---- the name: the day and the commit of this tree
+dirty=""
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  [ "${RELEASE_DIRTY:-}" = 1 ] || { git status --short --untracked-files=no | head -8; fail "the tree has changes that are not committed (RELEASE_DIRTY=1 for a trial)"; }
+  dirty=x
+fi
+DAY="$(git log -1 --format=%cd --date=format:%Y-%m-%d)"
+COMMIT="$(git rev-parse --short=7 HEAD)"
+STAMP="$DAY-$COMMIT$dirty"
+
+W="$(mktemp -d)"
+# (a path with a drive, which the programs of Windows and its shell both read)
+[ "$os" != windows ] || W="$(cygpath -m -l "$W")"
+trap 'rm -rf "$W"' EXIT
+mkdir -p "$OUT"
+export SCALY_CACHE="${SCALY_CACHE:-$W/cache}"
+
+sum() { # the checksum of $1 beside it: two spaces before the name on every system
+  ( cd "$(dirname "$1")" && { command -v sha256sum > /dev/null 2>&1 && sha256sum "$(basename "$1")" || shasum -a 256 "$(basename "$1")"; } \
+      | sed 's/^\([0-9a-f]*\) \*/\1  /' > "$(basename "$1").sha256" )
+}
+packed() { # the directory $2 under $1 as the archive $3 (a .zip, or a .tar.gz)
+  rm -f "$3"
+  case "$3" in
+    *.zip)
+      if [ "$os" = windows ]; then ( cd "$1" && "$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe" -a -c -f "$(cygpath -w "$3")" "$2" )
+      else ( cd "$1" && zip -q -r -X "$3" "$2" ); fi ;;
+    *) tar -czf "$3" -C "$1" "$2" ;;
+  esac
+}
+
+# ---- what it is built with
+scaly_home=""
+for home in "${SCALY_HOME:-}" "$(cd "$(dirname "$SCALY")/.." 2>/dev/null && pwd)" "$(cd "$(dirname "$SCALY")/../.." 2>/dev/null && pwd)" "$(cd "$(dirname "$SCALY")/../toolchain" 2>/dev/null && pwd)"; do
+  [ -n "$home" ] && [ -d "$home/packages/scaly" ] && { scaly_home="$home"; break; }
+done
+[ -n "$scaly_home" ] || fail "the Scaly installation of $SCALY is not found (set SCALY_HOME)"
+SCALY_VERSION="$(cat "$scaly_home/VERSION" 2>/dev/null | head -1 | tr -d '[:space:]')"
+# (an installation without that file: the version of its standard library's host says little -- "unknown" then)
+[ -n "$SCALY_VERSION" ] || SCALY_VERSION=unknown
+PIN="$(sed -n 's/^dazzle  *//p' tools/pins | tr -d '[:space:]')"
+PDF_PIN="$(sed -n 's/^pdf  *//p' tools/pins | tr -d '[:space:]')"
+[ -n "$PIN" ] && [ -n "$PDF_PIN" ] || fail "tools/pins does not name the commits of dazzle and pdf"
+
+# ============================================================= 4. the book
+book() {
+  [ -n "${DAZZLE:-}" ] || return 0
+  [ -x "$DAZZLE" ] || fail "no program at $DAZZLE"
+  case "$DAZZLE" in /*|[A-Za-z]:*) ;; *) DAZZLE="$ROOT/$DAZZLE" ;; esac
+  say "The dazy Book"
+  cp -R book "$W/book"
+  rm -rf "$W/book/docbook"
+  python3 -I docbook/outfit.py "$W/book/docbook" > "$W/book-outfit.log" 2>&1 || { head -3 "$W/book-outfit.log"; fail "the book's copy of the outfit"; }
+  ( cd "$W/book" && SP_ENCODING=utf-8 "$DAZZLE" -t pdf -o "$OUT/dazy-$STAMP-book.pdf" -d style/dazy-book.dsl docbook/xml.dcl dazy-book.xml ) > "$W/book.log" 2>&1 \
+    || { head -8 "$W/book.log"; fail "the book is not set"; }
+  [ ! -s "$W/book.log" ] || { head -8 "$W/book.log"; fail "the engine has something to say of the book"; }
+  head -c 5 "$OUT/dazy-$STAMP-book.pdf" | grep -q '%PDF-' || fail "the book is no PDF"
+  sum "$OUT/dazy-$STAMP-book.pdf"
+  say "OK -> $OUT/dazy-$STAMP-book.pdf ($(du -h "$OUT/dazy-$STAMP-book.pdf" | cut -f1))"
+}
+
+# ============================================================== 1. the page
+PAGE="$W/page"
+if [ -n "${RELEASE_PAGE:-}" ]; then
+  # (what `--page` wrote, packed or unpacked: page/, BUILT, licences/)
+  if [ -d "$RELEASE_PAGE" ]; then TAKEN="$RELEASE_PAGE"
+  else
+    [ -f "$RELEASE_PAGE" ] || fail "RELEASE_PAGE names no file and no directory: $RELEASE_PAGE"
+    mkdir -p "$W/taken"
+    tar -xzf "$RELEASE_PAGE" -C "$W/taken" || fail "$RELEASE_PAGE did not unpack"
+    TAKEN="$(ls -d "$W/taken"/*/ | head -1)"
+  fi
+  [ -f "$TAKEN/page/core.wasm" ] && [ -f "$TAKEN/page/engine.wasm" ] && [ -f "$TAKEN/BUILT" ] && [ -d "$TAKEN/licences" ] || fail "$RELEASE_PAGE is no page this script built"
+  cp -R "$TAKEN/page" "$PAGE"
+  cp "$TAKEN/BUILT" "$W/BUILT"
+  cp -R "$TAKEN/licences" "$W/licences"
+  say "the page of $RELEASE_PAGE: $(sed -n 1p "$W/BUILT")"
+else
+  DAZZLE_REPO="$(cd -P packages/opensp 2> /dev/null && cd ../.. && pwd || true)"
+  [ -n "$DAZZLE_REPO" ] && [ -x "$DAZZLE_REPO/web/build.sh" ] || fail "packages/opensp is not linked into a dazzle checkout (the README says how)"
+  have="$(git -C "$DAZZLE_REPO" rev-parse HEAD)"
+  pinned=""
+  case "$have" in "$PIN"*) [ -z "$(git -C "$DAZZLE_REPO" status --porcelain --untracked-files=no)" ] && pinned=1 ;; esac
+  if [ -z "$pinned" ]; then
+    [ "${RELEASE_UNPINNED:-}" = 1 ] || fail "the dazzle in $DAZZLE_REPO is not the commit tools/pins names ($PIN), clean: it is ${have:0:7}$([ -z "$(git -C "$DAZZLE_REPO" status --porcelain --untracked-files=no)" ] || echo ' with changes not committed')"
+    say "NOT the pinned dazzle: ${have:0:7} (RELEASE_UNPINNED)"
+  fi
+  # the package pdf the engine is built with: a checkout linked in as
+  # dazzle's packages/pdf, or what the tool fetched (it fetches the head of
+  # the package's repository once and keeps it)
+  PDFV="$(sed -n 's/^package pdf \([0-9.]*\) .*/\1/p' "$DAZZLE_REPO"/packages/dazzle/*/dazzle.scaly | tail -1)"
+  [ -n "$PDFV" ] || fail "the dazzle package does not declare the package pdf"
+  fetched="${SCALY_PACKAGES:-${HOME:-$USERPROFILE}/.scaly/packages}/github.com/rschleitzer/pdf"
+  pdf_pinned=""
+  if [ -d "$DAZZLE_REPO/packages/pdf/$PDFV" ]; then
+    PDF_HOME="$(cd -P "$DAZZLE_REPO/packages/pdf" && cd ../.. && pwd)"
+    pdf_have="$(git -C "$PDF_HOME" rev-parse HEAD)"
+    PDF="$(git -C "$PDF_HOME" rev-parse "HEAD:packages/pdf/$PDFV")"
+    [ "$pdf_have" = "$PDF_PIN" ] && [ -z "$(git -C "$PDF_HOME" status --porcelain --untracked-files=no)" ] && pdf_pinned=1
+  else
+    PDF_HOME="$fetched"
+    pdf_have="$(sed -n 's/^commit //p' "$fetched/packages/pdf/$PDFV.fetched" 2> /dev/null || true)"
+    PDF="$(sed -n 's/^tree //p' "$fetched/packages/pdf/$PDFV.fetched" 2> /dev/null || true)"
+    # (not fetched yet: the build below fetches the head, and is held against the pin after it)
+    [ -z "$pdf_have" ] || [ "$pdf_have" != "$PDF_PIN" ] || pdf_pinned=1
+    [ -n "$pdf_have" ] || pdf_pinned=later
+  fi
+  if [ -z "$pdf_pinned" ]; then
+    [ "${RELEASE_UNPINNED:-}" = 1 ] || fail "the package pdf in $PDF_HOME is not the commit tools/pins names ($PDF_PIN), clean: it is ${pdf_have:0:7} (a checkout linked in as packages/pdf of the dazzle checkout is taken before what the tool fetched)"
+    say "NOT the pinned pdf: ${pdf_have:0:7} (RELEASE_UNPINNED)"
+  fi
+  wasi="${WASI_SDK:-}"
+  if [ -z "$wasi" ]; then for cand in "$HOME"/opt/wasi-sdk-*; do [ -d "$cand" ] && wasi="$cand"; done; fi
+  [ -n "$wasi" ] && [ -d "$wasi" ] || fail "no wasi-sdk (set WASI_SDK)"
+  WASI_VERSION="$(cat "$wasi/VERSION" 2> /dev/null | head -1 | tr -d '[:space:]')"
+  [ -n "$WASI_VERSION" ] || WASI_VERSION="$(basename "$wasi" | sed 's/^wasi-sdk-//')"
+  scalyc="$(dirname "$SCALY")/$(basename "$SCALY" | sed 's/^scaly/scalyc/')"
+
+  say "the engine and the language server, from dazzle ${have:0:7}"
+  ENGINE="$W/engine"
+  ( cd "$DAZZLE_REPO" && WASI_SDK="$wasi" web/build.sh dazzle "$ENGINE" "$scalyc" ) > "$W/engine.log" 2>&1 || { tail -12 "$W/engine.log"; fail "the engine"; }
+  ( cd "$DAZZLE_REPO" && WASI_SDK="$wasi" web/build.sh dssslls "$ENGINE" "$scalyc" ) > "$W/server.log" 2>&1 || { tail -12 "$W/server.log"; fail "the language server"; }
+  cp "$DAZZLE_REPO/web/dazzle/pages.mjs" "$ENGINE/pages.mjs"
+  for f in dazzle.wasm engine.wasm wasi.mjs library.mjs engine.mjs run.mjs pages.mjs dssslls.wasm dssslls.mjs; do
+    [ -f "$ENGINE/$f" ] || fail "dazzle's build made no $f"
+  done
+
+  say "the page"
+  WASI_SDK="$wasi" DAZZLE_WEB="$ENGINE" app/build.sh --page "$W" "$SCALY" > "$W/page.log" 2>&1 || { tail -12 "$W/page.log"; fail "the page"; }
+  grep 'NOT in this build' "$W/page.log" && fail "the page has no outfit for DocBook (python3 docbook/outfit.py --check)"
+  [ -f "$PAGE/outfit/docbook/dazy.outfit" ] || fail "the page has no outfit for DocBook"
+
+  # what it was built from, said in every archive
+  if [ "$pdf_pinned" = later ]; then
+    pdf_have="$(sed -n 's/^commit //p' "$fetched/packages/pdf/$PDFV.fetched" 2> /dev/null || true)"
+    PDF="$(sed -n 's/^tree //p' "$fetched/packages/pdf/$PDFV.fetched" 2> /dev/null || true)"
+    pdf_pinned=""
+    [ "$pdf_have" != "$PDF_PIN" ] || pdf_pinned=1
+    [ -n "$pdf_pinned" ] || [ "${RELEASE_UNPINNED:-}" = 1 ] || fail "the tool fetched the package pdf at ${pdf_have:0:7}, and tools/pins names $PDF_PIN"
+  fi
+  OUTFIT_VERSION="$(sed -n 's/^version: //p' "$PAGE/outfit/docbook/dazy.outfit")"
+  {
+    echo "dazy $DAY $COMMIT$dirty"
+    echo "dazzle $have$([ -n "$pinned" ] || echo ' (NOT the pinned commit, or with changes not committed)')"
+    echo "pdf $PDFV $pdf_have${PDF:+ tree $PDF}$([ -n "$pdf_pinned" ] || echo ' (NOT the pinned commit, or with changes not committed)')"
+    echo "scaly $SCALY_VERSION"
+    echo "wasi-sdk $WASI_VERSION"
+    echo "the outfit for DocBook, version $OUTFIT_VERSION"
+    echo "https://github.com/rschleitzer/dazy"
+  } > "$W/BUILT"
+  # the licences of the four, by the names the web archive has had
+  mkdir -p "$W/licences"
+  cp LICENSE "$W/licences/LICENSE-dazy.txt"
+  cp "$DAZZLE_REPO/LICENSE" "$W/licences/LICENSE-dazzle.txt"
+  [ -f "$scaly_home/LICENSE" ] || fail "the Scaly installation in $scaly_home has no LICENSE to lay beside the others"
+  cp "$scaly_home/LICENSE" "$W/licences/LICENSE-scaly.txt"
+  if [ -f "$PDF_HOME/LICENSE" ]; then cp "$PDF_HOME/LICENSE" "$W/licences/LICENSE-pdf.txt"
+  else
+    # (the tool fetched the package's directory alone: its licence from its repository, at the commit fetched)
+    [ -n "$pdf_have" ] && curl -fsSL --retry 3 -o "$W/licences/LICENSE-pdf.txt" "https://raw.githubusercontent.com/rschleitzer/pdf/$pdf_have/LICENSE" \
+      || fail "no licence of the pdf package ($PDF_HOME)"
+  fi
+
+  say "checking -- the package, and the editor under node"
+  if ! skipped run; then
+    tests/run.sh "$SCALY" > "$W/suite-run.log" 2>&1 && echo "  $(tail -1 "$W/suite-run.log" | cut -c1-100)" || { tail -12 "$W/suite-run.log"; fail "tests/run.sh"; }
+  fi
+  if ! skipped web; then
+    WASI_SDK="$wasi" DAZZLE_WEB="$ENGINE" tests/web.sh "$SCALY" > "$W/suite-web.log" 2>&1 \
+      && echo "  $(grep -c 'PASS\|: ok' "$W/suite-web.log") lines of tests/web.sh, none failed" \
+      || { grep -v 'PASS\|: ok' "$W/suite-web.log" | tail -12; fail "tests/web.sh"; }
+  fi
+
+  # ======================================================= 2. the web archive
+  WEB="dazy-$STAMP-web"
+  mkdir -p "$W/$WEB"
+  for f in dazzle.wasm engine.wasm wasi.mjs library.mjs engine.mjs run.mjs pages.mjs dssslls.wasm dssslls.mjs; do cp "$ENGINE/$f" "$W/$WEB/"; done
+  cp "$PAGE/core.wasm" web/*.mjs "$W/licences"/LICENSE-*.txt "$W/$WEB/"
+  cp "$W/BUILT" "$W/$WEB/VERSION"
+  # (flat, as it always was: the files, and no directory around them)
+  rm -f "$OUT/$WEB.zip"
+  if [ "$os" = windows ]; then ( cd "$W/$WEB" && "$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe" -a -c -f "$(cygpath -w "$OUT/$WEB.zip")" * )
+  else ( cd "$W/$WEB" && zip -q -X "$OUT/$WEB.zip" * ); fi
+  sum "$OUT/$WEB.zip"
+  say "OK -> $OUT/$WEB.zip ($(du -h "$OUT/$WEB.zip" | cut -f1))"
+
+  # the page for the other systems' archives, with what it was built from
+  mkdir -p "$W/dazy-$STAMP-page"
+  cp -R "$PAGE" "$W/dazy-$STAMP-page/page"
+  cp "$W/BUILT" "$W/dazy-$STAMP-page/BUILT"
+  cp -R "$W/licences" "$W/dazy-$STAMP-page/licences"
+  if [ -n "$PAGE_ONLY" ]; then
+    packed "$W" "dazy-$STAMP-page" "$OUT/dazy-$STAMP-page.tar.gz"
+    say "OK -> $OUT/dazy-$STAMP-page.tar.gz ($(du -h "$OUT/dazy-$STAMP-page.tar.gz" | cut -f1))"
+    book
+    exit 0
+  fi
+fi
+[ -z "$PAGE_ONLY" ] || fail "--page builds the page: RELEASE_PAGE names one that is built"
+
+# ======================================================= 3. the application
+NAME="dazy-$STAMP-$SYSTEM"
+say "$NAME"
+APP="$W/$NAME"
+mkdir -p "$APP"
+cp -R "$PAGE" "$APP/page"
+# (macOS: the program is linked for the system named here, not for the
+# one it happens to be built on; it asks nothing of a newer one)
+[ "$os" != darwin ] || export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
+app/build.sh --program "$APP" "$SCALY" > "$W/program.log" 2>&1 || { tail -12 "$W/program.log"; fail "the program"; }
+[ -f "$APP/dazy-serve$EXE" ] || fail "no program was built"
+cp "$W/licences"/LICENSE-*.txt "$APP/"
+{
+  sed -n 1p "$W/BUILT" | sed "s/\$/ for $SYSTEM/"
+  sed 1d "$W/BUILT" | sed "s/^scaly .*/& (the page), $SCALY_VERSION (the program)/"
+} > "$APP/VERSION"
+if [ "$os" = windows ]; then ARCHIVE="$NAME.zip"; else ARCHIVE="$NAME.tar.gz"; fi
+packed "$W" "$NAME" "$OUT/$ARCHIVE"
+sum "$OUT/$ARCHIVE"
+
+say "checking -- the archive unpacked, and the program started from it"
+mkdir -p "$W/unpacked"
+if [ "$os" = windows ]; then "$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe" -x -f "$(cygpath -w "$OUT/$ARCHIVE")" -C "$(cygpath -w "$W/unpacked")"
+else tar -xzf "$OUT/$ARCHIVE" -C "$W/unpacked"; fi
+for f in "dazy-serve$EXE" VERSION LICENSE-dazy.txt LICENSE-dazzle.txt LICENSE-pdf.txt LICENSE-scaly.txt page/index.html page/core.wasm page/engine.wasm page/dssslls.wasm page/handles/docbook.json page/outfit/docbook/dazy.outfit; do
+  [ -f "$W/unpacked/$NAME/$f" ] || fail "the archive has no $f"
+done
+if [ "$os" = windows ]; then [ -f "$W/unpacked/$NAME/dazy.cmd" ] || fail "the archive has no dazy.cmd"
+else [ -x "$W/unpacked/$NAME/dazy" ] || fail "the archive has no dazy that starts"; fi
+if ! skipped app; then
+  DAZY_APP="$W/unpacked/$NAME" tests/app.sh > "$W/suite-app.log" 2>&1 \
+    && sed 's/^\(.\{118\}\).*/\1 .../; s/^/  /' "$W/suite-app.log" \
+    || { cut -c1-400 "$W/suite-app.log" | tail -20; fail "tests/app.sh against the unpacked archive"; }
+fi
+say "OK -> $OUT/$ARCHIVE ($(du -h "$OUT/$ARCHIVE" | cut -f1))"
+
+book

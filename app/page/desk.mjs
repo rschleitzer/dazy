@@ -29,13 +29,19 @@ import { merge3 } from './merge.mjs';
 // New Roman Bold Italic.ttf"); files larger than `limit` are left.
 const STYLE = /[ -]?(regular|bold|italic|oblique|bold[ -]?italic|bold[ -]?oblique)$/i;
 const USUAL = ['Times New Roman', 'Arial', 'Courier New', 'Liberation Serif', 'DejaVu Sans', 'DejaVu Sans Mono', 'Noto Sans', 'Noto Sans Symbols', 'Apple Symbols'];
+// The usual faces as their FILES are named where a file is not its
+// family: without the blanks on Linux (LiberationSerif-Regular.ttf,
+// DejaVuSans.ttf), and by short names on Windows (times.ttf, timesbd.ttf,
+// cour.ttf). The engine reads the family from the file itself.
+const USUAL_FILES = ['times', 'timesbd', 'timesi', 'timesbi', 'arialbd', 'ariali', 'arialbi', 'cour', 'courbd', 'couri', 'courbi'];
+const squeezed = name => name.toLowerCase().replace(/ /g, '');
 export function fonts_wanted(fonts, texts, limit = 12e6) {
-  const usual = new Set(USUAL.map(name => name.toLowerCase())), named = new Map(), out = [];
+  const usual = new Set([...USUAL.map(squeezed), ...USUAL_FILES]), named = new Map(), out = [];
   fonts.forEach(([name, size], n) => {
     if (size > limit) return;
     const family = name.replace(/\.[^.]*$/, '').replace(STYLE, '').replace(/-/g, ' ').trim();
     if (family === '') return;
-    if (!named.has(family)) named.set(family, usual.has(family.toLowerCase()) || texts.some(text => text.includes(`"${family}"`)));
+    if (!named.has(family)) named.set(family, usual.has(squeezed(family)) || texts.some(text => text.includes(`"${family}"`)));
     if (named.get(family)) out.push([n, name, family]);
   });
   return out;

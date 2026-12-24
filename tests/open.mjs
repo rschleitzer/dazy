@@ -30,9 +30,15 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, statSync, cpSync, realpathSync, readdirSync } from 'node:fs';
 import { request } from 'node:http';
-import { join, resolve } from 'node:path';
+import * as paths from 'node:path';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
+
+// (a path is said with `/` between its names on every system, as the
+// program says it: on Windows node would say `\`)
+const windows = process.platform === 'win32';
+const slashed = path => (windows ? path.replace(/\\/g, '/') : path);
+const join = (...names) => slashed(paths.join(...names)), resolve = (...names) => slashed(paths.resolve(...names));
 
 const [app_dir, data_dir, work_dir] = process.argv.slice(2, 5).map(p => p && resolve(p));
 if (!work_dir) {
@@ -48,7 +54,7 @@ const check = (ok, text) => { checks++; if (!ok) { failed++; if (failures.length
 
 // ---- two directories with a document each, one that goes, and what is kept for the user ----
 mkdirSync(work_dir, { recursive: true });
-const work = realpathSync(work_dir);
+const work = slashed(realpathSync.native(work_dir));
 const one = join(work, 'one'), two = join(work, 'two with a blank'), gone = join(work, 'gone'), kept = join(work, 'config');
 for (const dir of [one, two, gone, join(kept, 'dazy'), join(work, 'elsewhere')]) mkdirSync(dir, { recursive: true });
 for (const name of ['letter.xml', 'letter.dtd', 'letter.dsl', 'xml.dcl']) cpSync(join(data_dir, name), join(one, name));
@@ -107,7 +113,7 @@ try {
   // what it wrote for the user alone
   const instance = join(kept, 'dazy', 'instance');
   const [port, secret] = existsSync(instance) ? readFileSync(instance, 'utf8').split('\n') : [];
-  check(existsSync(instance) && (statSync(instance).mode & 0o777) === 0o600 && port === new URL(a).port && /^[0-9a-f]{32}$/.test(secret ?? ''),
+  check(existsSync(instance) && (windows || (statSync(instance).mode & 0o777) === 0o600) && port === new URL(a).port && /^[0-9a-f]{32}$/.test(secret ?? ''),
     `where it listens and its secret, in a file the user alone reads: mode ${existsSync(instance) ? (statSync(instance).mode & 0o777).toString(8) : 'none'}, port ${port}`);
 
   // ---- a directory opened through the system's dialog ----

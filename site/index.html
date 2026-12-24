@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>dazy &ndash; try it in the browser</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="dazy, the editor for documents that dazzle sets: edit the page as it prints. Two examples to try in the browser, with nothing installed.">
+<style>
+  html { background: #e9e9ec; }
+  body { margin: 0 auto; padding: 32px 24px 64px; max-width: 46em; font: 16px/1.5 system-ui, sans-serif; color: #222; }
+  h1 { font-size: 30px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 34px 0 6px; }
+  p { margin: 8px 0; }
+  .lead { font-size: 18px; color: #444; }
+  .tries { display: grid; grid-template-columns: repeat(auto-fit, minmax(17em, 1fr)); gap: 16px; margin: 20px 0 6px; }
+  .tries a { display: block; padding: 16px 18px; background: #fff; border: 1px solid #c9c9d0; border-radius: 6px; color: inherit; text-decoration: none; box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
+  .tries a:hover, .tries a:focus { border-color: #6d8fe0; outline: none; }
+  .tries strong { display: block; font-size: 18px; color: #1d4fc4; margin-bottom: 4px; }
+  ul { margin: 8px 0; padding-left: 1.3em; }
+  li { margin: 3px 0; }
+  pre { margin: 8px 0; padding: 10px 12px; background: #fff; border: 1px solid #d3d3da; border-radius: 4px; overflow-x: auto; font: 13px/1.5 ui-monospace, monospace; }
+  code { font: 14px ui-monospace, monospace; }
+  a { color: #1d4fc4; }
+  footer { margin-top: 40px; color: #666; font-size: 14px; }
+  .note { color: #666; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>dazy</h1>
+<p class="lead">The editor for documents that <a href="https://github.com/rschleitzer/dazzle">dazzle</a> sets: what you edit is the page as it prints, laid out by the engine that writes the PDF.</p>
+<p>Two documents to try, here in the browser, with nothing installed. Click into a page and type.</p>
+
+<div class="tries">
+  <a href="letter/">
+    <strong>A letter</strong>
+    A small document type of its own, its stylesheet, and a bar of what a hand calls its elements: bold, a list, a heading. Beside the pages the structure, the attributes and the document as it is written.
+  </a>
+  <a href="book/">
+    <strong>A small book in DocBook</strong>
+    Set by the dazy stylesheets for DocBook: chapters numbered, contents, a footnote at the foot of its page, a reference. The bar is made from the document type; under it the path of the elements the caret is in.
+  </a>
+</div>
+<p class="note">They want a keyboard and a current browser on a desktop. The engine is WebAssembly: the first page takes a moment.</p>
+
+<h2>What you see</h2>
+<p>Each page is an XML document, held against its document type by the parser, and set by a DSSSL stylesheet. Every key changes the document, and the engine sets the pages that are other than before &ndash; lines break, a paragraph goes to the next page, a number in the contents follows. What the document type does not take is not done, and the bar says why.</p>
+
+<h2>What these pages cannot do</h2>
+<ul>
+  <li>They read no file of your machine, and <strong>nothing is saved</strong>: close the page and what you typed is gone.</li>
+  <li>They set with the standard fonts, not with those of your machine, and no dictionary of a language checks the spelling (the letter has a list of a few words, to show how it looks).</li>
+  <li>The stylesheet is not shown beside its pages, and there is no document of yours to open.</li>
+</ul>
+
+<h2>The application does</h2>
+<p>It edits the texts of a directory of your machine, saves them as the files they were read from, and writes their PDF. It is a small program that serves the editor to a browser of the machine it runs on &ndash; for macOS, Linux and Windows, on arm64 and x64, installed without administrator rights and with nothing built:</p>
+<pre>curl -fsSL https://raw.githubusercontent.com/rschleitzer/dazy/main/install.sh | sh        # macOS, Linux
+irm https://raw.githubusercontent.com/rschleitzer/dazy/main/install.ps1 | iex             # Windows (PowerShell)</pre>
+<p>Then <code>mkdir mybook</code> and <code>dazy mybook</code> (the installer says where the command lies): open the address it says, and the page offers to begin a book there.</p>
+
+<h2>Reading more</h2>
+<ul>
+<!--BOOK-->
+  <li><a href="https://github.com/rschleitzer/dazy">The repository</a>, with the README that says what the editor does, capability by capability, and <a href="https://github.com/rschleitzer/dazy/releases/latest">the newest release</a>.</li>
+</ul>
+
+<footer>dazy is free software under the MIT license. <!--BUILT--></footer>
+</body>
+</html>

@@ -1,6 +1,13 @@
 ; app/serve.scaly -- the editor at a directory of this machine.
 ;
-;   dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path>]... --page <page-dir> [<directory> [document [stylesheet [declaration]]]]
+;   dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path>]... [--page <page-dir>] [<directory> [document [stylesheet [declaration]]]]
+;
+; (--page: the files of the page; without it, the directory `page` beside
+; the program.)
+;
+;   dazy-serve --version      what this program is: the first line of the
+;                             file VERSION beside it (an archive of a
+;                             release has one)
 ;
 ; A text that lies in files is edited where it lies: this program serves
 ; the editor's page to a browser of this machine and is that page's hands
@@ -14,9 +21,10 @@
 ; is that directory's. Without one it starts with the page of the
 ; directories opened last. Another is opened by the user, never by the
 ; page: the page asks for one (PUT /open) and the program shows the
-; system's dialog for a directory -- where it has one: `osascript` on a
-; Mac; DAZY_DIALOG, where it is set, is the dialog's answer, or a file
-; that holds it, for a test --,
+; system's dialog for a directory -- `osascript` on a Mac, `zenity` or
+; `kdialog` on Linux where one of them is there and a screen is, the
+; shell's own through PowerShell on Windows; DAZY_DIALOG, where it is
+; set, is the dialog's answer, or a file that holds it, for a test --,
 ; or `dazy <directory>` is typed in a terminal and the program that is
 ; started hands the directory to the one that runs (where it was not
 ; given a port of its own) and says its address there. Each open
@@ -77,7 +85,8 @@
 ;                          first, and a piece that does not go on where
 ;                          the file ends is refused
 ;   GET /fonts             the font files of this machine (TrueType and
-;                          OpenType, where the systems keep their fonts):
+;                          OpenType, where the systems keep their fonts --
+;                          macOS, Linux and Windows each in its places):
 ;                          [["name", bytes], ...] -- the page sets with
 ;                          them what a program started on this machine
 ;                          sets with them (--fonts <directory>: the files
@@ -92,8 +101,8 @@
 ;                          spelling dictionary, which lie where the
 ;                          machine keeps them, not in a directory
 ;
-; WHAT IT KEEPS FOR THE USER, under $XDG_CONFIG_HOME/dazy (else
-; ~/.config/dazy): `directories` -- the paths of those opened last, a line
+; WHAT IT KEEPS FOR THE USER, under $XDG_CONFIG_HOME/dazy (else, on
+; Windows, %APPDATA%\dazy; else ~/.config/dazy): `directories` -- the paths of those opened last, a line
 ; each --; `instance` -- the port and the secret of the program that
 ; runs, for the user alone to read --; and it READS `settings.json`
 ; there: {"dictionaries": {"de": "/path/to/de_DE", ...}}, the
@@ -110,6 +119,15 @@
 ; A directory is opened by its path only for a request that carries the
 ; secret and no Origin: a page has neither.
 ;
+; THE SYSTEMS. The program is the same on macOS, Linux and Windows; what
+; they answer each its own way is asked of the package dazyhost (C, a
+; file for each): which system this is, what another program says, a path
+; as the system names it. A path is kept with `/` between its names on
+; every system -- Windows takes it so --, and on Windows a request is
+; refused whose path has what that system reads otherwise than it is
+; written: a `\`, a `:`, a name that ends with a dot or a blank, a short
+; name (`~1`).
+;
 ; WHAT IS REACHED. The files under a directory that is open, by paths that do not
 ; climb out of it; nothing whose name, or the name of a directory above
 ; it, begins with a dot (the repository's own files stay the
@@ -121,6 +139,7 @@
 package scaly 0.2.0
 package http 0.2.0
 package json 0.2.0
+package dazyhost 0.1.0
 
 use http.Request.Request
 use http.Response.Response
@@ -137,16 +156,28 @@ procedure fwrite(data: pointer[u8], size: size_t, count: size_t, stream: pointer
 procedure fclose(stream: pointer[void]) returns i32 extern
 procedure rename(from: pointer[const_char], to: pointer[const_char]) returns i32 extern
 procedure getenv(name: pointer[const_char]) returns pointer[const_char] extern
-; (the system's dialog is another program, asked and read)
-procedure popen(command: pointer[const_char], mode: pointer[const_char]) returns pointer[void] extern
-procedure pclose(stream: pointer[void]) returns i32 extern
-procedure fread(mutable data: pointer[u8], size: size_t, count: size_t, stream: pointer[void]) returns size_t extern
-procedure realpath(path: pointer[const_char], mutable resolved: pointer[u8]) returns pointer[const_char] extern
-procedure chmod(path: pointer[const_char], mode: i32) returns i32 extern
 ; (whose turn it is to write what is kept: a directory is made for one of two that ask)
 procedure mkdir(path: pointer[const_char], mode: i32) returns i32 extern
 procedure rmdir(path: pointer[const_char]) returns i32 extern
-procedure usleep(micros: i32) returns i32 extern
+; (of the standard library's own C: a pause, and bytes the system draws)
+procedure scaly_eio_sleep_us(us: u32) extern
+procedure scaly_eio_random(mutable buf: pointer[void], len: size_t) returns i32 extern
+; (where the program itself lies: its page is beside it)
+procedure scaly_eio_self_path(mutable buffer: pointer[char], capacity: size_t) returns i32 extern
+; WHAT THE SYSTEMS ANSWER EACH ITS OWN WAY (package dazyhost: host.c,
+; host_windows.c): which system this is -- 1 macOS, 2 Linux, 3 Windows --,
+; what a command of the system's shell writes (the system's dialog is
+; another program, asked and read), a path as the system names it, a file
+; laid in the place of another, a file for the user alone
+procedure dazy_host_system() returns i32 extern
+procedure dazy_host_run(command: pointer[const_char], mutable out: pointer[u8], room: size_t) returns i64 extern
+procedure dazy_host_real(path: pointer[const_char], mutable out: pointer[u8], room: size_t) returns i32 extern
+procedure dazy_host_replace(from: pointer[const_char], to: pointer[const_char]) returns i32 extern
+procedure dazy_host_private(path: pointer[const_char]) returns i32 extern
+
+define MACOS: int 1
+define LINUX: int 2
+define WINDOWS: int 3
 
 ; how deep the directory is listed, and how many files of it
 define TREE_DEPTH: int 24
@@ -175,6 +206,8 @@ define Desk
     key: String
     kept: String
     secret: String
+    ; which system this is (MACOS, LINUX, WINDOWS; 0 another)
+    system: int
 )
 
 ; whether the system's dialog is open (one at a time)
@@ -333,7 +366,8 @@ procedure directory_made(path: String) returns bool
     var i: size_t 1
     while i <= whole.length
     {
-        if i = whole.length or whole[i] = 47
+        ; (a drive of Windows, "C:", is nothing to look for or to make)
+        if (i = whole.length or whole[i] = 47) and whole[i - 1] <> 58
         {
             var above text_of(whole.subslice(0, i))
             if Directory.exists(above) = false
@@ -388,7 +422,7 @@ procedure remembered(path: Slice[u8])
     var waited 0
     while mine = false and waited < 400
     {
-        usleep(5000)
+        scaly_eio_sleep_us(5000)
         waited := waited + 1
         mine := mkdir(turn.to_c_string(), 448) = 0
     }
@@ -418,7 +452,7 @@ procedure remembered(path: Slice[u8])
     var beside kept_file("directories.new")
     var path_of kept_file("directories")
     if File.write_from_string(beside, out.to_string())
-        rename(beside.to_c_string(), path_of.to_c_string())
+        dazy_host_replace(beside.to_c_string(), path_of.to_c_string())
     rmdir(turn.to_c_string())
 }
 
@@ -460,10 +494,10 @@ procedure rooted(req: ref[Request]) returns String
 procedure directory_named(path: String) returns String
 {
     var buffer u8[4200]
-    let named realpath(path.to_c_string(), &buffer[0])
-    if named = null
+    let length dazy_host_real(path.to_c_string(), &buffer[0], 4200)
+    if length <= 0
         return String()
-    var whole String(named)
+    var whole text_of(Slice[u8](length as size_t, &buffer[0]))
     if Directory.is_directory(whole) = false
         return String()
     whole
@@ -495,7 +529,38 @@ procedure may_write(req: ref[Request]) returns bool
 procedure guard(req: ref[Request], mutable res: ref[Response])
 {
     if is_here(req.header("host"), "", desk().port) = false
+    {
         refuse(res, 403)
+        return
+    }
+    if desk().system = WINDOWS
+    {
+        let decoded percent_decode(req.path, false)
+        if as_written(decoded.as_slice()) = false
+            refuse(res, 404)
+    }
+}
+
+; Whether Windows reads a path of a request as it is written. It does not
+; where a name is parted by `\` (a path that climbs is told by its `/`),
+; where a `:` names a drive or a second stream of a file, where a name
+; ends with a dot or a blank -- the system drops them, and ".. " is the
+; directory above --, and where a name is a short one ("GIT~1" is ".git").
+function as_written(path: Slice[u8]) returns bool
+{
+    var i: size_t 0
+    while i < path.length
+    {
+        let c path[i]
+        if c = 92 or c = 58
+            return false
+        if (c = 46 or c = 32) and (i + 1 = path.length or path[i + 1] = 47)
+            return false
+        if c = 126 and i + 1 < path.length and path[i + 1] >= 48 and path[i + 1] <= 57
+            return false
+        i := i + 1
+    }
+    true
 }
 
 ; the page
@@ -844,6 +909,19 @@ procedure fonts_of_machine(mutable out: ref[StringBuilder])
         fonts_under("`h`/.fonts", 3, out)
         fonts_under("`h`/.local/share/fonts", 3, out)
     }
+    ; Windows: the system's, and those installed for one user alone
+    let windows getenv("WINDIR")
+    if windows <> null
+    {
+        let w String(windows)
+        fonts_under("`w`/Fonts", 0, out)
+    }
+    let local getenv("LOCALAPPDATA")
+    if local <> null
+    {
+        let l String(local)
+        fonts_under("`l`/Microsoft/Windows/Fonts", 1, out)
+    }
 }
 
 ; the font files of this machine: the name of each and its size
@@ -1076,31 +1154,73 @@ procedure opened_said(root: String, mutable res: ref[Response])
     res.send("application/json", body)
 }
 
+; A command of the system's shell on a thread of its own -- it may wait
+; for the user. arg is a cell of the requester: the command, a buffer, its
+; room, and (written here) how much of it was filled.
+procedure command_worker(mutable arg: pointer[void]) returns pointer[void]
+{
+    let cell arg as pointer[size_t]
+    let buffer (*(((cell as size_t) + 8) as pointer[size_t])) as pointer[u8]
+    let room *(((cell as size_t) + 16) as pointer[size_t])
+    let read dazy_host_run((*cell) as pointer[const_char], buffer, room)
+    if read < 0
+        return null
+    *(((cell as size_t) + 24) as pointer[size_t]) := read as size_t
+    1 as pointer[void]
+}
+
+; what a command of the system's shell writes, without the white space
+; behind it ("": nothing, or it did not start)
+procedure command_said(command: String) returns String
+{
+    let p Page.allocate_page_traced("dazy.command")
+    let cell p.allocate(32, 8) as pointer[size_t]
+    let buffer p.allocate(4096, 1) as pointer[u8]
+    *cell := command.to_c_string() as size_t
+    *(((cell as size_t) + 8) as pointer[size_t]) := buffer as size_t
+    *(((cell as size_t) + 16) as pointer[size_t]) := 4095
+    *(((cell as size_t) + 24) as pointer[size_t]) := 0
+    Io.offload(&command_worker, cell as pointer[void])
+    var length *(((cell as size_t) + 24) as pointer[size_t])
+    let said Slice[u8](length, buffer)
+    while length > 0 and (said[length - 1] = 10 or said[length - 1] = 13 or said[length - 1] = 32)
+        length := length - 1
+    let answer text_of(said.subslice(0, length))
+    p.deallocate_extensions()
+    Page.release_page_traced(p, "dazy.command")
+    answer
+}
+
 ; whether a directory can be asked for here: the system has a dialog for
-; it (a Mac's), or the dialog's answer is given (a test)
+; it -- a Mac's `osascript`; on Linux `zenity` or `kdialog`, where one is
+; installed and there is a screen to show it on; the shell's own on
+; Windows --, or the dialog's answer is given (a test)
 procedure dialog_here() returns bool
 {
     if getenv("DAZY_DIALOG") <> null
         return true
+    let system desk().system
+    if system = WINDOWS
+        return true
+    if system = LINUX
+    {
+        if getenv("DISPLAY") = null and getenv("WAYLAND_DISPLAY") = null
+            return false
+        return command_said(String("command -v zenity kdialog 2>/dev/null")).get_length() > 0
+    }
     var program String("/usr/bin/osascript")
     File.exists(program)
 }
 
-; The dialog, on a thread of its own -- it waits for the user. arg is a
-; cell of the requester: the command, a buffer, its room, and (written
-; here) how much of it was filled.
-procedure dialog_worker(mutable arg: pointer[void]) returns pointer[void]
+; the dialog of the system, as a command of its shell that writes the
+; directory chosen and nothing where none was
+procedure dialog_command(system: int) returns String
 {
-    let cell arg as pointer[size_t]
-    let stream popen((*cell) as pointer[const_char], "r")
-    if stream = null
-        return null
-    let buffer (*(((cell as size_t) + 8) as pointer[size_t])) as pointer[u8]
-    let room *(((cell as size_t) + 16) as pointer[size_t])
-    let read fread(buffer, 1, room, stream)
-    pclose(stream)
-    *(((cell as size_t) + 24) as pointer[size_t]) := read as size_t
-    1 as pointer[void]
+    if system = WINDOWS
+        return String("powershell -NoProfile -STA -Command \"Add-Type -AssemblyName System.Windows.Forms; $owner = New-Object System.Windows.Forms.Form; $owner.TopMost = $true; $dialog = New-Object System.Windows.Forms.FolderBrowserDialog; $dialog.Description = 'Open a directory in dazy'; if ($dialog.ShowDialog($owner) -eq 'OK') { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; [Console]::Out.Write($dialog.SelectedPath) }\"")
+    if system = LINUX
+        return String("if command -v zenity >/dev/null 2>&1; then zenity --file-selection --directory --title='Open a directory in dazy' 2>/dev/null; else kdialog --title 'Open a directory in dazy' --getexistingdirectory \"$HOME\" 2>/dev/null; fi")
+    String("/usr/bin/osascript -e 'tell me to activate' -e 'POSIX path of (choose folder with prompt \"Open a directory in dazy\")' 2>/dev/null")
 }
 
 ; what the user chose in the system's dialog ("": nothing)
@@ -1120,24 +1240,7 @@ procedure dialog_asked() returns String
             end := end + 1
         return text_of(line.subslice(0, end))
     }
-    var command String("/usr/bin/osascript -e 'tell me to activate' -e 'POSIX path of (choose folder with prompt \"Open a directory in dazy\")' 2>/dev/null")
-    let p Page.allocate_page_traced("dazy.dialog")
-    let cell p.allocate(32, 8) as pointer[size_t]
-    let buffer p.allocate(4096, 1) as pointer[u8]
-    *cell := command.to_c_string() as size_t
-    *(((cell as size_t) + 8) as pointer[size_t]) := buffer as size_t
-    *(((cell as size_t) + 16) as pointer[size_t]) := 4095
-    *(((cell as size_t) + 24) as pointer[size_t]) := 0
-    Io.offload(&dialog_worker, cell as pointer[void])
-    var length *(((cell as size_t) + 24) as pointer[size_t])
-    let said Slice[u8](length, buffer)
-    ; (without the line end behind the path)
-    while length > 0 and (said[length - 1] = 10 or said[length - 1] = 13 or said[length - 1] = 32)
-        length := length - 1
-    let chosen text_of(said.subslice(0, length))
-    p.deallocate_extensions()
-    Page.release_page_traced(p, "dazy.dialog")
-    chosen
+    command_said(dialog_command(desk().system))
 }
 
 ; A DIRECTORY OPENED. Without a path: the one the user chooses in the
@@ -1360,6 +1463,14 @@ procedure kept_directory() returns String
         if n.get_length() > 0
             return "`n`/dazy"
     }
+    ; (Windows: what a program keeps for its user, %APPDATA%)
+    let roaming getenv("APPDATA")
+    if roaming <> null and dazy_host_system() = WINDOWS
+    {
+        let r String(roaming)
+        if r.get_length() > 0
+            return "`r`/dazy"
+    }
     let home getenv("HOME")
     if home = null
         return String()
@@ -1373,13 +1484,8 @@ procedure kept_directory() returns String
 ; ("" where it draws none: then no directory is opened by its path)
 procedure secret_drawn() returns String
 {
-    let stream fopen("/dev/urandom", "rb")
-    if stream = null
-        return String()
     var drawn u8[16]
-    let read fread(&drawn[0], 1, 16, stream)
-    fclose(stream)
-    if read <> 16
+    if scaly_eio_random(&drawn[0] as pointer[void], 16) <> 0
         return String()
     let digits: Slice[u8] "0123456789abcdef"
     var out StringBuilder()
@@ -1483,9 +1589,25 @@ procedure body_of(answer: String) returns String
     String()
 }
 
+; the directory the program itself lies in, with the sign that parts names
+; behind it ("" where the system does not say)
+procedure program_folder() returns String
+{
+    var buffer char[2048]
+    let n scaly_eio_self_path(&buffer[0] as pointer[char], 2048)
+    if n <= 0
+        return String()
+    let self String(&buffer[0] as pointer[const_char])
+    var end self.get_length()
+    while end > 0 and self.get(end - 1) <> 47 and self.get(end - 1) <> 92
+        end := end - 1
+    self.substring(0, end)
+}
+
 procedure usage() returns int
 {
-    print "usage: dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path without .aff and .dic>]... --page <page-dir> [<directory> [document [stylesheet [declaration]]]]"
+    print "usage: dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path without .aff and .dic>]... [--page <page-dir>] [<directory> [document [stylesheet [declaration]]]]"
+    print "       dazy-serve --version"
     2
 }
 
@@ -1501,6 +1623,7 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
     var fonts StringBuilder()
     var fonts_named false
     var port_named false
+    var version_asked false
     var named_languages Array[Slice[u8]]()
     var i: size_t 0
     while i < args.length
@@ -1509,6 +1632,8 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
         i := i + 1
         if a.equals("--no-fonts")
             with_fonts := false
+        else if a.equals("--version")
+            version_asked := true
         else if a.equals("--fonts") and i < args.length
         {
             ; (a directory of font files, in place of the machine's)
@@ -1545,6 +1670,37 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
         }
         else
             given.add(a)
+    }
+    ; THE PAGE, where none is named: the directory `page` beside the
+    ; program itself -- so the program started by its name alone is the
+    ; editor, on every system
+    var beside String()
+    let folder program_folder()
+    if page.length = 0 and folder.get_length() > 0
+    {
+        beside := "`folder`page"
+        if Directory.is_directory(beside)
+            page := beside.as_slice()
+    }
+    ; WHAT THIS PROGRAM IS (--version): the first line of the file VERSION
+    ; beside it, which an archive of a release has -- its day, its commit
+    ; and the system it was built for
+    if version_asked
+    {
+        var version "`folder`VERSION"
+        if folder.get_length() > 0 and File.exists(version)
+        {
+            let text File.read_to_string(version)
+            let all text.as_slice()
+            var end: size_t 0
+            while end < all.length and all[end] <> 10 and all[end] <> 13
+                end := end + 1
+            let line text_of(all.subslice(0, end))
+            print line
+        }
+        else
+            print "dazy, built from its sources (no file VERSION beside the program)"
+        return 0
     }
     if page.length = 0 or given.get_length() > 4
         return usage()
@@ -1697,7 +1853,7 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
     if root.get_length() > 0
         key := key_of(root.as_slice())
     let secret secret_drawn()
-    let d &Desk^home(String^home(root), String^home(page), String^home(document), String^home(stylesheet), String^home(declaration), l.port(), String^home(languages.to_string()), String^home(dictionaries.to_string()), String^home(fonts.to_string()), String^home(key), String^home(kept), String^home(secret))
+    let d &Desk^home(String^home(root), String^home(page), String^home(document), String^home(stylesheet), String^home(declaration), l.port(), String^home(languages.to_string()), String^home(dictionaries.to_string()), String^home(fonts.to_string()), String^home(key), String^home(kept), String^home(secret), dazy_host_system() as int)
     scaly_atomic_store_u64(&desk_at, d as u64)
     ; what is kept for the user: the directory named here among those
     ; opened last, and -- by a program without a port of its own, the one
@@ -1717,7 +1873,7 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
             ; (for the user alone, before anything is in it)
             if File.write_from_string(instance, String())
             {
-                chmod(instance.to_c_string(), 384)
+                dazy_host_private(instance.to_c_string())
                 File.write_from_string(instance, written.to_string())
             }
         }

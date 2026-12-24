@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # app/build.sh -- the editor for the texts of this machine, ready to start.
 #
-#   app/build.sh out-dir [scaly-binary]
+#   app/build.sh [--page|--program] out-dir [scaly-binary]
 #   out-dir/dazy [<directory> [document [stylesheet [declaration]]]]
+#
+# --page builds the page alone (it is the same for every system: what a
+# release builds once), --program the program and its starter alone (beside
+# a page that is laid there otherwise); without either, both. On Windows
+# the program is dazy-serve.exe and the starter dazy.cmd.
 #
 # Into out-dir go the program that serves the page and reads and writes the
 # files of a directory (app/serve.scaly, as dazy-serve), a script `dazy`
@@ -19,7 +24,11 @@
 # writes it (needs python3; without it the page knows of no outfit).
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
-OUT="${1:?usage: app/build.sh out-dir [scaly-binary]}"
+PARTS=both
+case "${1:-}" in --page) PARTS=page; shift ;; --program) PARTS=program; shift ;; esac
+OUT="${1:?usage: app/build.sh [--page|--program] out-dir [scaly-binary]}"
+EXE=""
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) EXE=.exe ;; esac
 SCALY="${2:-${SCALY:-$(command -v scaly 2>/dev/null)}}"
 if [ -z "$SCALY" ]; then
   echo "app: no scaly on the PATH: install Scaly (https://scaly.io) or set SCALY" >&2
@@ -28,7 +37,27 @@ fi
 cd "$ROOT" || exit 2
 mkdir -p "$OUT/page" || exit 1
 OUT="$(cd "$OUT" && pwd)"
-"$SCALY" build app/serve.scaly -o "$OUT/dazy-serve" --release || { echo "app: FAIL (the program)"; exit 1; }
+if [ "$PARTS" != page ]; then
+  "$SCALY" build app/serve.scaly -o "$OUT/dazy-serve$EXE" --release || { echo "app: FAIL (the program)"; exit 1; }
+  # THE STARTER: the program finds the page beside itself, so the starter
+  # is its name -- `dazy <directory>` -- and nothing else
+  if [ -n "$EXE" ]; then
+    printf '@echo off\r\nrem dazy [directory [document [stylesheet [declaration]]]] -- the editor at a\r\nrem directory of this machine; it says the address to open in a browser.\r\n"%%~dp0dazy-serve.exe" %%*\r\n' > "$OUT/dazy.cmd"
+  else
+    cat > "$OUT/dazy" <<'SH'
+#!/bin/sh
+# dazy [<directory> [document [stylesheet [declaration]]]] -- the editor at a
+# directory of this machine; it says the address to open in a browser.
+here="$(cd "$(dirname "$0")" && pwd)"
+exec "$here/dazy-serve" --page "$here/page" "$@"
+SH
+    chmod +x "$OUT/dazy"
+  fi
+fi
+if [ "$PARTS" = program ]; then
+  echo "app: the program -- $OUT/dazy-serve$EXE"
+  exit 0
+fi
 web/build.sh "$OUT/page" "$SCALY" || exit $?
 dazzle="$(cd -P packages/opensp 2>/dev/null && cd ../.. && pwd)"
 engine="${DAZZLE_WEB:-}"
@@ -70,12 +99,5 @@ if ! outfit="$(python3 -I docbook/outfit.py "$OUT/page/outfit/docbook" 2>&1)"; t
   rm -rf "$OUT/page/outfit"
   echo "app: the outfit for DocBook is NOT in this build -- $(echo "$outfit" | head -1)"
 fi
-cat > "$OUT/dazy" <<'SH'
-#!/bin/sh
-# dazy [<directory> [document [stylesheet [declaration]]]] -- the editor at a
-# directory of this machine; it says the address to open in a browser.
-here="$(cd "$(dirname "$0")" && pwd)"
-exec "$here/dazy-serve" --page "$here/page" "$@"
-SH
-chmod +x "$OUT/dazy"
+[ "$PARTS" != page ] || { echo "app: the page -- $OUT/page"; exit 0; }
 echo "app: ready -- $OUT/dazy [<directory> [document [stylesheet]]]"
