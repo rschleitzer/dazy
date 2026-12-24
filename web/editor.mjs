@@ -753,7 +753,11 @@ export class Editor {
     const box = this.geometry.box(edge.line);
     const caret = { page: box.page, x: edge.x, top: box.top, height: await this.#like_height(edge.line) ?? box.height };
     if (this.exact) {
-      const ink = await this.#ink(focus.holder, focus.at, edge);
+      // (a paragraph without content: the engine says with its mark how
+      // it would set its text, and the caret is as that text would be)
+      const shape = this.geometry.lines[edge.line]?.shape;
+      const ink = shape ? { top: shape.baseline - Math.round(shape.size * 0.84), height: Math.round(shape.size * 1.08), slant: (shape.how & 1) === 1, bold: (shape.how & 2) === 2 }
+        : await this.#ink(focus.holder, focus.at, edge);
       if (ink) caret.ink = ink;
     }
     return caret;
@@ -764,9 +768,10 @@ export class Editor {
   // in an empty paragraph before a heading stood as high as the heading.
   // It is as high as a line of the nearest paragraph LIKE it -- made for
   // an element of its name, in an element of the name of the one it is in
-  // --, where the pages have one; null where they have none (and where
-  // the engine said the size with the mark: the line has it), and the
-  // caret is as it was.
+  // --, where the pages have one; null where they have none, and the
+  // caret is as it was. That is for an engine that says six numbers with
+  // such a mark: one that says ten says the line the paragraph would
+  // have (`sized`), and the caret is as high as that.
   async #like_height(at) {
     const g = this.geometry, core = this.core, line = g.lines[at];
     if (!line || !line.made || line.sized || !(line.empty >= 0)) return null;

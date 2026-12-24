@@ -199,12 +199,13 @@ function part_of(page, p, bare, stood, placed) {
   // the bare paragraphs of this page the engine made no line for, in the
   // order of the document -- those of the text, and those of the footnotes
   const waiting = [], waiting_notes = [];
-  marks.forEach(([element, x, y, paragraph, , , size], m) => {
+  marks.forEach(([element, x, y, paragraph, , , size, baseline, how, high], m) => {
     const note = mark_noted[m], into = note === undefined ? waiting : waiting_notes;
-    // (`size`: how the element sets its text, where the engine says that
-    // with the mark -- it does for a mark in a line)
+    // (`size`, `baseline`, `how`, `high`: how the paragraph would set its
+    // text and how high its line would be, where the engine says that
+    // with the mark of a paragraph that set nothing -- ten numbers)
     if (paragraph === 1 && is_bare(element) && !lines_of.some(l => l[6] === element)
-      && !into.some(b => b.element === element)) into.push({ element, x, y, note, size });
+      && !into.some(b => b.element === element)) into.push({ element, x, y, note, size, baseline, how, high });
     // (an element whose paragraph an empty one in it shows in, and no line of it)
     const inner = paragraph === 1 ? inner_of(element) : undefined;
     if (inner !== undefined && !was_placed(inner) && !lines_of.some(l => l[6] === element)
@@ -214,11 +215,13 @@ function part_of(page, p, bare, stood, placed) {
   // one of them becomes a line: before the first line of a paragraph that
   // comes behind it in the document
   // (as high as the line beside it, which may be a heading's -- or, where
-  // the mark says the size of the text the element sets, as a line of
-  // that size: `sized`)
+  // the engine says with the mark what line the paragraph would have, as
+  // that line: `sized`, with the baseline in it and `shape`, how its text
+  // would be set: { size, baseline, how })
   const put = (b, beside) => {
-    const sized = b.size > 0, height = sized ? Math.round(b.size * 1.2) : beside;
-    lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: b.y + height, runs: [], others: [], literal: 0, paragraph: b.element, made_for_paragraph: b.element, moded: -1, empty: b.element, at: b.x, made: true, made_for: b.element, beside: height < 0, bare: undefined, stood: undefined, lone: undefined, note: b.note, sized });
+    const said = b.size > 0 && b.high > 0 && b.baseline > b.y;
+    const sized = b.size > 0, height = said ? b.high : sized ? Math.round(b.size * 1.2) : beside;
+    lines.push({ page: p, line: -1, x: b.x, top: b.y, width: 0, height, baseline: said ? b.baseline : b.y + height, shape: said ? { size: b.size, baseline: b.baseline, how: b.how } : undefined, runs: [], others: [], literal: 0, paragraph: b.element, made_for_paragraph: b.element, moded: -1, empty: b.element, at: b.x, made: true, made_for: b.element, beside: height < 0, bare: undefined, stood: undefined, lone: undefined, note: b.note, sized });
   };
   // (those of a footnote: among its lines, or behind the last line of its
   // part -- and those of the text before the first line of a footnote)
@@ -251,7 +254,7 @@ function part_of(page, p, bare, stood, placed) {
     // stylesheet's)
     // (every line has every field: a line's are written again for every
     // geometry it is in)
-    const line = { page: p, line: index, x, top, width, height, baseline, runs: [], others: [], literal: 0, paragraph, made_for_paragraph: paragraph, moded, empty: undefined, at: undefined, made: false, made_for: -1, beside: false, bare: undefined, stood: undefined, lone: undefined, note, sized: false };
+    const line = { page: p, line: index, x, top, width, height, baseline, shape: undefined, runs: [], others: [], literal: 0, paragraph, made_for_paragraph: paragraph, moded, empty: undefined, at: undefined, made: false, made_for: -1, beside: false, bare: undefined, stood: undefined, lone: undefined, note, sized: false };
     const at = lines.length;
     lines.push(line);
     // a bare paragraph with a line: the caret stands behind what the

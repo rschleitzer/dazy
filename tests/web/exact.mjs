@@ -379,10 +379,15 @@ check(await core.xml(para) === whole, 'taken back');
 
 // ---- the caret in a paragraph without content ----
 //
-// The engine makes no line for a paragraph without content, and it is as
-// high as the line beside it -- which may be a heading's, or as here a
-// line of a listing: the caret in such a paragraph is as high as a line of
-// a paragraph like it.
+// The engine makes no line for a paragraph without content. One that says
+// with the paragraph's mark what line it would have (ten numbers) is
+// taken at its word: the line shown for it is that line, the caret in it
+// as high and of the shape it has when the first character is typed, and
+// that character stands where the caret stood. Of an engine that says six
+// numbers the line is as high as the line beside it -- which may be a
+// heading's, or as here a line of a listing --, and the caret as high as
+// a line of a paragraph like it.
+let says_line = 0;
 for (const exact of [true, false]) {
   const of = await editor_given({ ...handles, exact }), kind = exact ? 'every place its own' : 'as a host has it';
   let said = -1;
@@ -396,10 +401,23 @@ for (const exact of [true, false]) {
   await of.fresh();
   const { focus } = await of.selection(), empty = await of.core.element_index(focus.holder);
   const made = of.geometry.lines.find(l => l.made && l.empty === empty), caret = await of.caret();
-  check(made && made.height > 0 && made.height !== text_line, `(${kind}) the paragraph that came in has no line of the engine's, and is as high as a line of another kind beside it: ${made?.height}, a line of a paragraph ${text_line}`);
+  const told = !!made?.shape, was = made && { top: made.top, height: made.height, baseline: made.baseline };
+  if (told) {
+    says_line++;
+    check(made.sized && made.height === text_line && made.baseline > made.top && made.baseline <= made.top + made.height, `(${kind}) the paragraph that came in has no line of the engine's, and its mark says the line it would have: ${JSON.stringify(was)}, a line of a paragraph ${text_line}`);
+  } else
+    check(made && made.height > 0 && made.height !== text_line, `(${kind}) the paragraph that came in has no line of the engine's, and is as high as a line of another kind beside it: ${made?.height}, a line of a paragraph ${text_line}`);
   check(caret && caret.height === text_line && caret.top === made?.top, `(${kind}) the caret in it is as high as a line of the paragraph before it (${text_line}): ${caret?.height}`);
+  check(!exact || !told || (caret.ink && caret.ink.height > 0 && caret.ink.top >= caret.top && caret.ink.top + caret.ink.height <= caret.top + caret.height + caret.ink.height / 4), `(${kind}) and has the shape of the text that would stand there: ${JSON.stringify(caret)}`);
   await of.insert('x');
-  check((await of.caret()).height === text_line, `(${kind}) and as high when a character is typed`);
+  await of.fresh();
+  const typed = await of.caret(), line = of.geometry.lines.find(l => !l.made && l.paragraph === empty);
+  check(typed.height === text_line, `(${kind}) and as high when a character is typed`);
+  if (told) {
+    check(line && line.top === was.top && line.height === was.height && line.baseline === was.baseline, `(${kind}) the line the engine makes for the character is the line its mark said: ${JSON.stringify(line && { top: line.top, height: line.height, baseline: line.baseline })}, said ${JSON.stringify(was)}`);
+    check(line && line.x === caret.x && typed.top === caret.top, `(${kind}) the character stands where the caret stood: the line at ${line?.x}, the caret at ${caret.x}`);
+    check(!exact || JSON.stringify(typed.ink) === JSON.stringify(caret.ink), `(${kind}) and the caret has the shape it had: ${JSON.stringify(typed.ink)}, in the paragraph without content ${JSON.stringify(caret.ink)}`);
+  }
   await of.undo(); await of.undo();
 }
 
@@ -460,4 +478,4 @@ for (const exact of [true, false]) {
 }
 
 if (failed) { console.log(`dazy-exact: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-exact: PASS (${checks} checks: a step of the caret rests at every tag in a line; the caret as high as the text of where it is, and slanted with it; what is typed stands where the caret is, put there by the keys or by a click; an element switched on with nothing selected comes in empty, the caret slanted in an emphasis at once, and goes again where nothing is typed into it; a mark of the handles likewise, \"bold\" with its attribute and a heavier caret; bold and italic together one emphasis in the other, each switched by itself, the caret slanted and heavy; a mark switched off behind a text or in the middle of it parts it there, the caret between the halves in the shape of what is typed next, and the halves are one again where nothing is typed; switched on or off it holds for all that is typed; an editor that is not told so is what it was; the caret in a paragraph without content is as high as a line of a paragraph like it, whatever stands beside it; a text is found and replaced over the end of a line of the file, by either editor)`);
+console.log(`dazy-exact: PASS (${checks} checks: a step of the caret rests at every tag in a line; the caret as high as the text of where it is, and slanted with it; what is typed stands where the caret is, put there by the keys or by a click; an element switched on with nothing selected comes in empty, the caret slanted in an emphasis at once, and goes again where nothing is typed into it; a mark of the handles likewise, \"bold\" with its attribute and a heavier caret; bold and italic together one emphasis in the other, each switched by itself, the caret slanted and heavy; a mark switched off behind a text or in the middle of it parts it there, the caret between the halves in the shape of what is typed next, and the halves are one again where nothing is typed; switched on or off it holds for all that is typed; an editor that is not told so is what it was; the caret in a paragraph without content is as high as a line of a paragraph like it, whatever stands beside it${says_line ? ', and of the line and the shape the engine says with the mark of that paragraph: the first character typed stands in that line' : ' (the engine says no line with the mark of such a paragraph)'}; a text is found and replaced over the end of a line of the file, by either editor)`);

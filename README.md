@@ -567,11 +567,15 @@ element with its tags in again; the
 tree takes no key, and does not show what is selected; paragraphs
 without content take no room on the page, so that several of them, and
 the places between them, show at one height (the path and the tree tell
-them apart). The caret in such a paragraph is as high as a line of the
-nearest paragraph like it -- one made for an element of its name, in an
-element of the name of the one it is in --, where the pages have one: the
-engine makes no line for it and says no size of its text, and the line
-beside it may be a heading's (it was as high as that).
+them apart). The caret in such a paragraph is where the first character
+typed into it will stand, as high as its line and of the shape of its
+text: the engine makes no line for the paragraph and says with its mark
+the line it would have (an engine built from a dazzle of 2026-12-24 that
+says ten numbers with such a mark; `tests/web/exact.mjs` holds the line
+typed into against the line said). With an older engine it is as high as a
+line of the nearest paragraph like it -- one made for an element of its
+name, in an element of the name of the one it is in --, where the pages
+have one: the line beside it may be a heading's (it was as high as that).
 
 A document may have parts that are written as texts of their own: a host
 names the elements that are such islands (`islands`), and with the caret in
