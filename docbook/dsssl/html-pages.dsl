@@ -282,11 +282,15 @@
 ;; ----------------------------------------------------------- directories
 
 ;; What is written, in the directory the pages are to lie in
-;; (%html-dir%): each part of its path is made where it is not there.
+;; (%html-dir%): each part of its path is made where it is not there. A
+;; path that begins with a slash is one from the top of the file system,
+;; and is taken as it is.
 (define (in-directory path content)
   (let loop ((parts (reverse (path-parts path))) (out content))
     (if (null? parts)
-        out
+        (if (and path (starts-with? path "/"))
+            (make directory path: "/" out)
+            out)
         (loop (cdr parts) (make directory path: (car parts) out)))))
 
 (define (path-parts path)

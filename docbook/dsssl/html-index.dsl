@@ -417,7 +417,12 @@
       (line-end)
       (script-text
         "kinds: "
-        (script-string (joined (map (lambda (pair) (string-append (cadr pair) "." (car pair))) %html-line-names%) " "))
+        ;; (and behind them the one kind that is another in a line of
+        ;; the index than in the text: a command, kind-of)
+        (script-string
+          (string-append
+            (joined (map (lambda (pair) (string-append (cadr pair) "." (car pair))) %html-line-names%) " ")
+            " code.command"))
         ",")
       (line-end)
       (script-text
@@ -525,7 +530,7 @@
                (raw (cond ((not (gi c)) (data c))
                           ((member (gi c) %html-unsaid%) "")
                           (else (text-in c))))
-               (kind (if (gi c) (kind-number (gi c)) #f))
+               (kind (if (gi c) (kind-of c) #f))
                (now (string-append before raw)))
           (loop (node-list-rest nl)
                 now
@@ -538,6 +543,13 @@
                           (let ((to (string-length (squeezed now))))
                             (cons (list (- to (string-length said)) to kind) out))))
                     out))))))
+
+;; The kind of an element: its number in %html-line-names%, and of a
+;; command in a term of the index the one behind them all.
+(define (kind-of nd)
+  (if (command-in-index? nd)
+      (length %html-line-names%)
+      (kind-number (gi nd))))
 
 (define (kind-number name)
   (let loop ((rest %html-line-names%) (k 0))

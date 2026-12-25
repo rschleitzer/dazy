@@ -2585,6 +2585,21 @@ one's own says again, and lists the parameters.
   (`%verbatim-wrap-char%`, `%verbatim-wrap-indent%`) -- a line that ends
   where the document ends it has neither. A listing with numbers or
   marks beside it is not broken.
+- **A long name in a line of text is broken at its own places, and never
+  runs over the edge**: what the typewriter face sets -- a file, an
+  option, a function, a parameter --, a command and an address written
+  out may end a line behind a hyphen, an underscore, a slash or a colon
+  and before a point, between letters or digits, with nothing put in (a
+  hyphen put into a name would be read as one of its characters, a point
+  at the end of a line as the end of a sentence). Five letters or digits
+  stand at least on either side of such a place, so `book.xml`,
+  `dazy.dsl` and `-t` go to the next line whole. A name wider than its
+  line without a place is parted where the line ends, with the not sign
+  of a listing at the end of the line: a name that goes on is told from
+  one that ends. The line of a long name in the index is broken the same
+  way. `%name-wrap%`, `%name-wrap-after%`, `%name-wrap-before%`,
+  `%name-wrap-min%`, `%name-wrap-char%`; it wants a dazzle of 2026-12-25
+  or newer -- an older one sets a name as a word.
 - **The parameters are those of 1.79**: 142 of the 157 of its print
   stylesheets are here under their names and with their meaning
   (`docbook/dsssl/param.dsl`, each with a comment that says what it does);
@@ -2615,14 +2630,21 @@ one's own says again, and lists the parameters.
   the marks of its callouts in a column beside it, a table scrolls in a
   box of its own, MathML is passed on. The style sheet follows the
   reader's system into light and dark, has rules for narrow screens and
-  for paper, and fetches nothing.
+  for paper, and fetches nothing; a long name in a line is broken where
+  its line ends, so no page is wider than a phone's screen for one and no
+  table wider than its page for the names in its cells. The engine is
+  started beside the document and told the directory of the pages
+  (`-V '(define %html-dir% "site")'`): a picture the document names from
+  where it lies is then found from the pages.
 - **The index is a page, and a search on every page**: the index page is
   made of the index terms, filed exactly as the printed one, each place
   the title of the section it stands in and a link to the term itself.
   An identifier marked up in an index term (`<primary><function>...`) is
   in the typewriter face in the index, a key a key -- on the printed
   pages, on the index page and in what the search shows --, and terms are
-  one line by their text alone, with markup or without.
+  one line by their text alone, with markup or without. A command, heavy
+  in the text, is a name in the typewriter face there too: heavy in an
+  index is the page that defines.
   A box on every page searches it as one types: the entries that begin
   with what was typed first, then those in which a word does, then the
   rest, with the lines under them and their places; compared as the

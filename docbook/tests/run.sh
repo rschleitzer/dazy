@@ -56,7 +56,11 @@
 #      divide and name the pages defined otherwise, and holds the index
 #      page to the order sheets/more.py holds the printed index to; with
 #      node, sheets/search.mjs runs the script of the search against the
-#      file written for it; every parameter of html-param.dsl has its
+#      file written for it, and sheets/narrow.mjs opens the pages of a
+#      document full of long names in a browser as wide as a phone (390
+#      px): no page is wider than its window, no table wider than its page
+#      (a Chrome started here without a window -- CHROME, else the one of
+#      the system; without one SKIPPED, by name); every parameter of html-param.dsl has its
 #      comment and its name in the README; the style sheet and the script
 #      the stylesheets take in are what a string of a stylesheet can hold.
 #
@@ -399,6 +403,23 @@ else
     echo "ok    $(cat "$WORK/search.txt")"
   else
     while read -r line; do fail "the script of the search: $line"; done < <(head -12 "$WORK/search.txt")
+  fi
+  # The pages on a narrow screen, in a browser of this machine.
+  CHROME="${CHROME:-}"
+  if [ -z "$CHROME" ]; then
+    for c in "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "$(command -v google-chrome || true)" "$(command -v chromium || true)" "$(command -v chromium-browser || true)"; do
+      if [ -n "$c" ] && [ -x "$c" ]; then CHROME="$c"; break; fi
+    done
+  fi
+  if [ -z "$NODE" ] || [ -z "$CHROME" ] || [ ! -x "$CHROME" ]; then
+    echo "SKIPPED  the pages on a narrow screen: no node or no Chrome (NODE, CHROME)"
+    skipped="$skipped narrow"
+  elif [ ! -f "$WORK/html-core/html-names/names.html" ]; then
+    fail "the pages on a narrow screen: the pages of long names were not written"
+  elif "$NODE" "$HERE/sheets/narrow.mjs" "$CHROME" 390 "$WORK/html-core/html-names" "$WORK/html-core/html-core" "$WORK/html-core/html-more" --tables > "$WORK/narrow.txt" 2>&1; then
+    echo "ok    $(cat "$WORK/narrow.txt")"
+  else
+    while read -r line; do fail "the pages on a narrow screen: $line"; done < <(head -12 "$WORK/narrow.txt")
   fi
   said="$(parameters_say "$SHEETS/html-param.dsl")"
   case "$said" in

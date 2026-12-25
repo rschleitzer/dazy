@@ -290,7 +290,8 @@ def main():
     check(there > 0 and line_of(addresses[there - 1:there], '1.https://example.org/bar') is not None and line_of(addresses, '2.Askedoften.') is not None,
           '%footnote-ulinks%: the address of a link is a footnote of its page, and the footnotes are counted with it')
     check(sum(len(page.get('notes', [])) for page in addresses) == 2, '%footnote-ulinks%: the pages say two footnotes')
-    address = word(addresses, 'https://example.org/bar')
+    # (the address is a name, set in pieces: the first of them)
+    address = next((op for op in (line_of(addresses[there - 1:there], '1.https://example.org/bar') or []) if op[6].startswith('https')), None)
     rules = [op for op in addresses[there - 1]['ops'] if op[0] == 'line' and address is not None and 0 < address[2] - op[2] < 30000] if there else []
     check(address is not None and address[5] == '#000000' and len(rules) == 1 and rules[0][6] == '#000000',
           'a footnote called in a link, and the rule over it, are in the colour of the link')
@@ -639,6 +640,143 @@ def main():
     check(with_patterns[0] > 0 and with_patterns[1] == 0 and with_patterns[2] > 0,
           f'%hyphenation%: words are not parted in the paragraph and the phrase that say the language of the patterns, and there alone: {with_patterns}')
     check(hyphens(pages('%hyphenation% #t', of=parted)) == [0, 0, 0], '%hyphenation% without patterns for the language: a word is parted')
+
+    # ---- a long name in a line of text: broken at its own places with nothing put in, never over the edge
+    #      (paragraphs of names behind words of every length, so that a line
+    #      ends at every place of a name: one with many places, short ones,
+    #      one without a place, an address written out; and an index of them)
+    long_name = 'tools/release/harbour_master/build-archive.configuration.xml'
+    no_place = 'x' * 130
+    address = 'https://harbour.example.org/pilots/tide-tables/soundings/of-the-outer-roads/and-the-inner-basin/index.html'
+    command = 'harbour-master/soundings_of_the_roads'
+    short_names = ['book.xml', 'dazy.dsl', '-t', 'e.g.', 'ab-cd', 'line-height']
+    # (words before a name, a character more each time: a line ends everywhere in it)
+    lead = lambda k: 'ebb' + 'b' * (k % 13) + ' '
+    named = os.path.join(work, 'more-names.xml')
+    with open(named, 'w') as out:
+        out.write(head % ('book', 'book', ' xmlns:xlink="http://www.w3.org/1999/xlink"', 'Names') + '<chapter><title>One</title>\n<para>Places '
+                  + ' '.join(f'{lead(k)}the file <filename>{long_name}</filename>' for k in range(36)) + '</para>\n<para>Short '
+                  + ' '.join(f'{lead(k)}in <filename>book.xml</filename> and <filename>dazy.dsl</filename> with <option>-t</option> as <code>e.g.</code> or <code>ab-cd</code> and <code>line-height</code>'
+                             for k in range(36)) + '</para>\n<para>Forced '
+                  + ' '.join(f'{lead(k)}is <code>{no_place}</code>' for k in range(4)) + '</para>\n<para>Address '
+                  + ' '.join(f'{lead(k)}at <link xlink:href="{address}"/>' for k in range(9)) + '</para>\n<para>Command '
+                  + ' '.join(f'{lead(k)}run <command>{command}</command>' for k in range(26)) + '</para>\n'
+                  '<programlisting>' + 'tools/release/harbour_master/' * 5 + 'end</programlisting>\n<para>Terms'
+                  + ''.join(f'<indexterm><primary><code>%always-format-the-{word}-of-soundings-as-a-table%</code></primary></indexterm>'
+                            for word in ('ebb', 'flood', 'neap', 'spring', 'slack', 'surge', 'swell', 'tide'))
+                  + '<indexterm><primary><command>sound</command></primary></indexterm>'
+                  '<indexterm><primary><code>plumb</code></primary></indexterm>'
+                  '<indexterm><primary><literal>fathom</literal></primary></indexterm>'
+                  '<indexterm><primary>depth</primary><secondary>with <command>lead</command></secondary><see><command>sound</command></see></indexterm>'
+                  ' and <command>sound</command> in the text.</para></chapter>\n<index/>\n</book>\n')
+
+    # what the lines of the body say of the names in them: (how a line that
+    # ends in a word ends -- the piece before, the piece behind, is its
+    # last run the sign --, the lines over the edge, the signs)
+    right_edge = 210 / 25.4 * 72000 - 25 / 25.4 * 72000
+
+    def name_lines(all_pages, between, names):
+        ends, over, signs = [], [], 0
+        first, last = word(all_pages, between[0]), word(all_pages, between[1])
+        for page in all_pages:
+            ops = page['ops']
+            if first is None or last is None or not any(op is first or op is last for op in ops):
+                continue
+            said = lambda r: ops[r[2]][6][r[3]:r[3] + r[4]] if r[2] >= 0 else ' '
+            body = [line for line in page['lines']
+                    if (first not in ops or line[4] >= first[2] - 1000) and (last not in ops or line[4] < last[2] - 1000) and 60000 < line[4] < 780000]
+            for i, line in enumerate(body):
+                if line[0] + line[2] > right_edge + 100:
+                    over.append(''.join(said(r) for r in line[5])[-30:])
+                # (the words of a line: what stands between its white space)
+                runs = [r for r in line[5] if r[2] >= 0 or r[1] > 0]
+                sign = bool(runs) and runs[-1][2] >= 0 and runs[-1][5] < 0 and said(runs[-1]) == '\u00ac'
+                signs += sign
+                if sign:
+                    runs = runs[:-1]
+                after = [r for r in body[i + 1][5] if r[2] >= 0 or r[1] > 0] if i + 1 < len(body) and body[i + 1][6] == line[6] else []
+                before, k = '', len(runs) - 1
+                while k >= 0 and runs[k][2] >= 0:
+                    before, k = said(runs[k]) + before, k - 1
+                behind, k = '', 0
+                while k < len(after) and after[k][2] >= 0:
+                    behind, k = behind + said(after[k]), k + 1
+                # (it ends in a name where the two pieces are one piece of it)
+                if before and behind and any((before + behind).strip('()') in name for name in names):
+                    ends.append((before, behind, sign))
+        return ends, over, signs
+
+    letters = lambda text: sum(1 for c in text if c.isalnum())
+    with_names = pages(of=named)
+    ends, over, signs = name_lines(with_names, ('Places', 'Short'), [long_name])
+    behind_a_sign = sorted({before[-1] for before, behind, sign in ends if before[-1] in '-_/'})
+    before_a_point = [behind for before, behind, sign in ends if behind.startswith('.')]
+    check(len(ends) >= 12 and not over and signs == 0
+          and all((before[-1] in '-_/' and behind[0].isalnum()) or (behind[0] == '.' and before[-1].isalnum()) for before, behind, sign in ends)
+          and behind_a_sign == ['-', '/', '_'] and before_a_point and all(behind.startswith('.configuration') for behind in before_a_point)
+          and all(letters(before) >= 5 and letters(behind) >= 5 for before, behind, sign in ends),
+          f'a long name in a line: {len(ends)} lines end in it -- behind {behind_a_sign} and before a point ({len(before_a_point)}) --, {len(over)} run over the edge, {signs} have a sign; '
+          f'or a line ends elsewhere, or with fewer than five letters on a side: {[(b[-12:], a[:12]) for b, a, s in ends if not (b[-1] in "-_/" or a[0] == ".") or letters(b) < 5 or letters(a) < 5][:4]}')
+    short, over, signs = name_lines(with_names, ('Short', 'Forced'), short_names)
+    check(not short and not over and signs == 0 and says(with_names, 'book.xml') and says(with_names, 'line-height'),
+          f'a short name is parted, where it goes to the next line whole (an engine before the places of last resort parts one behind its hyphen): {[(b[-10:], a[:10]) for b, a, s in short][:5]}')
+    forced, over, signs = name_lines(with_names, ('Forced', 'Address'), [no_place])
+    sign_ops = [op for page in with_names for op in texts(page) if op[6] == '\u00ac']
+    check(len(forced) >= 4 and all(sign for before, behind, sign in forced) and signs == len(forced) and not over
+          and sign_ops and all('Courier' in font(op) for op in sign_ops[:len(forced)]),
+          f'a name without a place, wider than its line: {len(forced)} lines end in it, {signs} with the sign at their end, {len(over)} over the edge')
+    addressed, over, signs = name_lines(with_names, ('Address', 'Command'), [address])
+    check(len(addressed) >= 3 and not over and signs == 0 and all(before[-1] in '-/:' or behind[0] == '.' for before, behind, sign in addressed),
+          f'an address written out: {len(addressed)} lines end in it, at {sorted({b[-1] for b, a, s in addressed})}, {len(over)} over the edge')
+    commanded, over, signs = name_lines(with_names, ('Command', 'Terms'), [command])
+    in_text = word(with_names, 'sound')
+    check(len([1 for before, behind, sign in commanded if before[-1] in '-_/']) >= 3 and not over
+          and all(before[-1] in '-_/' for before, behind, sign in commanded),
+          f'a command in a line is a name too: {[(b[-10:], a[:10]) for b, a, s in commanded][:5]}')
+    # (a listing keeps its lines: it is broken where the line ends, with its own sign)
+    listed = [line for page in with_names for line, ops in lines(page) if line.startswith('tools/release/harbour_master/tools/') and 'Courier' in font(ops[0])]
+    check(listed and listed[0].endswith('\u00ac') and listed[0][-2] not in '/_-',
+          f'a listing is broken at the places of a name, not where its line ends: {[line[-12:] for line in listed][:2]}')
+
+    # ... in the index: a long name is broken behind its hyphens, no line over its column
+    at = next((n for n, page in enumerate(with_names) if any(line == 'Index' and ops[0][4] > 15000 for line, ops in lines(page))), -1)
+    index_page = with_names[at] if at >= 0 else {'lines': [], 'ops': []}
+    middle = 210 / 25.4 * 72000 / 2
+    entry_lines = [line for line in index_page['lines'] if 60000 < line[1] < 780000]
+    wide = [line for line in entry_lines if (line[0] < middle and line[0] + line[2] > middle) or line[0] + line[2] > right_edge + 100]
+    broken = [text for text in column_lines(index_page) if text.startswith('%always-') and not text.rstrip(',0123456789').endswith('%')]
+    check(at >= 0 and len(broken) >= 4 and not wide and all(text.endswith('-') for text in broken)
+          and not any(op[6] == '\u00ac' for op in texts(index_page)),
+          f'the line of a long name in the index: {len(broken)} are broken ({[text[-14:] for text in broken][:3]}), {len(wide)} lines run over their column')
+    # ... a command there is a name like the others -- the typewriter face, not heavy --, and heavy in the text;
+    #     a name marked up as code and one marked up as a literal are set alike
+    of_index = {}
+    for line, ops in (lines(index_page) if at >= 0 else []):
+        for op in ops:
+            of_index.setdefault(op[6].strip(' ,;'), []).append(op)
+    look = lambda op: (font(op), op[4], op[5])
+    plumb, fathom, sound, lead_op = (of_index.get(text, [None])[0] for text in ('plumb', 'fathom', 'sound', 'lead'))
+    check(plumb is not None and fathom is not None and look(plumb) == look(fathom) and 'Courier' in font(plumb),
+          f'a name marked up as code and one marked up as a literal are not set alike in the index: {look(plumb) if plumb else None} {look(fathom) if fathom else None}')
+    check(sound is not None and lead_op is not None and all(look(op) == look(plumb) for op in of_index.get('sound', []) + [lead_op])
+          and in_text is not None and 'Bold' in font(in_text) and 'Courier' not in font(in_text) and 'Bold' not in font(sound),
+          f'a command is not a name in the typewriter face in a line of the index ({[font(op) for op in of_index.get("sound", [])]}, {font(lead_op)}), or it is not heavy in the text ({font(in_text)})')
+
+    # ... and the parameters: none of it; other characters; fewer letters; no sign
+    without = pages('%name-wrap% #f', of=named)
+    ends, over, signs = name_lines(without, ('Places', 'Short'), [long_name])
+    forced, forced_over, forced_signs = name_lines(without, ('Forced', 'Address'), [no_place])
+    check(not any(before[-1] in '_/' or behind[0] == '.' for before, behind, sign in ends) and signs == 0
+          and len(forced) >= 4 and forced_signs == 0 and not forced_over,
+          f'%name-wrap% #f: a line ends behind a sign of a name or before its point all the same, or has the sign: {[(b[-8:], a[:8]) for b, a, s in ends][:4]} {signs} {forced_signs}')
+    only_slash = name_lines(pages('%name-wrap-after% "/"', '%name-wrap-before% ""', of=named), ('Places', 'Short'), [long_name])[0]
+    check(only_slash and all(before[-1] == '/' for before, behind, sign in only_slash),
+          f'%name-wrap-after% "/", %name-wrap-before% "": a line ends in a name elsewhere than behind a slash: {[(b[-8:], a[:8]) for b, a, s in only_slash if b[-1] != "/"][:4]}')
+    fewer = name_lines(pages('%name-wrap-min% 2', of=named), ('Short', 'Forced'), short_names)[0]
+    check(any(behind.startswith('.xml') or behind.startswith('.dsl') for before, behind, sign in fewer) and not any(before.endswith('e') and behind.startswith('.g') for before, behind, sign in fewer),
+          f'%name-wrap-min% 2: a line never ends before the point of book.xml, or one ends in "e.g.": {[(b[-8:], a[:8]) for b, a, s in fewer][:5]}')
+    no_sign = name_lines(pages('%name-wrap-char% #f', of=named), ('Forced', 'Address'), [no_place])
+    check(len(no_sign[0]) >= 4 and no_sign[2] == 0 and not no_sign[1], f'%name-wrap-char% #f: a line that ends in a name by force has a sign, or runs over the edge: {no_sign[2]}, {len(no_sign[1])}')
 
     # ---- an article: what stands at its head
     article = os.path.join(work, 'more-article.xml')

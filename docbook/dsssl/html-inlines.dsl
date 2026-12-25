@@ -33,6 +33,18 @@
   (let ((known (assoc g %html-line-names%)))
     (if known (cadr known) "span")))
 
+;; ... of a node: a command, heavy in the text, is in a line of the index
+;; a name like the others (inlines.dsl) -- code, its class still what it
+;; is.
+(define (line-name-of nd)
+  (if (command-in-index? nd)
+      "code"
+      (line-name (gi nd))))
+
+(define (command-in-index? nd)
+  (and (equal? (gi nd) "command")
+       (inside? nd '("indexterm" "indexentry"))))
+
 ;; The elements that are a piece of a line wherever they stand, also
 ;; right in an element that holds no text: the parts of a name, of an
 ;; address, of an entry of a bibliography. (Any other element is one
@@ -61,7 +73,7 @@
 
 ;; An element in a line, with what is given in it.
 (define (in-line content)
-  (linked (el (line-name (gi (current-node))) content)))
+  (linked (el (line-name-of (current-node)) content)))
 
 ;; ------------------------------------------------------------------ links
 
@@ -289,7 +301,7 @@
 ;; is that of labels.dsl, where a footnote, an index term and an anchor
 ;; are nothing in it.)
 (define (again content)
-  (h (line-name (gi (current-node))) (list (list "class" (gi (current-node))))
+  (h (line-name-of (current-node)) (list (list "class" (gi (current-node))))
     content))
 
 (mode again

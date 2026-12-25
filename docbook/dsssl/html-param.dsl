@@ -37,12 +37,21 @@
 (define %html-ext% ".html")
 
 ;; The directory the pages are written into, made where the engine is
-;; started: "site", "out/html". #f: where the engine is started.
+;; started: "site", "out/html". With the engine started beside the
+;; document, the pictures the document names from where it lies are
+;; found from the pages. A path that begins with a slash is one from the
+;; top of the file system and is taken as it is ("/srv/www/book"): the
+;; pages then say %html-media-base%. #f: where the engine is started.
 (define %html-dir% #f)
 
 ;; What is put before the address of a picture that is said from where
-;; the document lies ("fig/plan.svg"). #f: nothing where the pages are
-;; written beside the document, and the way back up from %html-dir%.
+;; the document lies ("fig/plan.svg"): the way from the pages to the
+;; document's directory, ending in a slash ("../", "https://a.example/b/").
+;; #f: nothing where the pages are written beside the document, and the
+;; way back up from %html-dir% -- right where the engine is started
+;; beside the document. Started elsewhere (in the directory of the
+;; pages, with the document one above), or with a %html-dir% from the
+;; top of the file system, the stylesheets cannot know the way: say it.
 (define %html-media-base% #f)
 
 ;; ==== HTML: what a page has around its text

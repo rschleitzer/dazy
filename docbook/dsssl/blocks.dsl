@@ -470,7 +470,7 @@
       (make line-field
         field-width: %list-indent%
         (literal (footnote-number (current-node)) "."))
-      (literal (attr-text "xlink:href" (current-node))))))
+      (address-text "" (attr-text "xlink:href" (current-node)) ""))))
 
 ;; The notes of a component, behind its text, where they are not at the
 ;; foot of their pages.

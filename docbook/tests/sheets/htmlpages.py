@@ -432,6 +432,33 @@ ARTICLE = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
+# Long names wherever a page has text, a command in the text and in the
+# index, a name marked up as code and one as a literal, and a picture that
+# lies beside the document: what narrow.mjs opens in a narrow window.
+LONG = "tools/release/harbour_master/build-archive.configuration.xml"
+NAMED = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE book SYSTEM "dazy.dtd">
+<book xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink" version="5.2" xml:lang="en"><title>Names</title>
+<chapter xml:id="names"><title>The file <filename>%(long)s</filename> and its parameter <code>%(parameter)s</code></title>
+<para>Text with <filename>%(long)s</filename>, with <code>%(parameter)s</code>, with <code>%(unbroken)s</code>, with the command
+<command>sound</command><indexterm><primary><command>sound</command></primary></indexterm> and at <link xlink:href="https://harbour.example.org/pilots/%(long)s"/>.
+<indexterm><primary><code>%(parameter)s</code></primary></indexterm>
+<indexterm><primary><code>plumb</code></primary></indexterm><indexterm><primary><literal>fathom</literal></primary></indexterm>
+<indexterm><primary>depth</primary><secondary>with <command>lead</command></secondary><see><command>sound</command></see></indexterm></para>
+<section xml:id="deep"><title>With <command>sound</command> and <filename>%(long)s</filename></title>
+<variablelist><varlistentry><term><code>%(parameter)s</code></term><listitem><para>A term that is a long name.</para></listitem></varlistentry></variablelist>
+<itemizedlist><listitem><para><filename>%(long)s</filename></para></listitem></itemizedlist>
+<informaltable><tgroup cols="3"><thead><row><entry>Name</entry><entry>File</entry><entry>What it is</entry></row></thead>
+<tbody><row><entry><code>%(parameter)s</code></entry><entry><filename>%(long)s</filename></entry><entry>A cell of words beside two cells of names.</entry></row>
+<row><entry><code>%(unbroken)s</code></entry><entry><filename>book.xml</filename></entry><entry>And a name without a place.</entry></row></tbody></tgroup></informaltable>
+<figure xml:id="fig-chart"><title>A chart</title><mediaobject><imageobject><imagedata fileref="chart.svg"/></imageobject></mediaobject></figure>
+<para>Called<footnote><para>A note with <filename>%(long)s</filename>.</para></footnote>.</para>
+</section></chapter>
+<index/>
+</book>
+""" % {"long": LONG, "parameter": "%always-format-the-soundings-of-the-outer-roads-as-a-table%", "unbroken": "anIdentifierWithoutAnyPlace" * 3}
+
+
 def do_core(engine, sheet, dcl, core, more, work):
     failed = []
     checks = 0
@@ -806,6 +833,73 @@ def do_core(engine, sheet, dcl, core, more, work):
               f"the file of the search says which stretch of an entry's text is marked up, and as what: {marks('tide-of (procedure)')} {marks('Enter')}")
         check(re.search(r'^\["Chapter 1\. ","One, with tide-of","one\.html",null,\[10,17,\d+\]\],$', data, re.M) is not None,
               "and of a title")
+
+    # ---- names: a command in the index is a name like the others, code and literal are set alike;
+    #      the style sheet lets a long name be broken; a picture is found from the pages
+    pages, out = made("names", written("html-names.xml", NAMED))
+    if pages:
+        index = pages.get("index-1.html")
+        entries = {li.first("span").said(): li for letter in index.all("div", "index-letter") for li in letter.all("li")} if index else {}
+        sound = entries["sound"].first("span") if "sound" in entries else NOTHING
+        chapter = pages.get("names.html")
+        in_text = [n for n in chapter.all("b", "command")] if chapter else []
+        check(sound.first("code", "command").said() == "sound" and not sound.first("b") and len(in_text) >= 2 and not (chapter.first("code", "command") if chapter else True)
+              and entries["depth"].first("span", "refers").first("code", "command").said() == "sound"
+              and any(li.first("span").first("code", "command").said() == "lead" for li in entries["depth"].all("li")),
+              "a command is a name in the typewriter face in a line of the index -- the entry, a line under it, what it refers to -- and heavy in the text")
+        plumb, fathom = (entries[name].first("span").first("code") if name in entries else NOTHING for name in ("plumb", "fathom"))
+        check(plumb.said() == "plumb" and fathom.said() == "fathom" and plumb.classes() == ["code"] and fathom.classes() == ["literal"],
+              "a name marked up as code and one marked up as a literal are the same element of HTML in a line of the index")
+        data = open(os.path.join(out, "dazy-index.js"), encoding="utf-8").read()
+        kinds = re.search(r'^kinds: "([^"]*)",$', data, re.M)
+        kinds = kinds.group(1).split(" ") if kinds else []
+        marked = re.search(r'^\["sound",.*,\[0,5,(\d+)\]\],?$', data, re.M)
+        titled = re.search(r'^\["[^"]*","With sound and [^"]*","[^"]*",null,\[5,10,(\d+),', data, re.M)
+        check(marked is not None and kinds[int(marked.group(1))] == "code.command" and titled is not None and kinds[int(titled.group(1))] == "b.command",
+              f"the file of the search says a command as a name in an entry and as a command in a title: {marked.group(1) if marked else None} {titled.group(1) if titled else None}")
+        css = open(os.path.join(out, "dazy.css"), encoding="utf-8").read()
+        rule = re.search(r"^code, samp, kbd, var \{ overflow-wrap: anywhere; \}$", css, re.M)
+        check(rule is not None and re.search(r"^pre code, pre samp, pre kbd, pre var \{ overflow-wrap: normal; \}$", css, re.M) is not None
+              and "div.table-box { overflow-x: auto; }" in css,
+              "the style sheet lets a long name in a line be broken anywhere where its line ends, keeps the lines of a listing, and lets a table scroll in its own box")
+
+    # ---- a picture that lies beside the document, in the ways the engine is started
+    #      (the address a page says is followed: the file must lie there)
+    beside = os.path.join(work, "html-beside")
+    os.makedirs(os.path.join(beside, "started"), exist_ok=True)
+    for name in ("html-names.xml", "dazy.dtd"):
+        with open(os.path.join(work, name), "rb") as f, open(os.path.join(beside, name), "wb") as g:
+            g.write(f.read())
+    with open(os.path.join(beside, "chart.svg"), "w", encoding="utf-8") as f:
+        f.write('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>\n')
+
+    def pictured(start, document, into, *defines):
+        """Set from `start`; the picture's address on the chapter's page in `into`, and whether a file lies there."""
+        command = [engine, "-t", "sgml-html"]
+        for define in defines:
+            command += ["-V", define]
+        done = subprocess.run(command + ["-d", sheet, dcl, document], cwd=start, env=dict(os.environ, SP_ENCODING="utf-8"), capture_output=True)
+        page = os.path.join(into, "names.html")
+        if done.returncode != 0 or done.stdout or done.stderr or not os.path.isfile(page):
+            return (done.stdout + done.stderr).decode("utf-8", "replace").strip()[:200] or "no page", False
+        src = read_page(page).by_id("fig-chart").first("img").get("src")
+        return src, os.path.isfile(os.path.normpath(os.path.join(into, src or "none")))
+
+    check(pictured(beside, "html-names.xml", os.path.join(beside, "site"), '(define %html-dir% "site")') == ("../chart.svg", True),
+          "started beside the document with %html-dir%: the picture is not found from the pages")
+    check(pictured(beside, "html-names.xml", os.path.join(beside, "out", "html"), '(define %html-dir% "out/html")') == ("../../chart.svg", True),
+          "started beside the document with a %html-dir% of two directories: the picture is not found from the pages")
+    check(pictured(beside, "html-names.xml", beside) == ("chart.svg", True),
+          "started beside the document without %html-dir%: the pages lie beside the picture, and it is not found")
+    check(pictured(os.path.join(beside, "started"), "../html-names.xml", os.path.join(beside, "started"), '(define %html-media-base% "../")') == ("../chart.svg", True),
+          "started in the directory of the pages with %html-media-base%: the picture is not found from the pages")
+    check(pictured(os.path.join(beside, "started"), "../html-names.xml", os.path.join(beside, "started")) == ("chart.svg", False),
+          "started in the directory of the pages without %html-media-base%: the address is not what the document says (the stylesheets cannot know the way; the README says so)")
+    far = os.path.realpath(os.path.join(work, "html-far", "pages"))
+    os.makedirs(os.path.dirname(far), exist_ok=True)
+    got = pictured(beside, "html-names.xml", far, f'(define %html-dir% "{far}")', f'(define %html-media-base% "{os.path.relpath(beside, far)}/")')
+    check(got[1] and os.path.isfile(os.path.join(far, "dazy.css")) and not os.path.exists(os.path.join(beside, far.lstrip("/").split("/")[0])),
+          f"a %html-dir% from the top of the file system is not taken as it is: {got[0]}")
 
     # ---- an article: one page, in German
     pages, out = made("article", written("html-article.xml", ARTICLE))

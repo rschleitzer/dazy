@@ -15,12 +15,49 @@
 (define (bold)
   (linked (make sequence font-weight: 'bold (process-children))))
 
+;; A NAME in a line of text -- a file, an option, a function, a
+;; parameter, a command, an address -- says how a line may end in it
+;; (%name-wrap%): the characters it may end behind and before with
+;; nothing put in, the letters or digits that stand at least on either
+;; side of such a place, and the sign at the end of a line that ends in
+;; it by force. The five lines are said in the sequence of the name
+;; itself, not in one around it: the engine takes the caret of an element
+;; without content from the first sequence its rule makes. An engine
+;; that does not know the three characteristics takes them without a
+;; word and sets a name as a word. In a listing the lines are kept, and
+;; nothing of this holds.
+(define (name-after)
+  (if (and %name-wrap% (string? %name-wrap-after%)) %name-wrap-after% ""))
+
+(define (name-before)
+  (if (and %name-wrap% (string? %name-wrap-before%)) %name-wrap-before% ""))
+
+;; (asked in the value of the characteristic, with what it inherits)
+(define (name-least inherited)
+  (if (and %name-wrap% %name-wrap-min%) %name-wrap-min% inherited))
+
+(define (name-sign)
+  (if (and %name-wrap% (not (in-listing?))) %name-wrap-char% #f))
+
+(define (in-listing?)
+  (inside? (current-node) '("programlisting" "screen" "synopsis" "literallayout")))
+
+;; Is the current node in a term of the index -- one the index is made
+;; of, or an entry of an index written by hand?
+(define (in-index-term?)
+  (inside? (current-node) '("indexterm" "indexentry")))
+
 ;; In the typewriter face, as large as it looks beside the text face.
 (define (mono)
   (linked
     (make sequence
       font-family-name: %mono-font-family%
       font-size: (mono-inline-size)
+      break-after-chars: (name-after)
+      break-before-chars: (name-before)
+      hyphenation-remain-char-count: (name-least (inherited-hyphenation-remain-char-count))
+      hyphenation-push-char-count: (name-least (inherited-hyphenation-push-char-count))
+      word-wrap-char: (name-sign)
       (process-children))))
 
 (define (mono-italic)
@@ -29,6 +66,11 @@
       font-family-name: %mono-font-family%
       font-size: (mono-inline-size)
       font-posture: 'italic
+      break-after-chars: (name-after)
+      break-before-chars: (name-before)
+      hyphenation-remain-char-count: (name-least (inherited-hyphenation-remain-char-count))
+      hyphenation-push-char-count: (name-least (inherited-hyphenation-push-char-count))
+      word-wrap-char: (name-sign)
       (process-children))))
 
 (define (mono-bold)
@@ -37,13 +79,30 @@
       font-family-name: %mono-font-family%
       font-size: (mono-inline-size)
       font-weight: 'bold
+      break-after-chars: (name-after)
+      break-before-chars: (name-before)
+      hyphenation-remain-char-count: (name-least (inherited-hyphenation-remain-char-count))
+      hyphenation-push-char-count: (name-least (inherited-hyphenation-push-char-count))
+      word-wrap-char: (name-sign)
       (process-children))))
 
 ;; In a listing the size is the listing's.
 (define (mono-inline-size)
-  (if (inside? (current-node) '("programlisting" "screen" "synopsis" "literallayout"))
+  (if (in-listing?)
       (inherited-font-size)
       (* (inherited-font-size) (verbatim-factor))))
+
+;; A name in the face of the text, heavy: a command.
+(define (name-bold)
+  (linked
+    (make sequence
+      font-weight: 'bold
+      break-after-chars: (name-after)
+      break-before-chars: (name-before)
+      hyphenation-remain-char-count: (name-least (inherited-hyphenation-remain-char-count))
+      hyphenation-push-char-count: (name-least (inherited-hyphenation-push-char-count))
+      word-wrap-char: (name-sign)
+      (process-children))))
 
 (define (gui)
   (linked
@@ -132,7 +191,10 @@
 (element (code replaceable) (mono-italic))
 (element (literal replaceable) (mono-italic))
 (element userinput (mono-bold))
-(element command (bold))
+;; A command is heavy in the text. In a line of the index it is a name
+;; like the others, in the typewriter face: heavy there is the page that
+;; defines, and a heavy word beside it would read as one more.
+(element command (if (in-index-term?) (mono) (name-bold)))
 (element application (plain))
 (element database (plain))
 (element hardware (plain))
@@ -154,6 +216,11 @@
     (make sequence
       font-family-name: %mono-font-family%
       font-size: (mono-inline-size)
+      break-after-chars: (name-after)
+      break-before-chars: (name-before)
+      hyphenation-remain-char-count: (name-least (inherited-hyphenation-remain-char-count))
+      hyphenation-push-char-count: (name-least (inherited-hyphenation-push-char-count))
+      word-wrap-char: (name-sign)
       (literal "<")
       (process-children)
       (literal ">"))))
@@ -163,6 +230,11 @@
     (make sequence
       font-family-name: %mono-font-family%
       font-size: (mono-inline-size)
+      break-after-chars: (name-after)
+      break-before-chars: (name-before)
+      hyphenation-remain-char-count: (name-least (inherited-hyphenation-remain-char-count))
+      hyphenation-push-char-count: (name-least (inherited-hyphenation-push-char-count))
+      word-wrap-char: (name-sign)
       (literal (tag-open class))
       (process-children)
       (literal (tag-close class)))))

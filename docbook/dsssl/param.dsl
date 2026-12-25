@@ -170,6 +170,35 @@
 ;; patterns for is left whole.
 (define %hyphenation% #f)
 
+;; Is a long name in a line of text -- what the typewriter face sets: a
+;; file, an option, a function, a parameter; a command; an address
+;; written out -- broken at its own places with nothing put in, and
+;; marked where a line ends in it without one? #f: a name is a word like
+;; another -- it goes to the next line whole, and one wider than its
+;; line is parted where the line ends, with nothing said. (A listing has
+;; its own switch, %verbatim-wrap%.)
+(define %name-wrap% #t)
+
+;; The characters of a name a line may end behind. Nothing is put in: a
+;; hyphen put into a name would be read as one of its characters. "":
+;; none.
+(define %name-wrap-after% "-_/:")
+
+;; The characters of a name a line may end before: a point at the end of
+;; a line would be read as the end of a sentence. "": none.
+(define %name-wrap-before% ".")
+
+;; So many letters or digits of a name stand at least before such a
+;; place, and so many behind it: a short name ("book.xml", "dazy.dsl",
+;; "-t") is never parted and goes to the next line whole.
+(define %name-wrap-min% 5)
+
+;; The sign at the end of a line that ends in a name by force -- the
+;; name is wider than its line, and has no place a line may end at
+;; there --: it says that the name goes on in the next line. The not
+;; sign, as in a listing (%verbatim-wrap-char%). #f: no sign.
+(define %name-wrap-char% #\U-00AC)
+
 ;; ==== Spacing and indents
 
 ;; The room between two paragraphs.

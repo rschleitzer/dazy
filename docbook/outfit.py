@@ -243,7 +243,7 @@ def how_set(directory):
     print("A document is set with it by dazzle:")
     print("    SP_ENCODING=utf-8 dazzle -t pdf -o book.pdf -d %s/dsssl/dazy.dsl %s/xml.dcl book.xml" % (at, at))
     print("or made pages of HTML, in a directory of their own beside the document:")
-    print("    mkdir site && cd site && SP_ENCODING=utf-8 dazzle -t sgml-html -d ../%s/dsssl/html.dsl ../%s/xml.dcl ../book.xml" % (at, at))
+    print("    SP_ENCODING=utf-8 dazzle -t sgml-html -V '(define %%html-dir%% \"site\")' -d %s/dsssl/html.dsl %s/xml.dcl book.xml" % (at, at))
     print("It names its document type so:")
     print('    <!DOCTYPE book PUBLIC "%s" "%s/dazy.dtd">' % (public.group(1) if public else "...", at))
     print("What a book wants otherwise: a stylesheet of its own over %s/dsssl/dazy.dsl (%s/dsssl/README.md)." % (at, at))

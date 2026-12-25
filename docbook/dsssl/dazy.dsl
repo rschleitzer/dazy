@@ -67,6 +67,12 @@
   "UNREGISTERED::James Clark//Characteristic::page-number-restart?" #f)
 (declare-characteristic min-row-height
   "UNREGISTERED::Dazzle//Characteristic::min-row-height" 0pt)
+(declare-characteristic break-after-chars
+  "UNREGISTERED::Dazzle//Characteristic::break-after-chars" "")
+(declare-characteristic break-before-chars
+  "UNREGISTERED::Dazzle//Characteristic::break-before-chars" "")
+(declare-characteristic word-wrap-char
+  "UNREGISTERED::Dazzle//Characteristic::word-wrap-char" #f)
 
 (define if-front-page
   (external-procedure "UNREGISTERED::James Clark//Procedure::if-front-page"))

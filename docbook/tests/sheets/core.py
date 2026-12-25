@@ -133,7 +133,9 @@ def main():
     # what is emphasised
     check('Italic' in font_of('stress')[0] or 'Oblique' in font_of('stress')[0], f'emphasis is set in {font_of("stress")[0]}')
     check('Bold' in font_of('weight')[0], f'strong emphasis is set in {font_of("weight")[0]}')
-    check('Courier' in font_of('file.txt')[0], f'the name of a file is set in {font_of("file.txt")[0]}')
+    # (a name may be set in pieces: a line may end before its point)
+    file_face = font_of('file.txt')[0] or font_of('.txt')[0]
+    check('Courier' in file_face, f'the name of a file is set in {file_face}')
     check('Bold' in font_of('Tides', 5)[0], f'the heading of a section is set in {font_of("Tides", 5)[0]}')
     # the head of a page: not on the first page of a chapter, the chapter on the next
     check(lines(5)[0].startswith('Chapter 1. The Water') and lines(6)[0] == 'Chapter 1. The Water', f'the head of the second page of a chapter: {lines(6)[0]}')

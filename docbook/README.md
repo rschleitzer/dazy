@@ -58,12 +58,14 @@ A book then lies so:
 
     SP_ENCODING=utf-8 dazzle -t pdf -o book.pdf -d book.dsl docbook/xml.dcl book.xml
 
-The same copy makes pages of HTML of it, written where dazzle is started --
-a directory of pages with their style sheet, an index and a box that
-searches it (`dsssl/README.md`, "HTML"):
+The same copy makes pages of HTML of it -- a directory of pages with
+their style sheet, an index and a box that searches it (`dsssl/README.md`,
+"HTML"). dazzle is started beside the document, as for the PDF, and told
+the directory the pages go to, which it makes: a picture the document
+names from where it lies (`plan.svg`) is then found from the pages
+(`../plan.svg`):
 
-    mkdir site && cd site
-    SP_ENCODING=utf-8 dazzle -t sgml-html -d ../docbook/dsssl/html.dsl ../docbook/xml.dcl ../book.xml
+    SP_ENCODING=utf-8 dazzle -t sgml-html -V '(define %html-dir% "site")' -d docbook/dsssl/html.dsl docbook/xml.dcl book.xml
 
 The SGML declaration is named as a file before the document, and nowhere
 else. **A file named `catalog` beside a stylesheet must not name one**

@@ -19,16 +19,16 @@ names none.
 The same documents become pages of HTML with `html.dsl`, the other side of
 the same stylesheets -- see "HTML" below:
 
-    mkdir site && cd site
-    SP_ENCODING=utf-8 dazzle -t sgml-html -d <here>/html.dsl <here>/../xml.dcl ../book.xml
+    SP_ENCODING=utf-8 dazzle -t sgml-html -V '(define %html-dir% "site")' -d <here>/html.dsl <here>/../xml.dcl book.xml
 
 This is the core: what a technical book uses. What is not here stands at
 the end.
 
 They ask the engine for what a book is set with -- blocks kept on a page,
 frames and shades, columns, pages counted through the chapters, a page said
-once in a line of the index, words parted by the patterns of a language --
-and a dazzle of 2026-12-24 or newer does it. An older one sets the same
+once in a line of the index, words parted by the patterns of a language, a
+long name broken at its own places --
+and a dazzle of 2026-12-24 or newer does it (the names: one of 2026-12-25). An older one sets the same
 documents without a word and without those: what it does then is said with
 each below, and under "With an older engine".
 
@@ -348,6 +348,48 @@ They are made for a page that is edited.
       DAZZLE_HYPHENATION=$HOME/hyphenation dazzle -t pdf -o book.pdf \
           -V '(define %hyphenation% #t)' -d <here>/dazy.dsl <here>/../xml.dcl book.xml
 
+- **A long name in a line of text is broken at its own places, with
+  nothing put in** (`%name-wrap%`, on as it comes). A name is what the
+  typewriter face sets -- a file, an option, a function, a parameter, a
+  tag, an address of mail --, a `command`, and an address written out (a
+  link without text, the address behind a link's text with
+  `%show-ulinks%`, the address in a footnote with `%footnote-ulinks%`). A
+  line may end BEHIND a hyphen, an underscore, a slash or a colon of it
+  (`%name-wrap-after%`) and BEFORE a point (`%name-wrap-before%`: a point
+  at the end of a line would be read as the end of a sentence), between
+  letters or digits alone -- not behind the hyphens of `--fonts`, not
+  between the digits of `0.2.38` --, and nothing is put in: a hyphen put
+  into a name would be read as one of its characters. At least five
+  letters or digits stand before such a place and five behind it
+  (`%name-wrap-min%`), so a short name -- `book.xml`, `dazy.dsl`, `-t`,
+  `line-height` -- is never parted and goes to the next line whole; where
+  a column is too narrow even for that (a cell of a table), a place with
+  fewer is still taken before the name is parted by force. A name wider
+  than its line that has no place there is parted where the line ends,
+  and the line says so with a sign at its end, the not sign as in a
+  listing (`%name-wrap-char%`): a name that goes on is told from one that
+  ends. No name runs over the edge. In the index the line of a long name
+  is broken the same way. A listing keeps its lines and has its own
+  parameters (`%verbatim-wrap%`); a name in it is not broken at its
+  places. `%name-wrap%` `#f`: a name is a word like another -- it goes to
+  the next line whole, is broken behind a hyphen between two letters as
+  any word is, and one wider than its line is parted where the line ends
+  with nothing said.
+
+  Measured on two books (232 and 546 pages) with the minimum at 4, 5 and
+  6: without any of it 57 and 319 lines end in a name, behind a hyphen
+  alone, with pieces like `ed-` and `%bf-` left on a line, and 11 and 12
+  lines of a paragraph are more than 15 % short of their measure because a
+  name went to the next line whole. At 5 it is 63 and 283 lines, no piece
+  under five letters but in cells of tables too narrow for a name, 5 and 8
+  short lines; at 4, 77 and 324 lines with pieces of four letters
+  (`%page-`), 3 and 5 short lines; at 6, 50 and 253 lines, 5 and 10 short
+  ones, and `tools/` is no piece any more.
+- **A command in a line of the index is a name like the others**: heavy
+  in the text, in the index it is in the typewriter face -- heavy there is
+  the page that defines, and a heavy word beside it would read as one
+  more. A name marked up as `code` and one marked up as `literal` are set
+  alike everywhere.
 - **With an older engine** (before 2026-12-24) the same stylesheets set
   the same documents, and nothing is said: a listing is divided where the
   page ends and a heading or a paragraph with a colon may be the last of
@@ -362,7 +404,14 @@ They are made for a page that is edited.
   line of a listing has no sign and goes on at the margin (such an engine
   takes `asis-wrap-char:` and `asis-wrap-indent:` and does nothing with
   them), and a paragraph is not kept with a row that is divided. One before `page-footnote` wants
-  `bop-footnotes` `#f` too.
+  `bop-footnotes` `#f` too. An engine before 2026-12-25 takes
+  `break-after-chars:`, `break-before-chars:` and `word-wrap-char:`
+  without a word and does nothing with them: a name is a word -- it goes
+  to the next line whole or is broken behind a hyphen between two
+  letters, however short the piece (`ed-`), and one wider than its line
+  is parted where the line ends without a sign. And one that knows the
+  three but not the places of last resort breaks a short name behind its
+  hyphen (`line-` and `height`) whatever `%name-wrap-min%` says.
 - **The files are ASCII.** Other characters are written by their numbers
   (`\U-2014;`), and so are a less-than sign before `!`, `?`, `/` or a
   letter and an ampersand before a letter, in strings too: the files are
@@ -373,11 +422,20 @@ They are made for a page that is edited.
 `html.dsl` makes of a document a directory of pages: HTML5, one style
 sheet, no script a page needs to be read.
 
-    mkdir site && cd site
-    SP_ENCODING=utf-8 dazzle -t sgml-html -d <here>/html.dsl <here>/../xml.dcl ../book.xml
+    SP_ENCODING=utf-8 dazzle -t sgml-html -V '(define %html-dir% "site")' -d <here>/html.dsl <here>/../xml.dcl book.xml
 
-The pages are written where the engine is started (or into `%html-dir%`
-under it); nothing is written to the standard output. The output option
+The engine is started beside the document, as for the PDF, and the pages
+are written into `%html-dir%` under it, which is made (without it: where
+the engine is started); nothing is written to the standard output. So
+started, a picture the document names from where it lies (`plan.svg`,
+`fig/plan.svg`) is found from the pages: its address is the way back up
+from `%html-dir%` and then what the document says (`../plan.svg`). Started
+elsewhere -- in the directory of the pages, with the document one above
+-- the stylesheets cannot know that way, and the address is what the
+document says, which leads nowhere from there: `%html-media-base%` says it
+then (`"../"`). A `%html-dir%` that begins with a slash is a path from the
+top of the file system and is taken as it is; its pages need
+`%html-media-base%` for the same reason. The output option
 is `-t sgml-html`, which a dazzle of 2026-12-25 or newer has: with
 `-t sgml` or `-t sgml-raw` a line end that stands right behind a start tag
 is written as a character reference, and a page would have a carriage
@@ -445,7 +503,10 @@ of the reader's system, light or dark as the system is
 (`prefers-color-scheme`), the contents of a page beside the text where
 the window is wide and under its heading where it is not, one column on a
 narrow screen, the place a link led to marked (`:target`), listings and
-tables that scroll in their own box, and rules for paper. Nothing is
+tables that scroll in their own box, a long name in a line broken where
+its line ends -- no page is wider than a phone's screen (390 px) for a
+name, and a table is not wider than its page for the names in its cells
+--, and rules for paper. Nothing is
 fetched from anywhere. A style sheet of one's own is named in addition or
 instead (`%html-css-more%`, `%html-css-file%` `#f`), a script with
 `%html-script-more%`.
@@ -524,7 +585,8 @@ it did.
   `%line-spacing-factor%` `%min-leading%` `%hsize-bump-factor%`
   `%smaller-size-factor%` `%footnote-size-factor%` `%verbatim-size-factor%`
   `%ss-size-factor%` `%ss-shift-factor%` `%default-quadding%`
-  `%hyphenation%`
+  `%hyphenation%` `%name-wrap%` `%name-wrap-after%` `%name-wrap-before%`
+  `%name-wrap-min%` `%name-wrap-char%`
 - *spacing and indents:* `%para-sep%` `%block-sep%` `%para-indent%`
   `%para-indent-firstpara%` `%body-start-indent%`
   `%blockquote-start-indent%` `%blockquote-end-indent%`
@@ -736,7 +798,15 @@ frame around a sidebar and a note; text, a picture and a title page in
 two columns; the index in two columns that begin at one height, a page
 said once in it, the word of an entry said again in one column; the
 pages counted i, ii, 1, 2, 3, and a preface that goes on where every
-chapter begins at 1; words parted
+chapter begins at 1; long names behind words of every length -- a line
+ends in one only behind a hyphen, an underscore or a slash or before a
+point, with five letters on either side, a short name is whole, one
+without a place has the sign at the end of each of its lines, an address
+written out and a command are names too, none runs over the edge, the
+line of a long name in the index is broken behind its hyphens, a listing
+is broken where its line ends, and each of the five parameters defined
+otherwise; a command in the typewriter face in the index and heavy in
+the text, `code` and `literal` alike there; words parted
 in a paragraph and a phrase that say the language a pattern file written
 by the test is for, and nowhere else; `stoppers.xml` is valid and full of what
 a stylesheet may stumble over. The files themselves are held to be ASCII
@@ -765,7 +835,16 @@ and it holds the index page to the SAME order `more.py` holds the printed
 index to, filed by letters and with the signs first, and identifiers
 marked up in index terms to be `code` and `kbd` in the index and marked
 in the file of the search (`more.py` holds the typewriter face of the
-printed index). `sheets/search.mjs`
+printed index), a command to be `code` there and `b` in the text, and the
+address of a picture that lies beside the document to lead to it from
+the pages in every way the engine is started (with `%html-dir%`, without,
+in the directory of the pages with `%html-media-base%`, with a
+`%html-dir%` from the top of the file system). `sheets/narrow.mjs` opens
+the pages of a document full of long names -- in a title, a paragraph, a
+list, the cells of a table, a footnote, the index -- and those of
+`core.xml` and `more.xml` in a Chrome without a window, 390 px wide
+(skipped by name without one): no page is wider than its window, and no
+table wider than its page. `sheets/search.mjs`
 runs the script of the search under node (skipped by name without one)
 against the files the stylesheets wrote: the folding, the order of what
 is found, an entry found by a line under it, a sign typed, what an entry

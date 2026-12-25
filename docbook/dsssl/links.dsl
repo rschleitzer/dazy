@@ -23,6 +23,17 @@
     font-posture: (if italic? 'italic (inherited-font-posture))
     content))
 
+;; An address written out is a name: a line may end in it as in one
+;; (inlines.dsl).
+(define (address-text before href after)
+  (make sequence
+      break-after-chars: (name-after)
+      break-before-chars: (name-before)
+      hyphenation-remain-char-count: (name-least (inherited-hyphenation-remain-char-count))
+      hyphenation-push-char-count: (name-least (inherited-hyphenation-push-char-count))
+      word-wrap-char: (name-sign)
+      (literal before href after)))
+
 ;; A link to an address.
 (define (link-to-address href content)
   (make link
@@ -61,13 +72,13 @@
     (cond (href
            (link-to-address href
              (if empty?
-                 (literal href)
+                 (address-text "" href "")
                  (sosofo-append
                    (process-children)
                    (if (and %show-ulinks%
                             (not (noted-link? nd))
                             (not (equal? (string-trim (data nd)) href)))
-                       (literal " (" href ")")
+                       (address-text " (" href ")")
                        (empty-sosofo))
                    (link-note nd)))))
           ((not (node-list-empty? to))
