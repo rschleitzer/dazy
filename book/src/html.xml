@@ -37,7 +37,7 @@
     <screen>@@wlines 16-html/site.out 1 3@@</screen>
     <para>On a command line of your own the engine is told how the files
       are encoded, as for a PDF:</para>
-    <programlisting>SP_ENCODING=utf-8 dazzle -t sgml-html -V '(define %html-dir% "site")' \
+    <programlisting language="sh">SP_ENCODING=utf-8 dazzle -t sgml-html -V '(define %html-dir% "site")' \
     -d docbook/dsssl/html.dsl docbook/xml.dcl tides.xml</programlisting>
     <para>Nothing is written to the standard output, and an engine that
       says nothing has made the site: four pages here, the style sheet
@@ -357,8 +357,14 @@
       <title>The Words of a Listing in Colours</title>
       <para><indexterm><primary>listings</primary><secondary>colours for their words, in HTML</secondary></indexterm>A listing that says its language has its words in colours:
         comments, strings, keywords, numbers, and in a language of
-        markup tags, attributes, references and declarations. The
-        language is the attribute <code>language</code> of the listing.
+        markup tags, attributes and references, what opens a declaration
+        or a processing instruction, and what stands in those: the
+        pseudo-attributes of an instruction, the strings of a
+        declaration. The language is the attribute
+        <code>language</code> of the listing. Every listing of this
+        book says its own, so the book set as a site shows them all: the
+        DSSSL of the stylesheets, documents and document types, the
+        hints, JavaScript, JSON.
         The stylesheets know DSSSL and its kin, XML and its kin, the
         shell, Python, JavaScript, JSON, C and the languages written
         like it, Scaly, SQL, CSS and TeX. Each piece is a
@@ -498,7 +504,7 @@
       three places where that one says <literal>dazy</literal>. This is
       <filename>site.dsl</filename>, beside the book of tide
       tables:</para>
-    <programlisting>@@file 16-html/tides/site.dsl@@</programlisting>
+    <programlisting language="dsssl">@@file 16-html/tides/site.dsl@@</programlisting>
     <para>It defines four parameters of HTML and one that both sides
       read, and it has a rule. A rule for HTML makes elements of HTML.
       The stylesheets have a few procedures for that, and
@@ -509,7 +515,7 @@
       <filename>html.dsl</filename> says of it.</para>
     <para>And this is <filename>harbour.css</filename>, the style sheet
       it names:</para>
-    <programlisting>@@file 16-html/tides/harbour.css@@</programlisting>
+    <programlisting language="css">@@file 16-html/tides/harbour.css@@</programlisting>
     <para>The stylesheet names the directory of the pages itself, so
       the command is shorter by that:</para>
     <screen>@@wexp 16-html/own.out@@</screen>

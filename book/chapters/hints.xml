@@ -14,7 +14,7 @@
     <title>A First Hint</title>
     <para><indexterm significance="preferred"><primary>hints</primary></indexterm>Add two lines to <filename>memo.dtd</filename>, anywhere among
       its declarations:</para>
-    <programlisting>&lt;?ed-version 1?&gt;
+    <programlisting language="xml">&lt;?ed-version 1?&gt;
 &lt;?ed element="note" tip="Something beside the matter; with type warning: what must not be missed"?&gt;</programlisting>
     <para>The first says which version of the vocabulary the hints are
       written in. The second is a hint: about the element
@@ -44,7 +44,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
       with <code>context</code> gives the tip for that case, and it goes
       before the general tip wherever the element is shown in that
       parent:</para>
-    <programlisting>&lt;?ed element="item" role="list-item" tip="An item of a list; it holds paragraphs, not text"?&gt;
+    <programlisting language="xml">&lt;?ed element="item" role="list-item" tip="An item of a list; it holds paragraphs, not text"?&gt;
 &lt;?ed element="item" context="ol" tip="A step: the order matters"?&gt;</programlisting>
     <para>An <code>item</code> offered in an <code>ol</code> now says
       <quote>A step: the order matters</quote>; in a <code>ul</code>, and
@@ -52,7 +52,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
     <para>Attributes have tips too, and so has each value of an attribute
       that takes one of a fixed set. These are written with
       <code>attlist</code> in place of <code>element</code>:</para>
-    <programlisting>&lt;?ed attlist="note" attr="type" tip="How much the note matters"?&gt;
+    <programlisting language="xml">&lt;?ed attlist="note" attr="type" tip="How much the note matters"?&gt;
 &lt;?ed attlist="note" attr="type" value="remark" tip="May be passed over"?&gt;
 &lt;?ed attlist="note" attr="type" value="warning" tip="Must not be missed"?&gt;</programlisting>
     <para>The card of a note shows the first line when the pointer rests
@@ -67,7 +67,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
       the editor act: it says that an element is what every author, and
       every keyboard, calls bold, or a list, or a heading. The memo has
       three such elements in a line of text:</para>
-    <programlisting>&lt;?ed element="em" role="italic" tip="Stress in a sentence"?&gt;
+    <programlisting language="xml">&lt;?ed element="em" role="italic" tip="Stress in a sentence"?&gt;
 &lt;?ed element="em" attr="kind" value="strong" role="bold" tip="Set heavy: what must not be missed"?&gt;
 &lt;?ed element="code" role="code" tip="A command, a name of a file"?&gt;</programlisting>
     <para>The first and the third tell a role by the element alone. The
@@ -114,7 +114,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
     <title>Paragraphs, Lists, Headings</title>
     <para><indexterm><primary>roles</primary><secondary>of paragraphs, lists, headings</secondary></indexterm>The roles of paragraphs and what is around them are what the
       keys of structure hang on.</para>
-    <programlisting>&lt;?ed element="p" role="paragraph"?&gt;
+    <programlisting language="xml">&lt;?ed element="p" role="paragraph"?&gt;
 &lt;?ed element="ul" role="list-unordered" tip="A list whose items have no order"?&gt;
 &lt;?ed element="ol" role="list-ordered" tip="Steps, one after the other"?&gt;
 &lt;?ed element="subject" role="heading" level="1" tip="What the memo is about"?&gt;
@@ -138,7 +138,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
             linkend="blocks-lists"/> now exist for memos: the paragraph
             <quote>Close what you have open …</quote> with the numbered
             list switched on is</para>
-          <programlisting>&lt;ol&gt;&lt;item&gt;&lt;p&gt;Close what you have open and run &lt;code&gt;sync&lt;/code&gt; once.&lt;/p&gt;&lt;/item&gt;&lt;/ol&gt;</programlisting>
+          <programlisting language="xml">&lt;ol&gt;&lt;item&gt;&lt;p&gt;Close what you have open and run &lt;code&gt;sync&lt;/code&gt; once.&lt;/p&gt;&lt;/item&gt;&lt;/ol&gt;</programlisting>
           <para>Notice that no hint says whether an item
             <emphasis>is</emphasis> a paragraph or <emphasis>holds</emphasis>
             paragraphs. The editor reads that from the declaration of
@@ -182,7 +182,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
   <section xml:id="hints-made">
     <title>What the Editor Made of Them</title>
     <para>All seventeen lines together:</para>
-    <programlisting>&lt;?ed-version 1?&gt;
+    <programlisting language="xml">&lt;?ed-version 1?&gt;
 &lt;?ed element="note" tip="Something beside the matter; with type warning: what must not be missed"?&gt;
 &lt;?ed element="title" tip="The heading of a section"?&gt;
 &lt;?ed element="pre" role="codeblock" tip="What a terminal shows, its lines kept"?&gt;
@@ -202,7 +202,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
     <para><indexterm><primary>handles</primary><secondary>made of hints</secondary></indexterm>Read with the memo's DTD they give no error, no warning, and
       nothing that is left over, and the handles they make are (written
       here as JSON, a line an entry)</para>
-    <programlisting>"marks": { "bold": { "element": "em", "attribute": "kind", "values": ["strong"] },
+    <programlisting language="json">"marks": { "bold": { "element": "em", "attribute": "kind", "values": ["strong"] },
            "italic": "em", "code": "code" },
 "paragraph": "p",
 "verbatim": ["pre"],
@@ -314,7 +314,7 @@ Enter at the end of the second item: 3 bullets on the page, the caret behind
       <emphasis>about</emphasis> the document and are no part of its
       text. The vocabulary has a role for each. The example is a
       document type for handbooks:</para>
-    <programlisting>&lt;!ELEMENT handbook (front, keywords?, chapter+)&gt;
+    <programlisting language="dtd">&lt;!ELEMENT handbook (front, keywords?, chapter+)&gt;
 &lt;!ELEMENT front (title, subtitle?, author*)&gt;
 &lt;!ELEMENT subtitle (#PCDATA)&gt;
 &lt;!ELEMENT author (#PCDATA)&gt;
@@ -359,7 +359,7 @@ Enter at the end of the second item: 3 bullets on the page, the caret behind
 &lt;!ENTITY % ed SYSTEM "handbook.ed"&gt; %ed;</programlisting>
     <para>Its last line takes the hints in from a file (<xref
       linkend="hints-file"/>). A handbook begins like this:</para>
-    <programlisting>&lt;handbook&gt;
+    <programlisting language="xml">&lt;handbook&gt;
   &lt;front&gt;
     &lt;title&gt;The Archive&lt;fn&gt;&lt;p&gt;Second edition.&lt;/p&gt;&lt;/fn&gt;&lt;/title&gt;
     &lt;subtitle&gt;How it is kept and how it is used&lt;/subtitle&gt;
@@ -402,7 +402,7 @@ Enter at the end of the second item: 3 bullets on the page, the caret behind
     <para>The hints begin with what the memo had: the paragraph, two
       marks, the two lists with their item, and the heading of a
       section.</para>
-    <programlisting>&lt;?ed-version 1?&gt;
+    <programlisting language="xml">&lt;?ed-version 1?&gt;
 &lt;?ed element="p" role="paragraph"?&gt;
 &lt;?ed element="em" role="italic"?&gt;
 &lt;?ed element="code" role="code"?&gt;
@@ -418,7 +418,7 @@ Enter at the end of the second item: 3 bullets on the page, the caret behind
 
     <section xml:id="hints-handbook-line">
       <title>In a Line: A Footnote and a Reference</title>
-      <programlisting>&lt;?ed element="fn" role="footnote" tip="A remark at the foot of the page"?&gt;
+      <programlisting language="xml">&lt;?ed element="fn" role="footnote" tip="A remark at the foot of the page"?&gt;
 &lt;?ed element="see" role="reference" tip="Names a chapter, a section or a table"?&gt;</programlisting>
       <para><indexterm significance="preferred"><primary><literal>footnote</literal> (role)</primary></indexterm><indexterm><primary>footnotes</primary><secondary>in a made stylesheet</secondary></indexterm>A <literal>footnote</literal> stands in a line and holds
         what is set at the foot of the page. The role makes no handle,
@@ -454,7 +454,7 @@ the page: "Run archive find with the name.What a shelf holds"</screen>
 
     <section xml:id="hints-handbook-caption">
       <title>The Title of What Is No Section</title>
-      <programlisting>&lt;?ed element="caption" role="caption" tip="The title of a table or of a remark"?&gt;</programlisting>
+      <programlisting language="xml">&lt;?ed element="caption" role="caption" tip="The title of a table or of a remark"?&gt;</programlisting>
       <para><indexterm significance="preferred"><primary><literal>caption</literal> (role)</primary></indexterm>A <literal>caption</literal> is the title of a table, of a
         remark, of a figure, of a list: of whatever is no section. The
         editor takes such an element as a paragraph whatever the pages
@@ -467,7 +467,7 @@ Enter in the title of a remark: true &lt;note&gt;&lt;caption&gt;About&lt;/captio
 
     <section xml:id="hints-handbook-terms">
       <title>Terms</title>
-      <programlisting>&lt;?ed element="terms" role="list-terms" tip="Words, each with what it means"?&gt;
+      <programlisting language="xml">&lt;?ed element="terms" role="list-terms" tip="Words, each with what it means"?&gt;
 &lt;?ed element="term" role="term"?&gt;
 &lt;?ed element="def" role="definition"?&gt;</programlisting>
       <para><indexterm significance="preferred"><primary><literal>list-terms</literal> (role)</primary></indexterm><indexterm significance="preferred"><primary><literal>term</literal> (role)</primary></indexterm><indexterm significance="preferred"><primary><literal>definition</literal> (role)</primary></indexterm><indexterm><primary>terms and their explanations</primary></indexterm>Three roles make a list of terms: the list, a term, and what
@@ -491,7 +491,7 @@ typed: true &lt;def&gt;&lt;p&gt;The command.&lt;/p&gt;&lt;/def&gt;</screen>
 
     <section xml:id="hints-handbook-notes">
       <title>Remarks</title>
-      <programlisting>&lt;?ed element="note" role="note" tip="A remark set apart; it may be passed over"?&gt;
+      <programlisting language="xml">&lt;?ed element="note" role="note" tip="A remark set apart; it may be passed over"?&gt;
 &lt;?ed element="warning" role="note" tip="What must not be missed"?&gt;</programlisting>
       <para><indexterm significance="preferred"><primary><literal>note</literal> (role)</primary></indexterm>A <literal>note</literal> is a remark set apart from the
         text, and a document type may have several kinds of them. The
@@ -501,7 +501,7 @@ typed: true &lt;def&gt;&lt;p&gt;The command.&lt;/p&gt;&lt;/def&gt;</screen>
 
     <section xml:id="hints-handbook-table">
       <title>A Table and Its Parts</title>
-      <programlisting>&lt;?ed element="grid" role="table" columns="cols" around="table"?&gt;
+      <programlisting language="xml">&lt;?ed element="grid" role="table" columns="cols" around="table"?&gt;
 &lt;?ed element="col" role="column" width="width" name="name" align="align"?&gt;
 &lt;?ed element="head" role="table-head"?&gt;
 &lt;?ed element="foot" role="table-foot"?&gt;
@@ -586,7 +586,7 @@ a column behind the first of the table that is there: true &lt;grid cols="4"&gt;
 
     <section xml:id="hints-handbook-about">
       <title>About the Document, and Its Title Page</title>
-      <programlisting>&lt;?ed element="keywords" role="meta" tip="Words the handbook is found by"?&gt;
+      <programlisting language="xml">&lt;?ed element="keywords" role="meta" tip="Words the handbook is found by"?&gt;
 &lt;?ed element="ix" role="meta" tip="A word for the index"?&gt;
 &lt;?ed element="front" role="title-page" tip="What stands on the title page"?&gt;</programlisting>
       <para><indexterm significance="preferred"><primary><literal>meta</literal> (role)</primary></indexterm><literal>meta</literal> is for what is said about the
@@ -818,7 +818,7 @@ page 2:
       what is not declared, or says what the vocabulary does not have, is
       left out and reported; the others stay. These lines, added to the
       memo's DTD,</para>
-    <programlisting>&lt;?ed element="remark" tip="A remark"?&gt;
+    <programlisting language="xml">&lt;?ed element="remark" tip="A remark"?&gt;
 &lt;?ed attlist="note" attr="type" value="danger" tip="Harm is possible"?&gt;
 &lt;?ed element="em" role="heavy"?&gt;
 &lt;?ed element="item" context="p" tip="An item in a paragraph"?&gt;
@@ -847,7 +847,7 @@ the list "ul" takes no element that is a list-item</screen>
       in the same way, and so is what is said of a table, a column and
       a cell. These lines, read with the handbook's document type in the
       place of its own hints,</para>
-    <programlisting>&lt;?ed element="p" role="paragraph" columns="cols"?&gt;
+    <programlisting language="xml">&lt;?ed element="p" role="paragraph" columns="cols"?&gt;
 &lt;?ed element="row" role="row" align="align"?&gt;
 &lt;?ed element="grid" role="table" columns="columns"?&gt;
 &lt;?ed element="grid" role="table" around="chapter"?&gt;
@@ -899,14 +899,14 @@ the list of terms "terms" takes no element that is a term, nor one that holds
     <para><indexterm><primary>hints</primary><secondary>in a file of their own</secondary></indexterm>Hints need not be written into the DTD. A file that holds
       processing instructions and nothing else can be taken in as a
       parameter entity, with one line at the end of the DTD:</para>
-    <programlisting>&lt;!ENTITY % ed SYSTEM "memo.ed"&gt; %ed;</programlisting>
+    <programlisting language="dtd">&lt;!ENTITY % ed SYSTEM "memo.ed"&gt; %ed;</programlisting>
     <para>This keeps a DTD you do not maintain yourself untouched but for
       that line, and lets the hints be translated or replaced as a file.
       The memo's hints were read this way for this chapter.</para>
     <para>Hints may also stand in the internal subset of one document's
       own document type declaration. They are read with the document type
       like the others and hold for that document:</para>
-    <programlisting>&lt;!DOCTYPE memo SYSTEM "memo.dtd" [
+    <programlisting language="xml">&lt;!DOCTYPE memo SYSTEM "memo.dtd" [
   &lt;?ed element="p" tip="A paragraph, said in the subset"?&gt;
 ]&gt;</programlisting>
     <para>A processing instruction <literal>ed</literal> in the text of a
@@ -924,7 +924,7 @@ the list of terms "terms" takes no element that is a term, nor one that holds
       ask for the icon of another role with <code>icon</code>, where a
       document type uses an element for something its role's picture
       would not suggest:</para>
-    <programlisting>&lt;?ed element="code" role="code" icon="codeblock"?&gt;</programlisting>
+    <programlisting language="xml">&lt;?ed element="code" role="code" icon="codeblock"?&gt;</programlisting>
   </section>
 
   <section xml:id="hints-beyond">

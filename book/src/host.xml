@@ -10,18 +10,18 @@
   <section xml:id="host-example">
     <title>A Notice With Fields</title>
     <para>The document type of the example:</para>
-    <programlisting>@@file 23-host/notice/notice.dtd@@</programlisting>
+    <programlisting language="dtd">@@file 23-host/notice/notice.dtd@@</programlisting>
     <para>and a notice, in two files:</para>
-    <programlisting>@@file 23-host/notice/notice.xml@@</programlisting>
+    <programlisting language="xml">@@file 23-host/notice/notice.xml@@</programlisting>
     <para>where <filename>terms.xml</filename> holds the one
       paragraph</para>
-    <programlisting>@@file 23-host/notice/terms.xml@@</programlisting>
+    <programlisting language="xml">@@file 23-host/notice/terms.xml@@</programlisting>
     <para><indexterm><primary>examples of this book</primary><secondary>notice</secondary></indexterm>The host wants this: head and foot are not the user's to
       change, nor is a paragraph marked <literal>fixed</literal>; a
       <code>field</code> is one thing, never edited letter by letter; the
       host fills fields, also in the head; and the user writes the body
       as a text of its own. Its editor is made with</para>
-    <programlisting>new Editor({ core, engine, prolog, stylesheet: 'notice.dsl', declaration: 'xml.dcl',
+    <programlisting language="javascript">new Editor({ core, engine, prolog, stylesheet: 'notice.dsl', declaration: 'xml.dcl',
   paragraph: 'p', line_break: 'br', islands: ['body'], dissolving: ['field'] })</programlisting>
   </section>
 
@@ -29,7 +29,7 @@
     <title>Rules: Locked and Whole</title>
     <para><indexterm><primary>page of your own</primary><secondary>rules</secondary></indexterm><indexterm><primary>core (the library that holds the document)</primary></indexterm>Rules are given to the core after the document is opened, and
       again whenever it is opened anew:</para>
-    <programlisting>import { LOCKED, ATOMIC } from './core.mjs';
+    <programlisting language="javascript">import { LOCKED, ATOMIC } from './core.mjs';
 
 await core.protect(LOCKED, 'head');
 await core.protect(LOCKED, 'foot');
@@ -81,7 +81,7 @@ await core.protect(ATOMIC, 'field');</programlisting>
     <para>Rules bind the user, not the host. Every step of the core takes
       a last argument that says who asks, and the editor has commands
       that ask as the host:</para>
-    <programlisting>await core.replace_text(head, 0, 6, 'Word');         // false: the user may not
+    <programlisting language="javascript">await core.replace_text(head, 0, 6, 'Word');         // false: the user may not
 await core.replace_text(head, 0, 6, 'Word', true);   // true: the host may
 await editor.set();                                  // a step given to the core directly is set by hand</programlisting>
     <para>The document type binds both. A step of the host that would
@@ -106,7 +106,7 @@ await editor.set();                                  // a step given to the core
             choose from. <code>editor.atom_at(page, x, y)</code> asks the
             same for a point, and <code>editor.standing()</code> has the
             field at the caret with its attributes:</para>
-          <programlisting>{ node: 11, name: "field", text: "a day to be named", attributes: { name: "day" }, selected: true }</programlisting>
+          <programlisting language="javascript">{ node: 11, name: "field", text: "a day to be named", attributes: { name: "day" }, selected: true }</programlisting>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -117,7 +117,7 @@ await editor.set();                                  // a step given to the core
             (a value) or taken (null) with it. One thing to take back,
             and a step of the host: it is taken where the user may change
             nothing. In the notice</para>
-          <programlisting>await editor.fill(day, 'Monday,\n3 March', { state: 'filled' });
+          <programlisting language="javascript">await editor.fill(day, 'Monday,\n3 March', { state: 'filled' });
 await editor.fill(tenant, 'Ada Lovelace');           // in the locked head</programlisting>
           <para>leave
             <literal>&lt;field name="day" state="filled"&gt;Monday,&lt;br/&gt;3 March&lt;/field&gt;</literal>
@@ -136,7 +136,7 @@ await editor.fill(tenant, 'Ada Lovelace');           // in the locked head</prog
             attributes; the caret is behind it. A command of the
             <emphasis>user</emphasis>: false where the document takes no
             such element, as in a part that is locked.</para>
-          <programlisting>await editor.place('field', 'the office', { name: 'contact' });</programlisting>
+          <programlisting language="javascript">await editor.place('field', 'the office', { name: 'contact' });</programlisting>
           <para>The element comes in empty and gets its attributes then,
             so one that is not valid without an attribute is not placed
             this way.</para>
@@ -232,7 +232,7 @@ await editor.fill(tenant, 'Ada Lovelace');           // in the locked head</prog
       </tgroup>
     </informaltable>
     <para><indexterm><primary>saving</primary><secondary>in a page of your own</secondary></indexterm>Saving is then</para>
-    <programlisting>await editor.rest();
+    <programlisting language="javascript">await editor.rest();
 if ((await core.source()).held) {
   for (let file = 0, count = await core.file_count(); file &lt; count; file++)
     if (await core.file_live(file) &amp;&amp; await core.file_changed(file))
@@ -241,7 +241,7 @@ if ((await core.source()).held) {
     <para>with <code>store</code> whatever the host stores with. After
       the changes of the last sections the notice has two files, of
       which only the first changed, and it is written as</para>
-    <programlisting>@@lines 23-host/host.out 27 39@@</programlisting>
+    <programlisting language="xml">@@lines 23-host/host.out 27 39@@</programlisting>
     <para>the comment, the subset, the reference to the other file and
       the indentation as they were.</para>
     <section xml:id="host-files-not">

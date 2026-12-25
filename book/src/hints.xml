@@ -14,7 +14,7 @@
     <title>A First Hint</title>
     <para><indexterm significance="preferred"><primary>hints</primary></indexterm>Add two lines to <filename>memo.dtd</filename>, anywhere among
       its declarations:</para>
-    <programlisting>@@flines 17-hints/memo/memo.ed 1 2@@</programlisting>
+    <programlisting language="xml">@@flines 17-hints/memo/memo.ed 1 2@@</programlisting>
     <para>The first says which version of the vocabulary the hints are
       written in. The second is a hint: about the element
       <code>note</code>, and what it gives is a <firstterm>tip</firstterm>.
@@ -43,14 +43,14 @@ Something beside the matter; with type warning: what must not be missed</screen>
       with <code>context</code> gives the tip for that case, and it goes
       before the general tip wherever the element is shown in that
       parent:</para>
-    <programlisting>@@flines 17-hints/memo/memo.ed 5 6@@</programlisting>
+    <programlisting language="xml">@@flines 17-hints/memo/memo.ed 5 6@@</programlisting>
     <para>An <code>item</code> offered in an <code>ol</code> now says
       <quote>A step: the order matters</quote>; in a <code>ul</code>, and
       anywhere the parent is not known, it says the first line.</para>
     <para>Attributes have tips too, and so has each value of an attribute
       that takes one of a fixed set. These are written with
       <code>attlist</code> in place of <code>element</code>:</para>
-    <programlisting>@@flines 17-hints/memo/memo.ed 7 9@@</programlisting>
+    <programlisting language="xml">@@flines 17-hints/memo/memo.ed 7 9@@</programlisting>
     <para>The card of a note shows the first line when the pointer rests
       on the name <code>type</code>, and the list of values reads
       <computeroutput>remark — May be passed over</computeroutput> and
@@ -63,7 +63,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
       the editor act: it says that an element is what every author, and
       every keyboard, calls bold, or a list, or a heading. The memo has
       three such elements in a line of text:</para>
-    <programlisting>@@flines 17-hints/memo/memo.ed 10 12@@</programlisting>
+    <programlisting language="xml">@@flines 17-hints/memo/memo.ed 10 12@@</programlisting>
     <para>The first and the third tell a role by the element alone. The
       second tells it by a value of an attribute: an <code>em</code> is
       bold where its <code>kind</code> is <literal>strong</literal>, and
@@ -108,7 +108,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
     <title>Paragraphs, Lists, Headings</title>
     <para><indexterm><primary>roles</primary><secondary>of paragraphs, lists, headings</secondary></indexterm>The roles of paragraphs and what is around them are what the
       keys of structure hang on.</para>
-    <programlisting>@@flines 17-hints/memo/memo.ed 13 17@@
+    <programlisting language="xml">@@flines 17-hints/memo/memo.ed 13 17@@
 @@flines 17-hints/memo/memo.ed 4 5@@</programlisting>
     <variablelist>
       <varlistentry>
@@ -127,7 +127,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
             linkend="blocks-lists"/> now exist for memos: the paragraph
             <quote>Close what you have open …</quote> with the numbered
             list switched on is</para>
-          <programlisting>&lt;ol&gt;&lt;item&gt;&lt;p&gt;Close what you have open and run &lt;code&gt;sync&lt;/code&gt; once.&lt;/p&gt;&lt;/item&gt;&lt;/ol&gt;</programlisting>
+          <programlisting language="xml">&lt;ol&gt;&lt;item&gt;&lt;p&gt;Close what you have open and run &lt;code&gt;sync&lt;/code&gt; once.&lt;/p&gt;&lt;/item&gt;&lt;/ol&gt;</programlisting>
           <para>Notice that no hint says whether an item
             <emphasis>is</emphasis> a paragraph or <emphasis>holds</emphasis>
             paragraphs. The editor reads that from the declaration of
@@ -171,11 +171,11 @@ Something beside the matter; with type warning: what must not be missed</screen>
   <section xml:id="hints-made">
     <title>What the Editor Made of Them</title>
     <para>All seventeen lines together:</para>
-    <programlisting>@@file 17-hints/memo/memo.ed@@</programlisting>
+    <programlisting language="xml">@@file 17-hints/memo/memo.ed@@</programlisting>
     <para><indexterm><primary>handles</primary><secondary>made of hints</secondary></indexterm>Read with the memo's DTD they give no error, no warning, and
       nothing that is left over, and the handles they make are (written
       here as JSON, a line an entry)</para>
-    <programlisting>"marks": { "bold": { "element": "em", "attribute": "kind", "values": ["strong"] },
+    <programlisting language="json">"marks": { "bold": { "element": "em", "attribute": "kind", "values": ["strong"] },
            "italic": "em", "code": "code" },
 "paragraph": "p",
 "verbatim": ["pre"],
@@ -248,10 +248,10 @@ Something beside the matter; with type warning: what must not be missed</screen>
       <emphasis>about</emphasis> the document and are no part of its
       text. The vocabulary has a role for each. The example is a
       document type for handbooks:</para>
-    <programlisting>@@file 17-hints/handbook/handbook.dtd@@</programlisting>
+    <programlisting language="dtd">@@file 17-hints/handbook/handbook.dtd@@</programlisting>
     <para>Its last line takes the hints in from a file (<xref
       linkend="hints-file"/>). A handbook begins like this:</para>
-    <programlisting>@@flines 17-hints/handbook/handbook.xml 3 36@@</programlisting>
+    <programlisting language="xml">@@flines 17-hints/handbook/handbook.xml 3 36@@</programlisting>
     <para>It goes on with the head, two rows and the foot of the table,
       a list of two terms, and a second chapter of two sections. The
       directory <filename>book/examples/17-hints/handbook</filename>
@@ -261,7 +261,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
     <para>The hints begin with what the memo had: the paragraph, two
       marks, the two lists with their item, and the heading of a
       section.</para>
-    <programlisting>@@flines 17-hints/handbook/handbook.ed 1 8@@</programlisting>
+    <programlisting language="xml">@@flines 17-hints/handbook/handbook.ed 1 8@@</programlisting>
     <para>Nothing in them says what a <code>chapter</code> is. To the
       editor a chapter is no section: its section commands make and
       move the element the heading is hinted in. And the stylesheet
@@ -270,7 +270,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
 
     <section xml:id="hints-handbook-line">
       <title>In a Line: A Footnote and a Reference</title>
-      <programlisting>@@flines 17-hints/handbook/handbook.ed 9 10@@</programlisting>
+      <programlisting language="xml">@@flines 17-hints/handbook/handbook.ed 9 10@@</programlisting>
       <para><indexterm significance="preferred"><primary><literal>footnote</literal> (role)</primary></indexterm><indexterm><primary>footnotes</primary><secondary>in a made stylesheet</secondary></indexterm>A <literal>footnote</literal> stands in a line and holds
         what is set at the foot of the page. The role makes no handle,
         because the editor needs no key for a footnote: it is taken from
@@ -296,7 +296,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
 
     <section xml:id="hints-handbook-caption">
       <title>The Title of What Is No Section</title>
-      <programlisting>@@flines 17-hints/handbook/handbook.ed 11 11@@</programlisting>
+      <programlisting language="xml">@@flines 17-hints/handbook/handbook.ed 11 11@@</programlisting>
       <para><indexterm significance="preferred"><primary><literal>caption</literal> (role)</primary></indexterm>A <literal>caption</literal> is the title of a table, of a
         remark, of a figure, of a list: of whatever is no section. The
         editor takes such an element as a paragraph whatever the pages
@@ -307,7 +307,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
 
     <section xml:id="hints-handbook-terms">
       <title>Terms</title>
-      <programlisting>@@flines 17-hints/handbook/handbook.ed 12 14@@</programlisting>
+      <programlisting language="xml">@@flines 17-hints/handbook/handbook.ed 12 14@@</programlisting>
       <para><indexterm significance="preferred"><primary><literal>list-terms</literal> (role)</primary></indexterm><indexterm significance="preferred"><primary><literal>term</literal> (role)</primary></indexterm><indexterm significance="preferred"><primary><literal>definition</literal> (role)</primary></indexterm><indexterm><primary>terms and their explanations</primary></indexterm>Three roles make a list of terms: the list, a term, and what
         is said of a term. The element around a term and its definition,
         the handbook's <code>entry</code>, gets no hint. The editor finds
@@ -324,7 +324,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
 
     <section xml:id="hints-handbook-notes">
       <title>Remarks</title>
-      <programlisting>@@flines 17-hints/handbook/handbook.ed 15 16@@</programlisting>
+      <programlisting language="xml">@@flines 17-hints/handbook/handbook.ed 15 16@@</programlisting>
       <para><indexterm significance="preferred"><primary><literal>note</literal> (role)</primary></indexterm>A <literal>note</literal> is a remark set apart from the
         text, and a document type may have several kinds of them. The
         role makes no handle. It is for the page, which sets a remark
@@ -333,7 +333,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
 
     <section xml:id="hints-handbook-table">
       <title>A Table and Its Parts</title>
-      <programlisting>@@flines 17-hints/handbook/handbook.ed 17 22@@</programlisting>
+      <programlisting language="xml">@@flines 17-hints/handbook/handbook.ed 17 22@@</programlisting>
       <para><indexterm><primary>roles</primary><secondary>of a table</secondary></indexterm>The three roles every table needs are
         <literal>table</literal>, <literal>row</literal> and
         <literal>cell</literal>. The table is the element that holds
@@ -404,7 +404,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
 
     <section xml:id="hints-handbook-about">
       <title>About the Document, and Its Title Page</title>
-      <programlisting>@@flines 17-hints/handbook/handbook.ed 23 25@@</programlisting>
+      <programlisting language="xml">@@flines 17-hints/handbook/handbook.ed 23 25@@</programlisting>
       <para><indexterm significance="preferred"><primary><literal>meta</literal> (role)</primary></indexterm><literal>meta</literal> is for what is said about the
         document and is no part of its text: the words it is found by, a
         word for the index. A stylesheet made from the document type
@@ -513,7 +513,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
       what is not declared, or says what the vocabulary does not have, is
       left out and reported; the others stay. These lines, added to the
       memo's DTD,</para>
-    <programlisting>@@file 17-hints/mistakes.ed@@</programlisting>
+    <programlisting language="xml">@@file 17-hints/mistakes.ed@@</programlisting>
     <para>are answered with six errors</para>
     <screen>@@lines 17-hints/mistakes.out 3 8@@</screen>
     <para>and two warnings</para>
@@ -527,7 +527,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
       in the same way, and so is what is said of a table, a column and
       a cell. These lines, read with the handbook's document type in the
       place of its own hints,</para>
-    <programlisting>@@file 17-hints/misuse.ed@@</programlisting>
+    <programlisting language="xml">@@file 17-hints/misuse.ed@@</programlisting>
     <para>are answered with</para>
     <screen>@@wlines 17-hints/misuse.out 3 13@@</screen>
     <para>The first two say something of the wrong role. The next three
@@ -548,14 +548,14 @@ Something beside the matter; with type warning: what must not be missed</screen>
     <para><indexterm><primary>hints</primary><secondary>in a file of their own</secondary></indexterm>Hints need not be written into the DTD. A file that holds
       processing instructions and nothing else can be taken in as a
       parameter entity, with one line at the end of the DTD:</para>
-    <programlisting>@@flines 17-hints/memo/memo-hinted.dtd 18 18@@</programlisting>
+    <programlisting language="dtd">@@flines 17-hints/memo/memo-hinted.dtd 18 18@@</programlisting>
     <para>This keeps a DTD you do not maintain yourself untouched but for
       that line, and lets the hints be translated or replaced as a file.
       The memo's hints were read this way for this chapter.</para>
     <para>Hints may also stand in the internal subset of one document's
       own document type declaration. They are read with the document type
       like the others and hold for that document:</para>
-    <programlisting>&lt;!DOCTYPE memo SYSTEM "memo.dtd" [
+    <programlisting language="xml">&lt;!DOCTYPE memo SYSTEM "memo.dtd" [
   &lt;?ed element="p" tip="A paragraph, said in the subset"?&gt;
 ]&gt;</programlisting>
     <para>A processing instruction <literal>ed</literal> in the text of a
@@ -573,7 +573,7 @@ Something beside the matter; with type warning: what must not be missed</screen>
       ask for the icon of another role with <code>icon</code>, where a
       document type uses an element for something its role's picture
       would not suggest:</para>
-    <programlisting>&lt;?ed element="code" role="code" icon="codeblock"?&gt;</programlisting>
+    <programlisting language="xml">&lt;?ed element="code" role="code" icon="codeblock"?&gt;</programlisting>
   </section>
 
   <section xml:id="hints-beyond">

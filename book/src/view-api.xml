@@ -8,7 +8,7 @@
 
   <section xml:id="view-make">
     <title>Making a View</title>
-    <programlisting>const view = new View(editor, container, { scale, bytes_of, label, page_label, announce, roles, blocks_wait, patience, near, leaves });
+    <programlisting language="javascript">const view = new View(editor, container, { scale, bytes_of, label, page_label, announce, roles, blocks_wait, patience, near, leaves });
 await view.refresh();</programlisting>
     <para><indexterm><primary><code>View</code> (class)</primary><secondary>options</secondary></indexterm><code>container</code> is an element of your page. The view
       puts into it a frame for every page of the document with a canvas
@@ -157,7 +157,7 @@ await view.refresh();</programlisting>
     <section xml:id="view-links">
       <title>Following Links</title>
       <para><indexterm><primary><code>View</code> (class)</primary><secondary>links followed</secondary></indexterm>A view follows links only when told:</para>
-      <programlisting>view.links = true;
+      <programlisting language="javascript">view.links = true;
 view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener'); };</programlisting>
       <para>Then a click with the command key goes where the link at
         that point leads, by the page or by the document
@@ -238,7 +238,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
 
   <section xml:id="view-path">
     <title>The Path</title>
-    <programlisting>const path = path_bar(element, editor, view, told, { asked, used, selected, over, tips });</programlisting>
+    <programlisting language="javascript">const path = path_bar(element, editor, view, told, { asked, used, selected, over, tips });</programlisting>
     <para><indexterm><primary>path</primary></indexterm><indexterm><primary><code>path_bar()</code></primary></indexterm>The row that names the elements the caret is in, from the
       document element down, with <guibutton>insert …</guibutton> for
       the catalogue of the caret (<filename>path.mjs</filename>). The
@@ -288,7 +288,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
       <code>here()</code> and <code>card_at({ x, y })</code>, which opens
       the card of the element at the caret where the pointer is. The
       application sets it as the view's <code>on_context</code>:</para>
-    <programlisting>view.on_context = at => path.card_at(at);</programlisting>
+    <programlisting language="javascript">view.on_context = at => path.card_at(at);</programlisting>
   </section>
 
   <section xml:id="view-tree">
@@ -336,7 +336,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
     <para><indexterm><primary><code>hints_of()</code></primary></indexterm><filename>hints.mjs</filename> reads the hints of a document
       type from a core that has the document open; <xref
       linkend="hints-reference"/> has the vocabulary.</para>
-    <programlisting>await core.open('memo.xml', { declaration: 'xml.dcl' });
+    <programlisting language="javascript">await core.open('memo.xml', { declaration: 'xml.dcl' });
 const hints = await hints_of(core);          // { version, own, handles, left, errors, warnings, … }
 const tips = tips_of(hints);                 // tips.element(name, parent), tips.attribute(element, name), tips.value(element, name, value)
 const icons = icons_of(hints, handles);      // of icons.mjs</programlisting>

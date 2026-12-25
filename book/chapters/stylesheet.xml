@@ -104,7 +104,7 @@ what it defines first:
       sizes of the text follows. And the <code>note</code>, which had no
       role and was set by what it holds, gets a rule written out, as the
       comment in the stylesheet says:</para>
-    <programlisting>(define %text-size% 12pt)
+    <programlisting language="dsssl">(define %text-size% 12pt)
 
 (element note
   (make display-group
@@ -637,7 +637,7 @@ a stylesheet with a default rule lacks nothing: null</screen>
       stylesheet is a set of rules, one for an element, each saying what
       the element becomes on the page. This one sets a memo on a small
       page:</para>
-    <programlisting>&lt;!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN"&gt;
+    <programlisting language="dsssl">&lt;!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN"&gt;
 &lt;style-sheet&gt;
 &lt;style-specification&gt;
 &lt;style-specification-body&gt;
@@ -716,7 +716,7 @@ a stylesheet with a default rule lacks nothing: null</screen>
             that is so many characters of one element of the document,
             from such an offset on. The subject of the memo is this
             line:</para>
-          <programlisting>[39685, 39685, 144928, 20000, 56373,
+          <programlisting language="json">[39685, 39685, 144928, 20000, 56373,
  [[39685, 56000, 1, 0, 6, 1, 0], [95685, 4448, -1, 0, 1, 1, 6], [100133, 24000, 2, 0, 3, 1, 7],
   [124133, 4448, -1, 0, 1, 1, 10], [128581, 56032, 3, 0, 7, 1, 11]],
  1]</programlisting>
@@ -740,7 +740,7 @@ a stylesheet with a default rule lacks nothing: null</screen>
             is among the lines. For an element in a line of text the mark
             also says how the element sets its text. The first
             <code>em</code> of the memo:</para>
-          <programlisting>[3, 230325, 67685, 0, 2, 1, 10000, 78615, 1]</programlisting>
+          <programlisting language="json">[3, 230325, 67685, 0, 2, 1, 10000, 78615, 1]</programlisting>
           <para>Element 3 begins at that point, no paragraph was made for
             it, it stands in line 2 of the page, and its text is set 10
             points high on a baseline at 78.615 points and slanted (the
@@ -752,7 +752,7 @@ a stylesheet with a default rule lacks nothing: null</screen>
         <listitem>
           <para>Every area the stylesheet made a link, with where it
             leads:</para>
-          <programlisting>["link", 159195, 182685, 73370, 13000, "#before"]</programlisting>
+          <programlisting language="json">["link", 159195, 182685, 73370, 13000, "#before"]</programlisting>
         </listitem>
       </varlistentry>
     </variablelist>
@@ -783,7 +783,7 @@ a stylesheet with a default rule lacks nothing: null</screen>
         <listitem>
           <para><indexterm><primary>modes</primary></indexterm>The heading of a section is often made by the rule of the
             section, which puts a number before the title:</para>
-          <programlisting>(element section
+          <programlisting language="dsssl">(element section
   (make display-group space-before: 6pt
     (make paragraph font-weight: 'bold keep-with-next?: #t space-after: 3pt
       font-size: (if (&gt; (depth (current-node)) 1) 10pt 12pt)
@@ -798,7 +798,7 @@ a stylesheet with a default rule lacks nothing: null</screen>
             paragraph made in a mode for the title (a ninth number, the
             element, where the seventh is −1), and its runs say which of
             its text is the title's:</para>
-          <programlisting>[39685, 99685, 107364, 13000, 110201,
+          <programlisting language="json">[39685, 99685, 107364, 13000, 110201,
  [[39685, 10008, 26, 0, 2, -1, 0], [49693, 3336, -1, 0, 1, -1, 0],
   [53029, 38004, 27, 0, 6, 6, 0, 1], … ],
  -1, 0, 6]</programlisting>
@@ -870,7 +870,7 @@ a stylesheet with a default rule lacks nothing: null</screen>
         <para>The row of a table whose cells are all empty has no height
           unless the stylesheet gives it one. A rule can set an empty
           cell with a space that is not broken at:</para>
-        <programlisting>(element cell
+        <programlisting language="dsssl">(element cell
   (make table-cell
     (make paragraph
       (if (node-list-empty? (children (current-node)))
@@ -892,7 +892,7 @@ a stylesheet with a default rule lacks nothing: null</screen>
       the page number: the page has text the document does not have. The
       engine reports it as runs of no element (−1 where the element
       stands). The line of the memo's first item begins</para>
-    <programlisting>[[45354, 3500, 38, 0, 1, -1, 0], [48854, 2780, -1, 0, 1, -1, 0], [51634, 24450, 39, 0, 5, 11, 0], …</programlisting>
+    <programlisting language="json">[[45354, 3500, 38, 0, 1, -1, 0], [48854, 2780, -1, 0, 1, -1, 0], [51634, 24450, 39, 0, 5, 11, 0], …</programlisting>
     <para>a bullet and a space of no element, then five characters of
       element 11. The caret never stands in such text, and it cannot be
       selected or typed over. A click on it goes to the nearest place of
@@ -913,7 +913,7 @@ a stylesheet with a default rule lacks nothing: null</screen>
       times. This variant of the memo's stylesheet puts the subject at
       the head of every page and lists the sections before the first of
       them:</para>
-    <programlisting>(element memo
+    <programlisting language="dsssl">(element memo
   (make simple-page-sequence
     page-width: 120mm page-height: 150mm
     left-margin: 14mm right-margin: 14mm top-margin: 14mm bottom-margin: 14mm
@@ -965,7 +965,7 @@ a stylesheet with a default rule lacks nothing: null</screen>
     <para><indexterm><primary>links</primary><secondary>made by a stylesheet</secondary></indexterm>A rule that makes a <code>link</code> with a destination in the
       document gives the editor an area to follow. The memo's reference
       does:</para>
-    <programlisting>(element see
+    <programlisting language="dsssl">(element see
   (make link destination: (node-list-address (element-with-id (attribute-string "to")))
     (make sequence font-posture: 'italic
       (literal (data (title-of (element-with-id (attribute-string "to"))))))))</programlisting>
@@ -1003,7 +1003,7 @@ a stylesheet with a default rule lacks nothing: null</screen>
       calls <code>(error …)</code>, or fails on an attribute it expected.
       The engine then sets nothing. If the memo's stylesheet had the
       rule</para>
-    <programlisting>(element (item pre) (error "this stylesheet sets no listing in an item"))</programlisting>
+    <programlisting language="dsssl">(element (item pre) (error "this stylesheet sets no listing in an item"))</programlisting>
     <para>and an author took a <code>pre</code> from the catalogue behind
       the paragraph of an item, which the DTD allows, the engine would
       answer</para>

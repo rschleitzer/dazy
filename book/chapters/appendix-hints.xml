@@ -9,7 +9,7 @@
     <title>The Form of a Hint</title>
     <para><indexterm><primary>hints</primary><secondary>form</secondary></indexterm>A hint is a processing instruction with the target
       <literal>ed</literal>:</para>
-    <programlisting>&lt;?ed element="note" tip="A remark, set apart from the text"?&gt;</programlisting>
+    <programlisting language="xml">&lt;?ed element="note" tip="A remark, set apart from the text"?&gt;</programlisting>
     <para>What follows the target are pseudo-attributes, written as the
       XML declaration writes its own: a name, an equals sign, and a value
       between two double quotes or two single quotes. White space may
@@ -18,7 +18,7 @@
       character reference is resolved in a processing instruction. A
       value between single quotes may hold double quotes, and the other
       way round.</para>
-    <programlisting>&lt;?ed attlist="p" attr="align"
+    <programlisting language="xml">&lt;?ed attlist="p" attr="align"
      value="justify" tip="Both edges straight"?&gt;
 &lt;?ed element='i' tip='Slanted: a title, a word of another language -- "so"'?&gt;</programlisting>
     <section xml:id="hr-where">
@@ -28,7 +28,7 @@
         declarations are: in the DTD itself or in a file the DTD takes
         in. A file may hold hints and nothing else and be taken in as a
         parameter entity:</para>
-      <programlisting>&lt;!ENTITY % ed SYSTEM "docbook.ed"&gt; %ed;</programlisting>
+      <programlisting language="dtd">&lt;!ENTITY % ed SYSTEM "docbook.ed"&gt; %ed;</programlisting>
       <para>A hint never depends on where it stands. What it is about is
         always named in it, so the hints of a document type can be kept
         together, sorted as their author likes, or spread among the
@@ -58,7 +58,7 @@
     </section>
     <section xml:id="hr-version">
       <title>The Version</title>
-      <programlisting>&lt;?ed-version 1?&gt;</programlisting>
+      <programlisting language="xml">&lt;?ed-version 1?&gt;</programlisting>
       <para><indexterm><primary><literal>ed-version</literal></primary></indexterm>says which version of this vocabulary the hints are written
         in. The version described here, and the only one the editor
         reads, is 1. Another number is reported as an error; the hints
@@ -261,7 +261,7 @@
     <para><indexterm><primary>tips</primary></indexterm>A tip is one line. A good one does not describe the element; it
       says <emphasis>when</emphasis> to take it and not the one beside
       it.</para>
-    <programlisting>&lt;?ed element="note" tip="Something beside the matter that the reader may pass over; what he must not miss is important, what may do harm warning"?&gt;
+    <programlisting language="xml">&lt;?ed element="note" tip="Something beside the matter that the reader may pass over; what he must not miss is important, what may do harm warning"?&gt;
 &lt;?ed element="title" tip="The heading of what it is the first element of"?&gt;
 &lt;?ed element="title" context="figure" tip="The caption of the figure"?&gt;
 &lt;?ed attlist="orderedlist" attr="numeration" tip="What the items are counted with"?&gt;
@@ -309,13 +309,13 @@
       element by its role (<xref linkend="hr-roles-page"/>); some roles
       are said for that alone.</para>
     <para>A role is told in one of two ways:</para>
-    <programlisting>&lt;?ed element="b" role="bold"?&gt;
+    <programlisting language="xml">&lt;?ed element="b" role="bold"?&gt;
 &lt;?ed element="em" attr="kind" value="strong" role="bold"?&gt;</programlisting>
     <para>by the element alone, or by a value of one of its attributes.
       Several values may tell the same role; each gets a hint of its own,
       and the first is the value the editor writes when it makes such an
       element:</para>
-    <programlisting>&lt;?ed element="emphasis" role="italic"?&gt;
+    <programlisting language="xml">&lt;?ed element="emphasis" role="italic"?&gt;
 &lt;?ed element="emphasis" attr="role" value="strong" role="bold"?&gt;
 &lt;?ed element="emphasis" attr="role" value="bold" role="bold"?&gt;</programlisting>
     <para>Here an <code>emphasis</code> is italic, and bold where its
@@ -395,7 +395,7 @@
       </informaltable>
       <para>A <literal>break</literal> is an element that holds nothing,
         told by its name alone:</para>
-      <programlisting>&lt;?ed element="br" role="break"?&gt;</programlisting>
+      <programlisting language="xml">&lt;?ed element="br" role="break"?&gt;</programlisting>
       <para>Out of it comes the handle <literal>line_break</literal>
         (<xref linkend="handles-paragraphs"/>), and a stylesheet made from
         the document type ends the line there (<xref
@@ -403,13 +403,13 @@
       <para>A <literal>footnote</literal> is an element that holds
         text or elements, told by its name alone. No handle comes out
         of it.</para>
-      <programlisting>&lt;?ed element="fn" role="footnote"?&gt;</programlisting>
+      <programlisting language="xml">&lt;?ed element="fn" role="footnote"?&gt;</programlisting>
       <para>A <literal>reference</literal> is an element that holds
         nothing, told by its name alone, with an attribute that its
         declaration says refers to another element
         (<literal>IDREF</literal>). The hint does not name the
         attribute:</para>
-      <programlisting>&lt;?ed element="see" role="reference"?&gt;</programlisting>
+      <programlisting language="xml">&lt;?ed element="see" role="reference"?&gt;</programlisting>
       <para>Out of it comes the handle <literal>references</literal>,
         with the element and that attribute, and every element with
         this role is named in <literal>atomic</literal> (<xref
@@ -573,7 +573,7 @@
               paragraphs, and <keycap>Enter</keycap>,
               <keycap>Tab</keycap> and the list commands work
               accordingly.</para>
-            <programlisting>&lt;?ed element="itemizedlist" role="list-unordered"?&gt;
+            <programlisting language="xml">&lt;?ed element="itemizedlist" role="list-unordered"?&gt;
 &lt;?ed element="orderedlist" role="list-ordered"?&gt;
 &lt;?ed element="listitem" role="list-item"?&gt;</programlisting>
             <para>A list told by the value of an attribute (one element
@@ -588,11 +588,11 @@
               that element, which makes the element a section. The levels
               are given in one of two ways. Sections that say their depth
               in their name get a number each:</para>
-            <programlisting>&lt;?ed element="title" context="sect1" role="heading" level="1"?&gt;
+            <programlisting language="xml">&lt;?ed element="title" context="sect1" role="heading" level="1"?&gt;
 &lt;?ed element="title" context="sect2" role="heading" level="2"?&gt;</programlisting>
             <para>A section that stands in sections of its own name gets
               <literal>depth</literal>:</para>
-            <programlisting>&lt;?ed element="title" context="section" role="heading" level="depth"?&gt;</programlisting>
+            <programlisting language="xml">&lt;?ed element="title" context="section" role="heading" level="depth"?&gt;</programlisting>
             <para>A document type may have both, as DocBook has; the
               editor then works with whichever the caret is in. All
               sections share one heading element: the element of the first
@@ -627,7 +627,7 @@
               There may be several, and the same element may be a
               caption in one context and the heading of a section in
               another:</para>
-            <programlisting>&lt;?ed element="title" context="section" role="heading" level="depth"?&gt;
+            <programlisting language="xml">&lt;?ed element="title" context="section" role="heading" level="depth"?&gt;
 &lt;?ed element="title" context="figure" role="caption"?&gt;</programlisting>
             <para>Every caption told by its element is named in the
               handle <literal>blocks</literal>, and with a paragraph
@@ -648,7 +648,7 @@
               children is read, checked and left. A term is named in
               <literal>blocks</literal>. A definition may hold
               paragraphs or text.</para>
-            <programlisting>&lt;?ed element="variablelist" role="list-terms"?&gt;
+            <programlisting language="xml">&lt;?ed element="variablelist" role="list-terms"?&gt;
 &lt;?ed element="term" role="term"?&gt;
 &lt;?ed element="listitem" context="varlistentry" role="definition"?&gt;</programlisting>
           </listitem>
@@ -673,7 +673,7 @@
               body, and of those that are left the last is taken. A head
               and a foot are told by their names and must take a
               row.</para>
-            <programlisting>&lt;?ed element="tgroup" role="table" columns="cols" around="informaltable"?&gt;
+            <programlisting language="xml">&lt;?ed element="tgroup" role="table" columns="cols" around="informaltable"?&gt;
 &lt;?ed element="thead" role="table-head"?&gt;
 &lt;?ed element="tfoot" role="table-foot"?&gt;
 &lt;?ed element="row" role="row"?&gt;
@@ -717,7 +717,7 @@
             <para>An element with the role
               <literal>title-page</literal> holds something and is told
               by its name, anywhere or in a context:</para>
-            <programlisting>&lt;?ed element="info" context="book" role="title-page"?&gt;</programlisting>
+            <programlisting language="xml">&lt;?ed element="info" context="book" role="title-page"?&gt;</programlisting>
           </listitem>
         </varlistentry>
         <varlistentry>
@@ -746,7 +746,7 @@
       <para><indexterm><primary>roles</primary><secondary>more than one element for one</secondary></indexterm>If two elements are the same role in the same context, the
         editor takes the one marked <code>preferred="yes"</code>. If none
         is marked, it takes the first and gives a warning:</para>
-      <programlisting>&lt;?ed element="literal" role="code"?&gt;
+      <programlisting language="xml">&lt;?ed element="literal" role="code"?&gt;
 &lt;?ed element="code" role="code" preferred="yes"?&gt;</programlisting>
       <para>The preferred element is the role everywhere; a role cannot
         depend on where the caret stands. No warning is given for roles
@@ -868,7 +868,7 @@
       <para><indexterm><primary>icons</primary></indexterm>Every role has an icon of sixteen by sixteen points, drawn in
         the colour of the text around it. A hint may ask for the icon of
         another role:</para>
-      <programlisting>&lt;?ed element="b" role="bold" icon="heading"?&gt;</programlisting>
+      <programlisting language="xml">&lt;?ed element="b" role="bold" icon="heading"?&gt;</programlisting>
       <para>A name that is no role's is not reported; the role's own icon
         is shown then.</para>
       <para>In the application's bar the icons appear on the marks that
@@ -1142,7 +1142,7 @@ table: "T" -- its rows are neither its children nor those of an element of it, o
     <para>These are the hints of a small document type for letters, with
       a headline, paragraphs, bold and italic, two kinds of list and a
       plain table:</para>
-    <programlisting>&lt;?ed-version 1?&gt;
+    <programlisting language="xml">&lt;?ed-version 1?&gt;
 &lt;?ed element="head" role="heading" level="1" tip="What the letter is about"?&gt;
 &lt;?ed element="p" role="paragraph" tip="A paragraph of the letter"?&gt;
 &lt;?ed element="b" role="bold" tip="Heavy: what must not be missed"?&gt;

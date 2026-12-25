@@ -17,7 +17,7 @@
     <para>The memo of the last two chapters has hints, so its
       <filename>dazy.json</filename> needs only what its hints do not
       say:</para>
-    <programlisting>@@file 18-handles/memo/dazy.json@@</programlisting>
+    <programlisting language="json">@@file 18-handles/memo/dazy.json@@</programlisting>
     <para><indexterm><primary>handles</primary><secondary>and hints together</secondary></indexterm>The application lays the handles made of the hints
       <emphasis>under</emphasis> this file. Five entries are combined name
       by name, an entry of the file winning over one of the hints:
@@ -138,7 +138,7 @@
             (<keycap>Ctrl</keycap>+<keycap>U</keycap>); these three are
             also what the clipboard carries in and out.</para>
           <para><indexterm><primary>bold and italic</primary></indexterm>A mark may be told by a value of an attribute:</para>
-          <programlisting>"marks": {
+          <programlisting language="json">"marks": {
   "italic": "em",
   "bold": { "element": "em", "attribute": "kind", "values": ["strong"] }
 }</programlisting>
@@ -167,7 +167,7 @@
           <para>Marks that say more than that they are there: a size, a
             colour. Each is an element and the attributes that are its
             value.</para>
-          <programlisting>"values": {
+          <programlisting language="json">"values": {
   "size": { "element": "span", "attributes": ["size"] },
   "colour": { "element": "span", "attributes": ["red", "green", "blue"] }
 }</programlisting>
@@ -188,7 +188,7 @@
             name he calls it. With <literal>values</literal> the bar has a
             button for every value; with <literal>steps</literal> it has
             two, further in and further out.</para>
-          <programlisting>"attributes": {
+          <programlisting language="json">"attributes": {
   "align": { "attribute": "align", "values": ["left", "center", "right"] },
   "indent": { "attribute": "indent", "steps": ["1", "2", "3"] }
 }</programlisting>
@@ -212,7 +212,7 @@
             element that is its item, under the names
             <literal>bullets</literal> and <literal>numbers</literal>
             (the names the clipboard knows) or any other.</para>
-          <programlisting>"lists": {
+          <programlisting language="json">"lists": {
   "bullets": { "list": "ul", "item": "li" },
   "numbers": { "list": "ol", "item": "li" }
 }</programlisting>
@@ -221,7 +221,7 @@
             becomes <literal>&lt;ul&gt;&lt;li&gt;…&lt;/li&gt;&lt;/ul&gt;</literal>.
             Where an item <emphasis>holds</emphasis> paragraphs, say
             so:</para>
-          <programlisting>"lists": {
+          <programlisting language="json">"lists": {
   "bullets": { "list": "ul", "item": "item", "holds": true },
   "numbers": { "list": "ol", "item": "item", "holds": true }
 }</programlisting>
@@ -238,7 +238,7 @@
             names of the sections from the outermost in; one name for
             sections that stand in sections of their own name; both
             kinds as two lists.</para>
-          <programlisting>"sections": { "title": "title", "levels": ["section"] }
+          <programlisting language="json">"sections": { "title": "title", "levels": ["section"] }
 "sections": { "title": "title", "levels": [["sect1", "sect2", "sect3", "sect4", "sect5"], ["section"]] }</programlisting>
           <para>The section command makes the paragraph of the caret the
             heading of a new section on the level of the section the caret
@@ -261,7 +261,7 @@
         <listitem>
           <para>A list of terms: the list, its entry, the term, and the
             element that holds what is said of the term.</para>
-          <programlisting>"entries": { "list": "variablelist", "entry": "varlistentry", "term": "term", "item": "listitem" }</programlisting>
+          <programlisting language="json">"entries": { "list": "variablelist", "entry": "varlistentry", "term": "term", "item": "listitem" }</programlisting>
           <para>The roles <literal>list-terms</literal>,
             <literal>term</literal> and <literal>definition</literal>
             make this entry; the editor finds the element around a term
@@ -275,11 +275,11 @@
           <para>The elements that are the table, its row and its cell,
             and optionally the attribute that switches its
             borders:</para>
-          <programlisting>"table": { "table": "table", "row": "row", "cell": "cell",
+          <programlisting language="json">"table": { "table": "table", "row": "row", "cell": "cell",
            "border": { "attribute": "border", "on": "yes" } }</programlisting>
           <para>A table as CALS has it is the same with more around
             it:</para>
-          <programlisting>"table": {
+          <programlisting language="json">"table": {
   "table": "tgroup", "row": "row", "cell": "entry",
   "around": "informaltable", "body": "tbody",
   "columns": "cols", "column": "colspec", "column_name": "colname",
@@ -294,7 +294,7 @@
             cell may hold paragraphs, which <keycap>Enter</keycap> then
             makes. A new table of two rows and three columns comes in
             as (on one line in the file)</para>
-          <programlisting>&lt;informaltable&gt;&lt;tgroup cols="3"&gt;&lt;tbody&gt;
+          <programlisting language="xml">&lt;informaltable&gt;&lt;tgroup cols="3"&gt;&lt;tbody&gt;
 &lt;row&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;/row&gt;
 &lt;row&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;/row&gt;
 &lt;/tbody&gt;&lt;/tgroup&gt;&lt;/informaltable&gt;</programlisting>
@@ -384,7 +384,7 @@
 
   <section xml:id="handles-spelling">
     <title>Spelling</title>
-    <programlisting>"spelling": {
+    <programlisting language="json">"spelling": {
   "language": ["xml:lang"],
   "skip": ["code", "pre"],
   "ignore": ["capitals", "mixed"]
@@ -425,7 +425,7 @@
 
   <section xml:id="handles-screen">
     <title>For Who Reads the Screen</title>
-    <programlisting>"roles": { "subject": { "heading": 1 }, "title": { "heading": 2 } }</programlisting>
+    <programlisting language="json">"roles": { "subject": { "heading": 1 }, "title": { "heading": 2 } }</programlisting>
     <para><indexterm><primary>screen readers</primary><secondary>headings and labels</secondary></indexterm>What elements are that the pages do not say of themselves. The
       editor writes the text of every page beside its picture for
       programs that read the screen to their user, as paragraphs, lists

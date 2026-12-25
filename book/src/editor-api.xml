@@ -12,7 +12,7 @@
     <title>An Editor Under Node</title>
     <para><indexterm><primary><code>Editor</code> (class)</primary><secondary>under node</secondary></indexterm>The memo of <xref linkend="setup-example"/> again, in a
       directory <filename>memo</filename> beside the built pieces:</para>
-    <programlisting>@@file 21-editor-api/memo-node.mjs@@</programlisting>
+    <programlisting language="javascript">@@file 21-editor-api/memo-node.mjs@@</programlisting>
     <para>Run with node 22, it prints</para>
     <screen>@@exp 21-editor-api/memo-node.out@@</screen>
     <para>and writes the page as a PDF. Three things in it are worth a
@@ -27,7 +27,7 @@
 
   <section xml:id="editor-api-make">
     <title>Making an Editor</title>
-    <programlisting>new Editor({ core, engine, prolog, stylesheet, declaration, work, arguments, …handles })</programlisting>
+    <programlisting language="javascript">new Editor({ core, engine, prolog, stylesheet, declaration, work, arguments, …handles })</programlisting>
     <informaltable>
       <tgroup cols="2">
         <thead>
@@ -521,7 +521,7 @@
             <code>at</code> of an element that takes no text. In the
             memo, <code>leave(1)</code> from the paragraph of the first
             item answers</para>
-          <programlisting>{ holder: 21, at: 1, within: "item", before: "p", behind: "" }</programlisting>
+          <programlisting language="javascript">{ holder: 21, at: 1, within: "item", before: "p", behind: "" }</programlisting>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -672,7 +672,7 @@
     <title>Refusals</title>
     <para><indexterm><primary>refused commands</primary></indexterm>A command that the document does not take answers false and
       changes nothing. The reason is the core's:</para>
-    <programlisting>const before = await core.refusals();
+    <programlisting language="javascript">const before = await core.refusals();
 if (!await editor.enter() &amp;&amp; await core.refusals() !== before) {
   const { reason, detail, node, missed } = await core.refusal();
   …
@@ -694,7 +694,7 @@ if (!await editor.enter() &amp;&amp; await core.refusals() !== before) {
       <literal>'nothing'</literal>, and <code>takes</code> lists what is
       taken at that place. The memo's refused section in a note
       reads</para>
-    <programlisting>{ how: "element", name: "section", takes: ["p"] }</programlisting>
+    <programlisting language="javascript">{ how: "element", name: "section", takes: ["p"] }</programlisting>
     <para>A view does the counting for a page that listens to
       <code>on_refused</code>.</para>
   </section>
@@ -707,7 +707,7 @@ if (!await editor.enter() &amp;&amp; await core.refusals() !== before) {
       program that awaits every call never sees this. In a page keys,
       clicks, buttons and timers all want the editor, so give every
       command to the view:</para>
-    <programlisting>view.run(() => editor.toggle('bold'));
+    <programlisting language="javascript">view.run(() => editor.toggle('bold'));
 
 let path = [];
 await view.run(async () => { path = await editor.path(); });</programlisting>

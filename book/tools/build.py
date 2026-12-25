@@ -17,7 +17,8 @@ what the example files and the recorded outputs hold.
                                    of its groups (its id begins with <id>),
                                    and in it a list -- the names a comment
                                    stands over, what the comment says, the
-                                   definitions as a listing
+                                   definitions as a listing that says its
+                                   language, DSSSL
   @@parameters <id> <file> [<word>]@@
                                    the same of another file of parameters
                                    there (html-param.dsl); a group whose name
@@ -28,7 +29,11 @@ what the example files and the recorded outputs hold.
                                    tables as DocBook
 
 The last two stand on a line of their own and give whole elements; the
-others give text for a listing. A chapter without a template is written by
+others give text for a listing. A programlisting says its language
+(language="dsssl", "xml", "dtd", "json", "javascript", "css", "html",
+"sh") where it has one: a listing a template writes says it there, by
+what the file is, and the pages of HTML then have its words in colours;
+a screen says none. A chapter without a template is written by
 hand and left alone. --check writes nothing and says which chapters are not
 what their templates give (exit 1 if any) -- a chapter that takes from the
 stylesheets is other when they changed: build it again.
@@ -116,7 +121,7 @@ def parameters(prefix, name='param.dsl', drop=''):
         out.append('        <listitem>')
         for text in said:
             out.append('          <para>' + wrapped(prose(text), '            ', 64) + '</para>')
-        out.append('          <programlisting>' + esc('\n'.join(defines)) + '</programlisting>')
+        out.append('          <programlisting language="dsssl">' + esc('\n'.join(defines)) + '</programlisting>')
         out.append('        </listitem>')
         out.append('      </varlistentry>')
         said.clear(); defines.clear()
