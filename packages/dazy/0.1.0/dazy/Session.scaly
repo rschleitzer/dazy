@@ -240,6 +240,12 @@ define Session
     ; (`spelled_apart`): the last word before one and the first word in it
     ; are two words though no white space parts them
     var apart_names: ref[Array[u32]]
+    ; which file a step was written into (`touches`): a count of the
+    ; steps that said one, what it was when "any of them" was last said,
+    ; and for each file what it was when that file was last said
+    var touch_stamp: u32
+    var touch_all: u32
+    var touch_files: ref[Array[u32]]
 )
 {
     ; The document at `path`, read as Load.parse reads it, as a session on
@@ -299,7 +305,7 @@ define Session
         let source_page Page.allocate_page()
         let source Source.read(source_page, t, dtd, path)
         status := 0
-        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, 2, NONE, 0, 0, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source, String(), false, false, NONE, 0, String^home(Load.hints(ps)), false, NONE, false, NONE, false, 0, NONE, 0, false, NONE, 0, false, Array[u32]^home(), false, Array[u32]^home(), false, Array[u32]^home())
+        Session^home(page, d, t, 0, 0, NONE, 0, 0, NONE, 0, 0, 2, NONE, 0, 0, 0, 0, kept_node, kept_offset, kept_behind, index_page, Array[u32]^index_page(), Array[u32]^index_page(), true, NONE, 0, 0, Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), Array[u32]^home(), String(), false, false, spell_page, Array[u32]^spell_page(), Array[size_t]^spell_page(), false, 2, NONE, 0, 0, source_page, source, String(), false, false, NONE, 0, String^home(Load.hints(ps)), false, NONE, false, NONE, false, 0, NONE, 0, false, NONE, 0, false, Array[u32]^home(), false, Array[u32]^home(), false, Array[u32]^home(), 0, 0, Array[u32]^home())
     }
 
     ; the pages of the session go back; the one it was opened on is its
@@ -520,6 +526,7 @@ define Session
         Page.release_page(source_page)
         source_page := fresh
         source := next
+        touch_any()
         0
     }
 
@@ -610,6 +617,18 @@ define Session
         if i >= source.files()
             return false
         source.live_of(i)
+    }
+
+    ; ... the same of the file that was written LAST (`file_text`), as the
+    ; document stood then, without writing it again: 1 it was, 0 it was
+    ; not, -1 where another file was written last
+    function file_was_live(this: Session, i: u32) returns i32
+    {
+        if (i >= source.files()) || (source.last_want <> i)
+            return 0 - 1
+        if source.last_live
+            return 1
+        0
     }
 
     ; the file that begins before an element, where one does: -1 for none
@@ -1648,6 +1667,7 @@ define Session
         if run <> NONE
             count := run_length(s.node, run)
         changes_of(s, run)
+        touches(s, run)
         var inverse Step(S_REFUSED, NONE, R_STEP, 0, NONE, NONE, 0, false, String())
         if as_host
             inverse := document.step(s)
@@ -1871,6 +1891,74 @@ define Session
             count := run_length(s.node, run)
         changed_by(s.node, run, count)
         changes_of(s, run)
+        touches(s, run)
+    }
+
+    ; WHICH FILE A STEP IS WRITTEN INTO, seen before it is taken, taken
+    ; back or taken again. Whoever holds the files of the document against
+    ; what lies in a directory asks it (`touched`) and writes again only
+    ; the file that was said -- a book is fifty files, each written from
+    ; the whole tree, and a key is in one of them. One file, where that is
+    ; certain: the text of a run, an attribute, and a step among the
+    ; content of an element in which no element lies that is a file. Any
+    ; of them otherwise: where an element that is a file is in what the
+    ; step moves or may bring back (the reference to it comes and goes,
+    ; and the file is the document's or is not), and where a file holds
+    ; more than one element.
+    procedure touches(mutable this: ref[Session], s: Step, run: u32)
+    {
+        if source.why <> 0
+            return
+        if source.whole_files() = false
+        {
+            touch_any()
+            return
+        }
+        var h s.node
+        if (run = NONE) && (s.kind <> S_ATTRIBUTE)
+        {
+            if (s.kind = S_SPLIT) || (s.kind = S_JOIN) || (s.kind = S_UNWRAP)
+                h := tree.parent_of(s.node)
+            if h = NONE
+            {
+                touch_any()
+                return
+            }
+            if source.files_within(h)
+            {
+                touch_any()
+                return
+            }
+        }
+        let g source.written_in(h) as size_t
+        touch_stamp := touch_stamp + 1
+        while touch_files.get_length() <= g
+            touch_files.add(0)
+        touch_files.put(g, touch_stamp)
+    }
+
+    ; any file may be another: what changed the document was no step that
+    ; says which
+    procedure touch_any(mutable this: ref[Session])
+    {
+        touch_stamp := touch_stamp + 1
+        touch_all := touch_stamp
+    }
+
+    ; A number that is another when a file may be written otherwise than
+    ; when it was last asked: for one file, and for the document (`all`:
+    ; any file).
+    function touched(this: Session, file: u32, all: bool) returns u32
+    {
+        if all
+            return touch_stamp
+        var at touch_all
+        if (file as size_t) < touch_files.get_length()
+        {
+            if touch_files[file as size_t] > at
+                at := touch_files[file as size_t]
+        }
+        at
     }
 
     ; A step that changes nothing but the text of one run of an element:
@@ -2313,6 +2401,7 @@ define Session
             typed_state := 2
             spell_changed := 2
             changed_state := 2
+            touch_any()
         }
         0
     }
@@ -8934,6 +9023,7 @@ define Session
         typed_state := 2
         spell_changed := 2
         changed_state := 2
+        touch_any()
     }
 
     ; ---- origins ----

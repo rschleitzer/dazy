@@ -59,7 +59,7 @@
 // moment after the page was set (`blocks_wait`), not with every key, and
 // only for a page that says something else than before.
 import { load_fonts, load_images, draw_page } from './pages.mjs';
-import { page_blocks, write_blocks, unseen } from './blocks.mjs';
+import { page_blocks, pages_for, write_blocks, unseen } from './blocks.mjs';
 
 // the keyboard of a Mac names its larger steps with other keys (see #key)
 const MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '');
@@ -185,6 +185,8 @@ export class View {
     this.leaves = leaves;
     // the timer that waits before what the pages say is written anew
     this.blocks_timer = null;
+    // (how many pages were read for what they say, in all: a test counts by it)
+    this.blocks_worked = 0;
     // what the text area was given, or was last seen to hold
     this.said = { text: '', start: 0, end: 0, backward: false, breaks: [] };
     // where the caret stood when that was last said (see #tell)
@@ -688,7 +690,7 @@ export class View {
   // what blocks.mjs asks for. The nearest of an element and those it is in
   // says it; an item is as deep as it has items around it, a cell is in
   // the row and the table it is in.
-  async #roles(description) {
+  async #roles(description, worked = null) {
     const editor = this.editor, core = editor.core;
     const named = new Map();
     for (const known of Object.values(editor.lists ?? {})) named.set(known.item, 'item');
@@ -697,7 +699,9 @@ export class View {
     const found = new Map();
     if (named.size === 0) return found;
     const paragraphs = new Set();
-    for (const page of description.pages) {
+    // (of a view that draws what is near: the pages worked out for those)
+    for (const [p, page] of description.pages.entries()) {
+      if (worked && !worked.has(p)) continue;
       for (const line of page.lines || []) if (line[6] >= 0) paragraphs.add(line[6]);
       for (const [element, , , paragraph] of page.marks || []) if (paragraph === 1) paragraphs.add(element);
     }
@@ -725,10 +729,14 @@ export class View {
   async #blocks() {
     const description = this.editor.description;
     if (!description) return;
-    const roles = await this.#roles(description);
-    page_blocks(description, { role: element => roles.get(element) ?? null }).forEach((blocks, index) => {
+    // (a view that draws what is near says what is near: of a book, the
+    // blocks of a few pages and not of five hundred)
+    const only = this.watcher ? this.near : null;
+    const roles = await this.#roles(description, only ? pages_for(only, description.pages.length) : null);
+    this.blocks_worked += only ? pages_for(only, description.pages.length).size : description.pages.length;
+    page_blocks(description, { role: element => roles.get(element) ?? null, only }).forEach((blocks, index) => {
       const frame = this.frames[index];
-      if (!frame || !this.#is_near(index)) return;
+      if (!frame || !blocks || !this.#is_near(index)) return;
       const said = JSON.stringify(blocks);
       if (said === frame.said) return;
       frame.said = said;

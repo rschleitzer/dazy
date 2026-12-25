@@ -1123,27 +1123,53 @@ engine's, 14 the page's; 55 ms with a dictionary of its language -- where it
 was 1.1 s; twenty keys in a second and
 a half are one setting of a key. Such
 pages are what they are if the stylesheet makes of the new text what it
-made of the old: when the hand has rested for seven tenths of a second the
-whole document is set behind it, and says what they are (`Editor.loose`,
-`settle`). Held against each other, in `tests/web/keys.mjs`: 400 commands
+made of the old: when the hand has rested the whole document is set behind
+it, and says what they are (`Editor.loose`, `settle`). HOW LONG it must
+have rested is by what that setting costs, for a key that meets it waits
+for it, and a writer stops for a second between two words all the time:
+seven tenths of a second where the document is set in less than a fifth of
+one -- a letter is set in thirty milliseconds --, else four times the
+setting where only text was typed and twice where an element came or went
+(what counts on behind it is the old number until then), ten seconds at
+most (`rest_of` in `app/page/desk.mjs`, by `Editor.whole_ms`, what the
+last such setting took). In a book whose setting takes 1.6 s a key behind
+a second's rest waited 1.65 s for it; it is on the screen in 45 ms. And a
+change the engine answered by setting the whole document itself -- it
+does so to give its memory back, the first change of a session and one in
+five or six after it -- leaves nothing to settle. Held against each
+other, in `tests/web/keys.mjs`: 400 commands
 drawn by chance given to an editor whose engine keeps and to one whose
-engine sets the whole document every time -- the pages of 206 keys set
-from what was kept, and of 45 changes that were more than text, were the
-pages of the whole document 278 times of 304 before it was set (the
+engine sets the whole document every time -- the pages of 204 keys set
+from what was kept, and of 49 changes that were more than text, were the
+pages of the whole document 270 times of 306 before it was set (the
 others, each counted for every key until the document was set: the line
 of a chapter in the table of contents and the page it names, the number
 of an item behind one that came in, the text of a reference to a heading
-that changed, see below) and every time after it, and the
+that changed, the row of a cell that got its first character and is
+still marked as an element a paragraph was made for, see below) and
+every time after it, and the
 places kept with the pages were after every command those of every page
 worked out anew. A step taken back or taken again is
 such a key where it is text of one run that comes back -- the characters
 typed since the hand last rested go back in a tenth of a second and not in
-eight. A key that leaves an element without content, or gives an empty
-one its first character, is no such key: a stylesheet makes of an element
-without content another thing than of one with another text -- the cell
-of a table gets its paragraph from the rule of its row only while it
-holds text --, so that element is styled anew, as a change that is more
-than text. And a key that changes more than text -- the Enter key, a mark, an
+eight. A key that leaves an element without content is no such key: a
+stylesheet makes of an element without content another thing than of one
+with another text -- the cell of a table gets its paragraph from the rule
+of its row only while it holds text --, so that element is styled anew,
+as a change that is more than text, in what it is in. One that gives an
+empty element its first character is given to the engine as a key all the
+same: an engine of 2026-12-25 sets it from what it kept where the
+stylesheet made a paragraph for the empty element -- the first key
+behind the Enter key, 38 ms in a book of 558 pages where the whole book
+was set for it, 1.9 s --, and where it does not (a cell, the first
+paragraph of an item; any such key with an older engine) the element is
+styled anew like the one that was emptied. And the first character of a
+run that was empty beside other content -- before a phrase a paragraph
+begins with -- or of one that shows in pieces, which the engine does not
+set from its pages either, is said as the content of its element with no
+element come or gone (`changed`), and the engine makes that element
+anew: the whole document is set for a key only where the engine refuses
+that too. And a key that changes more than text -- the Enter key, a mark, an
 element that comes or goes, and such a step taken back -- is not the whole
 book set either: the core says what of the document is another (`changed`:
 the content of ONE element, and in it the elements that came, went or
@@ -1178,6 +1204,62 @@ hundreds makes a line more that moves lines to other pages, and takes twice
 as long as the others (127 ms where 17 pages are other); a text shown
 where the stylesheet makes a string of it (a title in the contents of some
 stylesheets) follows when the hand rests.
+
+**And the page does for a key what the key changed, not what the book
+is.** The engine sets a character typed into a book of 558 pages in 6 ms;
+the page around it took 180 more, in a book whose chapters are files of
+their own, and none of them for the key:
+ - **Which files would be written** is said after every command (the bar
+   says "changed"), and the core writes a file from the whole tree -- so
+   fifty files were written for every key, 150 ms. A step now says which
+   file it is written into where that is one file for certain -- the text
+   of a run, an attribute, a step among the content of an element in
+   which no element lies that is a file -- and "any of them" otherwise
+   (`Core.touched`: a number for each file that is another when the file
+   may be); the texts keep what they found of each file and have the core
+   write only one that was written into (`Texts.changed`). Asked as after
+   every key (`{ soon: true }`), a file that is changed already is not
+   written at all -- it is said changed, which a character typed and
+   erased again makes more than there is, and 400 ms after the last key
+   it is asked for sure.
+ - **What the pages say to a screen reader** was worked out for every
+   page, and written for those in sight: of a view that draws what is near
+   (`near`) only those pages are read, with the one before and the one
+   behind each (`only` of `page_blocks`: a word divided at the end of a
+   page is read on that page, a paragraph that goes on is said to).
+ - **A paragraph that went** was looked for on every page after every key;
+   it is looked for where a page that is other marked one before and does
+   not now. **The indexes of the elements** behind a paragraph that was
+   split are moved on the pages that name one of them, not on the three
+   hundred before it (`shift_page`). **Which runs of a line are places of
+   the document** is kept with the runs, and the lines of a page are
+   filled with theirs anew only where that changed: the page the key is
+   on.
+What is left of a key beside the engine's part is the places put
+together across the pages -- the maps of every element's runs, marks and
+lines, made for every key -- and the one page drawn. Measured in a headless
+Chrome at copies of two books, the caret in a paragraph of the middle,
+`view.run(() => editor.insert(c))` twenty times: the book of 558 pages in
+47 files (its engine 6 ms a key) 185 ms before and 22 after; the Enter
+key 300 and 130 (the engine's 90: the document written and read whole),
+the key behind it 190 to 275 and 22 to 33, two paragraphs made one 290
+and 125; a book of 275 pages (7 ms) 85 and 17, 147 and 76, 88 and 19,
+148 and 75. `tests/web/work.mjs` holds it by COUNT, which is the same on
+every machine: in a book of 67 pages in 49 files, held as the application
+holds one, a character, the Enter key, the key behind it, two paragraphs
+made one, a step taken back, a mark, the first character before a phrase
+-- for each the pages the engine says (one or two), the pages the
+geometry works out and those whose lines it fills (the same), the files
+written (one; none for a step of the caret, none for a key in a chapter
+that is changed already), the canvases drawn (no more than the pages
+said), the pages read for a screen reader (five), and never all the pages
+looked through; and after each of 110 commands drawn by chance -- among
+them a chapter that is a file taken out and brought back -- the files
+kept as changed are those found with every file written. Not here: the
+places across the pages are not kept from one key to the next; a file is written from the
+whole tree, not from its element; the first change of a session, and one
+in five or six, is a setting of the whole document in the engine, 1.7 s
+in that book.
 
 **The application's bar is out of the document type: every button is an
 element, by the name its declaration gives it** (`web/elements.mjs`). A

@@ -141,6 +141,13 @@ export class Core {
   // a file as it is to be written for the document as it stands
   file(file = 0) { return this.#said('dazy_file', [file]); }
   async file_changed(file) { return await this.#ask('dazy_file_changed', [file]) === 1; }
+  // A number that is another when a file may be written otherwise than
+  // when it was last asked -- so a file is written again (`file_bytes`:
+  // from the whole tree) only where a step was written into it: a book is
+  // fifty files, and a key is in one of them. Without a file: when any
+  // file may. It says more than there is (a step that moves an element
+  // which is a file says every file), never less.
+  touched(file = -1) { return this.#ask('dazy_touched', [file]); }
   // A FILE THAT IS ONE ELEMENT -- a chapter in a file of its own -- goes
   // where its element goes. The file an element is: its number, -1 for
   // an element that is none.
@@ -193,6 +200,16 @@ export class Core {
     return this.#one(async () => {
       const at = await this.#call('dazy_file', [file]);
       return this.library.bytes(at, await this.#call('dazy_length')).slice();
+    });
+  }
+  // ... and with them whether the file is of the document as it stands
+  // (`file_live`), from the one writing: { bytes, live }
+  file_written(file = 0) {
+    return this.#one(async () => {
+      const at = await this.#call('dazy_file', [file]);
+      const bytes = this.library.bytes(at, await this.#call('dazy_length')).slice();
+      const live = await this.#call('dazy_file_was_live', [file]);
+      return { bytes, live: live < 0 ? await this.#call('dazy_file_live', [file]) === 1 : live === 1 };
     });
   }
   // the value of an attribute, null for an element without it

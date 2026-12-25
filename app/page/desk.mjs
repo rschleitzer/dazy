@@ -76,6 +76,16 @@ const NOT_READ = /\.(pdf|rtf|fot|esis|zip|gz|tgz|wasm|o|a|dylib|so|exe|mp4|mov)$
 // whether a file of that name is one the page reads (Desk.files)
 export const is_read = path => !NOT_READ.test(path);
 
+// How long the hand must have rested before the whole document is set
+// behind it (Editor `settle`), in milliseconds: `whole` what such a
+// setting took last (null: not known), `more` whether an element came or
+// went since the last one. A key that meets the setting waits for it, so
+// the rest is a multiple of what it costs: seven tenths of a second where
+// that is no more -- a letter is set in thirty milliseconds --, four
+// settings where only text was typed, two where more changed (what counts
+// on behind a change is the old number until then), ten seconds at most.
+export const rest_of = (whole, more) => Math.max(700, Math.min(10000, Math.round((whole ?? 0) * (more ? 2 : 4))));
+
 export const same_bytes = (a, b) => {
   // (null: a file that is not there)
   if (a === null || b === null) return a === b;
@@ -298,6 +308,14 @@ export class Texts {
     this.left = new Map();
     // files named anew and not saved since: the name each lies under
     this.renamed = new Map();
+    // Whether a file is another than it lies there is KEPT (`#other`):
+    // of each file what was found, for which bytes lying there and at
+    // which number of the core (Core.touched) -- a file is written by
+    // the core from the whole tree, a book is fifty files, and `changed`
+    // is asked after every key. `written`: how many files the core was
+    // asked to write for it, in all (a test counts by it).
+    this.kept = [];
+    this.written = 0;
   }
 
   // the path in the directory of a path the core names
@@ -313,6 +331,7 @@ export class Texts {
     this.why = source;
     this.paths = [];
     this.lying = [];
+    this.kept = [];
     if (!source.held) {
       if (source.file !== undefined) this.why.path = this.#path(await this.core.file_path(source.file));
       return false;
@@ -353,6 +372,8 @@ export class Texts {
     this.left = new Map([...lay].filter(([, bytes]) => bytes !== null));
     this.paths = paths;
     this.lying = lying;
+    // (the files have other numbers)
+    this.kept = [];
   }
 
   // whether a file is written: it is another than it lies there, and a
@@ -363,13 +384,44 @@ export class Texts {
     return this.core.file_live(i);
   }
 
-  // the paths of the files that would be written
-  async changed() {
+  // ... the same, asked without the bytes: what was found is kept while
+  // the same bytes lie there and no step was written into the file since
+  // (a core that does not say so is asked every time). `soon`: a file
+  // that WAS another and was written into since is said to be another
+  // without being written -- a key in a chapter that is changed already
+  // --, which is more than there may be (a character typed and erased
+  // again leaves the file what it was): `unsure` then, until it is asked
+  // without `soon`.
+  async #other(i, soon) {
+    const stamp = typeof this.core.touched === 'function' ? await this.core.touched(i) : null;
+    const kept = this.kept[i];
+    if (stamp !== null && kept && kept.lying === this.lying[i]) {
+      if (kept.stamp === stamp && !(kept.unsure && !soon)) return kept.other;
+      if (soon && kept.other) { kept.stamp = stamp; kept.unsure = true; return true; }
+    }
+    this.written++;
+    let other;
+    if (typeof this.core.file_written === 'function') {
+      // (the bytes, and whether the file is the document's, of one writing)
+      const { bytes, live } = await this.core.file_written(i);
+      other = !(this.lying[i] !== null && same_bytes(bytes, this.lying[i])) && live;
+    } else other = await this.#to_write(i, await this.core.file_bytes(i));
+    this.kept[i] = { stamp, lying: this.lying[i], other, unsure: false };
+    return other;
+  }
+
+  // The paths of the files that would be written. With `soon`, for
+  // whoever asks after every key: never fewer than there are, and more
+  // only by a file that was among them and was written into since
+  // (`unsure()` says whether there is such a one; asked without `soon`
+  // when the hand rests, it is what it is).
+  async changed({ soon = false } = {}) {
     const out = [];
     for (let i = 0; i < this.paths.length; i++)
-      if (await this.#to_write(i, await this.core.file_bytes(i))) out.push(this.paths[i]);
+      if (await this.#other(i, soon)) out.push(this.paths[i]);
     return out;
   }
+  unsure() { return this.kept.some(kept => kept && kept.unsure); }
 
   // Every file that is another than it lies there is written. But a file
   // that is no longer what this page read or wrote -- another hand wrote

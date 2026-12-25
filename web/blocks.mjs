@@ -85,13 +85,40 @@ function between(before, behind) {
   return DIVIDERS.has(before.last.character) ? '' : '\n';
 }
 
-export function page_blocks(description, { role = () => null } = {}) {
+// The pages that are worked out for the pages wanted (`only` of
+// page_blocks): each of them, the page before it -- a paragraph that goes
+// on from there is `continued`, and a word divided there ends here -- and
+// the page behind it, which may begin with the rest of its last word.
+export function pages_for(only, count) {
+  const pages = new Set();
+  for (const index of only) for (const p of [index - 1, index, index + 1]) if (p >= 0 && p < count) pages.add(p);
+  return pages;
+}
+
+// `only`: the pages whose blocks are wanted (a set of their numbers from
+// 0) -- of a book a view shows a few, and working out all of them for
+// those is five hundred pages read. The list of a page that was not
+// worked out is null; what is said of a page wanted is what is said of it
+// with all pages worked out, but for a paragraph that goes on from
+// further back than the page before with no line on that one.
+export function page_blocks(description, { role = () => null, only = null } = {}) {
+  const worked = only ? pages_for(only, description.pages.length) : null;
   // the elements with characters set in no mode: one of them set in a
   // mode is on the page a second time
   const twice = new Set();
-  for (const page of description.pages)
-    for (const line of page.lines || [])
-      for (const run of line[5]) if (run[5] >= 0 && !run[7]) twice.add(run[5]);
+  // (for some pages alone: asked only of the elements those pages set in
+  // a mode, and of the whole document only where there is one)
+  let asked = null;
+  if (worked) {
+    asked = new Set();
+    for (const p of worked)
+      for (const line of description.pages[p].lines || [])
+        for (const run of line[5]) if (run[5] >= 0 && run[7]) asked.add(run[5]);
+  }
+  if (!asked || asked.size > 0)
+    for (const page of description.pages)
+      for (const line of page.lines || [])
+        for (const run of line[5]) if (run[5] >= 0 && !run[7] && (!asked || asked.has(run[5]))) twice.add(run[5]);
   const roles = new Map();
   const role_of = element => {
     if (!roles.has(element)) roles.set(element, role(element) ?? null);
@@ -100,7 +127,10 @@ export function page_blocks(description, { role = () => null } = {}) {
   const seen = new Set();
   // element -> its block on the page before, where that ended within a word
   let divided = new Map();
-  return description.pages.map(page => {
+  return description.pages.map((page, index) => {
+    // (a page that is not worked out: what the page behind it goes on
+    // from is not known)
+    if (worked && !worked.has(index)) { divided = new Map(); return null; }
     const blocks = [];
     let current = null, last = null;
     for (const line of page.lines || []) {

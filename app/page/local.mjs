@@ -49,7 +49,7 @@ import { Core, LOCKED, ATOMIC, REFUSED, INVALID } from './core.mjs';
 import { Session } from './engine.mjs';
 import { Editor, prolog_of, FILE_WHY } from './editor.mjs';
 import { View } from './view.mjs';
-import { Desk, Texts, Watch, is_read, fonts_wanted, patterns_wanted } from './desk.mjs';
+import { Desk, Texts, Watch, is_read, fonts_wanted, patterns_wanted, rest_of } from './desk.mjs';
 import { Outfit } from './outfit.mjs';
 import { EngineBeside } from './beside.mjs';
 import { bar } from './bar.mjs';
@@ -574,7 +574,7 @@ try {
     const held = await texts.begin();
     // (an element became a file of its own, or a file stopped being one)
     editor.on_files = how => texts.renew(how);
-    let changed = false, saving = false, resting = 0;
+    let changed = false, saving = false, resting = 0, surely = 0;
     // (what was said stays until the next key or button: `said_now`)
     let said_now = false;
     const save_button = document.getElementById('save'), undo_button = document.getElementById('undo'), redo_button = document.getElementById('redo');
@@ -655,16 +655,33 @@ try {
       }
       await show();
     };
+    let settled_changes = editor.changes;
     view.on_change = async () => {
       if (held && !saving) {
         // (a place made for what is typed next -- an element laid empty,
         // one parted at the caret -- is nothing changed: it goes again
         // where nothing is typed into it, and it is not written)
-        const now = await core.placed() ? changed : (await texts.changed()).length > 0;
+        // (asked after every key, so `soon`: a file that is changed
+        // already is not written again to say so -- and whether it still
+        // is, where a key may have made it what it was, is asked when the
+        // hand rests)
+        const now = await core.placed() ? changed : (await texts.changed({ soon: true })).length > 0;
         // (what was just said -- a taking in, a reason -- stays until the
         // next key or button)
         if (!said_now && (now !== changed || state.className === 'wrong')) { tell(now ? 'changed' : '', now ? 'changed' : ''); said_now = false; }
         changed = now;
+        clearTimeout(surely);
+        if (texts.unsure()) surely = setTimeout(() => {
+          // (behind the commands, and not as one: nothing is told of it but this)
+          view.busy = view.busy.then(async () => {
+            if (!held || saving || view.waiting > 0 || await core.placed()) return;
+            const sure = (await texts.changed()).length > 0;
+            if (sure === changed) return;
+            changed = sure;
+            if (!said_now) { tell(sure ? 'changed' : '', sure ? 'changed' : ''); said_now = false; }
+            await show();
+          }).catch(error => { console.error(error); });
+        }, 400);
       }
       await as_shown();
       await history_told();
@@ -673,8 +690,17 @@ try {
       // The pages of keys set from what the engine kept are what they are
       // if the stylesheet makes of the new text what it made of the old:
       // when the hand rests, the whole document is set, behind it.
+      // HOW LONG it must have rested is by what that setting costs: a key
+      // that meets it waits for it, and a writer stops for a second
+      // between two words all the time. Seven tenths of a second where
+      // the document is set in less than a fifth; else four times the
+      // setting where only text was typed (the pages are nearly always
+      // those of the whole setting already), twice where an element came
+      // or went (a number that counts on, a line of the contents may be
+      // the old one until then) -- ten seconds at most.
       clearTimeout(resting);
-      if (editor.loose) resting = setTimeout(() => { if (editor.loose && view.waiting === 0) view.run(() => editor.settle()); }, 700);
+      if (!editor.loose) settled_changes = editor.changes;
+      else resting = setTimeout(() => { if (editor.loose && view.waiting === 0) view.run(() => editor.settle()); }, rest_of(editor.whole_ms, editor.changes !== settled_changes));
     };
     save_button.addEventListener('mousedown', event => event.preventDefault());
     save_button.addEventListener('click', () => { save(); view.input.focus({ preventScroll: true }); });

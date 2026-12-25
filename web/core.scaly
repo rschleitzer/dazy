@@ -320,6 +320,14 @@ procedure dazy_file_live(file: i32) returns i32 mutable session extern {
     0
 }
 
+; the same of the file `dazy_file` wrote last, not written again: 1, 0;
+; -1 where it wrote another file last
+procedure dazy_file_was_live(file: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    session.file_was_live(file as u32)
+}
+
 ; A file that lies there becomes a part of the document at a place between
 ; elements: 0 and the files as they would then be are kept for
 ; `dazy_file_included`; 8 there is no such file; else as `dazy_file_split`.
@@ -343,6 +351,16 @@ procedure dazy_file_changed(file: i32) returns i32 mutable session extern {
     if session.file_changed(file as u32)
         return 1
     0
+}
+
+; A number that is another when a file may be written otherwise than when
+; it was last asked (Session.touches); with a file below 0, when any may
+procedure dazy_touched(file: i32) returns i32 mutable session extern {
+    if session = null
+        return 0 - 2
+    if file < 0
+        return session.touched(0, true) as i32
+    session.touched(file as u32, false) as i32
 }
 
 ; 1 and the value said if the element has the attribute, else 0

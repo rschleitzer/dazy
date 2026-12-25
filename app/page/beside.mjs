@@ -63,8 +63,8 @@ export class EngineBeside {
   }
 
   async set(args = []) {
-    const { status, stderr, head, count, changed } = await this.#ask({ set: args });
-    return { status, stdout: '', stderr, head, count, changed };
+    const { status, stderr, head, count, changed, laid } = await this.#ask({ set: args });
+    return { status, stdout: '', stderr, head, count, changed, laid };
   }
 
   // the stylesheet is another: the next set() reads it
@@ -75,12 +75,14 @@ export class EngineBeside {
   // the document changed, in the content of one element: set with what
   // the engine kept of the one before
   async change(args, said) {
-    const { status, stderr, head, count, changed, shift } = await this.#ask({ change: [args, said] });
-    return { status, stdout: '', stderr, head, count, changed, shift };
+    // (`whole`: the engine set the whole document in the place of the
+    // change, to give its memory back -- those are the document's pages)
+    const { status, stderr, head, count, changed, shift, laid, whole, resumed } = await this.#ask({ change: [args, said] });
+    return { status, stdout: '', stderr, head, count, changed, shift, laid, whole, resumed };
   }
 
   async type(element, from, count, text) {
-    const { status, stderr, head, count: pages, changed } = await this.#ask({ type: [element, from, count, text] });
-    return { status, stderr, head, count: pages, changed };
+    const { status, stderr, head, count: pages, changed, laid } = await this.#ask({ type: [element, from, count, text] });
+    return { status, stderr, head, count: pages, changed, laid };
   }
 }

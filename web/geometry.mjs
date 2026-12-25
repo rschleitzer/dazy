@@ -124,12 +124,20 @@ const LINKS = new WeakMap();
 // was kept of the page's places (`PARTS`) is moved with it: everything
 // in a part that is an element.
 const LINE_ELEMENTS = ['paragraph', 'made_for_paragraph', 'moded', 'empty', 'made_for', 'bare', 'stood', 'lone', 'note'];
+// (the highest index of an element a page names, kept by the page object
+// since it was last looked through: a page that names none at or behind
+// where elements came or went is not looked through for them -- in a
+// book, every page before the paragraph that was split)
+const HIGHEST = new WeakMap();
 export function shift_page(page, { at, was, now }) {
   const from = at + was, by = now - was;
-  let touched = false, gone = false;
+  const highest = HIGHEST.get(page);
+  if (highest !== undefined && highest < at) return;
+  let touched = false, gone = false, top = -1;
   const moved = e => {
-    if (e >= from) { touched = true; return e + by; }
-    if (e >= at) { touched = gone = true; return -1; }
+    if (e >= from) { touched = true; e += by; }
+    else if (e >= at) { touched = gone = true; return -1; }
+    if (e > top) top = e;
     return e;
   };
   for (const mark of page.marks || []) mark[0] = moved(mark[0]);
@@ -146,6 +154,7 @@ export function shift_page(page, { at, was, now }) {
     const name = op[op.length - 1];
     if (typeof name === 'string' && /^#e:\d+$/.test(name)) op[op.length - 1] = '#e:' + moved(Number(name.slice(3)));
   }
+  HIGHEST.set(page, top);
   const part = PARTS.get(page);
   if (!part || !places) return;
   // (an element that went, on a page that was not said: not to be -- the
@@ -277,7 +286,7 @@ function part_of(page, p, bare, stood, placed) {
     if (paragraph < 0 && moded >= 0 && l[7] !== 1 && line_runs.every(r => r[5] < 0 || r[4] < 1) && is_bare(moded)) line.lone = moded;
     for (const [rx, rwidth, op, char, count, element, offset, mode] of line_runs) {
       if (element < 0 || count < 1) { line.others.push({ x: rx, width: rwidth, text: op < 0 ? ' ' : count > 0 && typeof page.ops[op][6] === 'string' ? page.ops[op][6].slice(char, char + count) : '' }); continue; }
-      const run = { element, own: offset, count, line: at, local: at, x: rx, width: rwidth, op: op >= 0 ? page.ops[op] : null, char, mode: mode === 1, again: l[7] === 1, xs: null, taken: 0 };
+      const run = { element, own: offset, count, line: at, local: at, x: rx, width: rwidth, op: op >= 0 ? page.ops[op] : null, char, mode: mode === 1, again: l[7] === 1, xs: null, taken: 0, place: false };
       runs.push(run);
       if (!shown.has(element)) shown.set(element, []);
       shown.get(element).push(run);
@@ -309,7 +318,8 @@ function part_of(page, p, bare, stood, placed) {
   // (its place among `lines`) and where in it
   const calls = [];
   for (const [element, line, x] of page.calls || []) if (element >= 0 && here[line] !== undefined) calls.push([element, here[line], x]);
-  return { p, lines, runs, shown, begun, begins, starts, calls, asked, base: -1 };
+  // (`fresh`: the runs of its lines are still to be put into them)
+  return { p, lines, runs, shown, begun, begins, starts, calls, asked, base: -1, fresh: true };
 }
 
 // whether what a part asked is answered as it was
@@ -371,6 +381,14 @@ export class Geometry {
     this.kept = 0;
     // (a run is taken as a place in THIS geometry)
     this.taking = {};
+    // WHICH RUNS ARE PLACES IS KEPT WITH THE RUNS (`place`), and a line's
+    // runs are put into it anew only on a page where one of them became a
+    // place or stopped being one -- or that is new: a book has hundreds
+    // of thousands of runs, a key changes those of a page, and to go
+    // through all of them for it is most of what a key cost. `dirty`:
+    // those pages; `filled`: how many pages had their lines filled.
+    this.dirty = new Set();
+    this.filled = 0;
     const parts = [];
     description.pages.forEach((page, p) => {
       let part = fresh ? null : PARTS.get(page);
@@ -405,8 +423,6 @@ export class Geometry {
           if (!this.notes.has(line.note)) this.notes.set(line.note, []);
           this.notes.get(line.note).push(at);
         }
-        line.runs.length = 0;
-        line.others.length = line.literal;
         line.paragraph = line.made_for_paragraph;
         if (line.made) {
           // (a line the engine did not make, on a page without a line: as
@@ -440,9 +456,11 @@ export class Geometry {
       for (const [element, runs] of part.shown) {
         const all = shown.get(element);
         if (!all) shown.set(element, runs);
-        // (an element on a second page: a list of its own, the pages' stay)
-        else if (all.joined) for (const run of runs) all.push(run);
-        else { const joined = all.concat(runs); joined.joined = true; shown.set(element, joined); }
+        // (an element on a second page: a list of its own, the pages' stay
+        // -- and what a page kept of its showings while it had the
+        // element alone holds no longer)
+        else if (all.joined) { for (const run of runs) all.push(run); runs.placed = undefined; }
+        else { const joined = all.concat(runs); joined.joined = true; shown.set(element, joined); all.placed = undefined; runs.placed = undefined; }
       }
       for (const [element, local, x] of part.calls) if (!this.calls.has(element)) this.calls.set(element, { line: base + local, x });
       for (const [element, x, local, within] of part.starts) {
@@ -455,12 +473,19 @@ export class Geometry {
     this.#place(shown, starts);
     // the runs of the lines, in the order they are set in: those that are
     // places, and the others
-    const taking = this.taking, lines = this.lines;
-    for (const part of parts)
+    // (of a page that is new, or on which a run is a place that was none
+    // or the other way round: the others are as they were filled)
+    const lines = this.lines;
+    for (const part of parts) {
+      if (!part.fresh && !this.dirty.has(part.p)) continue;
+      part.fresh = false;
+      this.filled++;
+      for (const line of part.lines) { line.runs.length = 0; line.others.length = line.literal; }
       for (const run of part.runs) {
-        if (run.taken === taking) lines[run.line].runs.push(run);
+        if (run.place) lines[run.line].runs.push(run);
         else lines[run.line].others.push({ x: run.x, width: run.width, text: !run.op ? ' ' : typeof run.op[6] === 'string' ? run.op[6].slice(run.char, run.char + run.count) : '' });
       }
+    }
     // A paragraph made in a mode (a heading, which a stylesheet for books
     // sets in its place and in the contents): the element it was made for
     // has it where characters of the document have their place in its
@@ -524,7 +549,13 @@ export class Geometry {
   // become the runs of their lines and of the element.
   #place(shown, starts) {
     const before = (a, b) => a.line < b.line || (a.line === b.line && a.x < b.x);
-    const take = showing => {
+    // (a run that becomes a place, or is none any more: its page's lines
+    // are filled anew)
+    const lines = this.lines, dirty = this.dirty, taking = this.taking;
+    const be = (run, place) => { if (run.place !== place) { run.place = place; dirty.add(lines[run.line].page); } };
+    // `all`: every run that shows the element -- those of its other
+    // showings are no places. Answers the element's runs.
+    const take = (showing, all) => {
       for (const run of showing.runs) {
         // the edges of its characters, the count + 1 of them (worked out
         // once for a run: they are the page's)
@@ -537,14 +568,18 @@ export class Geometry {
             for (let i = 0; i <= run.count; i++) run.xs.push(run.x + Math.round(run.width * i / run.count));
           }
         }
-        run.taken = this.taking;
+        run.taken = taking;
+        be(run, true);
       }
+      for (const run of all) if (run.taken !== taking) be(run, false);
       // the element's runs, in the order of its own characters (as they
       // are set, most of the time: then they are the showing's)
       const runs = showing.runs;
       let ordered = true;
       for (let i = 1; i < runs.length && ordered; i++) ordered = runs[i - 1].own <= runs[i].own;
-      this.runs.set(runs[0].element, ordered ? runs : runs.slice().sort((a, b) => a.own - b.own));
+      const own = ordered ? runs : runs.slice().sort((a, b) => a.own - b.own);
+      this.runs.set(runs[0].element, own);
+      return own;
     };
     // how the places were found, in elements: shown once; shown again only
     // in lines set again; one showing not in a mode; the one between its
@@ -558,7 +593,16 @@ export class Geometry {
       // that page's, and kept with it: `placed`)
       let placed = runs.joined ? undefined : runs.placed;
       if (placed) for (const showing of placed.left) showing.line = showing.runs[0].line;
-      else {
+      // (an element this page has alone, with one showing that can be its
+      // place, taken before: its runs are places already and the others
+      // none -- nothing is gone through for it)
+      if (placed && placed.settled) {
+        if (placed.how) this.found[placed.how]++;
+        this.runs.set(element, placed.own);
+        begins.set(element, placed.left[0]);
+        continue;
+      }
+      if (!placed) {
         const showings = [];
         let last = null;
         for (const run of runs) {
@@ -579,7 +623,8 @@ export class Geometry {
       }
       if (placed.how) this.found[placed.how]++;
       if (placed.left.length === 1) {
-        take(placed.left[0]);
+        placed.own = take(placed.left[0], runs);
+        if (!runs.joined) placed.settled = true;
         begins.set(element, placed.left[0]);
       } else waiting.set(element, placed.left);
     }
@@ -618,7 +663,7 @@ export class Geometry {
         chosen = showings[0];
         if (to) for (const s of showings) if (Math.abs(s.line - to.line) < Math.abs(chosen.line - to.line)) chosen = s;
       }
-      take(chosen);
+      take(chosen, shown.get(element));
       begins.set(element, chosen);
       chosen_for.set(element, chosen);
     }

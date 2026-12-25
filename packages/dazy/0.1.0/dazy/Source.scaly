@@ -1446,6 +1446,72 @@ define Source
         n_held[n as size_t]
     }
 
+    ; ---- which file a change is written into ----
+    ;
+    ; A file is written from the whole tree, and a book is fifty files: to
+    ; say after every key which of them is another than it lies there,
+    ; all would be written. So a step says which file it is written into,
+    ; where that is one file for certain -- and "any of them" where it
+    ; is not.
+
+    ; whether every file but the document's own is one element: what is
+    ; read from a file that holds more is written where it stands, and
+    ; which file that is, is not asked here
+    function whole_files(this: Source) returns bool
+    {
+        var g: size_t 1
+        while g < m_root.get_length()
+        {
+            if m_root[g] = NONE
+                return false
+            g := g + 1
+        }
+        true
+    }
+
+    ; the file the content of a node of the document is written into: the
+    ; one its nearest element at or above it is, that is a file; the
+    ; document's own, 0, where none is
+    function written_in(this: Source, n: u32) returns u32
+    {
+        var k n
+        while k <> NONE
+        {
+            let g module_of(k)
+            if g <> 0
+                return g
+            k := tree.parent_of(k)
+        }
+        0
+    }
+
+    ; whether an element that is a file lies IN a node (the node itself is
+    ; none of them), or in no document -- taken out, and a step may bring
+    ; it back: then a step at that node may be the reference to a file
+    ; coming or going, and a file being the document's or not
+    function files_within(this: Source, h: u32) returns bool
+    {
+        var g: size_t 1
+        while g < m_root.get_length()
+        {
+            let r m_root[g]
+            if (r <> NONE) && holds(r)
+            {
+                if tree.in_document(r) = false
+                    return true
+                var k tree.parent_of(r)
+                while k <> NONE
+                {
+                    if k = h
+                        return true
+                    k := tree.parent_of(k)
+                }
+            }
+            g := g + 1
+        }
+        false
+    }
+
     ; ---- a file more, a file less ----
 
     ; The file an element is, where it is all a file holds: 0 for none.

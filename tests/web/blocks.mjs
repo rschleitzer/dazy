@@ -234,6 +234,19 @@ let sheet_editor = null, sheet_core = null;
   const bare = page_blocks(editor.description);
   check(show(all(bare).map(b => b.text)) === show(all(pages).map(b => b.text).filter(t => t !== '')) && all(bare).every(b => b.kind === 'paragraph'),
     'without anything said of its elements the document is not read as paragraphs with the same text');
+  // some pages alone (`only`): each says what it says with all of them
+  // worked out -- the paragraph over the pages, the word divided at the
+  // end of one, the title read once --, and of the others only the two
+  // beside it are worked out
+  let apart = 0;
+  for (let p = 0; p < pages.length; p++) {
+    const some = page_blocks(editor.description, { role, only: new Set([p]) });
+    if (show(some[p]) !== show(pages[p])) apart++;
+    if (some.some((blocks, q) => (blocks === null) !== (q < p - 1 || q > p + 1))) apart++;
+  }
+  const two = page_blocks(editor.description, { role, only: new Set([0, pages.length - 1]) });
+  check(apart === 0 && pages.length >= 2 && show(two[0]) === show(pages[0]) && show(two[pages.length - 1]) === show(pages[pages.length - 1]),
+    `a page asked for alone says what it says among all ${pages.length}, and only the pages beside it are worked out with it: ${apart} not`);
 }
 {
   // the title in the header only: read there, where it is on the page -- on every page it is on
@@ -271,6 +284,8 @@ let written_cases = 0;
     { lines: [[10, 5, ['national', 5, 10], [null, 5, 18], ['rest', 5, 19]]] }]);
   expect(divided, [['The international'], ['rest']], 'a word divided over two pages');
   check(page_blocks(divided)[1][0].continued && !page_blocks(divided)[0][0].continued, 'the part on the second page is not said to go on');
+  expect(divided, [['The international'], ['rest']], 'a word divided over two pages, the first asked for alone', { only: new Set([0]) });
+  expect(divided, [['The international'], ['rest']], 'a word divided over two pages, the second asked for alone', { only: new Set([1]) });
   // ... and where the next page has only the rest of the word, it has no block
   expect(written([{ lines: [[10, 5, ['inter', 5, 0], ['-', -1, 0]]] }, { lines: [[10, 5, ['national', 5, 6]]] }]), [['international'], []], 'a word divided over two pages, the second with nothing else');
   // ... and only the page behind takes part: a paragraph that turns up again later is not given what an earlier page lacked

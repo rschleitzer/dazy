@@ -307,6 +307,14 @@ export class Editor {
     this.settings = 0;
     this.keys = 0;
     this.changes = 0;
+    // (how often all the pages were looked through for a paragraph that
+    // went: a test counts by it)
+    this.looked = 0;
+    // how long the last setting of the whole document took, with an
+    // engine that keeps (milliseconds; null before one): whoever sets the
+    // document when the hand rests (`settle`) knows by it what a key
+    // waits that meets the setting
+    this.whole_ms = null;
     this.blocks_told = null;
   }
 
@@ -348,19 +356,25 @@ export class Editor {
   }
 
   // Whether the one run of text that changed (Core.typed) left its
-  // element without content, or was all it had: then what the engine is
-  // told to set again -- the element, as one that went and came in what
-  // it is in ({ parent, at, was, now }, as Core.changed says it). null
-  // for a text that is another text.
+  // element WITHOUT CONTENT, or was all it has now. What a stylesheet
+  // makes of an element without content is not what it makes of one with
+  // another text -- the cell of a table gets its paragraph from the rule
+  // of its row only while it holds text --, so such an element is not set
+  // by itself: `how` is what the engine is told to set again -- the
+  // element as one that went and came IN WHAT IT IS IN ({ parent, at,
+  // was, now }, as Core.changed says a change). `filled`: it had none and
+  // has its first text (false: it has none any more). null for a text
+  // that is another text.
   async #emptied(typed) {
     const node = await this.core.element_node(typed.element);
     if (node < 0) return null;
     const first = await this.core.first(node);
-    const was_all = first >= 0 && typed.from === 0 && typed.count === 0 && await this.core.kind(first) === 3 && await this.core.next(first) < 0 && await this.core.characters(first) <= typed.text.length;
-    if (first >= 0 && !was_all) return null;
+    // (all it has: one text, no longer than what was typed, where none stood)
+    const filled = first >= 0 && typed.from === 0 && typed.count === 0 && await this.core.kind(first) === 2 && await this.core.next(first) < 0 && await this.core.characters(first) <= Array.from(typed.text).length;
+    if (first >= 0 && !filled) return null;
     const parent = await this.core.parent(node);
     if (await this.core.kind(parent) !== 1) return null;
-    return { parent: await this.core.element_index(parent), at: typed.element, was: 1, now: 1 };
+    return { filled, how: { parent: await this.core.element_index(parent), at: typed.element, was: 1, now: 1 } };
   }
 
   // The document as it stands, set.
@@ -382,12 +396,15 @@ export class Editor {
     const keeps = typeof this.engine.set === 'function';
     if (keeps && this.synced && !whole) {
       const typed = await this.core.typed();
-      // (an element that has no content any more, or had none: what a
-      // stylesheet makes of an element without content is not what it
-      // makes of one with another text -- it is styled anew, in what it
-      // is in)
-      const emptied = typed !== null && typed !== 'more' && typeof this.engine.change === 'function' ? await this.#emptied(typed) : null;
-      if (typed !== null && typed !== 'more' && emptied === null) {
+      const run = typed !== null && typed !== 'more';
+      // (An element that has no content any more is styled anew, in what
+      // it is in. One that had none and has its first text is given to
+      // the engine as a key all the same: an engine of 2026-12-25 sets it
+      // from what it kept where the stylesheet made a paragraph for the
+      // empty element -- the first key behind the Enter key --, and says
+      // 'whole' where it did not: a cell, the first paragraph of an item.)
+      const emptied = run && typeof this.engine.change === 'function' ? await this.#emptied(typed) : null;
+      if (run && (emptied === null || emptied.filled)) {
         const set = await this.engine.type(typed.element, typed.from, typed.count, typed.text);
         if (set.status === 0) {
           await this.core.typed_begin();
@@ -404,7 +421,15 @@ export class Editor {
       // More than text, but the content of one element and nothing else:
       // the engine sets the changed document with what it kept of the one
       // before -- what is not in that element is taken as it was made.
-      const changed = emptied ?? (typed === 'more' && typeof this.engine.change === 'function' ? await this.core.changed() : null);
+      // And TEXT THE ENGINE DOES NOT SET FROM ITS PAGES: an element left
+      // without content or given its first, said as that element come
+      // anew in what it is in; and the first character of a run that was
+      // empty beside other content (before a phrase a paragraph begins
+      // with), a run that shows in pieces -- the core says such a change
+      // as the content of its element with no element come or gone, and
+      // the engine makes that element anew. The whole document is set
+      // only where the engine refuses that too.
+      const changed = emptied ? emptied.how : (typed !== null && typeof this.engine.change === 'function' ? await this.core.changed() : null);
       if (changed !== null && changed !== 'more') {
         const xml = await this.core.xml();
         this.engine.files.write(`${this.work}/dazy-document.xml`, this.prolog + xml + '\n');
@@ -412,7 +437,10 @@ export class Editor {
         if (set.status === 0 && !set.stderr) {
           this.text = xml;
           await this.core.typed_begin();
-          this.loose = true;
+          // (an engine that gave its memory back by setting the document
+          // whole in the place of the change says so: those are the
+          // pages of the document, and nothing is left to settle)
+          this.loose = set.whole !== true;
           this.changes++;
           await this.#take(set, false);
           return;
@@ -434,9 +462,11 @@ export class Editor {
     this.loose = false;
     this.settings++;
     if (keeps) {
+      const began = Date.now();
       const set = await this.engine.set(args);
       if (set.status !== 0 || set.stderr) throw new Error(`the engine did not set the document: status ${set.status}\n${set.stderr}`);
       await this.#take(set, true);
+      this.whole_ms = Date.now() - began;
       return;
     }
     const { status, stderr } = await this.engine.run(args);
@@ -486,7 +516,12 @@ export class Editor {
       const of = set => new Set(Array.from(set, moved).filter(e => e >= 0));
       this.blocks_told = { seen: of(told.seen), bare: of(told.bare), stood, moded: of(told.moded), lone: of(told.lone) };
     }
+    // (what the pages that are other marked as paragraphs before, as the
+    // elements are counted now: of those alone a paragraph may have gone)
+    const marked = whole ? null : new Set();
+    const now_at = set.shift && !whole ? (({ at, was, now }) => e => e >= at + was ? e + now - was : e >= at ? -1 : e)(set.shift) : e => e;
     for (const [number, bytes] of set.changed) {
+      if (marked && pages[number]) for (const mark of pages[number].marks || []) if (mark[3] === 1 && now_at(mark[0]) >= 0) marked.add(now_at(mark[0]));
       pages[number] = JSON.parse(DECODER.decode(bytes));
       // (a page of the description, as one that came with all the others)
       delete pages[number].page;
@@ -499,7 +534,7 @@ export class Editor {
     }
     this.description = { ...head, pages };
     this.synced = true;
-    await this.#placed(whole ? pages : other, whole);
+    await this.#placed(whole ? pages : other, whole, marked);
   }
 
   // The places of the pages: what makes a paragraph the stylesheet
@@ -507,7 +542,7 @@ export class Editor {
   // core is told (of the pages given: all of them, or those that are
   // other); those of them without content are lines of their own all the
   // same (Geometry).
-  async #placed(pages, whole) {
+  async #placed(pages, whole, marked = null) {
     if (whole) this.blocks_told = { seen: new Set(), bare: new Set(), stood: new Map(), moded: new Set(), lone: new Set() };
     const { seen, bare, stood, moded, lone } = this.blocks_told;
     const asked = new Set(), newly = [];
@@ -524,10 +559,19 @@ export class Editor {
       }
     // (and what no page marks as a paragraph any more is none: an element
     // whose content went, where the stylesheet makes none for it then)
+    // (`marked`: what the pages given marked before they were other --
+    // only one of those can have lost its paragraph, and all the pages
+    // are looked through only where one of them is marked on none of the
+    // pages given: a key in a book is one page, and not five hundred)
     if (!whole) {
-      const now = new Set();
-      for (const page of this.description.pages) for (const mark of page.marks || []) if (mark[3] === 1) now.add(mark[0]);
-      for (const element of [...seen]) if (!now.has(element)) { seen.delete(element); bare.delete(element); stood.delete(element); }
+      let lost = false;
+      if (marked) { for (const element of marked) if (seen.has(element) && !asked.has(element)) { lost = true; break; } }
+      if (!marked || lost) {
+        const now = new Set();
+        for (const page of this.description.pages) for (const mark of page.marks || []) if (mark[3] === 1) now.add(mark[0]);
+        for (const element of [...seen]) if (!now.has(element)) { seen.delete(element); bare.delete(element); stood.delete(element); }
+        this.looked++;
+      }
     }
     // (a paragraph set for an element that holds an empty one and nothing
     // before it -- a note with a paragraph that is still to be written --
