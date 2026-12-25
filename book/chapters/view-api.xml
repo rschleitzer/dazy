@@ -10,7 +10,7 @@
     <title>Making a View</title>
     <programlisting>const view = new View(editor, container, { scale, bytes_of, label, page_label, announce, roles, blocks_wait, patience });
 await view.refresh();</programlisting>
-    <para><indexterm><primary>View (class)</primary><secondary>options</secondary></indexterm><code>container</code> is an element of your page. The view
+    <para><indexterm><primary><code>View</code> (class)</primary><secondary>options</secondary></indexterm><code>container</code> is an element of your page. The view
       puts into it a frame for every page of the document with a canvas
       in it, the caret, the text area that takes the keys, and an element
       that is read out when it changes. It makes the container positioned
@@ -57,7 +57,7 @@ await view.refresh();</programlisting>
         </tbody>
       </tgroup>
     </informaltable>
-    <para><indexterm><primary>run()</primary></indexterm>Of the view itself a page uses: <code>run(command)</code>
+    <para><indexterm><primary><code>run()</code></primary></indexterm>Of the view itself a page uses: <code>run(command)</code>
       (<xref linkend="editor-api-order"/>), <code>refresh()</code>,
       <code>input</code> (the text area: give it the focus back after a
       button of yours took a click, with
@@ -71,7 +71,7 @@ await view.refresh();</programlisting>
 
   <section xml:id="view-listen">
     <title>What a Page Listens To</title>
-    <para><indexterm><primary>View (class)</primary><secondary>listeners</secondary></indexterm>Each of these is a property of the view that a page sets to a
+    <para><indexterm><primary><code>View</code> (class)</primary><secondary>listeners</secondary></indexterm>Each of these is a property of the view that a page sets to a
       function. All are null to begin with, and for most of them the
       view leaves the key or the click to the browser while nobody
       listens.</para>
@@ -86,47 +86,47 @@ await view.refresh();</programlisting>
         </thead>
         <tbody>
           <row>
-            <entry><code>on_change(view)</code><indexterm><primary>on_change()</primary></indexterm></entry>
+            <entry><code>on_change(view)</code><indexterm><primary><code>on_change()</code></primary></indexterm></entry>
             <entry>after every command, when the screen is up to date</entry>
             <entry>nothing</entry>
           </row>
           <row>
-            <entry><code>on_refused({ reason, detail, node, missed, name })</code><indexterm><primary>on_refused()</primary></indexterm></entry>
+            <entry><code>on_refused({ reason, detail, node, missed, name })</code><indexterm><primary><code>on_refused()</code></primary></indexterm></entry>
             <entry>when a command was refused by the document; <code>name</code> is the element that was in the way</entry>
             <entry>a refusal is silent</entry>
           </row>
           <row>
-            <entry><code>on_unset({ messages, back })</code><indexterm><primary>on_unset()</primary></indexterm></entry>
+            <entry><code>on_unset({ messages, back })</code><indexterm><primary><code>on_unset()</code></primary></indexterm></entry>
             <entry>when a command left a document the engine did not set; the view has taken it back (<code>back</code>) and gives the engine's messages</entry>
             <entry>the error goes to the console, and the page keeps its old pages over a changed document</entry>
           </row>
           <row>
-            <entry><code>on_find(selected)</code><indexterm><primary>on_find()</primary></indexterm></entry>
+            <entry><code>on_find(selected)</code><indexterm><primary><code>on_find()</code></primary></indexterm></entry>
             <entry>for <keycap>Ctrl</keycap>+<keycap>F</keycap>, with the text that is selected</entry>
             <entry>the key is the browser's</entry>
           </row>
           <row>
-            <entry><code>on_misspelled({ word, suggestions, x, y, keyboard })</code><indexterm><primary>on_misspelled()</primary></indexterm></entry>
+            <entry><code>on_misspelled({ word, suggestions, x, y, keyboard })</code><indexterm><primary><code>on_misspelled()</code></primary></indexterm></entry>
             <entry>for the context menu on a misspelled word, which is selected then</entry>
             <entry>the menu is the browser's</entry>
           </row>
           <row>
-            <entry><code>on_atom({ node, x, y, keyboard })</code><indexterm><primary>on_atom()</primary></indexterm></entry>
+            <entry><code>on_atom({ node, x, y, keyboard })</code><indexterm><primary><code>on_atom()</code></primary></indexterm></entry>
             <entry>for a plain click on an element that comes and goes as a whole, and for <keycap>F2</keycap> or <keycap>Alt</keycap>+<keycap>Enter</keycap> at one</entry>
             <entry>the click selects it and no more; the keys do nothing</entry>
           </row>
           <row>
-            <entry><code>on_context({ x, y, keyboard })</code><indexterm><primary>on_context()</primary></indexterm></entry>
+            <entry><code>on_context({ x, y, keyboard })</code><indexterm><primary><code>on_context()</code></primary></indexterm></entry>
             <entry>for the context menu anywhere else on a page; the caret was put there</entry>
             <entry>the menu is the browser's</entry>
           </row>
           <row>
-            <entry><code>on_between({ holder, at, within, before, behind, x, y, keyboard, typed })</code><indexterm><primary>on_between()</primary></indexterm></entry>
+            <entry><code>on_between({ holder, at, within, before, behind, x, y, keyboard, typed })</code><indexterm><primary><code>on_between()</code></primary></indexterm></entry>
             <entry>for <keycap>Enter</keycap> with the caret between elements, and with <code>typed</code> for text typed there</entry>
             <entry><keycap>Enter</keycap> begins a paragraph there; text is refused</entry>
           </row>
           <row>
-            <entry><code>on_address({ address, x, y })</code><indexterm><primary>on_address()</primary></indexterm></entry>
+            <entry><code>on_address({ address, x, y })</code><indexterm><primary><code>on_address()</code></primary></indexterm></entry>
             <entry>when a link that was followed leaves the document; the view opens nothing itself</entry>
             <entry>nothing</entry>
           </row>
@@ -146,7 +146,7 @@ await view.refresh();</programlisting>
       them.</para>
     <section xml:id="view-links">
       <title>Following Links</title>
-      <para><indexterm><primary>View (class)</primary><secondary>links followed</secondary></indexterm>A view follows links only when told:</para>
+      <para><indexterm><primary><code>View</code> (class)</primary><secondary>links followed</secondary></indexterm>A view follows links only when told:</para>
       <programlisting>view.links = true;
 view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener'); };</programlisting>
       <para>Then a click with the command key goes where the link at
@@ -190,7 +190,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
       (<xref linkend="pieces-second"/>).</para>
     <variablelist>
       <varlistentry>
-        <term><code>bar(element, editor, view, handles, told, { history })</code><indexterm><primary>bar()</primary></indexterm></term>
+        <term><code>bar(element, editor, view, handles, told, { history })</code><indexterm><primary><code>bar()</code></primary></indexterm></term>
         <listitem>
           <para>The bar made of the handles (<filename>bar.mjs</filename>):
             a button for every mark, a list for those of
@@ -205,7 +205,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>element_bar(element, editor, view, told, { handles, history, path, tips, icons })</code><indexterm><primary>element_bar()</primary></indexterm></term>
+        <term><code>element_bar(element, editor, view, told, { handles, history, path, tips, icons })</code><indexterm><primary><code>element_bar()</code></primary></indexterm></term>
         <listitem>
           <para>The bar made of the document type
             (<filename>elements.mjs</filename>): the elements the
@@ -229,7 +229,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
   <section xml:id="view-path">
     <title>The Path</title>
     <programlisting>const path = path_bar(element, editor, view, told, { asked, used, selected, over, tips });</programlisting>
-    <para><indexterm><primary>path</primary></indexterm><indexterm><primary>path_bar()</primary></indexterm>The row that names the elements the caret is in, from the
+    <para><indexterm><primary>path</primary></indexterm><indexterm><primary><code>path_bar()</code></primary></indexterm>The row that names the elements the caret is in, from the
       document element down, with <guibutton>insert …</guibutton> for
       the catalogue of the caret (<filename>path.mjs</filename>). The
       pointer over a name draws that element's extent on the pages; a
@@ -248,7 +248,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
         </thead>
         <tbody>
           <row>
-            <entry><code>asked</code><indexterm><primary>asked (handle)</primary></indexterm></entry>
+            <entry><code>asked</code><indexterm><primary><literal>asked</literal> (handle)</primary></indexterm></entry>
             <entry><literal>{ element: [attribute, …] }</literal>: attributes an element is asked for when it comes in although its declaration does not demand them.</entry>
           </row>
           <row>
@@ -285,7 +285,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
     <title>The Tree, the Menu of a Word, the Find Bar</title>
     <variablelist>
       <varlistentry>
-        <term><code>tree_panel(element, editor, view, told, { most, hands })</code><indexterm><primary>tree_panel()</primary></indexterm></term>
+        <term><code>tree_panel(element, editor, view, told, { most, hands })</code><indexterm><primary><code>tree_panel()</code></primary></indexterm></term>
         <listitem>
           <para>The structure, level by level
             (<filename>tree.mjs</filename>): a row an element with the
@@ -299,7 +299,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>words(menu, editor, view, { learned, more })</code><indexterm><primary>words()</primary></indexterm></term>
+        <term><code>words(menu, editor, view, { learned, more })</code><indexterm><primary><code>words()</code></primary></indexterm></term>
         <listitem>
           <para>The menu of a misspelled word
             (<filename>words.mjs</filename>) in an element of yours,
@@ -311,7 +311,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>finder(element, editor, view)</code><indexterm><primary>finder()</primary></indexterm></term>
+        <term><code>finder(element, editor, view)</code><indexterm><primary><code>finder()</code></primary></indexterm></term>
         <listitem>
           <para>The bar to find and replace
             (<filename>find.mjs</filename>) in an element of yours that
@@ -323,7 +323,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
 
   <section xml:id="view-hints">
     <title>Hints, Tips and Icons</title>
-    <para><indexterm><primary>hints_of()</primary></indexterm><filename>hints.mjs</filename> reads the hints of a document
+    <para><indexterm><primary><code>hints_of()</code></primary></indexterm><filename>hints.mjs</filename> reads the hints of a document
       type from a core that has the document open; <xref
       linkend="hints-reference"/> has the vocabulary.</para>
     <programlisting>await core.open('memo.xml', { declaration: 'xml.dcl' });

@@ -10,7 +10,7 @@
 
   <section xml:id="editor-api-node">
     <title>An Editor Under Node</title>
-    <para><indexterm><primary>Editor (class)</primary><secondary>under node</secondary></indexterm>The memo of <xref linkend="setup-example"/> again, in a
+    <para><indexterm><primary><code>Editor</code> (class)</primary><secondary>under node</secondary></indexterm>The memo of <xref linkend="setup-example"/> again, in a
       directory <filename>memo</filename> beside the built pieces:</para>
     <programlisting>@@file 21-editor-api/memo-node.mjs@@</programlisting>
     <para>Run with node 22, it prints</para>
@@ -42,7 +42,7 @@
             <entry>The two libraries, each made with its files (<xref linkend="pieces-files"/>).</entry>
           </row>
           <row>
-            <entry><code>prolog</code><indexterm><primary>prolog</primary></indexterm></entry>
+            <entry><code>prolog</code><indexterm><primary><code>prolog</code></primary></indexterm></entry>
             <entry>What stands before the document element, given to the engine with every setting; <code>prolog_of(text)</code> cuts it from a file's text. A property too: set it anew when the file was read again.</entry>
           </row>
           <row>
@@ -64,7 +64,7 @@
         </tbody>
       </tgroup>
     </informaltable>
-    <para><indexterm><primary>Editor (class)</primary><secondary>options</secondary></indexterm>Every other option is a handle, with the name and the form it
+    <para><indexterm><primary><code>Editor</code> (class)</primary><secondary>options</secondary></indexterm>Every other option is a handle, with the name and the form it
       has in a handles file (<xref linkend="handles"/>):
       <code>paragraph</code>, <code>enter</code>, <code>verbatim</code>,
       <code>line_break</code>, <code>blocks</code>, <code>marks</code>,
@@ -85,12 +85,12 @@
       <literal>bar</literal> is the application's own.</para>
     <section xml:id="editor-api-modes">
       <title>Three Switches: <code>stops</code>, <code>exact</code> and <code>written</code></title>
-      <para><indexterm><primary>Editor (class)</primary><secondary>switches</secondary></indexterm>All three are off unless given, and all were added for the
+      <para><indexterm><primary><code>Editor</code> (class)</primary><secondary>switches</secondary></indexterm>All three are off unless given, and all were added for the
         application, which switches them on. The first two change what a
         step of the caret is, so decide early.</para>
       <variablelist>
         <varlistentry>
-          <term><code>stops</code><indexterm significance="preferred"><primary>stops (switch of the editor)</primary></indexterm></term>
+          <term><code>stops</code><indexterm significance="preferred"><primary><code>stops</code> (switch of the editor)</primary></indexterm></term>
           <listitem>
             <para>Off, a step out of a paragraph goes into the next one,
               as in a word processor. On, it rests at the place between
@@ -100,7 +100,7 @@
           </listitem>
         </varlistentry>
         <varlistentry>
-          <term><code>exact</code><indexterm significance="preferred"><primary>exact (switch of the editor)</primary></indexterm></term>
+          <term><code>exact</code><indexterm significance="preferred"><primary><code>exact</code> (switch of the editor)</primary></indexterm></term>
           <listitem>
             <para>Where an element in a line begins or ends, one point of
               the page is several places of the document. Off, the caret
@@ -114,7 +114,7 @@
           </listitem>
         </varlistentry>
         <varlistentry>
-          <term><code>written</code><indexterm><primary>written (switch of the editor)</primary></indexterm></term>
+          <term><code>written</code><indexterm><primary><code>written</code> (switch of the editor)</primary></indexterm></term>
           <listitem>
             <para>An element that comes and goes as a whole and has no
               character of its own, a reference for example, shows text
@@ -133,7 +133,7 @@
     <title>Opening and Setting</title>
     <variablelist>
       <varlistentry>
-        <term><code>open(path)</code><indexterm><primary>open()</primary></indexterm></term>
+        <term><code>open(path)</code><indexterm><primary><code>open()</code></primary></indexterm></term>
         <listitem>
           <para>Opens the document, sets it, and puts the caret before
             its first character. Answers
@@ -157,7 +157,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>set({ whole })</code><indexterm><primary>set()</primary></indexterm>, <code>fresh()</code><indexterm><primary>fresh()</primary></indexterm></term>
+        <term><code>set({ whole })</code><indexterm><primary><code>set()</code></primary></indexterm>, <code>fresh()</code><indexterm><primary><code>fresh()</code></primary></indexterm></term>
         <listitem>
           <para>Every command that changed the document sets it; a page
             rarely calls <code>set</code> itself. <code>fresh()</code>
@@ -166,7 +166,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>settle()</code><indexterm significance="preferred"><primary>settle()</primary></indexterm>, <code>loose</code></term>
+        <term><code>settle()</code><indexterm significance="preferred"><primary><code>settle()</code></primary></indexterm>, <code>loose</code></term>
         <listitem>
           <para>With an engine that keeps its pages:
             <code>loose</code> is true while the pages are those of keys
@@ -176,21 +176,21 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>restyle()</code><indexterm><primary>restyle()</primary></indexterm></term>
+        <term><code>restyle()</code><indexterm><primary><code>restyle()</code></primary></indexterm></term>
         <listitem>
           <para>The stylesheet was written anew among the engine's
             files: it is read again and the document set with it.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>pdf()</code><indexterm><primary>pdf()</primary></indexterm></term>
+        <term><code>pdf()</code><indexterm><primary><code>pdf()</code></primary></indexterm></term>
         <listitem>
           <para>The document as it stands as the bytes of a PDF, written
             by the same engine with the same stylesheet.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>rest()</code><indexterm><primary>rest()</primary></indexterm></term>
+        <term><code>rest()</code><indexterm><primary><code>rest()</code></primary></indexterm></term>
         <listitem>
           <para>Takes away a place that was made in the document for
             what is typed next and not typed into (an element laid
@@ -221,7 +221,7 @@
         </listitem>
       </varlistentry>
     </variablelist>
-    <para><indexterm><primary>revoke()</primary></indexterm>A setting the engine refuses throws an error whose message
+    <para><indexterm><primary><code>revoke()</code></primary></indexterm>A setting the engine refuses throws an error whose message
       begins <quote>the engine did not set</quote> and goes on with the
       engine's own messages (<xref linkend="stylesheet-refuses"/>). The
       document has changed then and the pages have not.
@@ -251,35 +251,35 @@
         </thead>
         <tbody>
           <row>
-            <entry><code>click(page, x, y, extend)</code><indexterm><primary>click()</primary></indexterm></entry>
+            <entry><code>click(page, x, y, extend)</code><indexterm><primary><code>click()</code></primary></indexterm></entry>
             <entry>The caret to the nearest edge of a character at a point of a page. On an element that comes and goes as a whole: that element selected.</entry>
           </row>
           <row>
-            <entry><code>select_word(page, x, y)</code><indexterm><primary>select_word()</primary></indexterm>, <code>select_paragraph(page, x, y)</code><indexterm><primary>select_paragraph()</primary></indexterm></entry>
+            <entry><code>select_word(page, x, y)</code><indexterm><primary><code>select_word()</code></primary></indexterm>, <code>select_paragraph(page, x, y)</code><indexterm><primary><code>select_paragraph()</code></primary></indexterm></entry>
             <entry>The word, the paragraph at a point: the second and the third click.</entry>
           </row>
           <row>
-            <entry><code>step(direction, { word, extend })</code><indexterm><primary>step()</primary></indexterm></entry>
+            <entry><code>step(direction, { word, extend })</code><indexterm><primary><code>step()</code></primary></indexterm></entry>
             <entry>A character forward (1) or back (−1), or to the beginning of the next word or of the one before. On a selection, without <code>extend</code>, the caret goes to the end of the selection that lies in the direction.</entry>
           </row>
           <row>
-            <entry><code>line(direction, { extend, lines })</code><indexterm><primary>line()</primary></indexterm></entry>
+            <entry><code>line(direction, { extend, lines })</code><indexterm><primary><code>line()</code></primary></indexterm></entry>
             <entry>A line up (−1) or down (1), keeping to the x where the run of such steps began; <code>lines</code> at once for a page.</entry>
           </row>
           <row>
-            <entry><code>paragraph(direction, { extend })</code><indexterm><primary>paragraph()</primary></indexterm></entry>
+            <entry><code>paragraph(direction, { extend })</code><indexterm><primary><code>paragraph()</code></primary></indexterm></entry>
             <entry>To the beginning of the paragraph, from there of the one before; or of the next. Between elements: over a whole element.</entry>
           </row>
           <row>
-            <entry><code>line_edge(end, { extend })</code><indexterm><primary>line_edge()</primary></indexterm>, <code>document_edge(end, { extend })</code><indexterm><primary>document_edge()</primary></indexterm></entry>
+            <entry><code>line_edge(end, { extend })</code><indexterm><primary><code>line_edge()</code></primary></indexterm>, <code>document_edge(end, { extend })</code><indexterm><primary><code>document_edge()</code></primary></indexterm></entry>
             <entry>To the beginning (false) or the end (true) of the line; of the document, or in an island of the island.</entry>
           </row>
           <row>
-            <entry><code>select_all()</code><indexterm><primary>select_all()</primary></indexterm></entry>
+            <entry><code>select_all()</code><indexterm><primary><code>select_all()</code></primary></indexterm></entry>
             <entry>Everything; in an island, everything of the island.</entry>
           </row>
           <row>
-            <entry><code>go_to(node)</code><indexterm><primary>go_to()</primary></indexterm>, <code>go_into(node)</code><indexterm><primary>go_into()</primary></indexterm></entry>
+            <entry><code>go_to(node)</code><indexterm><primary><code>go_to()</code></primary></indexterm>, <code>go_into(node)</code><indexterm><primary><code>go_into()</code></primary></indexterm></entry>
             <entry>The caret to the beginning of an element; to the first place in it that takes text. An element that comes and goes as a whole is selected.</entry>
           </row>
         </tbody>
@@ -288,7 +288,7 @@
     <para>What the editor says of where it stands:</para>
     <variablelist>
       <varlistentry>
-        <term><code>caret()</code><indexterm><primary>caret()</primary></indexterm></term>
+        <term><code>caret()</code><indexterm><primary><code>caret()</code></primary></indexterm></term>
         <listitem>
           <para>Where to draw the caret:
             <literal>{ page, x, top, height }</literal>, with
@@ -299,7 +299,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>selection()</code><indexterm><primary>selection()</primary></indexterm>, <code>selected()</code><indexterm><primary>selected()</primary></indexterm>, <code>selection_boxes()</code><indexterm><primary>selection_boxes()</primary></indexterm></term>
+        <term><code>selection()</code><indexterm><primary><code>selection()</code></primary></indexterm>, <code>selected()</code><indexterm><primary><code>selected()</code></primary></indexterm>, <code>selection_boxes()</code><indexterm><primary><code>selection_boxes()</code></primary></indexterm></term>
         <listitem>
           <para>The two places; whether they differ; and a box
             <literal>{ page, x, top, width, height }</literal> for every
@@ -307,7 +307,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>path()</code><indexterm><primary>path()</primary></indexterm>, <code>element_selected()</code><indexterm><primary>element_selected()</primary></indexterm>, <code>block_here()</code><indexterm><primary>block_here()</primary></indexterm></term>
+        <term><code>path()</code><indexterm><primary><code>path()</code></primary></indexterm>, <code>element_selected()</code><indexterm><primary><code>element_selected()</code></primary></indexterm>, <code>block_here()</code><indexterm><primary><code>block_here()</code></primary></indexterm></term>
         <listitem>
           <para>The elements the caret is in, from the document element
             down, <literal>[{ node, name }]</literal>; the one element
@@ -316,7 +316,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>reading()</code><indexterm><primary>reading()</primary></indexterm>, <code>standing()</code><indexterm><primary>standing()</primary></indexterm></term>
+        <term><code>reading()</code><indexterm><primary><code>reading()</code></primary></indexterm>, <code>standing()</code><indexterm><primary><code>standing()</code></primary></indexterm></term>
         <listitem>
           <para>The caret's paragraph as plain text with the selection
             as offsets in it, and what only the looks of the page say of
@@ -342,35 +342,35 @@
         </thead>
         <tbody>
           <row>
-            <entry><code>insert(text)</code><indexterm><primary>insert()</primary></indexterm></entry>
+            <entry><code>insert(text)</code><indexterm><primary><code>insert()</code></primary></indexterm></entry>
             <entry>Text typed at the caret, in the place of what is selected. Between elements it is refused.</entry>
           </row>
           <row>
-            <entry><code>erase(direction, { word })</code><indexterm><primary>erase()</primary></indexterm></entry>
+            <entry><code>erase(direction, { word })</code><indexterm><primary><code>erase()</code></primary></indexterm></entry>
             <entry>What is selected goes; with nothing selected, what one step back (−1) or forward (1) crosses: a character, a word, a line break, the boundary of two paragraphs.</entry>
           </row>
           <row>
-            <entry><code>enter()</code><indexterm><primary>enter()</primary></indexterm></entry>
+            <entry><code>enter()</code><indexterm><primary><code>enter()</code></primary></indexterm></entry>
             <entry>The <keycap>Enter</keycap> key: the paragraph becomes two at the caret, or whatever the handles say for the element the caret is in.</entry>
           </row>
           <row>
-            <entry><code>break_line()</code><indexterm><primary>break_line()</primary></indexterm></entry>
+            <entry><code>break_line()</code><indexterm><primary><code>break_line()</code></primary></indexterm></entry>
             <entry>A line break within the paragraph, where the editor was given an element for it.</entry>
           </row>
           <row>
-            <entry><code>copy()</code><indexterm><primary>copy()</primary></indexterm>, <code>copy_html()</code><indexterm><primary>copy_html()</primary></indexterm>, <code>copy_rich()</code><indexterm><primary>copy_rich()</primary></indexterm></entry>
+            <entry><code>copy()</code><indexterm><primary><code>copy()</code></primary></indexterm>, <code>copy_html()</code><indexterm><primary><code>copy_html()</code></primary></indexterm>, <code>copy_rich()</code><indexterm><primary><code>copy_rich()</code></primary></indexterm></entry>
             <entry>What is selected: as text with a line for every paragraph, as HTML, and as paragraphs of runs with their marks.</entry>
           </row>
           <row>
-            <entry><code>cut()</code><indexterm><primary>cut()</primary></indexterm></entry>
+            <entry><code>cut()</code><indexterm><primary><code>cut()</code></primary></indexterm></entry>
             <entry>What is selected goes and is the answer; null where it may not go.</entry>
           </row>
           <row>
-            <entry><code>paste(text)</code><indexterm><primary>paste()</primary></indexterm>, <code>paste_html(html)</code><indexterm><primary>paste_html()</primary></indexterm>, <code>paste_rich(paragraphs)</code><indexterm><primary>paste_rich()</primary></indexterm></entry>
+            <entry><code>paste(text)</code><indexterm><primary><code>paste()</code></primary></indexterm>, <code>paste_html(html)</code><indexterm><primary><code>paste_html()</code></primary></indexterm>, <code>paste_rich(paragraphs)</code><indexterm><primary><code>paste_rich()</code></primary></indexterm></entry>
             <entry>Text put in at the caret, every line of it a paragraph; HTML, of which what the editor has elements for comes in.</entry>
           </row>
           <row>
-            <entry><code>undo()</code><indexterm><primary>undo()</primary></indexterm>, <code>redo()</code><indexterm><primary>redo()</primary></indexterm></entry>
+            <entry><code>undo()</code><indexterm><primary><code>undo()</code></primary></indexterm>, <code>redo()</code><indexterm><primary><code>redo()</code></primary></indexterm></entry>
             <entry>The last command taken back, or taken again; false where there is none.</entry>
           </row>
         </tbody>
@@ -382,12 +382,12 @@
       underline, bullets and numbers, and knows nothing of the document
       type.</para>
     <para><indexterm><primary>clipboard</primary><secondary>switches of a page of your own</secondary></indexterm>Two switches of the editor change what the clipboard holds,
-      and the application sets both. With <code>flowed</code><indexterm><primary>flowed (switch of the editor)</primary></indexterm>
+      and the application sets both. With <code>flowed</code><indexterm><primary><code>flowed</code> (switch of the editor)</primary></indexterm>
       what is copied as text is as the page sets it: a run of white
       space of the file is one space, none stands at the ends of a
       paragraph, and an element that comes and goes as a whole and holds
       no text, a reference, is the text the page shows for it. With
-      <code>carries</code><indexterm><primary>carries (switch of the editor)</primary></indexterm>
+      <code>carries</code><indexterm><primary><code>carries</code> (switch of the editor)</primary></indexterm>
       code, text set low and text set high come in and go out as the
       marks <literal>code</literal>, <literal>sub</literal> and
       <literal>sup</literal> of the handles, and the text of a link
@@ -411,27 +411,27 @@
         </thead>
         <tbody>
           <row>
-            <entry><code>toggle(handle)</code><indexterm><primary>toggle()</primary></indexterm></entry>
+            <entry><code>toggle(handle)</code><indexterm><primary><code>toggle()</code></primary></indexterm></entry>
             <entry>A mark of <code>marks</code> or <code>inline</code> switched: laid over what is selected, or taken from it where all of it has it; with nothing selected, what is typed next has it the other way.</entry>
           </row>
           <row>
-            <entry><code>marks_now()</code><indexterm><primary>marks_now()</primary></indexterm></entry>
+            <entry><code>marks_now()</code><indexterm><primary><code>marks_now()</code></primary></indexterm></entry>
             <entry>Which marks the selection has, or what is typed next will have: <literal>{ bold: true, italic: false }</literal>.</entry>
           </row>
           <row>
-            <entry><code>mark_named(name)</code><indexterm><primary>mark_named()</primary></indexterm></entry>
+            <entry><code>mark_named(name)</code><indexterm><primary><code>mark_named()</code></primary></indexterm></entry>
             <entry>The same by the name of an element the handles do not name; it goes by the handles where they tell two marks of one element apart.</entry>
           </row>
           <row>
-            <entry><code>mark_element(name, attributes)</code><indexterm><primary>mark_element()</primary></indexterm>, <code>marks_named(names)</code><indexterm><primary>marks_named()</primary></indexterm></entry>
+            <entry><code>mark_element(name, attributes)</code><indexterm><primary><code>mark_element()</code></primary></indexterm>, <code>marks_named(names)</code><indexterm><primary><code>marks_named()</code></primary></indexterm></entry>
             <entry>An element by its name alone, whatever attributes it has, laid with attributes in one step; and which of some names all that is selected is in. Added for the bar made of the document type.</entry>
           </row>
           <row>
-            <entry><code>set_value(handle, values)</code><indexterm><primary>set_value()</primary></indexterm>, <code>value_now(handle)</code><indexterm><primary>value_now()</primary></indexterm></entry>
+            <entry><code>set_value(handle, values)</code><indexterm><primary><code>set_value()</code></primary></indexterm>, <code>value_now(handle)</code><indexterm><primary><code>value_now()</code></primary></indexterm></entry>
             <entry>A mark of <code>values</code> laid with a value for each of its attributes, or taken with null; and the value over what is selected: null without the mark, undefined where it is not the same all over.</entry>
           </row>
           <row>
-            <entry><code>set_attribute(handle, value)</code><indexterm><primary>set_attribute()</primary></indexterm>, <code>step_attribute(handle, direction)</code><indexterm><primary>step_attribute()</primary></indexterm>, <code>attribute_now(handle)</code><indexterm><primary>attribute_now()</primary></indexterm></entry>
+            <entry><code>set_attribute(handle, value)</code><indexterm><primary><code>set_attribute()</code></primary></indexterm>, <code>step_attribute(handle, direction)</code><indexterm><primary><code>step_attribute()</code></primary></indexterm>, <code>attribute_now(handle)</code><indexterm><primary><code>attribute_now()</code></primary></indexterm></entry>
             <entry>An attribute of <code>attributes</code> on every paragraph the selection touches: set, taken with null, a step on or back; and the value the caret's paragraph has.</entry>
           </row>
         </tbody>
@@ -451,35 +451,35 @@
         </thead>
         <tbody>
           <row>
-            <entry><code>toggle_list(handle)</code><indexterm><primary>toggle_list()</primary></indexterm>, <code>lists_now()</code><indexterm><primary>lists_now()</primary></indexterm></entry>
+            <entry><code>toggle_list(handle)</code><indexterm><primary><code>toggle_list()</code></primary></indexterm>, <code>lists_now()</code><indexterm><primary><code>lists_now()</code></primary></indexterm></entry>
             <entry>Every paragraph the selection touches becomes an item of that list, or a plain paragraph again; which list they are items of.</entry>
           </row>
           <row>
-            <entry><code>item_level(direction)</code><indexterm><primary>item_level()</primary></indexterm>, <code>in_item()</code><indexterm><primary>in_item()</primary></indexterm></entry>
+            <entry><code>item_level(direction)</code><indexterm><primary><code>item_level()</code></primary></indexterm>, <code>in_item()</code><indexterm><primary><code>in_item()</code></primary></indexterm></entry>
             <entry>The caret's item one deeper (1) or less deep (−1), for items that hold paragraphs; whether the caret is in such an item.</entry>
           </row>
           <row>
-            <entry><code>section()</code><indexterm><primary>section()</primary></indexterm>, <code>section_level(direction)</code><indexterm><primary>section_level()</primary></indexterm>, <code>in_section()</code><indexterm><primary>in_section()</primary></indexterm>, <code>section_names()</code><indexterm><primary>section_names()</primary></indexterm></entry>
+            <entry><code>section()</code><indexterm><primary><code>section()</code></primary></indexterm>, <code>section_level(direction)</code><indexterm><primary><code>section_level()</code></primary></indexterm>, <code>in_section()</code><indexterm><primary><code>in_section()</code></primary></indexterm>, <code>section_names()</code><indexterm><primary><code>section_names()</code></primary></indexterm></entry>
             <entry>The caret's paragraph becomes the heading of a new section; the section one deeper or less deep; whether the caret is in one; the names a section made here could have.</entry>
           </row>
           <row>
-            <entry><code>entry()</code><indexterm><primary>entry()</primary></indexterm>, <code>leave_entry()</code><indexterm><primary>leave_entry()</primary></indexterm>, <code>in_entry()</code><indexterm><primary>in_entry()</primary></indexterm></entry>
+            <entry><code>entry()</code><indexterm><primary><code>entry()</code></primary></indexterm>, <code>leave_entry()</code><indexterm><primary><code>leave_entry()</code></primary></indexterm>, <code>in_entry()</code><indexterm><primary><code>in_entry()</code></primary></indexterm></entry>
             <entry>The caret's paragraph becomes a term with an empty paragraph under it, or in an entry a new entry follows; the entry dissolved into paragraphs.</entry>
           </row>
           <row>
-            <entry><code>insert_table(rows, columns)</code><indexterm><primary>insert_table()</primary></indexterm></entry>
+            <entry><code>insert_table(rows, columns)</code><indexterm><primary><code>insert_table()</code></primary></indexterm></entry>
             <entry>A table of empty cells behind the caret's paragraph, the caret in its first cell.</entry>
           </row>
           <row>
-            <entry><code>insert_row(direction)</code><indexterm><primary>insert_row()</primary></indexterm>, <code>insert_column(direction)</code><indexterm><primary>insert_column()</primary></indexterm>, <code>delete_row()</code><indexterm><primary>delete_row()</primary></indexterm>, <code>delete_column()</code><indexterm><primary>delete_column()</primary></indexterm></entry>
+            <entry><code>insert_row(direction)</code><indexterm><primary><code>insert_row()</code></primary></indexterm>, <code>insert_column(direction)</code><indexterm><primary><code>insert_column()</code></primary></indexterm>, <code>delete_row()</code><indexterm><primary><code>delete_row()</code></primary></indexterm>, <code>delete_column()</code><indexterm><primary><code>delete_column()</code></primary></indexterm></entry>
             <entry>A row under (1) or over (−1), a column right or left; the caret's row or column gone, the last one with the table.</entry>
           </row>
           <row>
-            <entry><code>tab(direction)</code><indexterm><primary>tab()</primary></indexterm>, <code>in_table()</code><indexterm><primary>in_table()</primary></indexterm></entry>
+            <entry><code>tab(direction)</code><indexterm><primary><code>tab()</code></primary></indexterm>, <code>in_table()</code><indexterm><primary><code>in_table()</code></primary></indexterm></entry>
             <entry>To the next cell or the one before, its content selected; behind the last cell a row comes in.</entry>
           </row>
           <row>
-            <entry><code>toggle_border()</code><indexterm><primary>toggle_border()</primary></indexterm>, <code>border_now()</code><indexterm><primary>border_now()</primary></indexterm></entry>
+            <entry><code>toggle_border()</code><indexterm><primary><code>toggle_border()</code></primary></indexterm>, <code>border_now()</code><indexterm><primary><code>border_now()</code></primary></indexterm></entry>
             <entry>The borders of the caret's table switched; whether it has them.</entry>
           </row>
         </tbody>
@@ -494,7 +494,7 @@
     <title>The Structure</title>
     <variablelist>
       <varlistentry>
-        <term><code>outline()</code><indexterm><primary>outline()</primary></indexterm></term>
+        <term><code>outline()</code><indexterm><primary><code>outline()</code></primary></indexterm></term>
         <listitem>
           <para>The elements of the document in its order,
             <literal>[{ node, name, depth }]</literal>. For a long
@@ -504,7 +504,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>extent(node)</code><indexterm><primary>extent()</primary></indexterm></term>
+        <term><code>extent(node)</code><indexterm><primary><code>extent()</code></primary></indexterm></term>
         <listitem>
           <para>The boxes an element takes on the pages, to show where it
             begins and ends without putting anything into the
@@ -512,7 +512,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>between()</code><indexterm><primary>between()</primary></indexterm>, <code>leave(direction, { extend })</code><indexterm><primary>leave()</primary></indexterm>, <code>go_between(node, at)</code><indexterm><primary>go_between()</primary></indexterm></term>
+        <term><code>between()</code><indexterm><primary><code>between()</code></primary></indexterm>, <code>leave(direction, { extend })</code><indexterm><primary><code>leave()</code></primary></indexterm>, <code>go_between(node, at)</code><indexterm><primary><code>go_between()</code></primary></indexterm></term>
         <listitem>
           <para>The caret's place where it is between elements,
             <literal>{ holder, at, within, before, behind }</literal>,
@@ -525,7 +525,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>catalogue(where)</code><indexterm><primary>catalogue()</primary></indexterm>, <code>make(name, { where, attributes })</code><indexterm><primary>make()</primary></indexterm></term>
+        <term><code>catalogue(where)</code><indexterm><primary><code>catalogue()</code></primary></indexterm>, <code>make(name, { where, attributes })</code><indexterm><primary><code>make()</code></primary></indexterm></term>
         <listitem>
           <para>What the document takes at a place, in the order of the
             content model:
@@ -541,7 +541,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>select_element(node)</code><indexterm><primary>select_element()</primary></indexterm>, <code>elements_selected()</code><indexterm><primary>elements_selected()</primary></indexterm>, <code>erase_element(node)</code><indexterm><primary>erase_element()</primary></indexterm></term>
+        <term><code>select_element(node)</code><indexterm><primary><code>select_element()</code></primary></indexterm>, <code>elements_selected()</code><indexterm><primary><code>elements_selected()</code></primary></indexterm>, <code>erase_element(node)</code><indexterm><primary><code>erase_element()</code></primary></indexterm></term>
         <listitem>
           <para>An element selected as a whole; the elements selected so,
             <literal>{ holder, from, to, first, last }</literal>; an
@@ -549,7 +549,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>wrappers(around)</code><indexterm><primary>wrappers()</primary></indexterm>, <code>wrap_in(name, { around, attributes })</code><indexterm><primary>wrap_in()</primary></indexterm>, <code>unwrap_element(node)</code><indexterm><primary>unwrap_element()</primary></indexterm></term>
+        <term><code>wrappers(around)</code><indexterm><primary><code>wrappers()</code></primary></indexterm>, <code>wrap_in(name, { around, attributes })</code><indexterm><primary><code>wrap_in()</code></primary></indexterm>, <code>unwrap_element(node)</code><indexterm><primary><code>unwrap_element()</code></primary></indexterm></term>
         <listitem>
           <para>What can be laid around the elements selected, each with
             what must come in with it; that done; and the tags of an
@@ -560,7 +560,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>attributes_of(node)</code><indexterm><primary>attributes_of()</primary></indexterm>, <code>set_attribute_of(node, name, value)</code><indexterm><primary>set_attribute_of()</primary></indexterm>, <code>declared_named(name)</code><indexterm><primary>declared_named()</primary></indexterm></term>
+        <term><code>attributes_of(node)</code><indexterm><primary><code>attributes_of()</code></primary></indexterm>, <code>set_attribute_of(node, name, value)</code><indexterm><primary><code>set_attribute_of()</code></primary></indexterm>, <code>declared_named(name)</code><indexterm><primary><code>declared_named()</code></primary></indexterm></term>
         <listitem>
           <para>The attributes an element is declared to have, each with
             its value or null,
@@ -570,7 +570,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>used()</code><indexterm><primary>used()</primary></indexterm>, <code>values_used(element, attribute)</code><indexterm><primary>values_used()</primary></indexterm></term>
+        <term><code>used()</code><indexterm><primary><code>used()</code></primary></indexterm>, <code>values_used(element, attribute)</code><indexterm><primary><code>values_used()</code></primary></indexterm></term>
         <listitem>
           <para>The elements the document uses in text, with how often;
             the values an attribute has in the document. Added for the
@@ -578,7 +578,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>source()</code><indexterm><primary>source()</primary></indexterm></term>
+        <term><code>source()</code><indexterm><primary><code>source()</code></primary></indexterm></term>
         <listitem>
           <para>The document as it is written and where in it the
             caret's element is:
@@ -592,7 +592,7 @@
     <title>References and Links</title>
     <variablelist>
       <varlistentry>
-        <term><code>targets()</code><indexterm><primary>targets()</primary></indexterm>, <code>refer(id)</code><indexterm><primary>refer()</primary></indexterm></term>
+        <term><code>targets()</code><indexterm><primary><code>targets()</code></primary></indexterm>, <code>refer(id)</code><indexterm><primary><code>refer()</code></primary></indexterm></term>
         <listitem>
           <para>The elements that have an ID,
             <literal>[{ id, element }]</literal>, and a reference to one
@@ -601,7 +601,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>link_at(page, x, y)</code><indexterm><primary>link_at()</primary></indexterm>, <code>follow(page, x, y)</code><indexterm><primary>follow()</primary></indexterm></term>
+        <term><code>link_at(page, x, y)</code><indexterm><primary><code>link_at()</code></primary></indexterm>, <code>follow(page, x, y)</code><indexterm><primary><code>follow()</code></primary></indexterm></term>
         <listitem>
           <para>The link the stylesheet made at a point,
             <literal>{ node, name, plain }</literal> or
@@ -611,7 +611,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>leads_at(page, x, y)</code><indexterm><primary>leads_at()</primary></indexterm></term>
+        <term><code>leads_at(page, x, y)</code><indexterm><primary><code>leads_at()</code></primary></indexterm></term>
         <listitem>
           <para>Where a point leads by the page <emphasis>or</emphasis>
             by the document: an attribute declared to refer to an ID, an
@@ -627,7 +627,7 @@
     <title>Finding and Spelling</title>
     <variablelist>
       <varlistentry>
-        <term><code>find(text, { backward, exact })</code><indexterm><primary>find()</primary></indexterm></term>
+        <term><code>find(text, { backward, exact })</code><indexterm><primary><code>find()</code></primary></indexterm></term>
         <listitem>
           <para>The next place the text stands at, selected: 1 found, 2
             found after going round the end of the document, 0 not
@@ -636,7 +636,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>replace(text, replacement, { exact })</code><indexterm><primary>replace()</primary></indexterm>, <code>replace_all(text, replacement, { exact })</code><indexterm><primary>replace_all()</primary></indexterm></term>
+        <term><code>replace(text, replacement, { exact })</code><indexterm><primary><code>replace()</code></primary></indexterm>, <code>replace_all(text, replacement, { exact })</code><indexterm><primary><code>replace_all()</code></primary></indexterm></term>
         <listitem>
           <para>The place that is selected replaced and the next found,
             <literal>{ replaced, found }</literal>; every place replaced
@@ -645,7 +645,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>dictionary(rules, words, language)</code><indexterm><primary>dictionary()</primary></indexterm></term>
+        <term><code>dictionary(rules, words, language)</code><indexterm><primary><code>dictionary()</code></primary></indexterm></term>
         <listitem>
           <para>A dictionary read from two of the
             <emphasis>core's</emphasis> files, as the free spelling
@@ -655,7 +655,7 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>misspellings()</code><indexterm><primary>misspellings()</primary></indexterm>, <code>misspelled_at(page, x, y)</code><indexterm><primary>misspelled_at()</primary></indexterm>, <code>correct(word)</code><indexterm><primary>correct()</primary></indexterm>, <code>learn(word)</code><indexterm><primary>learn()</primary></indexterm></term>
+        <term><code>misspellings()</code><indexterm><primary><code>misspellings()</code></primary></indexterm>, <code>misspelled_at(page, x, y)</code><indexterm><primary><code>misspelled_at()</code></primary></indexterm>, <code>correct(word)</code><indexterm><primary><code>correct()</code></primary></indexterm>, <code>learn(word)</code><indexterm><primary><code>learn()</code></primary></indexterm></term>
         <listitem>
           <para>The words not spelled as the dictionary has them, with
             the boxes that show them; the one at a point, selected, with
@@ -677,7 +677,7 @@ if (!await editor.enter() &amp;&amp; await core.refusals() !== before) {
   const { reason, detail, node, missed } = await core.refusal();
   …
 }</programlisting>
-    <para><indexterm><primary>refusal()</primary></indexterm><code>refusals()</code> counts, so that asked before and after
+    <para><indexterm><primary><code>refusal()</code></primary></indexterm><code>refusals()</code> counts, so that asked before and after
       a command it says whether <code>refusal()</code> is of that
       command: false is also the answer of a command that had nothing to
       do. <code>reason</code> is one of <code>REFUSED</code>; the two
@@ -701,7 +701,7 @@ if (!await editor.enter() &amp;&amp; await core.refusals() !== before) {
 
   <section xml:id="editor-api-order">
     <title>One Command After the Other</title>
-    <para><indexterm><primary>commands of the editor</primary><secondary>one after the other</secondary></indexterm><indexterm significance="preferred"><primary>run()</primary></indexterm>Every method that asks the libraries is asynchronous, and a
+    <para><indexterm><primary>commands of the editor</primary><secondary>one after the other</secondary></indexterm><indexterm significance="preferred"><primary><code>run()</code></primary></indexterm>Every method that asks the libraries is asynchronous, and a
       command is several questions. Two commands running into each other
       find the caret where the first has not put it yet. Under node a
       program that awaits every call never sees this. In a page keys,

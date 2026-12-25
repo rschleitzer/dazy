@@ -76,8 +76,9 @@ def titled(text):
     return ' '.join(w if n and w in SMALL else w[:1].upper() + w[1:] for n, w in enumerate(words))
 
 def filed(name):
-    """The index term of a parameter: its name."""
-    return f'<indexterm><primary>{esc(name)}</primary></indexterm>'
+    """The index term of a parameter: its name, marked up as the list
+    marks it, so that an index sets it in the typewriter face."""
+    return f'<indexterm><primary><code>{esc(name)}</code></primary></indexterm>'
 
 
 def parameters(prefix):

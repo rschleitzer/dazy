@@ -15,8 +15,9 @@ const plain = text => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/
 // beginning of a line; its groups: a comment line of equal signs
 const defined = [...param.matchAll(/^\(define \(?([^\s()]+)/gm)].map(m => m[1]);
 const groups = [...param.matchAll(/^;; ={4,} *(.+?) *$/gm)].map(m => m[1]);
-// the entries of the chapter's list: a term that is a name, with its index term
-const entries = [...chapter.matchAll(/<term><code>([^<]+)<\/code><indexterm><primary>([^<]+)<\/primary><\/indexterm><\/term>/g)].map(m => [plain(m[1]), plain(m[2])]);
+// the entries of the chapter's list: a term that is a name, with its index
+// term, which marks the name up as the list does
+const entries = [...chapter.matchAll(/<term><code>([^<]+)<\/code><indexterm><primary><code>([^<]+)<\/code><\/primary><\/indexterm><\/term>/g)].map(m => [plain(m[1]), plain(m[2])]);
 const listed = new Set(entries.map(([name]) => name)), filed = new Set(entries.filter(([name, term]) => name === term).map(([name]) => name));
 const sections = [...chapter.matchAll(/<section xml:id="param-[a-z-]+">\s*<title>([^<]+)<\/title>/g)].map(m => plain(m[1]));
 
