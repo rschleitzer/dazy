@@ -28,6 +28,15 @@
 // in to the rules that can be for it, "on the pages" marks what a rule can
 // be for. The texts are written into their files with the panel's save.
 //
+// THE INDEX of a document whose type has index terms (DocBook's) is shown
+// beside the pages in the place of the structure (the button "index",
+// index.mjs): as it will be filed, with a box to look in it, the commands
+// of its lines and what is wrong with it. "index this" makes a term at
+// the word the caret is in, or opens the one that stands there; "terms"
+// shows the index terms where they stand in the text and hides them
+// again -- a definition handed to the engine beside the stylesheet,
+// which is not written, kept for the directory in this browser.
+//
 // A DIRECTORY WITHOUT A STYLESHEET is set with one MADE from the document
 // type of its document (plain.mjs): out of what the document type declares
 // and what it says its elements are for. The page says so in a line of
@@ -470,7 +479,20 @@ try {
     // the Enter key makes, what a list is, and what comes in from the
     // clipboard as bold.
     const pretended = (asked.get('bar') ?? handles.bar ?? (files['/work/' + handles_name] ? 'handles' : 'elements')) === 'handles';
-    const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration, stops: true, exact: true, written: true, flowed: true, carries: true, onward: true, ...handles, spelling });
+    // INDEX TERMS SHOWN WHERE THEY STAND, by a switch of this page: the
+    // stylesheets for DocBook leave an index term out of the text unless
+    // %show-indexterms% says otherwise, and the switch says it -- as a
+    // definition handed to the engine BESIDE the stylesheet (its `-V`,
+    // taken before what the stylesheet defines), so no file is written
+    // and the PDF is as the stylesheet says. A stylesheet made from the
+    // document type shows with it all that is said about the document
+    // (its %show-meta%). Kept for the directory in this browser, off at
+    // first; set before the document is first set.
+    const TERMS_SHOWN = ['-V', `(define %show-indexterms% #t)${made ? ' (define %show-meta% #t)' : ''}`];
+    const terms_kept = `dazy.terms.${directory.key}`;
+    let terms_on = false;
+    try { terms_on = localStorage.getItem(terms_kept) === '1'; } catch { /* a browser that keeps nothing */ }
+    const editor = new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration, stops: true, exact: true, written: true, flowed: true, carries: true, onward: true, ...handles, spelling, arguments: terms_on ? [...TERMS_SHOWN] : [] });
     started = performance.now();
     const opened = await editor.open(name);
     if (opened.status !== 0) throw new Error(`${name} is not opened (${opened.status})\n${opened.messages}`);
@@ -805,6 +827,10 @@ try {
     // attribute refers to, and to an address -- which is opened beside
     // this page if it is one of the web or of mail, and only said else.
     view.links = true;
+    // ... and a link lands where what it leads to stands: the number of a
+    // page in the index is followed with a plain click, and the caret is
+    // then before the word the index term is for
+    view.lands = true;
     view.on_address = ({ address }) => {
       if (/^(https?:\/\/|mailto:)/i.test(address)) {
         window.open(address, '_blank', 'noopener,noreferrer');
@@ -1163,6 +1189,82 @@ try {
     window.addEventListener('resize', fit);
     structure_button.addEventListener('click', () => setTimeout(fit, 0));
     fit();
+    // THE INDEX BESIDE THE PAGES, in the place of the structure (one of
+    // the two is seen), where the document type has index terms: the
+    // panel (index.mjs), "index this", and the switch that shows the
+    // terms where they stand.
+    let index = null;
+    {
+      const index_root = document.getElementById('index'), index_button = document.getElementById('index-button'), term_button = document.getElementById('term-button'), terms_button = document.getElementById('terms-button');
+      const { index_panel } = await import('./index.mjs');
+      const panel = index_panel(index_root, editor, view, told, { tell });
+      let able = null;
+      await view.run(async () => { able = await panel.terms.able(); });
+      if (able) {
+        index = panel;
+        const index_shown = on => {
+          if (on && !structure.hidden) structured(false);
+          index_root.hidden = !on;
+          document.body.classList.toggle('with-index', on);
+          index_button.setAttribute('aria-pressed', String(on));
+          try { localStorage.setItem('dazy-index', on ? '1' : '0'); } catch { /* a page that may keep nothing */ }
+          panel.shown(on);
+          setTimeout(fit, 0);
+        };
+        // (the structure shown: the index gives it its place)
+        structure_button.addEventListener('click', () => { if (!structure.hidden && !index_root.hidden) index_shown(false); });
+        index_button.hidden = false;
+        index_button.addEventListener('mousedown', event => event.preventDefault());
+        index_button.addEventListener('click', () => { index_shown(index_root.hidden); if (index_root.hidden) view.input.focus({ preventScroll: true }); else panel.focus(); });
+        term_button.hidden = false;
+        term_button.addEventListener('mousedown', event => event.preventDefault());
+        term_button.addEventListener('click', () => panel.term());
+        // the switch: the document is set again with the definition, or
+        // without it; what the pages then show of the terms is said
+        const show_terms = async on => {
+          let failed = '', shown = false, count = 0;
+          sheet_setting = true;
+          try {
+            await view.run(async () => {
+              const before = editor.more;
+              editor.more = [...before.filter(a => !TERMS_SHOWN.includes(a)), ...(on ? TERMS_SHOWN : [])];
+              // (an error of the engine is caught HERE: thrown out of the view's turn it would take the document's last command back)
+              try { await editor.set({ whole: true }); } catch (error) {
+                failed = String(error.message).split('\n').slice(1, 2).join(' ');
+                editor.more = before;
+                try { await editor.set({ whole: true }); } catch (again) { console.error(again); }
+                return;
+              }
+              shown = await editor.shows('indexterm');
+              count = (await core.named('indexterm')).length;
+            });
+          } finally { sheet_setting = false; }
+          if (failed) { tell(`the engine does not set the document with index terms shown: ${failed}`, 'wrong'); return; }
+          terms_on = on;
+          try { localStorage.setItem(terms_kept, on ? '1' : '0'); } catch { /* as above */ }
+          terms_button.setAttribute('aria-pressed', String(on));
+          tell(!on ? 'index terms are left out of the text again, as the stylesheet says'
+            : count === 0 ? 'index terms are shown where they stand -- the document has none yet'
+              : shown ? `index terms are shown where they stand (${count}): on these pages only -- the stylesheet is not written, and the PDF is as it says`
+                : 'this stylesheet shows no index terms where they stand: it knows no %show-indexterms% (the stylesheets of the outfit for DocBook do)', on && count > 0 && !shown ? 'wrong' : '');
+        };
+        terms_button.hidden = false;
+        terms_button.setAttribute('aria-pressed', String(terms_on));
+        terms_button.addEventListener('mousedown', event => event.preventDefault());
+        terms_button.addEventListener('click', () => { show_terms(!terms_on); view.input.focus({ preventScroll: true }); });
+        // (the keys, where they are not the stylesheet's: Alt+Shift+X as a
+        // word processor marks an entry, Alt+Shift+I for the terms shown)
+        window.addEventListener('keydown', event => {
+          if (!event.altKey || !event.shiftKey || event.metaKey || event.ctrlKey || (event.code !== 'KeyX' && event.code !== 'KeyI') || in_sheet()) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (event.code === 'KeyX') panel.term(); else show_terms(!terms_on);
+        }, true);
+        let kept_index = null;
+        try { kept_index = localStorage.getItem('dazy-index'); } catch { /* as above */ }
+        if (kept_index === '1' && window.innerWidth >= 1100) index_shown(true);
+      }
+    }
     sheet_button.addEventListener('mousedown', event => event.preventDefault());
     sheet_button.addEventListener('click', () => { sheet_shown(sheet_root.hidden); if (sheet_root.hidden) view.input.focus({ preventScroll: true }); });
     // "its rules": from the element the caret is in to the rule that set
@@ -1201,11 +1303,18 @@ try {
       let bytes = null, failed = '', pages = 0;
       tell('writing the PDF');
       view.run(async () => {
-        try { bytes = await editor.pdf(); pages = editor.description.pages.length; } catch (error) { failed = String(error.message).split('\n').slice(0, 2).join(' '); }
+        // (as the stylesheet says: without what this page's switch defines beside it)
+        const more = editor.more;
+        try {
+          await editor.fresh();
+          pages = terms_on ? 0 : editor.description.pages.length;
+          editor.more = more.filter(a => !TERMS_SHOWN.includes(a));
+          bytes = await editor.pdf();
+        } catch (error) { failed = String(error.message).split('\n').slice(0, 2).join(' '); } finally { editor.more = more; }
       }).then(async () => {
         const beside = name.replace(/\.[^./]*$/, '') + '.pdf';
         if (bytes && await desk.write_pdf(name, bytes))
-          tell(`${beside} written: ${pages} page${pages === 1 ? '' : 's'}, ${(bytes.length / 1e6).toFixed(1)} MB, in ${Math.round(performance.now() - started)} ms -- the document as it stands${changed ? ' (it is not saved)' : ''}`);
+          tell(`${beside} written: ${pages > 0 ? `${pages} page${pages === 1 ? '' : 's'}, ` : ''}${(bytes.length / 1e6).toFixed(1)} MB, in ${Math.round(performance.now() - started)} ms -- the document as it stands${changed ? ' (it is not saved)' : ''}${terms_on ? '; index terms are in it only where the stylesheet shows them, not as on these pages' : ''}`);
         else tell(`the PDF is not written${failed ? ': ' + failed : ''}`, 'wrong');
         pdf_button.disabled = false;
         view.input.focus({ preventScroll: true });
@@ -1390,7 +1499,7 @@ try {
     setInterval(look, 2000);
 
     // for a look from the console
-    globalThis.dazy = { editor, view, core, engine, desk, texts, save, look, get sheet() { return sheet; } };
+    globalThis.dazy = { editor, view, core, engine, desk, texts, save, look, get sheet() { return sheet; }, get index() { return index; } };
 
     // SPELLING: the dictionaries the program was started with, each for its
     // language (they lie where the machine keeps them, not in the
@@ -1414,12 +1523,19 @@ try {
     // (the menu key at the caret) opens the card of the element there --
     // its attributes, what comes in before and behind it -- where the
     // pointer is; on a misspelled word it is a line of that word's menu.
-    view.on_context = at => path.card_at(at);
+    // (in an index term the pages show, it is the card of that term)
+    view.on_context = async at => { if (!index || !await index.term_within()) path.card_at(at); };
     // ... and F2 or Alt+Enter with the caret at an element that comes and
     // goes as a whole (a reference, an equation) opens the card of that
     // element, which the view has selected: what it refers to, its
     // attributes. (A plain click on one selects it and opens nothing.)
-    view.on_atom = at => { if (at.keyboard) path.card_at(at); };
+    view.on_atom = async at => {
+      if (!at.keyboard) return;
+      // (an index term the pages leave out: its own card)
+      let term = false;
+      if (index) await view.run(async () => { term = await index.terms.term_at(at.node) !== null; });
+      if (term) index.card(at.node); else path.card_at(at);
+    };
     const more = async at => {
       const here = await path.here();
       if (!here) return [];

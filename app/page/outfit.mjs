@@ -147,15 +147,19 @@ export class Outfit {
     return tie ? null : best;
   }
 
-  // The files of the copies that are no stylesheets by themselves: what
-  // a copy's dsssl/dazy.dsl is made of, and what is no stylesheet at all.
-  // A page that offers the stylesheets of a directory leaves them out.
+  // The files of the copies that are no stylesheets a page is set with:
+  // what a copy's dsssl/dazy.dsl and dsssl/html.dsl are made of, html.dsl
+  // itself -- it makes HTML, no pages --, and what is no stylesheet at
+  // all. A page that offers the stylesheets of a directory leaves them
+  // out.
   async parts(copies) {
     const out = new Set();
     for (const copy of copies) {
-      const main = await this.#lying(under(copy.at, 'dsssl/dazy.dsl'));
-      const named = new Set();
-      if (main) for (const [, file] of decoded(main).matchAll(/<!ENTITY\s+\S+\s+SYSTEM\s+"([^"]+)"\s*>/g)) named.add('dsssl/' + file);
+      const named = new Set(['dsssl/html.dsl']);
+      for (const sheet of ['dsssl/dazy.dsl', 'dsssl/html.dsl']) {
+        const main = await this.#lying(under(copy.at, sheet));
+        if (main) for (const [, file] of decoded(main).matchAll(/<!ENTITY\s+\S+\s+SYSTEM\s+"([^"]+)"\s*>/g)) named.add('dsssl/' + file);
+      }
       for (const name of Object.keys(copy.files)) if (named.has(name)) out.add(under(copy.at, name));
     }
     return out;

@@ -259,6 +259,16 @@ export class View {
     // says where a click would lead.
     this.links = false;
     this.on_address = null;
+    // ... AND A LINK LANDS WHERE WHAT IT LEADS TO STANDS (`lands`, with
+    // `links`: the application's): a plain click follows also where the
+    // point is on text the stylesheet wrote in a line that holds text of
+    // the document -- the number of a page in a line of an index, whose
+    // word is the term's own text set again -- unless that text is what
+    // the page shows for an element there (a reference, which a plain
+    // click selects); and the caret goes to where the element stands,
+    // not into what the pages show of it elsewhere (Editor `land`: behind
+    // an index term the stylesheet leaves out, before the word it is for).
+    this.lands = false;
     // called for the Enter key with the caret between elements, with the
     // place (Editor `between`) and { x, y } (where it shows in the window):
     // whoever shows the editor offers what the document takes there
@@ -734,7 +744,7 @@ export class View {
               // (with the command key: where the document says it leads,
               // too; without it only a link of the page)
               const lead = command ? await this.editor.leads_at(page, x, y) : await this.editor.link_at(page, x, y);
-              if (lead && lead.node >= 0) followed = await this.editor.go_into(lead.node);
+              if (lead && lead.node >= 0) followed = this.lands ? await this.editor.land(lead.node) : await this.editor.go_into(lead.node);
               else if (lead && lead.address && this.on_address) { address = lead.address; return; }
             }
             if (followed) return;
@@ -839,7 +849,9 @@ export class View {
   #follows(page, x, y, event) {
     const geometry = this.links ? this.editor.geometry : null;
     if (!geometry?.link_at(page, x, y)) return false;
-    return (MAC ? event.metaKey : event.ctrlKey) || !geometry.in_text(page, x, y);
+    if ((MAC ? event.metaKey : event.ctrlKey) || !geometry.in_text(page, x, y)) return true;
+    // (text of the stylesheet's own in a line of the document, and no element's: see `lands`)
+    return this.lands && geometry.character_at(page, x, y) === null && geometry.made_at(page, x, y).length === 0;
   }
 
   #is_near(index) { return !this.watcher || this.near.has(index); }

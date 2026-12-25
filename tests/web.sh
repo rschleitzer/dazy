@@ -56,6 +56,21 @@
 # tests/web/shown.mjs: what is a whole only while the pages show nothing of
 # it -- an index term a stylesheet leaves out where it stands, and shows
 # there with a switch.
+# tests/web/filing.mjs: the index of a DocBook text as it will be filed,
+# said without a page (web/filing.mjs) -- against the index the dazy
+# stylesheets set on the pages of a book with every case of filing, by
+# letters and with the signs first; what is wrong with an index, and
+# tools/index.py saying the same of the files (that part SKIPPED by name
+# without a python3); what answers to something typed.
+# tests/web/terms.mjs: index terms made, changed and taken away
+# (web/terms.mjs) -- at a word, as a range over what is selected and over
+# a section, another wording in every term of a line, two entries made
+# one, an entry under another, where a word stands and is not indexed --,
+# each one step of the history, with the fixture's document type and
+# DocBook's own, an engine that sets anew and one that keeps; and the
+# switch that shows the terms where they stand, a definition beside the
+# stylesheet. tests/web/index.mjs: the panel of the index and the card of
+# a term (web/index.mjs) over elements that are no browser's.
 # tests/web/walked.mjs: the switches of the application's editor, each
 # against a host's: what is copied as the page sets it, code and what is
 # set low through the clipboard, the Enter key on from a heading behind
@@ -198,6 +213,17 @@ shown=$?
 # the application's switches, each against a host's editor
 "$NODE" --no-warnings tests/web/walked.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
 walked=$?
+# the index as it will be filed, against the stylesheets and against tools/index.py
+"$NODE" --no-warnings tests/web/filing.mjs "$WORK/core" "$engine" docbook tools/index.py "$(command -v python3 2>/dev/null)"
+filing=$?
+# index terms made and changed, and the panel that shows the index
+terms=0
+for more in "" "kept" "docbook/dazy.dtd" "kept docbook/dazy.dtd"; do
+  # shellcheck disable=SC2086
+  "$NODE" --no-warnings tests/web/terms.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json $more || terms=1
+done
+"$NODE" --no-warnings tests/web/index.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
+[ $? -eq 0 ] || terms=1
 # every place its own
 "$NODE" --no-warnings tests/web/exact.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
 exact=$?
@@ -226,4 +252,4 @@ if command -v python3 > /dev/null 2>&1 && mkdir "$WORK/every" && cp docbook/dazy
 fi
 "$NODE" --no-warnings tests/web/plain.mjs "$WORK/core" "$engine" tests/data book/examples/16-setup/memo book/examples/17-hints/memo/memo.ed app/handles/docbook.ed app/handles/docbook.json docbook/dazy.dtd $every
 plain=$?
-[ "$plain" -eq 0 ] && [ "$docsheets" -eq 0 ] && [ "$shown" -eq 0 ] && [ "$walked" -eq 0 ] && [ "$notes" -eq 0 ] && [ "$code" -eq 0 ] && [ "$sheets" -eq 0 ] && [ "$rules" -eq 0 ] && [ "$changes" -eq 0 ] && [ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$declared" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]
+[ "$plain" -eq 0 ] && [ "$filing" -eq 0 ] && [ "$terms" -eq 0 ] && [ "$docsheets" -eq 0 ] && [ "$shown" -eq 0 ] && [ "$walked" -eq 0 ] && [ "$notes" -eq 0 ] && [ "$code" -eq 0 ] && [ "$sheets" -eq 0 ] && [ "$rules" -eq 0 ] && [ "$changes" -eq 0 ] && [ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$declared" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]

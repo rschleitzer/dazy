@@ -695,11 +695,18 @@ export class Editor {
     // footnote not in that line.)
     const flowing = this.geometry.notes.size > 0, flow = flowing ? await this.#flow(holder) : undefined;
     let elsewhere = null;
+    // (Nor by a character of what the pages show nothing of where it
+    // stands -- `whole_unless_shown`: the place behind an index term is
+    // before the word that follows it, not behind the term's last
+    // character in the index at the back of the book. Only where such
+    // names were told, and the place itself is in none of them.)
+    const unseen = this.parting.size > 0 && !await this.#unseen(holder);
     const look = async (h, a, after) => {
       const e = await this.core.edge(h, a, after);
       if (e.kind === 1) {
         const edge = e.side === 0 ? this.geometry.left(e.element, e.own) : this.geometry.right(e.element, e.own);
         if (edge && flowing && this.geometry.note_of(edge.line) !== flow) { elsewhere ??= edge; return null; }
+        if (edge && unseen && await this.#unseen(await this.core.element_node(e.element))) { elsewhere ??= edge; return null; }
         if (edge) return edge;
         if (unset === null) unset = e.element;
       } else if (e.kind === 2) {
@@ -733,6 +740,13 @@ export class Editor {
       if (!mark) mark = this.geometry.mark(unset);
     }
     return mark ? { ...mark, mark: true } : elsewhere;
+  }
+
+  // whether a node is in an element that is a whole only while the pages
+  // show nothing of it where it stands, and is one now
+  async #unseen(node) {
+    const atom = node >= 0 ? await this.core.atom(node) : -1;
+    return atom >= 0 && this.parting.has(await this.core.name(atom));
   }
 
   // THE FLOW A NODE IS IN, where footnotes stand at the foot of their
@@ -2059,6 +2073,51 @@ export class Editor {
   async go_into(node) {
     const place = await this.core.first_for_text(node);
     return this.go_to(place >= 0 ? place : node);
+  }
+
+  // THE CARET TO WHERE AN ELEMENT STANDS, for a link that leads to it and
+  // a list that names it (a page number of an index, a line of the index
+  // beside the pages): as `go_into` -- but to an element that is a whole
+  // only while the pages show nothing of it where it stands
+  // (`whole_unless_shown`: an index term a stylesheet leaves out), and to
+  // what is in one, the caret goes BEHIND it and behind those like it
+  // that follow it at once, and is shown by what stands there: before the
+  // word the term is for. (Into it, its text would be the place -- and
+  // the only place the pages have for that is the line of the index.)
+  // One that stands between two paragraphs: at the beginning of the text
+  // that follows it.
+  async land(node) {
+    if (await this.core.kind(node) !== 1 || !await this.core.in_document(node)) return false;
+    const atom = await this.core.atom(node);
+    if (atom < 0 || !this.parting.has(await this.core.name(atom))) return this.go_into(node);
+    const parent = await this.core.parent(atom);
+    let at = await this.core.offset(atom) + 1;
+    for (let n = 0; n < 32; n++) {
+      const unit = await this.core.unit(parent, at);
+      if (unit.kind !== 1 || await this.core.atom(unit.node) !== unit.node || !this.parting.has(await this.core.name(unit.node))) break;
+      at++;
+    }
+    // (nothing follows it in what it stands in: before it and those like
+    // it that stand before it, shown by what stands before them)
+    let bound = 'after';
+    const next = await this.core.unit(parent, at);
+    if (next.kind === 1 && await this.core.between(parent)) return this.go_into(next.node);
+    if (next.kind < 0) {
+      at = await this.core.offset(atom);
+      for (let n = 0; n < 32 && at > 0; n++) {
+        const unit = await this.core.unit(parent, at - 1);
+        if (unit.kind !== 1 || await this.core.atom(unit.node) !== unit.node || !this.parting.has(await this.core.name(unit.node))) break;
+        at--;
+      }
+      bound = 'before';
+    }
+    this.column = null;
+    this.typing = false;
+    await this.#away();
+    await this.core.keep(ANCHOR, parent, at, true);
+    await this.core.keep(FOCUS, parent, at, true);
+    this.bound = bound;
+    return true;
   }
 
   // WHERE A POINT OF A PAGE LEADS, for a hand that asks (a click with the

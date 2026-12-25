@@ -59,6 +59,10 @@
   #structure { position: fixed; left: 0; top: var(--top, 64px); bottom: 0; width: 270px; box-sizing: border-box; padding: 6px 4px 12px 6px; overflow: auto; background: #f4f4f6; border-right: 1px solid #d3d3da; z-index: 1; }
   #structure[hidden] { display: none; }
   body.with-structure #said, body.with-structure #pages { margin-left: 270px; }
+  /* (the index of the book beside the pages, in the place of the structure) */
+  #index { position: fixed; left: 0; top: var(--top, 64px); bottom: 0; width: 300px; box-sizing: border-box; padding: 6px 4px 0 6px; overflow: hidden; background: #f4f4f6; border-right: 1px solid #d3d3da; z-index: 1; }
+  #index[hidden], #index-button[hidden], #term-button[hidden], #terms-button[hidden] { display: none; }
+  body.with-index #said, body.with-index #pages { margin-left: 300px; }
   #top button[aria-pressed="true"] { background: #cfdcf8; border-color: #6d8fe0; }
   /* (the stylesheet beside the pages, and what a rule of it can be for marked on them) */
   #sheet { position: fixed; right: 0; top: var(--top, 64px); bottom: 0; width: 46vw; min-width: 420px; box-sizing: border-box; background: #fff; border-left: 1px solid #d3d3da; z-index: 1; }
@@ -97,6 +101,9 @@
   <button id="structure-button" type="button" aria-pressed="false" disabled title="Show the structure of the document beside the pages, or hide it">structure</button>
   <button id="sheet-button" type="button" aria-pressed="false" hidden title="Show the stylesheet that sets these pages beside them, or hide it">stylesheet</button>
   <button id="rules-button" type="button" hidden title="From the element the caret is in to the stylesheet: the rule that set it on its page, with the rules that one was come to from, and the rules that can be for it">its rules</button>
+  <button id="index-button" type="button" aria-pressed="false" hidden title="Show the index of the document beside the pages -- as it will be filed, with what is wrong with it --, or hide it">index</button>
+  <button id="term-button" type="button" hidden title="Index this (Alt+Shift+X, on a Mac Option+Shift+X): an index term before what is selected, or before the word the caret is in; with the caret at a term, that term is opened">index this</button>
+  <button id="terms-button" type="button" aria-pressed="false" hidden title="Show the index terms where they stand in the text, or hide them (Alt+Shift+I, on a Mac Option+Shift+I): on these pages only -- the stylesheet is not written, and the PDF is as the stylesheet says">terms</button>
   <span id="bar"></span>
   <span id="state"></span>
   <div id="path"></div>
@@ -108,6 +115,7 @@
 <div id="start" hidden></div>
 <div id="find" hidden></div>
 <aside id="structure" data-dazy-scroll hidden aria-label="Structure"><div id="tree"></div></aside>
+<aside id="index" hidden aria-label="Index"></aside>
 <aside id="sheet" hidden aria-label="Stylesheet"></aside>
 <div id="said">loading</div>
 <div id="words"></div>

@@ -214,5 +214,128 @@ check(references.every(l => ['#lists', '#second', '#picture'].includes(l.to)), '
   check(lead && lead.by === 'page' && lead.name === 'figure', `where the stylesheet made a link it is that link: ${JSON.stringify(lead)}`);
 }
 
+// ---- a link in a line of an index: to an element the pages do not show where it stands ----
+// (the book with index terms; the stylesheet leaves a term out where it
+// stands and sets, on a page behind the chapters, a line for each: the
+// term's own text, and behind it a word the stylesheet writes that leads
+// to the term -- as an index sets the number of a page)
+{
+  const inline = '<!ENTITY % inline "#PCDATA|', chapters = `    (process-node-list (select-elements (children (current-node)) "chapter"))))
+(mode title`, end = '</style-specification-body>';
+  if (!dtd.includes(inline) || linked.split(chapters).length !== 2 || !linked.includes(end)) { console.log('dazy-links: FAIL -- the document type or the stylesheet of the book is not as the index of this test takes it to be'); process.exit(1); }
+  const more = { ...files };
+  const block = '<!ENTITY % block "';
+  more['/work/docbook.dtd'] = new TextEncoder().encode(dtd.replace(inline, inline + 'indexterm|').replace(block, block + 'indexterm|') + '<!ELEMENT indexterm (primary)>\n<!ELEMENT primary (#PCDATA)>\n');
+  const term = text => `<indexterm><primary>${text}</primary></indexterm>`;
+  let indexed = written;
+  for (const [was, now] of [
+    ['Before the list.', `Before ${term('tides')}the list.`],
+    ['The first item.', `The ${term('one')}${term('two')}first item.`],
+    ['Its only paragraph.', `Its only paragraph.${term('last')}`],
+    ['<para>And a paragraph behind it,', `${term('between')}<para>And a paragraph behind it,`],
+  ]) {
+    if (!indexed.includes(was)) { console.log(`dazy-links: FAIL -- the book has not "${was}"`); process.exit(1); }
+    indexed = indexed.replace(was, now);
+  }
+  more['/work/docbook.xml'] = new TextEncoder().encode(indexed);
+  const made = shown => linked.replace(chapters, `    (process-node-list (select-elements (children (current-node)) "chapter"))
+    (make display-group break-before: 'page
+      (with-mode index (process-node-list (select-elements (descendants (current-node)) "indexterm"))))))
+(mode index
+  (element indexterm
+    (make paragraph
+      (process-children)
+      (literal ", ")
+      (make link destination: (node-list-address (current-node)) (literal "there")))))
+(mode title`).replace(end, (shown ? '(element indexterm (make sequence (literal "[") (process-children) (literal "]")))\n' : '(element indexterm (empty-sosofo))\n') + end);
+  more['/work/index.dsl'] = new TextEncoder().encode(made(false));
+  more['/work/shown.dsl'] = new TextEncoder().encode(made(true));
+  const core = new Core(await WebAssembly.compile(readFileSync(join(core_dir, 'core.wasm'))), { cwd: '/work', files: new core_wasi.MemoryFiles(more) });
+  const engine = new Engine(await WebAssembly.compile(readFileSync(join(engine_dir, 'engine.wasm'))), { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: new engine_wasi.MemoryFiles(more) });
+  const editor = new Editor({ core, engine, prolog: prolog_of(indexed), stylesheet: 'index.dsl', declaration: 'xml.dcl', exact: true });
+  const opened = await editor.open('docbook.xml');
+  if (opened.status !== 0) { console.log(`dazy-links: FAIL -- the book with index terms is not opened: status ${opened.status}\n${opened.messages}`); process.exit(1); }
+  const g = () => editor.geometry;
+  const to_terms = editor.description.pages.flatMap((page, p) => page.ops.filter(op => op[0] === 'link' && /^#e:\d+$/.test(op[op.length - 1])).map(op => ({ page: p, x: op[1] + op[3] / 2, y: op[2] + op[4] / 2 })))
+    .filter(l => l.page === editor.description.pages.length - 1);
+  check(to_terms.length === 5, `the lines of the index lead to their terms: ${to_terms.length} links on the last page`);
+  // the line of a paragraph: where its first character is set
+  const line_of = async said => {
+    for (let e = 0, n = await core.elements(); e < n; e++) {
+      const node = await core.element_node(e);
+      if (await core.name(node) !== 'para' || !(await core.own_text(node)).startsWith(said)) continue;
+      const run = g().runs.get(e)?.[0];
+      return run ? { node, page: g().lines[run.line].page, top: g().lines[run.line].top, run } : null;
+    }
+    return null;
+  };
+  const stands = async () => { const { focus } = await editor.selection(), caret = await editor.caret(); return { holder: focus.holder, at: focus.at, page: caret?.page, top: caret?.top, x: caret?.x }; };
+  const [tides, one, two, last, between] = to_terms;
+  {
+    const link = await editor.link_at(tides.page, tides.x, tides.y);
+    check(link && link.name === 'indexterm' && link.plain === false, `the word behind a term's text in its line of the index leads to the term, in a line that holds text of the document: ${JSON.stringify(link)}`);
+    // (what a view that lets a link land asks: no character of the document there, and no element's own text)
+    check(g().in_text(tides.page, tides.x, tides.y) && g().character_at(tides.page, tides.x, tides.y) === null && g().made_at(tides.page, tides.x, tides.y).length === 0, 'the point is on text the stylesheet wrote, and no element\'s: a plain click may follow');
+    const word = g().lines.find(l => l.page === tides.page && tides.y >= l.top && tides.y <= l.top + l.height).runs[0];
+    check(g().character_at(tides.page, (word.xs[0] + word.xs[1]) / 2, tides.y) !== null && g().link_at(tides.page, (word.xs[0] + word.xs[1]) / 2, tides.y) === null, 'the term\'s own text beside it is text of the document, and no link');
+    const reference = editor.description.pages.flatMap((page, p) => page.ops.filter(op => op[0] === 'link' && op[op.length - 1] === '#picture').map(op => ({ page: p, x: op[1] + op[3] / 2, y: op[2] + op[4] / 2 })))[0];
+    check(reference && (g().character_at(reference.page, reference.x, reference.y) !== null || g().made_at(reference.page, reference.x, reference.y).length > 0), 'a reference in a paragraph is text of the document or of its element: a plain click is a click');
+    // as a host has it: into the term, whose only place on the pages is the line of the index
+    check(await editor.follow(tides.page, tides.x, tides.y), 'followed as ever');
+    const into = await stands();
+    check(await core.name(into.holder) === 'primary' && into.page === tides.page, `into the term: the caret is in its part, which the pages have in the index alone: ${JSON.stringify(into)}`);
+    // (a host that calls an index term a whole by its rule, and tells nothing of what the pages show: the place behind the term is shown as ever, by the term's last character -- in the index)
+    check(await core.protect_as(2, 'indexterm') && await editor.go_to(link.node) && await editor.selected() && (await stands()).page === tides.page && await core.protect_as(0, 'indexterm'), `a host's editor shows a place behind a whole term as it did: ${JSON.stringify(await stands())}`);
+    // as the application has it: the term a whole while it is not shown, and the link lands where it stands
+    check((await editor.whole_unless_shown(['indexterm'])).join() === 'indexterm', 'left out where it stands, a term is a whole');
+    const para = await line_of('Before ');
+    check(await editor.land(link.node), 'the link lands');
+    const landed = await stands();
+    check(landed.holder === para.node && landed.at === await core.offset(link.node) + 1 && !await editor.selected(), `behind the term, in its paragraph: ${JSON.stringify(landed)}`);
+    check(landed.page === para.page && landed.top === para.top && landed.page < tides.page && Math.abs(landed.x - g().left(await core.element_index(para.node), 7).x) < 2, `and shown there, before the word that follows it: ${JSON.stringify(landed)} against the paragraph on page ${para.page} at ${para.top}`);
+    // (and typed there, the text stands in the paragraph)
+    check(await editor.insert('X') && (await core.xml(para.node)).includes('</indexterm>Xthe list.') && await editor.undo(), `what is typed there stands before the word: ${await core.xml(para.node)}`);
+    // (the caret taken to it another way is shown there too, not in the index)
+    await editor.go_to(link.node);
+    const taken = await stands();
+    check(taken.page === para.page && taken.top === para.top, `a place behind a term is shown by what follows it, not by the term's text in the index: ${JSON.stringify(taken)}`);
+  }
+  {
+    // two terms side by side: behind both
+    const first = await editor.link_at(one.page, one.x, one.y), second = await editor.link_at(two.page, two.x, two.y), para = await line_of('The ');
+    check(first && second && await editor.land(first.node), 'the first of two terms side by side');
+    const landed = await stands();
+    check(landed.holder === para.node && landed.at === await core.offset(second.node) + 1 && landed.page === para.page && landed.top === para.top, `behind both, before their word: ${JSON.stringify(landed)}`);
+    await editor.land(second.node);
+    check((await stands()).at === landed.at, 'and the second the same');
+  }
+  {
+    // one that ends its paragraph: before it, shown by what stands before it
+    const link = await editor.link_at(last.page, last.x, last.y), para = await line_of('Its only');
+    check(link && await editor.land(link.node), 'a term at the end of its paragraph');
+    const landed = await stands();
+    check(landed.holder === para.node && landed.at === await core.offset(link.node) && landed.page === para.page && landed.top === para.top, `before it, at the end of the text: ${JSON.stringify(landed)}`);
+    // one that stands between two paragraphs: at the beginning of the text that follows it
+    const among = await editor.link_at(between.page, between.x, between.y), behind = await line_of('And a paragraph behind it');
+    check(among && await core.between(await core.parent(among.node)) && await editor.land(among.node), 'a term between two paragraphs');
+    const beside = await stands();
+    check(beside.holder === behind.node && beside.at === 0 && !await editor.between() && beside.page === behind.page && beside.top === behind.top, `at the beginning of the paragraph behind it, not between the two: ${JSON.stringify(beside)}`);
+    // (the contents and a section, which the pages show: as `go_into`)
+    const lists = await core.with_id('lists');
+    check(await editor.land(lists) && await core.name((await stands()).holder) === 'title', 'to what the pages show where it stands, a link lands as it went');
+  }
+  {
+    // shown where it stands: no whole, and the link goes into it
+    editor.stylesheet = 'shown.dsl';
+    await editor.restyle();
+    check((await editor.whole_unless_shown(['indexterm'])).length === 0, 'shown where it stands, a term is none');
+    const again = editor.description.pages.flatMap((page, p) => page.ops.filter(op => op[0] === 'link' && /^#e:\d+$/.test(op[op.length - 1])).map(op => ({ page: p, x: op[1] + op[3] / 2, y: op[2] + op[4] / 2 }))).filter(l => l.page === editor.description.pages.length - 1)[0];
+    const link = await editor.link_at(again.page, again.x, again.y), para = await line_of('Before ');
+    check(link && await editor.land(link.node), 'the link lands');
+    const landed = await stands();
+    check(await core.name(landed.holder) === 'primary' && landed.at === 0 && landed.page === para.page && landed.top === para.top, `in the term's part, where it stands in its paragraph: ${JSON.stringify(landed)}`);
+  }
+}
+
 if (failed) { console.log(`dazy-links: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-links: PASS (${checks} checks: the link at a point of a page; the line of a chapter in the contents followed to the chapter's title, a reference to the element of its ID, the caret at the first place for text in it; a click on a reference is a click as ever; a link goes where it went after elements came in before it; where the document says a text leads -- an attribute that refers to an ID, XLink's href, an address in the text)`);
+console.log(`dazy-links: PASS (${checks} checks: the link at a point of a page; the line of a chapter in the contents followed to the chapter's title, a reference to the element of its ID, the caret at the first place for text in it; a click on a reference is a click as ever; a link goes where it went after elements came in before it; where the document says a text leads -- an attribute that refers to an ID, XLink's href, an address in the text; a link in a line of an index lands where its term stands, behind a term the pages leave out and before the word it is for, and in a term they show)`);

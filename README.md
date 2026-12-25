@@ -1298,6 +1298,34 @@ section, by what the document type declares and by no name
 (`first_for_text`). Held in `tests/web/links.mjs` and by
 `Check.test_used`.
 
+**A link lands where what it leads to stands** (`lands` of a `View`, with
+`links`; the application's). THE NUMBER OF A PAGE IN AN INDEX IS FOLLOWED
+WITH A PLAIN CLICK, and the caret is then on that page, before the word
+the index term is for. Two things were in the way. The line of an index
+holds text of the document -- the term's own words, set again there --,
+so a click in it was a click, and the number led nowhere without the
+command key: a click follows now also where the point is on text the
+stylesheet wrote in such a line and no element's own (a reference's text
+is its element's: a plain click on one selects it, as before). And the
+link leads to the index term, which the stylesheet leaves out where it
+stands: the caret went INTO it, and the only place the pages have for its
+text is the line of the index -- the caret stood where the click was. It
+goes BEHIND such an element now (`Editor.land`: one that is a whole only
+while the pages show nothing of it, and what is in one), behind those
+like it that follow it at once, and is shown by what stands there; one
+that ends its paragraph has the caret before it, and one that stands
+between two paragraphs at the beginning of the text behind it. With the
+index terms shown (the switch "terms") the link goes into the term, at
+the beginning of its first part. And wherever the caret stands behind
+such an element, it is shown by the character that follows it, not by
+the element's last character in the index at the back of the book -- for
+an editor that was told what is a whole only while it is not shown; a
+host's shows a place as it did. Held in `tests/web/links.mjs` (a link in
+a line that shows a term's text again, to a term in a paragraph, two side
+by side, one at the end of its paragraph, one between two paragraphs,
+and shown) and clicked in a browser on the dazy book: three numbers of
+its index, each landing on the page that prints that number.
+
 **And with the command key a click goes where the DOCUMENT says a text
 leads**, where the stylesheet made no link of it (`Editor.leads_at`) --
 by what a document type declares and by two things that belong to no
@@ -1977,6 +2005,208 @@ one which could match set nothing; and all of it again with the stylesheet
 typed into, set with a rule more, and the document changed -- an editor
 whose engine keeps its pages saying what one whose engine sets everything
 says.
+
+## The index of a book
+
+A book of DocBook is indexed in the application: the index terms shown
+where they stand for a switch, a term made and changed in one card, the
+index beside the pages as it will be filed -- with what is wrong with it
+as an index --, and the same measures for a terminal. All of it is the
+application's (`web/filing.mjs`, `web/terms.mjs`, `web/index.mjs`, a few
+lines of its page): an editor that is not asked has none of it, and what
+is there is there for a document type that declares `indexterm` with a
+`primary` -- the names are DocBook's, the attribute that names a term is
+the one its declaration says is an ID (`xml:id`, in an older DocBook
+`id`).
+
+**"terms" shows the index terms where they stand, and hides them again**
+(Alt+Shift+I, on a Mac Option+Shift+I). The stylesheets for DocBook
+leave an index term out of the text unless `%show-indexterms%` says
+otherwise; the switch says it -- as a definition handed to the engine
+BESIDE the stylesheet (`-V`, taken before what the stylesheet defines),
+so the stylesheet of the book is not written, a stylesheet of the book's
+own over the outfit's is set the same way, and THE PDF IS AS THE
+STYLESHEET SAYS, not as the switch (the line under the bar says so, and
+the PDF of a book with terms shown on the screen has the pages it has
+without). It is kept for the directory in the browser, off at first.
+Shown, a term is no whole (see above, `whole_unless_shown`): a click puts
+the caret into its part, what is typed stands there, and the panel
+follows. A stylesheet that knows no `%show-indexterms%` shows nothing,
+and the page says that; one made from the document type shows with it
+all that is said about the document (its `%show-meta%`).
+
+**"index this" makes a term at the word, or opens the one that stands
+there** (Alt+Shift+X, as a word processor marks an entry; on a Mac
+Option+Shift+X). With text selected the primary is that text, without it
+the word the caret is in; the card has primary, secondary and tertiary,
+each with what it is sorted as, what the term refers to (see; see also,
+several with a semicolon between them), whether this is the place that
+defines the thing (`significance="preferred"`: its page stands out in the
+index), and what the term stands for: this place, what is selected as a
+RANGE (proposed where more than one paragraph is selected), or the whole
+section the caret is in as a range. WHILE A PART IS TYPED THE CARD OFFERS
+THE ENTRIES THE BOOK ALREADY HAS -- those that begin with it, then those
+of which a word begins with it, then those that hold it, each with the
+number of its places; for a secondary those under the primary that
+stands in its field. The arrow down and the Enter key take one: the same
+wording again, written as that entry writes it (what it is sorted as,
+its markup), not a third spelling. The Enter key lays the term RIGHT
+BEFORE the word, inside the paragraph; in an element that takes no index
+term it stands before that element. A range is two terms -- the first named so that no element of
+the document has its name (`ix.` and its wording), the second referring
+to it -- and both come in one step. With nothing selected and the caret
+in a term, right behind one, in the word one stands before, or at the
+beginning of a paragraph one stands before, the card is THAT term's: changed part by part, taken away (a range with its
+other end), or a second term laid at the same place. The other button on
+a term the pages show, and F2 on one they leave out, open it too.
+Every one of these is ONE step of the history, and what the document
+type does not take -- a tertiary without a secondary -- is said in the
+card and leaves nothing behind.
+
+**A name is marked up in its term as the text marks it up, and set in a
+typewriter face wherever the index is shown.** An identifier's part of a
+term holds the element the text has around that thing --
+`<primary><function>attribute-string</function></primary>`, a `code`, an
+`option`, a `filename`, a key in `keycap` --, and what says which thing of
+that name is meant stands behind it in parentheses, OUTSIDE the element:
+`<primary><function>element</function> (flow object class)</primary>`. A
+term is filed, merged, looked for and measured BY ITS TEXT ALONE; the
+markup is how it is shown. So:
+ - the panel sets such a line in a typewriter face where its term marks it
+   up, a key as a key, and so does the card in what it offers;
+ - "index this" with the caret in such an element of the text, or with all
+   of it selected, takes THE WHOLE NAME with its element as the primary and
+   lays the term before that element (a piece of the name selected: that
+   piece, where it stands);
+ - beside each part the card has the element its name is marked up with --
+   the one taken along from the text, the one of an entry that was offered
+   and taken or typed out, the one the term has --, to choose among those
+   the document type takes in a part (twenty-six of DocBook's, `function`
+   to `guimenuitem`), or "plain" for a notion; a part that is written
+   otherwise (two keys with a plus sign between them, a name inside a
+   phrase) says "as written" and stays so, and a wording typed over it is
+   written in the same form where it has it -- each key in its `keycap`
+   again;
+ - "another wording everywhere" has the element beside the wording and
+   writes EVERY term of the line in one form: the element chosen, else the
+   other entry's where the wording is one the index has, else the line's
+   own. "Made one with" writes the terms as the line that stays writes
+   itself, at every level; under another entry a line keeps its markup as
+   the secondary it becomes;
+ - a ninth measure: A LINE WHOSE TERMS DO NOT WRITE IT ALIKE -- the same
+   text with markup in one term and without in another, or in two
+   different elements (the attributes of the markup are not compared) --
+   is marked and said with the forms it has, shown as the marked-up one
+   writes it, and mended by "another wording everywhere" with the wording
+   as it is.
+
+**"index" shows the index beside the pages**, in the place of the
+structure (one of the two is seen): THE INDEX AS IT WILL BE FILED, made
+of the terms without a page being set -- primaries, what stands under
+them, what they refer to, each line with the number of its places, a
+range marked. The order is the stylesheets' own (`filing-key` and
+`arranged` of `docbook/dsssl`, said again in `web/filing.mjs`: by letters
+and digits whatever signs stand before them, what a part says it is
+sorted as, the plain letter before one with a mark, small before
+capital, terms one line only where their text is the same).
+ - The box over it: what is typed is looked for at once -- compared as the
+   filing compares, capitals, marks and signs being none. The arrows mark
+   a line, the Enter key goes to its place and again to the next, the
+   Escape key empties the box and then gives the keys back to the text.
+ - A click on a line puts the caret where its term stands and brings the
+   page into sight, a click again goes to the next of its places; the
+   line under the list says which place of how many and on which page,
+   and of a range where it ends, with a button that goes there.
+ - "⋯" at a line: its term opened in the card; ANOTHER WORDING
+   EVERYWHERE -- every term filed under the line, and under the lines
+   under it, says the new wording, and a wording the index has already
+   makes the two entries one; MADE ONE WITH another line, chosen from
+   those offered; its places made A SECONDARY OF ANOTHER ENTRY (what it
+   had as secondaries become tertiaries; refused where a term of it has
+   a tertiary); ALL ITS TERMS TAKEN AWAY. Each is one step of the
+   history however many terms it changes: one undo takes it back.
+ - WHAT IS WRONG WITH THE INDEX AS AN INDEX is counted over the list and
+   marked at its line; the count is a button that shows those lines
+   alone, each with what is said of it. Eight measures of the index (and
+   the one of its markup, above): a line with more
+   than six places; more than seven secondaries under a primary; a
+   secondary alone; places of a primary's own beside its secondaries,
+   other than the one that is `preferred`; a line that refers to another
+   entry and has places; lines beside each other that differ only in
+   capitals, signs, marks or a plural ending; a see or see also that
+   leads to no entry; a range that never ends.
+ - "where else it stands", for a primary: the places where its wording
+   stands in the text -- a whole word, with a plural ending or without --
+   and no term of that entry stands in the same paragraph, one after the
+   other from the caret on and once round the document; not in a
+   heading, not in text that keeps its lines. Each is indexed with the
+   Enter key or passed with the arrow to the right.
+The panel reads the terms a moment after the hand rests, and only while
+it is seen; nothing of it is asked under a key. Measured in a book of
+541 pages with 2363 index terms: the terms read and the index made in
+16 ms, 6 ms where no term is another; the list made anew for a letter
+typed into the box in 5 ms (three hundred rows at a time, more as it is
+scrolled); a key in the text 1138 ms with the panel shown against 1131 ms
+without -- the engine's second for a key in that book, which is not the
+panel's. Another wording in every term of an entry with fourteen places there:
+1.6 s, the whole document being set; the switch, 2.7 s.
+
+**The same measures without the application**: `tools/index.py [--full]
+<files or directories>` reads the index terms of the XML files with
+regular expressions and says how many terms, lines and places the index
+has and what is wrong with it, kind by kind and in the panel's words
+-- the line whose terms do not write it alike among them, everything
+else by the text of a term alone --; `--full` prints the index as it will
+be filed, what a term marks up between backticks; `--wrong` and `--index`
+only the lines a script reads, `--by-signs` files as
+`%index-file-by-letters% #f` does. A file a document names as an entity
+of its own is read where it is referred to, so the terms are in the
+order of the document. What it does not know is said in its head: it is
+no parser (a term in a marked section, an entity of the document's own
+in a term), a term's `type` is not looked at, and a place is a term, not
+a page.
+
+Held in `tests/web/filing.mjs` (a book with every case of filing set by
+the engine with the dazy stylesheets, by letters and with the signs
+first: the lines of its index on the pages are the lines said here, one
+for one, marked-up terms among them; a book with every case of what is
+wrong: the nine kinds, and `tools/index.py` saying the same line for
+line; what answers to something typed, an entry offered with its
+markup), `tests/web/terms.mjs` (every command with the
+fixture's document type and with `docbook/dazy.dtd`, an engine that sets
+anew and one that keeps -- after each the document valid, written, read
+again as the same, its pages those of the file; each taken back with one
+step; a name taken along from the text, worded anew in its element, a
+line written alike in all its terms, an entry made one with a marked-up
+one and put under one; the switch), `tests/web/index.mjs` (the panel and
+the card over elements that are no browser's: the typewriter face of a
+line and of an offer, the element chosen and taken off in the card and
+set for every term of a line), and worked in a browser on the dazy
+book: the terms switched on and off, a word indexed with an entry taken
+from those offered, a range over two paragraphs, a wording changed in
+eight terms and taken back with one undo, the box, the places gone to,
+and the files saved -- the difference of the directory was the three
+terms, and the engine set the book from them; and, with its terms marked
+up, a name of the text indexed with its `code` and with what says which
+behind it, an offered entry laid plain, the line then said to be written
+two ways and written alike again with one command and one undo. Not
+here: an index of a
+`type` (every term is a line of the one index); the `zone` of a term is
+counted and kept, not made or changed in the card; the card chooses ONE
+element around a name, without attributes -- markup in the middle of a
+wording, an attribute of it (`<tag class="attribute">`) or one element
+inside another is kept where a part has it and made in the file, and a
+wording typed over a part of several pieces that has not their form is
+plain; the terms a
+book has already are not marked up by a command of their own (the line
+says where they differ, and one command writes a line alike); the page a
+place is on is the page of the document
+as it is set now, counted from the first, not the number printed on it;
+the path under the bar and the tree open the card every element has,
+not the index's; the walk through the places that are not indexed knows
+the wording of the primary alone -- not what a secondary says, and no
+other form of the word than a plural; the panel and the structure are
+not seen side by side.
 
 ## A stylesheet made from the document type
 

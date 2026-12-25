@@ -141,7 +141,8 @@ try {
   check(laid.done && laid.written.length === 0, `laid again, nothing is written: ${JSON.stringify(laid)}`);
   // (the files the stylesheet is made of are no stylesheets to choose from)
   const parts = await outfit.parts(copies);
-  check(parts.has('one/docbook/dsssl/param.dsl') && parts.has('one/docbook/dsssl/others.dsl') && !parts.has('one/docbook/dsssl/dazy.dsl') && !parts.has('one/docbook/dsssl/scaly.dsl') && !parts.has('one/docbook/dazy.dtd'),
+  check(parts.has('one/docbook/dsssl/param.dsl') && parts.has('one/docbook/dsssl/others.dsl') && !parts.has('one/docbook/dsssl/dazy.dsl') && !parts.has('one/docbook/dsssl/scaly.dsl') && !parts.has('one/docbook/dazy.dtd')
+    && parts.has('one/docbook/dsssl/html.dsl') && parts.has('one/docbook/dsssl/html-pages.dsl') && parts.has('one/docbook/dsssl/filing.dsl'),
     `the files a stylesheet is made of are told from the stylesheets (${parts.size} of them)`);
 
   // ---- the page that has a newer outfit ----
