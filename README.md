@@ -1800,7 +1800,11 @@ where a paragraph comes in behind another in the cell of a table, the
 caret stands under that one with an engine that says an element which sets
 nothing at the end of a cell as beginning under the cell's last line
 (dazzle's README says so of its marks); with one that does not, at the top
-of the cell.
+of the cell. And what a key costs in a long book is the engine's first: one
+built from a dazzle of 2026-12-25 or newer lays out the page sequence a key
+is in and answers every change, setting the document whole by itself where
+memory must be given back; an older one lays the document out for every
+key, most of a second in a book of 550 pages.
 
 The stylesheet beside the pages needs the language server of a dazzle that
 builds it for a page (`web/build.sh dssslls`: 2026-12-24 or newer); without
