@@ -370,7 +370,7 @@ and at the end of the page, with a link back to #reading-footnote-1-call:
   tides
       neap   [Reading a Table -&gt; reading.html#reading-indexterm-4]
       spring   [Reading a Table -&gt; reading.html#reading-indexterm-3]
-  &lt;b class="command"&gt;tides&lt;/b&gt; (command)   [The Program -&gt;
+  &lt;code class="command"&gt;tides&lt;/code&gt; (command)   [The Program -&gt;
       tables-chapter-2.html#tables-indexterm-11]
   west port   [Other Ports -&gt; reading.html#reading-indexterm-8]
 where the first of them leads, in reading.html:
@@ -608,8 +608,14 @@ definitions the chapter does not print as the file has them: none</screen>
         <term><code>%html-dir%</code><indexterm><primary><code>%html-dir%</code></primary></indexterm></term>
         <listitem>
           <para>The directory the pages are written into, made where
-            the engine is started: "site", "out/html".
-            <code>#f</code>: where the engine is started.</para>
+            the engine is started: "site", "out/html". With the
+            engine started beside the document, the pictures the
+            document names from where it lies are found from the
+            pages. A path that begins with a slash is one from
+            the top of the file system and is taken as it is
+            ("/srv/www/book"): the pages then say
+            <code>%html-media-base%</code>. <code>#f</code>:
+            where the engine is started.</para>
           <programlisting>(define %html-dir% #f)</programlisting>
         </listitem>
       </varlistentry>
@@ -617,10 +623,17 @@ definitions the chapter does not print as the file has them: none</screen>
         <term><code>%html-media-base%</code><indexterm><primary><code>%html-media-base%</code></primary></indexterm></term>
         <listitem>
           <para>What is put before the address of a picture that is
-            said from where the document lies ("fig/plan.svg").
+            said from where the document lies ("fig/plan.svg"):
+            the way from the pages to the document's directory,
+            ending in a slash ("../", "https://a.example/b/").
             <code>#f</code>: nothing where the pages are written
             beside the document, and the way back up from
-            <code>%html-dir%</code>.</para>
+            <code>%html-dir%</code> – right where the engine is
+            started beside the document. Started elsewhere (in
+            the directory of the pages, with the document one
+            above), or with a <code>%html-dir%</code> from the
+            top of the file system, the stylesheets cannot know
+            the way: say it.</para>
           <programlisting>(define %html-media-base% #f)</programlisting>
         </listitem>
       </varlistentry>

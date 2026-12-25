@@ -214,7 +214,7 @@ a line of the contents: "Tide Tables ... 1"</screen>
       <filename>param.dsl</filename> where the stylesheets lie and this
       chapter as it was made, and says how many parameters the file
       defines and whether each has its entry here:</para>
-    <screen>param.dsl defines 185 parameters in 20 groups; the chapter lists 185 in 20
+    <screen>param.dsl defines 190 parameters in 20 groups; the chapter lists 190 in 20
     sections
 defined and not in the chapter: none
 in the chapter and not defined: none
@@ -568,6 +568,62 @@ definitions the chapter does not print as the file has them: none</screen>
             DAZZLE_HYPHENATION; a language it finds no patterns
             for is left whole.</para>
           <programlisting>(define %hyphenation% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%name-wrap%</code><indexterm><primary><code>%name-wrap%</code></primary></indexterm></term>
+        <listitem>
+          <para>Is a long name in a line of text – what the
+            typewriter face sets: a file, an option, a function,
+            a parameter; a command; an address written out –
+            broken at its own places with nothing put in, and
+            marked where a line ends in it without one?
+            <code>#f</code>: a name is a word like another – it
+            goes to the next line whole, and one wider than its
+            line is parted where the line ends, with nothing
+            said. (A listing has its own switch,
+            <code>%verbatim-wrap%</code>.)</para>
+          <programlisting>(define %name-wrap% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%name-wrap-after%</code><indexterm><primary><code>%name-wrap-after%</code></primary></indexterm></term>
+        <listitem>
+          <para>The characters of a name a line may end behind.
+            Nothing is put in: a hyphen put into a name would be
+            read as one of its characters. "": none.</para>
+          <programlisting>(define %name-wrap-after% "-_/:")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%name-wrap-before%</code><indexterm><primary><code>%name-wrap-before%</code></primary></indexterm></term>
+        <listitem>
+          <para>The characters of a name a line may end before: a
+            point at the end of a line would be read as the end
+            of a sentence. "": none.</para>
+          <programlisting>(define %name-wrap-before% ".")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%name-wrap-min%</code><indexterm><primary><code>%name-wrap-min%</code></primary></indexterm></term>
+        <listitem>
+          <para>So many letters or digits of a name stand at least
+            before such a place, and so many behind it: a short
+            name ("book.xml", "dazy.dsl", "-t") is never parted
+            and goes to the next line whole.</para>
+          <programlisting>(define %name-wrap-min% 5)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%name-wrap-char%</code><indexterm><primary><code>%name-wrap-char%</code></primary></indexterm></term>
+        <listitem>
+          <para>The sign at the end of a line that ends in a name by
+            force – the name is wider than its line, and has no
+            place a line may end at there --: it says that the
+            name goes on in the next line. The not sign, as in a
+            listing (<code>%verbatim-wrap-char%</code>).
+            <code>#f</code>: no sign.</para>
+          <programlisting>(define %name-wrap-char% #\U-00AC)</programlisting>
         </listitem>
       </varlistentry>
     </variablelist>
@@ -2542,7 +2598,10 @@ the console of the pages: nothing but the hints no command is made of</screen>
         <code>%footnote-size-factor%</code>
         <code>%verbatim-size-factor%</code>
         <code>%ss-size-factor%</code> <code>%ss-shift-factor%</code>
-        <code>%default-quadding%</code> <code>%hyphenation%</code></para>
+        <code>%default-quadding%</code> <code>%hyphenation%</code>
+        <code>%name-wrap%</code> <code>%name-wrap-after%</code>
+        <code>%name-wrap-before%</code> <code>%name-wrap-min%</code>
+        <code>%name-wrap-char%</code></para>
     </listitem>
     <listitem>
       <para><emphasis>spacing and indents:</emphasis>
