@@ -600,6 +600,14 @@ done</programlisting>
 const a = `a ${b}`; /* two
    lines */ return null;</programlisting>
 <programlisting xml:id="l-c" language="c">int main(void) { return 0; }</programlisting>
+<programlisting xml:id="l-hints" language="xml">&lt;?ed-version 1?>
+&lt;?ed element="note" tip="Beside the matter; a warning"?>
+&lt;!DOCTYPE memo SYSTEM "memo.dtd" [
+  &lt;!ENTITY % ed SYSTEM "docbook.ed"> %ed;
+]></programlisting>
+<programlisting xml:id="l-dtd" language="dtd">&lt;!ELEMENT memo (title, (p | note)+)>  &lt;!-- a memo -->
+&lt;!ELEMENT p (#PCDATA | em)*>
+&lt;!ATTLIST p align (left | right) "left" id ID #IMPLIED -- its name -- ></programlisting>
 <programlisting xml:id="l-none">(define x 1) ; nothing</programlisting>
 <programlisting xml:id="l-unknown" language="befunge">(define x 1) ; nothing</programlisting>
 <programlisting xml:id="l-marked" language="dsssl">(define <replaceable>name</replaceable> 12pt) <co xml:id="co-1"/> ; the end</programlisting>
@@ -1204,15 +1212,20 @@ def do_core(engine, sheet, dcl, core, more, work):
         def coloured(name):
             return [(n.classes()[0], n.text()) for n in page.by_id(name).first("code").all("span")]
 
-        check(all(page.by_id(name).text() == bare.by_id(name).text() for name in ("l-dsssl", "l-xml", "l-sh", "l-python", "l-js", "l-c", "l-none", "l-unknown", "l-marked"))
+        check(all(page.by_id(name).text() == bare.by_id(name).text() for name in ("l-dsssl", "l-xml", "l-hints", "l-dtd", "l-sh", "l-python", "l-js", "l-c", "l-none", "l-unknown", "l-marked"))
               and not bare.first("code").all("span"),
               "a listing in colours is the listing character for character; %html-code-colors% #f: no colours")
         check(coloured("l-dsssl") == [("c", ";; A rule; it's short."), ("k", "element"), ("k", "make"), ("a", "font-size:"), ("n", "12pt"), ("a", "quadding:"),
                                       ("k", "if"), ("n", "#t"), ("s", '"a (b) ; c"'), ("k", "define"), ("n", "-3"), ("s", '"two\nlines"')],
               f"DSSSL: comments, the forms of the language, keyword arguments, numbers and constants, strings -- over lines too: {coloured('l-dsssl')}")
-        check(coloured("l-xml") == [("d", '<?xml version="1.0"?>'), ("d", "<!DOCTYPE book "), ("c", "<!-- a > comment -->"), ("t", "book"), ("a", "xml:id"), ("s", '"b"'),
+        check(coloured("l-xml") == [("d", "<?xml"), ("a", "version"), ("s", '"1.0"'), ("d", "<!DOCTYPE"), ("c", "<!-- a > comment -->"), ("t", "book"), ("a", "xml:id"), ("s", '"b"'),
                                     ("t", "title"), ("e", "&amp;"), ("t", "title"), ("t", "para"), ("a", "role"), ("s", "'x > y'"), ("t", "book")],
-              f"markup: declarations, comments, tags, attributes with their values, references: {coloured('l-xml')}")
+              f"markup: what opens a declaration and a processing instruction, comments, tags, attributes with their values, references: {coloured('l-xml')}")
+        check(coloured("l-hints") == [("d", "<?ed-version"), ("n", "1"), ("d", "<?ed"), ("a", "element"), ("s", '"note"'), ("a", "tip"), ("s", '"Beside the matter; a warning"'),
+                                      ("d", "<!DOCTYPE"), ("s", '"memo.dtd"'), ("d", "<!ENTITY"), ("s", '"docbook.ed"'), ("e", "%ed;")],
+              f"a processing instruction is read as a tag is -- its pseudo-attributes, their values, a number --, and a document type declaration up to where its own declarations begin: {coloured('l-hints')}")
+        check(coloured("l-dtd") == [("d", "<!ELEMENT"), ("c", "<!-- a memo -->"), ("d", "<!ELEMENT"), ("k", "#PCDATA"), ("d", "<!ATTLIST"), ("s", '"left"'), ("k", "#IMPLIED"), ("c", "-- its name --")],
+              f"a declaration: what opens it, its strings, the words behind a number sign, a comment between hyphens; the names stay plain: {coloured('l-dtd')}")
         check(coloured("l-sh") == [("c", "# set it"), ("k", "for"), ("k", "in"), ("k", "do"), ("e", "$DAZZLE"), ("s", '"$f"'), ("e", "${OUT}"), ("k", "done")],
               f"a shell: comments, keywords, variables, strings -- and a number sign in a word is none: {coloured('l-sh')}")
         check(coloured("l-python") == [("k", "def"), ("k", "return"), ("n", "None"), ("k", "if"), ("n", "0x1f"), ("k", "else"), ("s", "'it\\'s'"), ("c", "# done")],

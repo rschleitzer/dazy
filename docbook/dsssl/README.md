@@ -600,8 +600,11 @@ set (`%html-mathml%`). `%show-comments%`, `%show-annotations%` and
 
 **The words of a listing in colours.** A `programlisting` that says its
 language (`language="dsssl"`) has its comments, strings, keywords and
-numbers -- of markup its tags, attributes, references and declarations
--- each in a `span` with a class of one letter, and the style sheet
+numbers -- of markup its tags, attributes and references, what opens a
+declaration or a processing instruction, and in those the
+pseudo-attributes of an instruction (`<?ed element="note"?>`), the
+strings of a declaration and its words behind a number sign
+(`#PCDATA`) -- each in a `span` with a class of one letter, and the style sheet
 gives each its colour, light and dark, legible on the listing's ground
 (`%html-code-colors%`). The stylesheets read DSSSL and Scheme, XML,
 HTML and SGML, the shell, Python, JavaScript and TypeScript, JSON, C and

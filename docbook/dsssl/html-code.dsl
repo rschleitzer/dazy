@@ -13,7 +13,12 @@
 ;;   s  a string             a  the name of an attribute, a keyword
 ;;   k  a keyword                argument (name:)
 ;;   n  a number, a constant e  a reference (an entity), a variable ($x)
-;;                           d  a declaration, a processing instruction
+;;                           d  what opens a declaration or a
+;;                              processing instruction
+;;
+;; (A processing instruction is read as a tag is, its pseudo-attributes
+;; as attributes; in a declaration the strings, the words behind a
+;; number sign and the references to parameter entities are told.)
 ;;
 ;; It is done for HTML alone. On the printed page the text of a listing
 ;; is the document's where it stands -- it is edited there --, and a
@@ -278,30 +283,61 @@
 (define %code-pi-open% (string #\U-003C #\?))
 (define %code-declaration-open% (string #\U-003C #\!))
 
+;; (a question mark ends a name: what closes a processing instruction)
 (define (markup-name-char? c)
-  (not (member c '(#\space #\U-000A #\U-0009 #\U-000D #\> #\/ #\= #\" #\' #\U-003C #\U-0026 #\; #\[ #\]))))
+  (not (member c '(#\space #\U-000A #\U-0009 #\U-000D #\> #\/ #\= #\" #\' #\U-003C #\U-0026 #\; #\[ #\] #\?))))
 
 (define (markup-name-end s i)
   (let ((n (string-length s)))
     (let loop ((k i))
       (if (and (< k n) (markup-name-char? (string-ref s k))) (loop (+ k 1)) k))))
 
-;; A text read as markup. Outside a tag: a comment, a declaration or a
-;; processing instruction up to its end, a reference; inside one (tag?):
-;; the names of attributes and their values.
+;; Where a string that opens at i ends: behind the sign that opened it,
+;; or at the end of the text.
+(define (markup-string-end s i)
+  (let* ((n (string-length s))
+         (close (find-from s (+ i 1) (string (string-ref s i)))))
+    (if (< close n) (+ close 1) n)))
+
+;; "%name;" or the like at i: where it ends, or #f.
+(define (markup-reference-end s i)
+  (let* ((n (string-length s))
+         (end (markup-name-end s (+ i 1))))
+    (if (and (> end (+ i 1)) (< end n) (equal? (string-ref s end) #\;))
+        (+ end 1)
+        #f)))
+
+;; A text read as markup. Outside a tag: a comment up to its end, a
+;; reference, and what opens a tag, a processing instruction or a
+;; declaration -- behind which the text is read as the inside of that
+;; (in): in a tag and in a processing instruction the names of
+;; attributes, their values, a number; in a declaration its strings,
+;; the words behind a number sign, references to parameter entities and
+;; comments between two pairs of hyphens, up to its end or to where its
+;; own declarations begin.
 (define (code-markup s)
   (let ((n (string-length s)))
-    (let loop ((i 0) (plain 0) (tag? #f) (out (empty-sosofo)))
+    (let loop ((i 0) (plain 0) (in #f) (out (empty-sosofo)))
       (if (>= i n)
           (sosofo-append out (literal (substring s plain n)))
           (let* ((c (string-ref s i))
                  (piece
-                   (cond (tag?
+                   (cond ((equal? in 'tag)
                           (cond ((equal? c #\>) 'out)
-                                ((member c '(#\" #\'))
-                                 (cons "s" (let ((close (find-from s (+ i 1) (string c))))
-                                             (if (< close n) (+ close 1) n))))
-                                ((markup-name-char? c) (cons "a" (markup-name-end s i)))
+                                ((member c '(#\" #\')) (cons "s" (markup-string-end s i)))
+                                ((markup-name-char? c)
+                                 (cons (if (name-digit? c) "n" "a") (markup-name-end s i)))
+                                (else #f)))
+                         ((equal? in 'declaration)
+                          (cond ((member c '(#\> #\[)) 'out)
+                                ((member c '(#\" #\')) (cons "s" (markup-string-end s i)))
+                                ((and (equal? c #\%) (markup-reference-end s i))
+                                 (cons "e" (markup-reference-end s i)))
+                                ((and (equal? c #\#) (> (markup-name-end s (+ i 1)) (+ i 1)))
+                                 (cons "k" (markup-name-end s (+ i 1))))
+                                ((at? s i "--")
+                                 (cons "c" (let ((close (find-from s (+ i 2) "--")))
+                                             (if (< close n) (+ close 2) n))))
                                 (else #f)))
                          ((at? s i %code-comment-open%)
                           (cons "c" (let ((close (find-from s i %code-comment-close%)))
@@ -310,38 +346,28 @@
                           (cons #f (let ((close (find-from s i %code-section-close%)))
                                      (if (< close n) (+ close 3) n))))
                          ((at? s i %code-pi-open%)
-                          (cons "d" (let ((close (find-from s i "?>")))
-                                      (if (< close n) (+ close 2) n))))
+                          (list "d" i (markup-name-end s (+ i 2)) 'tag))
                          ((at? s i %code-declaration-open%)
-                          ;; (up to its end, or to where its own
-                          ;; declarations begin)
-                          (cons "d" (let end ((k i))
-                                      (cond ((>= k n) n)
-                                            ((equal? (string-ref s k) #\>) (+ k 1))
-                                            ((equal? (string-ref s k) #\[) k)
-                                            (else (end (+ k 1)))))))
+                          (list "d" i (markup-name-end s (+ i 2)) 'declaration))
                          ((equal? c #\U-003C)
                           (let* ((from (if (and (< (+ i 1) n) (equal? (string-ref s (+ i 1)) #\/)) (+ i 2) (+ i 1)))
                                  (end (markup-name-end s from)))
-                            (if (> end from) (list "t" from end) #f)))
-                         ((equal? c #\U-0026)
-                          (let ((end (markup-name-end s (+ i 1))))
-                            (if (and (> end (+ i 1)) (< end n) (equal? (string-ref s end) #\;))
-                                (cons "e" (+ end 1))
-                                #f)))
+                            (if (> end from) (list "t" from end 'tag) #f)))
+                         ((and (member c '(#\U-0026 #\%)) (markup-reference-end s i))
+                          (cons "e" (markup-reference-end s i)))
                          (else #f))))
-            (cond ((not piece) (loop (+ i 1) plain tag? out))
+            (cond ((not piece) (loop (+ i 1) plain in out))
                   ((equal? piece 'out) (loop (+ i 1) plain #f out))
-                  ;; (the name of a tag: what opens it stays as it is, and
-                  ;; what follows is read as the inside of a tag)
-                  ((and (pair? (cdr piece)) (equal? (car piece) "t"))
-                   (loop (caddr piece) (caddr piece) #t
+                  ;; (what opens a tag, an instruction, a declaration: what
+                  ;; follows is read as its inside)
+                  ((pair? (cdr piece))
+                   (loop (caddr piece) (caddr piece) (cadddr piece)
                          (sosofo-append out
                            (literal (substring s plain (cadr piece)))
-                           (coloured "t" (substring s (cadr piece) (caddr piece))))))
-                  ((not (car piece)) (loop (cdr piece) plain tag? out))
+                           (coloured (car piece) (substring s (cadr piece) (caddr piece))))))
+                  ((not (car piece)) (loop (cdr piece) plain in out))
                   (else
-                   (loop (cdr piece) (cdr piece) tag?
+                   (loop (cdr piece) (cdr piece) in
                          (sosofo-append out
                            (literal (substring s plain i))
                            (coloured (car piece) (substring s i (cdr piece))))))))))))
