@@ -16,9 +16,21 @@ for (const more of [
   console.log(command(given));
   console.log(`  ${status === 0 && said === '' ? '' : `status ${status} ${said} -- `}written: ${names(files)}`);
 }
+// the first section on its chapter's page; names in small letters
+const later = [];
+for (const more of [
+  ['-V', '(define %html-section-page-depth% 1)', '-V', '(define %html-first-section-stays% #t)'],
+  ['-V', '(define %html-root-name% "Start")', '-V', '(define %html-small-names% #t)'],
+]) {
+  const given = [...DIR, ...more];
+  const { status, said, files } = await site(given);
+  later.push(command(given), `  ${status === 0 && said === '' ? '' : `status ${status} ${said} -- `}written: ${names(files)}`);
+}
 // without a directory named: where the engine is started
 for (const from of ['', 'pages']) {
   const { status, said, files } = await site([], { from });
   console.log(`${from ? `$ mkdir ${from} && cd ${from}\n` : ''}${command([], { from })}`);
   console.log(`  ${status === 0 && said === '' ? '' : `status ${status} ${said} -- `}written: ${names(files)}`);
 }
+// (said last: the chapter shows the lines above by their numbers)
+for (const line of later) console.log(line);

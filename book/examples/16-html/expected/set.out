@@ -1,0 +1,34 @@
+$ dazzle -t sgml-html -V '(define %html-dir% "site")' -d docbook/dsssl/html.dsl docbook/xml.dcl coast.xml
+written: site/dazy-index.js site/dazy-search.js site/dazy.css site/index.html site/lights/index.html site/lights/leading.html site/lights/lights-chapter-2.html site/tides/index.html site/tides/reading.html
+site/tides/reading.html:
+  it stands in: The Coast > Tide Tables > Chapter 1. Reading a Table
+  the style sheet ../dazy.css | the script ../dazy-search.js | the file of the search ../dazy-index.js | its book: number 0 of the set
+  before it index.html | above it index.html | behind it ../lights/index.html | the first ../index.html
+  olink: "Chapter 1" -> ../lights/leading.html
+  olink: "the other book" -> ../lights/index.html
+  xref: "Chapter 1" -> ../lights/leading.html
+  olink: "charts: leading", no link
+dazy-index.js: one file for the set, 4 entries, 5 titles, the books ["Tide Tables","Lights and Marks"] at ["tides/index.html","lights/index.html"]; of another book 3 entries and 3 titles at most
+"high" typed on a page of Tide Tables:
+  the book that is read:
+      high water   [Reading a Table -> tides/reading.html#reading-indexterm-1]
+  under "Lights and Marks":
+      high water
+          entering at   [Leading Lights -> lights/leading.html#leading-indexterm-2]
+      in titles: Chapter 2. High Marks -> lights/lights-chapter-2.html
+"high" typed on a page of Lights and Marks:
+  the book that is read:
+      high water
+          entering at   [Leading Lights -> lights/leading.html#leading-indexterm-2]
+      in titles: Chapter 2. High Marks -> lights/lights-chapter-2.html
+  under "Tide Tables":
+      high water   [Reading a Table -> tides/reading.html#reading-indexterm-1]
+"high" typed on the first page of the set:
+  under "Tide Tables":
+      high water   [Reading a Table -> tides/reading.html#reading-indexterm-1]
+  under "Lights and Marks":
+      high water
+          entering at   [Leading Lights -> lights/leading.html#leading-indexterm-2]
+      in titles: Chapter 2. High Marks -> lights/lights-chapter-2.html
+$ dazzle -t sgml-html -V '(define %html-dir% "site")' -V '(define %html-book-dirs% #f)' -d docbook/dsssl/html.dsl docbook/xml.dcl coast.xml
+written: site/dazy-index.js site/dazy-search.js site/dazy.css site/index.html site/leading.html site/lights-chapter-2.html site/lights.html site/reading.html site/tides.html

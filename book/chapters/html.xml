@@ -7,10 +7,12 @@
     pages of HTML: a site of the same book, to be read in a browser,
     from a disk or from a server. This chapter says how a book becomes
     such a site with one command, what the pages are and how they are
-    named, what stands around their text, how they look and how the look
-    is changed, and what the index becomes there: a page, and a box on
-    every page that finds its entries as their first letters are
-    typed.</para>
+    named, where the pictures go, what stands around their text, how a
+    long name and a listing are set there, how the pages look and how
+    the look is changed, and what the index becomes: a page, and a box
+    on every page that finds its entries as their first letters are
+    typed. A set of books becomes one site, each book in a directory of
+    its own, with one search over all of them.</para>
   <para>The two are one set of stylesheets. The numbers of chapters and
     figures, the labels, what a reference says, what stands on a title
     page and the order of the index are worked out by the same files
@@ -69,8 +71,8 @@ written: site/dazy-index.js site/dazy-search.js site/dazy.css site/index.html
       printed title page has, and the contents, and then a page for each
       part, chapter, appendix, preface, glossary, bibliography and
       index. An article is one page. A set of books is a first page that
-      names its books, and theirs. All pages lie in one
-      directory.</para>
+      names its books, and theirs (<xref linkend="html-set"/>). The
+      pages of a book lie in one directory.</para>
     <para>Parameters divide a document otherwise and name its pages
       otherwise. Each is given here for one run, behind the one that
       names the directory:</para>
@@ -106,6 +108,29 @@ $ dazzle -t sgml-html -V '(define %html-dir% "site")' -V '(define
       name the first page and say what the name of a file ends in. The
       last two runs leave the search out, and then the style sheet too:
       what is left is the text and nothing else.</para>
+    <para>A chapter whose sections have pages of their own is a heading
+      and a list of its sections, and a reader who came for the chapter
+      must go on before anything is read.
+      <code>%html-first-section-stays%</code> leaves the first section
+      of a chapter on the chapter's page. And
+      <code>%html-small-names%</code> writes the names of the files in
+      small letters, whatever the IDs they are made of are written in:
+      some servers tell <filename>Start.html</filename> from
+      <filename>start.html</filename> and some file systems do not. The
+      names of the places in a page stay the IDs as they are
+      written.</para>
+    <screen>$ dazzle -t sgml-html -V '(define %html-dir% "site")' -V '(define
+    %html-section-page-depth% 1)' -V '(define %html-first-section-stays% #t)'
+    -d docbook/dsssl/html.dsl docbook/xml.dcl tides.xml
+  written: site/dazy-index.js site/dazy-search.js site/dazy.css
+      site/index.html site/reading-section-2.html site/reading.html
+      site/tables-chapter-2.html site/tables-index-1.html
+$ dazzle -t sgml-html -V '(define %html-dir% "site")' -V '(define
+    %html-root-name% "Start")' -V '(define %html-small-names% #t)' -d
+    docbook/dsssl/html.dsl docbook/xml.dcl tides.xml
+  written: site/dazy-index.js site/dazy-search.js site/dazy.css
+      site/reading.html site/start.html site/tables-chapter-2.html
+      site/tables-index-1.html</screen>
     <section xml:id="html-where">
       <title>Where the Pages Go, and Where the Pictures Are</title>
       <para>Without <code>%html-dir%</code> the pages are written where
@@ -120,40 +145,74 @@ $ dazzle -t sgml-html -d ../docbook/dsssl/html.dsl ../docbook/xml.dcl
   written: pages/dazy-index.js pages/dazy-search.js pages/dazy.css
       pages/index.html pages/reading.html pages/tables-chapter-2.html
       pages/tables-index-1.html</screen>
-      <para>For a book without pictures the three ways are one. With
-        pictures they are not. A picture is not copied: a page names it
-        by its address as the document says it, and that address is
-        said from where the <emphasis>document</emphasis> lies. The
-        stylesheets know how far a directory named with
-        <code>%html-dir%</code> is from there and put the way back
-        before the address. They cannot know where the engine was
-        started. The harbour guide has a figure that names
+      <para><indexterm><primary>pictures</primary></indexterm>The directory of the pages holds all a reader needs. The
+        pictures, the films and the sounds the pages show are copied
+        into it, byte for byte, under the paths the document names them
+        by: a figure that names <filename>fig/plan.svg</filename> has
+        it as <filename>site/fig/plan.svg</filename>. So the directory
+        can be moved, packed and sent as it is, and nothing in it leads
+        out of it. The harbour guide has a figure that names
         <filename>plan.svg</filename> beside it (<xref
         linkend="parameters-guide"/>):</para>
       <screen>$ dazzle -t sgml-html -V '(define %html-dir% "site")' -d
     docbook/dsssl/html.dsl docbook/xml.dcl guide.xml
-  site/tides.html names the picture "../plan.svg": that is plan.svg of the
-      book's directory, where it lies
-$ mkdir site &amp;&amp; cd site
-$ dazzle -t sgml-html -d ../docbook/dsssl/html.dsl ../docbook/xml.dcl
-    ../guide.xml
+  the engine said nothing
   site/tides.html names the picture "plan.svg": that is site/plan.svg of the
-      book's directory, where nothing lies
-$ mkdir site &amp;&amp; cd site
-$ dazzle -t sgml-html -V '(define %html-media-base% "../")' -d
-    ../docbook/dsssl/html.dsl ../docbook/xml.dcl ../guide.xml
+      book's directory
+  written there, 340 bytes, the bytes of plan.svg
+  in the directory of the pages: dazy-index.js dazy-search.js dazy.css
+      index.html plan.svg tides.html
+$ dazzle -t sgml-html -V '(define %html-dir% "site")' -V '(define
+    %html-media-dir% "media")' -d docbook/dsssl/html.dsl docbook/xml.dcl
+    guide.xml
+  the engine said nothing
+  site/tides.html names the picture "media/plan.svg": that is
+      site/media/plan.svg of the book's directory
+  written there, 340 bytes, the bytes of plan.svg
+  in the directory of the pages: dazy-index.js dazy-search.js dazy.css
+      index.html media/plan.svg tides.html
+$ dazzle -t sgml-html -V '(define %html-dir% "site")' -V '(define
+    %html-copy-media% #f)' -d docbook/dsssl/html.dsl docbook/xml.dcl guide.xml
+  the engine said nothing
   site/tides.html names the picture "../plan.svg": that is plan.svg of the
-      book's directory, where it lies</screen>
-      <para>So name the directory of the pages with
-        <code>%html-dir%</code> and start the engine where the book
-        lies. Where the pages are made in a directory of their own all
-        the same, as the script of the outfit says it in its last lines
-        (<xref linkend="outfit-copy-script"/>), a book with pictures
-        says the way back itself, with <code>%html-media-base%</code>.
-        The same parameter serves a site whose pictures lie somewhere
-        else altogether. The text of a picture's
-        <code>textobject</code>, or its <code>alt</code>, is its
-        <code>alt</code> in the page.</para>
+      book's directory
+  where the picture lies; nothing was copied
+  in the directory of the pages: dazy-index.js dazy-search.js dazy.css
+      index.html tides.html
+$ dazzle -t sgml-html -V '(define %html-dir% "site")' -d
+    docbook/dsssl/html.dsl docbook/xml.dcl guide.xml
+  the engine said: dazzle:E: cannot copy file "plan.svg" (No such file or
+      directory)
+  site/tides.html names the picture "plan.svg": that is site/plan.svg of the
+      book's directory
+  where nothing lies
+  in the directory of the pages: dazy-index.js dazy-search.js dazy.css
+      index.html tides.html</screen>
+      <para>The second run gives what is copied a directory of its own
+        under that of the pages (<code>%html-media-dir%</code>). The
+        third copies nothing (<code>%html-copy-media%</code>
+        <code>#f</code>): a page then names a picture where the document
+        has it, and the stylesheets put the way back from the directory
+        of the pages before its address. The last run is the book
+        without its picture. The engine says the file it could not
+        copy, and writes the pages all the same.</para>
+      <para>A picture is read from where the <emphasis>document</emphasis>
+        lies. So start the engine there and name the directory of the
+        pages with <code>%html-dir%</code>, as every command of this
+        chapter does. A site whose pictures lie somewhere else
+        altogether, on another server, says where with
+        <code>%html-media-base%</code>, and then nothing is copied. A
+        picture the document names by an address of its own
+        (<literal>https:</literal>) is left where it is. The text of a
+        picture's <code>textobject</code>, or its <code>alt</code>, is
+        its <code>alt</code> in the page.</para>
+      <note>
+        <para>The stylesheets ask the engine for a copy, and a dazzle
+          that can lay a file beside the pages it writes makes one.
+          With an older engine nothing is copied and nothing is said:
+          the pages name a picture where the document has it, as in the
+          third run.</para>
+      </note>
     </section>
     <section xml:id="html-names">
       <title>How the Pages Are Named</title>
@@ -180,7 +239,10 @@ a section without an ID:
         chapter and appendix of a book you publish, and to every section
         others will link to. The names of the pages are then yours and
         stay.</para>
-      <para>The first page is <filename>index.html</filename>. Where an
+      <para>The first page is <filename>index.html</filename>
+        (<code>%html-root-name%</code>, <code>%html-ext%</code>; where
+        the first page is to end otherwise than the pages beside it,
+        <code>%html-root-ext%</code>). Where an
         element has that very name as its ID, as the index of this book
         has, its own name is put behind it:
         <filename>index-index.html</filename>. Index terms and
@@ -191,6 +253,103 @@ a section without an ID:
         of a server:</para>
       <screen>addresses the pages say: 75, all of them from where the page lies; that lead
     nowhere: none</screen>
+    </section>
+    <section xml:id="html-set">
+      <title>A Set of Books</title>
+      <para><indexterm><primary>set of books</primary><secondary>in HTML</secondary></indexterm>A set of books is one site. Each book has a directory of
+        its own under that of the set, named as its first page would be
+        named, with the book's first page as
+        <filename>index.html</filename> in it and its chapters beside
+        that. The first page of the set, the style sheet, the scripts
+        and the pictures lie above the books, once. Every address goes
+        the way between: a page of a book names the style sheet one
+        directory up, and a link into another book goes up and down
+        again. This is a set of two small books, <citetitle>Tide
+        Tables</citetitle> and <citetitle>Lights and
+        Marks</citetitle>:</para>
+      <screen>$ dazzle -t sgml-html -V '(define %html-dir% "site")' -d
+    docbook/dsssl/html.dsl docbook/xml.dcl coast.xml
+written: site/dazy-index.js site/dazy-search.js site/dazy.css site/index.html
+    site/lights/index.html site/lights/leading.html
+    site/lights/lights-chapter-2.html site/tides/index.html
+    site/tides/reading.html
+site/tides/reading.html:
+  it stands in: The Coast &gt; Tide Tables &gt; Chapter 1. Reading a Table
+  the style sheet ../dazy.css | the script ../dazy-search.js | the file of the
+      search ../dazy-index.js | its book: number 0 of the set
+  before it index.html | above it index.html | behind it ../lights/index.html
+      | the first ../index.html
+  olink: "Chapter 1" -&gt; ../lights/leading.html
+  olink: "the other book" -&gt; ../lights/index.html
+  xref: "Chapter 1" -&gt; ../lights/leading.html
+  olink: "charts: leading", no link</screen>
+      <para><indexterm><primary><code>olink</code></primary></indexterm>The last four lines are the references of one paragraph.
+        An <code>olink</code> leads into another book of the same set:
+        its <code>targetdoc</code> is the ID of the book and its
+        <code>targetptr</code> the ID of the place in it. It says its
+        own text, or, where it has none, what a reference to the place
+        says; with <code>targetdoc</code> alone it leads to the book.
+        An <code>xref</code> across the books does the same, since the
+        set is one document. An <code>olink</code> that names a
+        document which is not a book of this set says what it names and
+        is no link: there is no list of other documents to look it up
+        in. The printed pages do all of this alike.</para>
+      <para>With <code>%html-book-dirs%</code> <code>#f</code> the pages
+        of all books lie in one directory, as they did before there
+        were directories:</para>
+      <screen>$ dazzle -t sgml-html -V '(define %html-dir% "site")' -V '(define
+    %html-book-dirs% #f)' -d docbook/dsssl/html.dsl docbook/xml.dcl coast.xml
+written: site/dazy-index.js site/dazy-search.js site/dazy.css site/index.html
+    site/leading.html site/lights-chapter-2.html site/lights.html
+    site/reading.html site/tides.html</screen>
+      <para>The parts of a book are counted within their book, as its
+        chapters are: in a set, every book begins at Part I.</para>
+    </section>
+    <section xml:id="html-two">
+      <title>Two Books in One Directory</title>
+      <para><indexterm><primary>HTML</primary><secondary>two languages in one directory</secondary></indexterm>A book in two languages is two documents, and their pages
+        may lie side by side. <code>%html-name-suffix%</code> puts
+        something before the ending of every name one run writes: of
+        the pages, of the index page, and of the file the search reads.
+        The second book then has its own pages, its own index and its
+        own search beside those of the first, and both share the style
+        sheet and the script. Here the book of tide tables is set
+        twice into one directory, the second time said to be
+        German:</para>
+      <screen>$ dazzle -t sgml-html -V '(define %html-dir% "site")' -d
+    docbook/dsssl/html.dsl docbook/xml.dcl tides.xml
+  written: site/dazy-index.js site/dazy-search.js site/dazy.css
+      site/index.html site/reading.html site/tables-chapter-2.html
+      site/tables-index-1.html
+$ dazzle -t sgml-html -V '(define %html-dir% "site")' -V '(define
+    %html-name-suffix% ".de")' -d docbook/dsssl/html.dsl docbook/xml.dcl
+    gezeiten.xml
+  written: site/dazy-index.de.js site/dazy-search.js site/dazy.css
+      site/index.de.html site/reading.de.html site/tables-chapter-2.de.html
+      site/tables-index-1.de.html
+in the directory after both: 12 files; written by both runs, and the same:
+    dazy.css dazy-search.js
+reading.html: "Chapter 1. Reading a Table", lang en
+  before it index.html | behind it tables-chapter-2.html | the first
+      index.html | the index tables-index-1.html
+  the style sheet dazy.css | the script dazy-search.js | the file of the
+      search dazy-index.js
+reading.de.html: "Kapitel 1. Reading a Table", lang de
+  before it index.de.html | behind it tables-chapter-2.de.html | the first
+      index.de.html | the index tables-index-1.de.html
+  the style sheet dazy.css | the script dazy-search.js | the file of the
+      search dazy-index.de.js
+the places in dazy-index.de.js lead to: reading.de.html
+    tables-chapter-2.de.html tables-index-1.de.html
+$ dazzle -t sgml-html -V '(define %html-dir% "site")' -V '(define %html-ext%
+    ".htm")' -V '(define %html-root-ext% ".html")' -d docbook/dsssl/html.dsl
+    docbook/xml.dcl tides.xml
+  written: site/dazy-index.js site/dazy-search.js site/dazy.css
+      site/index.html site/reading.htm site/tables-chapter-2.htm
+      site/tables-index-1.htm</screen>
+      <para>The last run is the other thing a name may want: a first
+        page that ends in <filename>.html</filename>, as servers look
+        for it, beside pages that end otherwise.</para>
     </section>
   </section>
 
@@ -293,7 +452,9 @@ and at the end of the page, with a link back to #reading-footnote-1-call:
           <para>A reference says what it says in print, the label and
             the title, and is a link. It says no page number: where a
             template of your own asks for one, nothing stands
-            there.</para>
+            there. A <code>nonterminal</code> of a grammar leads to the
+            production its <code>def</code> names, in print as
+            well.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -318,6 +479,145 @@ and at the end of the page, with a link back to #reading-footnote-1-call:
       <code>%show-comments%</code>, <code>%show-annotations%</code> and
       <code>%show-indexterms%</code>, mean in HTML what they mean on
       paper (<xref linkend="parameters-shown"/>).</para>
+    <section xml:id="html-long-names">
+      <title>Where a Long Name Ends Its Line</title>
+      <para><indexterm><primary>long names</primary></indexterm>On the printed page a long name ends its line at one of its
+        natural places: behind a hyphen, an underscore, a slash or a
+        colon, and before a point, with five letters on either side
+        (<xref linkend="param-type"/>). A browser does otherwise.
+        It ends a line behind any hyphen and nowhere else in a name,
+        so <literal>line-height</literal> is parted and a path of four
+        directories is not. The pages therefore say the places
+        themselves, by the same parameters as the printed page: where a
+        line may end stands a <code>wbr</code>, and a hyphen or a slash
+        that is no such place is held together with the letter behind
+        it. In the example a bar marks a place and brackets hold
+        together:</para>
+      <screen>$ dazzle -t sgml-html -V '(define %html-dir% "site")' -d
+    docbook/dsssl/html.dsl docbook/xml.dcl names.xml
+    docbook/|dsssl/|html-|verbatim.dsl
+    %html[-s]earch-|titles-|shown%
+    attribute-|string
+    line[-h]eight
+    book.xml
+    [-t]
+    [--f]onts
+    0.2.38
+    https:[//]|example|.org/|books/|tides
+    [-t p]df
+    dazzl[e -t s]gml[-h]tml
+  what a reader copies of each is the name: true
+  the listing has nothing put in: true</screen>
+      <para>A short name stays whole, and so does an option: the two
+        hyphens of <option>--fonts</option> are held to its first
+        letter. An option with its argument stays in one line, the
+        blank between them held (<code>%name-keep-blanks%</code>), and a
+        command keeps its first option with it. Nothing is put into a
+        name. What a reader selects and copies from a page is the name,
+        character for character, and a listing has no places at
+        all.</para>
+      <para>The parameters mean what they mean in print. Three letters
+        on either side give more places, no sign to end a line before
+        takes the points away, and without <code>%name-wrap%</code> a
+        name is left to the browser:</para>
+      <screen>$ dazzle -t sgml-html -V '(define %html-dir% "site")' -V '(define
+    %name-wrap-min% 3)' -d docbook/dsssl/html.dsl docbook/xml.dcl names.xml
+    docbook/|dsssl/|html-|verbatim|.dsl
+    %html-|search-|titles-|shown%
+    attribute-|string
+    line-|height
+    book|.xml
+    [-t]
+    [--f]onts
+    0.2.38
+    https:[//]|example|.org/|books/|tides
+    [-t p]df
+    dazzl[e -t s]gml-|html
+$ dazzle -t sgml-html -V '(define %html-dir% "site")' -V '(define
+    %name-wrap-before% "")' -d docbook/dsssl/html.dsl docbook/xml.dcl
+    names.xml
+    docbook/|dsssl/|html-|verbatim.dsl
+    %html[-s]earch-|titles-|shown%
+    attribute-|string
+    line[-h]eight
+    book.xml
+    [-t]
+    [--f]onts
+    0.2.38
+    https:[//]|example.org/|books/|tides
+    [-t p]df
+    dazzl[e -t s]gml[-h]tml
+$ dazzle -t sgml-html -V '(define %html-dir% "site")' -V '(define %name-wrap%
+    #f)' -V '(define %name-keep-blanks% #f)' -d docbook/dsssl/html.dsl
+    docbook/xml.dcl names.xml
+    docbook/dsssl/html-verbatim.dsl
+    %html-search-titles-shown%
+    attribute-string
+    line-height
+    book.xml
+    -t
+    --fonts
+    0.2.38
+    https://example.org/books/tides
+    -t pdf
+    dazzle -t sgml-html</screen>
+      <para>The titles, the lines of the contents and of the index, and
+        what the box of the search shows have the same places. Two
+        things a browser cannot be told. A name that is still wider
+        than its line, in a narrow cell of a table, is broken where
+        the line ends, without the sign the printed page puts there.
+        And all places are alike to it: it does not try the ones with
+        more letters first.</para>
+    </section>
+    <section xml:id="html-colours">
+      <title>The Words of a Listing in Colours</title>
+      <para><indexterm><primary>listings</primary><secondary>colours for their words, in HTML</secondary></indexterm>A listing that says its language has its words in colours:
+        comments, strings, keywords, numbers, and in a language of
+        markup tags, attributes, references and declarations. The
+        language is the attribute <code>language</code> of the listing.
+        The stylesheets know DSSSL and its kin, XML and its kin, the
+        shell, Python, JavaScript, JSON, C and the languages written
+        like it, Scaly, SQL, CSS and TeX. Each piece is a
+        <code>span</code> with a class of one letter, and
+        <filename>dazy.css</filename> has a colour for each, once for
+        light and once for dark:</para>
+      <screen>$ dazzle -t sgml-html -V '(define %html-dir% "site")' -d
+    docbook/dsssl/html.dsl docbook/xml.dcl listings.xml
+  &lt;code class="language-dsssl"&gt;: 9 pieces in colours:
+      comment ;; A paragraph, in the size of the text. | keyword element |
+          keyword make | attribute font-size:
+      attribute space-before: | number 6pt | keyword if | string "role"
+      string "* "
+  &lt;code class="language-xml"&gt;: 12 pieces in colours:
+      tag tide | attribute port | string "Norddeich" | attribute high
+      string "08:14" | comment &lt;!-- today --&gt; | tag height | attribute unit
+      string "m" | tag height | reference &amp;amp; | tag tide
+  &lt;code&gt;: 0 pieces in colours
+  &lt;code class="language-cobol"&gt;: 0 pieces in colours
+  the text of each listing is the document's, character for character: true
+$ dazzle -t sgml-html -V '(define %html-dir% "site")' -V '(define
+    %html-code-colors% #f)' -d docbook/dsssl/html.dsl docbook/xml.dcl
+    listings.xml
+  &lt;code class="language-dsssl"&gt;: 0 pieces in colours
+  &lt;code class="language-xml"&gt;: 0 pieces in colours
+  &lt;code&gt;: 0 pieces in colours
+  &lt;code class="language-cobol"&gt;: 0 pieces in colours
+  the text of each listing is the document's, character for character: true</screen>
+      <para>A listing without a language, or in one the stylesheets do
+        not know, is set as it is, and so is every listing with
+        <code>%html-code-colors%</code> <code>#f</code>. The text of a
+        listing is never changed: taken out of its spans it is the
+        document's, character for character. What colours the words is
+        a short reader for each kind of language, which knows where a
+        comment and a string end and what the keywords are. It is no
+        grammar of the language, and what only a grammar knows has no
+        colour: the name of a function where it is defined, a
+        type.</para>
+      <para>The printed page has no such colours. There the text of a
+        listing stays the document's own, so that it is edited on the
+        page, and a stylesheet cannot colour a text it does not
+        write.</para>
+    </section>
   </section>
 
   <section xml:id="html-look">
@@ -362,8 +662,8 @@ and at the end of the page, with a link back to #reading-footnote-1-call:
   ebb   [see low water -&gt; #tables-index-1-entry-3]
   harbour office   [Reading a Table -&gt; reading.html#reading-indexterm-2]
   low water   [Low Water -&gt; reading.html#ix.low-water]
-  &lt;code class="option"&gt;--port&lt;/code&gt; (option)   [The Program -&gt;
-      tables-chapter-2.html#tables-indexterm-12]
+  &lt;code class="option"&gt;&lt;span class="nb"&gt;--p&lt;/span&gt;ort&lt;/code&gt; (option)   [The
+      Program -&gt; tables-chapter-2.html#tables-indexterm-12]
   tide tables   [strong: Reading a Table -&gt; reading.html#reading-indexterm-1 |
       Other Ports -&gt; reading.html#reading-indexterm-9 | The Program -&gt;
       tables-chapter-2.html#tables-indexterm-10]
@@ -376,6 +676,33 @@ and at the end of the page, with a link back to #reading-footnote-1-call:
 where the first of them leads, in reading.html:
   &lt;span id="reading-indexterm-2" class="indexterm"&gt;&lt;/span&gt;harbour office
 prints one for each port. ...</screen>
+    <para>A document that has index terms and no <code>index</code>
+      element has no index page, as it has no printed index. A
+      parameter makes one all the same:
+      <code>%html-generated-index%</code> is the name of the page. It
+      is the last page, every page names it as the index, and the box
+      of the search leads there where scripts are switched off. This is
+      the book of tide tables without its <code>index</code>
+      element:</para>
+    <screen>$ dazzle -t sgml-html -V '(define %html-dir% "site")' -d
+    docbook/dsssl/html.dsl docbook/xml.dcl tides.xml
+written: site/dazy-index.js site/dazy-search.js site/dazy.css site/index.html
+    site/reading.html site/tables-chapter-2.html
+  tables-chapter-2.html: behind it - | the index - | the box without scripts
+      leads to index.html
+$ dazzle -t sgml-html -V '(define %html-dir% "site")' -V '(define
+    %html-generated-index% "genindex")' -d docbook/dsssl/html.dsl
+    docbook/xml.dcl tides.xml
+written: site/dazy-index.js site/dazy-search.js site/dazy.css
+    site/genindex.html site/index.html site/reading.html
+    site/tables-chapter-2.html
+  tables-chapter-2.html: behind it genindex.html | the index genindex.html |
+      the box without scripts leads to genindex.html
+  genindex.html: "Index – Tide Tables", it stands in: Tide Tables &gt; Index;
+      before it tables-chapter-2.html
+  its letters: E H L P T W; 8 entries, the first: ebb; see low water
+  the file of the search names it:
+      ["genindex.html","genindex.html#genindex-entry-"]</screen>
     <section xml:id="html-search">
       <title>The Box on Every Page</title>
       <para><indexterm><primary>HTML</primary><secondary>search box</secondary></indexterm>Every page has a box that searches that index. The first
@@ -446,6 +773,51 @@ prints one for each port. ...</screen>
         the box for its titles alone. <code>%html-search%</code> and
         <code>%html-search-titles%</code> switch the box and the titles
         off.</para>
+    </section>
+    <section xml:id="html-search-set">
+      <title>The Search in a Set of Books</title>
+      <para><indexterm><primary>set of books</primary><secondary>search</secondary></indexterm>A set has one file of entries for all its books, and the
+        box on every page reads it. What it shows is ordered by where
+        the reader is. First comes what was found in the book that is
+        read, as in a single book. Behind it, under the title of each
+        other book, stands what that book has: a few entries and a few
+        titles (<code>%html-search-other-books%</code>, three of each),
+        and a line that says how many more its index has. The title of
+        a book in the list leads to the book. On the first page of the
+        set no book is read, and all stand under their titles. The set
+        of two books from above (<xref linkend="html-set"/>), with
+        <quote>high</quote> typed on three pages:</para>
+      <screen>dazy-index.js: one file for the set, 4 entries, 5 titles, the books ["Tide
+    Tables","Lights and Marks"] at ["tides/index.html","lights/index.html"];
+    of another book 3 entries and 3 titles at most
+"high" typed on a page of Tide Tables:
+  the book that is read:
+      high water   [Reading a Table -&gt; tides/reading.html#reading-indexterm-1]
+  under "Lights and Marks":
+      high water
+          entering at   [Leading Lights -&gt;
+              lights/leading.html#leading-indexterm-2]
+      in titles: Chapter 2. High Marks -&gt; lights/lights-chapter-2.html
+"high" typed on a page of Lights and Marks:
+  the book that is read:
+      high water
+          entering at   [Leading Lights -&gt;
+              lights/leading.html#leading-indexterm-2]
+      in titles: Chapter 2. High Marks -&gt; lights/lights-chapter-2.html
+  under "Tide Tables":
+      high water   [Reading a Table -&gt; tides/reading.html#reading-indexterm-1]
+"high" typed on the first page of the set:
+  under "Tide Tables":
+      high water   [Reading a Table -&gt; tides/reading.html#reading-indexterm-1]
+  under "Lights and Marks":
+      high water
+          entering at   [Leading Lights -&gt;
+              lights/leading.html#leading-indexterm-2]
+      in titles: Chapter 2. High Marks -&gt; lights/lights-chapter-2.html</screen>
+      <para>An entry that both books have is shown in each with the
+        places it has there: <quote>high water</quote> has a place of
+        its own in the one book and only a line under it in the
+        other.</para>
     </section>
   </section>
 
@@ -529,12 +901,119 @@ at the foot of every page: &lt;p class="foot-text"&gt;Printed by the harbour
       <code>#f</code> no <filename>dazy.css</filename> is written or
       named, and the style sheets of <code>%html-css-more%</code> are
       the only ones. <code>%html-script-more%</code> names scripts of
-      your own the same way, for what these pages leave out: colours for
-      the words of a listing, for one.</para>
+      your own the same way. In a set of books an address given there
+      is said from the directory of the set, and a page of a book puts
+      the way up before it.</para>
+    <para>What stands around the text of a page has classes of its
+      own, which no element of the document gets: the head of a page is
+      <code>header.page-top</code>, the way to the pages around it
+      <code>nav.page-steps</code>, the line of the pages it stands in
+      <code>nav.trail</code>. The list of a procedure's steps is
+      <code>ol.steps</code>. A style sheet written for version 9 of the
+      outfit, where the way to the pages around was
+      <code>nav.steps</code>, says the new name.</para>
     <para>A stylesheet over <filename>html.dsl</filename> is read and
       changed beside the printed pages no more than any other file is:
       the panel of <xref linkend="adapting-pages"/> shows the stylesheet
       that sets the pages of the editor.</para>
+    <section xml:id="html-places">
+      <title>Places for What Is Your Own</title>
+      <para><indexterm><primary>places for what is your own</primary></indexterm>A rule said again replaces the rule of the outfit, and
+        what a later version of the outfit changes in that rule does
+        not reach the pages any more. For three things a book often
+        wants, no rule need be said again. The stylesheets call a
+        procedure where the thing would stand, and a stylesheet of your
+        own defines the procedure:</para>
+      <variablelist>
+        <varlistentry>
+          <term><code>($html-under-title$ nd)</code></term>
+          <listitem>
+            <para>What stands under the title of a set, a book or an
+              article on its first page, above the contents: a line
+              that leads to the book as a PDF. As it comes,
+              nothing.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>($html-page-top$ nd)</code></term>
+          <listitem>
+            <para>What stands at the head of every page, behind the way
+              to the pages around it: a link, a button of a script of
+              your own. It is handed the element of the page. As it
+              comes, nothing.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>($html-picture$ nd address alt sizes)</code></term>
+          <listitem>
+            <para>What a picture is in a page. It is handed the
+              <code>imagedata</code>, the address of the file from the
+              page, the text that stands for the picture, and the width
+              and height the document says, as the value of a
+              <code>style</code>. As it comes, an <code>img</code>.
+              A drawing that loads a font of its own must be an
+              <code>object</code>.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+      <para>This is <filename>places.dsl</filename>, beside the harbour
+        guide. <code>h</code> writes an element of HTML with the
+        attributes given, and <code>shared-address</code> gives the
+        address of a file in the directory of the pages as the page of
+        an element says it:</para>
+      <programlisting language="dsssl">&lt;!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN" [
+&lt;!ENTITY html.dsl SYSTEM "docbook/dsssl/html.dsl" CDATA DSSSL&gt;
+]&gt;
+&lt;style-sheet&gt;
+&lt;style-specification use="html"&gt;
+&lt;style-specification-body&gt;
+
+(define %html-dir% "site")
+
+;; Under the title of the first page: where the printed guide is.
+(define ($html-under-title$ nd)
+  (h "p" '(("class" "also"))
+    (h "a" (list (list "href" (shared-address "guide.pdf" nd)))
+      (literal "The guide as a PDF"))))
+
+;; At the head of every page: the same, short.
+(define ($html-page-top$ nd)
+  (h "a" (list (list "class" "as-pdf")
+               (list "href" (shared-address "guide.pdf" nd)))
+    (literal "PDF")))
+
+;; A drawing is an object, so that it may load what it needs itself.
+(define ($html-picture$ nd address alt sizes)
+  (h "object" (list (list "data" address)
+                    (list "type" "image/svg+xml")
+                    (list "style" sizes))
+    (literal alt)))
+
+&lt;/style-specification-body&gt;
+&lt;/style-specification&gt;
+&lt;external-specification id="html" document="html.dsl"&gt;
+&lt;/style-sheet&gt;</programlisting>
+      <screen>$ dazzle -t sgml-html -d places.dsl docbook/xml.dcl guide.xml
+  written: site/dazy-index.js site/dazy-search.js site/dazy.css
+      site/index.html site/plan.svg site/tides.html
+under the title of the first page:
+  with html.dsl:   nothing
+  with places.dsl: &lt;p class="also"&gt;&lt;a href="guide.pdf"&gt;The guide as a
+      PDF&lt;/a&gt;&lt;/p&gt;
+at the head of a page:
+  with html.dsl:   nothing
+  with places.dsl: &lt;a class="as-pdf" href="guide.pdf"&gt;PDF&lt;/a&gt;
+the picture:
+  with html.dsl:   &lt;img src="plan.svg" alt=""&gt;
+  with places.dsl: &lt;object data="plan.svg" type="image/svg+xml"&gt;&lt;/object&gt;
+at the head of every page: true</screen>
+      <para>A few other procedures are said again by stylesheets in
+        use, and keep what they take for that reason:
+        <code>label-of</code> gives the label of an element,
+        <code>page?</code> says whether an element has a page of its
+        own, <code>page-file</code> gives the name of a page's file,
+        and <code>page-top</code> makes the head of a page.</para>
+    </section>
   </section>
 
   <section xml:id="html-param">
@@ -545,7 +1024,7 @@ at the foot of every page: &lt;p class="foot-text"&gt;Printed by the harbour
       is <filename>param.dsl</filename>: the name of a parameter, what
       the file says of it, and the line that defines it, with its
       default. An example holds the list against the file:</para>
-    <screen>html-param.dsl defines 22 parameters in 5 groups; the chapter lists 22 in 5
+    <screen>html-param.dsl defines 35 parameters in 6 groups; the chapter lists 35 in 6
     sections
 defined and not in the chapter: none
 in the chapter and not defined: none
@@ -588,6 +1067,47 @@ definitions the chapter does not print as the file has them: none</screen>
         </listitem>
       </varlistentry>
       <varlistentry>
+        <term><code>%html-book-dirs%</code><indexterm><primary><code>%html-book-dirs%</code></primary></indexterm></term>
+        <listitem>
+          <para>Has each book of a set a directory of its own, named
+            after the book (its xml:id, else its place:
+            "book-2"), with the book's first page as the first
+            page there? The pages of the set itself, the style
+            sheet, the scripts and the pictures lie above them,
+            and every address goes the way between.
+            <code>#f</code>: all pages of a set in one
+            directory.</para>
+          <programlisting>(define %html-book-dirs% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%html-first-section-stays%</code><indexterm><primary><code>%html-first-section-stays%</code></primary></indexterm></term>
+        <listitem>
+          <para>Where sections have pages of their own: does the
+            FIRST section of a chapter stay on the chapter's
+            page – so that the page of a chapter is not its
+            heading and a list of its sections alone, and a
+            reader begins to read where the chapter begins?
+            <code>#f</code>: every section down to the depth has
+            its page.</para>
+          <programlisting>(define %html-first-section-stays% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%html-small-names%</code><indexterm><primary><code>%html-small-names%</code></primary></indexterm></term>
+        <listitem>
+          <para>Are the names of the files, and of the directories
+            of the books of a set, in small letters, whatever
+            the IDs they are made of are written in ("Tides"
+            -&gt; tides.html)? Some servers tell capitals apart
+            and some file systems do not; small letters are the
+            same everywhere. The names of the places IN a page
+            stay the IDs they are. <code>#f</code>: as the IDs
+            are written.</para>
+          <programlisting>(define %html-small-names% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
         <term><code>%html-root-name%</code><indexterm><primary><code>%html-root-name%</code></primary></indexterm></term>
         <listitem>
           <para>The name of the first page, without what its file's
@@ -602,6 +1122,29 @@ definitions the chapter does not print as the file has them: none</screen>
         <listitem>
           <para>What the name of a page's file ends in.</para>
           <programlisting>(define %html-ext% ".html")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%html-root-ext%</code><indexterm><primary><code>%html-root-ext%</code></primary></indexterm></term>
+        <listitem>
+          <para>What the name of the FIRST page's file ends in,
+            where that is another (".html" for index.html beside
+            pages that end in ".htm"). <code>#f</code>: as
+            <code>%html-ext%</code>.</para>
+          <programlisting>(define %html-root-ext% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%html-name-suffix%</code><indexterm><primary><code>%html-name-suffix%</code></primary></indexterm></term>
+        <listitem>
+          <para>What stands before the ending in the name of every
+            page, of the index page that is made and of the file
+            of the search (".de": why.de.html, index.de.html,
+            dazy-index.de.js) – so that two books, the same book
+            in two languages, lie in ONE directory, each with
+            its pages, its index and its search, and share the
+            style sheet and the script. "": nothing.</para>
+          <programlisting>(define %html-name-suffix% "")</programlisting>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -620,20 +1163,52 @@ definitions the chapter does not print as the file has them: none</screen>
         </listitem>
       </varlistentry>
       <varlistentry>
+        <term><code>%html-copy-media%</code><indexterm><primary><code>%html-copy-media%</code></primary></indexterm></term>
+        <listitem>
+          <para>Are the pictures, films and sounds the document
+            names from where it lies copied beside the pages,
+            each under the path the document says
+            ("fig/plan.svg" in the directory of the pages), so
+            that the directory can be moved or sent as it is?
+            The engine reads them from where it is started –
+            beside the document – and says one that is not
+            there. It needs an engine that can lay a file beside
+            what it writes (a dazzle of 2026-12-25 or newer; the
+            stylesheets ask): with another, and with
+            <code>#f</code>, nothing is copied and a picture is
+            addressed where it lies
+            (<code>%html-media-base%</code>).</para>
+          <programlisting>(define %html-copy-media% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%html-media-dir%</code><indexterm><primary><code>%html-media-dir%</code></primary></indexterm></term>
+        <listitem>
+          <para>A directory under that of the pages for everything
+            that is copied ("media": "media/fig/plan.svg").
+            <code>#f</code>: none – a picture lies under the
+            pages as it lies under the document. A picture the
+            document names from outside its directory
+            ("../shared/logo.png") is copied by its path without
+            the steps up ("shared/logo.png").</para>
+          <programlisting>(define %html-media-dir% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
         <term><code>%html-media-base%</code><indexterm><primary><code>%html-media-base%</code></primary></indexterm></term>
         <listitem>
-          <para>What is put before the address of a picture that is
-            said from where the document lies ("fig/plan.svg"):
-            the way from the pages to the document's directory,
-            ending in a slash ("../", "https://a.example/b/").
-            <code>#f</code>: nothing where the pages are written
-            beside the document, and the way back up from
+          <para>For pictures that are NOT copied: what is put before
+            the address of one that is said from where the
+            document lies ("fig/plan.svg"), the way from the
+            pages to the document's directory, ending in a slash
+            ("../", "https://a.example/b/"). Said, nothing is
+            copied. <code>#f</code>: where pictures are copied,
+            nothing; else the way back up from
             <code>%html-dir%</code> – right where the engine is
             started beside the document. Started elsewhere (in
             the directory of the pages, with the document one
-            above), or with a <code>%html-dir%</code> from the
-            top of the file system, the stylesheets cannot know
-            the way: say it.</para>
+            above) the stylesheets cannot know the way, and
+            nothing can be copied: say it.</para>
           <programlisting>(define %html-media-base% #f)</programlisting>
         </listitem>
       </varlistentry>
@@ -678,6 +1253,61 @@ definitions the chapter does not print as the file has them: none</screen>
       </varlistentry>
     </variablelist>
   </section>
+  <section xml:id="html-param-places-for-what-is-one-s-own">
+    <title>Places for What Is One's Own</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>$html-under-title$</code><indexterm><primary><code>$html-under-title$</code></primary></indexterm></term>
+        <listitem>
+          <para>What stands under the title matter of a set, a book
+            or an article on its first page, above its contents:
+            a procedure of the element that gives what is
+            written there – a line that leads to the PDF of the
+            book, say:</para>
+          <para>(define ($html-under-title$ nd) (h "p" '(("class"
+            "also")) (h "a" (list (list "href" (shared-address
+            "tides.pdf" nd))) (literal "This book as a PDF"))))</para>
+          <para>(h writes an element of HTML, shared-address the
+            address of a file in the directory of the pages from
+            the page of an element: html-lib.dsl.) As it comes:
+            nothing.</para>
+          <programlisting>(define ($html-under-title$ nd) (empty-sosofo))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>$html-page-top$</code><indexterm><primary><code>$html-page-top$</code></primary></indexterm></term>
+        <listitem>
+          <para>What stands at the head of EVERY page, behind the
+            way to the pages around it: a procedure of the
+            page's element – a link, a button, a switch of one's
+            own script. The style sheet lays the head out as a
+            row. As it comes: nothing.</para>
+          <programlisting>(define ($html-page-top$ nd) (empty-sosofo))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>$html-picture$</code><indexterm><primary><code>$html-picture$</code></primary></indexterm></term>
+        <listitem>
+          <para>A picture as a page has it: a procedure of the
+            imagedata, the address of its file from the page,
+            the text that stands for it, and the width and
+            height the document says, as the value of a style
+            attribute (<code>#f</code> for none). As it comes:
+            an img. Defined again it writes another element – an
+            object for a drawing that loads a font of its own:</para>
+          <para>(define ($html-picture$ nd address alt sizes) (h
+            "object" (list (list "data" address) (list "type"
+            "image/svg+xml") (list "style" sizes)) (literal
+            alt)))</para>
+          <programlisting>(define ($html-picture$ nd address alt sizes)
+  (void "img" (list (list "id" (attr-text "xml:id" nd))
+                    (list "src" address)
+                    (list "alt" alt)
+                    (list "style" sizes))))</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
   <section xml:id="html-param-the-look">
     <title>The Look</title>
     <variablelist>
@@ -693,8 +1323,11 @@ definitions the chapter does not print as the file has them: none</screen>
       <varlistentry>
         <term><code>%html-css-more%</code><indexterm><primary><code>%html-css-more%</code></primary></indexterm></term>
         <listitem>
-          <para>Style sheets of one's own, by their addresses as a
-            page says them: a list of strings. Each is named by
+          <para>Style sheets of one's own, by their addresses, a
+            list of strings: an address with a scheme or from
+            the top of a host as it is, any other from the
+            directory of the pages (a page in the directory of a
+            book says the way up before it). Each is named by
             every page behind the one above, so what it says
             counts; with <code>%html-css-file%</code>
             <code>#f</code> they are the only ones.</para>
@@ -704,10 +1337,26 @@ definitions the chapter does not print as the file has them: none</screen>
       <varlistentry>
         <term><code>%html-script-more%</code><indexterm><primary><code>%html-script-more%</code></primary></indexterm></term>
         <listitem>
-          <para>Scripts of one's own, by their addresses, a list of
-            strings: named by every page, run when it has been
-            read.</para>
+          <para>Scripts of one's own, by their addresses as those of
+            the style sheets, a list of strings: named by every
+            page, run when it has been read.</para>
           <programlisting>(define %html-script-more% '())</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%html-code-colors%</code><indexterm><primary><code>%html-code-colors%</code></primary></indexterm></term>
+        <listitem>
+          <para>Are the words of a listing in colours – comments,
+            strings, keywords, numbers, the tags and attributes
+            of markup, where the listing says its language
+            (language="dsssl") and the stylesheets know how that
+            is read (<code>%html-code-languages%</code>,
+            html-code.dsl)? Each is a span with a class, and the
+            style sheet says the colours, light and dark.
+            <code>#f</code>: a listing is its text, with the
+            class language-... on its code for a script of one's
+            own.</para>
+          <programlisting>(define %html-code-colors% #t)</programlisting>
         </listitem>
       </varlistentry>
     </variablelist>
@@ -755,6 +1404,21 @@ definitions the chapter does not print as the file has them: none</screen>
         </listitem>
       </varlistentry>
       <varlistentry>
+        <term><code>%html-generated-index%</code><indexterm><primary><code>%html-generated-index%</code></primary></indexterm></term>
+        <listitem>
+          <para>The name of an index page that is MADE for a
+            document that has index terms and no index (or
+            setindex) of its own – without what a file's name
+            ends in: "genindex". Every term of the document is
+            filed on it, as on the page of an index element; it
+            is the last page, and in a document of one page its
+            last section. <code>#f</code>: no such page – as the
+            printed pages have no index where the document has
+            none; the box searches the terms all the same.</para>
+          <programlisting>(define %html-generated-index% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
         <term><code>%html-search-entries%</code><indexterm><primary><code>%html-search-entries%</code></primary></indexterm></term>
         <listitem>
           <para>How many entries of the index the box shows at most.</para>
@@ -766,6 +1430,16 @@ definitions the chapter does not print as the file has them: none</screen>
         <listitem>
           <para>How many titles the box shows at most.</para>
           <programlisting>(define %html-search-titles-shown% 8)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%html-search-other-books%</code><indexterm><primary><code>%html-search-other-books%</code></primary></indexterm></term>
+        <listitem>
+          <para>In a set of books the box shows what it found in the
+            book that is read first, and what it found in each
+            other book under that book's title: so many entries
+            and so many titles of each at most.</para>
+          <programlisting>(define %html-search-other-books% 3)</programlisting>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -848,30 +1522,28 @@ definitions the chapter does not print as the file has them: none</screen>
     <title>What Is Not There</title>
     <itemizedlist>
       <listitem>
-        <para>The pages of a document lie in one directory, not in
-          several.</para>
-      </listitem>
-      <listitem>
         <para>The box searches the index and the titles, not the whole
           text. A book with a thin index has a thin search.</para>
       </listitem>
       <listitem>
-        <para>A document that has index terms and no <code>index</code>
-          has no index page. The box finds its entries all the
-          same.</para>
+        <para>An <code>olink</code> leads into a book of the same set
+          and nowhere else. There is no list of other documents and
+          their places.</para>
       </listitem>
       <listitem>
-        <para>An <code>olink</code> is not resolved.</para>
+        <para>The words of a listing are coloured by what a short
+          reader of each kind of language can tell, not by a grammar,
+          and only in the languages named above. The printed page has
+          no colours in a listing.</para>
       </listitem>
       <listitem>
-        <para>The words of a listing have no colours. The
-          <code>language</code> of a listing is a class of its
-          <code>code</code>, <literal>language-</literal> and the name,
-          for a script of your own.</para>
+        <para>A name that no place serves is broken where its line
+          ends, without a sign that it goes on.</para>
       </listitem>
       <listitem>
-        <para>Pictures are not copied beside the pages. They are
-          addressed where they lie.</para>
+        <para>The index page that is made for a document without an
+          <code>index</code> element is not a line of the
+          contents.</para>
       </listitem>
       <listitem>
         <para>A reference says no page number.</para>

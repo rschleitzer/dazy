@@ -325,9 +325,9 @@
       </listitem>
       <listitem>
         <para><guilabel>stands for</guilabel>: <guimenuitem>this
-          place</guimenuitem>, <guimenuitem>what is selected, as a
-          range</guimenuitem>, or the whole section the caret is in as a
-          range;</para>
+          place</guimenuitem>, where something is selected
+          <guimenuitem>what is selected, as a range</guimenuitem>, or
+          the whole section the caret is in as a range;</para>
       </listitem>
       <listitem>
         <para>the buttons <guibutton>index it</guibutton>, which is
@@ -357,13 +357,18 @@
     </section>
     <section xml:id="indexing-this-range">
       <title>A Range</title>
-      <para>Select what the range is to cover and ask for the term. Where
-        more than one paragraph is selected, the card proposes
-        <guimenuitem>what is selected, as a range</guimenuitem> and
-        leaves the primary to you, since two paragraphs are no wording.
-        For a section it is less work still: with the caret anywhere in
-        it, choose <guimenuitem>this whole section, as a
-        range</guimenuitem>.</para>
+      <para>Select what the range is to cover and ask for the term. The
+        card then offers <guimenuitem>what is selected, as a
+        range</guimenuitem>. It still proposes <guimenuitem>this
+        place</guimenuitem>, and the range is yours to choose; only
+        where more than one paragraph is selected does it propose the
+        range, and leaves the primary to you, since two paragraphs are
+        no wording. Without a selection there is no such choice: the
+        word the caret stands in is taken as the wording and is no
+        range. For a section it is less work still: with the caret
+        anywhere in it, choose <guimenuitem>this whole section, as a
+        range</guimenuitem>. With the caret in the title of the section
+        the range begins behind the title.</para>
       <screen>@@wlines 11-index/index-this.out 23 26@@</screen>
       <para>A range is two terms. The first gets a name that no element
         of the document has, <literal>ix.</literal> and its wording, and
@@ -402,10 +407,13 @@
         <guibutton>take away</guibutton> removes the term, a range with
         its other end, and <guibutton>another term here</guibutton> lays
         a second one at the same place, for a thing that is filed under
-        two words. Each is one step of the history. Two more ways lead
+        two words. Each is one step of the history. More ways lead
         to the card: the other button of the pointer on a term the pages
-        show, and <keycap>F2</keycap> with the caret at one they leave
-        out.</para>
+        show, <keycap>F2</keycap> with the caret at one they leave
+        out, a click on <code>indexterm</code> in the path under the
+        bar while the caret is in a term, and <guimenuitem>its index
+        term …</guimenuitem> at the end of the menu a term's row has in
+        the structure.</para>
       <para>The four terms of this section, saved:</para>
       <screen>@@wlines 11-index/index-this.out 34 34@@</screen>
     </section>
@@ -494,20 +502,68 @@
         <varlistentry>
           <term><guimenuitem>where else it stands</guimenuitem></term>
           <listitem>
-            <para>For a primary: a walk through the places where its
-              wording stands in the text, as a whole word, with a plural
-              ending or without, and no term of the entry is in the same
-              paragraph. They come one after the other from the caret
-              on, once round the document; headings and listings are
-              passed over. At each,
-              <guibutton>index here</guibutton> or
-              <keycap>Enter</keycap> lays a term before the word,
-              <guibutton>pass</guibutton> or <keycap>Right</keycap> goes
-              on, and <guibutton>done</guibutton> or
-              <keycap>Escape</keycap> ends the walk. It finds the places a
-              first pass missed. It does not judge them: a word that
-              stands somewhere is not yet a place a reader should be
-              sent to.</para>
+            <para>For any line of the index: the places where the words
+              of the entry stand in the text and no term of it stands in
+              the same paragraph. They are listed in the place of the
+              index, in the order of the book, under the headings of
+              their sections: a row for each such paragraph, with the
+              sentence the words stand in, and <literal>+n</literal>
+              where the paragraph says them more than once. The row the
+              list stands at is selected on the page and brought into
+              sight, and the keys stay in the list:</para>
+            <itemizedlist>
+              <listitem>
+                <para><keycap>Enter</keycap> or <keycap>i</keycap>, or
+                  <guibutton>index here</guibutton>, lays a term of the
+                  entry before the words, written as the index writes
+                  the entry, in one step, and goes on to the next
+                  place. <guibutton>+</guibutton> at a row does it for
+                  that row.</para>
+              </listitem>
+              <listitem>
+                <para><keycap>Down</keycap>, <keycap>Right</keycap>, the
+                  space bar or <keycap>n</keycap>, or
+                  <guibutton>pass</guibutton>, goes on;
+                  <keycap>Up</keycap>, <keycap>Left</keycap> or
+                  <keycap>p</keycap> goes back.</para>
+              </listitem>
+              <listitem>
+                <para><keycap>Escape</keycap> or
+                  <guibutton>done</guibutton> ends it.</para>
+              </listitem>
+            </itemizedlist>
+            <para>Over the list stands which place of how many that are
+              left it is, and how many were indexed. The list is read
+              anew whenever the document changes: a term taken back,
+              its row is there again.</para>
+            <para>What is looked for is made from the entry, by rule
+              and without a dictionary. A notion, which is a part
+              without markup, is looked for word by word, in whole
+              words, in small letters or capitals, and each word in the
+              forms the rule makes of it. In English those are the
+              plural, of an entry in the plural the singular, the forms
+              in <literal>-ed</literal> and <literal>-ing</literal>,
+              and <literal>'s</literal>. In a document whose first
+              element says it is German they are the word without one
+              of eight endings and with any of them, and a word the
+              entry writes with a capital only with a capital. So
+              <quote>index</quote> finds <quote>indexed</quote> and
+              does not find <quote>indices</quote>. A name, which is a
+              part its term marks up, is looked for exactly as it is
+              written, and only inside an element named like that
+              markup: the function <code>element</code> is not the word
+              element. And a notion is not looked for inside the markup
+              of a name. A line under a primary stands where the
+              primary stands and, in the same sentence, every word of
+              the line's own wording that says something, in any
+              order. A paragraph that lies in a range of the entry, or
+              in an element one of its terms names, counts as indexed.
+              Headings, listings and what is said about the document
+              are not looked at.</para>
+            <para>It finds the places a first pass missed. It knows no
+              synonym, and it does not judge: a word that stands
+              somewhere is not yet a place a reader should be sent
+              to.</para>
           </listitem>
         </varlistentry>
         <varlistentry>
@@ -643,7 +699,7 @@
     <screen>@@wexp 11-index/measured.out@@</screen>
     <para>It says how many terms, lines and places the index has, and
       then every measure with the lines it is said of, in the words of
-      the panel. Four options make it say less or more:</para>
+      the panel. Five options make it say less or more:</para>
     <variablelist>
       <varlistentry>
         <term><option>--full</option></term>
@@ -676,10 +732,30 @@
             <code>#f</code>.</para>
         </listitem>
       </varlistentry>
+      <varlistentry>
+        <term><option>--where</option> <replaceable>entry</replaceable></term>
+        <listitem>
+          <para>The places where the words of an entry stand in the
+            text and no term of it stands in the same paragraph, as
+            <guimenuitem>where else it stands</guimenuitem> lists them
+            in the panel: a line each, the heading of the section, a
+            tab, and the sentence with what was found between
+            asterisks. The entry is named as <option>--index</option>
+            says it, a line under a primary with the primary and a
+            comma before it. An entry the index has not is a message
+            and the status 1.</para>
+        </listitem>
+      </varlistentry>
     </variablelist>
     <para>The book after its first pass, the one the panel showed above,
       and the same book when its index is done:</para>
     <screen>@@wexp 11-index/filed.out@@</screen>
+    <para>And where its entries stand without a term, asked of the
+      finished book. The paragraphs that say low water lie in the range
+      of that entry, the paragraph of the neap tide has its term, and
+      one paragraph says <quote>tide</quote> and has no term of
+      <quote>tides</quote>:</para>
+    <screen>@@wexp 11-index/where.out@@</screen>
     <para>The script reads the files with patterns and is no parser. A
       term in a comment is left out; one in a marked section is not
       told from one in the text; an entity of the document's own in a
@@ -792,13 +868,10 @@
           it.</para>
       </listitem>
       <listitem>
-        <para>The walk through the places that are not indexed knows the
-          wording of the primary alone: not what a secondary says, and
-          no other form of the word than a plural.</para>
-      </listitem>
-      <listitem>
-        <para>The path under the bar and the tree open the card every
-          element has, not the card of the index.</para>
+        <para>The places where an entry stands and is not indexed are
+          found by its words. No synonym is known and no irregular
+          plural, and whether a mention is worth a term is not
+          judged.</para>
       </listitem>
       <listitem>
         <para>The panel and the structure are not seen side by

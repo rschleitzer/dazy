@@ -19,16 +19,21 @@ export const DIR = ['-V', '(define %html-dir% "site")'];
 // made pages by `sheet` with `given` before it on the command line. The
 // engine is started where the book lies, or in `from`, a directory under
 // that one, made before. { status, said, out, files } -- `files` what was
-// written, by its name from where the book lies.
+// written, by its name from where the book lies, as text (`bytes`: as it
+// is).
 export async function site(given = DIR, { sheet = SHEET, more = {}, document = null, name = 'tides.xml', from = '' } = {}) {
   const held = new MemoryFiles(dazy_files({ [name]: document ?? finished(), ...more }));
   if (from) held.dirs.add('/work/' + from);
   const engine = new Engine(engine_module, { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: from ? '/work/' + from : '/work', files: held });
   const up = from ? '../' : '';
   const { status, stderr, stdout } = await engine.run(['-t', 'sgml-html', ...given, '-d', up + sheet, `${up}docbook/xml.dcl`, up + name]);
-  const files = {};
-  for (const path of held.written) if (path.startsWith('/work/')) files[path.slice('/work/'.length)] = new TextDecoder().decode(held.read(path));
-  return { status, said: stderr.trim(), out: stdout, files };
+  const files = {}, bytes = {};
+  for (const path of held.written) {
+    if (!path.startsWith('/work/')) continue;
+    bytes[path.slice('/work/'.length)] = held.read(path);
+    files[path.slice('/work/'.length)] = new TextDecoder().decode(held.read(path));
+  }
+  return { status, said: stderr.trim(), out: stdout, files, bytes };
 }
 // the command as the chapter writes it
 export const command = (given = DIR, { sheet = SHEET, name = 'tides.xml', from = '' } = {}) => {
@@ -50,5 +55,8 @@ export const contents_of = (page, which = 'toc') => {
   const nav = new RegExp(`<nav class="${which}"[\\s\\S]*?</nav>`).exec(page)?.[0] ?? '';
   return [...nav.matchAll(/<a href="([^"]+)">([\s\S]*?)<\/a>/g)].map(m => [plain(m[2]), m[1]]);
 };
+// A piece of a line as the page lays it: | where a line may end (a wbr),
+// [..] around what is held together, and nothing else of its markup.
+export const laid = html => plain(html.replace(/<wbr>/g, '|').replace(/<span class="nb">([^<]*)<\/span>/g, '[$1]'));
 // its text: what stands in <main>, tags and all
 export const main_of = page => /<main[^>]*>([\s\S]*?)<\/main>/.exec(page)?.[1] ?? '';

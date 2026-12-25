@@ -8,7 +8,7 @@
 
   <section xml:id="view-make">
     <title>Making a View</title>
-    <programlisting>const view = new View(editor, container, { scale, bytes_of, label, page_label, announce, roles, blocks_wait, patience });
+    <programlisting>const view = new View(editor, container, { scale, bytes_of, label, page_label, announce, roles, blocks_wait, patience, near, leaves });
 await view.refresh();</programlisting>
     <para><indexterm><primary><code>View</code> (class)</primary><secondary>options</secondary></indexterm><code>container</code> is an element of your page. The view
       puts into it a frame for every page of the document with a canvas
@@ -52,7 +52,15 @@ await view.refresh();</programlisting>
           </row>
           <row>
             <entry><code>patience</code></entry>
-            <entry>In a run of commands that does not end (a key held down) the screen is brought up to date every so many milliseconds; 1500.</entry>
+            <entry>How many milliseconds a run of commands that is not waited for may go on before the pages are set and the screen is brought up to date: they are after the last command of the run, and in a run that does not end (a key held down) every so often, and <code>on_change</code> is told then. 0 unless said: the screen is up to date and <code>on_change</code> is told after every command. The application uses 1500.</entry>
+          </row>
+          <row>
+            <entry><code>near</code></entry>
+            <entry>Which pages are drawn and described beside their canvas. Unless said, every page is. <literal>true</literal>: those near what the window shows, the others keeping their room; an element: those near what that element shows, for pages that scroll in it.</entry>
+          </row>
+          <row>
+            <entry><code>leaves</code></entry>
+            <entry>Whether <keycap>Alt</keycap> with the arrow up or down (on a Mac <keycap>Option</keycap> and <keycap>Command</keycap>) takes the caret out of the element it is in, to the place between elements. Unless said it does not, and the keys are the plain arrow keys: a page that shows no such place has no use for it.</entry>
           </row>
         </tbody>
       </tgroup>
@@ -66,7 +74,9 @@ await view.refresh();</programlisting>
       <code>frame</code> element and its <code>canvas</code>),
       <code>scale</code>, <code>waiting</code> (how many commands have
       not run yet) and <code>busy</code> (the promise of the last
-      one).</para>
+      one). A <code>scale</code> that is changed, or
+      <code>view.stale = true</code>, draws every page anew at the next
+      turn.</para>
   </section>
 
   <section xml:id="view-listen">

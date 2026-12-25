@@ -214,7 +214,7 @@ a line of the contents: "Tide Tables ... 1"</screen>
       <filename>param.dsl</filename> where the stylesheets lie and this
       chapter as it was made, and says how many parameters the file
       defines and whether each has its entry here:</para>
-    <screen>param.dsl defines 190 parameters in 20 groups; the chapter lists 190 in 20
+    <screen>param.dsl defines 192 parameters in 20 groups; the chapter lists 192 in 20
     sections
 defined and not in the chapter: none
 in the chapter and not defined: none
@@ -612,6 +612,20 @@ definitions the chapter does not print as the file has them: none</screen>
             name ("book.xml", "dazy.dsl", "-t") is never parted
             and goes to the next line whole.</para>
           <programlisting>(define %name-wrap-min% 5)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%name-keep-blanks%</code><indexterm><primary><code>%name-keep-blanks%</code></primary></indexterm></term>
+        <listitem>
+          <para>Does an option with its argument written in it ("-t
+            pdf") stay in one line, and a command with a blank
+            in it: is no line ended at a blank of an option or a
+            command, unless the thing is wider than its line?
+            The pages of HTML do it. The printed page asks the
+            engine for it (inhibit-line-breaks?:), which no
+            dazzle does yet: there a line may still end at such
+            a blank.</para>
+          <programlisting>(define %name-keep-blanks% #t)</programlisting>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -1567,6 +1581,20 @@ definitions the chapter does not print as the file has them: none</screen>
           <para>Are the columns of an index of one height on its
             last page?</para>
           <programlisting>(define %index-balance-columns% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%index-new-page%</code><indexterm><primary><code>%index-new-page%</code></primary></indexterm></term>
+        <listitem>
+          <para>Does an index that stands in a flow of pages – in a
+            book set as one flow (<code>%component-pages%</code>
+            <code>#f</code>), in an article – begin a page? The
+            engine keeps a heading with the block behind it and
+            not with columns that begin behind it: without the
+            new page the heading of an index may stand alone at
+            the foot of a page, its columns on the next. (An
+            index with pages of its own begins one in any case.)</para>
+          <programlisting>(define %index-new-page% #t)</programlisting>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -2601,7 +2629,8 @@ the console of the pages: nothing but the hints no command is made of</screen>
         <code>%default-quadding%</code> <code>%hyphenation%</code>
         <code>%name-wrap%</code> <code>%name-wrap-after%</code>
         <code>%name-wrap-before%</code> <code>%name-wrap-min%</code>
-        <code>%name-wrap-char%</code></para>
+        <code>%name-wrap-char%</code>
+        <code>%name-keep-blanks%</code></para>
     </listitem>
     <listitem>
       <para><emphasis>spacing and indents:</emphasis>
@@ -2832,7 +2861,7 @@ the console of the pages: nothing but the hints no command is made of</screen>
         </row>
         <row>
           <entry>the index in two columns, always</entry>
-          <entry><code>%index-columns%</code>, <code>%index-column-sep%</code>, <code>%index-balance-columns%</code>, <code>%index-repeat-primary%</code></entry>
+          <entry><code>%index-columns%</code>, <code>%index-column-sep%</code>, <code>%index-balance-columns%</code>, <code>%index-repeat-primary%</code>, <code>%index-new-page%</code></entry>
         </row>
         <row>
           <entry>a paragraph kept with the formula behind it</entry>
@@ -2889,7 +2918,7 @@ the console of the pages: nothing but the hints no command is made of</screen>
         </row>
         <row>
           <entry><code>%olink-outline-ext%</code></entry>
-          <entry>an <code>olink</code> is not resolved: there is no database of other documents</entry>
+          <entry>an <code>olink</code> leads into another book of the same set and nowhere else: there is no database of other documents</entry>
         </row>
         <row>
           <entry><code>biblio-citation-check</code></entry>
@@ -2917,8 +2946,17 @@ the console of the pages: nothing but the hints no command is made of</screen>
       <para><emphasis>pages:</emphasis> <code>%html-one-page%</code>
         <code>%html-page-elements%</code>
         <code>%html-section-page-depth%</code>
+        <code>%html-first-section-stays%</code>
+        <code>%html-book-dirs%</code>
+        <code>%html-small-names%</code>
         <code>%html-root-name%</code> <code>%html-ext%</code>
-        <code>%html-dir%</code> <code>%html-media-base%</code></para>
+        <code>%html-root-ext%</code> <code>%html-name-suffix%</code>
+        <code>%html-dir%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>pictures:</emphasis>
+        <code>%html-copy-media%</code> <code>%html-media-dir%</code>
+        <code>%html-media-base%</code></para>
     </listitem>
     <listitem>
       <para><emphasis>around the text:</emphasis>
@@ -2926,8 +2964,14 @@ the console of the pages: nothing but the hints no command is made of</screen>
         <code>%html-foot-steps%</code> <code>%html-foot-text%</code></para>
     </listitem>
     <listitem>
+      <para><emphasis>places for what is one's own:</emphasis>
+        <code>($html-under-title$)</code>
+        <code>($html-page-top$)</code> <code>($html-picture$)</code></para>
+    </listitem>
+    <listitem>
       <para><emphasis>the look:</emphasis> <code>%html-css-file%</code>
-        <code>%html-css-more%</code> <code>%html-script-more%</code></para>
+        <code>%html-css-more%</code> <code>%html-script-more%</code>
+        <code>%html-code-colors%</code></para>
     </listitem>
     <listitem>
       <para><emphasis>the index and the search:</emphasis>
@@ -2936,6 +2980,8 @@ the console of the pages: nothing but the hints no command is made of</screen>
         <code>%html-search-data%</code>
         <code>%html-search-entries%</code>
         <code>%html-search-titles-shown%</code>
+        <code>%html-search-other-books%</code>
+        <code>%html-generated-index%</code>
         <code>%html-index-places%</code></para>
     </listitem>
     <listitem>
@@ -2950,8 +2996,10 @@ the console of the pages: nothing but the hints no command is made of</screen>
     <code>%generate-book-lot-list%</code>), where a title stands
     (<code>%figure-title-after%</code> ...), the numbers of lines
     (<code>%linenumber-mod%</code>, <code>%linenumber-length%</code>),
-    how the index is filed (<code>%index-file-by-letters%</code>), the
-    switches for what is in a document for whoever writes it,
+    how the index is filed (<code>%index-file-by-letters%</code>), where
+    a line may end in a long name (<code>%name-wrap%</code> and its
+    parameters, <code>%name-keep-blanks%</code>), the switches for what
+    is in a document for whoever writes it,
     <code>%default-language%</code>. A margin, a font, a size, a colour,
     what stays on one page: those are the pages', and in HTML the style
     sheet says them.</para>

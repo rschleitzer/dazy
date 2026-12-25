@@ -7,10 +7,12 @@
     pages of HTML: a site of the same book, to be read in a browser,
     from a disk or from a server. This chapter says how a book becomes
     such a site with one command, what the pages are and how they are
-    named, what stands around their text, how they look and how the look
-    is changed, and what the index becomes there: a page, and a box on
-    every page that finds its entries as their first letters are
-    typed.</para>
+    named, where the pictures go, what stands around their text, how a
+    long name and a listing are set there, how the pages look and how
+    the look is changed, and what the index becomes: a page, and a box
+    on every page that finds its entries as their first letters are
+    typed. A set of books becomes one site, each book in a directory of
+    its own, with one search over all of them.</para>
   <para>The two are one set of stylesheets. The numbers of chapters and
     figures, the labels, what a reference says, what stands on a title
     page and the order of the index are worked out by the same files
@@ -64,8 +66,8 @@
       printed title page has, and the contents, and then a page for each
       part, chapter, appendix, preface, glossary, bibliography and
       index. An article is one page. A set of books is a first page that
-      names its books, and theirs. All pages lie in one
-      directory.</para>
+      names its books, and theirs (<xref linkend="html-set"/>). The
+      pages of a book lie in one directory.</para>
     <para>Parameters divide a document otherwise and name its pages
       otherwise. Each is given here for one run, behind the one that
       names the directory:</para>
@@ -77,33 +79,59 @@
       name the first page and say what the name of a file ends in. The
       last two runs leave the search out, and then the style sheet too:
       what is left is the text and nothing else.</para>
+    <para>A chapter whose sections have pages of their own is a heading
+      and a list of its sections, and a reader who came for the chapter
+      must go on before anything is read.
+      <code>%html-first-section-stays%</code> leaves the first section
+      of a chapter on the chapter's page. And
+      <code>%html-small-names%</code> writes the names of the files in
+      small letters, whatever the IDs they are made of are written in:
+      some servers tell <filename>Start.html</filename> from
+      <filename>start.html</filename> and some file systems do not. The
+      names of the places in a page stay the IDs as they are
+      written.</para>
+    <screen>@@wlines 16-html/divided.out 16 19@@</screen>
     <section xml:id="html-where">
       <title>Where the Pages Go, and Where the Pictures Are</title>
       <para>Without <code>%html-dir%</code> the pages are written where
         the engine is started: beside the book, or in a directory you
         made and went into.</para>
       <screen>@@wlines 16-html/divided.out 11 15@@</screen>
-      <para>For a book without pictures the three ways are one. With
-        pictures they are not. A picture is not copied: a page names it
-        by its address as the document says it, and that address is
-        said from where the <emphasis>document</emphasis> lies. The
-        stylesheets know how far a directory named with
-        <code>%html-dir%</code> is from there and put the way back
-        before the address. They cannot know where the engine was
-        started. The harbour guide has a figure that names
+      <para><indexterm><primary>pictures</primary></indexterm>The directory of the pages holds all a reader needs. The
+        pictures, the films and the sounds the pages show are copied
+        into it, byte for byte, under the paths the document names them
+        by: a figure that names <filename>fig/plan.svg</filename> has
+        it as <filename>site/fig/plan.svg</filename>. So the directory
+        can be moved, packed and sent as it is, and nothing in it leads
+        out of it. The harbour guide has a figure that names
         <filename>plan.svg</filename> beside it (<xref
         linkend="parameters-guide"/>):</para>
       <screen>@@wexp 16-html/pictures.out@@</screen>
-      <para>So name the directory of the pages with
-        <code>%html-dir%</code> and start the engine where the book
-        lies. Where the pages are made in a directory of their own all
-        the same, as the script of the outfit says it in its last lines
-        (<xref linkend="outfit-copy-script"/>), a book with pictures
-        says the way back itself, with <code>%html-media-base%</code>.
-        The same parameter serves a site whose pictures lie somewhere
-        else altogether. The text of a picture's
-        <code>textobject</code>, or its <code>alt</code>, is its
-        <code>alt</code> in the page.</para>
+      <para>The second run gives what is copied a directory of its own
+        under that of the pages (<code>%html-media-dir%</code>). The
+        third copies nothing (<code>%html-copy-media%</code>
+        <code>#f</code>): a page then names a picture where the document
+        has it, and the stylesheets put the way back from the directory
+        of the pages before its address. The last run is the book
+        without its picture. The engine says the file it could not
+        copy, and writes the pages all the same.</para>
+      <para>A picture is read from where the <emphasis>document</emphasis>
+        lies. So start the engine there and name the directory of the
+        pages with <code>%html-dir%</code>, as every command of this
+        chapter does. A site whose pictures lie somewhere else
+        altogether, on another server, says where with
+        <code>%html-media-base%</code>, and then nothing is copied. A
+        picture the document names by an address of its own
+        (<literal>https:</literal>) is left where it is. The text of a
+        picture's <code>textobject</code>, or its <code>alt</code>, is
+        its <code>alt</code> in the page.</para>
+      <note>
+        <para>The stylesheets ask the engine for a copy, and a dazzle
+          that can lay a file beside the pages it writes makes one.
+          With an older engine nothing is copied and nothing is said:
+          the pages name a picture where the document has it, as in the
+          third run.</para>
+      </note>
     </section>
     <section xml:id="html-names">
       <title>How the Pages Are Named</title>
@@ -126,7 +154,10 @@
         chapter and appendix of a book you publish, and to every section
         others will link to. The names of the pages are then yours and
         stay.</para>
-      <para>The first page is <filename>index.html</filename>. Where an
+      <para>The first page is <filename>index.html</filename>
+        (<code>%html-root-name%</code>, <code>%html-ext%</code>; where
+        the first page is to end otherwise than the pages beside it,
+        <code>%html-root-ext%</code>). Where an
         element has that very name as its ID, as the index of this book
         has, its own name is put behind it:
         <filename>index-index.html</filename>. Index terms and
@@ -136,6 +167,54 @@
         server, so the directory is read from a disk and under any path
         of a server:</para>
       <screen>@@wlines 16-html/site.out 28 28@@</screen>
+    </section>
+    <section xml:id="html-set">
+      <title>A Set of Books</title>
+      <para><indexterm><primary>set of books</primary><secondary>in HTML</secondary></indexterm>A set of books is one site. Each book has a directory of
+        its own under that of the set, named as its first page would be
+        named, with the book's first page as
+        <filename>index.html</filename> in it and its chapters beside
+        that. The first page of the set, the style sheet, the scripts
+        and the pictures lie above the books, once. Every address goes
+        the way between: a page of a book names the style sheet one
+        directory up, and a link into another book goes up and down
+        again. This is a set of two small books, <citetitle>Tide
+        Tables</citetitle> and <citetitle>Lights and
+        Marks</citetitle>:</para>
+      <screen>@@wlines 16-html/set.out 1 10@@</screen>
+      <para><indexterm><primary><code>olink</code></primary></indexterm>The last four lines are the references of one paragraph.
+        An <code>olink</code> leads into another book of the same set:
+        its <code>targetdoc</code> is the ID of the book and its
+        <code>targetptr</code> the ID of the place in it. It says its
+        own text, or, where it has none, what a reference to the place
+        says; with <code>targetdoc</code> alone it leads to the book.
+        An <code>xref</code> across the books does the same, since the
+        set is one document. An <code>olink</code> that names a
+        document which is not a book of this set says what it names and
+        is no link: there is no list of other documents to look it up
+        in. The printed pages do all of this alike.</para>
+      <para>With <code>%html-book-dirs%</code> <code>#f</code> the pages
+        of all books lie in one directory, as they did before there
+        were directories:</para>
+      <screen>@@wlines 16-html/set.out 33 34@@</screen>
+      <para>The parts of a book are counted within their book, as its
+        chapters are: in a set, every book begins at Part I.</para>
+    </section>
+    <section xml:id="html-two">
+      <title>Two Books in One Directory</title>
+      <para><indexterm><primary>HTML</primary><secondary>two languages in one directory</secondary></indexterm>A book in two languages is two documents, and their pages
+        may lie side by side. <code>%html-name-suffix%</code> puts
+        something before the ending of every name one run writes: of
+        the pages, of the index page, and of the file the search reads.
+        The second book then has its own pages, its own index and its
+        own search beside those of the first, and both share the style
+        sheet and the script. Here the book of tide tables is set
+        twice into one directory, the second time said to be
+        German:</para>
+      <screen>@@wexp 16-html/two.out@@</screen>
+      <para>The last run is the other thing a name may want: a first
+        page that ends in <filename>.html</filename>, as servers look
+        for it, beside pages that end otherwise.</para>
     </section>
   </section>
 
@@ -211,7 +290,9 @@
           <para>A reference says what it says in print, the label and
             the title, and is a link. It says no page number: where a
             template of your own asks for one, nothing stands
-            there.</para>
+            there. A <code>nonterminal</code> of a grammar leads to the
+            production its <code>def</code> names, in print as
+            well.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -236,6 +317,70 @@
       <code>%show-comments%</code>, <code>%show-annotations%</code> and
       <code>%show-indexterms%</code>, mean in HTML what they mean on
       paper (<xref linkend="parameters-shown"/>).</para>
+    <section xml:id="html-long-names">
+      <title>Where a Long Name Ends Its Line</title>
+      <para><indexterm><primary>long names</primary></indexterm>On the printed page a long name ends its line at one of its
+        natural places: behind a hyphen, an underscore, a slash or a
+        colon, and before a point, with five letters on either side
+        (<xref linkend="param-type"/>). A browser does otherwise.
+        It ends a line behind any hyphen and nowhere else in a name,
+        so <literal>line-height</literal> is parted and a path of four
+        directories is not. The pages therefore say the places
+        themselves, by the same parameters as the printed page: where a
+        line may end stands a <code>wbr</code>, and a hyphen or a slash
+        that is no such place is held together with the letter behind
+        it. In the example a bar marks a place and brackets hold
+        together:</para>
+      <screen>@@wlines 16-html/names.out 1 14@@</screen>
+      <para>A short name stays whole, and so does an option: the two
+        hyphens of <option>--fonts</option> are held to its first
+        letter. An option with its argument stays in one line, the
+        blank between them held (<code>%name-keep-blanks%</code>), and a
+        command keeps its first option with it. Nothing is put into a
+        name. What a reader selects and copies from a page is the name,
+        character for character, and a listing has no places at
+        all.</para>
+      <para>The parameters mean what they mean in print. Three letters
+        on either side give more places, no sign to end a line before
+        takes the points away, and without <code>%name-wrap%</code> a
+        name is left to the browser:</para>
+      <screen>@@wlines 16-html/names.out 15 50@@</screen>
+      <para>The titles, the lines of the contents and of the index, and
+        what the box of the search shows have the same places. Two
+        things a browser cannot be told. A name that is still wider
+        than its line, in a narrow cell of a table, is broken where
+        the line ends, without the sign the printed page puts there.
+        And all places are alike to it: it does not try the ones with
+        more letters first.</para>
+    </section>
+    <section xml:id="html-colours">
+      <title>The Words of a Listing in Colours</title>
+      <para><indexterm><primary>listings</primary><secondary>colours for their words, in HTML</secondary></indexterm>A listing that says its language has its words in colours:
+        comments, strings, keywords, numbers, and in a language of
+        markup tags, attributes, references and declarations. The
+        language is the attribute <code>language</code> of the listing.
+        The stylesheets know DSSSL and its kin, XML and its kin, the
+        shell, Python, JavaScript, JSON, C and the languages written
+        like it, Scaly, SQL, CSS and TeX. Each piece is a
+        <code>span</code> with a class of one letter, and
+        <filename>dazy.css</filename> has a colour for each, once for
+        light and once for dark:</para>
+      <screen>@@wexp 16-html/colours.out@@</screen>
+      <para>A listing without a language, or in one the stylesheets do
+        not know, is set as it is, and so is every listing with
+        <code>%html-code-colors%</code> <code>#f</code>. The text of a
+        listing is never changed: taken out of its spans it is the
+        document's, character for character. What colours the words is
+        a short reader for each kind of language, which knows where a
+        comment and a string end and what the keywords are. It is no
+        grammar of the language, and what only a grammar knows has no
+        colour: the name of a function where it is defined, a
+        type.</para>
+      <para>The printed page has no such colours. There the text of a
+        listing stays the document's own, so that it is edited on the
+        page, and a stylesheet cannot colour a text it does not
+        write.</para>
+    </section>
   </section>
 
   <section xml:id="html-look">
@@ -277,6 +422,15 @@
       is in the text. The index of the tide tables, line by line, with
       where each place leads:</para>
     <screen>@@wexp 16-html/index-page.out@@</screen>
+    <para>A document that has index terms and no <code>index</code>
+      element has no index page, as it has no printed index. A
+      parameter makes one all the same:
+      <code>%html-generated-index%</code> is the name of the page. It
+      is the last page, every page names it as the index, and the box
+      of the search leads there where scripts are switched off. This is
+      the book of tide tables without its <code>index</code>
+      element:</para>
+    <screen>@@wexp 16-html/generated.out@@</screen>
     <section xml:id="html-search">
       <title>The Box on Every Page</title>
       <para><indexterm><primary>HTML</primary><secondary>search box</secondary></indexterm>Every page has a box that searches that index. The first
@@ -314,6 +468,25 @@
         <code>%html-search-titles%</code> switch the box and the titles
         off.</para>
     </section>
+    <section xml:id="html-search-set">
+      <title>The Search in a Set of Books</title>
+      <para><indexterm><primary>set of books</primary><secondary>search</secondary></indexterm>A set has one file of entries for all its books, and the
+        box on every page reads it. What it shows is ordered by where
+        the reader is. First comes what was found in the book that is
+        read, as in a single book. Behind it, under the title of each
+        other book, stands what that book has: a few entries and a few
+        titles (<code>%html-search-other-books%</code>, three of each),
+        and a line that says how many more its index has. The title of
+        a book in the list leads to the book. On the first page of the
+        set no book is read, and all stand under their titles. The set
+        of two books from above (<xref linkend="html-set"/>), with
+        <quote>high</quote> typed on three pages:</para>
+      <screen>@@wlines 16-html/set.out 11 32@@</screen>
+      <para>An entry that both books have is shown in each with the
+        places it has there: <quote>high water</quote> has a place of
+        its own in the one book and only a line under it in the
+        other.</para>
+    </section>
   </section>
 
   <section xml:id="html-own">
@@ -350,12 +523,75 @@
       <code>#f</code> no <filename>dazy.css</filename> is written or
       named, and the style sheets of <code>%html-css-more%</code> are
       the only ones. <code>%html-script-more%</code> names scripts of
-      your own the same way, for what these pages leave out: colours for
-      the words of a listing, for one.</para>
+      your own the same way. In a set of books an address given there
+      is said from the directory of the set, and a page of a book puts
+      the way up before it.</para>
+    <para>What stands around the text of a page has classes of its
+      own, which no element of the document gets: the head of a page is
+      <code>header.page-top</code>, the way to the pages around it
+      <code>nav.page-steps</code>, the line of the pages it stands in
+      <code>nav.trail</code>. The list of a procedure's steps is
+      <code>ol.steps</code>. A style sheet written for version 9 of the
+      outfit, where the way to the pages around was
+      <code>nav.steps</code>, says the new name.</para>
     <para>A stylesheet over <filename>html.dsl</filename> is read and
       changed beside the printed pages no more than any other file is:
       the panel of <xref linkend="adapting-pages"/> shows the stylesheet
       that sets the pages of the editor.</para>
+    <section xml:id="html-places">
+      <title>Places for What Is Your Own</title>
+      <para><indexterm><primary>places for what is your own</primary></indexterm>A rule said again replaces the rule of the outfit, and
+        what a later version of the outfit changes in that rule does
+        not reach the pages any more. For three things a book often
+        wants, no rule need be said again. The stylesheets call a
+        procedure where the thing would stand, and a stylesheet of your
+        own defines the procedure:</para>
+      <variablelist>
+        <varlistentry>
+          <term><code>($html-under-title$ nd)</code></term>
+          <listitem>
+            <para>What stands under the title of a set, a book or an
+              article on its first page, above the contents: a line
+              that leads to the book as a PDF. As it comes,
+              nothing.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>($html-page-top$ nd)</code></term>
+          <listitem>
+            <para>What stands at the head of every page, behind the way
+              to the pages around it: a link, a button of a script of
+              your own. It is handed the element of the page. As it
+              comes, nothing.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>($html-picture$ nd address alt sizes)</code></term>
+          <listitem>
+            <para>What a picture is in a page. It is handed the
+              <code>imagedata</code>, the address of the file from the
+              page, the text that stands for the picture, and the width
+              and height the document says, as the value of a
+              <code>style</code>. As it comes, an <code>img</code>.
+              A drawing that loads a font of its own must be an
+              <code>object</code>.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+      <para>This is <filename>places.dsl</filename>, beside the harbour
+        guide. <code>h</code> writes an element of HTML with the
+        attributes given, and <code>shared-address</code> gives the
+        address of a file in the directory of the pages as the page of
+        an element says it:</para>
+      <programlisting language="dsssl">@@file 16-html/guide/places.dsl@@</programlisting>
+      <screen>@@wexp 16-html/places.out@@</screen>
+      <para>A few other procedures are said again by stylesheets in
+        use, and keep what they take for that reason:
+        <code>label-of</code> gives the label of an element,
+        <code>page?</code> says whether an element has a page of its
+        own, <code>page-file</code> gives the name of a page's file,
+        and <code>page-top</code> makes the head of a page.</para>
+    </section>
   </section>
 
   <section xml:id="html-param">
@@ -419,30 +655,28 @@
     <title>What Is Not There</title>
     <itemizedlist>
       <listitem>
-        <para>The pages of a document lie in one directory, not in
-          several.</para>
-      </listitem>
-      <listitem>
         <para>The box searches the index and the titles, not the whole
           text. A book with a thin index has a thin search.</para>
       </listitem>
       <listitem>
-        <para>A document that has index terms and no <code>index</code>
-          has no index page. The box finds its entries all the
-          same.</para>
+        <para>An <code>olink</code> leads into a book of the same set
+          and nowhere else. There is no list of other documents and
+          their places.</para>
       </listitem>
       <listitem>
-        <para>An <code>olink</code> is not resolved.</para>
+        <para>The words of a listing are coloured by what a short
+          reader of each kind of language can tell, not by a grammar,
+          and only in the languages named above. The printed page has
+          no colours in a listing.</para>
       </listitem>
       <listitem>
-        <para>The words of a listing have no colours. The
-          <code>language</code> of a listing is a class of its
-          <code>code</code>, <literal>language-</literal> and the name,
-          for a script of your own.</para>
+        <para>A name that no place serves is broken where its line
+          ends, without a sign that it goes on.</para>
       </listitem>
       <listitem>
-        <para>Pictures are not copied beside the pages. They are
-          addressed where they lie.</para>
+        <para>The index page that is made for a document without an
+          <code>index</code> element is not a line of the
+          contents.</para>
       </listitem>
       <listitem>
         <para>A reference says no page number.</para>
