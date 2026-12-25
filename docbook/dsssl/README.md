@@ -300,9 +300,10 @@ They are made for a page that is edited.
   room over it: both columns begin at one height under the title. An
   index that stands in a flow of pages -- a book set as one flow
   (`%component-pages%` `#f`), an article -- begins a page
-  (`%index-new-page%`): the engine keeps a heading with the block behind
-  it and not with columns that begin there, and the heading stood alone
-  at the foot of a page. In an
+  (`%index-new-page%`): an engine before the one of 2026-12-25 that keeps
+  a heading with the columns behind it kept it only with a block, and the
+  heading stood alone at the foot of a page; with the newer engine `#f`
+  lets the index run on in its flow. In an
   index of
   ONE column the word of an entry can be said again where its lines go on,
   on the next page (`%index-repeat-primary%`): the entry is a table then
@@ -425,9 +426,11 @@ They are made for a page that is edited.
   at the blank parts them. The stylesheets say the standard's
   characteristic for it in the sequence of such a name
   (`inhibit-line-breaks?:`) -- the text stays the document's, so a
-  space no line is broken at cannot be written in its place. NO dazzle
-  does anything with that characteristic yet: on the printed page a
-  line may still end at such a blank (see "What is not here"). The
+  space no line is broken at cannot be written in its place. A dazzle
+  of 2026-12-25 that lays out one page sequence for a key holds the
+  blank, unless the thing is wider than its line; an older one takes
+  the characteristic and does nothing, and a line of the printed page
+  may still end at such a blank (see "With an older engine"). The
   pages of HTML hold the blank themselves.
 - **A command in a line of the index is a name like the others**: heavy
   in the text, in the index it is in the typewriter face -- heavy there is
@@ -455,7 +458,11 @@ They are made for a page that is edited.
   letters, however short the piece (`ed-`), and one wider than its line
   is parted where the line ends without a sign. And one that knows the
   three but not the places of last resort breaks a short name behind its
-  hyphen (`line-` and `height`) whatever `%name-wrap-min%` says. And
+  hyphen (`line-` and `height`) whatever `%name-wrap-min%` says. One
+  that does nothing with `inhibit-line-breaks?:` lets a line end at the
+  blank of an option written with its argument, and keeps a heading
+  with a block but not with columns that begin behind it:
+  `%index-new-page%` `#t`, the default, is for that one. And
   an engine that cannot lay a file beside what it writes (before the
   flow object `file-copy`, a dazzle of 2026-12-25) copies no picture
   beside the pages of HTML: the stylesheets ask it first, say nothing,
@@ -914,10 +921,7 @@ in HTML the style sheet says them.
   contents for the index page that is made; the pages of 1.79's HTML
   stylesheets by their names (`chunk`, `html-manifest`, `%stylesheet%`:
   none of their parameters is taken over).
-- **What the engine does not do yet**: an option kept in one line with
-  its argument (`inhibit-line-breaks?:` is said for an `option` and a
-  `command` and nothing is done with it: a line of the printed page may
-  end at the blank of `-t pdf`), colours for the words of a listing on
+- **What the engine does not do yet**: colours for the words of a listing on
   the printed page (a stylesheet cannot colour a text that stays the
   document's), floats (a figure stands where it
   is written, and is not divided), margins that change sides on a page

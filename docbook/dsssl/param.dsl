@@ -197,8 +197,10 @@
 ;; line, and a command with a blank in it: is no line ended at a blank
 ;; of an option or a command, unless the thing is wider than its line?
 ;; The pages of HTML do it. The printed page asks the engine for it
-;; (inhibit-line-breaks?:), which no dazzle does yet: there a line may
-;; still end at such a blank.
+;; (inhibit-line-breaks?:): a dazzle of 2026-12-25 that lays out one
+;; page sequence for a key does it, an older one takes the
+;; characteristic and does nothing -- there a line may still end at
+;; such a blank.
 (define %name-keep-blanks% #t)
 
 ;; The sign at the end of a line that ends in a name by force -- the
@@ -617,11 +619,13 @@
 (define %index-balance-columns% #t)
 
 ;; Does an index that stands in a flow of pages -- in a book set as one
-;; flow (%component-pages% #f), in an article -- begin a page? The
-;; engine keeps a heading with the block behind it and not with columns
-;; that begin behind it: without the new page the heading of an index
-;; may stand alone at the foot of a page, its columns on the next. (An
-;; index with pages of its own begins one in any case.)
+;; flow (%component-pages% #f), in an article -- begin a page? An
+;; engine before the one of 2026-12-25 that keeps a heading with the
+;; columns behind it kept it only with a block: without the new page
+;; the heading of an index may stand alone there at the foot of a page,
+;; its columns on the next. With the newer engine #f lets the index run
+;; on in its flow. (An index with pages of its own begins one in any
+;; case.)
 (define %index-new-page% #t)
 
 ;; Is the word of an entry of the index said again where its lines go on,

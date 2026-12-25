@@ -2786,9 +2786,7 @@ one's own says again, and lists the parameters.
 *Not here:* in HTML, a search of the whole text, a sign where a name is
 broken by force, colours by a language's grammar; on the printed page,
 colours for the words of a listing (a stylesheet cannot colour a text
-that stays the document's) and an option kept in one line with its
-argument (the stylesheets ask for it, `%name-keep-blanks%`, and no
-engine does it yet); what the engine does not do
+that stays the document's); what the engine does not do
 yet -- floats, margins that
 change sides, a table
 taken from one column to the next (so the word of an entry of the index is
