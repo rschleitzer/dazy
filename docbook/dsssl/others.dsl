@@ -8,32 +8,6 @@
 ;; group of what they are; one that holds nothing is nothing. The names
 ;; come from the DTD (names.dsl).
 
-;; Elements that hold elements and are set as ONE line of them: what
-;; stands in them stands in a line.
-(define %line-makers%
-  '("author" "editor" "othercredit" "collab" "copyright" "production"
-    "cmdsynopsis" "funcprototype" "funcdef" "paramdef" "fieldsynopsis"
-    "methodsynopsis" "constructorsynopsis" "destructorsynopsis"
-    "typedefsynopsis" "macroprototype" "macrodef" "enumitem" "methodparam"
-    "ooclass" "ooexception" "oointerface" "biblioentry" "biblioset"
-    "refnamediv" "keycombo" "menuchoice" "arg" "group" "citerefentry"
-    "affiliation" "publisher" "confgroup" "person" "org" "synopfragment"))
-
-;; Elements that hold text and may hold blocks as well.
-(define %block-holders% '("para" "entry" "td" "th" "caption"))
-
-;; Is this element set in a line of text -- because what it stands in is?
-(define (set-in-line? nd)
-  (let ((up (parent nd)))
-    (cond ((or (node-list-empty? up) (not (gi up))) #f)
-          ((member (gi up) %line-makers%) #t)
-          ((member (gi up) '("footnote" "annotation")) #f)
-          ((member (gi up) %text-elements%)
-           (if (member (gi up) %block-holders%)
-               (if (member (gi nd) %inline-elements%) #t #f)
-               #t))
-          (else (set-in-line? up)))))
-
 ;; Parts of a name, of an affiliation, of an address in a line have a
 ;; space between them where the document has none.
 (element affiliation

@@ -110,8 +110,6 @@
 (element warning (peril))
 (element danger (peril))
 
-(define (peril? nd) (named? nd '("caution" "warning" "danger")))
-
 ;; The word over an admonition the document gives no title: "Note",
 ;; "Warning".
 (define (admonition-word nd)
@@ -234,13 +232,6 @@
     space-before: %para-sep%
     (process-children)))
 
-;; What stands before a formal object's title: "Figure 2.3. ".
-(define (formal-prefix nd)
-  (let ((label (label-of nd)))
-    (if label
-        (string-append (element-word nd) " " label %label-title-sep%)
-        "")))
-
 (define (formal-title owner)
   (make paragraph
     use: heading-style
@@ -255,13 +246,6 @@
     keep-with-next?: (if (title-after? owner) #f #t)
     (literal (formal-prefix owner))
     (process-children)))
-
-(define (title-after? nd)
-  (case (gi nd)
-    (("figure") %figure-title-after%)
-    (("table") %table-title-after%)
-    (("example") %example-title-after%)
-    (else #f)))
 
 ;; An object with a title: the title over it or under it, by its own
 ;; rule either way.
@@ -409,6 +393,11 @@
 (declare-characteristic footnote-separator-length
   "UNREGISTERED::Dazzle//Characteristic::footnote-separator-length" 144pt)
 
+;; Are there links whose address is said in a footnote? Then a footnote
+;; is counted among them (numbers.dsl).
+(define (links-noted?)
+  (and %footnote-ulinks% bop-footnotes))
+
 ;; Is this link one whose address is said in a footnote
 ;; (%footnote-ulinks%)? One with a text that is not the address.
 (define (noted-link? nd)
@@ -418,25 +407,6 @@
        (attr-text "xlink:href" nd)
        (not (empty-element? nd))
        (not (equal? (string-trim (data nd)) (attr-text "xlink:href" nd)))))
-
-;; The number of a footnote, or of a link that has one: among the
-;; footnotes of its chapter (%footnote-number-restarts%) or of the
-;; document.
-(define (footnote-number nd)
-  (number->string
-    (if (and %footnote-ulinks% bop-footnotes)
-        (let* ((in (if %footnote-number-restarts% (numbered-in nd) (empty-node-list)))
-               (scope (if (node-list-empty? in) (document-element nd) in)))
-          (let loop ((nl (descendants scope)) (n 1))
-            (cond ((node-list-empty? nl) n)
-                  ((node-list=? (node-list-first nl) nd) n)
-                  ((or (equal? (gi (node-list-first nl)) "footnote")
-                       (noted-link? (node-list-first nl)))
-                   (loop (node-list-rest nl) (+ n 1)))
-                  (else (loop (node-list-rest nl) n)))))
-        (if %footnote-number-restarts%
-            (number-in-component nd)
-            (element-number nd)))))
 
 (define (note-mark text)
   (make sequence

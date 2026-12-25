@@ -63,30 +63,6 @@
           ((equal? g "footnote") (string-append (footnote-number item) "."))
           (else ""))))
 
-;; What stands before a question or an answer, by what the set says
-;; (defaultlabel): "Q:" and "A:" (qanda, and where it says nothing), the
-;; number of the question -- behind that of its section where
-;; %qanda-inherit-numeration% -- and nothing before the answer (number),
-;; or nothing at all (none).
-(define (qanda-label item)
-  (let* ((set (ancestor-named item '("qandaset")))
-         (how (if (node-list-empty? set) #f (attr "defaultlabel" set)))
-         (entry (parent item)))
-    (cond ((equal? how "none") "")
-          ((equal? how "number")
-           (if (equal? (gi item) "question")
-               (let ((section (ancestor-named item %sections%)))
-                 (string-append
-                   (if (and %qanda-inherit-numeration%
-                            (not (node-list-empty? section))
-                            (label-of section))
-                       (string-append (label-of section) ".")
-                       "")
-                   (number->string (child-number entry))
-                   "."))
-               ""))
-          (else (gentext (gi item) item)))))
-
 (define (item-mark item)
   (make line-field
     field-width: (item-step item)
@@ -162,65 +138,6 @@
                           (inherited-start-indent)
                           (+ (inherited-start-indent) %term-indent%))
         (process-children))))
-
-;; The bullet of an item: what its list says in mark, else by how deep the
-;; list is.
-(define (bullet item)
-  (let* ((list (parent item))
-         (said (let ((own (attr-text "override" item)))
-                 (if own own (attr-text "mark" list))))
-         (depth (depth-in item '("itemizedlist"))))
-    (cond ((not said)
-           (case (modulo depth 3)
-             ((1) "\U-2022;")
-             ((2) "\U-2013;")
-             (else "\U-25E6;")))
-          ((member said '("bullet" "disc")) "\U-2022;")
-          ((member said '("dash" "endash")) "\U-2013;")
-          ((member said '("box" "square")) "\U-25AA;")
-          ((member said '("circle" "opencircle")) "\U-25E6;")
-          ((equal? said "none") "")
-          (else "\U-2022;"))))
-
-;; Where the numbers of a list begin: at what it says, behind the list
-;; before it where it goes on from that, at 1.
-(define (list-start list)
-  (let ((said (number-of (attr "startingnumber" list) #f)))
-    (cond (said said)
-          ((equal? (attr "continuation" list) "continues")
-           (let ((before (let loop ((nl (node-list-reverse (preced list))))
-                           (cond ((node-list-empty? nl) (empty-node-list))
-                                 ((equal? (gi (node-list-first nl)) "orderedlist") (node-list-first nl))
-                                 (else (loop (node-list-rest nl)))))))
-             (if (node-list-empty? before)
-                 1
-                 (+ (list-start before)
-                    (node-list-length (child-elements before "listitem"))))))
-          (else 1))))
-
-;; How a list counts: what it says, else 1, a, i, A, I by how deep it is.
-(define (list-format list)
-  (let ((said (attr "numeration" list)))
-    (cond ((equal? said "arabic") "1")
-          ((equal? said "loweralpha") "a")
-          ((equal? said "lowerroman") "i")
-          ((equal? said "upperalpha") "A")
-          ((equal? said "upperroman") "I")
-          (else (case (modulo (depth-in list '("orderedlist")) 5)
-                  ((0) "1") ((1) "a") ((2) "i") ((3) "A") (else "I"))))))
-
-;; The number of an item of a counted list, with those of the lists above
-;; where the list says so.
-(define (item-label item)
-  (let* ((list (parent item))
-         (own (format-number (+ (list-start list) (- (child-number item) 1))
-                             (list-format list)))
-         (above (ancestor-named list '("listitem"))))
-    (if (and (equal? (attr "inheritnum" list) "inherit")
-             (not (node-list-empty? above))
-             (equal? (gi (parent above)) "orderedlist"))
-        (string-append (item-label above) "." own)
-        own)))
 
 ;; ------------------------------------------------------------- terms
 

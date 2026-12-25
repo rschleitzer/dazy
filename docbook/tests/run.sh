@@ -45,7 +45,22 @@
 #      (The editor over these stylesheets is tests/editor.mjs, run with
 #      the editor's other tests under node.)
 #
-#   6. The outfit (outfit.sh): its stamp, ../dazy.outfit, says the files as
+#   6. The stylesheets for HTML (../dsssl/html.dsl), with an engine that
+#      has the output option they are written for (`-t sgml-html`; with
+#      another SKIPPED, by name): every document of 2, 3 (looser/), 4 and
+#      of sheets/ is set to pages without a message, and
+#      sheets/htmlpages.py reads every page -- well-formed HTML5 as the
+#      stylesheets write it, every id once on its page, every link to a
+#      file and an id that are there; it asks the pages of sheets/core.xml
+#      and sheets/more.xml what they must say, with the parameters that
+#      divide and name the pages defined otherwise, and holds the index
+#      page to the order sheets/more.py holds the printed index to; with
+#      node, sheets/search.mjs runs the script of the search against the
+#      file written for it; every parameter of html-param.dsl has its
+#      comment and its name in the README; the style sheet and the script
+#      the stylesheets take in are what a string of a stylesheet can hold.
+#
+#   7. The outfit (outfit.sh): its stamp, ../dazy.outfit, says the files as
 #      they lie here -- it fails where a file of the outfit changed and
 #      the stamp did not (python3 docbook/outfit.py --stamp) --, and
 #      ../outfit.py writes it into a directory, takes a newer one, leaves
@@ -227,7 +242,8 @@ else
   fi
   # Every parameter has its comment over it (a chapter of a book is made
   # of param.dsl), and the README of the stylesheets names every one.
-  said="$(python3 -I - "$SHEETS/param.dsl" "$SHEETS/README.md" <<'PARAMETERS'
+  parameters_say() {
+    python3 -I - "$1" "$SHEETS/README.md" <<'PARAMETERS'
 import re, sys
 lines = open(sys.argv[1]).read().split('\n')
 readme = open(sys.argv[2]).read()
@@ -248,7 +264,8 @@ if unnamed:
 if not bare and not unnamed:
     print('ok ' + str(len(names)))
 PARAMETERS
-)"
+  }
+  said="$(parameters_say "$SHEETS/param.dsl")"
   case "$said" in
     "ok "*) echo "ok    ${said#ok } parameters, each with its comment over it in param.dsl and its name in the README of the stylesheets" ;;
     *) fail "param.dsl: $(echo "$said" | tr '\n' ';' | cut -c1-400)" ;;
@@ -257,7 +274,11 @@ PARAMETERS
   # a letter, an exclamation mark, a question mark or a slash and an
   # ampersand before a letter are markup there, in a string and in a comment
   # too, and what they swallow is lost without a message. And they are ASCII.
-  markup="$(cd "$SHEETS" && grep -nE '<[!?/A-Za-z]|&[A-Za-z#]' param.dsl lib.dsl names.dsl text*.dsl labels.dsl pages.dsl titlepage.dsl book.dsl contents.dsl sections.dsl blocks.dsl lists.dsl verbatim.dsl tables.dsl inlines.dsl people.dsl links.dsl media.dsl math.dsl messages.dsl synopses.dsl index.dsl apparatus.dsl others.dsl | head -3)"
+  #      (every file but those that ARE documents: the stylesheets one
+  #      names to the engine, which begin with their document type)
+  texts_of_sheets() { (cd "$SHEETS" && for sheet in *.dsl; do [ "$(head -c 9 "$sheet")" = '<!DOCTYPE' ] || echo "$sheet"; done); }
+  markup="$(cd "$SHEETS" && grep -nHE '<[!?/A-Za-z]|&[A-Za-z#]' $(texts_of_sheets) | head -3)"
+  [ "$(texts_of_sheets | wc -l)" -ge 40 ] || fail "the files of the stylesheets that are no documents: only $(texts_of_sheets | wc -l | tr -d ' ') found"
   if [ -n "$markup" ]; then fail "markup in a file of the stylesheets: $markup"; fi
   beyond="$(python3 -I -c 'import sys
 for path in sys.argv[1:]:
@@ -335,6 +356,76 @@ for path in sys.argv[1:]:
   else
     fail "the licence of the outfit: docbook/LICENSE is not the repository's, is not a file of the outfit, or a stylesheet points elsewhere"
   fi
+fi
+
+echo
+echo "== The stylesheets for HTML"
+HTML="$SHEETS/html.dsl"
+NODE="${NODE:-$(command -v node || true)}"
+# The output option the stylesheets are written for: a line end behind a
+# start tag written as a line end. An engine without it takes the option
+# for `-t sgml` and writes a character reference there.
+html_engine() {
+  printf '(declare-flow-object-class element "UNREGISTERED::James Clark//Flow Object Class::element")\n(root (make element gi: "p" (literal "\n" "x")))\n' > "$WORK/option.dsl"
+  printf '<!DOCTYPE d [<!ELEMENT d (#PCDATA)>]><d>x</d>\n' > "$WORK/option.sgml"
+  [ "$("$ENGINE" -t sgml-html -d "$WORK/option.dsl" "$WORK/option.sgml" 2>/dev/null | tr -d '\r\n')" = "<p>x</p>" ]
+}
+if [ -z "$ENGINE" ] || [ ! -x "$ENGINE" ]; then
+  echo "SKIPPED  the stylesheets for HTML: no engine named (DAZY_ENGINE, or dazzle as the parser)"
+  skipped="$skipped html"
+elif ! html_engine; then
+  echo "SKIPPED  the stylesheets for HTML: this engine has no -t sgml-html (dazzle of 2026-12-25)"
+  skipped="$skipped html"
+else
+  html_says() {
+    if python3 -I "$HERE/sheets/htmlpages.py" "$@" > "$WORK/html.txt" 2>&1; then
+      sed 's/^/ok    /' "$WORK/html.txt"
+    else
+      while read -r line; do fail "HTML: ${line#FAIL  }"; done < <(head -12 "$WORK/html.txt")
+    fi
+  }
+  mkdir "$WORK/html-here" "$WORK/html-every" "$WORK/html-core"
+  html_says documents "$ENGINE" "$HTML" "$OUTFIT_DCL" "$WORK/html-here" "$HERE"/*.xml "$HERE"/looser/*.xml "$HERE"/sheets/*.xml
+  if ls "$WORK"/every/*.xml > /dev/null 2>&1; then
+    html_says documents "$ENGINE" "$HTML" "$OUTFIT_DCL" "$WORK/html-every" "$WORK"/every/*.xml
+  fi
+  html_says core "$ENGINE" "$HTML" "$OUTFIT_DCL" "$HERE/sheets/core.xml" "$HERE/sheets/more.xml" "$WORK/html-core"
+  if [ -z "$NODE" ]; then
+    echo "SKIPPED  the script of the search under node: no node (NODE)"
+    skipped="$skipped search"
+  elif [ ! -f "$WORK/html-core/html-set/dazy-index.js" ]; then
+    fail "the script of the search: the pages it is run against were not written"
+  elif "$NODE" "$HERE/sheets/search.mjs" "$WORK/html-core" > "$WORK/search.txt" 2>&1; then
+    echo "ok    $(cat "$WORK/search.txt")"
+  else
+    while read -r line; do fail "the script of the search: $line"; done < <(head -12 "$WORK/search.txt")
+  fi
+  said="$(parameters_say "$SHEETS/html-param.dsl")"
+  case "$said" in
+    "ok "*) echo "ok    ${said#ok } parameters of the pages, each with its comment over it in html-param.dsl and its name in the README of the stylesheets" ;;
+    *) fail "html-param.dsl: $(echo "$said" | tr '\n' ';' | cut -c1-400)" ;;
+  esac
+  # The style sheet and the script are taken into a STRING of the
+  # stylesheet, as text that is no markup: a quotation mark would end the
+  # string and a backslash escape what follows it, the marked section
+  # they stand in ends at its own end alone, and they are ASCII as the
+  # stylesheets are.
+  said="$(python3 -I - "$SHEETS/dazy.css" "$SHEETS/dazy-search.js" <<'TAKEN'
+import sys
+for path in sys.argv[1:]:
+    data = open(path, 'rb').read()
+    name = path.rsplit('/', 1)[-1]
+    if any(byte > 126 or (byte < 32 and byte not in (9, 10)) for byte in data):
+        print(name + ': a character beyond ASCII')
+    if b'"' in data:
+        print(name + ': a quotation mark')
+    if b'\\' in data:
+        print(name + ': a backslash')
+    if data.count(b'<![CDATA[') != 1 or data.count(b']]>') != 1 or data.index(b'<![CDATA[') > 8 or len(data) - data.index(b']]>') > 12:
+        print(name + ': not one marked section from its first line to its last')
+TAKEN
+)"
+  if [ -n "$said" ]; then fail "what the stylesheets take in as a string: $(echo "$said" | tr '\n' ';')"; else echo "ok    the style sheet and the script of the pages can stand in a string of a stylesheet: ASCII, no quotation mark, no backslash, one marked section"; fi
 fi
 
 echo

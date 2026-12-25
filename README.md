@@ -2278,7 +2278,8 @@ of DocBook are held nowhere.
 `docbook/dsssl/` holds the dazy stylesheets for DocBook: DSSSL stylesheets
 for DocBook 5.2.1 as `docbook/dazy.dtd` declares it, written new for dazzle
 and for a page that is edited -- `dazy.dsl` with a file for each subject,
-and two small stylesheets over it as examples (`scaly.dsl`, `standard.dsl`).
+two small stylesheets over it as examples (`scaly.dsl`, `standard.dsl`),
+and `html.dsl`, which makes pages of HTML of the same documents.
 `docbook/xml.dcl` is the SGML declaration a document is read with.
 `docbook/dsssl/README.md` says how the rules are made, what a stylesheet of
 one's own says again, and lists the parameters.
@@ -2364,7 +2365,49 @@ one's own says again, and lists the parameters.
   languages where those are 21,600 without their 38, and dazzle sets a
   book of 130 pages with them in 0.17 s where it takes 0.43 s with those.
 
-*Not here:* HTML; what the engine does not do yet -- floats, margins that
+- **The same documents become pages of HTML** (`html.dsl`, with
+  `dazzle -t sgml-html`, which a dazzle of 2026-12-25 or newer has): HTML5
+  with one style sheet, in one directory, read from a file system and
+  under any path of a server. A book is a first page with its title
+  matter and contents and a page for each part, chapter and appendix --
+  sections too, down to a depth, or everything in one page --, each named
+  by the `xml:id` of its element, or after the nearest element with one
+  and its place under it, so a name stays while the text elsewhere
+  changes. Every page says the pages it stands in and the way to those
+  around it, and has the contents of its own sections. An element is the
+  element of HTML that means it, with its DocBook name as the class;
+  numbers, labels, references, title matter and the order of the index
+  are what the printed pages have, because the files that work them out
+  are the same files (`labels.dsl`, `numbers.dsl`, `structure.dsl`,
+  `references.dsl`, `filing.dsl`, the words in two languages, and the
+  parameters, which keep their names). Footnotes stand at the end of
+  their page with links both ways, a listing has its line numbers and
+  the marks of its callouts in a column beside it, a table scrolls in a
+  box of its own, MathML is passed on. The style sheet follows the
+  reader's system into light and dark, has rules for narrow screens and
+  for paper, and fetches nothing.
+- **The index is a page, and a search on every page**: the index page is
+  made of the index terms, filed exactly as the printed one, each place
+  the title of the section it stands in and a link to the term itself.
+  An identifier marked up in an index term (`<primary><function>...`) is
+  in the typewriter face in the index, a key a key -- on the printed
+  pages, on the index page and in what the search shows --, and terms are
+  one line by their text alone, with markup or without.
+  A box on every page searches it as one types: the entries that begin
+  with what was typed first, then those in which a word does, then the
+  rest, with the lines under them and their places; compared as the
+  index is filed, so `show` finds `%show-indexterms%` and `-t` finds
+  `-t`; `see` shows where it leads; the titles of chapters and sections
+  under the entries; `/`, the arrows, Enter and Escape. The entries are a
+  script the stylesheets write beside the pages, read when the box is
+  first used -- it works from a file system --, and without scripts the
+  box is a link to the index page.
+
+*Not here:* in HTML, pages in more than one directory, a search of the
+whole text, an index page for a document that has index terms and no
+`index` (the box finds them all the same), colours for the words of a
+listing, pictures copied beside the pages; what the engine does not do
+yet -- floats, margins that
 change sides, a table
 taken from one column to the next (so the word of an entry of the index is
 said again where its lines go on only in an index of one column,
@@ -2385,8 +2428,8 @@ What a DocBook document is read, set and edited with is an OUTFIT, and a
 book keeps a COPY of it in its own directory: the document type
 (`docbook/dazy.dtd`), the SGML declaration for XML (`docbook/xml.dcl`), the
 catalogue that names the document type (`docbook/catalog`), the stylesheets
-(`docbook/dsssl/`: `dazy.dsl`, the files it is made of, the two stylesheets
-over it, their README), the text of its licence (`docbook/LICENSE`) and the
+(`docbook/dsssl/`: `dazy.dsl` and `html.dsl`, the files they are made of,
+the two stylesheets over `dazy.dsl`, their README), the text of its licence (`docbook/LICENSE`) and the
 hints for whoever edits (`app/handles/docbook.ed`) -- files that print with dazzle alone. Nothing
 of the editor is among them, and the document type needs no character sets
 beside it. A book is set with ITS copy, in a terminal and in

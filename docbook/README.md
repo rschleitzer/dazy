@@ -58,6 +58,13 @@ A book then lies so:
 
     SP_ENCODING=utf-8 dazzle -t pdf -o book.pdf -d book.dsl docbook/xml.dcl book.xml
 
+The same copy makes pages of HTML of it, written where dazzle is started --
+a directory of pages with their style sheet, an index and a box that
+searches it (`dsssl/README.md`, "HTML"):
+
+    mkdir site && cd site
+    SP_ENCODING=utf-8 dazzle -t sgml-html -d ../docbook/dsssl/html.dsl ../docbook/xml.dcl ../book.xml
+
 The SGML declaration is named as a file before the document, and nowhere
 else. **A file named `catalog` beside a stylesheet must not name one**
 (`SGMLDECL`): dazzle reads the catalogue that lies beside each file it

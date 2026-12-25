@@ -31,43 +31,6 @@
         (process-children))
       (empty-sosofo)))
 
-;; The number of an entry among the entries of its bibliography.
-(define (entry-number entry)
-  (let ((all (let ((home (ancestor-named entry '("bibliography" "bibliolist"))))
-               (if (node-list-empty? home)
-                   (children (parent entry))
-                   (descendants home)))))
-    (let loop ((nl all) (n 1))
-      (cond ((node-list-empty? nl) n)
-            ((node-list=? (node-list-first nl) entry) n)
-            ((member (gi (node-list-first nl)) '("biblioentry" "bibliomixed"))
-             (loop (node-list-rest nl) (+ n 1)))
-            (else (loop (node-list-rest nl) n))))))
-
-(define (entry-number-prefix entry)
-  (if biblio-number
-      (string-append "[" (number->string (entry-number entry)) "] ")
-      ""))
-
-;; Is this entry set? Always -- or, with biblio-filter-used, where
-;; something in the document refers to it: an element that names its ID,
-;; or a citation that says its abbreviation.
-(define (entry-wanted? entry)
-  (or (not biblio-filter-used)
-      (let ((id (attr-text "xml:id" entry))
-            (abbrev (let ((own (first-child entry "abbrev")))
-                      (if (node-list-empty? own) #f (string-trim (data own))))))
-        (let loop ((nl (descendants (document-element entry))))
-          (cond ((node-list-empty? nl) #f)
-                ((let ((nd (node-list-first nl)))
-                   (and (gi nd)
-                        (or (and id (equal? (attribute-string "linkend" nd) id))
-                            (and abbrev
-                                 (equal? (gi nd) "citation")
-                                 (equal? (string-trim (data nd)) abbrev)))))
-                 #t)
-                (else (loop (node-list-rest nl))))))))
-
 ;; The parts of an entry that are pieces of its line.
 (element artpagenums (plain))
 (element pagenums (plain))
@@ -141,19 +104,6 @@
 (define (refentry-heading nd)
   (component-heading (refentry-name-again nd)))
 
-;; What a reference page is called, shown again: in its heading, in the
-;; contents, at the head of its pages.
-(define (refentry-name-again nd)
-  (let* ((meta (first-child nd "refmeta"))
-         (title (if (node-list-empty? meta) meta (first-child meta "refentrytitle")))
-         (names (first-child nd "refnamediv"))
-         (name (if (node-list-empty? names) names (first-child names "refname"))))
-    (cond ((not (node-list-empty? title))
-           (with-mode again (process-node-list (children title))))
-          ((not (node-list-empty? name))
-           (with-mode again (process-node-list (children name))))
-          (else (empty-sosofo)))))
-
 ;; "name, another -- what it is for"
 (element refnamediv
   (make display-group
@@ -180,25 +130,6 @@
     (make sequence
       font-family-name: %refentry-name-font-family%
       (process-children))))
-
-;; What a reference to a reference page says: its title, or its first
-;; name, and the section of the manual behind it.
-(define (refentry-reference to)
-  (let* ((meta (first-child to "refmeta"))
-         (title (if (node-list-empty? meta) meta (first-child meta "refentrytitle")))
-         (volume (if (node-list-empty? meta) meta (first-child meta "manvolnum")))
-         (names (first-child to "refnamediv"))
-         (name (if (node-list-empty? names) names (first-child names "refname"))))
-    (make sequence
-      font-posture: (if %refentry-xref-italic% 'italic (inherited-font-posture))
-      (with-mode again
-        (process-node-list (children (if (node-list-empty? title) name title))))
-      (if (and %refentry-xref-manvolnum% (not (node-list-empty? volume)))
-          (sosofo-append
-            (literal "(")
-            (with-mode again (process-node-list (children volume)))
-            (literal ")"))
-          (empty-sosofo)))))
 
 (element refpurpose
   (make sequence

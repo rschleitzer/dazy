@@ -3,18 +3,6 @@
 
 ;; ------------------------------------------------------------------ names
 
-(define %name-parts%
-  '("honorific" "firstname" "givenname" "othername" "surname" "lineage"))
-
-;; Has this element text of its own that is more than white space?
-(define (own-text? nd)
-  (let loop ((nl (children nd)))
-    (cond ((node-list-empty? nl) #f)
-          ((and (not (gi (node-list-first nl)))
-                (not (blank-string? (data (node-list-first nl)))))
-           #t)
-          (else (loop (node-list-rest nl))))))
-
 ;; The name of a person. Written out in the document -- text with or
 ;; without parts in it -- it is set as it stands. Made of parts alone it
 ;; is put together: the honorific, the first names, the middle name
@@ -25,26 +13,6 @@
     (if (or (own-text? nd) (node-list-empty? (children-in nd %name-parts%)))
         (linked (make sequence (process-children)))
         (linked (make sequence (name-in-order nd))))))
-
-(define (name-in-order nd)
-  (let* ((first (children-in nd '("firstname" "givenname")))
-         (other (children-in nd '("othername")))
-         (order (node-list
-                  (children-in nd '("honorific"))
-                  first
-                  (if %author-othername-in-middle% other (empty-node-list))
-                  (children-in nd '("surname"))
-                  (if %author-othername-in-middle% (empty-node-list) other)
-                  (children-in nd '("lineage"))
-                  (children-except nd %name-parts%))))
-    (let loop ((nl order) (first? #t) (out (empty-sosofo)))
-      (if (node-list-empty? nl)
-          out
-          (loop (node-list-rest nl)
-                #f
-                (sosofo-append out
-                  (if first? (empty-sosofo) (literal " "))
-                  (process-node-list (node-list-first nl))))))))
 
 ;; An honorific has its point behind it where the document gives it none.
 (element honorific

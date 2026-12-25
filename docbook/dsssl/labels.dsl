@@ -192,3 +192,21 @@
 (define (number-prefix nd)
   (let ((label (label-of nd)))
     (if label (string-append label %label-title-sep%) "")))
+
+;; ---------------------------------------------------------- formal objects
+
+;; What stands before a formal object's title: "Figure 2.3. ".
+(define (formal-prefix nd)
+  (let ((label (label-of nd)))
+    (if label
+        (string-append (element-word nd) " " label %label-title-sep%)
+        "")))
+
+(define (title-after? nd)
+  (case (gi nd)
+    (("figure") %figure-title-after%)
+    (("table") %table-title-after%)
+    (("example") %example-title-after%)
+    (else #f)))
+
+(define (peril? nd) (named? nd '("caution" "warning" "danger")))

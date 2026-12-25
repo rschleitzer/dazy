@@ -21,22 +21,6 @@
     (literal (if (node-list-empty? (previous-element (current-node))) "" " "))
     (process-children)))
 
-;; What stands around an argument or a group by its choice, and behind it
-;; where it may be repeated.
-(define (choice-open nd)
-  (let ((choice (attr "choice" nd)))
-    (cond ((equal? choice "req") "{")
-          ((equal? choice "plain") "")
-          (else "["))))
-
-(define (choice-close nd)
-  (let ((choice (attr "choice" nd)))
-    (string-append
-      (cond ((equal? choice "req") "}")
-            ((equal? choice "plain") "")
-            (else "]"))
-      (if (equal? (attr "rep" nd) "repeat") "..." ""))))
-
 (element arg
   (let ((nd (current-node)))
     (make sequence
@@ -80,18 +64,6 @@
     space-before: %block-sep%
     space-after: %block-sep%
     (process-children)))
-
-;; "int main(int argc, char **argv);" (%funcsynopsis-style% 'ansi) -- or
-;; the names alone between the parentheses and the declarations under the
-;; line, each moved in ('kr):
-;;
-;;   int main(argc, argv)
-;;     int argc;
-;;     char **argv;
-;;
-;; There the line is the paragraph of funcdef and each declaration that of
-;; its paramdef: a prototype that holds paragraphs makes none itself.
-(define (kr?) (equal? %funcsynopsis-style% 'kr))
 
 (element funcprototype
   (if (kr?)
@@ -174,18 +146,6 @@
           start-indent: (+ (inherited-start-indent) 2em)
           first-line-start-indent: -2em
           content))))
-
-;; The element children of the current node, one after the other, with
-;; this between them.
-(define (spaced-children between)
-  (let loop ((nl (element-children (current-node))) (first? #t) (out (empty-sosofo)))
-    (if (node-list-empty? nl)
-        out
-        (loop (node-list-rest nl)
-              #f
-              (sosofo-append out
-                (if first? (empty-sosofo) (literal between))
-                (process-node-list (node-list-first nl)))))))
 
 (element fieldsynopsis (synopsis-line))
 (element methodsynopsis (synopsis-line))

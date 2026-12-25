@@ -525,6 +525,33 @@ def main():
     check(index_lines(said_once) == ['A', 'again,' + here, 'R', 'range,' + here],
           f'a term that stands twice on a page, and a range on one page, do not say the page once: {index_lines(said_once)}')
 
+    # ---- what marks a term up is set in the index as it is in the text: an identifier in the typewriter face
+    #      (and terms of one text are one line, with and without markup: set with the markup of the first that has any)
+    marked = os.path.join(work, 'more-marked.xml')
+    with open(marked, 'w') as out:
+        out.write(head % ('book', 'book', '', 'Marked') + '<chapter><title>One</title><para>Text with <function>plumb</function>'
+                  '<indexterm><primary>sound-of (procedure)</primary></indexterm>'
+                  '<indexterm><primary><function>depth-string</function></primary></indexterm>'
+                  '<indexterm><primary>soundings</primary><secondary>asked with <function>sound-of</function></secondary></indexterm>'
+                  '<indexterm><primary>notion</primary><see><function>sound-of</function> (procedure)</see></indexterm>.</para></chapter>\n'
+                  '<chapter><title>Two</title><para>More<indexterm><primary><function>sound-of</function> (procedure)</primary></indexterm>'
+                  '<indexterm><primary>soundings</primary><secondary>asked with sound-of</secondary></indexterm>'
+                  '<indexterm><primary>lead</primary></indexterm>.</para></chapter>\n<index/>\n</book>\n')
+    in_face = pages(of=marked)
+    m_one, m_two = printed(in_face, page_of(in_face, 'Text with plumb')), printed(in_face, page_of(in_face, 'More.'))
+    want = ['D', 'depth-string,' + m_one, 'L', 'lead,' + m_two, 'N', 'notion;seesound-of(procedure)', 'S', 'soundings', f'askedwithsound-of,{m_one},{m_two}', f'sound-of(procedure),{m_one},{m_two}']
+    check(index_lines(in_face) == want, f'terms of one text, with and without markup, are not one line of the index: {index_lines(in_face)}')
+    at = next((n for n, page in enumerate(in_face) if any(line == 'Index' and ops[0][4] > 15000 for line, ops in lines(page))), -1)
+    typewriter = font(word(in_face, 'plumb'))
+    faces = {}
+    for line, ops in (lines(in_face[at]) if at >= 0 else []):
+        for op in ops:
+            faces.setdefault(op[6].strip(' ,'), set()).add(font(op))
+    check(typewriter and typewriter != font(word(in_face, 'Text')) and faces.get('depth-') == {typewriter} and faces.get('string') == {typewriter}
+          and faces.get('sound-') == {typewriter} and len(faces.get('(procedure)', set()) | faces.get('lead', set()) | faces.get('soundings', set()) | faces.get('asked', set())) == 1
+          and typewriter not in faces.get('lead', set()),
+          f'an identifier marked up in an index term is not in the typewriter face in the index, in every line that says it, or a notion is: {sorted((k, sorted(v)) for k, v in faces.items())[:12]}')
+
     # ---- the word of an entry said again where its lines go on
     long_entry = os.path.join(work, 'more-entry.xml')
     with open(long_entry, 'w') as out:
@@ -541,6 +568,55 @@ def main():
     check(many(in_columns) == 1 and len(second) > 10, f'in two columns a long entry says its word {many(in_columns)} times and has {len(second)} lines in the second column')
     check(many(pages('%index-columns% 1', '%index-repeat-primary% #t', of=long_entry)) == 2 and many(pages('%index-columns% 1', of=long_entry)) == 1,
           '%index-repeat-primary% in one column: the word of an entry that goes on is not said again on the next page, or is said again without it')
+
+    # ---- a word of the index is not the last line of its column with its lines under it in the next
+    #      (the lines before it one more each time, so that it comes to the foot of both columns;
+    #      behind it enough for a second page, so that the columns of the first are full)
+    def columns_of_index(all_pages):
+        at = next((n for n, page in enumerate(all_pages) if any(line == 'Index' and ops[0][4] > 15000 for line, ops in lines(page))), -1)
+        middle = 210 / 25.4 * 72000 / 2
+        out = []
+        for column in (False, True):
+            by_top = {}
+            for op in (texts(all_pages[at]) if at >= 0 else []):
+                if 60000 < op[2] < 780000 and (op[1] >= middle) == column and not (op[6] == 'Index' and op[4] > 15000):
+                    by_top.setdefault(op[2], []).append(op)
+            out.append([squeezed(''.join(op[6] for op in sorted(ops, key=lambda op: op[1]))) for top, ops in sorted(by_top.items())])
+        return out
+
+    orphaned, moved, lengths = [], 0, set()
+    for before_it in range(40, 56):
+        with_under = os.path.join(work, 'more-under.xml')
+        with open(with_under, 'w') as out:
+            out.write(head % ('book', 'book', '', 'Under') + '<chapter><title>One</title><para>Text'
+                      + ''.join(term(f'line{i:03}') for i in range(before_it))
+                      + ''.join(f'<indexterm><primary>linf</primary><secondary>under{i}</secondary></indexterm>' for i in range(1, 4))
+                      + ''.join(term(f'linz{i:03}') for i in range(150))
+                      + '</para></chapter>\n<index/>\n</book>\n')
+        left, right = columns_of_index(pages(of=with_under))
+        lengths.add(len(left))
+        if (left and left[-1] == 'linf') or (right and right[-1] == 'linf'):
+            orphaned.append(before_it)
+        if (right and right[0] == 'linf') or (left and left[-1] != 'linf' and right and right[0] == 'under1'):
+            moved += 1
+    check(not orphaned and moved > 0 and len(lengths) > 1,
+          f'a word of the index stands last in its column with its lines under it in the next (with {orphaned} lines before it), or it never came to the foot of a column ({moved}, {sorted(lengths)})')
+
+    # ---- the first page number of a line is not parted from its term, nor "see" from what it names
+    #      (names of every length around the width of a column: the line is broken inside the name)
+    numbered = os.path.join(work, 'more-numbered.xml')
+    names = ['%' + '-'.join(['tide'] * 6) + '-' + 'x' * k + '%' for k in range(1, 16)]
+    with open(numbered, 'w') as out:
+        out.write(head % ('book', 'book', '', 'Numbered') + '<chapter><title>One</title><para>Text'
+                  + ''.join(f'<indexterm><primary><literal>{name}</literal></primary></indexterm>' for name in names)
+                  + ''.join(f'<indexterm><primary>{"harbour " * 5}{"y" * k}</primary><see>moles</see></indexterm>' for k in range(1, 12))
+                  + '</para></chapter>\n<index/>\n</book>\n')
+    left, right = columns_of_index(pages('%index-balance-columns% #f', of=numbered))
+    alone = [line for line in left + right if line.isdigit() or line == 'moles']
+    whole = [line for line in left + right if line.startswith('%tide') and line.endswith('%,1')]
+    broken = [line for line in left + right if line.endswith('%,1') and not line.startswith('%')]
+    check(not alone and whole and broken and not any(line.endswith(';see') for line in left + right),
+          f'a page number or what an entry refers to stands alone on the line turned over ({alone[:3]}), or no name was long enough to be broken ({len(whole)} whole, {len(broken)} broken)')
 
     # ---- words parted by the patterns of a language
     #      (a pattern written here for a language that is none: "navigation"

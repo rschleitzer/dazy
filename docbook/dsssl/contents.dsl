@@ -40,18 +40,6 @@
                         (contents-lines (children nd))))
                     out))))))
 
-;; Has this node a line in the contents? A division or a component has; a
-;; section has down to the depth wanted, counted from its component.
-(define (contents-line? nd)
-  (let ((g (gi nd)))
-    (cond ((not g) #f)
-          ((member g '("book" "part" "reference")) #t)
-          ((equal? g "toc") #f)
-          ((member g %components%) #t)
-          ((member g '("section" "sect1" "sect2" "sect3" "sect4" "sect5" "simplesect" "refsection" "refsect1"))
-           (<= (section-level nd) %toc-section-depth%))
-          (else #f))))
-
 (mode contents-line
   (default (contents-line (current-node))))
 

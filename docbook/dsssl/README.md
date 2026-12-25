@@ -16,8 +16,14 @@ which is SGML and not XML -- that of a catalogue given with `-c`, and that
 of a file named `catalog` beside the stylesheet. The outfit's catalogue
 names none.
 
-This is the print side, and its core: what a technical book uses. What is
-not here stands at the end.
+The same documents become pages of HTML with `html.dsl`, the other side of
+the same stylesheets -- see "HTML" below:
+
+    mkdir site && cd site
+    SP_ENCODING=utf-8 dazzle -t sgml-html -d <here>/html.dsl <here>/../xml.dcl ../book.xml
+
+This is the core: what a technical book uses. What is not here stands at
+the end.
 
 They ask the engine for what a book is set with -- blocks kept on a page,
 frames and shades, columns, pages counted through the chapters, a page said
@@ -28,16 +34,32 @@ each below, and under "With an older engine".
 
 ## The files
 
-One specification, `dazy`, in `dazy.dsl`; the files by subject are entities
-of it, read in this order:
+Two specifications: `dazy` in `dazy.dsl`, for pages, and `html` in
+`html.dsl`, for HTML. The files by subject are entities of them. What both
+must say alike is in files BOTH read -- it is written once:
 
-| file | what is in it |
+| file of both | what is in it |
 | --- | --- |
-| `param.dsl` | every parameter, with what it means |
+| `param.dsl` | every parameter of the pages, and those both sides read, with what each means |
 | `lib.dsl` | small procedures on nodes, strings and lengths; colours |
 | `names.dsl` | three lists made from the document type by `names.py`: the elements that take text, those declared empty, those that stand in a line |
 | `text.dsl`, `text-en.dsl`, `text-de.dsl` | the words the stylesheets write, by language |
 | `labels.dsl` | titles, numbers, labels: what an element is called and counted as |
+| `numbers.dsl` | what is counted in the text: footnotes, the items of a list, questions, the entries of a bibliography, the lines of a listing and the marks beside them |
+| `structure.dsl` | what a document is made of, asked and not set: what stands on the front and on the back of a title page, as lists; whether there are contents; what stands in a line; the columns and spans of a table; the file of a picture; the parts of a name; the signs of a synopsis |
+| `references.dsl` | what a cross reference says: by the kind of its target, by `xrefstyle`, by a template |
+| `filing.dsl` | the index terms of a document as entries in their order: merged by their text, sorted by letters |
+
+Where the two sides differ in the middle of such a file, the file calls a
+procedure each side defines for itself: the page a reference names
+(`reference-page`: the number of a page, and nothing in HTML), how the
+title in a reference is marked (`reference-posture`), whether an address
+is said in a footnote (`links-noted?`).
+
+The files of the pages alone, read by `dazy.dsl` in this order:
+
+| file | what is in it |
+| --- | --- |
 | `pages.dsl` | page sequences, heads and feet, the `root` rule |
 | `titlepage.dsl` | the title pages: what stands on the front and on the back of each, as lists |
 | `book.dsl` | sets, books, parts, components; what an `info` holds |
@@ -57,6 +79,24 @@ of it, read in this order:
 | `index.dsl` | an index made of the index terms of the document |
 | `apparatus.dsl` | bibliographies, an index written out, reference pages |
 | `others.dsl` | the `default` rule, for an element a document type of one's own adds |
+
+The files of HTML alone, read by `html.dsl`:
+
+| file | what is in it |
+| --- | --- |
+| `html-param.dsl` | the parameters only HTML has |
+| `html-lib.dsl` | how an element of HTML is written; the names of pages and of places in them; the address of one from another |
+| `html-pages.dsl` | a page: its head, the way to the pages around it, its foot; the footnotes at its end; the `root` rule, which writes the style sheet, the script and the file of the search beside the pages |
+| `html-book.dsl` | sets, books, parts, components, sections and their headings; title matter; the contents of a book and of a page |
+| `html-blocks.dsl` | paragraphs, admonitions, formal objects, quotations, index terms; lists, procedures, questions, glossaries |
+| `html-verbatim.dsl` | listings, line numbers, callouts |
+| `html-tables.dsl` | CALS tables as tables of HTML; tables in the HTML model passed on |
+| `html-inlines.dsl` | what stands in a line; links and cross references |
+| `html-media.dsl` | pictures, video and audio; equations; MathML passed on |
+| `html-index.dsl` | the index page made of the index terms; the box of the search and the file it reads |
+| `html-more.dsl` | synopses, messages, bibliographies, reference pages; the `default` rule |
+| `dazy.css` | the look of the pages: the style sheet the stylesheets write beside them |
+| `dazy-search.js` | the script of the search, written beside them too |
 
 `scaly.dsl` and `standard.dsl` are two stylesheets OVER the main one, as
 examples: the look of a book about a programming language, and the look of
@@ -200,14 +240,29 @@ They are made for a page that is edited.
   among the signs, before the digits) --, a letter with a mark behind the
   plain one, small before capital. Terms are ONE line only where their
   text is the same: `-a` and `-A`, `Enter` and `enter()` are two, side by
-  side, and so are two terms that say the same `sortas`. Over what begins
+  side, and so are two terms that say the same `sortas`. **What marks a
+  term up is set in the index as it is in the text**: an identifier
+  written `<primary><function>attribute-string</function></primary>` --
+  a `parameter`, an `option`, a `literal`, a `tag`, a `filename` -- stands
+  in the typewriter face, a `keycap` as a key, and what is written beside
+  the markup (`<function>element</function> (flow object class)`) in the
+  face of the text. The markup is not looked at when terms are filed and
+  merged: the same text with and without it is one line, set with the
+  markup of the first of its terms that has any. Over what begins
   with a digit stands "Numbers", and "Symbols" over what has neither
   letter nor digit. The number of a page is the engine's to set and not a
   stylesheet's to look at: the stylesheet writes the number of every term,
   and the engine leaves out the one that says the page before it in its
   line again, with what stands between the two (`page-number-once?:`) --
   a term that stands twice on a page has its page once, and a range on
-  one page is that page.
+  one page is that page. Two things are kept together: a word that has
+  lines under it is not the last line of its column or page with those
+  lines on the next (it goes with the first of them, as a letter goes
+  with its first entry -- and a column then ends a line or two early);
+  and the first page number of a line is not parted from the end of its
+  term, nor "see" from what it names (a space no line is broken at) -- a
+  long name is broken at one of its hyphens instead, with the number
+  behind its last part.
 - **An index stands in two columns under its heading**
   (`%index-columns%`, `%index-column-sep%`; `column-set:` on the group of
   its lines, so the heading goes across the page), an index written out in
@@ -312,6 +367,132 @@ They are made for a page that is edited.
   (`\U-2014;`), and so are a less-than sign before `!`, `?`, `/` or a
   letter and an ampersand before a letter, in strings too: the files are
   read as SGML, and `"<!--"` in a string begins a comment.
+
+## HTML
+
+`html.dsl` makes of a document a directory of pages: HTML5, one style
+sheet, no script a page needs to be read.
+
+    mkdir site && cd site
+    SP_ENCODING=utf-8 dazzle -t sgml-html -d <here>/html.dsl <here>/../xml.dcl ../book.xml
+
+The pages are written where the engine is started (or into `%html-dir%`
+under it); nothing is written to the standard output. The output option
+is `-t sgml-html`, which a dazzle of 2026-12-25 or newer has: with
+`-t sgml` or `-t sgml-raw` a line end that stands right behind a start tag
+is written as a character reference, and a page would have a carriage
+return at the head of every paragraph that begins on a line of its own.
+
+**What is a page.** A book is its first page -- title matter, what the
+back of its title page has, the contents -- and a page for each part,
+chapter, appendix, preface, glossary, bibliography, index and reference
+page (`%html-page-elements%`); sections have pages of their own down to a
+depth (`%html-section-page-depth%`, 0: none); a set is a first page that
+names its books, and theirs; an article is one page; any other element set
+by itself is one page. `%html-one-page%` makes one page of whatever the
+document is. All pages lie in ONE directory.
+
+**Names.** A page is named by the `xml:id` of its element. An element
+without one is named after the nearest element with an ID around it and
+its place under it -- `tides-section-2` is the second section in the
+element `tides`, `chapter-3-section-2` where nothing around has an ID --,
+so a name stays what it is while the text elsewhere changes: only what is
+added or taken away before it INSIDE that element moves it. Index terms
+and footnotes are counted through the element with the ID
+(`tides-indexterm-4`). The same names are the `id`s of the places links
+lead to. The first page is `index.html` (`%html-root-name%`,
+`%html-ext%`). Every address the pages say is relative: they are read
+from a file system and under any path of a server.
+
+**Around the text.** Every page has, over its text, the pages it stands
+in from the first one down (`%html-trail%`), the box of the search, and
+the way to the page before it, above it, the first one and the next one;
+the same four as `link` elements in its head; the contents of its own
+sections (`%html-page-toc-depth%`); at its foot the page before and
+behind by their titles (`%html-foot-steps%`). A link at the very top
+skips all of it.
+
+**What an element becomes.** The element of HTML that means it --
+`section`, `article`, `aside` for an admonition and a sidebar, `figure`
+with `figcaption` for a figure, an example and an equation, `table` with
+`caption`, `thead`, `tbody`, `pre` and `code` for a listing, `ul`, `ol`,
+`dl`, `blockquote`, `details` for a history of revisions, `em`, `strong`,
+`code`, `kbd`, `var`, `cite`, `sub`, `sup`, `a` -- with the name of the DocBook element as its `class`
+and `role` beside it, `xml:lang` as `lang`. No table lays anything out
+and no element says how it looks, but what the document itself says: the
+width of a column or a picture, the alignment of a cell, the columns of a
+simple list, the sign or the start of a list.
+
+Numbers, labels, the lines of the contents, the lists of titles, what a
+reference says, title matter in its order and the index in its order are
+what the pages have -- the same files work them out. A reference says no
+page number (`%p` of a template is nothing). A footnote is called by its
+number, stands at the end of its page, and each leads to the other; that
+of a table stands under the table. A listing with line numbers or with
+the marks of callouts has them in a column beside it, outside what is
+selected and copied. A CALS table is in a box of its own that scrolls
+where the table is wider than the text; a table in the HTML model is
+passed on. A picture is named by its address as the document says it,
+found from where the pages lie (`%html-media-base%`), with the text of
+its `textobject` or `alt` as its `alt`; a `mediaobject` without a picture
+a browser shows is its text. MathML is written as MathML, which browsers
+set (`%html-mathml%`). `%show-comments%`, `%show-annotations%` and
+`%show-indexterms%` mean what they mean on the pages.
+
+**The look.** `dazy.css` is written beside the pages
+(`%html-css-file%`): a column of text of a readable measure in the fonts
+of the reader's system, light or dark as the system is
+(`prefers-color-scheme`), the contents of a page beside the text where
+the window is wide and under its heading where it is not, one column on a
+narrow screen, the place a link led to marked (`:target`), listings and
+tables that scroll in their own box, and rules for paper. Nothing is
+fetched from anywhere. A style sheet of one's own is named in addition or
+instead (`%html-css-more%`, `%html-css-file%` `#f`), a script with
+`%html-script-more%`.
+
+**The index, and the search.** A document with an `index` (or
+`setindex`) has it as a page made of its index terms, filed exactly as the
+printed one is: a line of letters at its head, the entries under their
+letters, and for each place of a term the title of the section or chapter
+it stands in, as a link to the term itself -- a range leads to its
+beginning, the preferred place stands first and strong, `see` and `see
+also` lead to the entry they name. An index of a set says the book of each
+place. What marks a term up is the element of HTML it is in the text -- an
+identifier `code`, a key `kbd`, with the DocBook name as the class --, in
+the line of the index and in what the search shows; terms are merged by
+their text alone, as on the pages.
+
+Every page has a box that searches that index (`%html-search%`): the
+first letters typed show at once the entries that match, with the lines
+under them and their places. An entry whose word BEGINS with what was
+typed comes first, then one in which a word begins with it -- in its own
+text or in a line under it --, then one that has it anywhere; within each
+the order of the index. What is typed is compared as the index is filed:
+capitals are not told apart, a letter with a mark is the plain one, and
+the signs before a term are passed over, so `show` finds
+`%show-indexterms%` -- but a sign that is typed counts, and `-t` finds
+`-t` and not every word with a t. What is typed is looked for in the
+plain text of an entry, markup or not -- `attr` finds
+`attribute-string`, and the words beside an identifier are looked through
+too --, and what is found is shown with its identifiers in the typewriter
+face: the file says for each entry which stretch of its text is marked
+up, and as what. An entry that refers to another shows
+the places of that one. Under the entries stand the titles of chapters
+and sections that match, with their numbers (`%html-search-titles%`); a
+document without index terms has the box for its titles alone, and none
+with that switched off. The keys: `/` goes to the box, the arrows through
+what is shown, Enter to the place, Escape closes; it is a combobox to a
+screen reader, and says how much was found.
+
+The entries are in a file the stylesheets write beside the pages
+(`%html-search-data%`): a script that sets one variable, read when the
+box is first used and not before -- so it works from a file system, where
+a page may fetch nothing. `%html-search-script%` is the script, some five
+hundred lines, with no library. Without scripts the box is a link to the
+index page.
+
+A stylesheet of one's own over `html.dsl` is written as one over
+`dazy.dsl` is (below), with `html` for `dazy`.
 
 ## Generated text
 
@@ -464,9 +645,42 @@ with a colon stays with what it announces (`%lead-in-colon%`).
 | `admon-graphic-default-extension` | one name for it: `%admon-graphics-extension%` |
 | `%programlisting-size-factor%` | one name for it: `%verbatim-size-factor%` |
 
+**Of HTML alone** (`html-param.dsl`):
+
+- *pages:* `%html-one-page%` `%html-page-elements%`
+  `%html-section-page-depth%` `%html-root-name%` `%html-ext%`
+  `%html-dir%` `%html-media-base%`
+- *around the text:* `%html-page-toc-depth%` `%html-trail%`
+  `%html-foot-steps%` `%html-foot-text%`
+- *the look:* `%html-css-file%` `%html-css-more%` `%html-script-more%`
+- *the index and the search:* `%html-search%` `%html-search-titles%`
+  `%html-search-script%` `%html-search-data%` `%html-search-entries%`
+  `%html-search-titles-shown%` `%html-index-places%`
+- *mathematics:* `%html-mathml%`
+
+HTML reads of `param.dsl` what means the same there: the numbering and
+the labels, what a title page has and in which order
+(`%generate-book-titlepage%` and the lists), the contents and the lists of
+titles (`%generate-book-toc%`, `%toc-section-depth%`,
+`%generate-book-lot-list%`), where a title stands (`%figure-title-after%`
+...), the numbers of lines (`%linenumber-mod%`, `%linenumber-length%`),
+how the index is filed (`%index-file-by-letters%`), the switches for what
+is in a document for whoever writes it, `%default-language%`. A margin, a
+font, a size, a colour, what stays on one page: those are the pages', and
+in HTML the style sheet says them.
+
 ## What is not here
 
-- **HTML.** These are stylesheets for pages.
+- **In HTML:** the pages of a document in more than one directory; a
+  search of the whole TEXT (the box searches the index and the titles);
+  an index page for a document that has index terms and no `index`
+  element (the box finds them all the same); `olink` resolved; colours
+  for the words of a listing (`language` is the class `language-...` of
+  its `code`, for a script of one's own); the pictures copied beside the
+  pages (they are addressed where they lie); a page number in a
+  reference; the pages of 1.79's HTML stylesheets by their names
+  (`chunk`, `html-manifest`, `%stylesheet%`: none of their parameters is
+  taken over).
 - **What the engine does not do yet**: floats (a figure stands where it
   is written, and is not divided), margins that change sides on a page
   printed on both, a table taken from one column to the next (in columns
@@ -534,6 +748,30 @@ editor over these stylesheets, under node: the commands of DocBook's
 handles, every element of the catalogue, a footnote typed into and
 clicked into at the foot of its page, and an index term written and
 edited on the page with the switch on.
+
+The HTML side, with an engine that has `-t sgml-html` (with another it is
+skipped, by name): every document of `../tests`, of `looser/` and of
+`sheets/`, and the generated document for every element, is set to pages
+without a message, and `sheets/htmlpages.py` reads every page with a
+parser -- the nesting HTML5 allows as the stylesheets write it, every `id`
+once on its page, every link to a file and an `id` that are there, no
+attribute that says how an element looks. It asks the pages of `core.xml`
+and `more.xml` what they must say: the pages a book is divided into and
+their names, the head of a page and what stands around its text, numbers,
+labels and references as the printed pages say them, footnotes with links
+both ways, tables, listings with numbers and marks, the parameters that
+divide and name the pages otherwise, a set of books, an article in German;
+and it holds the index page to the SAME order `more.py` holds the printed
+index to, filed by letters and with the signs first, and identifiers
+marked up in index terms to be `code` and `kbd` in the index and marked
+in the file of the search (`more.py` holds the typewriter face of the
+printed index). `sheets/search.mjs`
+runs the script of the search under node (skipped by name without one)
+against the files the stylesheets wrote: the folding, the order of what
+is found, an entry found by a line under it, a sign typed, what an entry
+refers to, the titles, a set, and every place leading to an `id` of a
+page. `html-param.dsl` is held as `param.dsl` is, and the style sheet and
+the script to be what a string of a stylesheet can hold.
 
 `names.dsl` is made anew when the document type changes:
 

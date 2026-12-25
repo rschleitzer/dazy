@@ -6,55 +6,6 @@
 ;; on pages before the contents. What an author types into the title on
 ;; the title page is typed into the book's title.
 
-(define %division-front% '("title" "subtitle" "titleabbrev" "info"))
-
-;; The children of a node whose names are among these, and those whose
-;; names are not.
-(define (children-in nd names)
-  (let loop ((nl (children nd)) (out (empty-node-list)))
-    (if (node-list-empty? nl)
-        out
-        (loop (node-list-rest nl)
-              (if (member (gi (node-list-first nl)) names)
-                  (node-list out (node-list-first nl))
-                  out)))))
-
-(define (children-except nd names)
-  (let loop ((nl (children nd)) (out (empty-node-list)))
-    (if (node-list-empty? nl)
-        out
-        (loop (node-list-rest nl)
-              (if (and (gi (node-list-first nl))
-                       (not (member (gi (node-list-first nl)) names)))
-                  (node-list out (node-list-first nl))
-                  out)))))
-
-(define (titlepage-wanted? nd)
-  (case (gi nd)
-    (("set") %generate-set-titlepage%)
-    (("book") %generate-book-titlepage%)
-    (("part") %generate-part-titlepage%)
-    (("reference") %generate-reference-titlepage%)
-    (("article") %generate-article-titlepage%)
-    (else #f)))
-
-(define (contents-wanted? nd)
-  (case (gi nd)
-    (("set") %generate-set-toc%)
-    (("book") %generate-book-toc%)
-    (("part") %generate-part-toc%)
-    (("reference") %generate-reference-toc%)
-    (("article") %generate-article-toc%)
-    (else #f)))
-
-;; Are the contents of this element on its title page?
-(define (contents-on-titlepage? nd)
-  (case (gi nd)
-    (("part") %generate-part-toc-on-titlepage%)
-    (("reference") %generate-reference-toc-on-titlepage%)
-    (("article") %generate-article-toc-on-titlepage%)
-    (else #f)))
-
 ;; -------------------------------------------------------- a set and a book
 
 (element set (division))

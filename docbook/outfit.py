@@ -14,9 +14,11 @@
 THE OUTFIT is what a DocBook document is read, set and edited with: the
 document type (dazy.dtd), the SGML declaration for XML (xml.dcl), the
 catalogue that names the document type (catalog), the stylesheets (dsssl/:
-dazy.dsl, its files, two stylesheets over it, their README), the hints a
-document type gives an editor (docbook.ed) and the text of its licence
-(LICENSE). It prints with dazzle alone; nothing of an editor is in it.
+dazy.dsl for pages and html.dsl for HTML, their files -- with the style
+sheet and the script html.dsl writes beside its pages --, two stylesheets
+over dazy.dsl, their README), the hints a document type gives an editor
+(docbook.ed) and the text of its licence (LICENSE). It prints with dazzle
+alone; nothing of an editor is in it.
 
 A book keeps a COPY of it in its own directory and is set with that copy:
 the page that was edited stays the page that is printed, whatever dazy
@@ -83,7 +85,7 @@ def files_here():
     sheets = os.path.join(HERE, "dsssl")
     names = sorted(os.listdir(sheets)) if os.path.isdir(sheets) else []
     for name in names:
-        if name.endswith(".dsl") or name == "README.md":
+        if name.endswith((".dsl", ".css", ".js")) or name == "README.md":
             out.append(("dsssl/" + name, os.path.join(sheets, name)))
     return sorted(out)
 
@@ -240,7 +242,9 @@ def how_set(directory):
     print()
     print("A document is set with it by dazzle:")
     print("    SP_ENCODING=utf-8 dazzle -t pdf -o book.pdf -d %s/dsssl/dazy.dsl %s/xml.dcl book.xml" % (at, at))
-    print("and names its document type so:")
+    print("or made pages of HTML, in a directory of their own beside the document:")
+    print("    mkdir site && cd site && SP_ENCODING=utf-8 dazzle -t sgml-html -d ../%s/dsssl/html.dsl ../%s/xml.dcl ../book.xml" % (at, at))
+    print("It names its document type so:")
     print('    <!DOCTYPE book PUBLIC "%s" "%s/dazy.dtd">' % (public.group(1) if public else "...", at))
     print("What a book wants otherwise: a stylesheet of its own over %s/dsssl/dazy.dsl (%s/dsssl/README.md)." % (at, at))
     print("It lies beside the document, is named with -d in place of dazy.dsl, and names the outfit's so:")

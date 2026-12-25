@@ -20,9 +20,6 @@
       (html-table)
       (informal)))
 
-(define (html-table? nd)
-  (node-list-empty? (child-elements nd "tgroup")))
-
 ;; What a table says in a line of its own: a caption of an HTML table, of a
 ;; figure, of a picture.
 (element caption
@@ -36,22 +33,7 @@
         font-posture: 'italic
         (process-children))))
 
-;; Does this element hold nothing that is set as a block?
-(define (text-only? nd)
-  (let loop ((nl (children nd)))
-    (cond ((node-list-empty? nl) #t)
-          ((and (gi (node-list-first nl))
-                (not (member (gi (node-list-first nl)) %inline-elements%)))
-           #f)
-          (else (loop (node-list-rest nl))))))
-
 ;; -------------------------------------------------------------- CALS
-
-;; The frame of a table: what it says, what its table says, else the
-;; default.
-(define (frame-of tgroup)
-  (let ((said (attr "frame" (parent tgroup))))
-    (if said said %table-frame-default%)))
 
 (define (frame-side? frame side)
   (cond ((equal? frame "all") #t)
@@ -71,45 +53,6 @@
 
 (define (border-if yes)
   (if yes %table-border% #f))
-
-;; How many columns a group has: what it says, else as many as its first
-;; row has cells.
-(define (columns-of tgroup)
-  (let ((said (number-of (attr "cols" tgroup) #f)))
-    (if (and said (integer? said) (> said 0))
-        said
-        (let ((row (node-list-first (select-elements (descendants tgroup) "row"))))
-          (if (node-list-empty? row)
-              1
-              (let ((n (node-list-length (element-children row))))
-                (if (> n 0) n 1)))))))
-
-;; The colspec of a column by its number, where the group has one: a
-;; colspec says its number, or is one after the colspec before it.
-(define (colspec-number spec)
-  (let ((said (number-of (attr "colnum" spec) #f)))
-    (if said
-        said
-        (let ((before (previous-colspec spec)))
-          (if (node-list-empty? before) 1 (+ 1 (colspec-number before)))))))
-
-(define (previous-colspec spec)
-  (let loop ((nl (node-list-reverse (preced spec))))
-    (cond ((node-list-empty? nl) (empty-node-list))
-          ((equal? (gi (node-list-first nl)) "colspec") (node-list-first nl))
-          (else (loop (node-list-rest nl))))))
-
-(define (colspec-named tgroup name)
-  (let loop ((nl (child-elements tgroup "colspec")))
-    (cond ((node-list-empty? nl) (empty-node-list))
-          ((equal? (attr "colname" (node-list-first nl)) name) (node-list-first nl))
-          (else (loop (node-list-rest nl))))))
-
-(define (colspec-numbered tgroup k)
-  (let loop ((nl (child-elements tgroup "colspec")))
-    (cond ((node-list-empty? nl) (empty-node-list))
-          ((= (colspec-number (node-list-first nl)) k) (node-list-first nl))
-          (else (loop (node-list-rest nl))))))
 
 ;; The width of a column: "2*" a share of what is left, "3cm" a length.
 (define (column-width said)
@@ -169,45 +112,6 @@
   (make table-row
     min-row-height: (leading (inherited-font-size))
     (process-children)))
-
-;; The group of a cell, of a row.
-(define (tgroup-of nd)
-  (ancestor-named nd '("tgroup" "entrytbl")))
-
-;; The column a cell begins in where it names one; #f where it is simply
-;; the next.
-(define (cell-column entry)
-  (let* ((group (tgroup-of entry))
-         (name (let ((from (attr "namest" entry)))
-                 (if from from (attr "colname" entry))))
-         (spec (if (and name (not (node-list-empty? group)))
-                   (colspec-named group name)
-                   (empty-node-list))))
-    (if (node-list-empty? spec) #f (colspec-number spec))))
-
-;; How many columns a cell spans: from namest to nameend.
-(define (cell-span entry)
-  (let* ((group (tgroup-of entry))
-         (from (attr "namest" entry))
-         (to (attr "nameend" entry)))
-    (if (and from to (not (node-list-empty? group)))
-        (let ((a (colspec-named group from))
-              (b (colspec-named group to)))
-          (if (or (node-list-empty? a) (node-list-empty? b))
-              1
-              (let ((n (+ 1 (- (colspec-number b) (colspec-number a)))))
-                (if (> n 0) n 1))))
-        1)))
-
-;; What a cell, its row, its group or its table says in an attribute; #f
-;; where none says anything.
-(define (cell-says name entry)
-  (let loop ((nd entry))
-    (cond ((node-list-empty? nd) #f)
-          ((not (gi nd)) #f)
-          ((attr name nd) (attr name nd))
-          ((member (gi nd) '("table" "informaltable")) #f)
-          (else (loop (parent nd))))))
 
 (define (line-wanted? name entry frame)
   (let ((said (cell-says name entry)))

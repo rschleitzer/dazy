@@ -104,7 +104,7 @@ if [ $status -eq 1 ] && [ "$(cat "$WORK/other/dazy.dtd")" = "another document ty
 # ---- a newer outfit, made outside the repository ----
 newer="$WORK/newer"
 mkdir -p "$newer/docbook/dsssl" "$newer/app/handles"
-(cd "$HERE/.." && cp outfit.py dazy.outfit LICENSE catalog dazy.dtd xml.dcl "$newer/docbook/" && cp dsssl/*.dsl dsssl/README.md "$newer/docbook/dsssl/" && cp ../app/handles/docbook.ed "$newer/app/handles/") || fail "the outfit copied to work on"
+(cd "$HERE/.." && cp outfit.py dazy.outfit LICENSE catalog dazy.dtd xml.dcl "$newer/docbook/" && cp dsssl/*.dsl dsssl/*.css dsssl/*.js dsssl/README.md "$newer/docbook/dsssl/" && cp ../app/handles/docbook.ed "$newer/app/handles/") || fail "the outfit copied to work on"
 printf ';; newer\n' >> "$newer/docbook/dsssl/param.dsl"
 printf ';; one more\n' > "$newer/docbook/dsssl/more.dsl"
 rm "$newer/docbook/dsssl/standard.dsl"

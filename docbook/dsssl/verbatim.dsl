@@ -146,15 +146,6 @@
               (else #f))))
     (if (string? by) by "")))
 
-;; How many lines this display has.
-(define (line-count nd)
-  (let* ((text (data nd))
-         (n (string-length text)))
-    (let loop ((i 0) (lines 1))
-      (cond ((= i n) (if (and (> n 0) (equal? (string-ref text (- n 1)) #\U-000A)) (- lines 1) lines))
-            (else (loop (+ i 1)
-                        (if (equal? (string-ref text i) #\U-000A) (+ lines 1) lines)))))))
-
 ;; Has this listing no more lines than are kept on one page
 ;; (%verbatim-keep-lines%)?
 ;; How many lines of a listing that is divided stay together at the foot
@@ -167,28 +158,6 @@
        (<= (line-count nd) %verbatim-keep-lines%)))
 
 ;; ---------------------------------------------------------- line numbers
-
-;; Are the lines of this display numbered? It says so itself
-;; (linenumbering), or the parameter for its kind does.
-(define (numbered? nd)
-  (let ((said (attr "linenumbering" nd)))
-    (cond ((equal? said "numbered") #t)
-          ((equal? said "unnumbered") #f)
-          (else (case (gi nd)
-                  (("programlisting") %number-programlisting-lines%)
-                  (("screen") %number-screen-lines%)
-                  (("synopsis") %number-synopsis-lines%)
-                  (("funcsynopsisinfo") %number-funcsynopsisinfo-lines%)
-                  (("literallayout") %number-literallayout-lines%)
-                  (("address") %number-address-lines%)
-                  (else #f))))))
-
-;; A number as wide as %linenumber-length%, filled up at its left.
-(define (padded-number n)
-  (let loop ((s (number->string n)))
-    (if (< (string-length s) %linenumber-length%)
-        (loop (string-append %linenumber-padchar% s))
-        s)))
 
 ;; The column of the numbers: a line for each line of the listing, the
 ;; number in the first and in every %linenumber-mod%th. (Lines the
@@ -221,38 +190,6 @@
                       (literal "\U-000A;")))))))))
 
 ;; ---------------------------------------------------------- callout areas
-
-;; The areas marked in this listing: those of the areaspec beside it.
-(define (areas-of nd)
-  (if (named? (parent nd) '("programlistingco" "screenco"))
-      (select-elements (descendants (first-child (parent nd) "areaspec")) "area")
-      (empty-node-list)))
-
-;; The number an area is marked with: its place in the areaspec, an area
-;; of a set that of the set.
-(define (area-number area)
-  (let ((counted (if (equal? (gi (parent area)) "areaset") (parent area) area)))
-    (let loop ((nd counted) (n 1))
-      (let ((before (previous-element nd)))
-        (if (node-list-empty? before) n (loop before (+ n 1)))))))
-
-;; The line an area names: the first number of its coordinates.
-(define (area-line area)
-  (let* ((coords (string-trim (if (attr "coords" area) (attr "coords" area) "")))
-         (end (let loop ((i 0))
-                (cond ((= i (string-length coords)) i)
-                      ((member (string-ref coords i) '(#\space #\, #\;)) i)
-                      (else (loop (+ i 1)))))))
-    (number-of (substring coords 0 end) 0)))
-
-;; The mark of a callout: its number in parentheses, or in a filled
-;; circle (%callout-fancy-bug%, for the numbers there are circles for).
-(define (callout-bug n)
-  (if (and %callout-fancy-bug% (> n 0) (< n 11))
-      (string (list-ref '(#\U-2776 #\U-2777 #\U-2778 #\U-2779 #\U-277A
-                          #\U-277B #\U-277C #\U-277D #\U-277E #\U-277F)
-                        (- n 1)))
-      (string-append "(" (number->string n) ")")))
 
 (define (callout-look content)
   (make sequence

@@ -103,3 +103,34 @@
 ;; has none.
 (define (element-word nd)
   (gentext (gi nd) nd))
+
+;; ------------------------------------------------------------------ markup
+
+;; The name of an element, an attribute, an entity, as markup writes it.
+;; (The less-than sign and the ampersand are written by their numbers: this
+;; file is read as SGML, and a less-than sign before an exclamation mark, a
+;; question mark, a slash or a letter is markup there -- in a string too,
+;; and without a message where what follows happens to end it.)
+(define (tag-open class)
+  (cond ((equal? class "starttag") "\U-003C;")
+        ((equal? class "endtag") "\U-003C;/")
+        ((equal? class "emptytag") "\U-003C;")
+        ((equal? class "genentity") "\U-0026;")
+        ((equal? class "paramentity") "%")
+        ((equal? class "numcharref") "\U-0026;#")
+        ((equal? class "pi") "\U-003C;?")
+        ((equal? class "xmlpi") "\U-003C;?")
+        ((equal? class "comment") "\U-003C;!--")
+        (else "")))
+
+(define (tag-close class)
+  (cond ((equal? class "starttag") ">")
+        ((equal? class "endtag") ">")
+        ((equal? class "emptytag") "/>")
+        ((equal? class "genentity") ";")
+        ((equal? class "paramentity") ";")
+        ((equal? class "numcharref") ";")
+        ((equal? class "pi") ">")
+        ((equal? class "xmlpi") "?>")
+        ((equal? class "comment") "--\U-003E;")
+        (else "")))

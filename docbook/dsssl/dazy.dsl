@@ -6,6 +6,10 @@
 <!ENTITY text-en  SYSTEM "text-en.dsl">
 <!ENTITY text-de  SYSTEM "text-de.dsl">
 <!ENTITY labels   SYSTEM "labels.dsl">
+<!ENTITY numbers  SYSTEM "numbers.dsl">
+<!ENTITY structure SYSTEM "structure.dsl">
+<!ENTITY references SYSTEM "references.dsl">
+<!ENTITY filing   SYSTEM "filing.dsl">
 <!ENTITY pages    SYSTEM "pages.dsl">
 <!ENTITY titlepage SYSTEM "titlepage.dsl">
 <!ENTITY book     SYSTEM "book.dsl">
@@ -76,6 +80,10 @@
 &text-en;
 &text-de;
 &labels;
+&numbers;
+&structure;
+&references;
+&filing;
 &pages;
 &titlepage;
 &book;

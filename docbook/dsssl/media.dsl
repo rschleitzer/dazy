@@ -7,37 +7,9 @@
 
 (define %picture-extensions% '("png" "jpg" "jpeg" "svg" "PNG" "JPG" "JPEG" "SVG"))
 
-;; The file an imagedata names, with the default extension where its name
-;; has none; #f where it names no file.
-(define (picture-file data)
-  (let ((file (attr-text "fileref" data)))
-    (cond ((not file) #f)
-          ((and %graphic-default-extension%
-                (not (member (extension-of file) %graphic-extensions%)))
-           (string-append file "." %graphic-default-extension%))
-          (else file))))
-
-(define (extension-of file)
-  (let loop ((i (- (string-length file) 1)))
-    (cond ((< i 0) "")
-          ((equal? (string-ref file i) #\.) (substring file (+ i 1) (string-length file)))
-          (else (loop (- i 1))))))
-
 (define (showable? data)
   (let ((file (picture-file data)))
     (and file (member (extension-of file) %picture-extensions%) #t)))
-
-;; The imagedata to show of a mediaobject: the first the engine can show,
-;; else the first that names a file; an empty list where none does.
-(define (picture-of media)
-  (let ((all (select-elements (descendants media) "imagedata")))
-    (let loop ((nl all) (any (empty-node-list)))
-      (cond ((node-list-empty? nl) any)
-            ((showable? (node-list-first nl)) (node-list-first nl))
-            (else (loop (node-list-rest nl)
-                        (if (and (node-list-empty? any) (picture-file (node-list-first nl)))
-                            (node-list-first nl)
-                            any)))))))
 
 ;; The picture itself: as wide as it says, else as wide as the text -- as
 ;; the column it stands in, where the text is in columns --, never higher
@@ -97,10 +69,6 @@
     (if (node-list-empty? data)
         (make sequence (process-node-list (children-in nd '("textobject"))))
         (make sequence (process-node-list (object-of data))))))
-
-;; The object an imagedata is the data of.
-(define (object-of data)
-  (ancestor-named data '("imageobject")))
 
 ;; Only the object chosen is processed, and its data is the picture.
 (element imageobject (process-children))
