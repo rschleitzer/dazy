@@ -2779,7 +2779,10 @@ editor --, all three the outfit's work. The
 part for an author is written -- starting the application, the caret, marks
 and elements in a line, the path with its cards and the catalogue, the
 structure, paragraphs, lists, sections and tables, footnotes at the foot
-of their page, links, finding and spelling, files and the PDF, and what is
+of their page, links, finding and spelling, files and the PDF, indexing a
+book -- the rule an index is made by, with the book's own as the example,
+the switch, index this, the panel and what it says is to look at, the
+index as it prints and in HTML --, and what is
 not there -- and so are the
 appendices of the keys, of the hints a document type gives and of the local
 program -- how it is installed with nothing built, for which systems, what
@@ -2822,7 +2825,11 @@ pattern files the example writes itself -- by the engine as a program and
 on the application's pages --, as examples say it; and a stylesheet of one's own over them --
 a parameter, a procedure and a rule said again, what a rule must keep so
 that its pages are still edited, and the stylesheet written beside its
-pages in the application.
+pages in the application; and the same book in HTML -- the one command,
+what is a page and what it is named, where pictures are found, the index
+page and the box that finds its entries, a stylesheet and a CSS of one's
+own, the parameters of `html-param.dsl` taken into the chapter as those of
+`param.dsl` are.
 The examples of these parts were run as they are printed: every hint read
 by the reader against a document type, the handles and the commands
 through an editor under node, two pages in a browser, the stylesheets set
@@ -2831,7 +2838,8 @@ and the document it sets, and a first book made in the application itself
 by clicks and keys -- an empty directory, the button that begins a book,
 a title, a heading, two paragraphs, a word made bold, the book saved --,
 and a link with bold text in it put in from the clipboard and copied again. Those examples lie under `book/examples/`, a directory for a
-chapter by its number: the files the chapter shows -- the memo with its
+chapter, in the order of their numbers (a chapter that came in later has
+its directory between two that were there): the files the chapter shows -- the memo with its
 document type, hints, handles and stylesheets, the notice of a host, the
 two pages, a harbour guide in DocBook with two stylesheets over the dazy
 stylesheets --, the checks of what it says, and what each gave
