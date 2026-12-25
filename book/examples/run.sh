@@ -26,7 +26,10 @@
 #                application is built here when the first command needs
 #                it, with the engine of the pieces
 #
-# A directory holds the examples of one chapter, by the chapter's number:
+# A directory holds the examples of one chapter. The number before its name
+# puts the directories in the order of the chapters; it was the chapter's
+# number when the directory was made, and the names stay as they are where
+# chapters come in before (the editor's tests name two of the directories):
 #
 #   <file>           a file the chapter shows, or a check of what it says
 #   <dir>/<file>     a file of one of the examples' documents: memo/ (the
@@ -44,10 +47,12 @@
 #                    DocBook, written by docbook/outfit.py: dazy.dtd,
 #                    xml.dcl, the dazy stylesheets in dsssl/, the hints,
 #                    its stamp), and the files of the chapter -- with
-#                    node on the PATH, and the script in DAZY_OUTFIT.
+#                    node on the PATH, the script in DAZY_OUTFIT and
+#                    the directory tools/ of this tree in DAZY_TOOLS.
 #                    A line `# needs: docbook`, `# needs: outfit`,
 #                    `# needs: server`, `# needs: chrome`, `# needs:
-#                    application`, `# needs: install` or `# needs: curl`
+#                    application`, `# needs: install`, `# needs: curl`
+#                    or `# needs: python`
 #                    in it (several in one line): the
 #                    command is SKIPPED by name where that is not there --
 #                    the document type of DocBook 5.0 and the DocBook
@@ -60,7 +65,8 @@
 #                    the application itself (the program and its page,
 #                    in DAZY_APP for the command), or the installation
 #                    script with a shell and tar to try it with, or
-#                    curl (which fetches from an address that is a file)
+#                    curl (which fetches from an address that is a file),
+#                    or python3 (for a script of tools/)
 #   expected/        what the commands of the directory gave:
 #     name.out       what name.cmd wrote to the standard output
 #     name.err       what it wrote to the standard error (no file: nothing)
@@ -151,7 +157,9 @@ if command -v python3 > /dev/null 2>&1 && python3 -I "$OUTFIT" "$BASE/docbook" >
 else
   rm -rf "$BASE/docbook"; mkdir -p "$BASE/docbook/dsssl"
   cp "$outfit_dir/dazy.dtd" "$outfit_dir/xml.dcl" "$outfit_dir/catalog" "$BASE/docbook/"
-  cp "$outfit_dir"/dsssl/*.dsl "$outfit_dir/dsssl/README.md" "$BASE/docbook/dsssl/"
+  # (all of dsssl/: the stylesheets, their README, and the style sheet
+  # and the script the HTML side writes beside its pages)
+  for f in "$outfit_dir"/dsssl/*; do [ -f "$f" ] && cp "$f" "$BASE/docbook/dsssl/"; done
   if [ -f "$outfit_dir/docbook.ed" ]; then cp "$outfit_dir/docbook.ed" "$BASE/docbook/"; else cp "$ROOT/app/handles/docbook.ed" "$BASE/docbook/"; fi
 fi
 export DAZY_OUTFIT="$OUTFIT"
@@ -174,6 +182,7 @@ done
 ln -s "$NODE" "$WORK/bin/node"
 export PATH="$WORK/bin:$PATH"
 export DAZY_BOOK="$BOOK"
+export DAZY_TOOLS="$ROOT/tools"
 
 # ---- what a command may need ----
 docbook=1
@@ -241,6 +250,7 @@ pass() {
       case " $need " in *" chrome "*) if [ -z "$chrome" ]; then skipped+=("$name/$base (no browser, or a node without WebSocket: set CHROME)"); continue; fi ;; esac
       case " $need " in *" install "*) if [ -z "$install" ]; then skipped+=("$name/$base (no installation script, or no tar)"); continue; fi ;; esac
       case " $need " in *" curl "*) if ! command -v curl > /dev/null 2>&1; then skipped+=("$name/$base (no curl)"); continue; fi ;; esac
+      case " $need " in *" python "*) if ! command -v python3 > /dev/null 2>&1; then skipped+=("$name/$base (no python3)"); continue; fi ;; esac
       case " $need " in *" application "*) the_application; if [ -z "$app" ]; then skipped+=("$name/$base (no application: set DAZY_APP to a directory app/build.sh wrote, or SCALY to build one)"); continue; fi ;; esac
       if [ -z "$any" ]; then
         any=1

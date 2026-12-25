@@ -1,0 +1,809 @@
+<chapter xml:id="indexing">
+  <title>Indexing a Book</title>
+  <para><indexterm significance="preferred"><primary>index</primary></indexterm>An index is read by someone who has a word in mind and wants the
+    place where the book helps with it. It is the one part of a book
+    that is made last and that no program can make: a program can file
+    what you marked, and count, and show; which words a reader will look
+    for, and which places are worth sending that reader to, is yours to
+    say. This chapter is about both halves. It begins with the rule an
+    index is made by, the one this book's own index was made by, and
+    goes on to what the application does for whoever works by it: the
+    index terms shown where they stand, a term made at a word with two
+    keys, the index beside the pages as it will be filed, with what is
+    wrong with it as an index, and the same measures in a
+    terminal. It ends with the index as it is printed and as it is in
+    HTML.</para>
+  <para>All of it is there for a document type that has index terms as
+    DocBook has them, an <code>indexterm</code> with a
+    <code>primary</code>; with another document type the three buttons
+    this chapter names are not in the row. The outputs printed here are
+    what the examples under
+    <filename>book/examples/11-index</filename> gave when they were last
+    run: the application started at a small book, in a browser without a
+    window, and worked with the keys and the pointer as you would. A
+    line that is longer than the page is wide goes on in the next,
+    further in.</para>
+
+  <section xml:id="indexing-book">
+    <title>A Book to Index</title>
+    <para><indexterm><primary>examples of this book</primary><secondary>tide tables</secondary></indexterm>The examples index one small book: tide tables for a
+      harbour, in two chapters, with a footnote, a command and its
+      options. Somebody has begun its index and left it. It has four
+      index terms and, at its end, an <code>index</code> without
+      entries, which the stylesheets fill:</para>
+    <programlisting>@@file 11-index/tides/tides.xml@@</programlisting>
+    <para><indexterm><primary>index terms</primary><secondary>ranges, see and see also</secondary></indexterm>An index term stands in the text at the place the index is to
+      lead to, and says what it is filed under: a
+      <code>primary</code>, the word of the line; under it, where the
+      primary has several matters, a <code>secondary</code>, and under
+      that a <code>tertiary</code>. In the place of a page it may name
+      another entry, with <code>see</code>, or name one beside its
+      pages, with <code>seealso</code>. Two terms make a range of
+      pages: one with <code>class="startofrange"</code> and a name, and
+      one with <code>class="endofrange"</code> that refers to that
+      name. <code>significance="preferred"</code> says that this is the
+      place to read first. None of it is on the page where it stands;
+      the index at the back of the book is made of it (<xref
+      linkend="indexing-printed"/>).</para>
+  </section>
+
+  <section xml:id="indexing-rule">
+    <title>The Rule an Index Is Made By</title>
+    <para><indexterm class="startofrange" xml:id="ix.indexrule"><primary>index</primary><secondary>rule it is made by</secondary></indexterm>The rule is short, and every part of it follows from the reader
+      with a word in mind. It is said here as it was applied to this
+      book, whose index (<xref linkend="index" xrefstyle="select: page"/>)
+      is the example throughout.</para>
+    <section xml:id="indexing-rule-what">
+      <title>What Gets an Entry</title>
+      <variablelist>
+        <varlistentry>
+          <term>A place where the book says something</term>
+          <listitem>
+            <para>A place is indexed where the book says something
+              <emphasis>about</emphasis> the thing: defines it, tells
+              how it is done, gives its rule, its trap, its example. A
+              passing mention is not a place. The test is the reader
+              who is sent there: glad, or turning back?</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>The reader's word</term>
+          <listitem>
+            <para>The primary is the word the reader has in mind, not
+              the phrase of the book: a noun, the significant word
+              first. <quote>page numbers</quote>, not
+              <quote>numbering of pages</quote>;
+              <quote>footnotes</quote>, not <quote>notes at the
+              foot</quote>. Things that are counted stand in the plural
+              (footnotes, tables, parameters), a notion and what there
+              is one of in the singular (caret, clipboard,
+              hyphenation). Small letters, but for names.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>One notion, one primary</term>
+          <listitem>
+            <para>Where two words name one thing, one of them has the
+              places and the other refers to it: this book has its
+              places under <quote>paper size and margins</quote>, and
+              <quote>margins</quote> says <quote>see paper size and
+              margins</quote>. Never places under both. Where the other
+              word would have only a place or two, it may have those
+              pages itself, which saves the reader a step; a
+              <code>see</code> pays where the entry it leads to has
+              lines under it or three places and more. A
+              <code>seealso</code> stands only where a reader of one
+              entry would really want the other.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Every name the book is a reference for</term>
+          <listitem>
+            <para><indexterm><primary>index terms</primary><secondary>markup of a name</secondary></indexterm>A book about a program is looked into for names: here
+              every key, parameter, role, hint, handle, option and
+              command of the editor. Each has one line, at the place
+              that defines or explains it, and beyond that only places
+              that tell something more about it, never the places that
+              merely use it. A name is told from a notion at a glance,
+              in two ways. It is set as the text sets it, most of them
+              in the typewriter face, a key as a key; and a name that is
+              also a common word says of which kind it is, beside the
+              name: <quote>bold (role)</quote>, <quote>table
+              (handle)</quote>, <quote>--port (option)</quote>. The
+              notion of the same word is a line of its own, with the
+              places that explain the notion: <quote>caret</quote> and
+              <quote>caret()</quote> in this index are two.</para>
+            <para>The typewriter face is not asked for in the index. An
+              index term marks the name up as the text marks it up, and
+              what says the kind stands behind the markup, outside
+              it:</para>
+            <programlisting>&lt;indexterm&gt;&lt;primary&gt;&lt;option&gt;--port&lt;/option&gt; (option)&lt;/primary&gt;&lt;/indexterm&gt;</programlisting>
+            <para>Terms are filed and made one line by their text
+              alone, so the markup changes nothing but the face; all
+              the terms of one line carry the same.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>What gets none</term>
+          <listitem>
+            <para>The titles of the chapters as such, which the contents
+              list; what is in every chapter, like the name of the
+              program as a bare word; words of a sentence that are no
+              notion; the names an example makes up for itself. The
+              documents this book uses as examples have one entry
+              together, <quote>examples of this book</quote>, with a
+              line for each.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+    </section>
+    <section xml:id="indexing-rule-shape">
+      <title>How an Entry Is Shaped</title>
+      <variablelist>
+        <varlistentry>
+          <term>Four places to a line, six at most</term>
+          <listitem>
+            <para>A line with a row of ten page numbers sends nobody
+              anywhere. Where a line grows beyond four places, one of
+              three things is true. The places are about different
+              matters: then lines under the primary say which. Most of
+              them are passing: then they go. Or one section treats the
+              thing: then a range over that section stands for a term
+              in each of its paragraphs.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Two to five secondaries, seven at most</term>
+          <listitem>
+            <para>Each is a matter a reader tells from the others, in a
+              few words, the significant one first, without
+              <quote>of</quote> or <quote>the</quote> in front:
+              <quote>stylesheet</quote> in this index has
+              <quote>changed while a document is open</quote>,
+              <quote>chosen for a directory</quote>, <quote>refuses a
+              document</quote> and <quote>what the editor asks of
+              one</quote>. A secondary never stands alone under its
+              primary: it is a primary of its own then, or simply a
+              place of the primary. And a primary with lines under it
+              has no places of its own beside them, but one: the place
+              that defines the notion, marked as the one to read
+              first. A third level is for the rare line that would
+              otherwise have too many places.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Ranges</term>
+          <listitem>
+            <para>What a whole section is about is a range over the
+              section, or one term at the head of its first paragraph;
+              a list that goes over pages is one range, not a place for
+              each of its items. The list of parameters in this book is
+              <quote>parameters, list</quote>, one range, and each
+              group of it is found under its own notion as well,
+              <quote>fonts, parameters</quote>: such a term names the
+              section it leads to in its <code>zone</code> and stands
+              once, at the head of the list.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Under two words, sparingly</term>
+          <listitem>
+            <para>Where a reader may as well look under either of two
+              words, the thing is entered under both: the columns of
+              an index stand in this one under <quote>columns</quote>
+              and under <quote>index</quote>. For a dozen things in a
+              book, not for every one.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Filed otherwise than written</term>
+          <listitem>
+            <para><code>sortas</code> on a part of a term says what it
+              is filed by, where its text would be filed wrongly: a
+              number written as a word, a sign the filing does not pass
+              over. The stylesheets file by letters and digits whatever
+              signs stand before them, so
+              <code>%bf-size%</code> stands under B and
+              <option>--port</option> under P without it.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Where the term stands in the text</term>
+          <listitem>
+            <para><indexterm><primary>index terms</primary><secondary>where one stands in the text</secondary></indexterm>Right before the word or the sentence it is about,
+              inside the paragraph. Not between two paragraphs, and
+              never in a title, where it would be shown again in the
+              contents and at the head of the pages, nor in a
+              listing. A section that opens with a listing or a table
+              has its term in the first paragraph behind it.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+    </section>
+    <section xml:id="indexing-rule-much">
+      <title>How Much, and How It Is Done</title>
+      <para>The measure is the printed index: two to four pages in a
+        hundred of the book, in two columns. This book had 230 pages
+        and nine of index when the rule was applied to it. And most
+        primaries that are notions have two places or more, or lines
+        under them: an index in which nine of ten primaries have one
+        place is a list of words. Such primaries are gathered under the
+        notion they belong to, or go. The names are the exception; one
+        line with one place is what a name should have.</para>
+      <para>The work goes in two passes. In the first you read a chapter
+        as its reader and note what it is <emphasis>about</emphasis>,
+        and you decide the vocabulary of the whole book: the primaries
+        and what stands under them. In the second you place the terms.
+        All the while you work from the whole index and not from the
+        chapter, since an index is edited as a whole: the entry you are
+        about to make may be there already, in other words. That is
+        what the card and the panel of the next sections are for. At
+        the end you read the index once from A to Z as a stranger
+        would, and ask of every line whether you know what you would
+        find there. Lines beside each other that are one notion, a
+        singular and its plural, a verb and its noun, are made
+        one.</para>
+      <para>Then the measures must come out clean. This book holds
+        itself to that: an example asks the tool of <xref
+        linkend="indexing-terminal"/> about the book's own chapters
+        whenever the examples are run.</para>
+      <screen>@@wexp 11-index/own.out@@</screen>
+      <para>What it still says are lines that differ only in a sign or
+        an ending, and each of them is two things on purpose: a notion
+        beside a method or a parameter of its name, a key beside a
+        method, keys that differ in their last sign. A measure
+        counts; whether two lines are one notion is for you to
+        say.<indexterm class="endofrange" startref="ix.indexrule"/></para>
+    </section>
+  </section>
+
+  <section xml:id="indexing-shown">
+    <title>Seeing the Terms</title>
+    <para><indexterm><primary>index terms</primary><secondary>shown where they stand</secondary></indexterm>The stylesheets leave an index term out of the text, so a page
+      does not show where the terms of a book stand.
+      <guibutton>terms</guibutton> in the top row shows them, and hides
+      them again; the keys are
+      <keycap>Alt</keycap>+<keycap>Shift</keycap>+<keycap>I</keycap>, on
+      a Mac
+      <keycap>Option</keycap>+<keycap>Shift</keycap>+<keycap>I</keycap>.
+      A term is then set where it stands, small, in another colour and
+      between angle marks, its parts with commas between them:</para>
+    <screen>@@wlines 11-index/index-this.out 1 10@@</screen>
+    <para>The switch changes these pages and nothing else. The stylesheets
+      have a parameter for it, <code>%show-indexterms%</code> (<xref
+      linkend="parameters-shown"/>), and the switch defines it for the
+      engine <emphasis>beside</emphasis> the stylesheet, as
+      <option>-V</option> does on a command line (<xref
+      linkend="parameters-once"/>). So no file is written, the document
+      is not changed, a stylesheet of your own over the outfit's is set
+      the same way, and the PDF is as the stylesheet says: written while
+      terms are shown on the screen, it has the pages it has without
+      them, and the page says so. The switch is remembered for the
+      directory in the browser, and is off at first. A stylesheet that
+      knows no such parameter shows nothing, and the page says that
+      too.</para>
+    <para><indexterm><primary>index terms</primary><secondary>whole while not shown</secondary></indexterm>While the terms are left out, an index term is one thing to the
+      keys: the arrow keys cross it in one step, and whatever sends the
+      caret to it puts the caret behind it (<xref
+      linkend="parameters-hidden"/>). Shown, it is text like any
+      other. A click puts the caret into one of its
+      parts, what you type stands there, and the index at the back of
+      the book follows.</para>
+  </section>
+
+  <section xml:id="indexing-this">
+    <title>Index This</title>
+    <para><indexterm><primary>index terms</primary><secondary>made at a word</secondary></indexterm><guibutton>index this</guibutton> makes an index term at the word
+      the caret is in. Its keys are
+      <keycap>Alt</keycap>+<keycap>Shift</keycap>+<keycap>X</keycap>, the
+      keys a word processor marks an entry with; on a Mac
+      <keycap>Option</keycap>+<keycap>Shift</keycap>+<keycap>X</keycap>.
+      A card opens at the caret with the word as the primary, already
+      selected, so that what you type replaces it.
+      <keycap>Enter</keycap> lays the term right before the word, inside
+      the paragraph, and the card is gone:</para>
+    <screen>@@wlines 11-index/index-this.out 12 14@@</screen>
+    <para>With text selected, the primary is that text. The card
+      has</para>
+    <itemizedlist>
+      <listitem>
+        <para>a field each for <guilabel>primary</guilabel>,
+          <guilabel>secondary</guilabel> and
+          <guilabel>tertiary</guilabel>, and beside each a small one for
+          what it is <guilabel>sorted as</guilabel>;</para>
+      </listitem>
+      <listitem>
+        <para><guilabel>see</guilabel> and <guilabel>see also</guilabel>,
+          for a term that refers to other entries; several are written
+          with a semicolon between them;</para>
+      </listitem>
+      <listitem>
+        <para>a box to tick, <guilabel>the place that defines
+          it</guilabel>, which is
+          <code>significance="preferred"</code>: the number of that page
+          stands out in the index;</para>
+      </listitem>
+      <listitem>
+        <para><guilabel>stands for</guilabel>: <guimenuitem>this
+          place</guimenuitem>, <guimenuitem>what is selected, as a
+          range</guimenuitem>, or the whole section the caret is in as a
+          range;</para>
+      </listitem>
+      <listitem>
+        <para>the buttons <guibutton>index it</guibutton>, which is
+          <keycap>Enter</keycap>, and <guibutton>close</guibutton>, which
+          is <keycap>Escape</keycap>.</para>
+      </listitem>
+    </itemizedlist>
+    <para>What the document type does not take, a tertiary without a
+      secondary, is said in the card and leaves nothing behind.</para>
+    <section xml:id="indexing-this-offers">
+      <title>The Entries the Book Already Has</title>
+      <para>The card is where the index is kept in one vocabulary. While
+        you type a part, it offers the entries the book has: first those
+        that begin with what you typed, then those in which a word
+        begins with it, then those that hold it, each with the number of
+        its places. For a secondary it offers the lines under the
+        primary that stands in the field above.
+        <keycap>Down</keycap> marks one and
+        <keycap>Enter</keycap> takes it: the same wording once more,
+        written as that entry writes it, and not a third spelling of one
+        notion. Here the caret is in the word <quote>table</quote>, and
+        two letters find the entry that word belongs under:</para>
+      <screen>@@wlines 11-index/index-this.out 16 21@@</screen>
+      <para>The first <keycap>Enter</keycap> took the entry, the second
+        laid the term. An index made this way does not need its
+        duplicates found afterwards.</para>
+    </section>
+    <section xml:id="indexing-this-range">
+      <title>A Range</title>
+      <para>Select what the range is to cover and ask for the term. Where
+        more than one paragraph is selected, the card proposes
+        <guimenuitem>what is selected, as a range</guimenuitem> and
+        leaves the primary to you, since two paragraphs are no wording.
+        For a section it is less work still: with the caret anywhere in
+        it, choose <guimenuitem>this whole section, as a
+        range</guimenuitem>.</para>
+      <screen>@@wlines 11-index/index-this.out 23 26@@</screen>
+      <para>A range is two terms. The first gets a name that no element
+        of the document has, <literal>ix.</literal> and its wording, and
+        the second refers to it. Both come in one step, and one undo
+        takes both away.</para>
+    </section>
+    <section xml:id="indexing-this-name">
+      <title>A Name Taken Along from the Text</title>
+      <para>Where the caret is in an element that marks a name up, a
+        <code>command</code>, an <code>option</code>, a
+        <code>function</code>, a <code>filename</code>, a key in
+        <code>keycap</code>, the card takes the whole name as the
+        primary, with its element, and the term is laid before that
+        element. Beside the field stands the element the name is marked
+        up with. What you type behind the name in parentheses stays
+        outside the markup:</para>
+      <screen>@@wlines 11-index/index-this.out 28 30@@</screen>
+      <para>The list beside a part has the elements the document type
+        takes there, twenty-six of DocBook's from
+        <code>function</code> to <code>guimenuitem</code>, and
+        <guimenuitem>plain</guimenuitem> for a notion. An entry that is
+        offered and taken brings its markup with it. A part that is
+        written otherwise, two keys with a plus sign between them or a
+        name inside a phrase, says <guimenuitem>as written</guimenuitem>
+        and stays so.</para>
+    </section>
+    <section xml:id="indexing-this-there">
+      <title>A Term That Is There</title>
+      <para>The same keys open a term that is there, where the caret is
+        at one and nothing is selected: in the term, right behind it, in
+        the word it stands before, or at the beginning of a paragraph it
+        stands before.</para>
+      <screen>@@wlines 11-index/index-this.out 32 32@@</screen>
+      <para>The card is that term's then.
+        <guibutton>change</guibutton> writes what the fields say,
+        <guibutton>take away</guibutton> removes the term, a range with
+        its other end, and <guibutton>another term here</guibutton> lays
+        a second one at the same place, for a thing that is filed under
+        two words. Each is one step of the history. Two more ways lead
+        to the card: the other button of the pointer on a term the pages
+        show, and <keycap>F2</keycap> with the caret at one they leave
+        out.</para>
+      <para>The four terms of this section, saved:</para>
+      <screen>@@wlines 11-index/index-this.out 34 34@@</screen>
+    </section>
+  </section>
+
+  <section xml:id="indexing-panel">
+    <title>The Index Beside the Pages</title>
+    <para><indexterm><primary>index</primary><secondary>beside the pages</secondary></indexterm><guibutton>index</guibutton> shows the index at the left of the
+      pages, in the place of the structure; one of the two is seen. It
+      is the index as it will be filed, made of the terms without a page
+      being set: the primaries under their letters, the lines under
+      them, what a line refers to, and at the right of each line the
+      number of its places, with a double arrow where a range is among
+      them. A name is set in a typewriter face where its terms mark it
+      up, and a key as a key. The order is the order of the printed
+      index.</para>
+    <para>The example opens the book after a first pass: the four terms
+      of the last section, and one more that a second hand wrote, with a
+      capital. Over the list stand the counts, and a button:</para>
+    <screen>@@wlines 11-index/panel.out 1 15@@</screen>
+    <para>(The example prints what a term marks up between two accents.)
+      The panel reads the terms a moment after your hand rests, and only
+      while it is seen; nothing of it is asked under a key.</para>
+    <section xml:id="indexing-panel-box">
+      <title>The Box, and Going to a Place</title>
+      <para>What you type into the box over the list is looked for at
+        once, and compared as the index is filed: capitals, marks over
+        letters and signs before a word count for nothing.
+        <keycap>Down</keycap> and <keycap>Up</keycap> mark a line,
+        <keycap>Enter</keycap> goes to its place in the text, and
+        <keycap>Enter</keycap> again to the next of its places.
+        <keycap>Escape</keycap> empties the box, and from an empty box gives
+        the keys back to the text.</para>
+      <screen>@@wlines 11-index/panel.out 51 57@@</screen>
+      <para>A click on a line does what <keycap>Enter</keycap> does: the
+        caret is put where the term stands, before the word it is for,
+        and that page is brought into sight; a click again goes to the
+        next place. The line under the list says which place of how many
+        it is and on which page, counted from the first page of the
+        document, and of a range where it ends. Its button
+        <guibutton>open</guibutton> opens the term in its card,
+        <guibutton>its end</guibutton> goes to the end of a
+        range:</para>
+      <screen>@@wlines 11-index/panel.out 59 59@@</screen>
+    </section>
+    <section xml:id="indexing-panel-commands">
+      <title>What Is Done with a Line</title>
+      <para>At the end of a line, under the pointer, is a button of three
+        dots. It opens what can be done with the line:</para>
+      <variablelist>
+        <varlistentry>
+          <term><guimenuitem>open its term</guimenuitem></term>
+          <listitem>
+            <para>The card of the term, as above; of several places, of
+              the one last gone to.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><guimenuitem>another wording everywhere …</guimenuitem></term>
+          <listitem>
+            <para>Every term filed under the line, and under the lines
+              under it, says the new wording. A wording the index has
+              already makes the two entries one. Beside the wording
+              stands the element a name is marked up with, and what is
+              chosen there is written in every term of the line.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><guimenuitem>make one with …</guimenuitem></term>
+          <listitem>
+            <para>The terms of this line are filed under another line
+              from now on, which you take from those the card offers.
+              They are written as the line that stays writes
+              itself.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><guimenuitem>under another entry …</guimenuitem></term>
+          <listitem>
+            <para>For a primary: its places become a secondary of
+              another primary, and what it had as secondaries become
+              tertiaries there. It is refused where one of its terms
+              has a tertiary already.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><guimenuitem>where else it stands</guimenuitem></term>
+          <listitem>
+            <para>For a primary: a walk through the places where its
+              wording stands in the text, as a whole word, with a plural
+              ending or without, and no term of the entry is in the same
+              paragraph. They come one after the other from the caret
+              on, once round the document; headings and listings are
+              passed over. At each,
+              <guibutton>index here</guibutton> or
+              <keycap>Enter</keycap> lays a term before the word,
+              <guibutton>pass</guibutton> or <keycap>Right</keycap> goes
+              on, and <guibutton>done</guibutton> or
+              <keycap>Escape</keycap> ends the walk. It finds the places a
+              first pass missed. It does not judge them: a word that
+              stands somewhere is not yet a place a reader should be
+              sent to.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><guimenuitem>take its term away</guimenuitem></term>
+          <listitem>
+            <para>Every term filed under the line goes, a range with
+              its end.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+      <para>Each of them is one step of the history, however many terms
+        it changes, and one undo takes it back. The example mends the
+        index of the first pass with two of them, then gives an entry
+        of three terms another wording and takes that back:</para>
+      <screen>@@wlines 11-index/panel.out 25 49@@</screen>
+    </section>
+    <section xml:id="indexing-panel-look">
+      <title>What Is to Look At</title>
+      <para><indexterm><primary>index</primary><secondary>what is to look at</secondary></indexterm>The panel measures the index by the rule of this chapter. A
+        line that fails a measure has a mark at its right, and the number
+        of such lines stands over the list as a button; pressed, it
+        shows those lines alone, each with what is said of it, and
+        pressed again all lines:</para>
+      <screen>@@wlines 11-index/panel.out 17 23@@</screen>
+      <para>There are nine things it says, and for each something to
+        do:</para>
+      <variablelist>
+        <varlistentry>
+          <term>More than six places</term>
+          <listitem>
+            <para>A reader gives up. Give the places secondaries that
+              say which matter each is about, lay a range over the
+              section that treats the thing, or keep only the places
+              that matter and take the passing ones away.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>More than seven secondaries under one primary</term>
+          <listitem>
+            <para>The primary is two notions, or its lines are cut too
+              fine. Make a primary of its own of some of them, or make
+              two lines one.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>A secondary alone under its primary</term>
+          <listitem>
+            <para>Open its term and make it a primary of its own, or
+              take the secondary out so that the place is the
+              primary's. Or the line that belongs beside it is in the
+              index under a word of its own: the example had
+              <quote>tides, spring</quote> and <quote>neap
+              tides</quote>, and <guimenuitem>under another entry
+              …</guimenuitem> put the second where the first
+              was.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Places of its own beside its secondaries</term>
+          <listitem>
+            <para>Only the one place that defines the notion stands
+              beside the lines under it. Tick <guilabel>the place that
+              defines it</guilabel> in the card of that term, and give
+              each other place its secondary.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Refers to another entry and has places of its own</term>
+          <listitem>
+            <para>One of the two words has the places. File these
+              places under the entry the line refers to, or take the
+              reference away and let the word have its pages.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Differs from the line beside it only in capitals, signs
+            or an ending</term>
+          <listitem>
+            <para>Mostly one notion written twice, a singular and its
+              plural or a capital at the head of a sentence:
+              <guimenuitem>make one with …</guimenuitem>. Where the two
+              are two, a notion and a name of the same word, they stay,
+              and so does the mark; say of the name of which kind it
+              is.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Refers to an entry the index has not</term>
+          <listitem>
+            <para>The entry was given another wording after the
+              reference was written, or never made. Open the term and
+              take the entry from those the field
+              <guilabel>see</guilabel> offers.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>A range that does not end, or an end without its
+            beginning</term>
+          <listitem>
+            <para>The paragraph that held one of the two terms was cut.
+              Take the range away in the card of its beginning and lay
+              it anew. An end without its beginning has no card: it is
+              taken away in the structure, or with the keys while the
+              terms are shown.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Its terms do not write it alike</term>
+          <listitem>
+            <para>The same text with markup in one term and without in
+              another, or in two different elements. The line is shown
+              as the marked-up term writes it.
+              <guimenuitem>another wording everywhere …</guimenuitem>
+              with the wording as it is writes all its terms
+              alike.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+      <para>The index of the example is clean after two commands, and
+        the button is gone from over the list.</para>
+    </section>
+  </section>
+
+  <section xml:id="indexing-terminal">
+    <title>The Same Measures in a Terminal</title>
+    <para><indexterm><primary><filename>index.py</filename></primary></indexterm>The repository of dazy has a script that says the same without
+      the application, <filename>tools/index.py</filename>. It needs
+      python3 and nothing else. Give it the files of a book, or its
+      directory; a file that a document names as an entity of its own
+      is read where it is referred to, so the master file of a book in
+      chapter files is enough. Asked about the book of tide tables as it
+      was found:</para>
+    <screen>@@wexp 11-index/measured.out@@</screen>
+    <para>It says how many terms, lines and places the index has, and
+      then every measure with the lines it is said of, in the words of
+      the panel. Four options make it say less or more:</para>
+    <variablelist>
+      <varlistentry>
+        <term><option>--full</option></term>
+        <listitem>
+          <para>After the measures the whole index as it will be filed,
+            each line with the number of its places and what it refers
+            to; what a term marks up stands between two accents.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--wrong</option></term>
+        <listitem>
+          <para>Nothing but what is to look at, a line each: the kind,
+            a tab, and the line of the index. For a script that holds a
+            book to its index.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--index</option></term>
+        <listitem>
+          <para>Nothing but the index, a line each.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--by-signs</option></term>
+        <listitem>
+          <para>The index filed with the signs first, as the
+            stylesheets file it where
+            <code>%index-file-by-letters%</code> is
+            <code>#f</code>.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>The book after its first pass, the one the panel showed above,
+      and the same book when its index is done:</para>
+    <screen>@@wexp 11-index/filed.out@@</screen>
+    <para>The script reads the files with patterns and is no parser. A
+      term in a comment is left out; one in a marked section is not
+      told from one in the text; an entity of the document's own in a
+      term stands there as it is written. A place is a term to it and
+      not a page: two terms on one page are two places.</para>
+  </section>
+
+  <section xml:id="indexing-printed">
+    <title>The Printed Index</title>
+    <para><indexterm><primary>index</primary><secondary>made of the index terms</secondary></indexterm>The stylesheets make the index of the terms where the document
+      has an <code>index</code> without entries (<xref
+      linkend="parameters-index"/>). It begins a page and stands in two
+      columns under its heading, a letter over each group. This is the
+      index of the tide tables when it is done, with the face of every
+      piece that is not in the face of the text:</para>
+    <screen>@@wlines 11-index/printed.out 2 22@@</screen>
+    <itemizedlist>
+      <listitem>
+        <para>The number of the place that defines is in the heavy
+          face: <quote>tide tables</quote> is defined on page 1 and
+          comes up again on page 2.</para>
+      </listitem>
+      <listitem>
+        <para>A name is set as the text sets it: the option in the
+          typewriter face, the command heavy, as these stylesheets set
+          a command, and what says the kind in the face of the
+          text.</para>
+      </listitem>
+      <listitem>
+        <para>A page is said once in a line. Two terms of
+          <quote>tide tables</quote> stand on page 1; the range of
+          <quote>low water</quote> begins and ends on one page and is
+          that page. Over more pages it is the first and the last with
+          a dash between them.</para>
+      </listitem>
+      <listitem>
+        <para>A word that refers to another has no number, and
+          <quote>see</quote> is in italics.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Two things are kept together in a printed index, so that no
+      line stands where it cannot be read. A word that has lines under
+      it is never the last line of its column with those lines in the
+      next: it goes over with the first of them, and a column then ends
+      a line or two early. And the first number of a line is not parted
+      from the end of its term, nor <quote>see</quote> from what it
+      names; a long name is broken at one of its hyphens instead, with
+      the number behind its last part. The columns, their number and
+      the room between them are parameters (<xref
+      linkend="parameters-index-columns"/>).</para>
+    <section xml:id="indexing-printed-click">
+      <title>From a Page Number to Its Place</title>
+      <para><indexterm><primary>links</primary><secondary>made by a stylesheet</secondary></indexterm>The number of a page in the index is a link, in the PDF and
+        in the application. Click it, and the caret is on that page,
+        before the word the term is for. A plain click is enough,
+        though the line holds text of the document. With the terms
+        shown, the link leads into the term itself, to the beginning of
+        its first part:</para>
+      <screen>@@wlines 11-index/lands.out 1 6@@</screen>
+      <para>So an index is proofread on its own pages. Read a line, ask
+        whether you know what you would find there, and click its
+        number to see what a reader finds. The word of a line is the
+        term's own text shown again: a click on the word puts the caret
+        into the term, and what is corrected there is corrected in the
+        index (<xref linkend="pages-whose"/>).</para>
+    </section>
+  </section>
+
+  <section xml:id="indexing-html">
+    <title>The Index in HTML</title>
+    <para><indexterm><primary>index</primary><secondary>in HTML</secondary></indexterm>The same terms make the index of the book as a site (<xref
+      linkend="html-index"/>). The index is a page there, filed exactly
+      as the printed one. A page of HTML has no number, so each place is
+      named by the title of the section its term stands in, and leads to
+      the term itself. And every page of the site has a box that finds
+      the entries of the index as their first letters are typed, with
+      the lines under them and their places: the index is then not a
+      list at the back but the first thing a reader of the site reaches
+      for. What you weigh for the printed index, the reader's word, one
+      notion under one primary, a line with few places, counts double
+      there.</para>
+  </section>
+
+  <section xml:id="indexing-not">
+    <title>What Is Not There</title>
+    <itemizedlist>
+      <listitem>
+        <para>There is one index. DocBook can tell several apart by a
+          <code>type</code> of the terms; here every term is a line of
+          the one.</para>
+      </listitem>
+      <listitem>
+        <para>The <code>zone</code> of a term is counted and kept, not
+          made or changed in the card.</para>
+      </listitem>
+      <listitem>
+        <para>The card chooses one element around a name, without
+          attributes. Markup in the middle of a wording, an attribute of
+          it, or one element in another is kept where a part has it, and
+          is made in the file.</para>
+      </listitem>
+      <listitem>
+        <para>The terms a book has already are not marked up by a
+          command of their own. The panel says where the terms of a line
+          differ, and one command writes a line alike.</para>
+      </listitem>
+      <listitem>
+        <para>The page the panel names is the page of the document as it
+          is set now, counted from the first, not the number printed on
+          it.</para>
+      </listitem>
+      <listitem>
+        <para>The walk through the places that are not indexed knows the
+          wording of the primary alone: not what a secondary says, and
+          no other form of the word than a plural.</para>
+      </listitem>
+      <listitem>
+        <para>The path under the bar and the tree open the card every
+          element has, not the card of the index.</para>
+      </listitem>
+      <listitem>
+        <para>The panel and the structure are not seen side by
+          side.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+</chapter>

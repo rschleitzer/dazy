@@ -1,0 +1,461 @@
+<chapter xml:id="html">
+  <title>The Same Book in HTML</title>
+  <para><indexterm significance="preferred"><primary>HTML</primary></indexterm><indexterm><primary>web site</primary><see>HTML</see></indexterm>The stylesheets of the outfit make two things of a DocBook
+    document. <filename>dazy.dsl</filename> makes the pages this book
+    has been about so far, the ones that are edited and printed.
+    <filename>html.dsl</filename>, beside it in the same copy, makes
+    pages of HTML: a site of the same book, to be read in a browser,
+    from a disk or from a server. This chapter says how a book becomes
+    such a site with one command, what the pages are and how they are
+    named, what stands around their text, how they look and how the look
+    is changed, and what the index becomes there: a page, and a box on
+    every page that finds its entries as their first letters are
+    typed.</para>
+  <para>The two are one set of stylesheets. The numbers of chapters and
+    figures, the labels, what a reference says, what stands on a title
+    page and the order of the index are worked out by the same files
+    for both, and the parameters that mean the same have the same names
+    (<xref linkend="html-read"/>). A book that is set for print
+    and made a site says <quote>Figure 3.2</quote> in both.</para>
+  <para>HTML is not edited. The page in the editor is the printed page,
+    and the application has no button for a site: the pages of HTML are
+    made in a terminal, by the engine. The outputs in this chapter are
+    what the examples under <filename>book/examples/16-html</filename>
+    gave when they were last run. They run the engine as a command line
+    does and read the files it wrote; no browser is asked. A line that
+    is longer than the page is wide goes on in the next, further
+    in.</para>
+
+  <section xml:id="html-command">
+    <title>One Command</title>
+    <para><indexterm><primary><filename>html.dsl</filename></primary></indexterm><indexterm><primary>engine</primary><secondary>for HTML</secondary></indexterm>The book is the one of the tide tables with its index done
+      (<xref linkend="indexing"/>), with a copy of the outfit in
+      <filename>docbook/</filename> beside it. In its directory, one
+      command makes the site:</para>
+    <screen>@@wlines 16-html/site.out 1 3@@</screen>
+    <para>On a command line of your own the engine is told how the files
+      are encoded, as for a PDF:</para>
+    <programlisting>SP_ENCODING=utf-8 dazzle -t sgml-html -V '(define %html-dir% "site")' \
+    -d docbook/dsssl/html.dsl docbook/xml.dcl tides.xml</programlisting>
+    <para>Nothing is written to the standard output, and an engine that
+      says nothing has made the site: four pages here, the style sheet
+      that gives them their look, and two scripts for the search. Open
+      <filename>site/index.html</filename> in a browser. Nothing else is
+      needed, no server and no network.</para>
+    <para>The command names a directory for the pages with
+      <option>-V</option>, as a parameter is given for one run of the
+      printed pages (<xref linkend="parameters-once"/>). The engine
+      makes that directory, under the one it is started in. A book that
+      is made a site more than once says it in a stylesheet of its own
+      instead (<xref linkend="html-own"/>).</para>
+    <note>
+      <para>The output is asked for with <option>-t sgml-html</option>,
+        which a dazzle of 25 December 2026 or newer has. With an older
+        engine there is no such output. Its <option>-t sgml</option>
+        writes the same pages with a fault: every paragraph that begins
+        on a line of its own in the file gets a character at its head
+        that does not belong there.</para>
+    </note>
+  </section>
+
+  <section xml:id="html-pages">
+    <title>What Is a Page</title>
+    <para><indexterm><primary>HTML</primary><secondary>pages, and their names</secondary></indexterm>A book is its first page, with the title, what the back of a
+      printed title page has, and the contents, and then a page for each
+      part, chapter, appendix, preface, glossary, bibliography and
+      index. An article is one page. A set of books is a first page that
+      names its books, and theirs. All pages lie in one
+      directory.</para>
+    <para>Parameters divide a document otherwise and name its pages
+      otherwise. Each is given here for one run, behind the one that
+      names the directory:</para>
+    <screen>@@wlines 16-html/divided.out 1 10@@</screen>
+    <para><code>%html-one-page%</code> makes one page of whatever the
+      document is. <code>%html-section-page-depth%</code> gives sections
+      pages of their own: 1 for the sections of a chapter, 2 for theirs
+      too. <code>%html-root-name%</code> and <code>%html-ext%</code>
+      name the first page and say what the name of a file ends in. The
+      last two runs leave the search out, and then the style sheet too:
+      what is left is the text and nothing else.</para>
+    <section xml:id="html-where">
+      <title>Where the Pages Go, and Where the Pictures Are</title>
+      <para>Without <code>%html-dir%</code> the pages are written where
+        the engine is started: beside the book, or in a directory you
+        made and went into.</para>
+      <screen>@@wlines 16-html/divided.out 11 15@@</screen>
+      <para>For a book without pictures the three ways are one. With
+        pictures they are not. A picture is not copied: a page names it
+        by its address as the document says it, and that address is
+        said from where the <emphasis>document</emphasis> lies. The
+        stylesheets know how far a directory named with
+        <code>%html-dir%</code> is from there and put the way back
+        before the address. They cannot know where the engine was
+        started. The harbour guide has a figure that names
+        <filename>plan.svg</filename> beside it (<xref
+        linkend="parameters-guide"/>):</para>
+      <screen>@@wexp 16-html/pictures.out@@</screen>
+      <para>So name the directory of the pages with
+        <code>%html-dir%</code> and start the engine where the book
+        lies. Where the pages are made in a directory of their own all
+        the same, as the script of the outfit says it in its last lines
+        (<xref linkend="outfit-copy-script"/>), a book with pictures
+        says the way back itself, with <code>%html-media-base%</code>.
+        The same parameter serves a site whose pictures lie somewhere
+        else altogether. The text of a picture's
+        <code>textobject</code>, or its <code>alt</code>, is its
+        <code>alt</code> in the page.</para>
+    </section>
+    <section xml:id="html-names">
+      <title>How the Pages Are Named</title>
+      <para>A page is named by the <code>xml:id</code> of its element:
+        the chapter <code>reading</code> is
+        <filename>reading.html</filename>. An element without an ID is
+        named after the nearest element around it that has one, and its
+        place under that: the second chapter of the book
+        <code>tables</code> has no ID and is
+        <filename>tables-chapter-2.html</filename>, and the second
+        section of <code>reading</code> is the place
+        <literal>reading-section-2</literal> on its page:</para>
+      <screen>@@wlines 16-html/site.out 19 23@@</screen>
+      <para>Such a name stays what it is while the text elsewhere
+        changes. Only something added or taken away before it
+        <emphasis>inside the same element</emphasis> moves it: a third
+        chapter put before the second makes the second
+        <filename>tables-chapter-3.html</filename>, and a link somebody
+        kept to it leads to another chapter. So give an ID to every
+        chapter and appendix of a book you publish, and to every section
+        others will link to. The names of the pages are then yours and
+        stay.</para>
+      <para>The first page is <filename>index.html</filename>. Where an
+        element has that very name as its ID, as the index of this book
+        has, its own name is put behind it:
+        <filename>index-index.html</filename>. Index terms and
+        footnotes are counted through the element with the ID,
+        <literal>reading-indexterm-4</literal>. Every address a page
+        says is said from where the page lies, never from the top of a
+        server, so the directory is read from a disk and under any path
+        of a server:</para>
+      <screen>@@wlines 16-html/site.out 28 28@@</screen>
+    </section>
+  </section>
+
+  <section xml:id="html-around">
+    <title>What Stands Around the Text</title>
+    <para><indexterm><primary>HTML</primary><secondary>around the text of a page</secondary></indexterm>A reader of a printed book has the running head, the page
+      number and the thickness of the pages in the other hand. A page of
+      a site says the same in other ways. Over its text every page
+      has</para>
+    <itemizedlist>
+      <listitem>
+        <para>the pages it stands in, from the first one down to itself,
+          each a link (<code>%html-trail%</code>);</para>
+      </listitem>
+      <listitem>
+        <para>the box of the search (<xref
+          linkend="html-index"/>);</para>
+      </listitem>
+      <listitem>
+        <para>the way to the page before it, the one above it, and the
+          next one;</para>
+      </listitem>
+      <listitem>
+        <para>under its heading, the contents of its own sections
+          (<code>%html-page-toc-depth%</code>), which stand beside the
+          text where the window is wide.</para>
+      </listitem>
+    </itemizedlist>
+    <para>At its foot stand the pages before and behind once more, by
+      their titles (<code>%html-foot-steps%</code>), and a line of your
+      own if you give one (<code>%html-foot-text%</code>). A link at the
+      very top, which only a reader who goes through the page with the
+      keys meets, skips all of it and leads to the text. The four ways
+      are in the head of a page as well, for a browser that offers them
+      of itself. This is the site of the example, page by page, in the
+      order a reader goes through it:</para>
+    <screen>@@wlines 16-html/site.out 4 18@@</screen>
+  </section>
+
+  <section xml:id="html-elements">
+    <title>What an Element Becomes</title>
+    <para>An element of the document becomes the element of HTML that
+      means it: a section a <code>section</code>, a figure a
+      <code>figure</code> with its <code>figcaption</code>, a note an
+      <code>aside</code>, a listing <code>pre</code> and
+      <code>code</code>, a list <code>ul</code>, <code>ol</code> or
+      <code>dl</code>, a table a <code>table</code> with
+      <code>caption</code>, <code>thead</code> and <code>tbody</code>;
+      in a line <code>em</code>, <code>strong</code>,
+      <code>code</code>, <code>kbd</code>, <code>var</code>,
+      <code>cite</code>, <code>a</code>. Each has the name of its DocBook
+      element as its <code>class</code>, with the <code>role</code>
+      beside it, and <code>xml:lang</code> as <code>lang</code>. No table
+      lays anything out and no element says how it looks, but for what
+      the document itself says: the width of a column or a picture, the
+      alignment of a cell, the sign or the first number of a list. The
+      look is the style sheet's (<xref linkend="html-look"/>).</para>
+    <para>Some things a page of paper has and a page of HTML has
+      not, and they are done otherwise:</para>
+    <variablelist>
+      <varlistentry>
+        <term>Footnotes</term>
+        <listitem>
+          <para><indexterm><primary>footnotes</primary><secondary>in HTML</secondary></indexterm>A footnote is called by its number and stands at the end
+            of its page, and each leads to the other. The footnote of a
+            table stands under the table.</para>
+          <screen>@@wlines 16-html/site.out 24 27@@</screen>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>References</term>
+        <listitem>
+          <para>A reference says what it says in print, the label and
+            the title, and is a link. It says no page number: where a
+            template of your own asks for one, nothing stands
+            there.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Listings and tables</term>
+        <listitem>
+          <para>A listing with numbered lines, or with the marks of
+            callouts, has them in a column beside it, outside what is
+            selected and copied. A line that is too long is not broken:
+            the listing scrolls in a box of its own, and so does a table
+            that is wider than the text.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Mathematics</term>
+        <listitem>
+          <para>MathML is written into the page as MathML, which
+            browsers set (<code>%html-mathml%</code>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>The switches for what is in a document for whoever writes it,
+      <code>%show-comments%</code>, <code>%show-annotations%</code> and
+      <code>%show-indexterms%</code>, mean in HTML what they mean on
+      paper (<xref linkend="parameters-shown"/>).</para>
+  </section>
+
+  <section xml:id="html-look">
+    <title>The Look, Light and Dark</title>
+    <para><indexterm><primary>HTML</primary><secondary>look, and a style sheet of your own</secondary></indexterm><indexterm><primary><filename>dazy.css</filename></primary></indexterm><indexterm><primary>light and dark</primary></indexterm>The look of the pages is one style sheet,
+      <filename>dazy.css</filename>, which the stylesheets write beside
+      them. (This chapter says <emphasis>stylesheet</emphasis> for the
+      DSSSL that makes the pages and <emphasis>style sheet</emphasis>,
+      in two words, for the CSS that gives them their look.) It sets a
+      column of text of a readable measure in the faces of the reader's
+      system. It is light or dark as the reader's system is, without a
+      switch on the page. The contents of a page stand beside the text
+      where the window is wide and under the heading where it is not; a
+      narrow screen has one column. The place a link led to is marked.
+      And it has rules for paper: a page printed from the browser has
+      its text and not the bars around it, and the address of a link to
+      the web stands behind the link.</para>
+    <para>Nothing is fetched from anywhere: no font, no script of
+      another site. A site made this way is the files in its directory,
+      and reads the same on a machine without a network.</para>
+    <para>The colours, the measure and the faces are variables at the
+      head of <filename>dazy.css</filename>, once for light and once for
+      dark. To change the look, do not change that file, which the next
+      run writes again. Write a style sheet of your own that says a few
+      of them otherwise, and name it with <code>%html-css-more%</code>
+      (<xref linkend="html-own"/>).</para>
+  </section>
+
+  <section xml:id="html-index">
+    <title>The Index, and the Search</title>
+    <para><indexterm><primary>index</primary><secondary>in HTML</secondary></indexterm>A document with an <code>index</code> has it as a page, made
+      of its index terms and filed exactly as the printed one (<xref
+      linkend="indexing-printed"/>): a line of letters at its head, the
+      entries under their letters, and for each place of a term the
+      title of the section or chapter it stands in, as a link to the
+      term itself. The place that defines stands first and strong. A
+      range leads to its beginning. <quote>see</quote> leads to the entry
+      it names. A name that its term marks up is the element of HTML it
+      is in the text. The index of the tide tables, line by line, with
+      where each place leads:</para>
+    <screen>@@wexp 16-html/index-page.out@@</screen>
+    <section xml:id="html-search">
+      <title>The Box on Every Page</title>
+      <para><indexterm><primary>HTML</primary><secondary>search box</secondary></indexterm>Every page has a box that searches that index. The first
+        letters typed show at once the entries that match, with the
+        lines under them and their places. An entry that
+        <emphasis>begins</emphasis> with what was typed comes first,
+        then one in which a word begins with it, in its own text or in
+        a line under it, then one that has it anywhere; within each the
+        order of the index. Under the entries stand the titles of
+        chapters and sections that match, with their numbers. The
+        example asks the script what the box would show:</para>
+      <screen>@@wexp 16-html/search.out@@</screen>
+      <para>What is typed is compared as the index is filed. Capitals
+        are not told apart, a letter with a mark over it is the plain
+        letter, and the signs before a term are passed over, so
+        <quote>port</quote> finds <option>--port</option> as an entry
+        that begins with it. A sign that is typed counts:
+        <quote>--p</quote> finds the option and not every word with a
+        p. The words beside a name are looked through too. An entry
+        that refers to another shows the places of that one.</para>
+      <para>The keys: <keycap>/</keycap> anywhere on a page goes to the
+        box, <keycap>Down</keycap> and <keycap>Up</keycap> go through
+        what is shown, <keycap>Enter</keycap> goes to the place, and
+        <keycap>Escape</keycap> closes. To a screen reader the box is a
+        list to choose from, and it says how much was found.</para>
+      <para>The entries are a file the stylesheets write beside the
+        pages, <filename>dazy-index.js</filename>, which is read when
+        the box is first used and not before. It is a script that sets
+        one variable, so the search works from a disk, where a page may
+        load a script and may fetch nothing. The script of the box
+        itself is <filename>dazy-search.js</filename>, some five hundred
+        lines without a library. Where scripts are switched off, the box
+        is a link to the index page. A document without index terms has
+        the box for its titles alone. <code>%html-search%</code> and
+        <code>%html-search-titles%</code> switch the box and the titles
+        off.</para>
+    </section>
+  </section>
+
+  <section xml:id="html-own">
+    <title>A Stylesheet of Your Own, and a Style Sheet</title>
+    <para><indexterm><primary>HTML</primary><secondary>stylesheet of your own</secondary></indexterm><indexterm><primary>stylesheet of your own</primary><secondary>for HTML</secondary></indexterm>What a site wants otherwise for good stands in a stylesheet of
+      its own over <filename>html.dsl</filename>. It is written as one
+      over <filename>dazy.dsl</filename> is (<xref
+      linkend="parameters-where"/>), with <literal>html</literal> in the
+      three places where that one says <literal>dazy</literal>. This is
+      <filename>site.dsl</filename>, beside the book of tide
+      tables:</para>
+    <programlisting>@@file 16-html/tides/site.dsl@@</programlisting>
+    <para>It defines four parameters of HTML and one that both sides
+      read, and it has a rule. A rule for HTML makes elements of HTML.
+      The stylesheets have a few procedures for that, and
+      <code>el</code> is the one most rules are written with: the element
+      of HTML of that name for the element of the document at hand, with
+      its DocBook name as the class and its ID as the name of a place.
+      What is said here of <code>command</code> replaces what
+      <filename>html.dsl</filename> says of it.</para>
+    <para>And this is <filename>harbour.css</filename>, the style sheet
+      it names:</para>
+    <programlisting>@@file 16-html/tides/harbour.css@@</programlisting>
+    <para>The stylesheet names the directory of the pages itself, so
+      the command is shorter by that:</para>
+    <screen>@@wexp 16-html/own.out@@</screen>
+    <para>Every page names <filename>harbour.css</filename> behind
+      <filename>dazy.css</filename>, so what it says counts. Its address
+      is written as a page says it: the pages lie in
+      <filename>site/</filename> and the style sheet beside the book,
+      one directory up. Lay it into <filename>site/</filename> and name
+      it without the two dots if the directory of the pages is to be
+      whole in itself. With <code>%html-css-file%</code>
+      <code>#f</code> no <filename>dazy.css</filename> is written or
+      named, and the style sheets of <code>%html-css-more%</code> are
+      the only ones. <code>%html-script-more%</code> names scripts of
+      your own the same way, for what these pages leave out: colours for
+      the words of a listing, for one.</para>
+    <para>A stylesheet over <filename>html.dsl</filename> is read and
+      changed beside the printed pages no more than any other file is:
+      the panel of <xref linkend="adapting-pages"/> shows the stylesheet
+      that sets the pages of the editor.</para>
+  </section>
+
+  <section xml:id="html-param">
+    <title>The Parameters of HTML</title>
+    <para><indexterm class="startofrange" xml:id="ix.htmlparam"><primary>parameters</primary><secondary>of HTML</secondary></indexterm><indexterm><primary>HTML</primary><secondary>parameters</secondary></indexterm>What only HTML has is in a file of its own,
+      <filename>html-param.dsl</filename>. What follows is that file,
+      group by group, as the list of <xref linkend="parameters-list"/>
+      is <filename>param.dsl</filename>: the name of a parameter, what
+      the file says of it, and the line that defines it, with its
+      default. An example holds the list against the file:</para>
+    <screen>@@wexp 16-html/every.out@@</screen>
+@@parameters html-param html-param.dsl HTML:@@
+    <section xml:id="html-read">
+      <title>What HTML Reads of the Other Parameters</title>
+      <para><indexterm class="endofrange" startref="ix.htmlparam"/>Of <filename>param.dsl</filename> (<xref
+        linkend="parameters-list"/>) HTML reads what means the same
+        there:</para>
+      <itemizedlist>
+        <listitem>
+          <para>the numbering and the labels of chapters, sections and
+            formal objects;</para>
+        </listitem>
+        <listitem>
+          <para>what a title page has and in which order
+            (<code>%generate-book-titlepage%</code> and the two
+            lists);</para>
+        </listitem>
+        <listitem>
+          <para>the contents and the lists of titles
+            (<code>%generate-book-toc%</code>,
+            <code>%toc-section-depth%</code>,
+            <code>%generate-book-lot-list%</code>);</para>
+        </listitem>
+        <listitem>
+          <para>where a title stands, over or under its object
+            (<code>%figure-title-after%</code> and those like
+            it);</para>
+        </listitem>
+        <listitem>
+          <para>the numbers of the lines of a listing
+            (<code>%linenumber-mod%</code>,
+            <code>%linenumber-length%</code>);</para>
+        </listitem>
+        <listitem>
+          <para>how the index is filed
+            (<code>%index-file-by-letters%</code>);</para>
+        </listitem>
+        <listitem>
+          <para>the switches for what is in a document for whoever
+            writes it, and <code>%default-language%</code>.</para>
+        </listitem>
+      </itemizedlist>
+      <para>A margin, a font, a size, a colour, what stays on one page:
+        those are the printed pages', and in HTML the style sheet says
+        them. A stylesheet over <filename>html.dsl</filename> that
+        defines one of them is not wrong; nothing reads it.</para>
+    </section>
+  </section>
+
+  <section xml:id="html-not">
+    <title>What Is Not There</title>
+    <itemizedlist>
+      <listitem>
+        <para>The pages of a document lie in one directory, not in
+          several.</para>
+      </listitem>
+      <listitem>
+        <para>The box searches the index and the titles, not the whole
+          text. A book with a thin index has a thin search.</para>
+      </listitem>
+      <listitem>
+        <para>A document that has index terms and no <code>index</code>
+          has no index page. The box finds its entries all the
+          same.</para>
+      </listitem>
+      <listitem>
+        <para>An <code>olink</code> is not resolved.</para>
+      </listitem>
+      <listitem>
+        <para>The words of a listing have no colours. The
+          <code>language</code> of a listing is a class of its
+          <code>code</code>, <literal>language-</literal> and the name,
+          for a script of your own.</para>
+      </listitem>
+      <listitem>
+        <para>Pictures are not copied beside the pages. They are
+          addressed where they lie.</para>
+      </listitem>
+      <listitem>
+        <para>A reference says no page number.</para>
+      </listitem>
+      <listitem>
+        <para>The pages are not those of the DocBook DSSSL Stylesheets
+          1.79 by their names, and none of the parameters of their HTML
+          side is taken over.</para>
+      </listitem>
+      <listitem>
+        <para>The application does not make or show these pages. They
+          are made by the engine in a terminal.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+</chapter>

@@ -28,7 +28,7 @@ const HERE = fileURLToPath(new URL('.', import.meta.url));
 const TYPES = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css' };
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 // the keys a driver names: [code, virtual key, text]
-const KEYS = { Enter: ['Enter', 13, '\r'], End: ['End', 35], Home: ['Home', 36], ArrowLeft: ['ArrowLeft', 37], ArrowUp: ['ArrowUp', 38], ArrowRight: ['ArrowRight', 39], ArrowDown: ['ArrowDown', 40], Backspace: ['Backspace', 8], Escape: ['Escape', 27] };
+const KEYS = { Enter: ['Enter', 13, '\r'], End: ['End', 35], Home: ['Home', 36], ArrowLeft: ['ArrowLeft', 37], ArrowUp: ['ArrowUp', 38], ArrowRight: ['ArrowRight', 39], ArrowDown: ['ArrowDown', 40], Backspace: ['Backspace', 8], Escape: ['Escape', 27], F2: ['F2', 113] };
 // Alt 1, Ctrl 2, Meta 4, Shift 8; the key of the commands is Meta on a Mac
 export const COMMAND = process.platform === 'darwin' ? 4 : 2;
 
@@ -134,6 +134,22 @@ export const helpers = page => ({
     const frame = document.querySelectorAll('.dazy-page')[box.page].getBoundingClientRect();
     const k = dazy.view.scale * 96 / 72 / 1000;
     return { x: frame.left + (box.x + box.width / 2) * k, y: frame.top + (box.top + box.height / 2) * k };
+  })()`),
+  // the same with its page brought into sight first (not with `still`),
+  // and the point so far across the text (0 its beginning, 1 the end of
+  // its last box)
+  seen: (text, across = 0.5, still = false) => page.evaluate(`(async () => {
+    await dazy.view.run(() => dazy.editor.find(${JSON.stringify(text)}, { exact: true }));
+    const boxes = await dazy.editor.selection_boxes(), box = boxes[${across === 1 ? 'boxes.length - 1' : '0'}];
+    const sheet = document.querySelectorAll('.dazy-page')[box.page];
+    const k = dazy.view.scale * 96 / 72 / 1000;
+    const y = () => sheet.getBoundingClientRect().top + (box.top + box.height / 2) * k;
+    if (!${still}) {
+      sheet.scrollIntoView({ block: 'start' });
+      document.scrollingElement.scrollBy(0, y() - innerHeight / 2);
+      await new Promise(done => setTimeout(done, 200));
+    }
+    return { x: sheet.getBoundingClientRect().left + (box.x + box.width * ${across}) * k, y: y() };
   })()`),
   // the part of the document a pattern finds, on one line
   xml: pattern => page.evaluate(`dazy.core.xml().then(xml => (xml.replace(/\\s*\\n\\s*/g, ' ').match(${pattern}) ?? ['(no match)'])[0])`),

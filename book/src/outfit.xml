@@ -23,7 +23,7 @@
     <title>What Is in It</title>
     <para><indexterm><primary>outfit for DocBook</primary><secondary>what is in it</secondary></indexterm>A copy is one directory, by habit <filename>docbook/</filename>
       beside the document. At its top lie</para>
-    <screen>@@wlines 12-outfit/lay.out 14 14@@</screen>
+    <screen>@@wlines 12-outfit/lay.out 16 16@@</screen>
     <variablelist>
       <varlistentry>
         <term><filename>dazy.dtd</filename></term>
@@ -60,12 +60,19 @@
       <varlistentry>
         <term><filename>dsssl/</filename></term>
         <listitem>
-          <para><indexterm><primary>stylesheets for DocBook</primary></indexterm>The dazy stylesheets for DocBook: the main file
-            <filename>dazy.dsl</filename>, the files it is made of, the
-            two stylesheets over it that serve as examples, and their
-            <filename>README.md</filename>. <xref linkend="pages"/>,
-            <xref linkend="parameters"/> and <xref linkend="adapting"/>
-            are about them.</para>
+          <para><indexterm><primary>stylesheets for DocBook</primary></indexterm>The dazy stylesheets for DocBook. They have two main
+            files: <filename>dazy.dsl</filename> for the pages that are
+            edited and printed, and <filename>html.dsl</filename> for
+            pages of HTML. Beside them lie the files the two are made
+            of, many of them read by both; the style sheet and the
+            script that <filename>html.dsl</filename> writes beside its
+            pages, <filename>dazy.css</filename> and
+            <filename>dazy-search.js</filename>; two stylesheets over
+            <filename>dazy.dsl</filename> that serve as examples; and
+            their <filename>README.md</filename>. <xref
+            linkend="pages"/>, <xref linkend="parameters"/> and <xref
+            linkend="adapting"/> are about the printed pages, <xref
+            linkend="html"/> about those of HTML.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -93,8 +100,8 @@
       </varlistentry>
     </variablelist>
     <para>Nothing of the editor is among these files. A book with its
-      copy prints with the engine alone, on a machine that has never seen
-      dazy.</para>
+      copy prints with the engine alone, and is made a site with it, on
+      a machine that has never seen dazy.</para>
   </section>
 
   <section xml:id="outfit-copy">
@@ -107,10 +114,12 @@
         the directory the copy is to lie in. Run in the directory of the
         harbour guide (<xref linkend="parameters-guide"/>), with the
         path of the script shortened here:</para>
-      <screen>@@wlines 12-outfit/lay.out 1 12@@</screen>
+      <screen>@@wlines 12-outfit/lay.out 1 14@@</screen>
       <para>It says what it wrote, how a document is set with the copy
-        in a terminal, how a document names its document type there,
-        and how a book is arranged around its copy: the document, a
+        in a terminal and how it is made pages of HTML (<xref
+        linkend="html-where"/> has a word to add to that line for a
+        book with pictures), how a document names its document type
+        there, and how a book is arranged around its copy: the document, a
         stylesheet of its own beside it where it wants one, the copy
         one directory down, and nothing of the book's laid into the
         copy. The directory of the guide is then</para>
@@ -130,7 +139,7 @@ docbook/
         printed, is set with it and opened by the editor. A document
         that names its document type by the public identifier alone is
         set too, through the copy's catalogue:</para>
-      <screen>@@wlines 12-outfit/lay.out 27 29@@</screen>
+      <screen>@@wlines 12-outfit/lay.out 29 31@@</screen>
     </section>
     <section xml:id="outfit-copy-application">
       <title>In the Application</title>
@@ -191,14 +200,14 @@ docbook/
     <para><indexterm><primary>outfit for DocBook</primary><secondary>stamp</secondary></indexterm><filename>dazy.outfit</filename> is a small text file that is
       copied with the outfit. It says which outfit a copy is, and by it
       a copy is known to be unchanged:</para>
-    <screen>@@wlines 12-outfit/lay.out 15 21@@</screen>
+    <screen>@@wlines 12-outfit/lay.out 17 23@@</screen>
     <para>The version is a number that counts up, one for every outfit
       that differs from the one before. Under it stands every file of
       the outfit with a checksum of its text. A line end counts the same
       whether it is one character or two, so that a checkout which
       converts line ends has changed nothing. The script reads the stamp
       when it is asked what lies in a directory:</para>
-    <screen>@@wlines 12-outfit/lay.out 22 26@@</screen>
+    <screen>@@wlines 12-outfit/lay.out 24 28@@</screen>
   </section>
 
   <section xml:id="outfit-changed">
@@ -239,9 +248,9 @@ docbook/
         which it takes away. The example makes a newer outfit beside
         the one of the repository (one file changed, one more, one
         less), stamps it, and lays it over the copy of a book:</para>
-      <screen>@@wlines 12-outfit/newer.out 3 21@@</screen>
+      <screen>@@wlines 12-outfit/newer.out 3 23@@</screen>
       <para>An older outfit does not write over a newer copy:</para>
-      <screen>@@wlines 12-outfit/newer.out 22 24@@</screen>
+      <screen>@@wlines 12-outfit/newer.out 24 26@@</screen>
       <para>A book in a repository of its own takes a newer outfit as
         one commit: the stamp and the files that differ.</para>
     </section>
@@ -314,7 +323,11 @@ docbook/
     <para>Everything that makes the chapters or runs the examples of
       the book does the same when the copy is not there. The index at
       the end of the book, its title page and the footnotes at the foot
-      of some of its pages are the outfit's work.</para>
+      of some of its pages are the outfit's work; how the index was
+      made is told in <xref linkend="indexing-rule"/>. The same
+      directory makes the book a site, with the command of <xref
+      linkend="html-command"/> and <filename>dazy-book.xml</filename>
+      in the place of the document.</para>
   </section>
 
   <section xml:id="outfit-not">

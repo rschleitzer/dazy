@@ -18,6 +18,11 @@ what the example files and the recorded outputs hold.
                                    and in it a list -- the names a comment
                                    stands over, what the comment says, the
                                    definitions as a listing
+  @@parameters <id> <file> [<word>]@@
+                                   the same of another file of parameters
+                                   there (html-param.dsl); a group whose name
+                                   begins with <word> ("HTML:") is titled
+                                   without it
   @@readme <heading>@@             a section of docbook/dsssl/README.md, by
                                    its heading: its paragraphs, lists and
                                    tables as DocBook
@@ -81,10 +86,11 @@ def filed(name):
     return f'<indexterm><primary><code>{esc(name)}</code></primary></indexterm>'
 
 
-def parameters(prefix):
-    """param.dsl as sections: a section for each of its groups (a comment
-    line of equal signs or dashes with the group's name), and in it a
-    list: the names a comment stands over, what the comment says, and the
+def parameters(prefix, name='param.dsl', drop=''):
+    """A file of parameters (param.dsl) as sections: a section for each of
+    its groups (a comment line of equal signs or dashes with the group's
+    name -- without `drop` where it begins with that), and in it a list:
+    the names a comment stands over, what the comment says, and the
     definitions as they are written."""
     out, title, said, defines, para = [], None, [], [], []
     def flush_para():
@@ -102,7 +108,7 @@ def parameters(prefix):
             return
         names = [m.group(1) for line in defines for m in [re.match(r'\(define \(?([^\s()]+)', line)] if m]
         if not names:
-            raise SystemExit('param.dsl: lines that define nothing: ' + defines[0])
+            raise SystemExit(name + ': lines that define nothing: ' + defines[0])
         if not out[-1].startswith(('    <variablelist>', '      </varlistentry>')):
             out.append('    <variablelist>')
         out.append('      <varlistentry>')
@@ -118,17 +124,20 @@ def parameters(prefix):
         if out and out[-1].startswith('      </varlistentry>'):
             out.append('    </variablelist>')
     seen = set()
-    for line in sheets('param.dsl').split('\n'):
+    for line in sheets(name).split('\n'):
         head = re.match(r';; (?:={4,}|-{5,}) *(.+?) *$', line)
         if head:
             flush_group()
             close_list()
             if title is not None:
                 out.append('  </section>')
-            title = titled(head.group(1))
-            slug = re.sub(r'[^a-z]+', '-', head.group(1).lower()).strip('-')
+            group = head.group(1)
+            if drop and group.startswith(drop):
+                group = group[len(drop):].strip()
+            title = titled(group)
+            slug = re.sub(r'[^a-z]+', '-', group.lower()).strip('-')
             if slug in seen:
-                raise SystemExit('param.dsl has two groups called ' + head.group(1))
+                raise SystemExit(name + ' has two groups called ' + head.group(1))
             seen.add(slug)
             out.append(f'  <section xml:id="{prefix}-{slug}">')
             out.append(f'    <title>{esc(title)}</title>')
@@ -154,12 +163,12 @@ def parameters(prefix):
         else:
             flush_para()
             if title is None:
-                raise SystemExit('param.dsl defines before its first group: ' + line)
+                raise SystemExit(name + ' defines before its first group: ' + line)
             defines.append(line.rstrip())
     flush_group()
     close_list()
     if title is None:
-        raise SystemExit('param.dsl has no group (a comment line of equal signs or dashes with its name)')
+        raise SystemExit(name + ' has no group (a comment line of equal signs or dashes with its name)')
     out.append('  </section>')
     return '\n'.join(out)
 
@@ -274,7 +283,7 @@ def directive(m):
             lines = lines[int(a) - 1:int(b)]
         return esc(folded('\n'.join(lines)))
     if kind == 'parameters':
-        return parameters(arg)
+        return parameters(*arg.split(' '))
     if kind == 'readme':
         return readme(arg)
     if kind == 'file':
