@@ -1,6 +1,6 @@
 <chapter xml:id="editor-api">
   <title>The Editor Without a Screen</title>
-  <para>Everything an author does to a text is a command of the
+  <para><indexterm><primary>commands of the editor</primary><secondary>by name, from a program</secondary></indexterm>Everything an author does to a text is a command of the
     <code>Editor</code> by name, and every command can be given from a
     program as well as from a key. The editor needs no browser: it runs
     under node, which is how it is tested and how the examples of this
@@ -10,8 +10,7 @@
 
   <section xml:id="editor-api-node">
     <title>An Editor Under Node</title>
-    <indexterm><primary>node, the editor under</primary></indexterm>
-    <para>The memo of <xref linkend="setup-example"/> again, in a
+    <para><indexterm><primary>Editor (class)</primary><secondary>under node</secondary></indexterm>The memo of <xref linkend="setup-example"/> again, in a
       directory <filename>memo</filename> beside the built pieces:</para>
     <programlisting>import { readFileSync, writeFileSync } from 'node:fs';
 import { MemoryFiles } from './wasi.mjs';
@@ -77,7 +76,6 @@ refused: true {"how":"element","name":"em","takes":["text"]}
 
   <section xml:id="editor-api-make">
     <title>Making an Editor</title>
-    <indexterm><primary>Editor</primary></indexterm>
     <programlisting>new Editor({ core, engine, prolog, stylesheet, declaration, work, arguments, …handles })</programlisting>
     <informaltable>
       <tgroup cols="2">
@@ -89,7 +87,7 @@ refused: true {"how":"element","name":"em","takes":["text"]}
         </thead>
         <tbody>
           <row>
-            <entry><code>core</code><indexterm><primary>core</primary></indexterm>, <code>engine</code><indexterm><primary>engine</primary></indexterm></entry>
+            <entry><code>core</code>, <code>engine</code></entry>
             <entry>The two libraries, each made with its files (<xref linkend="pieces-files"/>).</entry>
           </row>
           <row>
@@ -97,25 +95,25 @@ refused: true {"how":"element","name":"em","takes":["text"]}
             <entry>What stands before the document element, given to the engine with every setting; <code>prolog_of(text)</code> cuts it from a file's text. A property too: set it anew when the file was read again.</entry>
           </row>
           <row>
-            <entry><code>stylesheet</code><indexterm><primary>stylesheet</primary></indexterm></entry>
+            <entry><code>stylesheet</code></entry>
             <entry>The stylesheet's path among the engine's files.</entry>
           </row>
           <row>
-            <entry><code>declaration</code><indexterm><primary>declaration</primary></indexterm></entry>
+            <entry><code>declaration</code></entry>
             <entry>The SGML declaration read before the document, <filename>xml.dcl</filename> for XML; empty for none.</entry>
           </row>
           <row>
-            <entry><code>work</code><indexterm><primary>work</primary></indexterm></entry>
+            <entry><code>work</code></entry>
             <entry>The engine's directory the editor writes the document into; <filename>/work</filename> unless said.</entry>
           </row>
           <row>
-            <entry><code>arguments</code><indexterm><primary>arguments</primary></indexterm></entry>
+            <entry><code>arguments</code></entry>
             <entry>More arguments for every run of the engine, as the program dazzle takes them.</entry>
           </row>
         </tbody>
       </tgroup>
     </informaltable>
-    <para>Every other option is a handle, with the name and the form it
+    <para><indexterm><primary>Editor (class)</primary><secondary>options</secondary></indexterm>Every other option is a handle, with the name and the form it
       has in a handles file (<xref linkend="handles"/>):
       <code>paragraph</code>, <code>enter</code>, <code>verbatim</code>,
       <code>line_break</code>, <code>blocks</code>, <code>marks</code>,
@@ -136,12 +134,12 @@ refused: true {"how":"element","name":"em","takes":["text"]}
       <literal>bar</literal> is the application's own.</para>
     <section xml:id="editor-api-modes">
       <title>Three Switches: <code>stops</code>, <code>exact</code> and <code>written</code></title>
-      <para>All three are off unless given, and all were added for the
+      <para><indexterm><primary>Editor (class)</primary><secondary>switches</secondary></indexterm>All three are off unless given, and all were added for the
         application, which switches them on. The first two change what a
         step of the caret is, so decide early.</para>
       <variablelist>
         <varlistentry>
-          <term><code>stops</code><indexterm><primary>stops</primary></indexterm></term>
+          <term><code>stops</code><indexterm significance="preferred"><primary>stops (switch of the editor)</primary></indexterm></term>
           <listitem>
             <para>Off, a step out of a paragraph goes into the next one,
               as in a word processor. On, it rests at the place between
@@ -151,7 +149,7 @@ refused: true {"how":"element","name":"em","takes":["text"]}
           </listitem>
         </varlistentry>
         <varlistentry>
-          <term><code>exact</code><indexterm><primary>exact</primary></indexterm></term>
+          <term><code>exact</code><indexterm significance="preferred"><primary>exact (switch of the editor)</primary></indexterm></term>
           <listitem>
             <para>Where an element in a line begins or ends, one point of
               the page is several places of the document. Off, the caret
@@ -165,7 +163,7 @@ refused: true {"how":"element","name":"em","takes":["text"]}
           </listitem>
         </varlistentry>
         <varlistentry>
-          <term><code>written</code><indexterm><primary>written</primary></indexterm></term>
+          <term><code>written</code><indexterm><primary>written (switch of the editor)</primary></indexterm></term>
           <listitem>
             <para>An element that comes and goes as a whole and has no
               character of its own, a reference for example, shows text
@@ -196,7 +194,7 @@ refused: true {"how":"element","name":"em","takes":["text"]}
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>description</code><indexterm><primary>description</primary></indexterm>, <code>geometry</code><indexterm><primary>geometry</primary></indexterm></term>
+        <term><code>description</code>, <code>geometry</code></term>
         <listitem>
           <para>The pages as the engine described them last
             (<literal>description.pages</literal>, what
@@ -217,7 +215,7 @@ refused: true {"how":"element","name":"em","takes":["text"]}
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>settle()</code><indexterm><primary>settle()</primary></indexterm>, <code>loose</code><indexterm><primary>loose</primary></indexterm></term>
+        <term><code>settle()</code><indexterm significance="preferred"><primary>settle()</primary></indexterm>, <code>loose</code></term>
         <listitem>
           <para>With an engine that keeps its pages:
             <code>loose</code> is true while the pages are those of keys
@@ -250,7 +248,7 @@ refused: true {"how":"element","name":"em","takes":["text"]}
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>on_set</code><indexterm><primary>on_set</primary></indexterm>, <code>hurry</code><indexterm><primary>hurry</primary></indexterm>, <code>stale</code><indexterm><primary>stale</primary></indexterm>, <code>changed</code><indexterm><primary>changed</primary></indexterm></term>
+        <term><code>on_set</code>, <code>hurry</code>, <code>stale</code>, <code>changed</code></term>
         <listitem>
           <para>What a view hangs on the editor; a
             <code>View</code> sets the first two itself.
@@ -264,7 +262,7 @@ refused: true {"how":"element","name":"em","takes":["text"]}
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>settings</code><indexterm><primary>settings</primary></indexterm>, <code>keys</code><indexterm><primary>keys</primary></indexterm>, <code>changes</code><indexterm><primary>changes</primary></indexterm></term>
+        <term><code>settings</code>, <code>keys</code>, <code>changes</code></term>
         <listitem>
           <para>Counters: how often the whole document was set, a key
             from the pages kept, and a change with what the engine
@@ -272,7 +270,7 @@ refused: true {"how":"element","name":"em","takes":["text"]}
         </listitem>
       </varlistentry>
     </variablelist>
-    <para>A setting the engine refuses throws an error whose message
+    <para><indexterm><primary>revoke()</primary></indexterm>A setting the engine refuses throws an error whose message
       begins <quote>the engine did not set</quote> and goes on with the
       engine's own messages (<xref linkend="stylesheet-refuses"/>). The
       document has changed then and the pages have not.
@@ -285,7 +283,7 @@ refused: true {"how":"element","name":"em","takes":["text"]}
 
   <section xml:id="editor-api-caret">
     <title>The Caret and the Selection</title>
-    <para>The selection is two places, the anchor and the caret. A place
+    <para><indexterm><primary>selection</primary><secondary>in a page of your own</secondary></indexterm>The selection is two places, the anchor and the caret. A place
       is <literal>{ holder, at }</literal>: a node of the core and an
       offset in the units of its content, a character of its own text
       counting one and a child element one. Every movement takes
@@ -432,13 +430,13 @@ refused: true {"how":"element","name":"em","takes":["text"]}
       the clipboard carries what the handles call bold, italic and
       underline, bullets and numbers, and knows nothing of the document
       type.</para>
-    <para>Two switches of the editor change what the clipboard holds,
-      and the application sets both. With <code>flowed</code><indexterm><primary>flowed</primary></indexterm>
+    <para><indexterm><primary>clipboard</primary><secondary>switches of a page of your own</secondary></indexterm>Two switches of the editor change what the clipboard holds,
+      and the application sets both. With <code>flowed</code><indexterm><primary>flowed (switch of the editor)</primary></indexterm>
       what is copied as text is as the page sets it: a run of white
       space of the file is one space, none stands at the ends of a
       paragraph, and an element that comes and goes as a whole and holds
       no text, a reference, is the text the page shows for it. With
-      <code>carries</code><indexterm><primary>carries</primary></indexterm>
+      <code>carries</code><indexterm><primary>carries (switch of the editor)</primary></indexterm>
       code, text set low and text set high come in and go out as the
       marks <literal>code</literal>, <literal>sub</literal> and
       <literal>sup</literal> of the handles, and the text of a link
@@ -721,15 +719,14 @@ refused: true {"how":"element","name":"em","takes":["text"]}
 
   <section xml:id="editor-api-refusals">
     <title>Refusals</title>
-    <indexterm><primary>refused commands</primary><secondary>reasons</secondary></indexterm>
-    <para>A command that the document does not take answers false and
+    <para><indexterm><primary>refused commands</primary></indexterm>A command that the document does not take answers false and
       changes nothing. The reason is the core's:</para>
     <programlisting>const before = await core.refusals();
 if (!await editor.enter() &amp;&amp; await core.refusals() !== before) {
   const { reason, detail, node, missed } = await core.refusal();
   …
 }</programlisting>
-    <para><code>refusals()</code> counts, so that asked before and after
+    <para><indexterm><primary>refusal()</primary></indexterm><code>refusals()</code> counts, so that asked before and after
       a command it says whether <code>refusal()</code> is of that
       command: false is also the answer of a command that had nothing to
       do. <code>reason</code> is one of <code>REFUSED</code>; the two
@@ -753,8 +750,7 @@ if (!await editor.enter() &amp;&amp; await core.refusals() !== before) {
 
   <section xml:id="editor-api-order">
     <title>One Command After the Other</title>
-    <indexterm><primary>commands</primary><secondary>one after the other</secondary></indexterm>
-    <para>Every method that asks the libraries is asynchronous, and a
+    <para><indexterm><primary>commands of the editor</primary><secondary>one after the other</secondary></indexterm><indexterm significance="preferred"><primary>run()</primary></indexterm>Every method that asks the libraries is asynchronous, and a
       command is several questions. Two commands running into each other
       find the caret where the first has not put it yet. Under node a
       program that awaits every call never sees this. In a page keys,
@@ -777,7 +773,7 @@ await view.run(async () => { path = await editor.path(); });</programlisting>
 
   <section xml:id="editor-api-files">
     <title>Files</title>
-    <para><code>file_split(node, name)</code>,
+    <para><indexterm><primary>chapter files</primary><secondary>in a page of your own</secondary></indexterm><code>file_split(node, name)</code>,
       <code>file_join(node)</code>, <code>file_rename(node, name)</code>
       and <code>file_proposed(node)</code> make an element a file of its
       own, undo that, rename the file, and propose a name. They answer 0

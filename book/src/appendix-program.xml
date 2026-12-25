@@ -1,6 +1,6 @@
 <appendix xml:id="program">
   <title>The Local Program</title>
-  <para>The application is a page and a small program that serves it and
+  <para><indexterm significance="preferred"><primary>program</primary></indexterm><indexterm><primary>dazy (the program)</primary><see>program</see></indexterm>The application is a page and a small program that serves it and
     is its hands on the directories you open. This appendix is the
     reference for that program: how it is installed, how it is built,
     its arguments and options, the files it reads and keeps, the
@@ -9,9 +9,7 @@
 
   <section xml:id="program-install">
     <title>Installing It</title>
-    <indexterm><primary>installing</primary><secondary>the program</secondary></indexterm>
-    <indexterm><primary>release</primary></indexterm>
-    <para>The application is handed out built: an archive for each
+    <para><indexterm><primary>releases</primary></indexterm>The application is handed out built: an archive for each
       system hangs on a release of the repository, and a script
       installs the one of your machine. On macOS and Linux:</para>
     <screen><userinput>curl -fsSL https://raw.githubusercontent.com/rschleitzer/dazy/main/install.sh | sh</userinput></screen>
@@ -22,7 +20,6 @@
 
     <section xml:id="program-install-systems">
       <title>The Systems There Is an Archive For</title>
-      <indexterm><primary>systems</primary></indexterm>
       <informaltable>
         <tgroup cols="3">
           <thead>
@@ -56,7 +53,7 @@
           </tbody>
         </tgroup>
       </informaltable>
-      <para>An archive is named
+      <para><indexterm><primary>installing</primary><secondary>systems</secondary></indexterm>An archive is named
         <filename>dazy-<replaceable>day</replaceable>-<replaceable>commit</replaceable>-<replaceable>system</replaceable>.tar.gz</filename>
         (<filename>.zip</filename> for Windows), after the day and the
         commit of the release, and has a file of the same name ending in
@@ -68,7 +65,7 @@
 
     <section xml:id="program-install-does">
       <title>What the Script Does</title>
-      <para>In this order, and it stops at the first step that
+      <para><indexterm><primary>installing</primary><secondary>what the script does</secondary></indexterm>In this order, and it stops at the first step that
         fails:</para>
       <orderedlist>
         <listitem>
@@ -113,26 +110,25 @@
         <filename>VERSION</filename> names the day and the commit of the
         release; <userinput>dazy --version</userinput> says its first
         line.</para>
-      <indexterm><primary>--version</primary></indexterm>
-      <para>Three variables of the environment change what the script
+      <para><indexterm><primary>environment variables</primary></indexterm>Three variables of the environment change what the script
         does.</para>
       <variablelist>
         <varlistentry>
-          <term><indexterm><primary>DAZY_PREFIX</primary></indexterm><code>DAZY_PREFIX</code></term>
+          <term><code>DAZY_PREFIX</code></term>
           <listitem>
             <para>The directory to install into, in place of
               <filename>.dazy</filename> in your home directory.</para>
           </listitem>
         </varlistentry>
         <varlistentry>
-          <term><indexterm><primary>DAZY_VERSION</primary></indexterm><code>DAZY_VERSION</code></term>
+          <term><indexterm significance="preferred"><primary>DAZY_VERSION</primary></indexterm><code>DAZY_VERSION</code></term>
           <listitem>
             <para>The release to take, by its name; without it, the
               newest.</para>
           </listitem>
         </varlistentry>
         <varlistentry>
-          <term><indexterm><primary>DAZY_INSTALL_BASE</primary></indexterm><code>DAZY_INSTALL_BASE</code></term>
+          <term><code>DAZY_INSTALL_BASE</code></term>
           <listitem>
             <para>Where the archives and their checksums lie, in place
               of the releases of the repository: a directory of the
@@ -146,9 +142,7 @@
 
     <section xml:id="program-install-newer">
       <title>A Newer Release, an Older One, and None</title>
-      <indexterm><primary>installing</primary><secondary>a newer release</secondary></indexterm>
-      <indexterm><primary>uninstalling</primary></indexterm>
-      <para>The script run again takes the newest release, and
+      <para><indexterm><primary>installing</primary><secondary>newer or older release</secondary></indexterm><indexterm><primary>DAZY_VERSION</primary></indexterm>The script run again takes the newest release, and
         <code>DAZY_VERSION</code> names any other:</para>
       <screen>@@wexp 26-program/3-newer.out@@</screen>
       <para>What is installed is touched only when the new archive has
@@ -157,7 +151,7 @@
         something else, and a damaged newer one over an older one that
         is installed:</para>
       <screen>@@wexp 26-program/4-refused.out@@</screen>
-      <para>To remove the program, give the script the word
+      <para><indexterm><primary>installing</primary><secondary>removing the program</secondary></indexterm><indexterm><primary>uninstalling</primary><see>installing</see></indexterm>To remove the program, give the script the word
         <userinput>uninstall</userinput> (the line that installs, ending
         in <userinput>| sh -s -- uninstall</userinput>); on Windows set
         <code>DAZY_UNINSTALL</code> to <literal>1</literal> before the
@@ -171,9 +165,7 @@
 
     <section xml:id="program-install-lacking">
       <title>A Release Without an Archive for Your System</title>
-      <indexterm><primary>release</primary><secondary>without an archive for a system</secondary></indexterm>
-      <indexterm><primary>installing</primary><secondary>no archive for this system</secondary></indexterm>
-      <para>The program is built on a machine of each system. Where
+      <para><indexterm><primary>installing</primary><secondary>no archive for this system</secondary></indexterm>The program is built on a machine of each system. Where
         none was to be had for one of them on the day of a release,
         the release comes out without that system and gets its
         archive later, under the name it would have had. In between,
@@ -206,9 +198,7 @@
 
     <section xml:id="program-install-hand">
       <title>By Hand, and Not Signed</title>
-      <indexterm><primary>signing</primary></indexterm>
-      <indexterm><primary>checksum</primary></indexterm>
-      <para>The archives can be fetched without the script, from the
+      <para><indexterm><primary>installing</primary><secondary>by hand, and not signed</secondary></indexterm>The archives can be fetched without the script, from the
         releases of the repository
         (<uri>https://github.com/rschleitzer/dazy/releases</uri>).
         Compare the archive with its <filename>.sha256</filename>,
@@ -234,7 +224,7 @@
 
     <section xml:id="program-install-run">
       <title>What Was Run for This Book, and What Was Not</title>
-      <para>The examples above ran the script for macOS and Linux with
+      <para><indexterm><primary>releases</primary></indexterm>The examples above ran the script for macOS and Linux with
         a stand-in archive, on one machine. That every archive of a
         release installs and works on its system is not shown here; it
         is held by the workflow that makes a release, in the repository
@@ -256,10 +246,7 @@
 
   <section xml:id="program-build">
     <title>Building It</title>
-    <indexterm><primary>building</primary><secondary>the program</secondary></indexterm>
-    <indexterm><primary>Scaly</primary></indexterm>
-    <indexterm><primary>wasi-sdk</primary></indexterm>
-    <para>The program is built from the source of dazy and of dazzle,
+    <para><indexterm><primary>building</primary><secondary>the program</secondary></indexterm>The program is built from the source of dazy and of dazzle,
       which lie side by side, with one script:</para>
     <screen><userinput>git clone https://github.com/rschleitzer/dazzle.git
 git clone https://github.com/rschleitzer/dazy.git
@@ -277,7 +264,7 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
       <userinput>app/build.sh --page <replaceable>directory</replaceable></userinput>
       the page alone: the page is WebAssembly and JavaScript, the same
       for every system, and only the program is built for each.</para>
-    <para>The build needs these things on the machine.</para>
+    <para><indexterm><primary>environment variables</primary></indexterm>The build needs these things on the machine.</para>
     <variablelist>
       <varlistentry>
         <term>Scaly</term>
@@ -295,7 +282,7 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
       <varlistentry>
         <term>The source of dazzle</term>
         <listitem>
-          <para>The typesetting engine, checked out beside the source of
+          <para><indexterm><primary>language server for DSSSL</primary></indexterm>The typesetting engine, checked out beside the source of
             dazy, at the commit the file <filename>tools/pins</filename>
             of dazy names or a newer one. Two things are
             taken from it. The parser: after cloning dazy, make
@@ -347,12 +334,9 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
       names and stops at others, so that every archive of a release is
       built from the same sources; the file <filename>VERSION</filename>
       in an archive says them.</para>
-    <indexterm><primary>tools/release.sh</primary></indexterm>
-    <indexterm><primary>tools/pins</primary></indexterm>
     <section xml:id="program-release">
       <title>What a Release Is Made Of, and Where</title>
-      <indexterm><primary>release</primary><secondary>how one is made</secondary></indexterm>
-      <para>The workflow of the repository runs that script on several
+      <para><indexterm significance="preferred"><primary>releases</primary></indexterm>The workflow of the repository runs that script on several
         machines. One of them, a Linux machine, builds what is the same
         for every system: the page, the archive with the editor for a
         web page of your own
@@ -389,7 +373,6 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
 
   <section xml:id="program-arguments">
     <title>Arguments and Options</title>
-    <indexterm><primary>dazy (the program)</primary><secondary>arguments and options</secondary></indexterm>
     <screen><userinput>dazy [--port <replaceable>n</replaceable>] [--fonts <replaceable>directory</replaceable>]... [--no-fonts]
      [--dictionary <replaceable>language</replaceable>=<replaceable>path</replaceable>]... [--hyphenation <replaceable>directory</replaceable>]...
      [--page <replaceable>directory</replaceable>]
@@ -398,7 +381,7 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
       <varlistentry>
         <term><replaceable>directory</replaceable></term>
         <listitem>
-          <para>The directory to open. Without one the program starts
+          <para><indexterm class="startofrange" xml:id="ix.progargs"><primary>program</primary><secondary>arguments and options</secondary></indexterm><indexterm><primary>command line</primary><see>program, arguments and options</see></indexterm>The directory to open. Without one the program starts
             with the page of what there is to open.</para>
         </listitem>
       </varlistentry>
@@ -426,7 +409,7 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
       <varlistentry>
         <term><option>--fonts</option><indexterm><primary>--fonts (option)</primary></indexterm> <replaceable>directory</replaceable></term>
         <listitem>
-          <para>Take the font files of this directory in place of those
+          <para><indexterm><primary>fonts</primary><secondary>where the program looks</secondary></indexterm>Take the font files of this directory in place of those
             that lie where the system keeps its fonts. May be given more
             than once.</para>
         </listitem>
@@ -442,7 +425,7 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
         <term><option>--dictionary</option><indexterm><primary>--dictionary (option)</primary></indexterm>
           <replaceable>language</replaceable>=<replaceable>path</replaceable></term>
         <listitem>
-          <para>A spelling dictionary for a language:
+          <para><indexterm><primary>dictionaries</primary></indexterm>A spelling dictionary for a language:
             <replaceable>path</replaceable> without its endings, so that
             <literal>de=/dictionaries/de_DE</literal> reads
             <filename>/dictionaries/de_DE.aff</filename> and
@@ -471,7 +454,7 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
       <varlistentry>
         <term><option>--version</option></term>
         <listitem>
-          <para>Say what this program is, and end: the first line of the
+          <para><indexterm><primary>--version (option)</primary></indexterm>Say what this program is, and end: the first line of the
             file <filename>VERSION</filename> beside it, which an archive
             of a release has, or that it was built from its
             sources.</para>
@@ -493,12 +476,11 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
       with its page (<filename>dazy.cmd</filename> on Windows), and
       takes the same arguments.</para>
     <para>The program prints the address to open and runs until it is
-      stopped:</para>
+      stopped:<indexterm class="endofrange" startref="ix.progargs"/></para>
     <screen><computeroutput>dazy: http://127.0.0.1:52117/</computeroutput></screen>
     <section xml:id="program-running">
       <title>When a Program Already Runs</title>
-      <indexterm><primary>dazy (the program)</primary><secondary>when one already runs</secondary></indexterm>
-      <para>A program started without <option>--port</option> writes
+      <para><indexterm><primary>program</primary><secondary>when one already runs</secondary></indexterm>A program started without <option>--port</option> writes
         down, for you alone to read, where it listens. A later
         <command>dazy</command>, also without <option>--port</option>,
         finds it. Given a directory, it hands the directory to the
@@ -510,13 +492,12 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
 
   <section xml:id="program-files">
     <title>The Files It Reads and Keeps</title>
-    <indexterm><primary>configuration</primary></indexterm>
     <variablelist>
       <varlistentry>
-        <term><filename>.dazy/settings.json</filename><indexterm><primary>.dazy/settings.json</primary></indexterm> in an open
+        <term><filename>.dazy/settings.json</filename> in an open
           directory</term>
         <listitem>
-          <para>What the directory is opened with:
+          <para><indexterm><primary>settings</primary><secondary>of a directory</secondary></indexterm><indexterm><primary>files</primary><secondary>the program reads and keeps</secondary></indexterm>What the directory is opened with:
             <literal>document</literal>, <literal>stylesheet</literal>,
             <literal>declaration</literal>, each a path from the
             directory. Read with every opening; written when a stylesheet
@@ -541,10 +522,10 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><filename>settings.json</filename><indexterm><primary>settings.json</primary></indexterm> in your configuration
+        <term><filename>settings.json</filename> in your configuration
           directory</term>
         <listitem>
-          <para>Your own settings, read by the program:
+          <para><indexterm><primary>settings</primary><secondary>your own</secondary></indexterm><indexterm significance="preferred"><primary>configuration directory</primary></indexterm>Your own settings, read by the program:
             <literal>{"dictionaries": {"de": "/path/to/de_DE"}, "hyphenation": ["/path/to/patterns"]}</literal>
             names dictionaries of the machine and directories of
             patterns, each behind those named at the start;
@@ -557,19 +538,18 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><filename>directories</filename><indexterm><primary>directories</primary></indexterm> and
+        <term><filename>directories</filename> and
           <filename>instance</filename> in your configuration
           directory</term>
         <listitem>
-          <para>Kept by the program: the twenty directories opened last,
+          <para><indexterm><primary>directory</primary><secondary>opened last</secondary></indexterm>Kept by the program: the twenty directories opened last,
             and where the running program listens.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
         <term>The fonts of the machine</term>
         <listitem>
-          <indexterm><primary>fonts</primary><secondary>where the program looks</secondary></indexterm>
-          <para>Read, never written, from where each system keeps them.
+          <para><indexterm><primary>fonts</primary><secondary>where the program looks</secondary></indexterm>Read, never written, from where each system keeps them.
             On macOS: <filename>/System/Library/Fonts</filename>,
             <filename>/Library/Fonts</filename> and
             <filename>~/Library/Fonts</filename>. On Linux:
@@ -591,8 +571,7 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
 
   <section xml:id="program-address">
     <title>The Address of the Page</title>
-    <indexterm><primary>address of the page</primary></indexterm>
-    <para>The address the program prints can be given parameters, behind
+    <para><indexterm significance="preferred"><primary>address of the page</primary></indexterm>The address the program prints can be given parameters, behind
       a question mark and joined with <literal>&amp;</literal>:</para>
     <variablelist>
       <varlistentry>
@@ -655,10 +634,9 @@ app/build.sh <replaceable>directory</replaceable></userinput></screen>
 
   <section xml:id="program-safety">
     <title>What It Answers and What It Reaches</title>
-    <indexterm><primary>safety</primary></indexterm>
     <itemizedlist>
       <listitem>
-        <para>The program listens on 127.0.0.1 alone and answers only a
+        <para><indexterm significance="preferred"><primary>security of the program</primary></indexterm>The program listens on 127.0.0.1 alone and answers only a
           request that names this machine by that address. A page of
           another site is not answered, also if it has a name of its own
           resolve to this machine.</para>

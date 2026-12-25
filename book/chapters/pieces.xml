@@ -9,16 +9,13 @@
 
   <section xml:id="pieces-overview">
     <title>Two Libraries and Some Modules</title>
-    <indexterm><primary>core.wasm</primary></indexterm>
-    <indexterm><primary>engine.wasm</primary></indexterm>
-    <indexterm><primary>modules of the editor</primary></indexterm>
-    <para>Two pieces are WebAssembly, built from other languages; the rest
+    <para><indexterm><primary>modules of the editor</primary></indexterm>Two pieces are WebAssembly, built from other languages; the rest
       is JavaScript modules without dependencies.</para>
     <variablelist>
       <varlistentry>
         <term>The core, <filename>core.wasm</filename></term>
         <listitem>
-          <para>Holds the document. It parses the file with its DTD, keeps
+          <para><indexterm significance="preferred"><primary>core (the library that holds the document)</primary></indexterm>Holds the document. It parses the file with its DTD, keeps
             the tree, takes every change as a step that the DTD accepts
             or refuses, keeps the history for undo, the caret and the
             selection as places that move with the text, the words that
@@ -30,7 +27,7 @@
       <varlistentry>
         <term>The engine, <filename>engine.wasm</filename></term>
         <listitem>
-          <para>Sets the pages: dazzle, the same program that writes the
+          <para><indexterm><primary>engine</primary><secondary>in a page of your own</secondary></indexterm>Sets the pages: dazzle, the same program that writes the
             PDF, built as a library. <filename>engine.mjs</filename> holds
             it as <code>Engine</code>, which sets the whole document every
             time, or as <code>Session</code>, which keeps what it made
@@ -105,8 +102,7 @@
 
   <section xml:id="pieces-build">
     <title>Getting the Pieces</title>
-    <indexterm><primary>building</primary><secondary>the pieces</secondary></indexterm>
-    <para>From the source of dazy, with the tools named in <xref
+    <para><indexterm><primary>building</primary><secondary>the pieces</secondary></indexterm>From the source of dazy, with the tools named in <xref
       linkend="program-build"/>:</para>
     <screen><userinput>web/build.sh <replaceable>directory</replaceable></userinput></screen>
     <para>writes <filename>core.wasm</filename> and beside it
@@ -135,7 +131,7 @@
 
   <section xml:id="pieces-files">
     <title>The Files of a Document</title>
-    <para>Neither library reads from a server or a disk. Each is given a
+    <para><indexterm><primary>files</primary><secondary>in a page of your own</secondary></indexterm>Neither library reads from a server or a disk. Each is given a
       file system in memory, a <code>MemoryFiles</code> of
       <filename>wasi.mjs</filename>, made from an object of paths and
       bytes, and reads what lies there. The page fetches the files, or
@@ -150,7 +146,7 @@
         <para>its DTD, with every file the DTD refers to;</para>
       </listitem>
       <listitem>
-        <para>for XML, the SGML declaration for XML,
+        <para><indexterm><primary>SGML declaration</primary></indexterm>for XML, the SGML declaration for XML,
           <filename>xml.dcl</filename>: the parser of both libraries is an
           SGML parser, and this file tells it how XML is written;</para>
       </listitem>
@@ -170,8 +166,7 @@
 
   <section xml:id="pieces-page">
     <title>The Smallest Page</title>
-    <indexterm><primary>page of your own</primary><secondary>the smallest</secondary></indexterm>
-    <para>A page for the memo of <xref linkend="setup-example"/>. The
+    <para><indexterm><primary>page of your own</primary><secondary>smallest</secondary></indexterm>A page for the memo of <xref linkend="setup-example"/>. The
       HTML gives the view an element to fill, and the style sheet says
       how the few things the view makes look:</para>
     <programlisting>&lt;!doctype html&gt;
@@ -256,7 +251,7 @@ globalThis.dazy = { core, engine, editor, view };</programlisting>
       <varlistentry>
         <term>The environment of the engine</term>
         <listitem>
-          <para><literal>SP_ENCODING: 'XML'</literal> and
+          <para><indexterm><primary>environment variables</primary></indexterm><indexterm><primary>fonts</primary><secondary>in a page of your own</secondary></indexterm><literal>SP_ENCODING: 'XML'</literal> and
             <literal>SP_CHARSET_FIXED: 'YES'</literal> tell the parser in
             the engine that the characters of a document are Unicode and
             that a file is encoded as XML says it is.
@@ -272,7 +267,7 @@ globalThis.dazy = { core, engine, editor, view };</programlisting>
       <varlistentry>
         <term><code>prolog_of</code></term>
         <listitem>
-          <para>The core holds the document element. What stands before
+          <para><indexterm><primary>prolog</primary></indexterm><indexterm><primary>prolog_of()</primary></indexterm>The core holds the document element. What stands before
             it in the file (the XML declaration, the document type
             declaration, comments) the editor must give the engine with
             every setting, and <code>prolog_of</code> cuts it from the
@@ -312,8 +307,7 @@ globalThis.dazy = { core, engine, editor, view };</programlisting>
 
   <section xml:id="pieces-engines">
     <title>An Engine That Keeps Its Pages</title>
-    <indexterm><primary>Session (an engine that keeps its pages)</primary></indexterm>
-    <para><code>Engine</code> sets the whole document for every key. For a
+    <para><indexterm><primary>engine</primary><secondary>that keeps its pages</secondary></indexterm><indexterm><primary>Session (class)</primary></indexterm><code>Engine</code> sets the whole document for every key. For a
       memo that is the simplest and fast enough: a few milliseconds a
       key for some pages. For a book it is not, and
       <filename>engine.mjs</filename> has a second class with the same
@@ -323,7 +317,7 @@ globalThis.dazy = { core, engine, editor, view };</programlisting>
       that differ, has a key set from the pages kept, and a change that
       is more than text set with what the engine kept (<xref
       linkend="stylesheet-keys"/>).</para>
-    <para>The price is one duty. After keys set from the pages kept, the
+    <para><indexterm><primary>setting the pages</primary><secondary>in a page of your own</secondary></indexterm><indexterm><primary>settle()</primary></indexterm>The price is one duty. After keys set from the pages kept, the
       pages may be behind in what the stylesheet makes elsewhere of the
       new text, and the editor says so in <code>editor.loose</code>. The
       page decides when the hand rests and then calls
@@ -345,7 +339,7 @@ globalThis.dazy = { core, engine, editor, view };</programlisting>
 
   <section xml:id="pieces-second">
     <title>A Second Page: Hints, a Bar, the Path</title>
-    <para>The memo's document type has hints (<xref linkend="hints"/>).
+    <para><indexterm><primary>page of your own</primary><secondary>second, with a bar and the path</secondary></indexterm>The memo's document type has hints (<xref linkend="hints"/>).
       A page can let them make the handles, and add a bar and the path.
       The HTML gets two more elements, <literal>bar</literal> and
       <literal>path</literal>, before the pages; the module
@@ -461,7 +455,7 @@ globalThis.dazy = { core, engine, editor, view };</programlisting>
       marked, finding, the menu of a word, and fields that are filled
       through a line of input. It is some two hundred lines and uses
       only what a page of your own would use.</para>
-    <para>The application's page, <filename>app/page/local.mjs</filename>,
+    <para><indexterm><primary>application</primary></indexterm>The application's page, <filename>app/page/local.mjs</filename>,
       is the editor of the first part of this book: the same modules,
       with the engine in a worker, the fonts of the machine, the files of
       a directory read and written through its local program, and
@@ -470,8 +464,7 @@ globalThis.dazy = { core, engine, editor, view };</programlisting>
 
   <section xml:id="pieces-stable">
     <title>What You Can Rely On</title>
-    <indexterm><primary>interfaces</primary><secondary>what you can rely on</secondary></indexterm>
-    <para>The modules have no version of their own and no promise of
+    <para><indexterm><primary>page of your own</primary><secondary>what it can rely on</secondary></indexterm>The modules have no version of their own and no promise of
       compatibility written down anywhere; they are in the state of the
       program. What the source does show is how the application's needs
       were added: as options that are off unless given, as listeners

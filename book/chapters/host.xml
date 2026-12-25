@@ -1,6 +1,6 @@
 <chapter xml:id="host">
   <title>Documents, Rules and Files of a Host</title>
-  <para>A <firstterm>host</firstterm>, in this book, is whatever page
+  <para><indexterm><primary>host</primary><see>page of your own</see></indexterm><indexterm><primary>embedding the editor</primary><see>page of your own</see></indexterm>A <firstterm>host</firstterm>, in this book, is whatever page
     embeds the editor. Such a page usually owns the document: it decides
     which parts the user may change, fills fields with values of its own,
     and stores the result where it sees fit. This chapter describes what
@@ -37,7 +37,7 @@
     <para>where <filename>terms.xml</filename> holds the one
       paragraph</para>
     <programlisting>&lt;p fixed="yes"&gt;This notice is given under section 4 of the agreement.&lt;/p&gt;</programlisting>
-    <para>The host wants this: head and foot are not the user's to
+    <para><indexterm><primary>examples of this book</primary><secondary>notice</secondary></indexterm>The host wants this: head and foot are not the user's to
       change, nor is a paragraph marked <literal>fixed</literal>; a
       <code>field</code> is one thing, never edited letter by letter; the
       host fills fields, also in the head; and the user writes the body
@@ -48,8 +48,7 @@
 
   <section xml:id="host-rules">
     <title>Rules: Locked and Whole</title>
-    <indexterm><primary>rules of a host</primary></indexterm>
-    <para>Rules are given to the core after the document is opened, and
+    <para><indexterm><primary>page of your own</primary><secondary>rules</secondary></indexterm><indexterm><primary>core (the library that holds the document)</primary></indexterm>Rules are given to the core after the document is opened, and
       again whenever it is opened anew:</para>
     <programlisting>import { LOCKED, ATOMIC } from './core.mjs';
 
@@ -57,15 +56,15 @@ await core.protect(LOCKED, 'head');
 await core.protect(LOCKED, 'foot');
 await core.protect(LOCKED, 'p', 'fixed', 'yes');
 await core.protect(ATOMIC, 'field');</programlisting>
-    <para><code>protect(kind, name, attribute, value)</code> makes a rule
+    <para><indexterm><primary>protect()</primary></indexterm><code>protect(kind, name, attribute, value)</code> makes a rule
       for the elements of a name, or with an empty name for any element,
       that have an attribute of a value, or with no attribute named for
       all of them.</para>
     <variablelist>
       <varlistentry>
-        <term><code>LOCKED</code><indexterm><primary>LOCKED</primary></indexterm></term>
+        <term><code>LOCKED</code></term>
         <listitem>
-          <para>Nothing in such an element changes by a command of the
+          <para><indexterm><primary>locked elements</primary></indexterm>Nothing in such an element changes by a command of the
             user. Typing into the head of the notice answers false, and
             the reason is <literal>REFUSED.PROTECTED</literal>. The
             caret goes there, text is selected and copied there; it is
@@ -73,9 +72,9 @@ await core.protect(ATOMIC, 'field');</programlisting>
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><code>ATOMIC</code><indexterm><primary>ATOMIC</primary></indexterm></term>
+        <term><code>ATOMIC</code></term>
         <listitem>
-          <para>Such an element comes and goes as a whole. A step of the
+          <para><indexterm><primary>whole elements</primary></indexterm>Such an element comes and goes as a whole. A step of the
             caret crosses it, a click on its text selects it, it is a
             word of its own to a double click, what is typed over it
             takes its place, <keycap>Backspace</keycap> behind it takes
@@ -89,7 +88,7 @@ await core.protect(ATOMIC, 'field');</programlisting>
       element around it goes as a whole (−1 for none). The handles file
       of the application has two entries that do nothing else than make
       such rules by name (<xref linkend="handles-whole"/>).</para>
-    <para>A rule may depend on the pages. An element a stylesheet leaves
+    <para><indexterm><primary>index terms</primary><secondary>whole while not shown</secondary></indexterm>A rule may depend on the pages. An element a stylesheet leaves
       out where it stands, an index term, is best a whole; the same
       element shown there by a switch of the stylesheet is text to type
       into. <code>editor.shows(name)</code><indexterm><primary>shows()</primary></indexterm>
@@ -112,14 +111,13 @@ await editor.set();                                  // a step given to the core
 
   <section xml:id="host-fields">
     <title>Fields</title>
-    <indexterm><primary>fields</primary></indexterm>
-    <para>A field is an element that comes and goes as a whole and whose
+    <para><indexterm significance="preferred"><primary>fields (filled by a host)</primary></indexterm>A field is an element that comes and goes as a whole and whose
       content the host decides.</para>
     <variablelist>
       <varlistentry>
         <term>A click on one</term>
         <listitem>
-          <para>The view tells a page that listens:
+          <para><indexterm><primary>atom_at()</primary></indexterm>The view tells a page that listens:
             <code>on_atom({ node, x, y, keyboard })</code>, for a plain
             click on the field and for <keycap>F2</keycap> or
             <keycap>Alt</keycap>+<keycap>Enter</keycap> with the caret at
@@ -185,8 +183,7 @@ await editor.fill(tenant, 'Ada Lovelace');           // in the locked head</prog
 
   <section xml:id="host-islands">
     <title>Islands</title>
-    <indexterm><primary>islands</primary></indexterm>
-    <para>An island is a part of the document that is written as a text
+    <para><indexterm significance="preferred"><primary>islands</primary></indexterm>An island is a part of the document that is written as a text
       of its own. With the caret in one, <quote>the beginning of the
       document</quote>, <quote>the end</quote> and <quote>select
       everything</quote> mean the island. The option
@@ -198,8 +195,7 @@ await editor.fill(tenant, 'Ada Lovelace');           // in the locked head</prog
 
   <section xml:id="host-prolog">
     <title>What Stands Before the Document Element</title>
-    <indexterm><primary>prolog</primary></indexterm>
-    <para>The core holds the document element and what is in it. The XML
+    <para><indexterm significance="preferred"><primary>prolog</primary></indexterm>The core holds the document element and what is in it. The XML
       declaration, the document type declaration with its internal
       subset, and comments before the document element are kept in two
       ways. For setting, the editor is given them as text
@@ -213,7 +209,7 @@ await editor.fill(tenant, 'Ada Lovelace');           // in the locked head</prog
 
   <section xml:id="host-files">
     <title>The Files</title>
-    <para>A document is written as the files it was read from. The core
+    <para><indexterm><primary>files</primary><secondary>written as they were read</secondary></indexterm><indexterm><primary>files</primary><secondary>in a page of your own</secondary></indexterm>A document is written as the files it was read from. The core
       keeps for every node what stood in its file, so that a document
       which was not changed is written byte for byte as it was read,
       every file of it, and one that was changed differs where it was
@@ -256,7 +252,7 @@ await editor.fill(tenant, 'Ada Lovelace');           // in the locked head</prog
         </tbody>
       </tgroup>
     </informaltable>
-    <para>Saving is then</para>
+    <para><indexterm><primary>saving</primary><secondary>in a page of your own</secondary></indexterm>Saving is then</para>
     <programlisting>await editor.rest();
 if ((await core.source()).held) {
   for (let file = 0, count = await core.file_count(); file &lt; count; file++)
@@ -283,7 +279,7 @@ if ((await core.source()).held) {
       the indentation as they were.</para>
     <section xml:id="host-files-not">
       <title>Files That Cannot Be Kept</title>
-      <para>The files are held for XML in UTF-8 whose entities hold no
+      <para><indexterm><primary>files</primary><secondary>that cannot be kept</secondary></indexterm>The files are held for XML in UTF-8 whose entities hold no
         markup (an entity that is text, or a file, is held), and where no
         file is read twice. Of any other document
         <code>source()</code> says why and where, and the document is
@@ -297,7 +293,7 @@ if ((await core.source()).held) {
     </section>
     <section xml:id="host-files-parts">
       <title>Parts as Files of Their Own</title>
-      <para><code>editor.file_split(node, name)</code> makes an element a
+      <para><indexterm><primary>chapter files</primary><secondary>in a page of your own</secondary></indexterm><indexterm><primary>file_split()</primary></indexterm><indexterm><primary>file_join()</primary></indexterm><indexterm><primary>file_rename()</primary></indexterm><code>editor.file_split(node, name)</code> makes an element a
         file of its own, named from where the document lies;
         <code>editor.file_join(node)</code> ends that;
         <code>editor.file_rename(node, name)</code> names the file anew;
@@ -309,7 +305,7 @@ if ((await core.source()).held) {
         called if the host set it; whatever the host keeps by the number
         of a file it counts anew there. What lies under an old name is
         the host's to move or remove.</para>
-      <para><code>core.file_include(holder, at, name)</code> prepares the
+      <para><indexterm><primary>file_include()</primary></indexterm><code>core.file_include(holder, at, name)</code> prepares the
         opposite of a split, a file that lies there made a part of the
         document. The core has not read that file, so it only says the
         files as they would be,
@@ -319,7 +315,7 @@ if ((await core.source()).held) {
     </section>
     <section xml:id="host-files-changed">
       <title>A File That Changed Outside</title>
-      <para>The editor does not watch anything. A host that learns that
+      <para><indexterm><primary>files</primary><secondary>changed under the editor</secondary></indexterm>The editor does not watch anything. A host that learns that
         a file changed writes the new bytes into the files of both
         libraries (<code>core.files.write(path, bytes)</code>,
         <code>engine.files.write(path, bytes)</code>) and then either
@@ -336,8 +332,7 @@ if ((await core.source()).held) {
 
   <section xml:id="host-long">
     <title>Long Sessions</title>
-    <indexterm><primary>long sessions</primary></indexterm>
-    <para>The core keeps every step for undo, and what a step replaced
+    <para><indexterm><primary>memory, in long sessions</primary></indexterm><indexterm><primary>compact()</primary></indexterm>The core keeps every step for undo, and what a step replaced
       stays in its memory. <code>core.compact(keep)</code> moves the
       document onto fresh memory with the last <code>keep</code> groups
       that can be taken back (100 unless said) and drops the rest;
@@ -352,8 +347,7 @@ if ((await core.source()).held) {
 
   <section xml:id="host-stable">
     <title>What a Host Can Rely On</title>
-    <indexterm><primary>interfaces</primary><secondary>what a host can rely on</secondary></indexterm>
-    <para>Nothing in the source promises compatibility, and this section
+    <para><indexterm><primary>page of your own</primary><secondary>what it can rely on</secondary></indexterm>Nothing in the source promises compatibility, and this section
       cannot either. It says what the source and its tests show today
       about which parts a page that embeds the editor can build on, and
       which were made for the application and may still move with
@@ -423,7 +417,7 @@ if ((await core.source()).held) {
         </listitem>
       </varlistentry>
     </variablelist>
-    <para>Two rules of use belong here because breaking them looks like
+    <para><indexterm><primary>commands of the editor</primary><secondary>one after the other</secondary></indexterm>Two rules of use belong here because breaking them looks like
       a bug of the editor. Give every command through
       <code>view.run</code> (<xref linkend="editor-api-order"/>). And
       before you write the document anywhere, call

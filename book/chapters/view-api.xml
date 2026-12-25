@@ -8,10 +8,9 @@
 
   <section xml:id="view-make">
     <title>Making a View</title>
-    <indexterm><primary>View</primary></indexterm>
     <programlisting>const view = new View(editor, container, { scale, bytes_of, label, page_label, announce, roles, blocks_wait, patience });
 await view.refresh();</programlisting>
-    <para><code>container</code> is an element of your page. The view
+    <para><indexterm><primary>View (class)</primary><secondary>options</secondary></indexterm><code>container</code> is an element of your page. The view
       puts into it a frame for every page of the document with a canvas
       in it, the caret, the text area that takes the keys, and an element
       that is read out when it changes. It makes the container positioned
@@ -28,37 +27,37 @@ await view.refresh();</programlisting>
         </thead>
         <tbody>
           <row>
-            <entry><code>scale</code><indexterm><primary>scale</primary></indexterm></entry>
+            <entry><code>scale</code></entry>
             <entry>How large a page is drawn: 1 is the size of the paper at 96 pixels an inch; 1.5 unless said.</entry>
           </row>
           <row>
-            <entry><code>bytes_of</code><indexterm><primary>bytes_of</primary></indexterm></entry>
+            <entry><code>bytes_of</code></entry>
             <entry>A function from a path to the bytes of a font or an image file the pages name, or null. The canvas draws with the file the engine set with; without it a font is whatever the browser has under its name.</entry>
           </row>
           <row>
-            <entry><code>label</code><indexterm><primary>label</primary></indexterm>, <code>page_label</code><indexterm><primary>page_label</primary></indexterm></entry>
+            <entry><code>label</code>, <code>page_label</code></entry>
             <entry>The name of the text area, and of a page (a function of the page's number and the number of pages), for programs that read the screen. <quote>Document</quote> and <quote>Page 2 of 7</quote> unless said.</entry>
           </row>
           <row>
-            <entry><code>announce</code><indexterm><primary>announce</primary></indexterm></entry>
+            <entry><code>announce</code></entry>
             <entry>A function that makes the words read out for what only the looks of the page say; null for silence. See <xref linkend="view-reader"/>.</entry>
           </row>
           <row>
-            <entry><code>roles</code><indexterm><primary>roles</primary></indexterm></entry>
+            <entry><code>roles</code></entry>
             <entry>What elements are that the pages do not say: <literal>{ title: { heading: 1 } }</literal>, as in the handles (<xref linkend="handles-screen"/>).</entry>
           </row>
           <row>
-            <entry><code>blocks_wait</code><indexterm><primary>blocks_wait</primary></indexterm></entry>
+            <entry><code>blocks_wait</code></entry>
             <entry>How many milliseconds after a page was set its text is written beside it for screen readers; 300, and 0 for at once.</entry>
           </row>
           <row>
-            <entry><code>patience</code><indexterm><primary>patience</primary></indexterm></entry>
+            <entry><code>patience</code></entry>
             <entry>In a run of commands that does not end (a key held down) the screen is brought up to date every so many milliseconds; 1500.</entry>
           </row>
         </tbody>
       </tgroup>
     </informaltable>
-    <para>Of the view itself a page uses: <code>run(command)</code>
+    <para><indexterm><primary>run()</primary></indexterm>Of the view itself a page uses: <code>run(command)</code>
       (<xref linkend="editor-api-order"/>), <code>refresh()</code>,
       <code>input</code> (the text area: give it the focus back after a
       button of yours took a click, with
@@ -72,7 +71,7 @@ await view.refresh();</programlisting>
 
   <section xml:id="view-listen">
     <title>What a Page Listens To</title>
-    <para>Each of these is a property of the view that a page sets to a
+    <para><indexterm><primary>View (class)</primary><secondary>listeners</secondary></indexterm>Each of these is a property of the view that a page sets to a
       function. All are null to begin with, and for most of them the
       view leaves the key or the click to the browser while nobody
       listens.</para>
@@ -147,7 +146,7 @@ await view.refresh();</programlisting>
       them.</para>
     <section xml:id="view-links">
       <title>Following Links</title>
-      <para>A view follows links only when told:</para>
+      <para><indexterm><primary>View (class)</primary><secondary>links followed</secondary></indexterm>A view follows links only when told:</para>
       <programlisting>view.links = true;
 view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener'); };</programlisting>
       <para>Then a click with the command key goes where the link at
@@ -162,8 +161,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
 
   <section xml:id="view-keys">
     <title>The Keys the View Takes</title>
-    <indexterm><primary>keys</primary><secondary>taken by the view</secondary></indexterm>
-    <para>The view takes the keys of <xref linkend="keys"/> at its text
+    <para><indexterm><primary>keys</primary><secondary>taken by the view</secondary></indexterm>The view takes the keys of <xref linkend="keys"/> at its text
       area: the arrows with their larger steps, <keycap>Home</keycap>,
       <keycap>End</keycap>, the page keys, <keycap>Backspace</keycap>,
       <keycap>Delete</keycap>, <keycap>Enter</keycap>, in a table and in
@@ -186,7 +184,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
 
   <section xml:id="view-bars">
     <title>Two Bars</title>
-    <para>Both are functions that fill an element of your page with
+    <para><indexterm><primary>bar</primary><secondary>in a page of your own</secondary></indexterm>Both are functions that fill an element of your page with
       buttons and push a function into <code>told</code>, which keeps the
       buttons' state up to date when your <code>on_change</code> calls it
       (<xref linkend="pieces-second"/>).</para>
@@ -231,7 +229,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
   <section xml:id="view-path">
     <title>The Path</title>
     <programlisting>const path = path_bar(element, editor, view, told, { asked, used, selected, over, tips });</programlisting>
-    <para>The row that names the elements the caret is in, from the
+    <para><indexterm><primary>path</primary></indexterm><indexterm><primary>path_bar()</primary></indexterm>The row that names the elements the caret is in, from the
       document element down, with <guibutton>insert …</guibutton> for
       the catalogue of the caret (<filename>path.mjs</filename>). The
       pointer over a name draws that element's extent on the pages; a
@@ -250,23 +248,23 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
         </thead>
         <tbody>
           <row>
-            <entry><code>asked</code><indexterm><primary>asked</primary></indexterm></entry>
+            <entry><code>asked</code><indexterm><primary>asked (handle)</primary></indexterm></entry>
             <entry><literal>{ element: [attribute, …] }</literal>: attributes an element is asked for when it comes in although its declaration does not demand them.</entry>
           </row>
           <row>
-            <entry><code>used</code><indexterm><primary>used</primary></indexterm></entry>
+            <entry><code>used</code></entry>
             <entry>In a card, an attribute the document uses on elements of that name has its field at once and offers the values it has in the document.</entry>
           </row>
           <row>
-            <entry><code>selected</code><indexterm><primary>selected</primary></indexterm></entry>
+            <entry><code>selected</code></entry>
             <entry>Where one element is all that is selected, the row names it behind those it is in.</entry>
           </row>
           <row>
-            <entry><code>over</code><indexterm><primary>over</primary></indexterm></entry>
+            <entry><code>over</code></entry>
             <entry>An element that takes text and is asked for attributes is laid over what is selected with them, in one step.</entry>
           </row>
           <row>
-            <entry><code>tips</code><indexterm><primary>tips</primary></indexterm></entry>
+            <entry><code>tips</code></entry>
             <entry>The tips of the document type, from <code>tips_of</code>.</entry>
           </row>
         </tbody>
@@ -275,7 +273,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
     <para><code>used</code>, <code>selected</code>, <code>over</code>
       and <code>tips</code> were added for the application and are off
       unless given; the sample page gives <code>asked</code>
-      alone. What the function returns is
+      alone. <indexterm><primary>card of an element</primary></indexterm>What the function returns is
       for the page: <code>asks(name)</code>, <code>take(anchor, name)</code>,
       <code>here()</code> and <code>card_at({ x, y })</code>, which opens
       the card of the element at the caret where the pointer is. The
@@ -325,7 +323,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
 
   <section xml:id="view-hints">
     <title>Hints, Tips and Icons</title>
-    <para><filename>hints.mjs</filename> reads the hints of a document
+    <para><indexterm><primary>hints_of()</primary></indexterm><filename>hints.mjs</filename> reads the hints of a document
       type from a core that has the document open; <xref
       linkend="hints-reference"/> has the vocabulary.</para>
     <programlisting>await core.open('memo.xml', { declaration: 'xml.dcl' });
@@ -350,8 +348,7 @@ const icons = icons_of(hints, handles);      // of icons.mjs</programlisting>
 
   <section xml:id="view-reader">
     <title>For Programs That Read the Screen</title>
-    <indexterm><primary>screen readers</primary><secondary>what the view tells</secondary></indexterm>
-    <para>A canvas says nothing to a screen reader. The view says the
+    <para><indexterm><primary>screen readers</primary><secondary>what the view tells</secondary></indexterm>A canvas says nothing to a screen reader. The view says the
       document three ways beside it.</para>
     <itemizedlist>
       <listitem>
