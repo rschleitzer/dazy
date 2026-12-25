@@ -819,6 +819,115 @@ def main():
     marked = {mark[0] for page in got for mark in page['marks']}
     check({0, 1, 2, 3, 4} <= marked, f'the paragraphs without content at the end of a chapter have no place ({sorted(marked)})')
 
+    # ---- an olink into a book of the same set leads there, as a reference does
+    olinked = os.path.join(work, 'more-olink.xml')
+    with open(olinked, 'w') as out:
+        out.write('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE set SYSTEM "dazy.dtd">\n'
+                  '<set xmlns="http://docbook.org/ns/docbook" version="5.2"><title>Two</title>\n'
+                  '<book xml:id="north"><title>North</title><chapter><title>Ice</title>\n'
+                  '<para>See <olink targetdoc="south" targetptr="floes"/>, <olink targetdoc="south">the other book</olink>, '
+                  '<olink targetdoc="north" targetptr="floes"/> and <olink targetdoc="elsewhere" targetptr="floes"/>.</para></chapter></book>\n'
+                  '<book xml:id="south"><title>South</title><chapter xml:id="floes"><title>Floes</title><para>Text.</para></chapter></book>\n</set>\n')
+    got = pages(of=olinked)
+    said = [squeezed(line[0]) for page in got for line in lines(page)]
+    line = next((text for text in said if text.startswith('See')), '')
+    linked = sum(1 for page in got if any(squeezed(text[0]).startswith('See') for text in lines(page)) for op in page['ops'] if op[0] == 'link')
+    check(line == squeezed('See Chapter 1, the other book, north: floes and elsewhere: floes.') and linked == 2,
+          f'an olink into a book of the same set is what a reference to its place says and leads there; one to a place that is not in the book it names, or to another document, is what it names: {line!r}, {linked} links')
+
+    # ---- a part counts within its book, and a reference says the same
+    parted = os.path.join(work, 'more-parts.xml')
+    with open(parted, 'w') as out:
+        out.write('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE set SYSTEM "dazy.dtd">\n'
+                  '<set xmlns="http://docbook.org/ns/docbook" version="5.2"><title>Three</title>\n'
+                  + ''.join(f'<book><title>Book {b}</title>\n'
+                            + ''.join(f'<part xml:id="p{b}{n}"><title>Part {b}{n}</title><chapter><title>Chapter {b}{n}</title>'
+                                      f'<para>See <xref linkend="p31"/> and <xref linkend="p12"/>.</para></chapter></part>\n' for n in (1, 2))
+                            + '</book>\n' for b in (1, 2, 3))
+                  + '</set>\n')
+    got = pages(of=parted)
+    said = [squeezed(line[0]) for page in got for line in lines(page)]
+    labels = [text.split('.')[0] for text in said if text.startswith('Part') and text[-2:].isdigit() and '.Part' in text]
+    check(labels == ['PartI', 'PartII'] * 3,
+          f'a part counts within its book -- in a set of three books of two parts each every book has its Part I and Part II: {labels}')
+    check(said.count(squeezed('See Part I and Part II.')) == 6,
+          f'a reference to a part says the number its heading has: {[text for text in said if text.startswith("See")][:1]}')
+    check(any(text.startswith(squeezed('Part I. Part 31.')) for text in said) and not any(text.startswith(squeezed('Part V. Part 31')) for text in said),
+          'the contents say a part by the number it has in its book')
+
+    # ---- a line of the contents whose title fills its measure: the page
+    # number stays with the dots, at the right edge
+    long_titles = os.path.join(work, 'more-long.xml')
+    with open(long_titles, 'w') as out:
+        out.write('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE book SYSTEM "dazy.dtd">\n'
+                  '<book xmlns="http://docbook.org/ns/docbook" version="5.2"><title>Long Titles</title>\n')
+        for n in range(60, 110):
+            words = []
+            while len(' '.join(words)) < n:
+                words.append(['tide', 'harbour', 'of', 'the', 'water', 'light', 'at'][len(words) % 7])
+            title = ' '.join(words)[:n].rstrip()
+            out.write(f'<chapter><title>T{n} {title}</title><para>Text.</para><figure><title>F{n} {title}</title><para>x</para></figure></chapter>\n')
+        out.write('</book>\n')
+    got = pages('(define %generate-book-lot-list% (list "figure"))', of=long_titles)
+    alone, second, lines_seen = [], 0, 0
+    for n, page in enumerate(got):
+        on_page = lines(page)
+        if not any('.....' in text for text, ops in on_page):
+            continue
+        left = min(ops[0][1] for text, ops in on_page)
+        for text, ops in on_page:
+            if '.....' in text or text.isdigit():
+                lines_seen += 1
+            # (the folio stands in the middle or at the outer edge; a number of the contents at the left of the text)
+            if text.isdigit() and ops[0][1] <= left + 30000 and len(got) > 3 and 60000 < ops[0][2] < 760000:
+                alone.append((n + 1, text))
+            if '.....' in text and not text.startswith(('Chapter', 'T', 'F')) and not text[0].isdigit():
+                second += 1
+    check(lines_seen >= 80 and not alone,
+          f'a line of the contents or of a list of figures whose title fills the measure does not put its page number alone at the left of the next line: {alone[:6]} of {lines_seen} lines')
+    check(second >= 4, f'where the dots and the number have no room behind a title, its last word goes to the next line with them: {second} such lines')
+
+    # ---- the index of a book set as one flow begins a page: its heading
+    # is not alone at the foot of one, the columns on the next
+    def index_alone(*defined):
+        """How often the heading of the index has no line of the index under it on its page, over margins at the foot."""
+        seen, alone = 0, []
+        for step in range(0, 24):
+            margin = 21 + step * 0.75
+            got = pages('(define %component-pages% #f)', f'(define %bottom-margin% {margin}mm)', *defined)
+            foot = 841889 - margin / 25.4 * 72000
+            for n, page in enumerate(got):
+                by_top = {}
+                for op in texts(page):
+                    by_top.setdefault(op[2], []).append(op)
+                tops = sorted(by_top)
+                for i, top in enumerate(tops):
+                    if ''.join(op[6] for op in by_top[top]).strip() == 'Index' and max(op[4] for op in by_top[top]) > 15000:
+                        seen += 1
+                        if not [t for t in tops[i + 1:] if t < foot]:
+                            alone.append((margin, n + 1))
+        return seen, alone
+
+    seen, alone = index_alone()
+    check(seen == 24 and not alone, f'%component-pages% #f: the heading of the index is never alone at the foot of a page ({len(alone)} of {seen} margins: {alone[:4]})')
+    seen, alone_without = index_alone('(define %index-new-page% #f)')
+    check(seen == 24, f'%index-new-page% #f: the index begins where the text ends ({seen} headings)')
+
+    # ---- a nonterminal leads to the production that defines it
+    grammar = os.path.join(work, 'more-grammar.xml')
+    with open(grammar, 'w') as out:
+        out.write('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE article SYSTEM "dazy.dtd">\n'
+                  '<article xmlns="http://docbook.org/ns/docbook" version="5.2"><title>Grammar</title>\n'
+                  '<productionset><title>Sums</title>\n'
+                  '<production xml:id="sum"><lhs>Sum</lhs><rhs><nonterminal def="#term">Term</nonterminal> '
+                  '<nonterminal def="term">Term</nonterminal> <nonterminal def="#nowhere">Lost</nonterminal></rhs></production>\n'
+                  '<production xml:id="term"><lhs>Term</lhs><rhs>digit</rhs></production>\n</productionset>\n'
+                  '<para>A sum is made of <nonterminal def="#term">terms</nonterminal>.</para>\n</article>\n')
+    got = pages(of=grammar)
+    links = [op for page in got for op in page['ops'] if op[0] == 'link']
+    check(len(links) == 3 and len({op[5] for op in links}) == 1 and all(str(op[5]).endswith('term') for op in links),
+          f'a nonterminal leads to the production its def names, with a number sign before the ID and without, in a production and in a paragraph; one that names none is its text: {[op[5] for op in links]}')
+
     if failed:
         print('FAIL  ' + '\nFAIL  '.join(failed))
         return 1

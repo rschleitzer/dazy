@@ -61,9 +61,12 @@ A book then lies so:
 The same copy makes pages of HTML of it -- a directory of pages with
 their style sheet, an index and a box that searches it (`dsssl/README.md`,
 "HTML"). dazzle is started beside the document, as for the PDF, and told
-the directory the pages go to, which it makes: a picture the document
-names from where it lies (`plan.svg`) is then found from the pages
-(`../plan.svg`):
+the directory the pages go to, which it makes: the pictures the document
+names from where it lies (`fig/plan.svg`) are read from there and copied
+beside the pages, so the directory holds all a reader needs and can be
+moved or sent as it is (a dazzle that has the flow object `file-copy`;
+with an older one the pages address a picture where the document has
+it, `../fig/plan.svg`):
 
     SP_ENCODING=utf-8 dazzle -t sgml-html -V '(define %html-dir% "site")' -d docbook/dsssl/html.dsl docbook/xml.dcl book.xml
 

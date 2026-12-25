@@ -383,7 +383,8 @@ elif ! html_engine; then
 else
   html_says() {
     if python3 -I "$HERE/sheets/htmlpages.py" "$@" > "$WORK/html.txt" 2>&1; then
-      sed 's/^/ok    /' "$WORK/html.txt"
+      grep -v '^SKIPPED' "$WORK/html.txt" | sed 's/^/ok    /'
+      if grep -q '^SKIPPED' "$WORK/html.txt"; then grep '^SKIPPED' "$WORK/html.txt"; skipped="$skipped pictures"; fi
     else
       while read -r line; do fail "HTML: ${line#FAIL  }"; done < <(head -12 "$WORK/html.txt")
     fi

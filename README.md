@@ -2609,8 +2609,10 @@ and `html.dsl`, which makes pages of HTML of the same documents.
 one's own says again, and lists the parameters.
 
 - **A book, an article, any element by itself is set**: title pages, the
-  contents with their pages, lists of figures, tables and examples,
-  chapters, appendices and sections numbered, figures, tables, examples
+  contents with their pages -- the number of a line at its right edge
+  also where a title fills its measure --, lists of figures, tables and
+  examples, chapters, appendices and sections numbered, the parts of a
+  book counted within it, figures, tables, examples
   and equations numbered in their chapter, cross references that say what
   they refer to -- or what their `xrefstyle` tells them to --, footnotes at
   the foot of their page, admonitions, the lists, CALS and HTML tables,
@@ -2706,8 +2708,10 @@ one's own says again, and lists the parameters.
 
 - **The same documents become pages of HTML** (`html.dsl`, with
   `dazzle -t sgml-html`, which a dazzle of 2026-12-25 or newer has): HTML5
-  with one style sheet, in one directory, read from a file system and
-  under any path of a server. A book is a first page with its title
+  with one style sheet, in one directory -- the books of a set each in
+  a directory of its own under the set's, with the links between them
+  going the way between --, read from a file system and under any path
+  of a server. A book is a first page with its title
   matter and contents and a page for each part, chapter and appendix --
   sections too, down to a depth, or everything in one page --, each named
   by the `xml:id` of its element, or after the nearest element with one
@@ -2724,12 +2728,37 @@ one's own says again, and lists the parameters.
   the marks of its callouts in a column beside it, a table scrolls in a
   box of its own, MathML is passed on. The style sheet follows the
   reader's system into light and dark, has rules for narrow screens and
-  for paper, and fetches nothing; a long name in a line is broken where
-  its line ends, so no page is wider than a phone's screen for one and no
-  table wider than its page for the names in its cells. The engine is
-  started beside the document and told the directory of the pages
-  (`-V '(define %html-dir% "site")'`): a picture the document names from
-  where it lies is then found from the pages.
+  for paper, and fetches nothing. **A long name ends its line where the
+  printed page ends it**: behind `-`, `_`, `/`, `:` and before a point,
+  with five letters on either side, by the same parameters -- the page
+  says the places (`wbr`) and holds a short name together, an option
+  with its argument too (`-t pdf`), nothing is put into the name, and
+  what is copied from a page is the name; one that no place serves is
+  broken where its line ends, so no page is wider than a phone's screen
+  for a name and no table wider than its page for the names in its
+  cells. **The words of a listing are in colours** where it says its
+  language (DSSSL, XML and its kin, the shell, Python, JavaScript, JSON,
+  C and its kin, Scaly, SQL, CSS): comments, strings, keywords, numbers,
+  tags and attributes, each a class the style sheet colours light and
+  dark, the text character for character what the document has. **The
+  directory holds all a reader needs**: the engine is started beside the
+  document and told the directory of the pages (`-V '(define %html-dir%
+  "site")'`), and the pictures, films and sounds the pages show are
+  copied into it byte for byte under the paths the document names them
+  by -- with a dazzle that has the flow object `file-copy`, which the
+  stylesheets ask for; one that is not there is said and the pages are
+  written; with an older engine nothing is copied and a page addresses
+  a picture where the document has it. An `olink` leads into another
+  book of the same set (`targetdoc` the book, `targetptr` the place), and
+  a `nonterminal` to the production that defines it, on the printed pages
+  too. Two books -- one book in two languages -- can share a directory,
+  told apart by what stands before the ending of every name
+  (`%html-name-suffix%`), each with its index and its search; the names
+  of files can be in small letters, the first page can end otherwise than
+  the others, the first section of a chapter can stay on the chapter's
+  page; and three places are there for what is a book's own without a
+  rule copied -- under the title of the first page, at the head of every
+  page, and what a picture is in a page (an `object` for a drawing).
 - **The index is a page, and a search on every page**: the index page is
   made of the index terms, filed exactly as the printed one, each place
   the title of the section it stands in and a link to the term itself.
@@ -2747,17 +2776,25 @@ one's own says again, and lists the parameters.
   under the entries; `/`, the arrows, Enter and Escape. The entries are a
   script the stylesheets write beside the pages, read when the box is
   first used -- it works from a file system --, and without scripts the
-  box is a link to the index page.
+  box is a link to the index page. In a set of books the box shows what
+  it found in the book that is read first, and what each other book has
+  behind it under that book's title, a few of each. A document with
+  index terms and no `index` element gets an index page where a
+  parameter names it (`%html-generated-index%`), as the printed pages
+  have none without the element.
 
-*Not here:* in HTML, pages in more than one directory, a search of the
-whole text, an index page for a document that has index terms and no
-`index` (the box finds them all the same), colours for the words of a
-listing, pictures copied beside the pages; what the engine does not do
+*Not here:* in HTML, a search of the whole text, a sign where a name is
+broken by force, colours by a language's grammar; on the printed page,
+colours for the words of a listing (a stylesheet cannot colour a text
+that stays the document's) and an option kept in one line with its
+argument (the stylesheets ask for it, `%name-keep-blanks%`, and no
+engine does it yet); what the engine does not do
 yet -- floats, margins that
 change sides, a table
 taken from one column to the next (so the word of an entry of the index is
 said again where its lines go on only in an index of one column,
-`%index-repeat-primary%`), a matrix; `olink` resolved; an index of
+`%index-repeat-primary%`), a matrix; `olink` into a document that is
+no book of the same set; an index of
 anything but the Latin alphabet in its order; MathML edited on the page;
 pattern files to part words by. All of it wants a dazzle of 2026-12-24 or
 newer: an older one sets the same documents without a word, and without
@@ -2942,9 +2979,12 @@ on the application's pages --, as examples say it; and a stylesheet of one's own
 a parameter, a procedure and a rule said again, what a rule must keep so
 that its pages are still edited, and the stylesheet written beside its
 pages in the application; and the same book in HTML -- the one command,
-what is a page and what it is named, where pictures are found, the index
-page and the box that finds its entries, a stylesheet and a CSS of one's
-own, the parameters of `html-param.dsl` taken into the chapter as those of
+what is a page and what it is named, a set of books in directories of
+their own and the search of a set, the pictures copied beside the pages,
+a long name ended where the printed page ends it, the words of a listing
+in colours, the index page -- made, too, for a document without an
+index -- and the box that finds its entries, a stylesheet and a CSS of
+one's own, the parameters of `html-param.dsl` taken into the chapter as those of
 `param.dsl` are.
 The examples of these parts were run as they are printed: every hint read
 by the reader against a document type, the handles and the commands

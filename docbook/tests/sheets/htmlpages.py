@@ -2,14 +2,22 @@
 """htmlpages.py -- the HTML the stylesheets write, held.
 
     htmlpages.py read <directory>
-        Every page of a directory read: what is no well-formed HTML5 as
-        the stylesheets write it, an id said twice on a page, a link that
-        leads to no file of the directory or to no id of that file. A
-        line for each fault; exit status 1 where there is one.
+        Every page of a directory and of the directories in it read:
+        what is no well-formed HTML5 as the stylesheets write it, an id
+        said twice on a page, a link that leads to no file of the
+        directory, out of it, or to no id of that file, a picture that
+        does not lie where its page says. A line for each fault; exit
+        status 1 where there is one.
 
     htmlpages.py documents <engine> <html.dsl> <xml.dcl> <work> <document>...
         Each document set into a directory of its own, without a message,
-        and read as above.
+        and read as above. (The engine is started beside the document,
+        as the README says, and told the directory.)
+
+    htmlpages.py copies <engine>
+        Exit status 0 where the engine can lay a file beside the pages
+        (the flow object file-copy): what needs it is skipped, by name,
+        with one that cannot.
 
     htmlpages.py core <engine> <html.dsl> <xml.dcl> <core.xml> <more.xml> <work>
         What the pages of two documents must say: the pages a book is
@@ -71,7 +79,10 @@ MATH = {"math", "mrow", "mi", "mn", "mo", "mtext", "mspace", "mfrac", "msup",
         "mstyle", "mpadded", "mphantom", "mtable", "mtr", "mtd"}
 KNOWN = VOID | BLOCKS | set(PARENTS) | PHRASING_ONLY | MATH | {
     "html", "head", "body", "title", "script", "style", "video", "audio",
-    "tbody", "table"}
+    "tbody", "table", "object"}
+# what stands in a line and holds nothing but text: a wbr is the leave to
+# end a line and stands in an element of a line
+LINE = PHRASING_ONLY - {"title"} | {"td", "th", "li", "dd", "div", "mark"}
 
 
 class Node:
@@ -177,6 +188,8 @@ class Page(HTMLParser):
                 self.ids[attributes["id"]] = self.getpos()[0]
         if tag == "img" and "alt" not in attributes:
             self.fault("<img> without alt")
+        if tag == "wbr" and (parent not in LINE or "pre" in self.stack):
+            self.fault(f"<wbr> in <{parent}>" + (" in a listing" if "pre" in self.stack else ""))
         for name in ("href", "src"):
             if name in attributes and tag in ("a", "link", "script", "img", "video", "audio"):
                 self.links.append((tag, name, attributes[name], self.getpos()[0]))
@@ -282,18 +295,25 @@ def read_page(path):
     return page
 
 
-def read_directory(directory):
-    """Every page of a directory: ({name: Page}, faults)."""
+def read_directory(directory, pictures=False, endings=(".html",)):
+    """Every page of a directory and of those in it: ({name: Page}, faults).
+    A page in a directory of its own is named with it ("north/index.html").
+    pictures: a picture, a film, a sound a page names must lie there.
+    endings: what the name of a page's file ends in."""
     pages = {}
     faults = []
-    for name in sorted(os.listdir(directory)):
-        if name.endswith(".html"):
-            pages[name] = read_page(os.path.join(directory, name))
-            faults.extend(pages[name].faults)
-    if "index.html" not in pages and pages:
-        pass
-    files = set(os.listdir(directory))
+    files = set()
+    for at, _, names in os.walk(directory):
+        for name in sorted(names):
+            path = os.path.relpath(os.path.join(at, name), directory).replace(os.sep, "/")
+            files.add(path)
+            if name.endswith(endings):
+                pages[path] = read_page(os.path.join(at, name))
+                pages[path].name = path
+                faults.extend(f.replace(name + ":", path + ":", 1) if f.startswith(name + ":") and path != name else f for f in pages[path].faults)
+    pages = dict(sorted(pages.items()))
     for name, page in pages.items():
+        here = os.path.dirname(name)
         for tag, attribute, address, line in page.links:
             if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", address) or address.startswith("//"):
                 continue                       # another site, mail
@@ -301,34 +321,68 @@ def read_directory(directory):
                 faults.append(f"{name}:{line}: an address from the top of a host: {address}")
                 continue
             file, _, anchor = address.partition("#")
-            if tag in ("img", "video", "audio"):
+            to = os.path.normpath(os.path.join(here, file)).replace(os.sep, "/") if file else name
+            if tag in ("img", "video", "audio") and not pictures:
                 continue                       # a picture lies where the document has it
-            if file and file not in files:
+            if to.startswith("../") or to == "..":
+                faults.append(f"{name}:{line}: {address} leads out of the directory of the pages")
+                continue
+            if file and to not in files:
                 faults.append(f"{name}:{line}: {address} leads to no file")
                 continue
-            target = pages.get(file) if file else page
+            target = pages.get(to) if file else page
             if anchor and target is not None and anchor not in target.ids:
                 faults.append(f"{name}:{line}: {address} leads to no id of that page")
     return pages, faults
 
 
+COPIES = """<!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN">
+<style-sheet><style-specification><style-specification-body>
+(declare-flow-object-class element "UNREGISTERED::James Clark//Flow Object Class::element")
+(define known? (external-procedure "UNREGISTERED::Dazzle//Procedure::flow-object-class?"))
+(root (make element gi: "p"
+  (literal (if (if known? (apply known? (list "UNREGISTERED::Dazzle//Flow Object Class::file-copy")) #f) "yes" "no"))))
+</style-specification-body></style-specification></style-sheet>
+"""
+
+
+def copies(engine, work):
+    """Can this engine lay a file beside the pages it writes?"""
+    os.makedirs(work, exist_ok=True)
+    with open(os.path.join(work, "copies.dsl"), "w") as f:
+        f.write(COPIES)
+    with open(os.path.join(work, "copies.sgml"), "w") as f:
+        f.write("<!DOCTYPE d [<!ELEMENT d (#PCDATA)>]><d>x</d>\n")
+    done = subprocess.run([engine, "-t", "sgml-html", "-d", "copies.dsl", "copies.sgml"], cwd=work, capture_output=True)
+    return done.stdout.decode("utf-8", "replace").strip() == "<p>yes</p>"
+
+
 def set_html(engine, sheet, dcl, document, out, defines=()):
-    """A document set as HTML into a directory: what the engine said."""
+    """A document set as HTML into a directory: what the engine said. The
+    engine is started beside the document and told the directory."""
     os.makedirs(out, exist_ok=True)
     command = [engine, "-t", "sgml-html"]
+    if not any("%html-dir%" in define for define in defines):
+        command += ["-V", f'(define %html-dir% "{os.path.realpath(out)}")']
     for define in defines:
         command += ["-V", define]
-    command += ["-d", sheet, dcl, os.path.abspath(document)]
+    command += ["-d", sheet, dcl, os.path.basename(document)]
     env = dict(os.environ, SP_ENCODING="utf-8")
-    done = subprocess.run(command, cwd=out, env=env, capture_output=True)
+    done = subprocess.run(command, cwd=os.path.dirname(os.path.abspath(document)), env=env, capture_output=True)
     said = (done.stdout + done.stderr).decode("utf-8", "replace").strip()
+    lines = said.splitlines()
+    # (a picture that is not there is said, once, and the pages are
+    # written all the same: the caller looks at what is missing)
+    missing = [m.group(1) for m in (re.search(r'cannot copy file "([^"]*)"', line) for line in lines) if m]
+    if lines and len(missing) == len(lines):
+        return "not there: " + " ".join(missing)
     if done.returncode != 0:
-        return f"status {done.returncode}: {said.splitlines()[0] if said else ''}"
-    return said.splitlines()[0] if said else ""
+        return f"status {done.returncode}: {lines[0] if lines else ''}"
+    return lines[0] if lines else ""
 
 
-def do_read(directory):
-    pages, faults = read_directory(directory)
+def do_read(directory, pictures=False):
+    pages, faults = read_directory(directory, pictures)
     for fault in faults[:40]:
         print(fault)
     if len(faults) > 40:
@@ -340,18 +394,60 @@ def do_read(directory):
     return 1 if faults else 0
 
 
+# the elements a name in a line becomes: a title shown again around the
+# text (in the line of the pages a page stands in) brings them along
+NAMES_IN_LINE = {"code", "samp", "kbd", "var", "em", "strong", "b", "i", "cite", "q", "abbr", "sub", "sup", "mark", "dfn"}
+
+
+def classes_of(pages):
+    """The classes of what stands AROUND the text of these pages (the head of a page with the way
+    to the pages around it, its foot) -- without what a title shown there brings along -- and those
+    of the text itself: ({class: tags}, {class: tags})."""
+    around, text = {}, {}
+
+    def walk(node, into, structure):
+        if structure and node.tag in NAMES_IN_LINE:
+            return
+        for cls in node.classes():
+            into.setdefault(cls, set()).add(node.tag)
+        for child in node.elements():
+            walk(child, into, structure)
+
+    for page in pages.values():
+        for node in page.all("header", "page-top") + page.all("footer"):
+            walk(node, around, True)
+        for node in page.all("main"):
+            walk(node, text, False)
+    return around, text
+
+
 def do_documents(engine, sheet, dcl, work, documents):
     failed = 0
     pages_read = links = 0
+    around, text = {}, {}
+    pictures = copies(engine, work)
+    missing = 0
     for k, document in enumerate(documents):
         out = os.path.join(work, f"html-{k}")
         said = set_html(engine, sheet, dcl, document, out)
         name = os.path.basename(document)
+        there = pictures
+        if said.startswith("not there: "):
+            # (the documents of the tests name pictures nobody drew)
+            lost = said.split(" ")[2:]
+            beside = os.path.dirname(os.path.abspath(document))
+            if any(os.path.exists(os.path.join(beside, file)) for file in lost):
+                print(f"FAIL  {name}: a picture that IS there was not copied: {said}")
+                failed += 1
+                continue
+            missing += len(lost)
+            there = False
+            said = ""
         if said:
             print(f"FAIL  {name} is not set as HTML: {said}")
             failed += 1
             continue
-        pages, faults = read_directory(out)
+        pages, faults = read_directory(out, there)
         if not pages:
             print(f"FAIL  {name} set as HTML made no page")
             failed += 1
@@ -361,8 +457,20 @@ def do_documents(engine, sheet, dcl, work, documents):
             failed += 1
         pages_read += len(pages)
         links += sum(len(p.links) for p in pages.values())
+        for found, into in zip(classes_of(pages), (around, text)):
+            for cls, tags in found.items():
+                into.setdefault(cls, set()).update(tags)
+    # a class the style sheet lays the navigation out by is no class an
+    # element of the document gets: the steps of a procedure were a row
+    # of buttons
+    both = sorted(set(around) & set(text))
+    if both:
+        print("FAIL  a class of what stands around the text is a class of an element in it too: "
+              + ", ".join(f"{cls} ({'/'.join(sorted(around[cls]))} around, {'/'.join(sorted(text[cls]))} in the text)" for cls in both))
+        failed += 1
     if not failed:
-        print(f"{len(documents)} documents set as HTML without a message: {pages_read} pages read, each well-formed, every id once on its page, {links} links that lead to a file and an id that are there")
+        print(f"{len(documents)} documents set as HTML without a message: {pages_read} pages read, each well-formed, every id once on its page, {links} links that lead to a file and an id that are there, none of the {len(around)} classes around the text among the {len(text)} in it"
+              + (f", every picture lying where its page says -- and {missing} that are not there said by the engine, the pages written all the same" if pictures else ""))
     return 1 if failed else 0
 
 
@@ -395,11 +503,15 @@ SET = """<?xml version="1.0" encoding="UTF-8"?>
 <set xmlns="http://docbook.org/ns/docbook" version="5.2" xml:lang="en"><title>Two Books</title>
 <book xml:id="north"><title>The North</title>
 <chapter><title>Ice</title><para>Ice<indexterm><primary>ice</primary></indexterm> and
-snow<indexterm><primary>snow</primary><secondary>wet</secondary></indexterm>.</para>
+snow<indexterm><primary>snow</primary><secondary>wet</secondary></indexterm>. See <xref linkend="south-ice"/>,
+<olink targetdoc="south" targetptr="south-ice"/>, <olink targetdoc="south">the other book</olink>,
+<olink targetptr="floes">the floes</olink>, <olink targetdoc="north" targetptr="south-ice"/> and
+<olink targetdoc="elsewhere" targetptr="floes"/>.</para>
+<mediaobject><imageobject><imagedata fileref="fig/berg.svg"/></imageobject></mediaobject>
 <section xml:id="floes"><title>Floes</title><para>Floes<indexterm><primary>ice</primary><secondary>floes</secondary></indexterm> drift.<indexterm><primary>pack ice</primary><see>ice</see></indexterm></para></section></chapter>
 </book>
 <book xml:id="south"><title>The South</title>
-<chapter><title>Ice</title><para>Ice<indexterm significance="preferred"><primary>ice</primary></indexterm> again, and
+<chapter xml:id="south-ice"><title>Ice</title><para>Ice<indexterm significance="preferred"><primary>ice</primary></indexterm> again, and
 <indexterm><primary>\u00c4quator</primary></indexterm><indexterm><primary>%show-ice%</primary></indexterm><indexterm><primary>-t</primary></indexterm><indexterm><primary>no ice</primary></indexterm>more.</para></chapter>
 </book>
 <setindex/>
@@ -453,10 +565,127 @@ NAMED = """<?xml version="1.0" encoding="UTF-8"?>
 <row><entry><code>%(unbroken)s</code></entry><entry><filename>book.xml</filename></entry><entry>And a name without a place.</entry></row></tbody></tgroup></informaltable>
 <figure xml:id="fig-chart"><title>A chart</title><mediaobject><imageobject><imagedata fileref="chart.svg"/></imageobject></mediaobject></figure>
 <para>Called<footnote><para>A note with <filename>%(long)s</filename>.</para></footnote>.</para>
+<para xml:id="short">Short ones: <option>-t</option>, <option>--fonts</option>, <code>line-height</code>, <filename>book.xml</filename>,
+<literal>0.2.38</literal>, <option>-t pdf</option>, <command>dazzle -t sgml-html</command>, <filename>docbook/<replaceable>name</replaceable>.dsl</filename>,
+<filename>/usr/local/.config</filename>, <code>key:-default</code>, <uri>https://example.org/books/dazy</uri>.</para>
+<programlisting xml:id="kept">cp %(long)s line-height -t pdf <filename>%(long)s</filename></programlisting>
 </section></chapter>
 <index/>
 </book>
 """ % {"long": LONG, "parameter": "%always-format-the-soundings-of-the-outer-roads-as-a-table%", "unbroken": "anIdentifierWithoutAnyPlace" * 3}
+
+
+# Listings in the languages the stylesheets read, one without a language,
+# one in a language they do not know, one with elements in it.
+COLOURED = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE article SYSTEM "dazy.dtd">
+<article xmlns="http://docbook.org/ns/docbook" version="5.2" xml:lang="en"><title>Listings</title>
+<programlisting xml:id="l-dsssl" language="DSSSL">;; A rule; it's short.
+(element para
+  (make paragraph font-size: 12pt quadding: 'start
+    (if #t (literal "a (b) ; c") (process-children))))
+(define %x% -3) "two
+lines"</programlisting>
+<programlisting xml:id="l-xml" language="xml">&lt;?xml version="1.0"?>
+&lt;!DOCTYPE book [ ]>&lt;!-- a > comment -->
+&lt;book xml:id="b">&lt;title>A &amp;amp; B&lt;/title>
+&lt;para role='x > y'/>&lt;/book></programlisting>
+<programlisting xml:id="l-sh" language="sh"># set it
+for f in *.xml; do
+  $DAZZLE -t pdf "$f" a#b ${OUT}
+done</programlisting>
+<programlisting xml:id="l-python" language="python">def f(x):
+    return None if x == 0x1f else 'it\\'s'  # done</programlisting>
+<programlisting xml:id="l-js" language="javascript">// one
+const a = `a ${b}`; /* two
+   lines */ return null;</programlisting>
+<programlisting xml:id="l-c" language="c">int main(void) { return 0; }</programlisting>
+<programlisting xml:id="l-none">(define x 1) ; nothing</programlisting>
+<programlisting xml:id="l-unknown" language="befunge">(define x 1) ; nothing</programlisting>
+<programlisting xml:id="l-marked" language="dsssl">(define <replaceable>name</replaceable> 12pt) <co xml:id="co-1"/> ; the end</programlisting>
+</article>
+"""
+
+# Pictures of a book that lies one directory under them: a bitmap and a
+# drawing in directories, one named twice, one from outside the document's
+# directory, one for print beside the one a browser shows, a film, one
+# that is not there, one with an address of its own.
+PICTURED = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE article SYSTEM "dazy.dtd">
+<article xmlns="http://docbook.org/ns/docbook" version="5.2" xml:lang="en"><title>Pictures</title>
+<mediaobject><imageobject><imagedata fileref="../fig/print.pdf"/></imageobject><imageobject><imagedata fileref="../fig/dots.png"/></imageobject></mediaobject>
+<para>In a line: <inlinemediaobject><imageobject><imagedata fileref="../fig/deep/chart.svg"/></imageobject></inlinemediaobject>.</para>
+<mediaobject><imageobject><imagedata fileref="./../fig/dots.png"/></imageobject></mediaobject>
+<mediaobject><imageobject><imagedata fileref="../../html-shared/logo.png"/></imageobject></mediaobject>
+<mediaobject><imageobject><imagedata fileref="../fig/nowhere.png"/></imageobject><textobject><phrase>Nowhere</phrase></textobject></mediaobject>
+<mediaobject><imageobject><imagedata fileref="../fig/nowhere.png"/></imageobject></mediaobject>
+<mediaobject><videoobject><videodata fileref="../fig/film.mp4"/></videoobject></mediaobject>
+<mediaobject><imageobject><imagedata fileref="https://pictures.example.org/far.png"/></imageobject></mediaobject>
+</article>
+"""
+
+
+# A set of three books of two parts each; chapters with sections, IDs in
+# capitals.
+def moved_document():
+    books = []
+    for b in (1, 2, 3):
+        parts = "".join(
+            f'<part xml:id="P{b}{n}"><title>Part {b}{n}</title>'
+            f'<chapter xml:id="Ch{b}{n}"><title>Chapter {b}{n}</title><para>See <xref linkend="P31"/> and <xref linkend="P12"/>.</para>'
+            f'<section xml:id="First{b}{n}"><title>First {b}{n}</title><para>One.</para></section>'
+            f'<section xml:id="Second{b}{n}"><title>Second {b}{n}</title><para>Two.</para></section></chapter></part>\n'
+            for n in (1, 2))
+        books.append(f'<book xml:id="Book{b}"><title>Book {b}</title>\n{parts}</book>\n')
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE set SYSTEM "dazy.dtd">\n'
+            '<set xmlns="http://docbook.org/ns/docbook" version="5.2" xml:id="Coast"><title>Three</title>\n'
+            + "".join(books) + '</set>\n')
+
+
+# A book with a procedure, a picture and a grammar.
+GRAMMAR = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE book SYSTEM "dazy.dtd">
+<book xmlns="http://docbook.org/ns/docbook" version="5.2" xml:id="why"><title>Why</title>
+<chapter xml:id="sums"><title>Sums</title>
+<para>A sum is made of <nonterminal def="#term">terms</nonterminal><indexterm><primary>sum</primary></indexterm>.</para>
+<procedure><step><para>Read <link linkend="grammar">the grammar</link>.</para></step><step><para>Add.</para></step></procedure>
+<mediaobject><imageobject><imagedata fileref="fig/berg.svg" width="40mm"/></imageobject><textobject><phrase>A berg</phrase></textobject></mediaobject>
+</chapter>
+<chapter xml:id="grammar"><title>Grammar</title>
+<productionset><title>Sums</title>
+<production xml:id="sum"><lhs>Sum</lhs><rhs><nonterminal def="#term">Term</nonterminal> <nonterminal def="term">Term</nonterminal> <nonterminal def="#nowhere">Lost</nonterminal></rhs></production>
+<production xml:id="term"><lhs>Term</lhs><rhs>digit</rhs></production>
+</productionset></chapter>
+<index/>
+</book>
+"""
+
+# A stylesheet over html.dsl that fills the three places for what is
+# one's own.
+HOOKED = """<!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN" [
+<!ENTITY html.dsl SYSTEM "%s" CDATA DSSSL>
+]>
+<style-sheet>
+<style-specification use="html">
+<style-specification-body>
+(define ($html-under-title$ nd)
+  (h "p" '(("class" "also"))
+    (h "a" (list (list "href" (shared-address "why.pdf" nd))) (literal "This book as a PDF"))))
+(define ($html-page-top$ nd)
+  (h "a" (list (list "class" "own-button") (list "href" (shared-address "why.pdf" nd))) (literal "PDF of " (page-name nd))))
+(define ($html-picture$ nd address alt sizes)
+  (h "object" (list (list "data" address) (list "type" "image/svg+xml") (list "style" sizes))
+    (literal alt)))
+</style-specification-body>
+</style-specification>
+<external-specification id="html" document="html.dsl">
+</style-sheet>
+"""
+
+
+def css_of(out):
+    with open(os.path.join(out, "dazy.css"), encoding="utf-8") as f:
+        return f.read()
 
 
 def do_core(engine, sheet, dcl, core, more, work):
@@ -476,7 +705,7 @@ def do_core(engine, sheet, dcl, core, more, work):
         check(not said, f"{name}: {said}")
         if said:
             return None, out
-        pages, faults = read_directory(out)
+        pages, faults = read_directory(out, pictures)
         check(not faults, f"{name}: {faults[0] if faults else ''}")
         return pages, out
 
@@ -492,6 +721,11 @@ def do_core(engine, sheet, dcl, core, more, work):
 
     def texts(nodes):
         return [n.said() for n in nodes]
+
+    # can the engine lay a picture beside the pages? What needs that is
+    # asked only of one that can.
+    pictures = copies(engine, work)
+    skipped = []
 
     # ---- the core document: a book in pages
     pages, out = made("core", core)
@@ -519,13 +753,13 @@ def do_core(engine, sheet, dcl, core, more, work):
         check(trail and texts(trail.all("li")) == ["The Harbour Book", "Chapter 1. The Water"]
               and trail.first("a").get("href") == "index.html" and trail.first("span").get("aria-current") == "page",
               "the pages a page stands in, from the first down to itself")
-        steps = water.first("nav", "steps")
+        steps = water.first("nav", "page-steps")
         check(steps and [(a.get("rel"), a.get("href")) for a in steps.all("a")] == [("prev", "pre.html"), ("up", "index.html"), ("next", "land.html")],
               f"the way to the page before, the one above and the one behind: {[(a.get('rel'), a.get('href')) for a in steps.all('a')] if steps else None}")
         box = water.first("div", "search")
         check(box and box.get("data-source") == "dazy-index.js" and box.first("a") and box.first("a").get("href") == "index.html",
               "the box of the search is a link as the page is written -- to the first page, where the document has no index")
-        check(len(start.first("nav", "steps").all("a")) == 1 and pages["app.html"].first("nav", "steps").all("a")[-1].get("rel") == "up",
+        check(len(start.first("nav", "page-steps").all("a")) == 1 and pages["app.html"].first("nav", "page-steps").all("a")[-1].get("rel") == "up",
               "the first page has no page before it, the last none behind it")
         # the first page: title matter and contents
         head = start.first("header", "titlepage")
@@ -630,7 +864,7 @@ def do_core(engine, sheet, dcl, core, more, work):
         check(list(pages) == ["index.html"] and texts(one.all("h1")) == ["The Harbour Book"]
               and "Chapter 1. The Water" in texts(one.all("h2")) and "1.1. Tides" in texts(one.all("h3")) and "1.1.1. Deep Water" in texts(one.all("h4")),
               f"%html-one-page%: one page, the headings one level down for each element they stand in: {list(pages)}")
-        check(all(a.get("href").startswith("index.html#") for a in one.first("nav", "toc").all("a")) and not one.first("nav", "steps"),
+        check(all(a.get("href").startswith("index.html#") for a in one.first("nav", "toc").all("a")) and not one.first("nav", "page-steps"),
               "%html-one-page%: the contents lead into the page, and no page is around it")
         check(len(one.all("section", "footnotes")) == 1, "%html-one-page%: the footnotes of the whole document at its end")
     pages, out = made("deep", core, "(define %html-section-page-depth% 1)")
@@ -644,7 +878,8 @@ def do_core(engine, sheet, dcl, core, more, work):
         check("water.html" in pages and pages["water.html"].first("sup", "footnote-call") and pages["water.html"].first("section", "footnotes")
               and not pages["tides.html"].first("section", "footnotes"), "a footnote stands at the end of the page it is called on")
     # ---- where the pages lie and what they are called
-    pages, out = made("named", core, '(define %html-root-name% "start")', '(define %html-ext% ".htm")', '(define %html-dir% "site/book")',
+    pages, out = made("named", core, '(define %html-root-name% "start")', '(define %html-ext% ".htm")',
+                      f'(define %html-dir% "{os.path.realpath(os.path.join(work, "html-named", "site", "book"))}")',
                       '(define %html-css-file% #f)', '(define %html-css-more% (list "../own.css" "more.css"))', '(define %html-search% #f)',
                       '(define %html-foot-text% "Set with dazzle.")')
     lying = os.path.join(out, "site", "book")
@@ -656,7 +891,8 @@ def do_core(engine, sheet, dcl, core, more, work):
               "%html-css-file% #f, %html-css-more%: only the style sheets of one's own are named, and none is written")
         check(not water.first("div", "search") and not water.first("script") and not os.path.exists(os.path.join(lying, "dazy-index.js"))
               and not os.path.exists(os.path.join(lying, "dazy-search.js")), "%html-search% #f: no box, no script, no data")
-        check(water.by_id("fig-plan").first("img").get("src") == "../../plan.svg", "%html-dir%: a picture is found from where the pages lie")
+        check(water.by_id("fig-plan").first("img").get("src") == "plan.svg" and (not pictures or os.path.isfile(os.path.join(lying, "plan.svg"))),
+              "%html-dir%: a picture lies with the pages")
         check(water.first("p", "foot-text") and water.first("p", "foot-text").said() == "Set with dazzle.", "%html-foot-text%")
         check(water.first("link", rel="prev").get("href") == "pre.htm" and water.first("link", rel="home").get("href") == "start.htm", "and the pages name each other so")
 
@@ -784,18 +1020,60 @@ def do_core(engine, sheet, dcl, core, more, work):
     check(index_lines(by_signs) == want, f"%index-file-by-letters% #f: the index is not filed with the signs first as the printed one is: {index_lines(by_signs)}")
 
     # ---- a set of books: a first page with its books, one index over all, each place saying its book
+    os.makedirs(os.path.join(work, "fig"), exist_ok=True)
+    with open(os.path.join(work, "fig", "berg.svg"), "w", encoding="utf-8") as f:
+        f.write('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>\n')
     pages, out = made("set", written("html-set.xml", SET))
     if pages:
-        check(sorted(pages) == ["index.html", "north-chapter-1.html", "north.html", "set-setindex-1.html", "south-chapter-1.html", "south.html"]
-              or "north.html" in pages and "south.html" in pages, f"a set: a page for each book and its chapters: {sorted(pages)}")
+        check(sorted(pages) == ["index.html", "north/index.html", "north/north-chapter-1.html", "setindex-1.html", "south/index.html", "south/south-ice.html"],
+              f"a set: its own pages, and each book in a directory of its own with its first page and its chapters: {sorted(pages)}")
         start = pages["index.html"]
-        check([(a.said(), a.get("href")) for a in start.first("nav", "toc").all("a")][:2] == [("The North", "north.html"), ("Chapter 1. Ice", "north-chapter-1.html")],
+        check([(a.said(), a.get("href")) for a in start.first("nav", "toc").all("a")][:2] == [("The North", "north/index.html"), ("Chapter 1. Ice", "north/north-chapter-1.html")],
               f"the first page of a set names its books: {[(a.said(), a.get('href')) for a in start.first('nav', 'toc').all('a')][:3]}")
         index = next((p for name, p in pages.items() if p.first("nav", "index-letters")), None)
         ice = next((li for li in index.all("li") if li.first("span").said() == "ice"), None) if index else None
         places = ice.first("span", "places").all("a") if ice else []
-        check(texts(places) == ["The South: Ice", "The North: Ice"] and places[0].parent.tag == "strong",
-              f"the index of a set says the book of each place, the preferred one first and strong: {texts(places)}")
+        check(texts(places) == ["The South: Ice", "The North: Ice"] and places[0].parent.tag == "strong"
+              and [a.get("href").split("#")[0] for a in places] == ["south/south-ice.html", "north/north-chapter-1.html"],
+              f"the index of a set says the book of each place, the preferred one first and strong, and leads into the directories: {texts(places)}")
+        # a page of a book: what all pages share lies above it
+        ice = pages.get("north/north-chapter-1.html")
+        if ice:
+            rel = {n.get("rel"): n.get("href") for n in ice.all("link")}
+            box = ice.first("div", "search")
+            check(rel.get("stylesheet") == "../dazy.css" and ice.first("script").get("src") == "../dazy-search.js"
+                  and box.get("data-source") == "../dazy-index.js" and box.get("data-book") == "0" and box.first("a").get("href") == "../setindex-1.html"
+                  and pages["south/south-ice.html"].first("div", "search").get("data-book") == "1" and start.first("div", "search").get("data-book") is None
+                  and start.first("div", "search").get("data-source") == "dazy-index.js",
+                  f"a page of a book names the style sheet, the script and the file of the search above its directory, and says its book: {rel.get('stylesheet')} {box.attributes}")
+            check(rel.get("home") == "../index.html" and rel.get("up") == "index.html" and rel.get("next") == "../south/index.html"
+                  and [a.get("href") for a in ice.first("nav", "trail").all("a")] == ["../index.html", "index.html"]
+                  and pages["south/index.html"].first("link", rel="prev").get("href") == "../north/north-chapter-1.html"
+                  and pages["south/south-ice.html"].first("link", rel="next").get("href") == "../setindex-1.html",
+                  f"the pages around a page are found from one directory into the other: {rel}")
+            links = [(a.said(), a.get("href")) for a in ice.first("p", "para").all("a")]
+            check(links[:4] == [("Chapter 1", "../south/south-ice.html"), ("Chapter 1", "../south/south-ice.html"), ("the other book", "../south/index.html"), ("the floes", "north-chapter-1.html#floes")],
+                  f"a reference and an olink lead from one book into the other -- targetdoc the book, targetptr the place --, an olink with its text or with what a reference says: {links}")
+            spans = [n.said() for n in ice.first("p", "para").all("span", "olink")]
+            check(len(links) == 4 and spans == ["north: south-ice", "elsewhere: floes"],
+                  f"an olink to a place that is not in the book it names, or to a document that is not here, is what it names and no link: {spans}")
+            src = ice.first("img").get("src")
+            check(src == "../fig/berg.svg" and (not pictures or os.path.isfile(os.path.join(out, "fig", "berg.svg"))),
+                  f"a picture of a book in a directory lies above it, where the document has it: {src}")
+        data = open(os.path.join(out, "dazy-index.js"), encoding="utf-8").read()
+        check('bookPages: ["north/index.html","south/index.html"]' in data and '"south/south-ice.html#' in data and 'title: "Two Books"' in data and re.search(r"^most: \[12,8,3\],$", data, re.M) is not None,
+              "the file of the search says every address from the directory of the pages, the first page of each book, and how much of another book is shown")
+    flat, out = made("set-flat", written("html-set.xml", SET), "(define %html-book-dirs% #f)")
+    if flat:
+        check(sorted(flat) == ["index.html", "north-chapter-1.html", "north.html", "setindex-1.html", "south-ice.html", "south.html"]
+              and flat["north-chapter-1.html"].first("link", rel="stylesheet").get("href") == "dazy.css"
+              and [a.get("href") for a in flat["north-chapter-1.html"].first("p", "para").all("a")][:3] == ["south-ice.html", "south-ice.html", "south.html"],
+              f"%html-book-dirs% #f: the pages of a set in one directory: {sorted(flat)}")
+    one, out = made("set-one", written("html-set.xml", SET), "(define %html-one-page% #t)")
+    if one:
+        check(sorted(one) == ["index.html"] and one["index.html"].first("link", rel="stylesheet").get("href") == "dazy.css"
+              and [a.get("href") for a in one["index.html"].first("p", "para").all("a")][:3] == ["index.html#south-ice", "index.html#south-ice", "index.html#south"],
+              f"%html-one-page%: a set is one page, and no book has a directory: {sorted(one)}")
     # ---- what marks a term up: an identifier in the typewriter face, a key as a key, on the index page and for the search
     pages, out = made("marked", written("html-marked.xml", MARKED))
     if pages:
@@ -836,7 +1114,10 @@ def do_core(engine, sheet, dcl, core, more, work):
 
     # ---- names: a command in the index is a name like the others, code and literal are set alike;
     #      the style sheet lets a long name be broken; a picture is found from the pages
+    with open(os.path.join(work, "chart.svg"), "w", encoding="utf-8") as f:
+        f.write('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>\n')
     pages, out = made("names", written("html-names.xml", NAMED))
+    index = None
     if pages:
         index = pages.get("index-1.html")
         entries = {li.first("span").said(): li for letter in index.all("div", "index-letter") for li in letter.all("li")} if index else {}
@@ -863,43 +1144,218 @@ def do_core(engine, sheet, dcl, core, more, work):
               and "div.table-box { overflow-x: auto; }" in css,
               "the style sheet lets a long name in a line be broken anywhere where its line ends, keeps the lines of a listing, and lets a table scroll in its own box")
 
-    # ---- a picture that lies beside the document, in the ways the engine is started
-    #      (the address a page says is followed: the file must lie there)
+    # ---- where a line may end in a name: the places of the printed page, and nothing put into the name
+    if pages and pages.get("names.html"):
+        chapter = pages["names.html"]
+
+        def laid(node):
+            """A name as its page lays it: | where a line may end, [..] around what is held together."""
+            out = ""
+            for child in node.children:
+                if isinstance(child, str):
+                    out += child
+                elif child.tag == "wbr":
+                    out += "|"
+                elif child.tag == "span" and "nb" in child.classes():
+                    out += "[" + child.text() + "]"
+                else:
+                    out += laid(child)
+            return out
+
+        first = chapter.first("p", "para")
+        check(laid(first.first("code", "filename")) == "tools/|release/|harbour_|master/|build-|archive|.configuration.xml"
+              and first.first("code", "filename").said() == LONG,
+              f"a long name has the places of the printed page -- behind a slash, an underscore and a hyphen, before a point, five letters on either side -- and is its text: {laid(first.first('code', 'filename'))}")
+        short = chapter.by_id("short")
+        names = [laid(n) for n in short.elements() if n.tag in ("code", "b")]
+        check(names == ["[-t]", "[--f]onts", "line[-h]eight", "book.xml", "0.2.38", "[-t p]df", "dazzl[e -t s]gml[-h]tml", "docbook/|name.dsl",
+                        "[/u]sr[/l]ocal/|.config", "key:[-d]efault", "https:[//]|example|.org/|books[/d]azy"],
+              f"a short name has no place and is held together behind its hyphens and slashes, an option with its argument and a command at their blanks: {names}")
+        check(laid(short.all("code", "filename")[1]) == "docbook/|name.dsl" and short.all("code", "filename")[1].first("var", "replaceable").said() == "name",
+              "an element in a name is set by its own rule, and the name around it keeps its places")
+        address = first.first("a", "link")
+        check(laid(address).startswith("https:[//]|harbour|.example|.org/|pilots/|tools/|release/") and address.said() == "https://harbour.example.org/pilots/" + LONG,
+              f"an address written out is a name: {laid(address)}")
+        kept = chapter.by_id("kept")
+        check(kept and not kept.all("wbr") and not kept.all("span", "nb") and kept.said().startswith("cp " + LONG + " line-height -t pdf"),
+              "nothing is put into a listing")
+        title = chapter.first("h1")
+        check(laid(title.first("code", "filename")).count("|") == 6 and "|" in laid(index.first("ul", "index-entries").first("li").first("span")) if index else False,
+              "a name in a heading and in a line of the index has its places too")
+        css = open(os.path.join(out, "dazy.css"), encoding="utf-8").read()
+        check(re.search(r"^\.nb \{ white-space: nowrap; \}$", css, re.M) is not None, "the style sheet holds together what the pages say is held")
+    plain_names, _ = made("names-plain", written("html-names.xml", NAMED), "(define %name-wrap% #f)", "(define %name-keep-blanks% #f)")
+    if plain_names:
+        check(not plain_names["names.html"].all("wbr") and not plain_names["names.html"].all("span", "nb"),
+              "%name-wrap% #f, %name-keep-blanks% #f: a name is a word like another, and nothing says where its line may end")
+    other, _ = made("names-other", written("html-names.xml", NAMED), '(define %name-wrap-after% "/")', '(define %name-wrap-before% "")', "(define %name-wrap-min% 2)")
+    if other:
+        code = other["names.html"].first("p", "para").first("code", "filename")
+        check("".join("|" if not isinstance(c, str) and c.tag == "wbr" else (c if isinstance(c, str) else c.text()) for c in code.children)
+              == "tools/|release/|harbour_master/|build-archive.configuration.xml",
+              "the parameters of the printed page say the places: %name-wrap-after%, %name-wrap-before%, %name-wrap-min%")
+
+    # ---- the words of a listing in colours, by its language; the text is the document's
+    listings, out = made("coloured", written("html-coloured.xml", COLOURED))
+    plain_listings, _ = made("coloured-plain", written("html-coloured.xml", COLOURED), "(define %html-code-colors% #f)")
+    if listings and plain_listings:
+        page, bare = listings["index.html"], plain_listings["index.html"]
+
+        def coloured(name):
+            return [(n.classes()[0], n.text()) for n in page.by_id(name).first("code").all("span")]
+
+        check(all(page.by_id(name).text() == bare.by_id(name).text() for name in ("l-dsssl", "l-xml", "l-sh", "l-python", "l-js", "l-c", "l-none", "l-unknown", "l-marked"))
+              and not bare.first("code").all("span"),
+              "a listing in colours is the listing character for character; %html-code-colors% #f: no colours")
+        check(coloured("l-dsssl") == [("c", ";; A rule; it's short."), ("k", "element"), ("k", "make"), ("a", "font-size:"), ("n", "12pt"), ("a", "quadding:"),
+                                      ("k", "if"), ("n", "#t"), ("s", '"a (b) ; c"'), ("k", "define"), ("n", "-3"), ("s", '"two\nlines"')],
+              f"DSSSL: comments, the forms of the language, keyword arguments, numbers and constants, strings -- over lines too: {coloured('l-dsssl')}")
+        check(coloured("l-xml") == [("d", '<?xml version="1.0"?>'), ("d", "<!DOCTYPE book "), ("c", "<!-- a > comment -->"), ("t", "book"), ("a", "xml:id"), ("s", '"b"'),
+                                    ("t", "title"), ("e", "&amp;"), ("t", "title"), ("t", "para"), ("a", "role"), ("s", "'x > y'"), ("t", "book")],
+              f"markup: declarations, comments, tags, attributes with their values, references: {coloured('l-xml')}")
+        check(coloured("l-sh") == [("c", "# set it"), ("k", "for"), ("k", "in"), ("k", "do"), ("e", "$DAZZLE"), ("s", '"$f"'), ("e", "${OUT}"), ("k", "done")],
+              f"a shell: comments, keywords, variables, strings -- and a number sign in a word is none: {coloured('l-sh')}")
+        check(coloured("l-python") == [("k", "def"), ("k", "return"), ("n", "None"), ("k", "if"), ("n", "0x1f"), ("k", "else"), ("s", "'it\\'s'"), ("c", "# done")],
+              f"Python: {coloured('l-python')}")
+        check(coloured("l-js") == [("c", "// one"), ("k", "const"), ("s", "`a ${b}`"), ("c", "/* two\n   lines */"), ("k", "return"), ("n", "null")],
+              f"JavaScript: {coloured('l-js')}")
+        check(coloured("l-c") == [("k", "int"), ("k", "void"), ("k", "return"), ("n", "0")] and coloured("l-none") == [] and coloured("l-unknown") == []
+              and page.by_id("l-unknown").first("code").classes() == ["language-befunge"],
+              f"C; a listing without a language and one in a language the stylesheets do not know have no colours: {coloured('l-c')}")
+        marked = page.by_id("l-marked").first("code")
+        check([(n.tag, n.classes()[0], n.text()) for n in marked.elements()] == [("span", "k", "define"), ("var", "replaceable", "name"), ("span", "n", "12pt"), ("a", "co", "(1)") if marked.first("a") else ("b", "co", "(1)"), ("span", "c", "; the end")],
+              f"an element in a listing is set by its own rule, and the text is read anew behind it: {[(n.tag, n.classes(), n.text()) for n in marked.elements()]}")
+        check(all(re.search(r"^pre code \." + c + r" \{ color: var\(--code-" + c + r"\);", css_of(out), re.M) for c in "csknta ed".replace(" ", ""))
+              and css_of(out).count("--code-k:") == 3,
+              "the style sheet says a colour for each class, light, dark and on paper")
+
+    # ---- an index page that is made for a document that has index terms and no index
+    without = filed_document().replace("<index/>\n", "")
+    none_made, out = made("generated-none", written("html-generated.xml", without))
+    if none_made:
+        check(sorted(none_made) == ["chapter-1.html", "chapter-2.html", "index.html"] and '\nindex: null,' in open(os.path.join(out, "dazy-index.js"), encoding="utf-8").read()
+              and not none_made["chapter-2.html"].first("link", rel="index"),
+              f"a document with index terms and no index has no index page as it comes -- as the printed pages have none: {sorted(none_made)}")
+    generated, out = made("generated", written("html-generated.xml", without), '(define %html-generated-index% "genindex")')
+    if generated:
+        page = generated.get("genindex.html")
+        check(page is not None and index_lines({"index-1.html": page}) == index_lines(by_letters),
+              "%html-generated-index%: the page that is made files the terms as the page of an index element does")
+        if page:
+            last = generated["chapter-2.html"]
+            check(last.first("link", rel="next").get("href") == "genindex.html" and last.first("link", rel="index").get("href") == "genindex.html"
+                  and last.first("nav", "page-steps").first("a", "next").get("href") == "genindex.html" and last.first("div", "search").first("a").get("href") == "genindex.html"
+                  and page.first("link", rel="prev").get("href") == "chapter-2.html" and page.first("link", rel="home").get("href") == "index.html"
+                  and texts(page.first("nav", "trail").all("li")) == ["Filed", "Index"] and page.first("h1").said() == "Index" and page.first("div", "search"),
+                  "it is the last page: the page before it leads on to it, every page names it as the index, and it has what stands around the text of a page")
+            data = open(os.path.join(out, "dazy-index.js"), encoding="utf-8").read()
+            check('index: ["genindex.html","genindex.html#genindex-entry-"]' in data and page.by_id("genindex-entry-1") and page.by_id("genindex-A"),
+                  "the file of the search names it and its entries")
+    article = ARTICLE.replace("<para>Mehr.</para>", "<para>Mehr<indexterm><primary>Feuer</primary></indexterm><indexterm><primary>Mole</primary></indexterm>.</para>")
+    single, out = made("generated-one", written("html-generated-one.xml", article), '(define %html-generated-index% "genindex")')
+    if single:
+        page = single["index.html"]
+        section = page.by_id("genindex")
+        check(sorted(single) == ["index.html"] and section and section.tag == "section" and section.first("h2").said() == "Stichwortverzeichnis"
+              and texts(section.all("h3")) == ["F", "M"] and page.first("div", "search").first("a").get("href") == "index.html#genindex",
+              f"in a document of one page the index that is made is its last section: {texts(section.all('h3')) if section else None}")
+
+    # ---- the pictures beside the pages: what the pages show is copied, byte for byte, under the path the document says
     beside = os.path.join(work, "html-beside")
-    os.makedirs(os.path.join(beside, "started"), exist_ok=True)
+    for directory in ("started", "fig/deep", "book"):
+        os.makedirs(os.path.join(beside, directory), exist_ok=True)
+    os.makedirs(os.path.join(work, "html-shared"), exist_ok=True)
     for name in ("html-names.xml", "dazy.dtd"):
         with open(os.path.join(work, name), "rb") as f, open(os.path.join(beside, name), "wb") as g:
             g.write(f.read())
-    with open(os.path.join(beside, "chart.svg"), "w", encoding="utf-8") as f:
-        f.write('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>\n')
+    with open(os.path.join(beside, "book", "dazy.dtd"), "wb") as g, open(os.path.join(work, "dazy.dtd"), "rb") as f:
+        g.write(f.read())
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>\r\n'
+    every = bytes(range(256)) + b"\r\n\n\r"
+    for path, data in (("chart.svg", svg), ("fig/deep/chart.svg", svg + b"<!-- another -->\n"), ("fig/dots.png", every), ("fig/film.mp4", every[::-1]),
+                       ("../html-shared/logo.png", every * 3), ("fig/print.pdf", b"%PDF")):
+        with open(os.path.join(beside, path), "wb") as f:
+            f.write(data)
+    with open(os.path.join(beside, "book", "pictured.xml"), "w", encoding="utf-8") as f:
+        f.write(PICTURED)
 
-    def pictured(start, document, into, *defines):
+    def pictured(start, document, into, *defines, page="names.html"):
         """Set from `start`; the picture's address on the chapter's page in `into`, and whether a file lies there."""
         command = [engine, "-t", "sgml-html"]
         for define in defines:
             command += ["-V", define]
         done = subprocess.run(command + ["-d", sheet, dcl, document], cwd=start, env=dict(os.environ, SP_ENCODING="utf-8"), capture_output=True)
-        page = os.path.join(into, "names.html")
-        if done.returncode != 0 or done.stdout or done.stderr or not os.path.isfile(page):
+        path = os.path.join(into, page)
+        if done.returncode != 0 or done.stdout or done.stderr or not os.path.isfile(path):
             return (done.stdout + done.stderr).decode("utf-8", "replace").strip()[:200] or "no page", False
-        src = read_page(page).by_id("fig-chart").first("img").get("src")
+        src = read_page(path).by_id("fig-chart").first("img").get("src")
         return src, os.path.isfile(os.path.normpath(os.path.join(into, src or "none")))
 
-    check(pictured(beside, "html-names.xml", os.path.join(beside, "site"), '(define %html-dir% "site")') == ("../chart.svg", True),
-          "started beside the document with %html-dir%: the picture is not found from the pages")
-    check(pictured(beside, "html-names.xml", os.path.join(beside, "out", "html"), '(define %html-dir% "out/html")') == ("../../chart.svg", True),
-          "started beside the document with a %html-dir% of two directories: the picture is not found from the pages")
-    check(pictured(beside, "html-names.xml", beside) == ("chart.svg", True),
-          "started beside the document without %html-dir%: the pages lie beside the picture, and it is not found")
-    check(pictured(os.path.join(beside, "started"), "../html-names.xml", os.path.join(beside, "started"), '(define %html-media-base% "../")') == ("../chart.svg", True),
-          "started in the directory of the pages with %html-media-base%: the picture is not found from the pages")
-    check(pictured(os.path.join(beside, "started"), "../html-names.xml", os.path.join(beside, "started")) == ("chart.svg", False),
-          "started in the directory of the pages without %html-media-base%: the address is not what the document says (the stylesheets cannot know the way; the README says so)")
-    far = os.path.realpath(os.path.join(work, "html-far", "pages"))
-    os.makedirs(os.path.dirname(far), exist_ok=True)
-    got = pictured(beside, "html-names.xml", far, f'(define %html-dir% "{far}")', f'(define %html-media-base% "{os.path.relpath(beside, far)}/")')
-    check(got[1] and os.path.isfile(os.path.join(far, "dazy.css")) and not os.path.exists(os.path.join(beside, far.lstrip("/").split("/")[0])),
-          f"a %html-dir% from the top of the file system is not taken as it is: {got[0]}")
+    def same(a, b):
+        return os.path.isfile(a) and os.path.isfile(b) and open(a, "rb").read() == open(b, "rb").read()
+
+    if pictures:
+        site = os.path.join(beside, "site")
+        check(pictured(beside, "html-names.xml", site, '(define %html-dir% "site")') == ("chart.svg", True) and same(os.path.join(site, "chart.svg"), os.path.join(beside, "chart.svg")),
+              "started beside the document with %html-dir%: the picture is not copied beside the pages")
+        moved = os.path.join(work, "html-moved")
+        os.rename(site, moved)
+        _, faults = read_directory(moved, True)
+        check(not faults, f"the directory of the pages moved elsewhere: {faults[:1]}")
+        check(pictured(beside, "html-names.xml", os.path.join(beside, "out", "html"), '(define %html-dir% "out/html")') == ("chart.svg", True),
+              "started beside the document with a %html-dir% of two directories: the picture is not copied")
+        stamp = os.stat(os.path.join(beside, "chart.svg")).st_mtime_ns
+        check(pictured(beside, "html-names.xml", beside) == ("chart.svg", True) and os.stat(os.path.join(beside, "chart.svg")).st_mtime_ns == stamp
+              and open(os.path.join(beside, "chart.svg"), "rb").read() == svg,
+              "started beside the document without %html-dir%: the pages lie beside the picture, which is left as it is")
+        far = os.path.realpath(os.path.join(work, "html-far", "pages"))
+        os.makedirs(os.path.dirname(far), exist_ok=True)
+        check(pictured(beside, "html-names.xml", far, f'(define %html-dir% "{far}")') == ("chart.svg", True) and os.path.isfile(os.path.join(far, "dazy.css"))
+              and not os.path.exists(os.path.join(beside, far.lstrip("/").split("/")[0])),
+              "a %html-dir% from the top of the file system: the pages and the picture lie there")
+        check(pictured(beside, "html-names.xml", os.path.join(beside, "kept"), '(define %html-dir% "kept")', "(define %html-copy-media% #f)") == ("../chart.svg", True)
+              and not os.path.exists(os.path.join(beside, "kept", "chart.svg")),
+              "%html-copy-media% #f: nothing is copied, and the picture is addressed where it lies")
+        check(pictured(os.path.join(beside, "started"), "../html-names.xml", os.path.join(beside, "started"), '(define %html-media-base% "../")') == ("../chart.svg", True)
+              and not os.path.exists(os.path.join(beside, "started", "chart.svg")),
+              "%html-media-base% said: nothing is copied, and the picture is addressed by it")
+        check(pictured(beside, "html-names.xml", os.path.join(beside, "med"), '(define %html-dir% "med")', '(define %html-media-dir% "media")') == ("media/chart.svg", True),
+              "%html-media-dir%: the copies lie in a directory of their own")
+        # bitmaps and drawings, in directories, one named twice, one from outside, a film; one that is not there
+        into = os.path.join(beside, "book", "site")
+        done = subprocess.run([engine, "-t", "sgml-html", "-V", '(define %html-dir% "site")', "-d", sheet, dcl, "pictured.xml"],
+                              cwd=os.path.join(beside, "book"), env=dict(os.environ, SP_ENCODING="utf-8"), capture_output=True)
+        said = (done.stdout + done.stderr).decode("utf-8", "replace").strip().splitlines()
+        check(len(said) == 1 and 'cannot copy file "../fig/nowhere.png"' in said[0] and os.path.isfile(os.path.join(into, "index.html")),
+              f"a picture that is not there is said once, by its name, and the pages are written: {said[:2]}")
+        if os.path.isfile(os.path.join(into, "index.html")):
+            page = read_page(os.path.join(into, "index.html"))
+            srcs = [n.get("src") for n in page.all("img")] + [n.get("src") for n in page.all("video")]
+            check(srcs == ["fig/dots.png", "fig/deep/chart.svg", "fig/dots.png", "html-shared/logo.png", "fig/nowhere.png", "fig/nowhere.png", "https://pictures.example.org/far.png", "fig/film.mp4"],
+                  f"the pages address each picture where its copy lies -- one named from outside the document's directory without the steps up, one with an address of its own as it is: {srcs}")
+            check(same(os.path.join(into, "fig", "dots.png"), os.path.join(beside, "fig", "dots.png")) and open(os.path.join(into, "fig", "dots.png"), "rb").read() == every
+                  and same(os.path.join(into, "fig", "deep", "chart.svg"), os.path.join(beside, "fig", "deep", "chart.svg"))
+                  and same(os.path.join(into, "html-shared", "logo.png"), os.path.join(work, "html-shared", "logo.png"))
+                  and same(os.path.join(into, "fig", "film.mp4"), os.path.join(beside, "fig", "film.mp4")),
+                  "a bitmap of every byte there is, a drawing with its line ends, a film: each copy is its file byte for byte, in the directories of its path")
+            lying = sorted(os.path.relpath(os.path.join(at, name), into) for at, _, names in os.walk(into) for name in names)
+            check(lying == ["dazy-index.js", "dazy-search.js", "dazy.css", "fig/deep/chart.svg", "fig/dots.png", "fig/film.mp4", "html-shared/logo.png", "index.html"],
+                  f"what the pages do not show is not copied -- the picture for print beside the one a browser shows: {lying}")
+    else:
+        skipped.append("the pictures copied beside the pages (this engine cannot lay a file beside them: dazzle of 2026-12-25 with file-copy)")
+        check(pictured(beside, "html-names.xml", os.path.join(beside, "site"), '(define %html-dir% "site")') == ("../chart.svg", True),
+              "started beside the document with %html-dir%: the picture is not found from the pages")
+        check(pictured(beside, "html-names.xml", os.path.join(beside, "out", "html"), '(define %html-dir% "out/html")') == ("../../chart.svg", True),
+              "started beside the document with a %html-dir% of two directories: the picture is not found from the pages")
+        check(pictured(beside, "html-names.xml", beside) == ("chart.svg", True),
+              "started beside the document without %html-dir%: the pages lie beside the picture, and it is not found")
+        check(pictured(os.path.join(beside, "started"), "../html-names.xml", os.path.join(beside, "started"), '(define %html-media-base% "../")') == ("../chart.svg", True),
+              "started in the directory of the pages with %html-media-base%: the picture is not found from the pages")
+        far = os.path.realpath(os.path.join(work, "html-far", "pages"))
+        os.makedirs(os.path.dirname(far), exist_ok=True)
+        got = pictured(beside, "html-names.xml", far, f'(define %html-dir% "{far}")', f'(define %html-media-base% "{os.path.relpath(beside, far)}/")')
+        check(got[1] and os.path.isfile(os.path.join(far, "dazy.css")) and not os.path.exists(os.path.join(beside, far.lstrip("/").split("/")[0])),
+              f"a %html-dir% from the top of the file system is not taken as it is: {got[0]}")
 
     # ---- an article: one page, in German
     pages, out = made("article", written("html-article.xml", ARTICLE))
@@ -931,17 +1387,162 @@ def do_core(engine, sheet, dcl, core, more, work):
         check(not none["index.html"].first("div", "search") and not os.path.exists(os.path.join(out, "dazy-index.js")),
               "%html-search-titles% #f in a document without index terms: no box")
 
+    # ==== what books that moved onto the outfit found
+
+    # ---- the way to the pages around a page and the steps of a procedure
+    # are two classes
+    grammar_file = written("grammar.xml", GRAMMAR)
+    os.makedirs(os.path.join(work, "fig"), exist_ok=True)
+    if not os.path.exists(os.path.join(work, "fig", "berg.svg")):
+        with open(os.path.join(work, "fig", "berg.svg"), "w") as f:
+            f.write('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><path d="M0 20L20 0L40 20Z"/></svg>\n')
+    pages, out = made("grammar", grammar_file)
+    if pages:
+        page = pages["sums.html"]
+        steps = page.first("ol", "steps")
+        navs = page.all("nav", "page-steps")
+        css = css_of(out)
+        bare = re.findall(r"(?<![\w-])(?<!ol)\.steps\b", css)
+        check(steps and len(steps.all("li")) == 2 and not page.all("nav", "steps") and len(navs) >= 1,
+              f"the steps of a procedure are ol.steps and the way to the pages around a page is nav.page-steps: {[n.get('class') for n in page.all('nav')]}")
+        check(not bare and ".page-steps { display: flex" in css and "ol.steps > li" in css,
+              f"the style sheet lays out the way to the pages around by .page-steps and says .steps only of the list of a procedure: {len(bare)} bare")
+        around, text = classes_of(pages)
+        check(not set(around) & set(text), f"no class of what stands around the text is a class of an element in it: {sorted(set(around) & set(text))}")
+
+        # ---- a nonterminal leads to the production that defines it
+        links = [(a.said(), a.get("href")) for a in page.first("p").all("a")]
+        rhs = pages["grammar.html"].by_id("sum")
+        inside = [(a.said(), a.get("href")) for a in rhs.all("a")] if rhs else []
+        check(links == [("terms", "grammar.html#term")] and inside == [("Term", "grammar.html#term"), ("Term", "grammar.html#term")]
+              and rhs and "Lost" in rhs.said(),
+              f"a nonterminal leads to the production its def names, from another page and in a production, with a number sign before the ID and without; one that names none is its text: {links} {inside}")
+
+        # ---- the places for what is one's own
+        check(page.first("img") and not page.all("object") and not page.all("a", "own-button") and not pages["index.html"].all("p", "also"),
+              "as the stylesheets come a picture is an img, and nothing stands under the title of the first page or at the head of a page")
+    hooked = written("hooked.dsl", HOOKED % os.path.abspath(sheet))
+    out = os.path.join(work, "html-hooked")
+    said = set_html(engine, hooked, dcl, grammar_file, out)
+    check(not said, f"a stylesheet that fills the places for what is one's own: {said}")
+    if not said:
+        # (the file the stylesheet's lines lead to)
+        with open(os.path.join(out, "why.pdf"), "w") as f:
+            f.write("%PDF-1.4\n")
+        pages, faults = read_directory(out, pictures)
+        check(not faults, f"hooked: {faults[0] if faults else ''}")
+        first, page = pages["index.html"], pages["sums.html"]
+        also = first.first("p", "also")
+        section = first.first("main").first("section")
+        order = [n.tag + "." + "-".join(n.classes()) for n in section.elements()] if section else []
+        check(also and also.first("a").get("href") == "why.pdf" and "nav.toc" in order and order.index("p.also") < order.index("nav.toc"),
+              f"$html-under-title$: what it gives stands under the title of the first page, above the contents: {order}")
+        buttons = [len(p.all("a", "own-button")) for p in pages.values()]
+        top = page.first("header", "page-top")
+        check(all(n == 1 for n in buttons) and top and top.all("a", "own-button") and top.elements()[-1].get("class") == "own-button"
+              and top.first("a", "own-button").said() == "PDF of sums",
+              f"$html-page-top$: what it gives stands at the head of every page, behind the way to the pages around, and is handed the page's element: {buttons}")
+        thing = page.first("object")
+        check(thing and not page.all("img") and thing.get("data") in ("fig/berg.svg", "../fig/berg.svg") and thing.get("type") == "image/svg+xml"
+              and thing.get("style") == "width: 40mm" and thing.said() == "A berg",
+              f"$html-picture$: a picture is what the procedure makes of its address, its text and its sizes: {thing.get('data') if thing else None!r} {thing.get('style') if thing else None!r}")
+
+    # ---- two books in one directory: the first page's ending, a suffix
+    # before the ending of every name, each with its search and its index
+    out = os.path.join(work, "html-two")
+    german = written("grammar-de.xml", GRAMMAR.replace('xml:id="why"><title>Why</title>', 'xml:id="why" xml:lang="de"><title>Warum</title>'))
+    endings = ('(define %html-ext% ".htm")', '(define %html-root-ext% ".html")')
+    said = [set_html(engine, sheet, dcl, grammar_file, out, endings),
+            set_html(engine, sheet, dcl, german, out, endings + ('(define %html-name-suffix% ".de")',))]
+    said = [text for text in said if text]
+    check(not said, f"two books into one directory: {said}")
+    if not said:
+        pages, faults = read_directory(out, pictures, (".html", ".htm"))
+        names = sorted(pages)
+        check(names == ["grammar.de.htm", "grammar.htm", "index.de.html", "index.html", "sums.de.htm", "sums.htm", "why-index-1.de.htm", "why-index-1.htm"] and not faults,
+              f"%html-root-ext%, %html-name-suffix%: index.html beside pages that end in .htm, and a second book beside the first with .de before every ending: {names} {faults[:1]}")
+        files = sorted(name for name in os.listdir(out) if name.endswith((".js", ".css")))
+        check(files == ["dazy-index.de.js", "dazy-index.js", "dazy-search.js", "dazy.css"],
+              f"each of the two books has its file of the search, and they share the style sheet and the script: {files}")
+        if "sums.htm" in pages and "sums.de.htm" in pages:
+            english, other = pages["sums.htm"], pages["sums.de.htm"]
+
+            def ways(page):
+                return {n.get("rel"): n.get("href") for n in page.all("link") if n.get("rel") in ("home", "prev", "next", "index")}
+
+            check(ways(english) == {"home": "index.html", "prev": "index.html", "next": "grammar.htm", "index": "why-index-1.htm"}
+                  and ways(other) == {"home": "index.de.html", "prev": "index.de.html", "next": "grammar.de.htm", "index": "why-index-1.de.htm"},
+                  f"the pages of each book lead to the pages of that book: {ways(english)} {ways(other)}")
+            boxes = [page.first("div", "search").get("data-source") for page in (english, other)]
+            data = open(os.path.join(out, "dazy-index.de.js"), encoding="utf-8").read()
+            check(boxes == ["dazy-index.js", "dazy-index.de.js"] and "sums.de.htm#" in data and "why-index-1.de.htm" in data and "sums.htm#" not in data,
+                  f"the box of each book reads that book's file, whose places are that book's pages: {boxes}")
+            check(other.first("html").get("lang") == "de" and other.first("h1").said() == "Kapitel 1. Sums",
+                  f"each book says its language: {other.first('h1').said()!r}")
+    out = os.path.join(work, "html-genindex-de")
+    said = set_html(engine, sheet, dcl, written("grammar-noindex.xml", GRAMMAR.replace("<index/>\n", "")), out,
+                    ('(define %html-generated-index% "genindex")', '(define %html-name-suffix% ".de")', '(define %html-ext% ".htm")'))
+    check(not said, f"an index page made, with a suffix: {said}")
+    if not said:
+        pages, faults = read_directory(out, pictures, (".htm",))
+        check(not faults, f"an index page made, with a suffix: {faults[:1]}")
+        check("genindex.de.htm" in pages and "index.de.htm" in pages,
+              f"the index page that is made has the suffix and the ending of the pages: {sorted(pages)}")
+
+    # ---- a set whose books have parts; the first section on its chapter's
+    # page; names in small letters
+    moved = written("moved.xml", moved_document())
+    pages, out = made("moved", moved)
+    if pages:
+        heads = [pages[f"Book{b}/P{b}{n}.html"].first("h1").said() for b in (1, 2, 3) for n in (1, 2)]
+        check(heads == [f"Part {'I' if n == 1 else 'II'}. Part {b}{n}" for b in (1, 2, 3) for n in (1, 2)],
+              f"a part counts within its book: {heads}")
+        said = next((p.said() for p in pages["Book2/Ch21.html"].all("p") if p.said().startswith("See")), "")
+        check(said == "See Part I and Part II.", f"a reference to a part says the number its heading has: {said!r}")
+        toc = [a.said() for a in pages["Book3/index.html"].first("nav", "toc").all("a")][:1]
+        check(toc == ["Part I. Part 31"], f"the contents of a book say its parts by their numbers in it: {toc}")
+    pages, out = made("moved-first", moved, "(define %html-section-page-depth% 1)", "(define %html-first-section-stays% #t)")
+    if pages:
+        names = sorted(name for name in pages if name.startswith("Book1/"))
+        check(names == ["Book1/Ch11.html", "Book1/Ch12.html", "Book1/P11.html", "Book1/P12.html", "Book1/Second11.html", "Book1/Second12.html", "Book1/index.html"],
+              f"%html-first-section-stays%: the first section of a chapter has no page of its own, the others have: {names}")
+        chapter = pages["Book1/Ch11.html"]
+        check(chapter.by_id("First11") and "One." in chapter.said("main") and "Two." not in chapter.said("main")
+              and {n.get("rel"): n.get("href") for n in chapter.all("link")}.get("next") == "Second11.html",
+              "the chapter's page holds its first section, and the page behind it is the second")
+        toc = {a.said(): a.get("href") for a in pages["Book1/index.html"].first("nav", "toc").all("a")}
+        check(toc.get("1.1. First 11") == "Ch11.html#First11" and toc.get("1.2. Second 11") == "Second11.html",
+              f"the contents lead to the first section on its chapter's page: {toc.get('1.1. First 11')!r} {toc.get('1.2. Second 11')!r}")
+    pages, out = made("moved-all", moved, "(define %html-section-page-depth% 1)")
+    if pages:
+        check("Book1/First11.html" in pages and "Book1/Second11.html" in pages, "without it every section down to the depth has its page")
+    pages, out = made("moved-small", moved, "(define %html-small-names% #t)")
+    if pages:
+        names = sorted(pages)
+        check(names[:4] == ["book1/ch11.html", "book1/ch12.html", "book1/index.html", "book1/p11.html"] and all(name == name.lower() for name in names)
+              and sorted(name for name in os.listdir(out) if os.path.isdir(os.path.join(out, name))) == ["book1", "book2", "book3"],
+              f"%html-small-names%: the names of the files and of the books' directories are in small letters: {names[:4]}")
+        link = next((p.first("a") for p in pages["book2/ch21.html"].all("p") if p.said().startswith("See")), NOTHING)
+        check(link.get("href") == "../book3/p31.html" and pages["book3/p31.html"].by_id("P31"),
+              f"a link leads to the file in small letters, and the place in the page is the ID as it is written: {link.get('href')!r}")
+
     if failed:
         for line in failed:
             print(line)
         return 1
-    print(f"{checks} things asked of the HTML pages of core.xml, of more.xml and of documents written for it, and held: the pages a book is divided into and their names, the head of a page and what stands around its text, title matter and contents, numbers, labels and references as the printed pages say them, footnotes with links both ways, tables, listings with numbers and marks, an index filed as the printed one with its identifiers in the typewriter face, a set of books, the parameters that divide and name the pages otherwise, the two languages")
+    for line in skipped:
+        print("SKIPPED  " + line)
+    print(f"{checks} things asked of the HTML pages of core.xml, of more.xml and of documents written for it, and held: the pages a book is divided into and their names, the head of a page and what stands around its text, title matter and contents, numbers, labels and references as the printed pages say them, footnotes with links both ways, tables, listings with numbers and marks, an index filed as the printed one with its identifiers in the typewriter face, a set of books in directories of their own with the links between them, the places a line may end at in a long name, the words of a listing in colours, an index page made for a document without one, the pictures copied beside the pages, the steps of a procedure and the way to the pages around a page by classes of their own, a part counted within its book, a nonterminal that leads to its production, two books in two languages in one directory, the places for what is one's own, the parameters that divide and name the pages otherwise, the two languages")
     return 0
 
 
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "read":
-        sys.exit(do_read(sys.argv[2]))
+        sys.exit(do_read(sys.argv[2], "--pictures" in sys.argv[3:]))
+    if len(sys.argv) == 3 and sys.argv[1] == "copies":
+        import tempfile
+        with tempfile.TemporaryDirectory() as scratch:
+            sys.exit(0 if copies(sys.argv[2], scratch) else 1)
     if len(sys.argv) >= 7 and sys.argv[1] == "documents":
         sys.exit(do_documents(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6:]))
     if len(sys.argv) == 8 and sys.argv[1] == "core":

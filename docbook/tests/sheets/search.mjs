@@ -100,6 +100,59 @@ const set = loaded('html-set');
   check(Array.isArray(data.index) && existsSync(join(set.dir, data.index[0])) && data.entries.every((entry, n) => readFileSync(join(set.dir, data.index[0]), 'utf8').includes(`id="${data.index[1].split('#')[1]}${n + 1}"`)),
     `the entries of the file are the entries of the index, by their numbers: ${JSON.stringify(data.index)}`);
   check(data.words.index === 'Index' && data.words.none === 'Nothing found' && data.most[0] === 12 && data.most[1] === 8, 'the words the box says, and how much it shows at most');
+  // what was found, book by book: the book that is read first
+  const groups = here => index.grouped(index.search('ice'), here).map(g => [g.book, g.here, g.entries.map(e => e.entry[0] + ':' + e.entry[1].map(p => p[2]).join('') + '/' + e.entry[4].map(u => u[0]).join('')), g.titles.map(t => t.title[1] + t.title[3])]);
+  check(JSON.stringify(groups(1)) === '[[1,true,["ice:1/","no ice:1/","pack ice:/","%show-ice%:1/"],["Ice1"]],[0,false,["ice:0/floes"],["Ice0"]]]',
+    `on a page of the second book, what it has stands first, and the first book's behind it -- an entry with its places in that book alone, an entry that only refers with the book that is read: ${JSON.stringify(groups(1))}`);
+  check(JSON.stringify(groups(0)) === '[[0,true,["ice:0/floes","pack ice:/"],["Ice0"]],[1,false,["ice:1/","no ice:1/","%show-ice%:1/"],["Ice1"]]]',
+    `on a page of the first book the other way round: ${JSON.stringify(groups(0))}`);
+  check(JSON.stringify(groups(null).map(g => [g[0], g[1]])) === '[[0,false],[1,false]]' && groups(null)[0][2].includes('pack ice:/'),
+    `on a page of the set itself each book stands under its title, in their order: ${JSON.stringify(groups(null).map(g => [g[0], g[1]]))}`);
+  check(JSON.stringify(data.bookPages) === '["north/index.html","south/index.html"]' && existsSync(join(set.dir, data.bookPages[1])) && data.title === 'Two Books',
+    `the file says where each book begins: ${JSON.stringify(data.bookPages)}`);
+  check(index.grouped(index.search('floe'), 1).length === 1 && index.grouped(index.search('floe'), 1)[0].book === 0 && index.grouped(index.search('floe'), 1)[0].here === false,
+    'what is found only in another book stands under that book');
+}
+
+// ---- a book by itself is one group, as ever
+{
+  const { index } = loaded('html-filed');
+  const groups = index.grouped(index.search('a'), null);
+  check(groups.length === 1 && groups[0].book === undefined && groups[0].here === true && groups[0].entries.length === index.search('a').entries.length,
+    'a document that is no set of books is one group with all that was found');
+}
+
+// ---- where a line may end in a name: the script says the places the pages say
+{
+  const { index, data, dir } = loaded('html-names');
+  const laid = text => { const plan = index.plan(text); return index.laid(text, 0, text.length, plan).map(p => p.place ? '|' : p.held ? '[' + p.text + ']' : p.text).join(''); };
+  check(Array.isArray(data.wrap) && data.wrap[0] === '-_/:' && data.wrap[1] === '.' && data.wrap[2] === 5 && data.wrap[3] === '-/'
+    && data.wrap[4].split(' ').includes('filename') && data.wrap[4].split(' ').includes('command') && !data.wrap[4].split(' ').includes('keycap'),
+    `the file says how a name is broken, by the parameters of the stylesheets: ${JSON.stringify(data.wrap)}`);
+  // every name of the pages: what the page laid, and what the script lays of its text
+  const strip = text => text.replace(/&#60;/g, '<').replace(/&#62;/g, '>').replace(/&#38;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  let asked = 0;
+  const differing = [];
+  for (const file of ['names.html', 'index-1.html']) {
+    const page = readFileSync(join(dir, file), 'utf8').replace(/<pre[\s\S]*?<\/pre>/g, '');
+    for (const found of page.matchAll(/<(code|samp) class="(code|filename|option|literal|uri)">((?:[^<]|<wbr>|<span class="nb">[^<]*<\/span>)*)<\/\1>/g)) {
+      const said = strip(found[3].replace(/<wbr>/g, '|').replace(/<span class="nb">([^<]*)<\/span>/g, '[$1]'));
+      const text = said.replace(/[|\[\]]/g, '');
+      // (a blank held in an option is the pages' alone)
+      if (found[2] === 'option' && text.includes(' ')) continue;
+      asked += 1;
+      if (laid(text) !== said) differing.push(`${said} / ${laid(text)}`);
+    }
+  }
+  check(asked >= 20 && differing.length === 0, `the script lays a name as the pages do (${asked} names of the pages asked): ${differing.slice(0, 3).join('; ')}`);
+  check(laid("'top-to-bottom") === "'top[-t]o-|bottom" && laid('std::vector') === 'std::vector' && laid('12:30') === '12:30' && laid('first...second') === 'first|...second'
+    && laid('a-b') === 'a[-b]' && laid('--x') === '[--x]' && laid('x-') === 'x-' && laid('plain') === 'plain',
+    `the rule in its corners: ${laid("'top-to-bottom")} ${laid('first...second')}`);
+  const none = new (loaded('html-names-plain').index.constructor)(loaded('html-names-plain').data);
+  check(loaded('html-names-plain').data.wrap === null && none.plan('tools/release/harbour').breaks.length === 0, '%name-wrap% #f: the script knows no places');
+  const found = index.search('always');
+  const pieces = index.pieces(found.entries[0].entry[0], found.entries[0].at, found.entries[0].length, found.entries[0].entry[5]);
+  check(found.entries.length === 1 && index.named(pieces[0].kind) && pieces.every(p => typeof p.from === 'number'), 'an entry that is a name is known as one');
 }
 
 // ---- every case of filing: the order of what is found is the order of the index
@@ -173,4 +226,4 @@ if (failed.length) {
   for (const line of failed) console.log(line);
   process.exit(1);
 }
-console.log(`${checks} things asked of the script of the search, run against what the stylesheets wrote: what is typed compared as the index is filed, the entry that begins with it first, an entry found by a line under it, a sign passed over where it finds nothing, what an entry refers to, the titles, the books of a set, what marks a text up shown and not looked at, and every place leading to an id of a page`);
+console.log(`${checks} things asked of the script of the search, run against what the stylesheets wrote: what is typed compared as the index is filed, the entry that begins with it first, an entry found by a line under it, a sign passed over where it finds nothing, what an entry refers to, the titles, the books of a set, what marks a text up shown and not looked at, every place leading to an id of a page, what was found in a set book by book with the book that is read first, and a name laid with the places the pages give it`);
