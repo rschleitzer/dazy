@@ -12,7 +12,7 @@ export class Element {
     this.parentNode = null;
     this.style = {};
     this.className = '';
-    this.classList = { add() {}, remove() {} };
+    this.classList = { add() {}, remove() {}, toggle() {} };
     this.offsetLeft = 0; this.offsetTop = 0; this.offsetWidth = 0;
     this.text = '';
     this.selectionStart = 0; this.selectionEnd = 0; this.selectionDirection = 'none';

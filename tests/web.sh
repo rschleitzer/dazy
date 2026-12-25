@@ -77,6 +77,10 @@
 # which no paragraph may stand, the command a refusal was of.
 # tests/web/exact.mjs: every place is its own -- a step rests at the tags
 # in a line, the caret shows where it is, what is typed stands there.
+# tests/web/hosted.mjs: the view as a page has it that says nothing of what
+# a page for a book asks for -- every page drawn and said, one call of
+# `on_change` a command, a changed scale drawn, the key with Alt the key
+# without it --, each against a view that sets the option.
 # tests/web/hints.mjs: the processing instructions `ed` of a document type
 # -- tips and what a hand calls its elements -- read with it, held against
 # it, and made the editor's handles; DocBook's (app/handles/docbook.ed)
@@ -224,6 +228,9 @@ for more in "" "kept" "docbook/dazy.dtd" "kept docbook/dazy.dtd"; do
 done
 "$NODE" --no-warnings tests/web/index.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
 [ $? -eq 0 ] || terms=1
+# a view that says nothing of what a page for a book asks for
+"$NODE" --no-warnings tests/web/hosted.mjs "$WORK/core" "$engine" tests/data
+hosted=$?
 # every place its own
 "$NODE" --no-warnings tests/web/exact.mjs "$WORK/core" "$engine" tests/data app/handles/docbook.json
 exact=$?
@@ -250,6 +257,15 @@ if command -v python3 > /dev/null 2>&1 && mkdir "$WORK/every" && cp docbook/dazy
   && python3 -I docbook/tests/every-element.py docbook/dazy.dtd "$WORK/every" > "$WORK/every.log" 2>&1; then
   every="$WORK/every"
 fi
-"$NODE" --no-warnings tests/web/plain.mjs "$WORK/core" "$engine" tests/data book/examples/16-setup/memo book/examples/17-hints/memo/memo.ed app/handles/docbook.ed app/handles/docbook.json docbook/dazy.dtd $every
-plain=$?
-[ "$plain" -eq 0 ] && [ "$filing" -eq 0 ] && [ "$terms" -eq 0 ] && [ "$docsheets" -eq 0 ] && [ "$shown" -eq 0 ] && [ "$walked" -eq 0 ] && [ "$notes" -eq 0 ] && [ "$code" -eq 0 ] && [ "$sheets" -eq 0 ] && [ "$rules" -eq 0 ] && [ "$changes" -eq 0 ] && [ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$declared" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]
+# (the memo of the book's examples, found by the names of its directories:
+# the number before one is the book's to change)
+memo="$(ls -d book/examples/*-setup/memo 2> /dev/null | head -1)"
+memo_hints="$(ls book/examples/*-hints/memo/memo.ed 2> /dev/null | head -1)"
+if [ -z "$memo" ] || [ -z "$memo_hints" ]; then
+  echo "dazy-plain: FAIL -- the memo of the book's examples is not where it is looked for (book/examples/*-setup/memo and book/examples/*-hints/memo/memo.ed)"
+  plain=1
+else
+  "$NODE" --no-warnings tests/web/plain.mjs "$WORK/core" "$engine" tests/data "$memo" "$memo_hints" app/handles/docbook.ed app/handles/docbook.json docbook/dazy.dtd $every
+  plain=$?
+fi
+[ "$plain" -eq 0 ] && [ "$hosted" -eq 0 ] && [ "$filing" -eq 0 ] && [ "$terms" -eq 0 ] && [ "$docsheets" -eq 0 ] && [ "$shown" -eq 0 ] && [ "$walked" -eq 0 ] && [ "$notes" -eq 0 ] && [ "$code" -eq 0 ] && [ "$sheets" -eq 0 ] && [ "$rules" -eq 0 ] && [ "$changes" -eq 0 ] && [ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$declared" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ]

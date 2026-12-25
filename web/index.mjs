@@ -22,10 +22,22 @@
 //    under the list says where it ends, and goes there.
 //  - "⋯" at a line: its term opened in the card; another wording
 //    everywhere; made one with another line; its places made a secondary
-//    of another entry; all its terms taken away; and the places where its
-//    wording stands in the text and no term of it stands in the same
-//    paragraph, stepped through -- each with one key indexed or passed.
-//    Every one of them is ONE step of the document's history.
+//    of another entry; all its terms taken away; and "where else it
+//    stands". Every one of them is ONE step of the document's history.
+//  - "Where else it stands": the places where the words of the line
+//    stand in the text and no term of it stands in the same paragraph
+//    (web/terms.mjs `unindexed`: a notion in the forms of its words, a
+//    name exactly, a line under a primary where its own words stand in
+//    the primary's sentence; what lies in a range of the entry is
+//    indexed) are listed in the place of the index, in the order of the
+//    book: one a paragraph, with its sentence, under the heading of its
+//    section. A click on one, or the arrow keys, goes there -- its words
+//    selected on the page; the Enter key, or "+" at its row, lays a term
+//    of the entry before them, written as the index writes it, and goes
+//    on to the next; over the list stands which place of how many that
+//    are left it is. The list is read anew when the document is another:
+//    a place that got its term another way is gone, one whose term was
+//    taken back is there again.
 //  - What is wrong with the index as an index is counted over the list
 //    and marked at its line (the measures of web/filing.mjs); the count
 //    is a button that shows those lines alone, each with what is said of
@@ -34,8 +46,8 @@
 // THE CARD ("index this"): with text selected the primary is that text,
 // without it the word at the caret; primary, secondary and tertiary, each
 // with what it is sorted as, what the term refers to, whether this is the
-// place to read first, and -- over several paragraphs, or for the section
-// the caret is in -- a range. WHILE A PART IS TYPED THE CARD OFFERS THE
+// place to read first, and a range -- over what is selected, where
+// something is, or for the section the caret is in. WHILE A PART IS TYPED THE CARD OFFERS THE
 // ENTRIES THE BOOK ALREADY HAS that begin with it, then those that hold
 // it, each with the number of its places: arrow down and the Enter key
 // take one, written as that entry writes it. The Enter key lays the term
@@ -91,6 +103,18 @@ const STYLE = `
 .dazy-index .foot, .dazy-index .walk { flex: 0 0 auto; border-top: 1px solid #d3d3da; padding: 5px 4px; font-size: 12px; color: #444; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .dazy-index .foot:empty, .dazy-index .walk[hidden] { display: none; }
 .dazy-index .walk { background: #fff7ee; }
+.dazy-index .walk > span { flex: 1 1 100%; }
+.dazy-index .places { flex: 1 1 auto; overflow: auto; border-top: 1px solid #d3d3da; padding: 2px 0 8px; }
+.dazy-index .places[hidden], .dazy-index .list[hidden] { display: none; }
+.dazy-index .under { margin: 8px 4px 2px; font: 600 12px system-ui, sans-serif; color: #777; }
+.dazy-index .place { display: flex; align-items: baseline; gap: 2px; padding: 1px 2px; border-radius: 4px; }
+.dazy-index .place:hover { background: #eef1f8; }
+.dazy-index .place.marked { background: #e4e9f6; box-shadow: inset 3px 0 0 #6d8fe0; }
+.dazy-index .place button { font: inherit; border: 0; background: none; padding: 1px 4px; color: inherit; cursor: pointer; }
+.dazy-index .place .said { flex: 1 1 auto; min-width: 0; text-align: left; overflow-wrap: anywhere; font-size: 12px; line-height: 1.35; color: #555; }
+.dazy-index .place .said b { color: #111; background: #fdf0c8; font-weight: 600; }
+.dazy-index .place .said small { color: #888; }
+.dazy-index .place .take { flex: 0 0 auto; color: #2a5bd7; font-weight: 700; }
 .dazy-index .foot.wrong { color: #b00020; }
 .dazy-index .foot button, .dazy-index .walk button { font: inherit; padding: 1px 7px; border: 1px solid #b5b5bd; border-radius: 4px; background: #fff; }
 .dazy-index-card { position: fixed; z-index: 25; width: 33em; max-width: calc(100vw - 16px); max-height: 80vh; overflow: auto; box-sizing: border-box; padding: 8px 10px; background: #fff; border: 1px solid #bbb; border-radius: 6px; box-shadow: 0 2px 12px rgba(0, 0, 0, .22); font: 13px system-ui, sans-serif; color: #222; }
@@ -159,7 +183,9 @@ export function index_panel(root, editor, view, told, { tell = () => {}, by_lett
   const box = make('input', { 'aria-label': 'Look in the index', placeholder: 'the first letters of an entry', autocomplete: 'off', spellcheck: 'false' });
   const counts = make('div', { class: 'counts' }), list = make('div', { class: 'list', role: 'list' });
   const walk_bar = make('div', { class: 'walk', hidden: '' }), foot = make('div', { class: 'foot', role: 'status' });
-  root.replaceChildren(make('div', { class: 'dazy-index' }, make('div', { class: 'head' }, box, counts), walk_bar, list, foot));
+  // (the places an entry is not indexed at: in the place of the list while they are gone through)
+  const places = make('div', { class: 'places', role: 'list', hidden: '' });
+  root.replaceChildren(make('div', { class: 'dazy-index' }, make('div', { class: 'head' }, box, counts), walk_bar, list, places, foot));
 
   let index = null, seen = false, typed = '', only_wrong = false, rows = [], made = 0, marked = -1, here_line = -1;
   let stamp = '', timer = 0, card = null, walk = null;
@@ -244,6 +270,8 @@ export function index_panel(root, editor, view, told, { tell = () => {}, by_lett
     // (the line of the term the caret stands at: of several side by side, the line marked if it is among them)
     const at = await terms.at_caret(), lines = at.map(node => index.lines.findIndex(l => l.terms.some(term => term.node === node))).filter(line => line >= 0);
     mark_here(lines.length === 0 ? -1 : lines.includes(marked) ? marked : lines[0]);
+    // (the document is another: the places gone through are read anew)
+    if (walk && !walk.busy && (walk.stamp !== stamp_now() || editor.stale)) await walk_look();
   };
   const read = () => behind(look);
   told.push(() => {
@@ -475,9 +503,10 @@ export function index_panel(root, editor, view, told, { tell = () => {}, by_lett
     if (fresh && can.range) {
       range = make('select', { 'aria-label': 'Where the term stands' });
       range.appendChild(new Option('this place', ''));
-      if (here && (here.from.holder !== here.to.holder || here.from.at !== here.to.at)) range.appendChild(new Option('what is selected, as a range', 'selection'));
+      // (a range of what is selected only where something is: the word the caret is in is not)
+      if (here && here.selected && (here.from.holder !== here.to.holder || here.from.at !== here.to.at)) range.appendChild(new Option('what is selected, as a range', 'selection'));
       if (section) range.appendChild(new Option(`this whole ${section.name}, as a range`, 'section'));
-      if (here?.several) range.value = 'selection';
+      if (here?.selected && here.several) range.value = 'selection';
       if (range.options.length > 1) element.appendChild(make('label', {}, make('span', { text: 'stands for' }), range));
       else range = null;
     }
@@ -610,8 +639,8 @@ export function index_panel(root, editor, view, told, { tell = () => {}, by_lett
         ask(anchor, `\u201C${own}\u201D under another entry`, [{ label: 'primary', value: '', offered: typed => offers(index, typed, { level: 0 }).filter(o => o.line !== line) }, { label: 'secondary', value: own }], 'What it has as secondaries become its tertiaries.',
           ([primary, secondary]) => (primary === '' ? 'under which entry?' : primary === own ? 'that is the entry itself' : done_of(() => terms.under(index, line, primary, secondary), n => `${own} stands under ${primary} now${secondary ? ', as ' + secondary : ''}: ${plural(n, 'term')} -- one step to take back`)));
       });
-      item('where else it stands', 'The places where its wording stands in the text and no term of it stands in the same paragraph, one after the other: each indexed or passed with one key', () => { close(false); walk_begin(line); });
     }
+    item('where else it stands', 'The places where its words stand in the text and no term of it stands in the same paragraph, listed in the order of the book, each with its sentence: a key goes to one, a key indexes it and goes on to the next', () => { close(false); walk_begin(line); });
     item(`take ${all.length === 1 ? 'its term' : `all ${all.length} terms`} away`, 'Every term filed under this line goes, a range with its end: one step', async () => {
       close(false);
       const why = await done_of(() => terms.remove_all(index, line), n => `${name}: ${plural(n, 'term')} taken out of the document -- one step to take back`);
@@ -622,56 +651,149 @@ export function index_panel(root, editor, view, told, { tell = () => {}, by_lett
     element.querySelector('button')?.focus();
   }
 
-  // ---- where a word of the index stands and is not indexed ----
+  // ---- where the words of an entry stand and are not indexed ----
+  const walk_shown = on => {
+    for (const [element, hide] of [[walk_bar, !on], [places, !on], [list, on]]) {
+      if (hide) element.setAttribute('hidden', ''); else element.removeAttribute('hidden');
+      element.hidden = hide;
+    }
+  };
   const walk_end = text => {
     walk = null;
-    walk_bar.setAttribute('hidden', '');
-    walk_bar.hidden = true;
+    walk_shown(false);
     walk_bar.replaceChildren();
+    places.replaceChildren();
     if (text) say(text);
     keys_back();
   };
-  async function walk_step() {
+  // the row of a place: its sentence, what was looked for marked in it
+  let walk_made = 0;
+  const place_row = at => {
+    const place = walk.places[at];
+    const said = button('', 'To this place in the text', () => walk_to(at), { class: 'said' });
+    for (const [text, found_there] of place.said) said.appendChild(found_there ? make('b', { text }) : page.createTextNode(text));
+    if (place.more > 0) said.appendChild(make('small', { text: ` +${place.more}`, title: `${place.more === 1 ? 'once' : `${place.more} times`} more in this paragraph` }));
+    return make('div', { class: `place${at === walk.at ? ' marked' : ''}`, role: 'listitem', 'data-at': String(at) }, said,
+      button('+', 'A term of the entry here, and on to the next place', () => walk_take(at), { class: 'take', 'aria-label': 'index here' }));
+  };
+  const more_places = () => {
+    for (const to = Math.min(walk.places.length, walk_made + ROWS); walk_made < to; walk_made++) {
+      const place = walk.places[walk_made];
+      if (walk_made === 0 || place.heading !== walk.places[walk_made - 1].heading) places.appendChild(make('div', { class: 'under', text: place.heading || '\u2014' }));
+      places.appendChild(place_row(walk_made));
+    }
+  };
+  places.addEventListener('scroll', () => { if (walk && walk_made < walk.places.length && places.scrollTop + places.clientHeight > places.scrollHeight - 400) more_places(); });
+  const row_at = at => [...places.children].find(row => row.getAttribute?.('data-at') === String(at)) ?? null;
+  // which place of how many it is, said over the list
+  const walk_says = (on = 0) => {
+    const n = walk.places.length;
+    walk.on = on;
+    walk.said.textContent = `\u201C${walk.name}\u201D stands here${on ? `, on page ${on},` : ''} and no term of it is in the paragraph: place ${walk.at + 1} of the ${n} that ${n === 1 ? 'is' : 'are'} left${walk.taken ? `, ${walk.taken} indexed` : ''}`;
+  };
+  // a place marked in the list, its row in sight
+  const walk_mark = at => {
+    walk.at = at;
+    while (walk_made <= at && walk_made < walk.places.length) more_places();
+    for (const row of places.children) if (row.classList?.contains('place')) row.classList.toggle('marked', Number(row.getAttribute('data-at')) === at);
+    const row = row_at(at);
+    row?.scrollIntoView?.({ block: 'nearest' });
+    return row;
+  };
+  // THE PLACES READ, for the document as it stands (asked behind the
+  // commands, or in a reading that is): the walk is at the place it was
+  // at where that is still one, else at the first of those that followed
+  // it (`from`: how far behind where it was the looking begins), else
+  // round at the first. It ends where there is none.
+  async function walk_look(from = 0) {
+    const now = await terms.index();
+    const line = now.lines.findIndex(l => l.texts.length === walk.texts.length && l.texts.every((text, k) => text === walk.texts[k]));
+    const got = line < 0 ? null : await terms.unindexed(now, line);
     if (!walk) return;
-    let next = null;
-    await view.run(async () => { next = await terms.unindexed_next(walk.state); });
-    if (!walk) return;
-    if (!next.found) { walk_end(`${walk.name}: ${next.more ? 'many places looked at and none without a term nearby -- asked again, the walk goes on' : walk.taken + walk.passed === 0 ? 'its wording stands nowhere without a term of it in the same paragraph' : `no more places -- ${walk.taken} indexed, ${walk.passed} passed`}`); return; }
-    walk.place = next;
-    shown_at_caret();
-    let on = 0;
-    await behind(async () => { on = ((await editor.caret())?.page ?? -1) + 1; });
-    walk.said.textContent = `\u201C${walk.name}\u201D stands here${on ? `, on page ${on},` : ''} and no term of it is in the paragraph:`;
-    walk.first.focus();
+    if (!got) { walk_end(`${walk.name}: ${line < 0 ? 'the index has no such line any more' : terms.why}`); return; }
+    const first = walk.index === null, was = walk.places, stood = walk.at;
+    // (how many were indexed since it began: by the document, so that a term taken back is none)
+    if (first) walk.began = got.indexed;
+    Object.assign(walk, { index: now, line, stamp: stamp_now(), places: got.places, taken: Math.max(0, got.indexed - walk.began) });
+    if (got.places.length === 0) {
+      walk_end(`${walk.name}: ${!first ? `no more places -- ${plural(walk.taken, 'place')} indexed`
+        : got.said === null ? 'there is nothing in its wording to look for'
+          : got.stood === 0 ? `its words stand nowhere in the text (looked for: ${got.said.join(', with ')})`
+            : `its words stand in ${plural(got.stood, 'paragraph')}, and ${got.stood === 1 ? 'it has' : 'each has'} a term of it or lies in a range of it`}`);
+      return;
+    }
+    const by_key = new Map(got.places.map((place, at) => [place.key, at]));
+    let at = -1;
+    for (let k = 0; k < was.length && at < 0; k++) at = by_key.get(was[(Math.max(0, stood) + from + k) % was.length].key) ?? -1;
+    walk.at = at < 0 ? 0 : at;
+    // (the rows are made anew: the keys stay with the list where they were in it)
+    const top = places.scrollTop, keys = places.contains(page.activeElement);
+    walk_made = 0;
+    places.replaceChildren();
+    more_places();
+    while (walk_made < walk.places.length && (walk_made <= walk.at || places.scrollHeight < top + places.clientHeight)) more_places();
+    places.scrollTop = top;
+    if (keys) row_at(walk.at)?.querySelector('button')?.focus();
+    walk_says(first || was[stood]?.key !== walk.places[walk.at].key ? 0 : walk.on);
   }
-  function walk_begin(line) {
-    const state = terms.unindexed_begin(index, line);
-    if (!state) return;
-    const said = make('span', { text: 'looking' });
-    const take = async () => {
-      if (!walk || !walk.place || walk.busy) return;
-      walk.busy = true;
-      let done = false;
-      await view.run(async () => { done = await terms.unindexed_take(walk.state, walk.place); return done; });
+  // to a place: its words selected on the page, its row marked, the keys in the list
+  async function walk_to(at) {
+    if (!walk || walk.busy || !walk.places[at]) return;
+    for (let again = 0; again < 2 && walk; again++) {
+      walk_mark(at);
+      const place = walk.places[at];
+      let gone = false, on = 0;
+      await view.run(async () => { gone = await editor.select_between(place.from, place.to); if (gone) on = ((await editor.caret())?.page ?? -1) + 1; });
       if (!walk) return;
-      walk.busy = false;
-      if (done) walk.taken++; else say(`not indexed there: ${terms.why}`, 'wrong');
-      await walk_step();
-    };
-    const pass = async () => { if (!walk || walk.busy) return; walk.passed++; await walk_step(); };
-    const first = button('index here', 'The Enter key: a term of the entry right before the word, one step', take, { class: 'first' });
-    const second = button('pass', 'The arrow to the right, or the space bar: on to the next place', pass);
-    const third = button('done', 'The Escape key', () => walk_end(`${index.lines[line]?.texts[0] ?? ''}: ${walk.taken} indexed, ${walk.passed} passed`));
-    walk = { state, name: state.text, place: null, taken: 0, passed: 0, said, first, busy: false };
-    walk_bar.replaceChildren(said, first, second, third);
-    walk_bar.removeAttribute('hidden');
-    walk_bar.hidden = false;
-    walk_bar.onkeydown = event => {
-      if (event.key === 'Escape') { event.preventDefault(); third.click(); }
-      else if (event.key === 'ArrowRight' || event.key === ' ' || event.key === 'n') { event.preventDefault(); pass(); }
-      else if (event.key === 'Enter' || event.key === 'i') { event.preventDefault(); take(); }
-    };
-    walk_step();
+      // (the document was another than the one read: read anew, and there once more)
+      if (gone && walk.stamp === stamp_now() && !editor.stale) { shown_at_caret(); walk_says(on); break; }
+      await behind(() => walk && walk_look());
+      if (!walk) return;
+      at = walk.at;
+    }
+    row_at(walk.at)?.querySelector('button')?.focus();
+  }
+  const walk_step = by => { if (walk && walk.places.length > 0) return walk_to((Math.max(0, walk.at) + by + walk.places.length) % walk.places.length); };
+  // a place gets a term of the entry, and the walk is at the next
+  async function walk_take(at = walk ? walk.at : -1) {
+    if (!walk || walk.busy || !walk.places[at]) return;
+    walk.busy = true;
+    walk.at = at;
+    let done = false;
+    try {
+      await view.run(async () => { done = await terms.unindexed_take(walk.index, walk.line, walk.places[at]); return done; });
+      if (!walk) return;
+      if (!done) say(`not indexed there: ${terms.why}`, 'wrong');
+      await behind(() => walk && walk_look(done ? 1 : 0));
+    } finally { if (walk) walk.busy = false; }
+    if (walk) await walk_to(walk.at);
+  }
+  const walk_done = () => { if (walk) walk_end(`${walk.name}: ${plural(walk.taken, 'place')} indexed, ${walk.places.length} left`); };
+  const walk_key = event => {
+    if (!walk || event.metaKey || event.ctrlKey || event.altKey) return;
+    // (the Enter key on the "+" of a row is that button's)
+    const own = event.target?.classList?.contains('take') && (event.key === 'Enter' || event.key === ' ');
+    if (event.key === 'Escape') { event.preventDefault(); walk_done(); }
+    else if (own) return;
+    else if (event.key === 'Enter' || event.key === 'i') { event.preventDefault(); walk_take(); }
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowRight' || event.key === ' ' || event.key === 'n') { event.preventDefault(); walk_step(1); }
+    else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft' || event.key === 'p') { event.preventDefault(); walk_step(-1); }
+  };
+  walk_bar.addEventListener('keydown', walk_key);
+  places.addEventListener('keydown', walk_key);
+  async function walk_begin(line) {
+    const l = index && index.lines[line];
+    if (!l) return;
+    if (walk) walk_end('');
+    const said = make('span', { text: 'looking \u2026' });
+    walk = { texts: [...l.texts], name: l.texts.join(', '), places: [], at: -1, on: 0, taken: 0, began: 0, said, busy: false, stamp: '', index: null, line: -1 };
+    walk_bar.replaceChildren(said,
+      button('index here', 'The Enter key: a term of the entry right before its words here, one step, and on to the next place', () => walk_take(), { class: 'first' }),
+      button('pass', 'The arrow down, or the space bar: on to the next place; the arrow up goes back', () => walk_step(1)),
+      button('done', 'The Escape key', () => walk_done()));
+    walk_shown(true);
+    await behind(() => walk && walk_look());
+    if (walk) await walk_to(walk.at);
   }
 
   return {
@@ -680,6 +802,15 @@ export function index_panel(root, editor, view, told, { tell = () => {}, by_lett
     term: () => term_card(),
     // the card of a term that is there
     card: node => term_card(node),
+    // ... of one the caret is not at: the caret taken there first, the page in sight
+    async card_at(node) {
+      let landed = false;
+      await view.run(async () => { landed = await terms.term_at(node) !== null && await editor.land(node); });
+      if (!landed) return false;
+      shown_at_caret();
+      await term_card(node);
+      return true;
+    },
     // the card of the term the caret is IN, where it is in one (a term
     // the pages show): true if it was opened
     async term_within() {
@@ -694,6 +825,9 @@ export function index_panel(root, editor, view, told, { tell = () => {}, by_lett
     focus() { box.focus(); box.select?.(); },
     // the index as the panel has it (null before it was read)
     get index() { return index; },
+    // the places where the words of a line stand and are not indexed, gone
+    // through in the place of the list ("where else it stands")
+    where_else: line => walk_begin(line),
     read,
     go,
     close,

@@ -3,6 +3,7 @@
 
     tools/index.py [--full] [--by-signs] <file or directory> ...
     tools/index.py --wrong | --index     <file or directory> ...
+    tools/index.py --where <entry>       <file or directory> ...
 
 Reads every index term of the XML files named (of a directory: all below
 it) and says how many terms, lines and places the index made of them has,
@@ -36,6 +37,28 @@ and `marked` says so.
 --wrong     nothing but what is wrong, a line each: the kind, a tab, the
             line of the index it is said of
 --index     nothing but the index, a line each
+--where     the places where the words of an entry stand in the text and
+            no term of it stands in the same paragraph -- what the panel
+            lists under "where else it stands" (web/terms.mjs), in the
+            order of the files, one a paragraph: the heading of its
+            section, a tab, its sentence with what was found between
+            asterisks, and behind another tab how often it stands in the
+            paragraph beyond that. The entry is named as a line of the
+            index is: "tides", or "tides, spring" for a line under a
+            primary. A NOTION is looked for word by word, as whole words,
+            small or capital, not where the text marks a name up, each in
+            the forms a rule without a dictionary makes of it: in English the plural (and of a
+            plural the singular), -ed, -ing and 's; in a text whose first
+            element says it is German (xml:lang) the word with and
+            without the endings -e, -en, -er, -ern, -es, -em, -n, -s, a
+            capital kept. A NAME -- a part its term marks up -- exactly,
+            and only where the text has it in an element of the same
+            name. A line under a primary: where the primary stands and
+            the words of the line that say something stand in the same
+            sentence. A paragraph in a range of the entry, or in an
+            element a term of it names (zone), is indexed; a heading,
+            text that keeps its lines and what is in <info> are not
+            looked at.
 
 WHAT IT DOES NOT KNOW. The files are read with regular expressions, not
 by a parser: a term in a comment is left out, one in a marked section or
@@ -43,7 +66,9 @@ in CDATA is not told from one in the text; of the entities only the five
 of XML, the numbered ones, and a file a document names as an entity of
 its own (`<!ENTITY chapter SYSTEM "chapter.xml">`, read where `&chapter;`
 stands, so the terms are in the order of the document) are resolved --
-any other stands in a term as it is written. An index of a `type` and a
+any other stands in a term as it is written. What takes text is not read
+from a document type: an element takes text here if it has some of its
+own anywhere in the files read. An index of a `type` and a
 term's `type` are not looked at: every term is a line. A zone is as many
 places as it names IDs, whether the document has them or not. The number
 of a page is not known here: a "place" is a term, and two terms on one
@@ -52,6 +77,7 @@ page are two. Only the standard library.
 import os
 import re
 import sys
+import unicodedata
 
 MOST_PLACES, MOST_SECONDARIES = 6, 7
 
@@ -212,9 +238,12 @@ def index_of(terms, by_letters=True):
             if text == '':
                 break
             texts.append(text)
-            shapes = forms.setdefault(tuple(texts), [])
-            if part[2] not in shapes:
-                shapes.append(part[2])
+            form = forms.setdefault(tuple(texts), {'shapes': [], 'part': part})
+            if part[2] not in form['shapes']:
+                form['shapes'].append(part[2])
+            # (shown, and looked for, as a marked-up term of it writes it)
+            if part[2] != text and form['part'][2] == text:
+                form['part'] = part
     groups = []
     for entry in arranged(entries, 0):
         if groups and all(groups[-1][0]['keys'][k][2] == entry['keys'][k][2] for k in range(3)):
@@ -227,7 +256,8 @@ def index_of(terms, by_letters=True):
         own = [entry['term'] for entry in group]
         lines.append({
             'level': level, 'texts': texts, 'head': None, 'terms': own, 'of': of, 'under': 0, 'wrong': [],
-            'shapes': forms.get(tuple(texts), []),
+            'shapes': forms[tuple(texts)]['shapes'] if tuple(texts) in forms else [],
+            'part': forms[tuple(texts)]['part'] if tuple(texts) in forms else None,
             'places': sum(places_of(term) for term in own),
             'ranges': sum(1 for term in own if term['kind'] == 'startofrange'),
             'preferred': sum(1 for term in own if term['preferred'] and places_of(term) > 0),
@@ -344,6 +374,376 @@ def index_lines(lines):
     return out
 
 
+# ---- where the words of an entry stand in a text (web/filing.mjs)
+
+VARIANTS, CAPITALS = {}, {}
+for _group in ALPHABET:
+    VARIANTS[_group[0][0]] = ''.join(_group)
+    CAPITALS[_group[0][0]] = ''.join(_pair[-1] for _pair in _group)
+GERMAN_ENDINGS = ['ern', 'en', 'er', 'em', 'es', 'e', 'n', 's']
+STOPS = set(('a an and are as at be by for from in into is it its no not of on or over than that the these this those to under with '
+             'als am an auf aus bei das dem den der des die ein eine einem einen einer eines fuer fur im in ist mit nach nicht oder sind und unter vom von zu zum zur uber').split(' '))
+EDGE, OWNED, APART = r'[^\W_]', "(?:['\u2019]s?)?", r'[\s\u00A0\-\u2010\u2011/]+'
+
+
+def searched(text):
+    """What a text is compared by: its letters and digits, small and without marks, a space for every sign."""
+    out = ''
+    for c in squeezed(text):
+        known = CHARACTERS.get(c)
+        out += known[4] if known else ' ' if c in SIGNS else c.lower()
+    return squeezed(out)
+
+
+def like(form, capital=False):
+    """A pattern for a word written in plain small letters: small or capital, with or without a mark."""
+    out = ''
+    for i, c in enumerate(form):
+        every = (CAPITALS if capital and i == 0 else VARIANTS).get(c)
+        if every:
+            out += '[%s]' % every
+        elif c.upper() != c and len(c.upper()) == 1:
+            out += '[%s%s]' % ('' if capital and i == 0 else re.escape(c), re.escape(c.upper()))
+        else:
+            out += re.escape(c)
+    return out
+
+
+def forms_of(word, german=False):
+    """The forms of a word as far as a rule without a dictionary goes (web/filing.mjs, `forms_of`)."""
+    w = searched(word).replace(' ', '')
+    out = [w]
+
+    def add(form):
+        if form not in out:
+            out.append(form)
+    if len(w) < 3 or re.search(r'\d', w):
+        return out
+    bases = [w]
+    if german:
+        for end in GERMAN_ENDINGS:
+            if w.endswith(end) and len(w) - len(end) >= 3 and w[:-len(end)] not in bases:
+                bases.append(w[:-len(end)])
+        for base in bases:
+            add(base)
+            for end in GERMAN_ENDINGS:
+                add(base + end)
+        return out
+    if len(w) > 4 and w.endswith('ies'):
+        bases.append(w[:-3] + 'y')
+    elif len(w) > 4 and re.search(r'(?:s|x|z|ch|sh)es$', w):
+        bases.append(w[:-2])
+    elif len(w) > 3 and w.endswith('s') and not re.search(r'(?:ss|us|is)$', w):
+        bases.append(w[:-1])
+    for base in bases:
+        add(base)
+        add(base + 's')
+        if re.search(r'(?:s|x|z|ch|sh|o)$', base):
+            add(base + 'es')
+        if re.search(r'[^aeiou]y$', base):
+            add(base[:-1] + 'ies')
+            add(base[:-1] + 'ied')
+        if base.endswith('e'):
+            add(base + 'd')
+            add(base[:-1] + 'ing')
+        else:
+            add(base + 'ed')
+            add(base + 'ing')
+        if re.search(r'[^aeiou][aeiou][^aeiouwxy]$', base):
+            add(base + base[-1] + 'ed')
+            add(base + base[-1] + 'ing')
+    return out
+
+
+def whole(words, german):
+    """The pattern of words one behind the other, each in its forms."""
+    def word_like(word):
+        capital = german and unicodedata.category(word[0]) == 'Lu'
+        forms = sorted(forms_of(word, german), key=lambda form: (-len(form), form))
+        return '(?:%s)' % '|'.join(like(form, capital) for form in forms)
+    return re.compile('(?<!%s)%s(?!%s)' % (EDGE, (OWNED + APART).join(word_like(word) for word in words), EDGE))
+
+
+def looked_for(part, text, german):
+    """What a part of a term is looked for by: (kind, said, mark, whole, words)."""
+    runs = part[3] if part else []
+    marked = [k for k, run in enumerate(runs) if run[1]]
+    if marked:
+        name = ''.join(run[0] for run in runs[marked[0]:marked[-1] + 1]).strip()
+        if name:
+            return ('name', name, runs[marked[0]][1][-1], re.compile(r'(?<![\w\-])%s(?![\w\-])' % re.escape(name)), [])
+    every = squeezed(text)
+    said = re.sub(r"['\u2019]s(?![^\W_])", '', re.sub(r'\s*\([^()]*\)$', '', every) or every)
+    words = re.findall(r'[^\W_]+', said)
+    telling = [word for word in words if searched(word) not in STOPS]
+    return ('words', said, '', whole(words, german) if words else None,
+            [whole([word], german) for word in telling] if telling else [whole(words, german)] if words else [])
+
+
+def sought(lines, at, german=False):
+    """What a line of the index is looked for by in the text: its parts, the primary first; None for nothing."""
+    levels = []
+    while at >= 0:
+        levels.insert(0, lines[at])
+        at = lines[at]['of']
+    parts = [looked_for(l['part'], l['texts'][l['level']], german) for l in levels]
+    return parts if all(part[3] for part in parts) else None
+
+
+SENTENCE_END = re.compile('[.!?\u2026]["\'\u201D\u2019)\\]]*\\s+(?=["\'\u201C\u2018(\\[]*(.))', re.S)
+
+
+def sentence_at(text, at):
+    """The sentence around an offset of a text: where it begins and ends."""
+    start, end = 0, len(text)
+    for m in SENTENCE_END.finditer(text):
+        category = unicodedata.category(m.group(1))
+        if category != 'Lu' and not category.startswith('N'):
+            continue
+        if m.end() <= at:
+            start = m.end()
+        elif m.start() >= at:
+            end = m.end()
+            break
+    return start, end
+
+
+def stands(parts, text, marked):
+    """Where what is sought stands in the text of a paragraph: [(from, to, also)] (web/filing.mjs, `stands`)."""
+    first, out, done = parts[0], [], -1
+
+    def there(part, at):
+        # (a name where the text marks it up so; a notion where it marks no name up)
+        return marked(at, part[2]) if part[2] else not marked(at, '')
+    for m in first[3].finditer(text):
+        if m.start() < done or not there(first, m.start()):
+            continue
+        also = []
+        if len(parts) > 1:
+            start, end = sentence_at(text, m.start())
+            said, every = text[start:end], True
+            for part in parts[1:]:
+                for pattern in ([part[3]] if part[0] == 'name' else part[4]):
+                    found = next((x for x in pattern.finditer(said) if there(part, start + x.start())), None)
+                    if not found:
+                        every = False
+                        break
+                    also.append((start + found.start(), start + found.end()))
+                if not every:
+                    break
+            if not every:
+                continue
+            done = end
+        out.append((m.start(), m.end(), also))
+    return out
+
+
+def sentence_of(text, hit, before=90, behind=130):
+    """The sentence a place stands in, as a line: what was found between two asterisks (`sentence_of`, `place_line`)."""
+    start, end = sentence_at(text, hit[0])
+    marks = sorted(((a, b) for a, b in [(hit[0], hit[1])] + list(hit[2]) if a >= start and b <= end), key=lambda mark: mark[0])
+    out, at = [], start
+    for a, b in marks:
+        if a < at:
+            continue
+        if a > at:
+            out.append([text[at:a], False])
+        out.append([text[a:b], True])
+        at = b
+    if at < end:
+        out.append([text[at:end], False])
+    for piece in out:
+        piece[0] = re.sub(r'\s+', ' ', piece[0].replace('\uFFFC', ''))
+    head, tail = out[0], out[-1]
+    if not head[1]:
+        head[0] = head[0][1:] if head[0].startswith(' ') else head[0]
+        if len(head[0]) > before:
+            cut = head[0][len(head[0]) - before:]
+            head[0] = '\u2026' + cut[cut.find(' ') + 1:]
+    if not tail[1]:
+        tail[0] = tail[0][:-1] if tail[0].endswith(' ') else tail[0]
+        if len(tail[0]) > behind:
+            cut = tail[0][:behind]
+            tail[0] = cut[:cut.rfind(' ') if cut.rfind(' ') > 0 else behind] + '\u2026'
+    return ''.join('*%s*' % piece[0] if piece[1] else piece[0] for piece in out if piece[0])
+
+
+TITLES = {'title', 'subtitle', 'titleabbrev', 'info'}
+# the elements a name is marked up with in a text and in its index
+NAMES = {'function', 'parameter', 'option', 'literal', 'code', 'tag', 'envar', 'filename', 'command', 'keycap', 'varname', 'constant', 'classname', 'methodname',
+         'type', 'property', 'symbol', 'token', 'markup', 'systemitem', 'package', 'application', 'guilabel', 'guibutton', 'guimenu', 'guimenuitem'}
+VERBATIM = {'programlisting', 'screen', 'literallayout', 'synopsis'}
+TOKEN = re.compile(r'<!\[CDATA\[.*?\]\]>|<\?.*?\?>|<!DOCTYPE[^\[>]*(?:\[.*?\])?\s*>'
+                   r'|<(/?)([^\s<>/=]+)((?:\s+[^\s=<>/]+\s*=\s*(?:"[^"]*"|\'[^\']*\'))*)\s*(/?)>|[^<]+|<', re.S)
+
+
+def paragraphs_in(text, term='indexterm'):
+    """The paragraphs of a text and where its index terms stand (web/terms.mjs, `paragraphs_in`).
+
+    A paragraph is an element that takes text in one that takes none; what
+    takes text is what has some of its own somewhere in the text.
+    (paragraphs, terms, language): a paragraph is a dict with `text`, its
+    `pieces` [(start, names)] -- the elements a piece of it is in --,
+    `order`, `skip`, `heading` and `ids` (those of the elements it is
+    in); a term (paragraph or None, order); the language its first
+    element says.
+    """
+    tokens = [m for m in TOKEN.finditer(text)]
+    takes, stack = set(), []
+    for m in tokens:
+        if m.group(2) is None:
+            if stack and not m.group(0).startswith('<') and m.group(0).strip():
+                takes.add(stack[-1])
+        elif m.group(1):
+            if stack:
+                stack.pop()
+        elif not m.group(4):
+            stack.append(m.group(2))
+    paragraphs, terms, waiting, stack, order, language = [], [], [], [], 0, None
+
+    def close():
+        frame = stack.pop()
+        paragraph = frame['paragraph']
+        if paragraph is None or paragraph['frame'] is not frame:
+            return
+        paragraph['text'] = ''.join(paragraph['said'])
+        if frame['name'] in TITLES:
+            of = frame['parent']
+            while of and of['name'] in TITLES:
+                of = of['parent']
+            if of and of['heading'] == '':
+                of['heading'] = squeezed(paragraph['text'].replace('\uFFFC', ' '))
+
+    def add(paragraph, said, frame):
+        paragraph['pieces'].append((paragraph['length'], frame))
+        paragraph['said'].append(said)
+        paragraph['length'] += len(said)
+
+    for m in tokens:
+        top = stack[-1] if stack else None
+        if m.group(2) is None:
+            raw = m.group(0)
+            if raw.startswith('<![CDATA['):
+                raw = raw[9:-3]
+            elif raw.startswith('<'):
+                continue
+            else:
+                raw = resolved(raw)
+            if top and top['paragraph'] is not None and not top['dead'] and (not top['paragraph']['skip'] or top['paragraph']['name'] in TITLES):
+                add(top['paragraph'], raw, top)
+            continue
+        if m.group(1):
+            if stack:
+                close()
+            continue
+        name, parent, text_in = m.group(2), top, m.group(2) in takes
+        frame = {'name': name, 'parent': parent, 'id': '', 'heading': '', 'paragraph': None, 'text': text_in,
+                 'dead': bool(parent and parent['dead']), 'unsaid': bool(parent and parent['unsaid']) or (not text_in and name in TITLES)}
+        if 'id=' in m.group(3):
+            frame['id'] = attribute('xml:id', m.group(3)) or attribute('id', m.group(3)) or ''
+        if parent is None and language is None:
+            language = attribute('xml:lang', m.group(3)) or attribute('lang', m.group(3)) or ''
+        if name == term:
+            terms.append([parent['paragraph'] if parent else None, order])
+            order += 1
+            if terms[-1][0] is None and parent:
+                waiting.append((len(terms) - 1, parent))
+            frame['paragraph'] = parent['paragraph'] if parent else None
+            frame['dead'] = True
+        elif frame['dead']:
+            pass
+        elif text_in and parent and parent['text'] and parent['paragraph'] is not None:
+            frame['paragraph'] = parent['paragraph']
+            if name in VERBATIM and not frame['paragraph']['skip']:
+                frame['dead'] = True
+                add(frame['paragraph'], '\uFFFC', parent)
+        elif text_in:
+            frame['paragraph'] = {'name': name, 'frame': frame, 'text': '', 'said': [], 'pieces': [], 'length': 0, 'order': order,
+                                  'skip': name in TITLES or name in VERBATIM or frame['unsaid']}
+            order += 1
+            paragraphs.append(frame['paragraph'])
+            frame['dead'] = name in VERBATIM
+            for k, of in waiting:
+                up = parent
+                while up:
+                    if up is of:
+                        terms[k][0] = frame['paragraph']
+                        break
+                    up = up['parent']
+            del waiting[:]
+        elif parent and parent['paragraph'] is not None:
+            add(parent['paragraph'], '\uFFFC', parent)
+        stack.append(frame)
+        if m.group(4):
+            close()
+    return paragraphs, terms, language or ''
+
+
+def unindexed(terms, lines, at, text):
+    """The places where the words of a line of the index stand and no term of it does (web/terms.mjs, `unindexed`).
+
+    A line each: the heading of the section, a tab, the sentence with what
+    was found between asterisks, and where it stands more than once in
+    the paragraph a tab and "+n".
+    """
+    paragraphs, where, language = paragraphs_in(text)
+    if len(where) != len(terms):
+        raise ValueError('the index terms were not all found again in the text')
+    parts = sought(lines, at, re.match(r'de(?:[-_]|$)', language, re.I) is not None)
+    if parts is None:
+        return []
+    own = list(lines[at]['terms'])
+    for k in range(at + 1, len(lines)):
+        if lines[k]['level'] <= lines[at]['level']:
+            break
+        own += lines[k]['terms']
+    number = {id(term): k for k, term in enumerate(terms)}
+    inside, ranges, zones = set(), [], set()
+    for term in own:
+        k = number[id(term)]
+        if where[k][0] is not None:
+            inside.add(id(where[k][0]))
+        if term['kind'] == 'startofrange' and term['id']:
+            end = next((n for n, other in enumerate(terms) if other['kind'] == 'endofrange' and other['startref'] == term['id']), -1)
+            if end >= 0:
+                ranges.append((where[k][1], where[end][1]))
+        zones.update(term['zone'])
+    out = []
+    for paragraph in paragraphs:
+        if paragraph['skip'] or not paragraph['text']:
+            continue
+        starts = [start for start, _ in paragraph['pieces']]
+
+        def marked(offset, name, paragraph=paragraph, starts=starts):
+            low, high = 0, len(starts) - 1
+            while low < high:
+                mid = (low + high + 1) // 2
+                if starts[mid] <= offset:
+                    low = mid
+                else:
+                    high = mid - 1
+            frame = paragraph['pieces'][low][1]
+            while frame is not None and frame is not paragraph['frame']['parent']:
+                if frame['name'] in NAMES if name == '' else frame['name'] == name:
+                    return True
+                frame = frame['parent']
+            return False
+        hits = stands(parts, paragraph['text'], marked)
+        if not hits:
+            continue
+        zoned, frame = False, paragraph['frame']
+        while frame and zones and not zoned:
+            zoned = frame['id'] != '' and frame['id'] in zones
+            frame = frame['parent']
+        if id(paragraph) in inside or zoned or any(a < paragraph['order'] < b for a, b in ranges):
+            continue
+        heading, frame = '', paragraph['frame']['parent']
+        while frame and heading == '':
+            heading, frame = frame['heading'], frame['parent']
+        out.append('%s\t%s%s' % (heading, sentence_of(paragraph['text'], hits[0]), '\t+%d' % (len(hits) - 1) if len(hits) > 1 else ''))
+    return out
+
+
 # ---- the files
 
 COMMENT = re.compile(r'<!--.*?-->', re.S)
@@ -379,11 +779,35 @@ def attribute(name, attributes):
     return None if not m else plain(m.group(1) if m.group(1) is not None else m.group(2))
 
 
+def runs_in(inner):
+    """The text of a part piece by piece, each with the names of the elements around it from the outermost in."""
+    runs, stack = [], []
+    for m in re.finditer(r'<(/?)([^\s<>/]+)((?:\s[^<>]*?)?)(/?)>|[^<]+', inner):
+        if m.group(2) is None:
+            text = re.sub(r'[ \t\n\r]+', ' ', resolved(m.group(0)))
+            if runs and runs[-1][1] == stack:
+                runs[-1][0] += text
+            else:
+                runs.append([text, list(stack)])
+        elif m.group(1):
+            if stack:
+                stack.pop()
+        elif not m.group(4):
+            stack.append(m.group(2))
+    for k in range(1, len(runs)):
+        if runs[k - 1][0].endswith(' ') and runs[k][0].startswith(' '):
+            runs[k][0] = runs[k][0][1:]
+    if runs:
+        runs[0][0] = runs[0][0][1:] if runs[0][0].startswith(' ') else runs[0][0]
+        runs[-1][0] = runs[-1][0][:-1] if runs[-1][0].endswith(' ') else runs[-1][0]
+    return [run for run in runs if run[0] != '']
+
+
 def parts(name, body):
-    """The elements of a name in a term: [(text, sortas, shape)]."""
+    """The elements of a name in a term: [(text, sortas, shape, runs)]."""
     out = []
     for m in re.finditer(r'<%s\b([^>]*?)(?:/>|>(.*?)</%s\s*>)' % (name, name), body, re.S):
-        out.append((plain(m.group(2) or ''), attribute('sortas', m.group(1)), shape(m.group(2) or '')))
+        out.append((plain(m.group(2) or ''), attribute('sortas', m.group(1)), shape(m.group(2) or ''), runs_in(m.group(2) or '')))
     return out
 
 
@@ -434,9 +858,14 @@ def terms_of(text, where):
 
 
 def main():
-    flags = {a for a in sys.argv[1:] if a.startswith('--')}
-    given = [a for a in sys.argv[1:] if not a.startswith('--')]
-    if not given or flags - {'--full', '--by-signs', '--wrong', '--index'}:
+    asked = sys.argv[1:]
+    # (the entry looked for stands behind --where, and may begin with a sign)
+    entry = None
+    if '--where' in asked and asked.index('--where') + 1 < len(asked):
+        entry = asked.pop(asked.index('--where') + 1)
+    flags = {a for a in asked if a.startswith('--')}
+    given = [a for a in asked if not a.startswith('--')]
+    if not given or flags - {'--full', '--by-signs', '--wrong', '--index', '--where'} or ('--where' in flags and entry is None):
         sys.stderr.write(__doc__)
         return 2
     files = []
@@ -467,6 +896,16 @@ def main():
     for path, text in texts:
         terms += terms_of(text, path)
     lines, wrong = index_of(terms, '--by-signs' not in flags)
+
+    if '--where' in flags:
+        at = next((k for k, l in enumerate(lines) if ', '.join(l['texts']) == squeezed(entry)), -1)
+        if at < 0:
+            sys.stderr.write('index.py: the index has no line "%s" (a line is named as --index says it, one under a primary with the primary and a comma before it)\n' % entry)
+            return 1
+        places = unindexed(terms, lines, at, '\n'.join(text for _, text in texts))
+        if places:
+            print('\n'.join(places))
+        return 0
 
     if '--wrong' in flags or '--index' in flags:
         if '--wrong' in flags:

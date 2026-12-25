@@ -74,7 +74,9 @@ const STYLE = `
 // cannot -- { include(holder, at, name): a file that lies there becomes a
 // part of the document at that place, 0 or why not (FILE_WHY);
 // candidates(): the files that could }. Without them the menu has no
-// such choice.
+// such choice. And `more(item)`: choices of the page's own for the menu of
+// a row, [{ label, run }] -- an index term's card -- given the row's
+// { node, name }.
 export function tree_panel(element, editor, view, told, { most = 48, hands = null } = {}) {
   if (!document.getElementById('dazy-tree-style')) {
     const style = document.createElement('style');
@@ -161,6 +163,7 @@ export function tree_panel(element, editor, view, told, { most = 48, hands = nul
           name => hands.include(item.parent.node, item.parent.children.indexOf(item) + 1, name), known);
       });
     }
+    for (const { label, run } of hands?.more?.({ node: item.node, name: item.name }) ?? []) choose(label, () => { no_menu(); run(); });
     document.body.appendChild(menu);
     menu.style.left = Math.min(x, window.innerWidth - menu.offsetWidth - 4) + 'px';
     menu.style.top = Math.min(y, window.innerHeight - menu.offsetHeight - 4) + 'px';

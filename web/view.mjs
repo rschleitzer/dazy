@@ -145,7 +145,28 @@ export class View {
   // its table are known without it. `blocks_wait` is how long after a
   // page was set what it says is written beside it, in milliseconds (0:
   // at once).
-  constructor(editor, container, { scale = 1.5, bytes_of = () => null, label = 'Document', page_label = (page, pages) => `Page ${page} of ${pages}`, announce = announced, roles = {}, blocks_wait = 300, patience = 1500, tab_stays = false } = {}) {
+  //
+  // WHAT A PAGE THAT SHOWS A BOOK ASKS FOR, and a page that says nothing
+  // has not (three options; without them a view does what it did before
+  // there were any):
+  //  - `patience`: in a run of commands that does not end -- a hand that
+  //    types faster than a page is set -- the pages are not set and the
+  //    screen is not brought up to date between them, nor is `on_change`
+  //    told, but after the last and every so many milliseconds. 0, the
+  //    default: after EVERY command the pages are set, the screen is up
+  //    to date and `on_change` is told, one call a command.
+  //  - `near`: only the pages near what is seen are drawn and said
+  //    beside their canvas -- a book has hundreds, and a canvas of a page
+  //    is megabytes; the others keep their room. `true`: near what the
+  //    window shows; an element: near what that element shows, where the
+  //    pages scroll in it. Without it EVERY page is drawn and said.
+  //  - `leaves`: Alt and the arrow up or down (on a Mac Option+Command)
+  //    take the caret out of what it is in, to the place before it or
+  //    behind it between elements (Editor `leave`) -- for a page that
+  //    shows such a place (`.dazy-gap`, `.dazy-gap-tags`) and has a way
+  //    to bring an element in there. Without it the keys are what they
+  //    are without the Alt key.
+  constructor(editor, container, { scale = 1.5, bytes_of = () => null, label = 'Document', page_label = (page, pages) => `Page ${page} of ${pages}`, announce = announced, roles = {}, blocks_wait = 300, patience = 0, tab_stays = false, near: only_near = false, leaves = false } = {}) {
     this.editor = editor;
     this.container = container;
     this.scale = scale;
@@ -161,6 +182,7 @@ export class View {
     // the browser's there and goes on to the next thing of the page that
     // takes keys, as in any page; with it Shift+Tab still does.
     this.tab_stays = tab_stays;
+    this.leaves = leaves;
     // the timer that waits before what the pages say is written anew
     this.blocks_timer = null;
     // what the text area was given, or was last seen to hold
@@ -180,12 +202,13 @@ export class View {
     this.shown_at = 0;
     this.patience = patience;
     this.frames = [];
-    // The pages near what is seen (their indices): only they are drawn and
-    // said beside their canvas -- a book has hundreds, and a canvas of a
-    // page is megabytes. Told by the browser as the window is scrolled;
-    // where nothing tells it (no browser), every page is near.
+    // The pages near what is seen (their indices), where the view was
+    // asked to draw only those (`near`): told by the browser as the
+    // window, or the element the pages scroll in, is scrolled. Where it
+    // was not asked to, or nothing tells it (no browser), every page is
+    // near.
     this.near = new Set();
-    this.watcher = typeof IntersectionObserver === 'function'
+    this.watcher = only_near && typeof IntersectionObserver === 'function'
       ? new IntersectionObserver(entries => {
         for (const entry of entries) {
           const index = this.frames.findIndex(f => f.frame === entry.target);
@@ -194,12 +217,19 @@ export class View {
         }
         this.#draw();
         this.busy = this.busy.then(() => this.#blocks()).catch(error => { console.error(error); });
-      }, { rootMargin: '150% 0px' })
+      }, { root: only_near === true ? null : only_near, rootMargin: '150% 0px' })
       : null;
     this.fonts_key = '';
     this.faces = [];
     this.images = [];
+    // EVERYTHING IS TO BE DRAWN ANEW at the next `refresh` (`stale`: set
+    // by whoever changed what the pages are drawn with -- the scale, a
+    // font that came --; a scale that is another is seen without it). And
+    // `reset`: the editor set pages since the screen was last brought up
+    // to date -- those it says are other (`editor.changed`) are drawn.
     this.stale = true;
+    this.reset = false;
+    this.drawn_scale = scale;
     this.composing = false;
     this.dragging = false;
     this.caret_at = '';
@@ -285,10 +315,11 @@ export class View {
     globalThis.addEventListener?.('keydown', event => { if (this.links && event.key === command_key && this.pointer) this.#lead(this.pointer); });
     globalThis.addEventListener?.('keyup', event => { if (this.links && event.key === command_key) this.#lead(null); });
     globalThis.addEventListener?.('blur', () => { if (this.links) this.#lead(null); });
-    editor.on_set = () => { this.stale = true; };
+    editor.on_set = () => { this.reset = true; };
     // a command that changed the document while the next one waits
-    // already does not set the page: the last of them does (see run)
-    editor.hurry = () => this.waiting > 1;
+    // does not set the pages where the view was given `patience`: the
+    // last of them does (see run)
+    editor.hurry = () => this.patience > 0 && this.waiting > 1;
 
     this.caret = document.createElement('div');
     this.caret.className = 'dazy-caret';
@@ -394,11 +425,12 @@ export class View {
   // lengths of the page description (thousandths of a point) in CSS pixels
   get #k() { return this.scale * 96 / 72 / 1000; }
 
-  // One command after the other, the screen brought up to date after
-  // each -- but not while more of them wait: a hand that types faster
-  // than a page is set is not held up by the pages between. The screen is
-  // brought up to date after the last of them, and in a run that does not
-  // end (a key held down) every `patience` milliseconds.
+  // One command after the other, the screen brought up to date and
+  // `on_change` told after each. With `patience` not while more of them
+  // wait: a hand that types faster than a page is set is not held up by
+  // the pages between -- the screen is brought up to date after the last
+  // of them, and in a run that does not end (a key held down) every
+  // `patience` milliseconds.
   run(command) {
     this.waiting++;
     // (a command that was not taken because the document refused it is
@@ -596,7 +628,7 @@ export class View {
     const far = MAC && event.metaKey;
     const extend = event.shiftKey;
     // (out of what the caret is in, to the place before it or behind it)
-    const out = MAC ? event.altKey && event.metaKey && !event.ctrlKey : event.altKey && !event.ctrlKey && !event.metaKey;
+    const out = this.leaves && (MAC ? event.altKey && event.metaKey && !event.ctrlKey : event.altKey && !event.ctrlKey && !event.metaKey);
     // The Enter key between elements: what the document takes there is
     // asked for (`on_between`); in text it is the Enter key.
     if (key === 'Enter' && !event.shiftKey && !event.altKey && !command && this.on_between) {
@@ -945,8 +977,12 @@ export class View {
   async refresh() {
     const description = this.editor.description;
     if (!description) return;
-    if (this.stale) {
+    if (this.stale || this.reset || this.scale !== this.drawn_scale) {
+      // (asked for as a whole, or at another scale: every page anew)
+      const all = this.stale || this.scale !== this.drawn_scale;
       this.stale = false;
+      this.reset = false;
+      this.drawn_scale = this.scale;
       const key = JSON.stringify(description.fonts) + JSON.stringify(description.images ?? []);
       if (key !== this.fonts_key) {
         this.fonts_key = key;
@@ -955,7 +991,7 @@ export class View {
       }
       // (an engine that keeps its pages says which are other than they
       // were: the others stay as they are drawn)
-      const changed = this.editor.changed;
+      const changed = all ? null : this.editor.changed;
       this.editor.changed = new Set();
       description.pages.forEach((page, index) => {
         if (changed && !changed.has(index) && this.frames[index]) return;

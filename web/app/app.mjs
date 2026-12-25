@@ -163,7 +163,10 @@ try {
     spelling = status !== 0 ? `; the dictionary is not read (${status})` : `; spelling by a dictionary of ${await core.spell_words()} words${unknown.length ? ` (not understood: ${unknown.join(' ')})` : ''}`;
   }
   // (what the handles say of elements the pages do not: `roles`, a heading)
-  const view = new View(editor, document.getElementById('pages'), { roles: handles.roles ?? {} });
+  // (as a page for long documents has it: only the pages near what the
+  // window shows drawn, a run of keys not held up by the pages between,
+  // the caret out of what it is in by a key -- the page shows such a place)
+  const view = new View(editor, document.getElementById('pages'), { roles: handles.roles ?? {}, near: true, leaves: true, patience: 1500 });
   await view.refresh();
   // (who shows what the selection has is told after every command)
   const told = [];

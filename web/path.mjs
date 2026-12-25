@@ -63,6 +63,9 @@
 // catalogue says under its names the tip of the one that is marked or
 // pointed at, a card says its element's under the name, and an attribute
 // and the values it is declared to take say theirs.
+// `cards(node, name)`: a card of the page's own for an element of the
+// row -- true where it opened one, and then the row opens none (an index
+// term has the index's card: its parts, what it refers to).
 // The row keeps the keys where they are; a card and a list take them
 // while they are open (the Escape key closes them) and give them back.
 import { FILE_WHY } from './editor.mjs';
@@ -106,7 +109,7 @@ const STYLE = `
 
 let offers = 0;
 
-export function path_bar(element, editor, view, told, { asked = {}, used = false, selected = false, over = false, tips = null } = {}) {
+export function path_bar(element, editor, view, told, { asked = {}, used = false, selected = false, over = false, tips = null, cards = null } = {}) {
   if (!document.getElementById('dazy-path-style')) {
     const style = document.createElement('style');
     style.id = 'dazy-path-style';
@@ -626,7 +629,8 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
       b.addEventListener('mousedown', event => event.preventDefault());
       b.addEventListener('mouseenter', () => { if (!open) view.point_at(node); });
       b.addEventListener('mouseleave', () => { if (!open) view.point_at(null); });
-      b.addEventListener('click', () => { if (open && open.node === node) close(); else card_of(b, node, name); });
+      // (an element the page has a card of its own for: that one)
+      b.addEventListener('click', async () => { if (open && open.node === node) close(); else if (!cards || !await cards(node, name)) card_of(b, node, name); });
       crumbs.appendChild(b);
     });
     if (between) {

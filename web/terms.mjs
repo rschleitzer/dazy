@@ -35,7 +35,7 @@
 // without its attributes -- its text where it has no markup. A part that
 // is GIVEN says `runs`, or `mark` (the name of an element around its
 // name: `runs_of`), or neither -- then it is written as it was.
-import { index_of, squeezed, places_of, folded } from './filing.mjs';
+import { index_of, squeezed, places_of, sought, stands, sentence_of, NAMES } from './filing.mjs';
 
 const PARTS = ['primary', 'secondary', 'tertiary'];
 // places kept through the steps of a command (the editor has 0 to 3)
@@ -109,8 +109,6 @@ export function runs_like(text, was) {
   if (pieces.length < 2 || pieces.some(piece => piece.trim() === '')) return runs_of(said);
   return pieces.flatMap((piece, i) => (i === 0 ? [{ text: piece, wraps }] : [{ text: between, wraps: [] }, { text: piece, wraps }]));
 }
-// the elements a name is marked up with in an index, as far as a document type takes them in a part
-const NAMES = ['function', 'parameter', 'option', 'literal', 'code', 'tag', 'envar', 'filename', 'command', 'keycap', 'varname', 'constant', 'classname', 'methodname', 'type', 'property', 'symbol', 'token', 'markup', 'systemitem', 'package', 'application', 'guilabel', 'guibutton', 'guimenu', 'guimenuitem'];
 
 // An index term as it is written (`Core.xml` of its element): see
 // web/filing.mjs for what one is; a part is { text, sortas, runs, shape }
@@ -234,10 +232,11 @@ export class Terms {
   }
 
   // WHAT "INDEX THIS" IS ASKED OF: null without a caret, else
-  // { text, from, to, several, term, mark } -- with a selection its text and
-  // its two ends in the order of the document, `several` where it reaches
-  // over more than one paragraph; without one the word at the caret and
-  // its ends ('' and the caret where it stands at no word). `mark`: the
+  // { text, from, to, several, selected, term, mark } -- with a selection
+  // (`selected`) its text and its two ends in the order of the document,
+  // `several` where it reaches over more than one paragraph; without one
+  // the word at the caret and its ends ('' and the caret where it stands
+  // at no word). `mark`: the
   // element of a name all of it lies in (`function`, `option`; ''), which
   // the primary is then marked up with. `term`: the
   // index term the caret is in, or -- with nothing selected -- stands
@@ -247,7 +246,7 @@ export class Terms {
     const core = this.core, { anchor, focus } = await this.editor.selection();
     if (!focus) return null;
     const term = await this.#term_around(focus.holder);
-    if (term >= 0) return { text: '', from: focus, to: focus, several: false, term };
+    if (term >= 0) return { text: '', from: focus, to: focus, several: false, selected: false, term };
     let from = focus, to = focus, text = '';
     if (anchor && (anchor.holder !== focus.holder || anchor.at !== focus.at)) {
       const a = await this.#order(anchor), b = await this.#order(focus);
@@ -287,7 +286,7 @@ export class Terms {
         to = { holder: parent, at: at + 1 };
       }
     }
-    return { text: word, from, to, several, term: behind, mark };
+    return { text: word, from, to, several, selected, term: behind, mark };
   }
 
   // the index term the caret is in: its node, -1
@@ -352,7 +351,8 @@ export class Terms {
     const core = this.core, { focus } = await this.editor.selection();
     if (!focus) return null;
     for (let node = focus.holder; node >= 0 && await core.kind(node) === 1; node = await core.parent(node)) {
-      if (!await core.between(node)) continue;
+      // (what is said about a text -- its `info` -- is no section of it)
+      if (!await core.between(node) || this.titles.has(await core.name(node))) continue;
       const held = await core.children(node, 0);
       if (held.length < 2 || !this.titles.has(held[0].name)) continue;
       const first = await this.#paragraph(node, false), last = await this.#paragraph(node, true);
@@ -734,74 +734,224 @@ export class Terms {
     return done ? gone : -1;
   }
 
-  // ---- where a word of the index stands and is not indexed ----
+  // ---- where the words of an entry stand and are not indexed ----
 
-  // THE NEXT PLACE THE WORDING OF AN ENTRY STANDS AT and no term of that
-  // entry stands in the same paragraph: selected, from the caret on and
-  // once round the document. `walk`: what `unindexed_begin` gave.
-  // { found: true, text } where one is selected; { found: false } when
-  // the document has no more of them.
-  unindexed_begin(index, line) {
+  // the document as its paragraphs, read once for the text as it stands
+  async #paragraphs() {
+    const written = await this.core.xml();
+    if (this.text && this.text.written === written) return this.text;
+    const takes = new Set((await this.core.elements_declared()).filter(e => e.content === 'mixed' || e.content === 'text' || e.content === 'any').map(e => e.name));
+    this.text = { written, ...paragraphs_in(written, { takes, term: this.element, titles: this.titles, verbatim: this.editor.verbatim ?? new Set() }) };
+    return this.text;
+  }
+
+  // whether the document says it is German: the language of its first element
+  async #german() {
+    const root = await this.core.element_node(0);
+    const said = root < 0 ? null : await this.core.attribute(root, 'xml:lang') ?? await this.core.attribute(root, 'lang');
+    return /^de(?:[-_]|$)/i.test(said ?? '');
+  }
+
+  // the node of an element the text was read with, -1 where the document
+  // has another there now (it was changed since)
+  async #node(frame) {
+    if (frame.node === undefined) {
+      const node = await this.core.element_node(frame.index);
+      frame.node = node >= 0 && await this.core.name(node) === frame.name && await this.core.units(node) === frame.units ? node : -1;
+    }
+    return frame.node;
+  }
+
+  // THE PLACES WHERE THE WORDS OF AN ENTRY STAND AND NO TERM OF IT DOES,
+  // in the order of the document: for a line of the index (web/filing.mjs
+  // `sought` says what it is looked for by -- a notion in the forms of its
+  // words and not where the text marks a name up, a name exactly and
+  // where the text marks it up so, a line under a primary where its own
+  // words stand in the primary's sentence), ONE
+  // PLACE A PARAGRAPH: the first of it. A paragraph is left out where a
+  // term of the entry (of the line or of a line under it) stands in it,
+  // where it lies in a range of the entry or in an element a term of it
+  // names (`zone`), and where no term can stand: a heading, text that
+  // keeps its lines, an index term. Nothing is changed and nothing
+  // selected. null where the line is none (`why`), else
+  //   { texts, said, places, stood, indexed }
+  // -- `said` what was looked for, level by level (null: the entry has
+  // nothing to look for, signs alone); `stood` in how many paragraphs it
+  // stands, `indexed` how many of them have it; a place is
+  //   { from, to,     what is selected there: the words found
+  //     at,           where a term is laid: before them -- before the
+  //                   element a name stands in
+  //     said,         its sentence, [[text, found]] (`sentence_of`)
+  //     more,         how often it stands in the paragraph beyond that
+  //     heading,      the heading of the section it is in ('')
+  //     key }         what it is known by while the document is the same
+  async unindexed(index, line) {
     const l = index.lines[line];
-    if (!l) return null;
-    const text = l.texts[0], stem = text.length > 4 ? text.replace(/ies$/i, '').replace(/[es]+$/i, '') : text;
-    return { text, stem: stem.length >= 3 ? stem : text, terms: this.#under(index, line), part: l.part ?? l.terms[0]?.primary ?? null, seen: new Set(), blocks: null, passed: 0 };
-  }
-
-  async unindexed_next(walk, { most = 400 } = {}) {
-    const core = this.core;
-    if (!walk.blocks) {
-      walk.blocks = new Set();
-      for (const term of walk.terms) if (await core.in_document(term.node)) walk.blocks.add(await core.block_of(await core.parent(term.node)));
-    }
-    const letter = code => code > 0 && code !== 0x0A && code !== 0xFFFC && code !== 0xFFFA && /[\p{L}\p{N}]/u.test(String.fromCodePoint(code));
-    for (let tried = 0; tried < most; tried++) {
-      const how = await this.editor.find(walk.stem);
-      if (how === 0) return { found: false };
-      const a = await core.kept(0), b = await core.kept(1);
-      if (!a || !b) return { found: false };
-      const [from, to] = a.holder === b.holder && a.at > b.at ? [b, a] : [a, b];
-      const key = `${from.holder}:${from.at}`;
-      if (walk.seen.has(key)) return { found: false };
-      walk.seen.add(key);
-      // (a whole word, which may end as a plural does; not in a term; not in a paragraph that has a term of the entry)
-      if (await this.#term_around(from.holder) >= 0) continue;
-      const block = await core.block_of(from.holder);
-      if (walk.blocks.has(block)) continue;
-      // (a term stands in no heading and in no text that keeps its lines)
-      const within = block >= 0 ? await core.name(block) : '';
-      if (this.titles.has(within) || this.editor.verbatim.has(within)) continue;
-      await core.keep(FROM, from.holder, from.at, true);
-      const before = await core.move(FROM, false);
-      await core.keep(TO, to.holder, to.at, true);
-      let tail = '', end = to;
-      const whole = !(before.moved && letter(before.crossed));
-      for (let n = 0; whole && n < 4; n++) {
-        const next = await core.move(TO, true);
-        if (!next.moved || !letter(next.crossed)) break;
-        tail += String.fromCodePoint(next.crossed);
-        end = await core.kept(TO) ?? end;
+    this.why = '';
+    if (!l) { this.why = 'the index has no such line'; return null; }
+    const read = await this.#paragraphs();
+    if (read.terms.length !== index.terms.length) { this.why = 'the index is not that of the document as it stands'; return null; }
+    const what = sought(index, line, { german: await this.#german() });
+    const out = { texts: [...l.texts], said: what ? what.said : null, places: [], stood: 0, indexed: 0 };
+    if (!what) return out;
+    // what the entry has already: the paragraphs of its terms, its ranges, the elements it names
+    const nth = new Map(index.terms.map((term, k) => [term, k]));
+    const inside = new Set(), ranges = [], zones = new Set();
+    for (const term of this.#under(index, line)) {
+      const at = read.terms[nth.get(term)];
+      if (at.paragraph) inside.add(at.paragraph);
+      if (term.kind === 'startofrange' && term.id) {
+        const end = index.terms.findIndex(other => other.kind === 'endofrange' && other.startref === term.id);
+        if (end >= 0) ranges.push([at.order, read.terms[end].order]);
       }
-      await core.forget(FROM); await core.forget(TO);
-      const said = (walk.stem + tail).toLowerCase();
-      if (!whole || !(folded(said) === folded(walk.text) || said === walk.text.toLowerCase())) continue;
-      // (the word as it stands is what is selected)
-      await core.keep(0, from.holder, from.at, true);
-      await core.keep(1, end.holder, end.at, true);
-      this.editor.column = null;
-      this.editor.bound = 'before';
-      return { found: true, text: walk.text, from, to: end };
+      for (const id of term.zone ?? []) zones.add(id);
     }
-    return { found: false, more: true };
+    const names = new Set(NAMES);
+    const zoned = frame => { for (let f = frame; f; f = f.parent) if (f.id !== '' && zones.has(f.id)) return true; return false; };
+    const found = [];
+    for (const paragraph of read.paragraphs) {
+      if (paragraph.skip || paragraph.text === '') continue;
+      const hits = stands(what, paragraph.text, (at, name) => { for (let f = piece_at(paragraph, at).frame; f && f !== paragraph.frame.parent; f = f.parent) if (name === '' ? names.has(f.name) : f.name === name) return true; return false; });
+      if (hits.length === 0) continue;
+      out.stood++;
+      if (inside.has(paragraph) || ranges.some(([from, to]) => from < paragraph.order && paragraph.order < to) || (zones.size > 0 && zoned(paragraph.frame))) { out.indexed++; continue; }
+      found.push([paragraph, hits]);
+    }
+    for (const [paragraph, hits] of found) {
+      const hit = hits[0], first = piece_at(paragraph, hit.from), last = piece_at(paragraph, hit.to - 1);
+      const holder = await this.#node(first.frame), end = await this.#node(last.frame);
+      if (holder < 0 || end < 0) { this.why = 'the document was changed while it was read'; return null; }
+      const from = { holder, at: first.at + units_of(first.text.slice(0, hit.from - first.start)) };
+      const to = { holder: end, at: last.at + units_of(last.text.slice(0, hit.to - last.start)) };
+      // (a name: the term stands before the element the name is in, not in it)
+      let at = from;
+      if (what.parts[0].mark !== '') {
+        let named = first.frame;
+        while (named !== paragraph.frame && named.name !== what.parts[0].mark) named = named.parent;
+        if (named !== paragraph.frame) {
+          const parent = await this.#node(named.parent);
+          if (parent < 0) { this.why = 'the document was changed while it was read'; return null; }
+          at = { holder: parent, at: named.at };
+        }
+      }
+      let heading = '';
+      for (let f = paragraph.frame.parent; f && heading === ''; f = f.parent) heading = f.heading;
+      out.places.push({ from, to, at, said: sentence_of(paragraph.text, hit), more: hits.length - 1, heading, key: `${holder}:${from.at}` });
+    }
+    return out;
   }
 
-  // the place found last gets a term of the entry (one step); the walk
-  // knows its paragraph from then on
-  async unindexed_take(walk, place) {
-    const done = await this.make({ primary: walk.part ?? { text: walk.text } }, { from: place.from });
-    if (done && walk.blocks) walk.blocks.add(await this.core.block_of(place.from.holder));
-    return done;
+  // A PLACE OF THEM GETS A TERM OF THE ENTRY, right before its words (one
+  // step): filed under the line it was found for, every part written as
+  // the index writes it -- with its markup and what it is sorted as.
+  // Nothing is done where the document is another than the one the place
+  // was read in (`why`): it is read anew then.
+  async unindexed_take(index, line, place) {
+    if (!this.text || await this.core.xml() !== this.text.written) { this.why = 'the document is another since the places were read'; return false; }
+    const fields = {};
+    for (let at = line; at >= 0 && index.lines[at]; at = index.lines[at].of) {
+      const l = index.lines[at];
+      fields[PARTS[l.level]] = l.part ? { text: l.texts[l.level], sortas: l.part.sortas, runs: l.part.runs } : { text: l.texts[l.level] };
+    }
+    if (!fields.primary) { this.why = 'the index has no such line'; return false; }
+    return this.make(fields, { from: place.at });
   }
+}
+
+// a number of characters as the units of a holder's content: a line end
+// of the file is two of them, a character beyond the first plane one
+const units_of = text => {
+  let n = text.length;
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); if (c === 10) n++; else if (c >= 0xD800 && c < 0xDC00) n--; }
+  return n;
+};
+// the piece of a paragraph's text an offset of it lies in
+const piece_at = (paragraph, at) => {
+  const pieces = paragraph.pieces;
+  let low = 0, high = pieces.length - 1;
+  while (low < high) { const mid = (low + high + 1) >> 1; if (pieces[mid].start <= at) low = mid; else high = mid - 1; }
+  return pieces[low];
+};
+
+// THE PARAGRAPHS OF A DOCUMENT AS THE CORE WRITES IT (`Core.xml`: elements
+// and text, nothing else), for who looks for words in it:
+//   { paragraphs, terms }
+// A PARAGRAPH is an element that takes text (`takes`: the names of those)
+// in one that takes none -- what stands in a line of it is its text too,
+// and a paragraph in it (a footnote's) is one of its own, which leaves a
+// mark that is no text (U+FFFC) where it stands:
+//   { name, frame, text, pieces, order, skip }
+// -- `pieces` its text piece by piece, [{ start, text, frame, at }]: the
+// offset in `text`, the element the piece is right in and the unit of
+// that element's content it begins at; `skip`: a heading (`titles`),
+// text that keeps its lines (`verbatim`), or what is said about a text
+// and is none of it (in an element of `titles` that takes no text). A frame is an element as it was read: { index, name, parent,
+// at, units, id, heading } -- its number in the order of the document,
+// the unit it is in its parent, how many units it holds, its ID, and the
+// text of its title where it has one. `terms`: where each index term
+// (`term`) stands, [{ paragraph, order }] -- the paragraph it is in, or
+// the next one where it stands between two; `order` counts paragraphs
+// and terms through the document.
+export function paragraphs_in(written, { takes, term = 'indexterm', titles = new Set(), verbatim = new Set() }) {
+  const TAG = /<(\/?)([^\s<>\/="]+)((?:\s+[^\s<>\/="]+\s*=\s*"[^"]*")*)\s*(\/?)>/y;
+  const SAID = { amp: '&', lt: '<', gt: '>', '#13': '\r', '#10': '\u2028' };
+  const paragraphs = [], terms = [], stack = [], waiting = [];
+  let elements = 0, order = 0;
+  const close = () => {
+    const frame = stack.pop(), paragraph = frame.paragraph;
+    if (!paragraph || paragraph.frame !== frame) return;
+    paragraph.text = paragraph.pieces.map(piece => piece.text).join('');
+    // (a heading: said of what it is the heading of -- the first of them)
+    if (titles.has(frame.name)) {
+      let of = frame.parent;
+      while (of && titles.has(of.name)) of = of.parent;
+      if (of && of.heading === '') of.heading = squeezed(paragraph.text.replace(/\uFFFC/g, ' '));
+    }
+  };
+  for (let at = 0; at < written.length;) {
+    const tag = written.indexOf('<', at), raw = written.slice(at, tag < 0 ? written.length : tag), top = stack[stack.length - 1];
+    if (raw !== '' && top) {
+      const text = raw.includes('&') ? raw.replace(/&(amp|lt|gt|#13|#10);/g, (all, name) => SAID[name]) : raw;
+      if (top.paragraph && !top.dead && (!top.paragraph.skip || titles.has(top.paragraph.name))) { top.paragraph.pieces.push({ start: top.paragraph.length, text, frame: top, at: top.units }); top.paragraph.length += text.length; }
+      top.units += units_of(text);
+    }
+    if (tag < 0) break;
+    TAG.lastIndex = tag;
+    const m = TAG.exec(written);
+    if (!m) throw new Error(`the document is not written as the core writes one, at ${written.slice(tag, tag + 40)}`);
+    at = TAG.lastIndex;
+    if (m[1]) { close(); continue; }
+    const name = m[2], parent = top ?? null, text = takes.has(name);
+    // (`dead`: its text is none of a paragraph's; `unsaid`: in what is said ABOUT a text, which is no text of it)
+    const frame = { index: elements++, name, parent, at: parent ? parent.units : 0, units: 0, id: '', heading: '', paragraph: null, text,
+      dead: !!parent && parent.dead, unsaid: (!!parent && parent.unsaid) || (!text && titles.has(name)) };
+    if (m[3].includes('id="')) frame.id = (/\s(?:xml:)?id="([^"]*)"/.exec(m[3]) ?? ['', ''])[1];
+    if (parent) parent.units++;
+    if (name === term) {
+      // (an index term: nothing of it is text of the paragraph it stands
+      // in; one that stands between two paragraphs is the next one's)
+      terms.push({ paragraph: parent && parent.paragraph, order: order++ });
+      if (!terms[terms.length - 1].paragraph && parent) waiting.push([terms.length - 1, parent]);
+      frame.paragraph = parent && parent.paragraph;
+      frame.dead = true;
+    } else if (frame.dead) { /* in an index term, or in text that keeps its lines */ } else if (text && parent && parent.text && parent.paragraph) {
+      // (in a line of a paragraph; text that keeps its lines is none of it)
+      frame.paragraph = parent.paragraph;
+      if (verbatim.has(name) && !frame.paragraph.skip) { frame.dead = true; frame.paragraph.pieces.push({ start: frame.paragraph.length, text: '\uFFFC', frame: parent, at: frame.at }); frame.paragraph.length++; }
+    } else if (text) {
+      frame.paragraph = { name, frame, text: '', pieces: [], length: 0, order: order++, skip: titles.has(name) || verbatim.has(name) || frame.unsaid };
+      paragraphs.push(frame.paragraph);
+      frame.dead = verbatim.has(name);
+      for (const [k, of] of waiting.splice(0)) for (let up = parent; up; up = up.parent) if (up === of) { terms[k].paragraph = frame.paragraph; break; }
+    } else if (parent && parent.paragraph) {
+      // (takes no text: a mark in the paragraph it stands in)
+      parent.paragraph.pieces.push({ start: parent.paragraph.length, text: '\uFFFC', frame: parent, at: frame.at });
+      parent.paragraph.length++;
+    }
+    stack.push(frame);
+    if (m[4]) close();
+  }
+  return { paragraphs, terms };
 }
 
 export { places_of };

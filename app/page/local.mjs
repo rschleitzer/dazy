@@ -518,7 +518,10 @@ try {
       await as_shown();
     };
     await settle();
-    const view = new View(editor, document.getElementById('pages'), { roles: handles.roles ?? {}, tab_stays: true, bytes_of: path => files[path.startsWith('/') ? path : '/work/' + path] ?? null });
+    // (a view for a book: only the pages near what the window shows are
+    // drawn, a run of keys is not held up by the pages between them, and
+    // the caret leaves what it is in by a key)
+    const view = new View(editor, document.getElementById('pages'), { roles: handles.roles ?? {}, tab_stays: true, near: true, leaves: true, patience: 1500, bytes_of: path => files[path.startsWith('/') ? path : '/work/' + path] ?? null });
     await view.refresh();
     // (who shows what the selection has is told after every command)
     const told = [];
@@ -527,7 +530,9 @@ try {
     // a reference refers to)
     const asked_for = { ...(handles.asked ?? {}), ...(handles.references ? { [handles.references.element]: [handles.references.attribute] } : {}) };
     const bar_told = [];
-    const path = path_bar(document.getElementById('path'), editor, view, told, { asked: asked_for, used: !pretended, selected: !pretended, over: !pretended, tips });
+    // (an index term in the row has the index's card, where the document type has an index: `index` below)
+    const term_card = async (node, name) => { if (!index || name !== index.terms.element) return false; await index.card(node); return true; };
+    const path = path_bar(document.getElementById('path'), editor, view, told, { asked: asked_for, used: !pretended, selected: !pretended, over: !pretended, tips, cards: term_card });
     if (pretended) bar(document.getElementById('bar'), editor, view, handles, bar_told, { history: false });
     else element_bar(document.getElementById('bar'), editor, view, bar_told, { handles, history: false, path, tips, icons });
     told.push(...bar_told);
@@ -536,7 +541,7 @@ try {
     // window too narrow for both begins without it)
     const structure = document.getElementById('structure'), structure_button = document.getElementById('structure-button');
     // (what the page does for the files of the document: given further down)
-    const hands = { include: null, candidates: () => [] };
+    const hands = { include: null, candidates: () => [], more: item => (index && item.name === index.terms.element ? [{ label: 'its index term …', run: () => index.card_at(item.node) }] : []) };
     tree_panel(document.getElementById('tree'), editor, view, told, { hands });
     const structured = on => {
       structure.hidden = !on;

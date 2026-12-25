@@ -2120,6 +2120,21 @@ export class Editor {
     return true;
   }
 
+  // WHAT STANDS BETWEEN TWO PLACES OF THE DOCUMENT SELECTED, the caret
+  // behind it -- for whoever found something in the document by itself
+  // (where the words of an entry of the index stand). False, and nothing
+  // selected anew, where one of the two is no place of the document.
+  async select_between(from, to) {
+    for (const place of [from, to]) if (await this.core.kind(place.holder) !== 1 || !await this.core.in_document(place.holder) || place.at < 0 || place.at > await this.core.units(place.holder)) return false;
+    this.column = null;
+    this.typing = false;
+    await this.#away();
+    await this.core.keep(ANCHOR, from.holder, from.at, true);
+    await this.core.keep(FOCUS, to.holder, to.at, true);
+    this.bound = 'before';
+    return true;
+  }
+
   // WHERE A POINT OF A PAGE LEADS, for a hand that asks (a click with the
   // command key): { node, name, by } of an element of the document, or
   // { address, by } of what leaves it; null where it leads nowhere.

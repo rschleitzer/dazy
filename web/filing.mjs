@@ -52,6 +52,36 @@
 // has none. It is filed, looked for and measured by its text alone; the
 // shape is what `marked` compares, and a line's `part` is the part of
 // one of its terms, a marked-up one where there is one, for who shows it.
+//
+// WHERE THE WORDS OF AN ENTRY STAND IN A TEXT (`sought`, `stands`,
+// `sentence_of`; tools/index.py --where says the same of the files):
+//  - a NOTION -- a part without markup -- is looked for word by word, as
+//    whole words one behind the other, small or capital, with or without
+//    marks over its letters, each word in the forms a rule without a
+//    dictionary makes of it (`forms_of`) -- and not where the text marks
+//    a name up (`NAMES`): the button "index" is not the notion index. In English: the word itself;
+//    its plural (-s; -es behind s, x, z, ch, sh, o; -ies for a consonant
+//    and y) and, of a word the index has in its plural, the singular;
+//    -ed and -ing (a final e dropped, a final consonant behind one vowel
+//    doubled; -ied for a consonant and y); and 's behind any of them. In
+//    a document that says it is German (the language of its first
+//    element): the word and what it is without one of the endings -e,
+//    -en, -er, -ern, -es, -em, -n, -s, each with any of those endings --
+//    a, o, u found as the letter with its mark too --, and a word the
+//    entry writes with a capital only with a capital. What stands behind
+//    the wording in parentheses is not looked for: it says which thing
+//    of that name is meant.
+//  - a NAME -- a part its term marks up -- is looked for exactly as it is
+//    written, letter for letter, not inside a longer name (a letter, a
+//    digit, a hyphen or an underscore before or behind it), and only
+//    where the text has it in an element of the same name: the function
+//    `element` is not the word element.
+//  - under a primary (a secondary, a tertiary): where the primary stands
+//    and, in the same sentence, every word of the line's own wording that
+//    says something (not "of", "the", "in" ...) in any order -- a name
+//    exactly.
+// It does not know a synonym, an irregular plural, or what a sentence is
+// about: it finds where a word stands, and whoever indexes decides.
 
 // ---- the order of the alphabet, as the stylesheets have it ----
 
@@ -391,6 +421,180 @@ export function lines_under(index, line) {
   for (let k = line + 1; k < index.lines.length && index.lines[k].level > index.lines[line].level; k++) out.push(k);
   return out;
 }
+
+// ---- where the words of an entry stand in a text ----
+
+// the elements a name is marked up with in a text and in its index
+export const NAMES = ['function', 'parameter', 'option', 'literal', 'code', 'tag', 'envar', 'filename', 'command', 'keycap', 'varname', 'constant', 'classname', 'methodname', 'type', 'property', 'symbol', 'token', 'markup', 'systemitem', 'package', 'application', 'guilabel', 'guibutton', 'guimenu', 'guimenuitem'];
+
+// every character that is filed as a letter is, and its capitals alone
+const VARIANTS = new Map(), CAPITALS = new Map();
+for (const group of ALPHABET) {
+  VARIANTS.set(group[0][0], group.join(''));
+  CAPITALS.set(group[0][0], group.map(pair => pair[pair.length - 1]).join(''));
+}
+const escaped = text => text.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
+// a pattern for a word written in plain small letters: small or capital,
+// with or without a mark (`capital`: its first letter a capital)
+const like = (form, capital = false) => [...form].map((c, i) => {
+  const all = (capital && i === 0 ? CAPITALS : VARIANTS).get(c);
+  if (all) return `[${all}]`;
+  const big = c.toUpperCase();
+  return big !== c && big.length === c.length ? `[${capital && i === 0 ? '' : escaped(c)}${escaped(big)}]` : escaped(c);
+}).join('');
+
+const GERMAN_ENDINGS = ['ern', 'en', 'er', 'em', 'es', 'e', 'n', 's'];
+// words that say nothing by which a line under a primary could be found
+const STOPS = new Set(('a an and are as at be by for from in into is it its no not of on or over than that the these this those to under with '
+  + 'als am an auf aus bei das dem den der des die ein eine einem einen einer eines fuer fur im in ist mit nach nicht oder sind und unter vom von zu zum zur uber').split(' '));
+
+// THE FORMS OF A WORD as far as a rule without a dictionary goes (see the
+// head of this file), in plain small letters: the word itself first.
+export function forms_of(word, german = false) {
+  const w = searched(word).replace(/ /g, ''), out = new Set([w]);
+  if (w.length < 3 || /\d/.test(w)) return [...out];
+  const bases = new Set([w]);
+  if (german) {
+    for (const end of GERMAN_ENDINGS) if (w.endsWith(end) && w.length - end.length >= 3) bases.add(w.slice(0, -end.length));
+    for (const base of bases) { out.add(base); for (const end of GERMAN_ENDINGS) out.add(base + end); }
+    return [...out];
+  }
+  if (w.length > 4 && w.endsWith('ies')) bases.add(w.slice(0, -3) + 'y');
+  else if (w.length > 4 && /(?:s|x|z|ch|sh)es$/.test(w)) bases.add(w.slice(0, -2));
+  else if (w.length > 3 && w.endsWith('s') && !/(?:ss|us|is)$/.test(w)) bases.add(w.slice(0, -1));
+  for (const base of bases) {
+    out.add(base); out.add(base + 's');
+    if (/(?:s|x|z|ch|sh|o)$/.test(base)) out.add(base + 'es');
+    if (/[^aeiou]y$/.test(base)) { out.add(base.slice(0, -1) + 'ies'); out.add(base.slice(0, -1) + 'ied'); }
+    if (base.endsWith('e')) { out.add(base + 'd'); out.add(base.slice(0, -1) + 'ing'); } else { out.add(base + 'ed'); out.add(base + 'ing'); }
+    if (/[^aeiou][aeiou][^aeiouwxy]$/.test(base)) { const last = base[base.length - 1]; out.add(base + last + 'ed'); out.add(base + last + 'ing'); }
+  }
+  return [...out];
+}
+
+const EDGE = '[\\p{L}\\p{N}]', OWNED = '(?:[\'\u2019]s?)?', APART = '[\\s\u00A0\\-\u2010\u2011/]+';
+// the pattern of a word in its forms, the longest first
+const word_like = (word, german) => {
+  const capital = german && /^\p{Lu}/u.test(word);
+  const forms = forms_of(word, german).sort((a, b) => b.length - a.length || (a < b ? -1 : a > b ? 1 : 0));
+  return `(?:${forms.map(form => like(form, capital)).join('|')})`;
+};
+const whole = (words, german) => new RegExp(`(?<!${EDGE})${words.map(word => word_like(word, german)).join(OWNED + APART)}(?!${EDGE})`, 'gu');
+
+// what a part of a term is looked for by: { kind: 'name' | 'words', said,
+// mark, whole, words } -- `whole` the pattern of all of it (null: nothing
+// to look for), `words` those of its words that say something, `mark`
+// the element a name stands in ('' for a notion)
+function looked_for(part, text, german) {
+  const runs = part?.runs ?? [], first = runs.findIndex(run => run.wraps.length > 0);
+  if (first >= 0) {
+    let last = runs.length - 1;
+    while (runs[last].wraps.length === 0) last--;
+    const name = runs.slice(first, last + 1).map(run => run.text).join('').trim(), wraps = runs[first].wraps;
+    if (name !== '') return { kind: 'name', said: name, mark: wraps[wraps.length - 1][0], words: [], whole: new RegExp(`(?<![\\p{L}\\p{N}_\\-])${escaped(name)}(?![\\p{L}\\p{N}_\\-])`, 'gu') };
+  }
+  const all = squeezed(text), said = (all.replace(/\s*\([^()]*\)$/, '') || all).replace(/['\u2019]s(?![\p{L}\p{N}])/gu, '');
+  const words = said.match(/[\p{L}\p{N}]+/gu) ?? [], telling = words.filter(word => !STOPS.has(searched(word)));
+  return { kind: 'words', said, mark: '', whole: words.length > 0 ? whole(words, german) : null, words: telling.length > 0 ? telling.map(word => whole([word], german)) : words.length > 0 ? [whole(words, german)] : [] };
+}
+
+// WHAT A LINE OF THE INDEX IS LOOKED FOR BY in the text: { parts, german,
+// said } -- a part for the primary and one for every level down to the
+// line; null where its primary has nothing to look for (signs alone).
+export function sought(index, line, { german = false } = {}) {
+  const levels = [];
+  for (let at = line; at >= 0 && index.lines[at]; at = index.lines[at].of) levels.unshift(index.lines[at]);
+  if (levels.length === 0) return null;
+  const parts = levels.map(l => looked_for(l.part, l.texts[l.level], german));
+  return parts.every(part => part.whole) ? { parts, german, said: parts.map(part => part.said) } : null;
+}
+
+// where a sentence ends: behind its mark and what closes with it, before
+// a capital letter or a digit
+const SENTENCE_END = /[.!?\u2026]["'\u201D\u2019)\]]*\s+(?=["'\u201C\u2018(\[]*[\p{Lu}\p{N}])/gu;
+// the sentence around an offset of a text: where it begins and ends
+export function sentence_at(text, at) {
+  let from = 0, to = text.length;
+  for (const m of text.matchAll(SENTENCE_END)) {
+    const end = m.index + m[0].length;
+    if (end <= at) from = end;
+    else if (m.index >= at) { to = end; break; }
+  }
+  return [from, to];
+}
+
+// WHERE WHAT IS SOUGHT STANDS IN THE TEXT OF A PARAGRAPH: [{ from, to,
+// also }] in its order -- for a primary every place its wording stands
+// at; under a primary one place a sentence: the primary's there, `also`
+// where the words of the lines under it stand in that sentence.
+// `marked(at, name)`: whether the text at an offset is in an element of
+// that name -- with '' as the name: in one that marks a name up, where a
+// notion is not looked for. Without it the text is plain: a name is
+// found everywhere, and so is a notion.
+export function stands(what, text, marked = null) {
+  const first = what.parts[0], out = [];
+  // (a name where the text marks it up so; a notion where it marks no name up)
+  const there = (part, at) => !marked || (part.mark !== '' ? marked(at, part.mark) : !marked(at, ''));
+  let done = -1;
+  for (const m of text.matchAll(first.whole)) {
+    if (m.index < done || !there(first, m.index)) continue;
+    const hit = { from: m.index, to: m.index + m[0].length, also: [] };
+    if (what.parts.length > 1) {
+      const [from, to] = sentence_at(text, m.index), said = text.slice(from, to);
+      let all = true;
+      for (const part of what.parts.slice(1)) {
+        for (const pattern of part.kind === 'name' ? [part.whole] : part.words) {
+          let found = null;
+          for (const x of said.matchAll(pattern)) if (there(part, from + x.index)) { found = x; break; }
+          if (!found) { all = false; break; }
+          hit.also.push([from + found.index, from + found.index + found[0].length]);
+        }
+        if (!all) break;
+      }
+      if (!all) continue;
+      done = to;
+    }
+    out.push(hit);
+  }
+  return out;
+}
+
+// THE SENTENCE A PLACE STANDS IN, for who shows it: [[text, found]] --
+// its pieces in their order, `found` true for what was looked for; white
+// space as a page sets it, and a long sentence cut before and behind.
+export function sentence_of(text, hit, { before = 90, behind = 130 } = {}) {
+  const [from, to] = sentence_at(text, hit.from), out = [];
+  const marks = [[hit.from, hit.to], ...(hit.also ?? [])].filter(([a, b]) => a >= from && b <= to).sort((a, b) => a[0] - b[0]);
+  let at = from;
+  for (const [a, b] of marks) {
+    if (a < at) continue;
+    if (a > at) out.push([text.slice(at, a), false]);
+    out.push([text.slice(a, b), true]);
+    at = b;
+  }
+  if (at < to) out.push([text.slice(at, to), false]);
+  // (what stands in the text and is no text -- a reference, a footnote -- is not said)
+  for (const piece of out) piece[0] = piece[0].replace(/\uFFFC/g, '').replace(/\s+/gu, ' ');
+  const head = out[0], tail = out[out.length - 1];
+  if (!head[1]) {
+    head[0] = head[0].replace(/^ /, '');
+    if (head[0].length > before) { const cut = head[0].slice(head[0].length - before); head[0] = '\u2026' + cut.slice(cut.indexOf(' ') + 1); }
+  }
+  if (!tail[1]) {
+    tail[0] = tail[0].replace(/ $/, '');
+    if (tail[0].length > behind) { const cut = tail[0].slice(0, behind); tail[0] = cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : behind) + '\u2026'; }
+  }
+  return out.filter(piece => piece[0] !== '');
+}
+
+// a place as a line, as tools/index.py --where writes it: what was found
+// between two asterisks
+export const place_line = said => said.map(([text, found]) => (found ? `*${text}*` : text)).join('');
+
+// ... and a place of those `Terms.unindexed` says (web/terms.mjs), as the
+// tool writes it: the heading of its section, a tab, its sentence, and
+// where the words stand more than once in the paragraph a tab and "+n"
+export const where_line = place => `${place.heading}\t${place_line(place.said)}${place.more > 0 ? `\t+${place.more}` : ''}`;
 
 // what a kind of `wrong` says, for who reads it at a line
 export const WRONG = {

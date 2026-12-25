@@ -13,7 +13,10 @@
 // their order. Then a book with every case of what is wrong with an
 // index: the measures said here are those expected, and tools/index.py
 // says the same of the file, line for line (SKIPPED by name without a
-// python3). And what answers to something typed.
+// python3). And what answers to something typed. And where the words of
+// an entry stand in a text: the forms of a word, a notion and a name, a
+// line under a primary, and -- over a book with every case -- the places
+// without a term of the entry, the same from tools/index.py --where.
 import { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -33,7 +36,7 @@ const { Core } = await load(core_dir, 'core.mjs');
 const core_wasi = await load(core_dir, 'wasi.mjs');
 const { Engine } = await load(engine_dir, 'engine.mjs');
 const engine_wasi = await load(engine_dir, 'wasi.mjs');
-const { filing_key, keys_compared, index_of, index_lines, wrong_lines, found, offers, folded, WRONG } = await load(core_dir, 'filing.mjs');
+const { filing_key, keys_compared, index_of, index_lines, wrong_lines, found, offers, folded, WRONG, forms_of, sought, stands, sentence_of, place_line, where_line } = await load(core_dir, 'filing.mjs');
 const { Terms, term_of, runs_of, mark_of, shape_of } = await load(core_dir, 'terms.mjs');
 
 const failures = [];
@@ -252,5 +255,91 @@ const WANT = [
   check(under.map(o => o.text).join() === 'Number,numbers,other' && offers(index, 'o', { level: 1, within: ['pages'] })[0].text === 'other' && offers(index, 'x', { level: 1, within: ['nothing'] }).length === 0, `and for a secondary, those under its primary: ${under.map(o => o.text).join()}`);
 }
 
+// ---- where the words of an entry stand ----
+{
+  const forms = (word, german = false) => forms_of(word, german);
+  check(['tide', 'tides', 'tided', 'tiding'].every(f => forms('tides').includes(f)) && !forms('note').includes('not') && !forms('notes').includes('not'), `the forms of an English word, from its plural too: ${forms('tides').join(' ')}`);
+  check(['entry', 'entries'].every(f => forms('entries').includes(f)) && ['class', 'classes'].every(f => forms('classes').includes(f)) && ['set', 'sets', 'setting'].every(f => forms('set').includes(f)) && ['copy', 'copies', 'copied', 'copying'].every(f => forms('copy').includes(f)) && !forms('point').includes('pointer'),
+    `a y, an s before the ending, a consonant doubled: ${forms('set').join(' ')}`);
+  check(['absatz', 'absatze', 'absatzen', 'absatzes'].every(f => forms('Abs\u00E4tze', true).includes(f)) && ['buch', 'bucher', 'buchern', 'buches'].every(f => forms('B\u00FCcher', true).includes(f)) && forms('utf8').join() === 'utf8' && forms('to').join() === 'to',
+    `the forms of a German word; a word with a digit and a short one have none but themselves: ${forms('Abs\u00E4tze', true).join(' ')}`);
+  const one = (term, german = false) => { const index = index_of([{ ...term, kind: '', zone: [], seealso: [] }]); return sought(index, index.lines.length - 1, { german }); };
+  const said = (what, text, marked) => stands(what, text, marked).map(hit => place_line(sentence_of(text, hit)));
+  const text = 'A tide rises. The Tides\u2019 height is said in tables; tide-tables are printed. Nobody noted the tidemark.\n   High  tides come twice (see the tide table).';
+  check(said(one({ primary: { text: 'tides' } }), text).join(' | ') === 'A *tide* rises. | The *Tides*\u2019 height is said in tables; tide-tables are printed. | The Tides\u2019 height is said in tables; *tide*-tables are printed. | High *tides* come twice (see the tide table). | High tides come twice (see the *tide* table).',
+    `a notion: whole words in their forms, small or capital, not inside a longer word: ${said(one({ primary: { text: 'tides' } }), text).join(' | ')}`);
+  check(said(one({ primary: { text: 'tide table (printed)' } }), text).join(' | ') === 'The Tides\u2019 height is said in tables; *tide-tables* are printed. | High tides come twice (see the *tide table*).',
+    `several words one behind the other, a hyphen or white space between them; what stands in parentheses is not looked for: ${said(one({ primary: { text: 'tide table (printed)' } }), text).join(' | ')}`);
+  check(said(one({ primary: { text: 'tides' }, secondary: { text: 'in the tables' } }), text).join(' | ') === 'The *Tides*\u2019 height is said in *tables*; tide-tables are printed. | High *tides* come twice (see the tide *table*).' && said(one({ primary: { text: 'tides' }, secondary: { text: 'twice a day' } }), text).length === 0,
+    `a line under a primary: one place a sentence, where the words of the line that say something stand too: ${said(one({ primary: { text: 'tides' }, secondary: { text: 'in the tables' } }), text).join(' | ')}`);
+  const name = one({ primary: { text: 'tide (procedure)', runs: [{ text: 'tide', wraps: [['function', {}]] }, { text: ' (procedure)', wraps: [] }] } });
+  check(name.parts[0].kind === 'name' && name.parts[0].mark === 'function' && said(name, 'A Tide, the tide, tide-table and high-tide.').join() === 'A Tide, the *tide*, tide-table and high-tide.' && said(name, 'the tide', () => false).length === 0
+    && said(one({ primary: { text: 'tide' } }), 'the tide', (at, element) => element === '').length === 0 && said(one({ primary: { text: 'tide' } }), 'the tide', () => false).length === 1,
+    `a name: exactly as it is written, not in a longer name, and only where the text marks it up -- where a notion is not looked for: ${said(name, 'A Tide, the tide, tide-table and high-tide.').join()}`);
+  check(said(one({ primary: { text: 'Seite' } }, true), 'Seit gestern. Die Seiten der Seite; seit gestern.').join(' | ') === '*Seit* gestern. | Die *Seiten* der Seite; seit gestern. | Die Seiten der *Seite*; seit gestern.' && one({ primary: { text: '+' } }) === null,
+    `German: a word the entry writes with a capital only with one; signs alone are nothing to look for: ${said(one({ primary: { text: 'Seite' } }, true), 'Seit gestern. Die Seiten der Seite; seit gestern.').join(' | ')}`);
+  const long = `${'word '.repeat(40)}and then the tide ${'goes on '.repeat(40)}for long.`;
+  check(/^\u2026(word )+and then the \*tide\* (goes on )+goes on\u2026$/.test(said(one({ primary: { text: 'tide' } }), long)[0]) && said(one({ primary: { text: 'tide' } }), long)[0].length < 240, `a long sentence is cut before and behind: ${said(one({ primary: { text: 'tide' } }), long)[0]}`);
+
+  // a book with every case: the places of an entry, as the panel has them and as the tool says them
+  const walked = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE book SYSTEM "dazy.dtd">\n'
+    + '<book xmlns="http://docbook.org/ns/docbook" version="5.2" xml:lang="en"><info><title>Walked</title><abstract><para>Of tides, in what is said about the book.</para></abstract></info>\n'
+    + '<chapter><title>Tides and tide tables</title>\n'
+    + '<para>A tide rises. The tides of the harbour are <emphasis>high</emphasis>\n      twice a day; a tide falls.</para>\n'
+    + '<para>Indexed here: the <indexterm><primary>tides</primary></indexterm>tide is said.</para>\n'
+    + '<para>The <function>tide</function> procedure is no tide, and <literal>tide</literal> is not the procedure.<footnote><para>A tide in a footnote.</para></footnote></para>\n'
+    + '<para>Spring tides are the highest tides. In spring the days grow.<indexterm><primary>tides</primary><secondary>in spring</secondary></indexterm></para>\n'
+    + '<programlisting>tide = tide + 1</programlisting>\n'
+    + '<para><indexterm><primary><function>tide</function> (procedure)</primary></indexterm>Nothing of it here. A listing in a line, <literallayout>tides kept</literallayout>, is none of the text.</para>\n'
+    + '<section xml:id="tables"><title>Tables</title><para>A tide table says the tides.</para>\n'
+    + '<itemizedlist><listitem><para>The tides of spring, tide by tide.</para></listitem><listitem><para>No word of it.</para></listitem></itemizedlist></section>\n'
+    + '<section><title>Ranges</title><para><indexterm xml:id="r" class="startofrange"><primary>ebb</primary></indexterm>The ebb begins.</para><para>The ebb goes on.</para>'
+    + '<para>And the ebb ends.<indexterm class="endofrange" startref="r"/></para><para>An ebb behind the range, and the tides.</para></section>\n'
+    + '<section><title>Zones</title><para><indexterm zone="tables"><primary>tables</primary></indexterm>Nothing of it.</para><para>A table outside its zone.</para></section>\n'
+    + '</chapter>\n</book>\n';
+  const third = new Core(await WebAssembly.compile(readFileSync(join(core_dir, 'core.wasm'))), { cwd: '/work', files: new core_wasi.MemoryFiles({ ...files, '/work/walked.xml': encoder.encode(walked) }) });
+  const third_opened = await third.open('walked.xml', { declaration: 'xml.dcl' });
+  if (third_opened.status !== 0) { console.log(`dazy-filing: FAIL -- the walked book is not opened: status ${third_opened.status}\n${third_opened.messages}`); process.exit(1); }
+  const terms = new Terms({ core: third, verbatim: new Set(['programlisting', 'screen', 'literallayout', 'synopsis']) }), index = await terms.index();
+  const WANT_WHERE = {
+    tides: ['Tides and tide tables\tA *tide* rises.\t+2', 'Tides and tide tables\tThe tide procedure is no *tide*, and tide is not the procedure.', 'Tides and tide tables\tA *tide* in a footnote.', 'Tables\tA *tide* table says the tides.\t+1', 'Tables\tThe *tides* of spring, tide by tide.\t+2', 'Ranges\tAn ebb behind the range, and the *tides*.'],
+    'tides, in spring': ['Tables\tThe *tides* of *spring*, tide by tide.'],
+    'tide (procedure)': ['Tides and tide tables\tThe *tide* procedure is no tide, and tide is not the procedure.'],
+    ebb: ['Ranges\tAn *ebb* behind the range, and the tides.'],
+    tables: ['Zones\tA *table* outside its zone.'],
+  };
+  const here = {};
+  for (const [name, want] of Object.entries(WANT_WHERE)) {
+    const got = await terms.unindexed(index, index.lines.findIndex(l => l.texts.join(', ') === name));
+    here[name] = got ? got.places.map(where_line) : [`not read: ${terms.why}`];
+    check(JSON.stringify(here[name]) === JSON.stringify(want), `where "${name}" stands and is not indexed:\n  said:   ${here[name].join(' | ')}\n  wanted: ${want.join(' | ')}`);
+  }
+  {
+    // (the place of a name is the name, and its term goes before the element it is in)
+    const got = await terms.unindexed(index, index.lines.findIndex(l => l.texts[0] === 'tide (procedure)')), place = got.places[0];
+    check(await third.name(place.from.holder) === 'function' && place.from.at === 0 && place.to.at === 4 && await third.name(place.at.holder) === 'para' && (await third.unit(place.at.holder, place.at.at)).node === place.from.holder,
+      'a name found: its letters are what is selected, and a term is laid before its element');
+    // (a place in a paragraph broken into lines in its file: counted in the units of the document)
+    const tides = await terms.unindexed(index, index.lines.findIndex(l => l.texts.join() === 'tides')), first = tides.places[0];
+    await third.keep(0, first.from.holder, first.from.at, true); await third.keep(1, first.to.holder, first.to.at, true);
+    check(await third.selected_text() === 'tide' && tides.stood === 8 && tides.indexed === 2, `the places are places of the document; in how many paragraphs it stands, and how many have it: ${await third.selected_text()}, ${tides.stood}, ${tides.indexed}`);
+  }
+  const ready = python && spawnSync(python, ['-c', 'import sys; sys.exit(0 if sys.version_info >= (3, 6) else 1)']).status === 0;
+  if (!ready) console.log('dazy-filing: tools/index.py --where against the panel\'s places SKIPPED (no python3)');
+  else {
+    const work = mkdtempSync(join(tmpdir(), 'dazy-filing-'));
+    try {
+      writeFileSync(join(work, 'walked.xml'), walked);
+      for (const name of Object.keys(WANT_WHERE)) {
+        const done = spawnSync(python, ['-I', tool, '--where', name, join(work, 'walked.xml')], { encoding: 'utf8' });
+        const there = done.status !== 0 ? [`status ${done.status}: ${done.stderr}`] : done.stdout === '' ? [] : done.stdout.replace(/\n$/, '').split('\n');
+        check(JSON.stringify(there) === JSON.stringify(here[name]), `tools/index.py --where says the places of "${name}" as they are said here:\n  tool: ${there.join(' | ')}\n  here: ${here[name].join(' | ')}`);
+      }
+      const none = spawnSync(python, ['-I', tool, '--where', 'no such entry', join(work, 'walked.xml')], { encoding: 'utf8' });
+      check(none.status === 1 && none.stdout === '' && none.stderr.includes('has no line "no such entry"'), `an entry the index has not is said to be none: ${none.status} ${none.stderr}`);
+    } finally { rmSync(work, { recursive: true, force: true }); }
+  }
+}
+
 if (failed) { console.log(`dazy-filing: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-filing: PASS (${checks} checks: the index said without a page is the index the stylesheets set, line for line, filed by letters and with the signs first; nine kinds of what is wrong with an index, the markup of a line that its terms do not write alike among them, the same from tools/index.py; what answers to something typed)`);
+console.log(`dazy-filing: PASS (${checks} checks: the index said without a page is the index the stylesheets set, line for line, filed by letters and with the signs first; nine kinds of what is wrong with an index, the markup of a line that its terms do not write alike among them, the same from tools/index.py; what answers to something typed; the forms of a word, a notion, a name and a line under a primary found in a text, and the places of an entry without a term of it in a book with every case -- ranges, a zone, a footnote, a listing, what is said about the book --, the same from tools/index.py --where)`);

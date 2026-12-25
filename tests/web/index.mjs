@@ -305,6 +305,12 @@ async function saying(said_by) {
   await panel.term();
   const fields = card().all(c => c.tagName === 'INPUT'), [primary, primary_as, secondary] = fields;
   check(card().querySelector('h4').textContent === 'a new index term, before the word' && primary.value === 'item' && page.activeElement === primary, `"index this": the word at the caret is the primary: ${primary.value}`);
+  {
+    // (nothing is selected: no range of what is selected is offered -- one over the section the caret is in can be made)
+    const stands = card().all(c => c.tagName === 'SELECT').find(c => !c.classList.contains('mark')) ?? null;
+    check(stands !== null && stands.value === '' && texts(stands.options).length === 2 && texts(stands.options)[0] === 'this place' && texts(stands.options)[1].startsWith('this whole ') && !texts(stands.options).some(t => t.includes('what is selected')),
+      `with nothing selected the card offers no range of what is selected: ${stands ? texts(stands.options).join(' | ') : 'no choice at all'}`);
+  }
   fire(primary, 'focus');
   check(texts(by_class(card(), 'offers')[0].children).join(' | ') === 'items2 places | Items1 place', `and the card offers the entries the book has that begin with it, each with its places: ${texts(by_class(card(), 'offers')[0].children).join(' | ')}`);
   key(primary, 'ArrowDown'); key(primary, 'Enter');
@@ -354,6 +360,12 @@ async function saying(said_by) {
   check(now.includes('class="startofrange"><primary>second things</primary>') && now.includes('startref="ix.second-things"') && said[said.length - 1].startsWith('changed:indexed under second things -- a range'), `a range from where the selection begins to where it ends: ${said[said.length - 1]}`);
   check(await editor.undo() && await core.xml() === original, 'one step back');
   await view.run(() => {}); await settled();
+  // (a word selected in one paragraph: a range of it can be made, and is not proposed)
+  await core.keep(0, from, 4, true); await core.keep(1, from, 7, true);
+  await panel.term();
+  const within = card().all(c => c.tagName === 'SELECT').find(c => !c.classList.contains('mark')) ?? null;
+  check(within !== null && within.value === '' && texts(within.options)[1] === 'what is selected, as a range' && card().querySelector('input').value === 'its', `a word selected: a range of it is offered, the place proposed: ${within ? texts(within.options).join(' | ') : 'no choice'}`);
+  key(card().querySelector('input'), 'Escape');
 }
 
 // ---- a name: marked up in its term as the text marks it up, and shown so ----
@@ -445,23 +457,82 @@ async function saying(said_by) {
   await view.run(() => {}); await settled();
 }
 
-// ---- where a word of the index stands and is not indexed ----
+// ---- where the words of an entry stand and are not indexed ----
 {
-  const bar = by_class(root_element, 'walk')[0];
+  const bar = by_class(root_element, 'walk')[0], places = by_class(root_element, 'places')[0];
+  const place_rows = () => by_class(places, 'place'), sentences = () => place_rows().map(r => by_class(r, 'said')[0].textContent);
+  const marked_at = () => place_rows().findIndex(r => r.classList.contains('marked'));
+  check(places.hidden && bar.hidden && !list.hidden, 'before it is asked for, the list is the index');
   item(menu_of('paragraphs'), 'where else').click();
   await settled();
-  check(!bar.hidden && bar.textContent.includes('\u201Cparagraphs\u201D stands here') && texts(bar.all(c => c.tagName === 'BUTTON')).join() === 'index here,pass,done' && await editor.copy() === 'paragraph', `the first place its wording stands at without a term of it: ${bar.textContent} (${await editor.copy()})`);
+  // (the title "Paragraphs" is a heading; the paragraphs with a term of the entry and the note its range begins in are not among them)
+  check(!bar.hidden && !places.hidden && list.hidden && place_rows().length >= 4 && sentences()[0].startsWith('A paragraph with') && !sentences().some(t => t.includes('Its only paragraph') || t.includes('The second item') || t.includes('What a note says') || t.startsWith('Paragraphs')),
+    `the places its words stand at without a term of it, listed in the place of the index: ${sentences().join(' | ')}`);
+  const all = place_rows().length;
+  check(texts(by_class(places, 'under'))[0] === 'Paragraphs and what is in them' && place_rows()[0].all(c => c.tagName === 'B').map(b => b.textContent).join() === 'paragraph',
+    `each with its sentence, what was found marked in it, under the heading of its section: ${texts(by_class(places, 'under')).join(' | ')}`);
+  check(bar.textContent.includes(`\u201Cparagraphs\u201D stands here, on page `) && bar.textContent.includes(`place 1 of the ${all} that are left`) && texts(bar.all(c => c.tagName === 'BUTTON')).join() === 'index here,pass,done' && marked_at() === 0 && await editor.copy() === 'paragraph',
+    `the first of them is gone to, its word selected, and the bar says which of how many it is: ${bar.textContent} (${await editor.copy()})`);
+  check(page.activeElement === by_class(place_rows()[0], 'said')[0], 'the keys are in the list');
   const first = await editor.selection();
-  key(bar, 'ArrowRight');
+  key(page.activeElement, 'ArrowDown');
   await settled();
   const second = await editor.selection();
-  check(second.focus.holder !== first.focus.holder && await core.xml() === original, 'the arrow to the right passes it: the next');
-  key(bar, 'Enter');
+  check(marked_at() === 1 && second.focus.holder !== first.focus.holder && await core.xml() === original && bar.textContent.includes(`place 2 of the ${all} that are left`) && page.activeElement === by_class(place_rows()[1], 'said')[0], `the arrow down goes to the next: ${bar.textContent}`);
+  key(page.activeElement, 'ArrowUp');
   await settled();
-  check((await core.xml()).split('<primary>paragraphs</primary>').length === 5 && !bar.hidden, 'the Enter key indexes it, and the walk goes on');
-  key(bar, 'Escape');
-  check(bar.hidden && foot.textContent.includes('1 indexed, 1 passed') && page.activeElement === view.input, `the Escape key ends it: ${foot.textContent}`);
+  check(marked_at() === 0 && (await editor.selection()).focus.holder === first.focus.holder, 'the arrow up goes back');
+  // a click on a row goes to its place
+  by_class(place_rows()[2], 'said')[0].click();
+  await settled();
+  check(marked_at() === 2 && bar.textContent.includes('place 3 of the') && /^paragraphs?$/.test(await editor.copy()), `a click on a place goes there: ${bar.textContent}`);
+  const third = sentences()[2], fourth = sentences()[3];
+  key(page.activeElement, 'Enter');
+  await settled();
+  check((await core.xml()).split('<primary>paragraphs</primary>').length === 5 && !bar.hidden && place_rows().length === all - 1 && !sentences().includes(third),
+    `the Enter key indexes it -- a term of the entry before the word -- and its place is gone from the list: ${sentences().join(' | ')}`);
+  check(sentences()[marked_at()] === fourth && bar.textContent.includes(`place 3 of the ${all - 1} that are left, 1 indexed`) && /^paragraphs?$/.test(await editor.copy()), `and the walk is at the next: ${bar.textContent}`);
+  // "+" at a row indexes that one
+  const top = sentences()[0];
+  by_class(place_rows()[0], 'take')[0].click();
+  await settled();
+  check((await core.xml()).includes('<para>A <indexterm><primary>paragraphs</primary></indexterm>paragraph with') && place_rows().length === all - 2 && !sentences().includes(top) && bar.textContent.includes('2 indexed'), `the "+" of a row indexes that place: ${bar.textContent}`);
+  // a term taken back while the list stands: its place is there again
+  await view.run(() => editor.undo());
+  await settled();
+  check(place_rows().length === all - 1 && sentences()[0] === top && page.activeElement === by_class(place_rows()[marked_at()], 'said')[0] && bar.textContent.includes(`of the ${all - 1} that are left, 1 indexed`),
+    `a term taken back, the place is in the list again and is not counted as indexed, and the keys are still in the list: ${bar.textContent}`);
+  key(page.activeElement, 'Escape');
+  check(bar.hidden && places.hidden && !list.hidden && foot.textContent.includes(`1 place indexed, ${all - 1} left`) && page.activeElement === view.input, `the Escape key ends it, and the index is shown again: ${foot.textContent}`);
+  // (the card of a term the caret is not at: the caret is taken there first)
+  {
+    const term = (await panel.terms.read()).find(t => t.primary?.text === 'notes');
+    check(await panel.card_at(term.node) && card() !== null && card().querySelector('h4').textContent === 'the index term that begins a range' && card().querySelector('input').value === 'notes', 'the card of a term the caret is not at: the caret goes there and the card is that term\'s');
+    const { focus } = await editor.selection();
+    check((await core.xml(focus.holder)).includes('<primary>notes</primary>'), 'the caret is at the term');
+    key(card().querySelector('input'), 'Escape');
+    await view.run(() => {}); await settled();
+  }
   check(await editor.undo() && await core.xml() === original, 'one step back');
+  await view.run(() => {}); await settled();
+  // a line under a primary: where the primary and its own words stand in one sentence
+  const menu = menu_of('of two paragraphs');
+  check(item(menu, 'where else') !== undefined, 'a line under a primary has the walk too');
+  item(menu, 'where else').click();
+  await settled();
+  // (the one sentence that has both is the paragraph of its term)
+  check(bar.hidden && foot.textContent.includes('items, of two paragraphs: its words stand in 1 paragraph, and it has a term of it'), `where every such place has its term, that is said: ${foot.textContent}`);
+  // a name: found where the text marks it up so, and nowhere else
+  const literal = await saying('literal');
+  await core.keep(0, literal, 3, true); await core.keep(1, literal, 3, true);
+  await panel.term();
+  key(card().querySelector('input'), 'Enter');
+  await settled();
+  item(menu_of('literal'), 'where else').click();
+  await settled();
+  check(bar.hidden && /literal: its words stand in \d+ paragraphs?, and (it|each) has a term/.test(foot.textContent), `a name is looked for where the text marks it up: ${foot.textContent}`);
+  check(await editor.undo() && await core.xml() === original, 'the term taken back');
+  await view.run(() => {}); await settled();
 }
 
 // ---- not seen, it reads nothing ----
@@ -480,4 +551,4 @@ async function saying(said_by) {
 check(errors.length === 0, `nothing went wrong in a turn of the view: ${errors.map(e => e.message).join(' | ')}`);
 
 if (failed) { console.log(`dazy-index: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-index: PASS (${checks} checks: the panel shows the index as it will be filed with what is wrong at its lines; its box finds at once; a line gone to place by place, a range to its end; another wording everywhere, two entries made one, an entry under another, terms taken away -- each taken back with one step; the card offers the entries the book has, lays a term before the word, opens the term at the caret, proposes a range; a name in a typewriter face in the panel and in what the card offers, its element taken along from the text, chosen and taken off in the card, set for every term of a line; a word found where it is not indexed, passed and indexed with one key)`);
+console.log(`dazy-index: PASS (${checks} checks: the panel shows the index as it will be filed with what is wrong at its lines; its box finds at once; a line gone to place by place, a range to its end; another wording everywhere, two entries made one, an entry under another, terms taken away -- each taken back with one step; the card offers the entries the book has, lays a term before the word, opens the term at the caret, proposes a range; a name in a typewriter face in the panel and in what the card offers, its element taken along from the text, chosen and taken off in the card, set for every term of a line; a range of what is selected offered only where something is; the places where the words of an entry stand without a term of it listed with their sentences, gone to with a key or a click, indexed with one key and the walk on at the next, read anew when a term is taken back)`);

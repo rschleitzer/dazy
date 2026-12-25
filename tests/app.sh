@@ -61,15 +61,21 @@ mkdir -p "$WORK/texts" && cp tests/data/* "$WORK/texts/" || exit 1
 mkdir -p "$WORK/elsewhere" && cp tests/data/letter.aff tests/data/letter.dic "$WORK/elsewhere/" || exit 1
 # (the fonts the program is started with, in place of the machine's: two
 # files with the ending of a font, one a directory below, and one that is
-# none; the two synthetic fonts of dazzle's tests where that checkout has
-# them -- then a page is set with a font file, too)
+# none. The two are tests/fonts: two synthetic fonts of a few letters, the
+# ones dazzle's tests set with, so that a page is set with a font file and
+# its PDF embeds it wherever this runs -- also against an unpacked archive
+# on a machine that has no dazzle. Without them that part is SKIPPED by
+# name.)
 mkdir -p "$WORK/fonts/more" || exit 1
-FONTS="$(cd -P packages/opensp 2>/dev/null && cd ../.. && pwd)/tests/dazzle/pdf/fonts"
 real=""
-if [ -f "$FONTS/tiny.ttf" ] && [ -f "$FONTS/tiny-bold.ttf" ]; then
-  cp "$FONTS/tiny.ttf" "$WORK/fonts/Tiny.ttf" && cp "$FONTS/tiny-bold.ttf" "$WORK/fonts/more/Tiny Bold.ttf" || exit 1
-  real="real"
-else
+for FONTS in tests/fonts "$(cd -P packages/opensp 2>/dev/null && cd ../.. && pwd)/tests/dazzle/pdf/fonts"; do
+  if [ -z "$real" ] && [ -f "$FONTS/tiny.ttf" ] && [ -f "$FONTS/tiny-bold.ttf" ]; then
+    cp "$FONTS/tiny.ttf" "$WORK/fonts/Tiny.ttf" && cp "$FONTS/tiny-bold.ttf" "$WORK/fonts/more/Tiny Bold.ttf" || exit 1
+    real="real"
+  fi
+done
+if [ -z "$real" ]; then
+  echo "dazy-app: SKIPPED -- a page set with a font file, and its PDF with the font in it (2 checks): tests/fonts has no tiny.ttf and tiny-bold.ttf"
   printf 'a font' > "$WORK/fonts/Tiny.ttf"; printf 'a bold font' > "$WORK/fonts/more/Tiny Bold.ttf"
 fi
 printf 'another' > "$WORK/fonts/Other.otf"; printf 'no font' > "$WORK/fonts/notes.txt"

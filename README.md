@@ -564,7 +564,9 @@ shows such a place and no step over characters rests there; the caret is
 put there by name. `leave` takes it out of what it is in, to the place
 before that or behind it: from text out of the paragraph, from there out of
 the element around (Alt+Up and Alt+Down; on a Mac with the Command key
-too). There the arrow keys are steps among the elements, over ONE TAG --
+too -- in a view that was made with `leaves`, as the application's is: a
+page that embeds the editor and shows no such place has the keys as they
+are without Alt). There the arrow keys are steps among the elements, over ONE TAG --
 into the element that begins there, out of the one that ends --: left and
 right, and up and down, which come into a paragraph on its first line or
 its last, at the x a run of such steps keeps. The key of the larger step
@@ -962,7 +964,12 @@ the PDF embeds the fonts: of a standard of 313 pages it is 17 MB, written
 in 1.9 s, byte for byte what `dazzle -t pdf` writes of those files on this
 machine. The line under the bar says the families taken; `?fonts=standard`
 sets with the standard fonts, which have no file, and so does a machine
-that has none of the families. Not here: a family is found by its name
+that has none of the families. `tests/app.sh` sets a page with a font
+file and holds that its PDF embeds it: with the two synthetic fonts of a
+few letters in `tests/fonts` (the ones dazzle's tests set with), so that
+it is held wherever the tests run -- also against an unpacked archive on
+a machine of a release, which has no dazzle; without them that part is
+SKIPPED by name. Not here: a family is found by its name
 between quotes in a stylesheet and by the name of its file -- one a
 stylesheet puts together, or a file named otherwise than its family, is
 not taken; a font file of more than 12 MB is left; nothing notices a font
@@ -1072,6 +1079,33 @@ hand that types faster than a page is set does not wait for the pages
 between: what is typed is in the document at once, and the page is set for
 the last key of a run. A click, a step up or down, anything that reads the
 page waits for the page of the document as it stands.
+
+**Those are options of the view, and a view that says nothing has none of
+them** -- a page that embedded the editor before they came gets what it
+had: `new View(editor, container, { near, patience, leaves })`.
+ - `near`: only the pages near what is seen are drawn and said beside
+   their canvas, the others keep their room. `true` is near what the
+   WINDOW shows; an element is near what THAT element shows, for pages
+   that scroll in a container. Without it every page is drawn and said,
+   wherever it scrolls.
+ - `patience` (milliseconds): in a run of commands that is not waited for
+   the pages are set and the screen brought up to date after the last of
+   them, and in a run that does not end every so often; `on_change` is
+   told then. Without it -- 0 -- the pages are set, the screen is up to
+   date and `on_change` is told after EVERY command: one call a key.
+ - `leaves`: Alt and the arrow up or down (on a Mac Option+Command) take
+   the caret out of what it is in, to the place between elements -- for a
+   page that shows such a place (`.dazy-gap`, `.dazy-gap-line`,
+   `.dazy-gap-tags` have no style of the editor's own) and offers what
+   comes in there. Without it the keys are what they are without Alt.
+The application and the sample page set all three. And whatever the view
+is drawn with -- its `scale` -- may be changed in a command: a scale that
+is another draws every page anew at the next turn, and so does
+`view.stale = true`. Held by `tests/web/hosted.mjs`, which drives a view
+that says nothing, over an observer of what is in sight that it must not
+ask: every page drawn and said, every page anew at another scale,
+`on_change` after each of five keys that are not waited for, the key with
+Alt the key without it -- and each against a view that sets the option.
 
 And not the whole book is set for a key. The engine is kept as dazzle's
 `Session` keeps it: the stylesheet is read once; the pages are said one
@@ -2043,7 +2077,8 @@ each with what it is sorted as, what the term refers to (see; see also,
 several with a semicolon between them), whether this is the place that
 defines the thing (`significance="preferred"`: its page stands out in the
 index), and what the term stands for: this place, what is selected as a
-RANGE (proposed where more than one paragraph is selected), or the whole
+RANGE (offered only where something is selected -- the word the caret is
+in is not --, proposed where more than one paragraph is), or the whole
 section the caret is in as a range. WHILE A PART IS TYPED THE CARD OFFERS
 THE ENTRIES THE BOOK ALREADY HAS -- those that begin with it, then those
 of which a word begins with it, then those that hold it, each with the
@@ -2135,12 +2170,45 @@ capital, terms one line only where their text is the same).
    entry and has places; lines beside each other that differ only in
    capitals, signs, marks or a plural ending; a see or see also that
    leads to no entry; a range that never ends.
- - "where else it stands", for a primary: the places where its wording
-   stands in the text -- a whole word, with a plural ending or without --
-   and no term of that entry stands in the same paragraph, one after the
-   other from the caret on and once round the document; not in a
-   heading, not in text that keeps its lines. Each is indexed with the
-   Enter key or passed with the arrow to the right.
+ - "WHERE ELSE IT STANDS", for any line: the places where the words of
+   the entry stand in the text and no term of it stands in the same
+   paragraph, LISTED in the place of the index in the order of the book
+   -- one a paragraph (the first of it, with how often the words stand
+   there beyond that), each with its sentence, what was found marked in
+   it, under the heading of its section. A click on one, or the arrow
+   down and up, goes there: its words selected on the page, the page in
+   sight, the keys still in the list. The Enter key -- or "+" at a row --
+   lays a term of the entry right before the words, written AS THE INDEX
+   WRITES IT (its markup, what it is sorted as; a name's term before the
+   element the name is in), one step, and goes on to the next place.
+   Over the list stands which place of how many that are left it is, and
+   how many were indexed. The list is read anew whenever the document is
+   another: a term taken back, its place is there again. The Escape key
+   ends it. What is looked for:
+    - a NOTION (a part without markup) word by word -- whole words, one
+      behind the other with white space or a hyphen between them, small
+      or capital, with or without marks over the letters, and not where
+      the text marks a name up -- each word in the forms a rule without
+      a dictionary makes of it. In English: the plural (-s; -es behind
+      s, x, z, ch, sh, o; -ies), of an entry in the plural the singular,
+      -ed and -ing (a final e dropped, a final consonant behind one
+      vowel doubled), and 's. In a document whose first element says it
+      is German (`xml:lang`): the word and what it is without one of -e,
+      -en, -er, -ern, -es, -em, -n, -s, each with any of those endings
+      (a, o, u also with their marks), and a word the entry writes with
+      a capital only with a capital. What stands behind a wording in
+      parentheses is not looked for.
+    - a NAME (a part its term marks up) exactly as it is written, not
+      inside a longer name, and only where the text has it in an element
+      of the same name: the function `element` is not the word element.
+    - a line UNDER A PRIMARY where the primary stands and, in the same
+      sentence, every word of the line's own wording that says something
+      (not "of", "the", "in") in any order.
+   Indexed already, and so not listed: a paragraph with a term of the
+   entry or of a line under it, one that lies in a RANGE of the entry,
+   one in an element a term of it names (`zone`). Not looked at: a
+   heading, text that keeps its lines, what is said about the document
+   (`info`), an index term.
 The panel reads the terms a moment after the hand rests, and only while
 it is seen; nothing of it is asked under a key. Measured in a book of
 541 pages with 2363 index terms: the terms read and the index made in
@@ -2149,7 +2217,12 @@ typed into the box in 5 ms (three hundred rows at a time, more as it is
 scrolled); a key in the text 1138 ms with the panel shown against 1131 ms
 without -- the engine's second for a key in that book, which is not the
 panel's. Another wording in every term of an entry with fourteen places there:
-1.6 s, the whole document being set; the switch, 2.7 s.
+1.6 s, the whole document being set; the switch, 2.7 s. The places of an
+entry (the same book later: 552 pages, 2098 terms): the document read as
+its paragraphs and the list shown with its first place gone to in 35 to
+60 ms (three hundred rows at a time), an arrow key 0.2 to 0.3 s, a place
+indexed and the walk at the next 1.6 s -- the engine's setting of the
+book.
 
 **The same measures without the application**: `tools/index.py [--full]
 <files or directories>` reads the index terms of the XML files with
@@ -2159,12 +2232,17 @@ has and what is wrong with it, kind by kind and in the panel's words
 else by the text of a term alone --; `--full` prints the index as it will
 be filed, what a term marks up between backticks; `--wrong` and `--index`
 only the lines a script reads, `--by-signs` files as
-`%index-file-by-letters% #f` does. A file a document names as an entity
+`%index-file-by-letters% #f` does; `--where <entry>` lists the places
+where the words of an entry stand and no term of it does, as "where else
+it stands" lists them -- the heading of the section, a tab, the sentence
+with what was found between asterisks (an entry under a primary is named
+with the primary and a comma before it). A file a document names as an entity
 of its own is read where it is referred to, so the terms are in the
 order of the document. What it does not know is said in its head: it is
 no parser (a term in a marked section, an entity of the document's own
-in a term), a term's `type` is not looked at, and a place is a term, not
-a page.
+in a term), a term's `type` is not looked at, a place is a term, not
+a page, and what takes text is not read from a document type: an element
+takes text if it has some of its own anywhere in the files read.
 
 Held in `tests/web/filing.mjs` (a book with every case of filing set by
 the engine with the dazy stylesheets, by letters and with the signs
@@ -2172,16 +2250,24 @@ first: the lines of its index on the pages are the lines said here, one
 for one, marked-up terms among them; a book with every case of what is
 wrong: the nine kinds, and `tools/index.py` saying the same line for
 line; what answers to something typed, an entry offered with its
-markup), `tests/web/terms.mjs` (every command with the
+markup; the forms of a word, a notion, a name and a line under a primary
+found in a text, and a book with every case of where an entry stands --
+ranges, a zone, a footnote, a listing, what is said about the book --:
+the places said here, and `tools/index.py --where` saying the same line
+for line), `tests/web/terms.mjs` (every command with the
 fixture's document type and with `docbook/dazy.dtd`, an engine that sets
 anew and one that keeps -- after each the document valid, written, read
 again as the same, its pages those of the file; each taken back with one
 step; a name taken along from the text, worded anew in its element, a
 line written alike in all its terms, an entry made one with a marked-up
-one and put under one; the switch), `tests/web/index.mjs` (the panel and
+one and put under one; the places of an entry read without anything
+selected or set, one indexed in one step, a place of the document as it
+was refused; the switch), `tests/web/index.mjs` (the panel and
 the card over elements that are no browser's: the typewriter face of a
 line and of an offer, the element chosen and taken off in the card and
-set for every term of a line), and worked in a browser on the dazy
+set for every term of a line, a range offered only where something is
+selected, the places of an entry listed, gone to, indexed and read anew),
+and worked in a browser on the dazy
 book: the terms switched on and off, a word indexed with an entry taken
 from those offered, a range over two paragraphs, a wording changed in
 eight terms and taken back with one undo, the box, the places gone to,
@@ -2189,7 +2275,14 @@ and the files saved -- the difference of the directory was the three
 terms, and the engine set the book from them; and, with its terms marked
 up, a name of the text indexed with its `code` and with what says which
 behind it, an offered entry laid plain, the line then said to be written
-two ways and written alike again with one command and one undo. Not
+two ways and written alike again with one command and one undo; and the
+places of an entry gone through with the keys and the pointer in both
+books -- a notion in 92 paragraphs of the one, a key (`keycap`) whose
+term was laid before its element with its markup and saved: one line of
+one file. The path under the bar opens the INDEX's card for an index
+term the caret is in, and the menu of a term's row in the structure has
+"its index term": the card every element has is not what an index term
+is changed in. Not
 here: an index of a
 `type` (every term is a line of the one index); the `zone` of a term is
 counted and kept, not made or changed in the card; the card chooses ONE
@@ -2202,11 +2295,12 @@ book has already are not marked up by a command of their own (the line
 says where they differ, and one command writes a line alike); the page a
 place is on is the page of the document
 as it is set now, counted from the first, not the number printed on it;
-the path under the bar and the tree open the card every element has,
-not the index's; the walk through the places that are not indexed knows
-the wording of the primary alone -- not what a secondary says, and no
-other form of the word than a plural; the panel and the structure are
-not seen side by side.
+the places of an entry are found by its words -- no synonym, no
+irregular plural (indices), no word parted from its compound, a document
+of two languages by the language of its first element -- and one is
+listed for a paragraph, the first; whether a word that stands somewhere
+is a place a reader should be sent to is not judged; the panel and the
+structure are not seen side by side.
 
 ## A stylesheet made from the document type
 

@@ -44,7 +44,7 @@ const { Engine, Session } = await load(engine_dir, 'engine.mjs');
 const engine_wasi = await load(engine_dir, 'wasi.mjs');
 const { Editor, prolog_of } = await load(core_dir, 'editor.mjs');
 const { Terms, mark_of } = await load(core_dir, 'terms.mjs');
-const { index_lines, wrong_lines } = await load(core_dir, 'filing.mjs');
+const { index_lines, wrong_lines, place_line } = await load(core_dir, 'filing.mjs');
 
 const failures = [];
 let checks = 0, failed = 0, rounds = 0;
@@ -507,31 +507,65 @@ let range;
   check(await file() === start, 'all of it taken back');
 }
 
-// ---- where a word of the index stands and is not indexed ----
+// ---- where the words of an entry stand and are not indexed ----
 {
   const index = await terms.index(), line = index.lines.findIndex(l => l.texts[0] === 'bullet lists');
-  let before = await file();
+  const before = await file();
   check(await terms.reword(index, line, 'paragraph') === 7, 'the entry reworded');
-  const now = await terms.index(), walk = terms.unindexed_begin(now, now.lines.findIndex(l => l.texts[0] === 'paragraph'));
-  await caret(await saying('A book of  shape'), 0);
-  const seen = [];
-  for (let i = 0; i < 12; i++) {
-    const next = await terms.unindexed_next(walk);
-    if (!next.found) break;
-    seen.push(`${await core.name(next.from.holder)}:${(await core.own_text(next.from.holder)).slice(0, 24)}`);
-    // (what is selected is the word as it stands there, with its ending)
-    if (seen.length === 2) check(await editor.copy() === 'paragraphs', `the word found is selected whole: ${await editor.copy()}`);
-    // (the first of them is indexed: one step, and its paragraph is passed from then on)
-    if (seen.length === 1) {
-      const was = await file();
-      check(await terms.unindexed_take(walk, next), `the place found gets a term of the entry: ${terms.why}`);
-      check((await xml()).includes('<para>A <indexterm><primary>paragraph</primary></indexterm>paragraph with'), `right before the word: ${(await xml()).slice(100, 300)}`);
-      await once('a place found indexed', was);
-    }
-  }
-  // (the title of the first chapter says "Paragraphs": no term stands in a heading; the paragraphs of the items and of the note have a term of the entry and are passed)
-  check(seen[0].startsWith('para:A paragraph with') && seen[1].startsWith('para:The second item, of two') && !seen.some(s => s.startsWith('title:')) && !seen.some(s => s.includes('second paragraph')) && !seen.some(s => s.includes('What a note says')) && seen.length >= 4, `where the word stands and no term of the entry does: ${seen.join(' | ')}`);
-  check(new Set(seen).size === seen.length, 'each place once, round the document');
+  const lines = got => got.places.map(place => `${place.heading}: ${place_line(place.said)}${place.more ? ` +${place.more}` : ''}`);
+  const of = async name => { const now = await terms.index(); return [now, now.lines.findIndex(l => l.texts.join(', ') === name)]; };
+  let [now, at] = await of('paragraph');
+  const selection = await editor.selection(), settings = editor.settings;
+  let got = await terms.unindexed(now, at);
+  check(got !== null && got.said.join() === 'paragraph' && got.stood === got.places.length + got.indexed && got.indexed > 0, `what the entry is looked for by, and in how many paragraphs it stands: ${JSON.stringify(got && [got.said, got.stood, got.indexed])}`);
+  // (reading changes nothing: not the document, not what is selected, not the pages)
+  check(await file() !== before && JSON.stringify(await editor.selection()) === JSON.stringify(selection) && editor.settings === settings, 'reading them selects nothing and sets nothing');
+  // (one place a paragraph, in the order of the book, each with its sentence under the heading of its section; no heading among them, and no paragraph with a term of the entry)
+  check(lines(got)[0] === 'Paragraphs and what is in them: A *paragraph* with emphasis, with code and a part of it, with a literal and a reference to .'
+    && lines(got)[1] === 'Lists, whose items hold paragraphs: The second item, of two *paragraphs*.' && !lines(got).some(l => l.includes('*Paragraphs* and what')) && !lines(got).some(l => l.includes('second paragraph')) && !lines(got).some(l => l.includes('What a note says')) && got.places.length >= 4,
+    `where its words stand and no term of the entry does: ${lines(got).join(' | ')}`);
+  check(new Set(got.places.map(place => place.key)).size === got.places.length, 'each place once');
+  // (the word as it stands there is what is selected, with its ending)
+  check(await editor.select_between(got.places[1].from, got.places[1].to) && await editor.copy() === 'paragraphs', `a place gone to: its word selected whole (${await editor.copy()})`);
+  // (the first of them is indexed: one step, right before the word, and its paragraph is none of them from then on)
+  const was = await file(), second = got.places[1];
+  check(await terms.unindexed_take(now, at, got.places[0]), `a place gets a term of the entry: ${terms.why}`);
+  check((await xml()).includes('<para>A <indexterm><primary>paragraph</primary></indexterm>paragraph with'), `right before the word: ${(await xml()).slice(100, 300)}`);
+  await once('a place found indexed', was);
+  // (a place of the document as it was is not taken: the places are read anew first)
+  check(!await terms.unindexed_take(now, at, second) && terms.why.includes('another since') && (await xml()).split('<primary>paragraph</primary>').length === 9, `a place read before the document changed is not indexed: ${terms.why}`);
+  [now, at] = await of('paragraph');
+  const then = await terms.unindexed(now, at);
+  check(then.places.length === got.places.length - 1 && then.places[0].key === second.key && then.indexed === got.indexed + 1, `read anew, the others are as they were: ${lines(then).join(' | ')}`);
+  // a range of the entry: what lies in it is indexed
+  const section = await saying('Lists, whose items hold paragraphs'), inside = then.places.filter(place => place.heading === 'Lists, whose items hold paragraphs').length;
+  await caret(await saying('Before the list.'), 3);
+  check(inside > 0 && await terms.make({ primary: { text: 'paragraph' } }, await terms.section_here(), { range: true }), `a range of the entry over a section: ${terms.why}`);
+  [now, at] = await of('paragraph');
+  const ranged = await terms.unindexed(now, at);
+  check(ranged.places.length < then.places.length && !ranged.places.some(place => place.heading === 'Lists, whose items hold paragraphs') && ranged.indexed > then.indexed, `what lies in a range of the entry is indexed: ${lines(ranged).join(' | ')} (${section})`);
+  check(await editor.undo(), 'the range taken back');
+  // a line under a primary: where the primary stands and its own words do, in one sentence
+  await caret(await saying('Before the list.'), 3);
+  check(await terms.make({ primary: { text: 'item' }, secondary: { text: 'the second' } }, await terms.here()), `a term with a secondary: ${terms.why}`);
+  [now, at] = await of('item, the second');
+  const under = await terms.unindexed(now, at);
+  check(under !== null && under.said.join('|') === 'item|the second' && lines(under).join(' | ') === 'Lists, whose items hold paragraphs: The *second* *item*, of two paragraphs. | Lists, whose items hold paragraphs: And its *second* *item*.',
+    `a line under a primary is found where its own words stand in the primary's sentence, whatever their order: ${under && lines(under).join(' | ')}`);
+  const laid = await file();
+  check(await terms.unindexed_take(now, at, under.places[1]) && (await xml()).includes('second <indexterm><primary>item</primary><secondary>the second</secondary></indexterm>item.</para>'), `and gets a term of that line, before the primary's word: ${terms.why} ${(await xml()).match(/And its[^]{0,160}/)}`);
+  await once('a place of a line under a primary indexed', laid);
+  check(await editor.undo() && await editor.undo(), 'both taken back');
+  // a name: exactly, where the text marks it up so -- and the term before its element
+  const name = await saying('literal');
+  await caret(name, 2);
+  check(await terms.make({ primary: { text: 'another', mark: 'literal' } }, { from: { holder: await saying('Before the list.'), at: 0 } }), `a name indexed elsewhere: ${terms.why}`);
+  [now, at] = await of('another');
+  const named = await terms.unindexed(now, at);
+  check(named !== null && named.places.length === 1 && lines(named)[0].endsWith('*another* one') && named.stood === 1, `a name is found where the text has it in its element, not where the word stands: ${named && lines(named).join(' | ')}`);
+  const term_before = await file();
+  check(await terms.unindexed_take(now, at, named.places[0]) && (await xml()).includes('<term><indexterm><primary><literal>another</literal></primary></indexterm><literal>another</literal> one</term>'), `its term stands before the element, written as the index writes it: ${terms.why}`);
+  await once('a name found indexed', term_before);
   while (await file() !== before && await editor.undo());
   check(await file() === before, 'taken back');
 }
@@ -576,4 +610,4 @@ let range;
 }
 
 if (failed) { console.log(`dazy-terms: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-terms: PASS (${checks} checks, ${rounds} rounds${real === undefined ? '' : ', DocBook as it is declared'}${kept ? ', an engine that keeps' : ''}: a term at a word, with every part, before what takes none; a range over what is selected and over a section, taken away with its other end; a term changed part by part; another wording everywhere, two entries made one, an entry under another, all terms of a line taken away -- each one step, taken back once; a name marked up as the text marks it up, taken along from the text, worded anew in its element, a line written alike in all its terms; where a word stands and is not indexed; index terms shown by a definition beside the stylesheet)`);
+console.log(`dazy-terms: PASS (${checks} checks, ${rounds} rounds${real === undefined ? '' : ', DocBook as it is declared'}${kept ? ', an engine that keeps' : ''}: a term at a word, with every part, before what takes none; a range over what is selected and over a section, taken away with its other end; a term changed part by part; another wording everywhere, two entries made one, an entry under another, all terms of a line taken away -- each one step, taken back once; a name marked up as the text marks it up, taken along from the text, worded anew in its element, a line written alike in all its terms; the places where the words of an entry stand and no term of it does -- one a paragraph, with its sentence, none in a range of the entry, a line under a primary by its own words, a name where the text marks it up --, each indexed in one step; index terms shown by a definition beside the stylesheet)`);
