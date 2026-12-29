@@ -413,10 +413,11 @@ export class Editor {
           await this.#take(set, false);
           return;
         }
-        if (set.status !== 'whole') {
-          this.synced = false;
-          throw new Error(`the engine did not set the key: status ${set.status}\n${set.stderr}`);
-        }
+        // (Any other answer -- 'whole', or what the engine's run ended
+        // with: it kept nothing to set a key from, as for a document it
+        // runs twice because a page says how many pages there are -- means
+        // one thing: the document is to be set. Whether that can be done
+        // the setting below says, with the engine's own words.)
       }
       // More than text, but the content of one element and nothing else:
       // the engine sets the changed document with what it kept of the one
@@ -445,10 +446,7 @@ export class Editor {
           await this.#take(set, false);
           return;
         }
-        if (set.status !== 'whole' && set.status !== 0) {
-          this.synced = false;
-          throw new Error(`the engine did not set the changed document: status ${set.status}\n${set.stderr}`);
-        }
+        // (not 0: the document is to be set, as for a key)
       }
     }
     // (until the pages are those of the document as it is now, no key is
@@ -1288,6 +1286,20 @@ export class Editor {
       here = there;
     }
     return first;
+  }
+
+  // Whether a step of the caret that began at `from` left the paragraph it
+  // began in. The core answers a line feed for two things a step crosses:
+  // the boundary of two paragraphs, and the second character of a line end
+  // in a paragraph's text -- and a paragraph may hold paragraphs (a
+  // footnote), into which a step goes over a boundary too. Only the first
+  // leaves the paragraph: whoever takes a line feed crossed for "the caret
+  // stood at the beginning of its paragraph" asks here.
+  async #left(from) {
+    const block = await this.core.block_of(from.holder);
+    for (let node = (await this.core.kept(FOCUS)).holder; node >= 0; node = await this.core.parent(node))
+      if (node === block) return false;
+    return true;
   }
 
   // The caret is not left inside a run of white space (a click may put it
@@ -2759,13 +2771,16 @@ export class Editor {
       if (item >= 0 && !await this.#first_of_item(item)) item = -1;
       const opening = direction < 0 && item < 0 ? await this.#opening() : null;
       const { moved, crossed } = word ? await this.core.move(FOCUS, direction > 0, true) : await this.#step_on(direction > 0);
-      if (item >= 0 && (!moved || crossed === 0x0A)) {
+      // (the caret stood at the beginning of its paragraph: there was no
+      // step, or the line feed it crossed was the paragraph's boundary)
+      const began = (item >= 0 || opening) && (!moved || (crossed === 0x0A && await this.#left(focus)));
+      if (item >= 0 && began) {
         await this.core.keep(FOCUS, focus.holder, focus.at, true);
         return this.#leave_list();
       }
       // (at the beginning of a heading: its section goes, and the heading
       // is a paragraph; of a term: its entry goes)
-      if (opening && (!moved || crossed === 0x0A)) {
+      if (opening && began) {
         await this.core.keep(FOCUS, focus.holder, focus.at, true);
         await this.#collapse();
         await this.core.group();

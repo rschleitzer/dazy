@@ -815,6 +815,20 @@ var group: u32                  ; the group a step taken now gets</programlistin
         <xref linkend="dev-app-page"/>). A reader of
         <property>missed</property> that shows the field as it is puts
         ninety names of DocBook into one sentence.</para>
+      <para>The field is written at <emphasis>every</emphasis> refusal
+        of content, also where no automaton is asked: content declared
+        as characters alone (<literal>CDATA</literal>,
+        <literal>RCDATA</literal>) has no model, and
+        <methodname>Document.content</methodname> refuses an element
+        there by looking at the declaration. It says the element and
+        <literal>text</literal> as what is taken; left as it was, the
+        field held what an earlier refusal elsewhere had named, and
+        the page said that. A new way out of
+        <methodname>Document.content</methodname> that answers "not
+        valid" writes <property>missed</property> first.
+        <methodname>Check.test_refusal_said</methodname> refuses an
+        element in a paragraph, then one in content declared as
+        characters, and holds what is said of the second.</para>
     </section>
 
     <section xml:id="dev-document-groups">
@@ -871,15 +885,21 @@ var group: u32                  ; the group a step taken now gets</programlistin
         carries: the tree, the kept steps with their groups, the counts,
         the rules. Every other field begins as in a document just
         opened. For the element types looked up and the least worked out
-        that is right; they are found again when asked. For a field that
-        holds something a caller <emphasis>said</emphasis> it is a
-        loss, and there is one such field today: the preferred paragraph
-        (<property>plain</property>) is empty in the copy, so after
-        <methodname>Session.compact</methodname> an element is made with
-        whatever its model names first until
-        <methodname>Document.prefer</methodname> is called again. A
-        field added to <classname>Document</classname> is looked at
-        here: carried, or said again by who compacts.</para>
+        that is right; they are found again when asked. A field that
+        holds something a caller <emphasis>said</emphasis> is carried,
+        and there is one such field today: the preferred paragraph
+        (<property>plain</property>, said with
+        <methodname>Document.prefer</methodname>). A copy that begins
+        without it makes an element, after
+        <methodname>Session.compact</methodname>, with whatever its
+        model names first, and nothing says so: the page said its
+        paragraph once, when the document was opened, and a session
+        compacts by itself. A field added to
+        <classname>Document</classname> is looked at here: found again
+        when asked, or carried.
+        <methodname>Check.test_preferred_kept</methodname> makes a
+        section before and behind a compaction and holds that both
+        have the paragraph that was preferred.</para>
       <para>What the copy must not lose is what an undo will need: a
         node named by a kept step, with the tree it hangs in
         (<xref linkend="dev-tree-free"/>). And it is made between two
@@ -925,11 +945,21 @@ var group: u32                  ; the group a step taken now gets</programlistin
         carries. An attribute appended at the end would be one order in
         this session and another in the next.</para>
       <para>The rule is kept by <methodname>Document.step</methodname>
-        alone, for a step on an element that is in the document and
-        names no place. An element that is <emphasis>built</emphasis>
-        with several attributes and then put in has them in the order
-        its builder gave them; who builds one gives them in the order
-        that, read again, is the declaration's. And it is why a test
+        for a step on an element that is in the document and names no
+        place. An element that is <emphasis>built</emphasis> with
+        several attributes and then put in is not such a step, and its
+        builder keeps the rule itself. <methodname>Session.make</methodname>
+        is the builder that takes attributes from a caller, in whatever
+        order the caller names them: it asks
+        <methodname>Document.declared_place</methodname> for each as it
+        sets it, where it once set every one at the front, so that two
+        attributes named in the order of their declaration came into
+        the element the other way round and the file read again was
+        another tree
+        (<methodname>Check.test_made_with_attributes</methodname>: a
+        chapter made with two attributes, named both ways, written and
+        read again). The other builders set one attribute, or copy
+        those of an element in the order it has them. And it is why a test
         cannot expect the same string of a start tag with two attributes
         under two document types: <filename>tests/web/docbook.mjs</filename>
         sorts the attributes of both sides before it compares where the

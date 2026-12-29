@@ -5343,6 +5343,236 @@ define Check
         0
     }
 
+    ; The Tab key in a row the editor was told no name of: the head of a
+    ; table that is a row of its own name. Its cells are cells of the
+    ; table -- the key goes to the next of them, and from the last into
+    ; the first row behind it, as it comes back into it from there.
+    procedure test_tab_in_a_head() returns int io
+    {
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "tests/data/book.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        s.block("p")
+        s.block("cell")
+        let names "table row cell p"
+        let name saying(s, "Name")
+        let meaning saying(s, "Meaning")
+        let first saying(s, "row 1")
+        if s.xml(s.parent(name) as u32).starts_with("<head><cell>Name</cell>") = false
+            return 2
+        let was s.xml(0)
+        s.keep(0, name, 2, false)
+        s.keep(1, name, 2, true)
+        if (s.table_next(names, true) <> 1) || (s.kept_holder(0) <> (meaning as i32)) || (s.kept_at(0) <> 0) || (s.kept_holder(1) <> (meaning as i32)) || (s.kept_at(1) <> 7)
+            return 3
+        if (s.table_next(names, true) <> 1) || (s.kept_holder(1) <> (first as i32)) || (s.kept_at(0) <> 0) || (s.kept_at(1) <> 5)
+            return 4
+        if (s.table_next(names, false) <> 1) || (s.kept_holder(1) <> (meaning as i32))
+            return 5
+        if (s.table_next(names, false) <> 1) || (s.kept_holder(1) <> (name as i32))
+            return 6
+        ; before the first cell of the table there is none
+        if (s.table_next(names, false) <> 0) || (s.kept_holder(1) <> (name as i32))
+            return 7
+        ; and what a table's rows and columns are asked for is asked of a row that is one by its name
+        if (s.table_row(names, true) <> 0) || (s.table_column(names, true) <> 0)
+            return 8
+        if s.xml(0).equals(was) = false
+            return 9
+        0
+    }
+
+    ; A step by a word over the end of a line in a paragraph: the line
+    ; feed it crosses there is white space as a blank is, not the boundary
+    ; of two paragraphs -- the step goes on to the word, and does not rest
+    ; between the two characters of the line end.
+    procedure test_word_over_a_line_end() returns int io
+    {
+        let home Page.allocate_page()
+        var all StringBuilder()
+        all.append "<?xml version=\"1.0\"?>\n<!DOCTYPE doc [\n<!ELEMENT doc (p+)>\n<!ELEMENT p (#PCDATA)>\n]>\n"
+        all.append "<doc><p>The\nfirst item.</p><p>Another one.</p></doc>\n"
+        File.write_from_string("/tmp/dazy-test-word.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-word.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        s.block("p")
+        let p s.element_node(1) as u32
+        let second s.element_node(2) as u32
+        ; (the line end is two units: T h e CR LF f ...)
+        if s.units(p) <> 16
+            return 2
+        var crossed: u32 0
+        ; back from the beginning of the second line: to the beginning of the first
+        s.keep(1, p, 5, true)
+        if (s.move(1, false, true, &crossed) = false) || (crossed <> 0x0A) || (stands(s, p, 0) = false)
+        {
+            print "a word back from behind a line end: at `s.kept_at(1)`"
+            return 3
+        }
+        ; forward from the end of the first line: to the beginning of the second
+        s.keep(1, p, 3, true)
+        if (s.move(1, true, true, &crossed) = false) || (stands(s, p, 5) = false)
+        {
+            print "a word forward from before a line end: at `s.kept_at(1)`"
+            return 4
+        }
+        ; ... and from inside the first word, over it and the line end
+        s.keep(1, p, 1, true)
+        if (s.move(1, true, true, &crossed) = false) || (stands(s, p, 5) = false)
+            return 5
+        ; where a paragraph ends, a word ends as ever: the step is the boundary alone
+        s.keep(1, second, 0, true)
+        if (s.move(1, false, true, &crossed) = false) || (crossed <> 0x0A) || (stands(s, p, 16) = false)
+            return 6
+        s.keep(1, p, 16, true)
+        if (s.move(1, true, true, &crossed) = false) || (crossed <> 0x0A) || (stands(s, second, 0) = false)
+            return 7
+        ; a word taken away back from behind the line end takes the line end with it, whole
+        s.keep(0, p, 5, false)
+        s.keep(1, p, 5, true)
+        s.move(1, false, true, &crossed)
+        s.group()
+        if s.erase() <> 1
+            return 8
+        if s.xml(p).equals("<p>first item.</p>") = false
+        {
+            print(s.xml(p))
+            return 9
+        }
+        0
+    }
+
+    ; What is said of content a declaration does not allow is said of THAT
+    ; refusal: an element in one whose content is declared as characters
+    ; alone (CDATA, RCDATA: no model to ask) names that element, not what
+    ; an earlier refusal left.
+    procedure test_refusal_said() returns int io
+    {
+        let home Page.allocate_page()
+        var all StringBuilder()
+        all.append "<?xml version=\"1.0\"?>\n<!DOCTYPE doc [\n<!ELEMENT doc (p+, c?)>\n<!ELEMENT p (#PCDATA|b)*>\n"
+        all.append "<!ELEMENT b (#PCDATA)>\n<!ELEMENT c CDATA>\n<!ELEMENT pic EMPTY>\n]>\n"
+        all.append "<doc><p>a<b>b</b></p><c>x</c></doc>\n"
+        File.write_from_string("/tmp/dazy-test-said.xml", all.to_string())
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "/tmp/dazy-test-said.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        let doc s.element_node(0) as u32
+        let p s.element_node(1) as u32
+        let b s.element_node(2) as u32
+        let c s.element_node(3) as u32
+        if s.xml(c).equals("<c>x</c>") = false
+            return 2
+        ; (a refusal that says something: a picture in bold text)
+        if s.insert_element(false, b, 1, "pic") <> 0
+            return 3
+        if s.refused_said().equals("e\tpic\ttext") = false
+        {
+            print(s.refused_said())
+            return 4
+        }
+        if s.insert_element(false, c, 1, "b") <> 0
+            return 5
+        if s.refused_said().equals("e\tb\ttext") = false
+        {
+            print(s.refused_said())
+            return 6
+        }
+        0
+    }
+
+    ; An element that comes in with several attributes has them in the
+    ; order of their declaration, in whatever order they were named: the
+    ; file written is read again as the same document, attribute for
+    ; attribute.
+    procedure test_made_with_attributes() returns int io
+    {
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "tests/data/docbook.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        s.block("para")
+        s.block("title")
+        s.prefer("para")
+        let book s.element_node(0) as u32
+        ; (a chapter declares `id` and then `lang`)
+        s.group()
+        if s.make(book, s.units(book) as u32, "chapter", "id\tmade\nlang\tde\n") <> 1
+            return 2
+        if s.xml(0).contains("<chapter id=\"made\" lang=\"de\"><title/><para/></chapter></book>") = false
+        {
+            print(s.xml(book))
+            return 3
+        }
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 4
+        s.undo()
+        s.group()
+        if s.make(book, s.units(book) as u32, "chapter", "lang\tde\nid\tmade\n") <> 1
+            return 5
+        if s.xml(0).contains("<chapter id=\"made\" lang=\"de\"><title/><para/></chapter></book>") = false
+        {
+            print(s.xml(book))
+            return 6
+        }
+        if (s.valid() <> 0) || (read_as_written(s) = false)
+            return 7
+        0
+    }
+
+    ; The paragraph preferred where a model leaves the choice is the
+    ; document's own: it goes with the document to a fresh page (a long
+    ; session is copied to one again and again), where a list still comes
+    ; in with that paragraph in its item.
+    procedure test_preferred_kept() returns int io
+    {
+        let home Page.allocate_page()
+        var status: i32 0
+        let opened Session.open(home, "tests/data/xml.dcl", "XML", "tests/data/docbook.xml", &status)
+        if opened = null
+            return 1
+        var s opened as ref[Session]
+        s.block("para")
+        s.block("title")
+        s.block("programlisting")
+        ; (an item takes any block: the listing is preferred, not the paragraph that stands first)
+        s.prefer("programlisting")
+        let para saying(s, "Before the list.")
+        let holder s.parent(para) as u32
+        let behind (s.offset(para) + 1) as u32
+        s.group()
+        if s.make(holder, behind, "itemizedlist", "") <> 1
+            return 2
+        if s.xml(0).contains("<itemizedlist><listitem><programlisting/></listitem></itemizedlist>") = false
+        {
+            print(s.xml(holder))
+            return 3
+        }
+        s.undo()
+        s.compact(40)
+        s.group()
+        if s.make(holder, behind, "itemizedlist", "") <> 1
+            return 4
+        if s.xml(0).contains("<itemizedlist><listitem><programlisting/></listitem></itemizedlist>") = false
+        {
+            print "on a fresh page the preferred paragraph is forgotten"
+            return 5
+        }
+        if s.valid() <> 0
+            return 6
+        0
+    }
+
     ; The catalogue: what the document takes at a place is what comes in
     ; there, everywhere in a document of DocBook's shape; an element comes
     ; in with the least it must hold, the caret in it.

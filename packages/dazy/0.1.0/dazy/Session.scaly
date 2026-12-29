@@ -1233,8 +1233,6 @@ define Session
         NONE
     }
 
-    ; what parts words: white space, and an element without content (a line
-    ; break is one)
     ; what a step crossed, for who takes a word: 0 nothing of a word (the
     ; end of a paragraph or of the document, white space, an element that
     ; goes as a whole), 1 a letter or a digit, 2 any other sign
@@ -1447,13 +1445,21 @@ define Session
         var at kept_offset[slot as size_t]
         if h = NONE
             return false
+        let from h
         resting := rest && (word = false)
         let first advance(&h, &at, forward)
         resting := false
         if first = NONE
             return false
         crossed := first
-        if word && (first <> 0x0A)
+        ; (a line feed crossed is one of two things: the boundary of two
+        ; paragraphs, where a word ends -- or the second character of a
+        ; line end in a paragraph's text, which is white space as a blank
+        ; is: there the step stayed in its paragraph)
+        var bound first = 0x0A
+        if bound
+            bound := block_of(from) <> block_of(h)
+        if word && (bound = false)
         {
             ; forward: what is left of the word, then the space behind it;
             ; back: the space, then the word. What is crossed as a whole
@@ -1474,7 +1480,10 @@ define Session
                 var nh h
                 var nat at
                 let next advance(&nh, &nat, forward)
-                if (next = NONE) || (next = 0x0A)
+                var ends next = NONE
+                if next = 0x0A
+                    ends := block_of(nh) <> block_of(h)
+                if ends
                     more := false
                 else if next = C_ATOM
                 {
@@ -6959,7 +6968,9 @@ define Session
 
     ; An element of a name comes in at a place, with the least it must
     ; hold to be valid and with the attributes given (`attributes`: a line
-    ; for each, its name, a tab, its value). The caret goes into the first
+    ; for each, its name, a tab, its value; in whatever order they are
+    ; named, the element has them in the order of their declaration). The
+    ; caret goes into the first
     ; place for text it has, behind it where it has none. 1 taken, 0
     ; refused (the document does not take it there, or not so) and nothing
     ; has changed.
@@ -6989,8 +7000,13 @@ define Session
                     break
                 end := end + 1
             }
+            ; (each where its declaration puts it among those the element
+            ; has: read again from its file, the element has them so)
             if (tab > i) && (tab < end)
-                tree.attribute(e, tree.intern(part(attributes, i, tab)), true, part(attributes, tab + 1, end), 0)
+            {
+                let known tree.intern(part(attributes, i, tab))
+                tree.attribute(e, known, true, part(attributes, tab + 1, end), document.declared_place(e, known))
+            }
             i := end + 1
         }
         let f tree.fragment()
@@ -8299,11 +8315,33 @@ define Session
     ; of the cell before; behind the last cell of the table a row comes in
     ; and the caret goes there. 1 where it went, 0 where there is no cell
     ; to go to.
+    ; A cell that stands in what is no row by its name -- the head of a
+    ; table that is a row of a name of its own -- is a cell to go from all
+    ; the same: the key comes into it from the row behind it, and would
+    ; not lead out of it again. (No row comes in behind such a one, and no
+    ; other command of a table takes it for a row.)
     procedure table_next(mutable this: ref[Session], names: String, forward: bool) returns i32
     {
         var row: u32 NONE
         var table: u32 NONE
-        let c caret_cell(names, &row, &table)
+        var c caret_cell(names, &row, &table)
+        var loose false
+        if (c = NONE) and (kept_node[1] <> NONE)
+        {
+            let cell named_above(kept_node[1], tree.intern(word_at(names, 2)))
+            if cell <> NONE
+            {
+                let around tree.parent_of(cell)
+                let t named_above(around, tree.intern(word_at(names, 0)))
+                if t <> NONE
+                {
+                    c := cell
+                    row := around
+                    table := t
+                    loose := true
+                }
+            }
+        }
         if c = NONE
             return refuse(NONE, R_NODE, 0)
         var target: u32 NONE
@@ -8320,7 +8358,7 @@ define Session
                     if part <> NONE
                         r := named_child(part, word_at(names, 1), 0)
                 }
-                if r = NONE
+                if (r = NONE) and (loose = false)
                 {
                     if table_row(names, true) = 0
                         return 0
@@ -8352,6 +8390,9 @@ define Session
         if target = NONE
             return refuse(NONE, R_NODE, 0)
         if tree.is_element(target) = false
+            return refuse(NONE, R_NODE, 0)
+        ; (from what is no row by its name: to a cell, and to nothing else)
+        if loose and (is_kind(target, tree.intern(word_at(names, 2))) = false)
             return refuse(NONE, R_NODE, 0)
         var first first_block(target)
         if first = NONE

@@ -33,7 +33,10 @@
 # With an engine that keeps what it made (dazzle's Session): docbook.mjs
 # once more, and tests/web/keys.mjs -- the same keys drawn by chance given
 # to an editor with such an engine and to one whose engine sets the whole
-# document every time, their pages held against each other. And
+# document every time, their pages held against each other; once more
+# with a stylesheet that says on every page how many pages there are,
+# for which the engine keeps nothing a key could be set from and answers
+# so: every key is the document set, none an error. And
 # tests/web/far.mjs: a key in the middle of a long book -- how many pages
 # the engine says for it, which is a few. tests/web/work.mjs: what such a
 # key makes the PAGE do, by count -- the pages worked out, the files

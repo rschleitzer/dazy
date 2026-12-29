@@ -439,7 +439,10 @@ plain paragraph behind it where nothing follows; a row comes in over or
 under the row of the caret, a column left or right of its column, and the
 row or the column of the caret goes, the last one with its table. The Tab
 key goes to the next cell and selects what is in it, behind the last cell
-into a row it makes; the Enter key in a cell breaks a line. A cell stays
+into a row it makes -- also from a cell of what is no row by its name, the
+head of a table that is a row of a name of its own, into which the key
+came back from the row behind it and out of which it did not lead
+(`Check.test_tab_in_a_head`); the Enter key in a cell breaks a line. A cell stays
 where it is: what is selected from one cell into another, or from outside
 into one, is not taken out and not typed over. On the page the cells of a
 row are paragraphs side by side, which the marks of the page description
@@ -488,7 +491,15 @@ Enter key is the end of a line, as a file has it. Everywhere else the end
 of a line of the file and the indentation of the next are what a page sets
 them as, one space: the caret crosses a run of white space in one step,
 the Backspace key takes it as one, and a click does not leave the caret
-inside it.
+inside it. The end of a line with nothing behind it -- a file that is not
+indented -- is such a run too: the Backspace key behind it takes the line
+end and nothing else, also in the first paragraph of an item, in a heading
+and in a term, where the same key at the BEGINNING takes the item out of
+its list, the section or the entry away (it took a line end in the middle
+for that beginning); and a step by a word goes over it to the word, where
+it rested between the two characters a line end is and the word taken away
+from there left one of them standing (`tests/web/docbook.mjs`,
+`Check.test_word_over_a_line_end`).
 
 Text is found as the caret would step through it (`find`, on and back,
 round the end of the document, with or without its capitals): over the
@@ -541,7 +552,12 @@ with its title and a paragraph where the document type asks for the title
 (the fixture's does, and `docbook/dazy.dtd`; the DTD of DocBook 5.0 asks
 for none, and a section comes in as a paragraph), where a model leaves the
 choice the
-paragraph of these documents --, with the attributes given, the caret in
+paragraph of these documents (`prefer`; it stays the document's when a
+long session is laid on a fresh page, `compact`, where it was forgotten:
+`Check.test_preferred_kept`) --, with the attributes given, each where its
+declaration puts it whatever order they were named in, so that the file
+read again is the same document (`Check.test_made_with_attributes`: two
+attributes came in the other way round), the caret in
 the first place for text it has. What takes text is at the caret a mark
 like any other (`mark_named`). `web/path.mjs` makes of this a row for a
 page: the elements the caret is in by name, the frame of the one the
@@ -771,7 +787,9 @@ character, in its line of its file (`tests/web/files.mjs`; held so are a
 standard of a megabyte in one file and a language reference in 26). In a
 text that changed, the characters it still has are the bytes they were read
 from -- a reference stays a reference, a comment stays where it stood -- and
-what is new is written between them. An attribute that changed is written
+what is new is written between them, a line end that came in as the lines
+of THAT file end: in two characters where they do (it was one, the only
+such line of its file). An attribute that changed is written
 into the start tag as it was read: its value between the quotes it had,
 an attribute that is new behind the others, one that went gone with the
 white space before it -- the lines of the tag, its blanks and the
@@ -864,7 +882,13 @@ program listens on 127.0.0.1 alone and answers only a request that names it
 by that address; it writes only for its own page, a file that is there
 only as that file, a new one -- a part of a document that became a file of
 its own -- only where none lies, and reaches nothing whose name begins
-with a dot.
+with a dot. A file is handed out as itself: one of the same name with
+`.gz` or `.br` behind it, lying beside it, is another file of the
+directory and not its packed form -- a browser, which says with every
+request that it takes those codings, was given that other file for a
+chapter; the same holds for a dictionary, a file of patterns and a font
+(the page's own files may lie beside their packed forms and are handed
+out so; `tests/app.mjs`).
 
 A directory is opened as an editor of code opens one, worked in, and
 another opened (`app/serve.scaly`, `app/page/local.mjs`). `dazy` without
@@ -904,14 +928,22 @@ directory's: the dictionaries may be named in the settings of the user
 start; there the program also keeps the directories opened last
 (`directories`, twenty) and, for the user alone, where it listens
 (`instance`). The list is one program's at a time (a directory beside
-it, `directories.turn`, is the turn, and one left by a program that died
-is passed over after two seconds): of several programs started at the
+it, `directories.turn`, is the turn; it is given back by the program that
+has it and by no other, and one left by a program that died is known by
+its age -- two seconds --, taken away by whoever finds it so and asked
+for anew, so that of several who find it one has it): of several programs started at the
 same moment none loses its directory -- two started together had both
 read the list before either wrote it --, and a program says the directory
 it was started with among those opened last whatever became of the list. A program given a port of its own (`--port`) neither asks
 the one that runs nor takes its place, and its address is the directory
-it was started with, as before. Held in `tests/open.mjs`, which starts
-the program itself -- six at once, five times over --, and in a browser
+it was started with, as before. An option the program does not know, and
+one that lacks what it names, is said with how the program is started and
+ends it with the status 2 -- it was taken for the name of a directory, or
+of a document; a directory whose name begins with two hyphens is named
+with a path (`./--name`). The system's dialog is asked for and taken in one
+step, so two requests that come at the same moment do not open two. Held in `tests/open.mjs`, which starts
+the program itself -- six at once, five times over, and six where a turn
+was left, and one beside a turn that is held --, and in a browser
 at copies of two books. Not here:
 the dialog on a system that is no Mac; a directory taken off the list of
 those opened last (one that is gone is not shown); a document or a
@@ -919,7 +951,9 @@ stylesheet chosen from within a document, and settings cleared -- the
 file is edited by hand; which document was open last is the browser's
 memory, by the address of the program, and gone with another port; and
 the real dialog was never driven by a test -- its answer is given there
-(`DAZY_DIALOG`).
+(`DAZY_DIALOG`), at once, so no test holds a dialog open while a second
+request comes: that the second is told so (409) is read in the program
+and not held.
 
 **The handbooks are in the application.** A build lays the three books of
 The dazy Book beside the page as pages of HTML (`app/build.sh`:
@@ -1036,7 +1070,10 @@ replaces (`web/find.mjs`, the bar of the sample page). A command the
 document does not take says why in a line: which element does not take
 what there, and what it takes (`book takes no text there -- it takes
 title, subtitle, info, ...`; `Core.refusal()` has it as `missed`, from the
-automaton of the document type), that something refers to what would go,
+automaton of the document type; said of THAT refusal also where the
+content is declared as characters alone and there is no model to ask, where
+what an earlier refusal had named was said again:
+`Check.test_refusal_said`), that something refers to what would go,
 that this is not to be changed. What a declaration takes at a place is
 said with what is most likely meant first -- text, what the document has
 already, what the handles call a paragraph or a section, what holds
@@ -1224,7 +1261,12 @@ begins with -- or of one that shows in pieces, which the engine does not
 set from its pages either, is said as the content of its element with no
 element come or gone (`changed`), and the engine makes that element
 anew: the whole document is set for a key only where the engine refuses
-that too. And a key that changes more than text -- the Enter key, a mark, an
+that too. Whatever the engine answers to a key or to a change that is not
+"set" means that -- the whole document is set --, and never an error: a
+stylesheet that says at the foot of a page how many pages the document has
+makes the engine run the document twice and keep nothing a key could be
+set from, and every key in such a document was a thrown error where it is
+a setting now (`tests/web/keys.mjs` types into such a book). And a key that changes more than text -- the Enter key, a mark, an
 element that comes or goes, and such a step taken back -- is not the whole
 book set either: the core says what of the document is another (`changed`:
 the content of ONE element, and in it the elements that came, went or
@@ -2239,8 +2281,12 @@ BEFORE the word, inside the paragraph; in an element that takes no index
 term it stands before that element. A range is two terms -- the first named so that no element of
 the document has its name (`ix.` and its wording), the second referring
 to it -- and both come in one step. With nothing selected and the caret
-in a term, right behind one, in the word one stands before, or at the
-beginning of a paragraph one stands before, the card is THAT term's: changed part by part, taken away (a range with its
+in a term, right behind one, in the word one stands before, at the
+beginning of a paragraph one stands before, or before one that ends its
+paragraph -- where a line of the index and a click in the panel put the
+caret, and where the card was a NEW term's and no line of the panel was
+the caret's --, the card is THAT term's (the term at the end of a range
+opens the range, and marks its line in the panel): changed part by part, taken away (a range with its
 other end), or a second term laid at the same place. The other button on
 a term the pages show, and F2 on one they leave out, open it too.
 Every one of these is ONE step of the history, and what the document

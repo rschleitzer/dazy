@@ -78,17 +78,34 @@ JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
             <property>units</property> of each (the advances of a text
             operation are in them) and, by the caret's shape, for whether
             a name says italic or bold. With <option>--apart</option> the
-            first line of the output is this object without its pages
-            (<property>head</property> of an answer) and each further
-            line a page with its number.</para>
+            output is lines. The first is what the pages share
+            (<property>head</property> of an answer):
+            <property>format</property>, <property>version</property>,
+            <property>fonts</property>, <property>images</property>, and
+            at its end <property>pages</property>, which there is the
+            <emphasis>number</emphasis> of the pages and no array. Each
+            further line is a page, which begins with its number,
+            <property>page</property>, from 0.
+            <property>version</property> says the form of the file, 1
+            for a description in one piece and 2 for the pages apart; it
+            does not count the fields of a page.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
         <term>A page</term>
         <listitem>
           <para><literal>{ width, height, ops, lines, marks, notes, calls,
-            by, rules, taken }</literal>; the last five only where the
-            page has something to say of them.</para>
+            by, rules, taken }</literal>. With <option>--origins</option>
+            every page has <property>lines</property>,
+            <property>marks</property>, <property>by</property> (always
+            three arrays), <property>rules</property> and
+            <property>taken</property>, each empty where the page has
+            nothing to say of it. Only two members are on some pages and
+            not on others: <property>notes</property>, on a page with a
+            part of a footnote at its foot, and
+            <property>calls</property>, on a page a footnote is called
+            on. (An engine from before a member has it on no page:
+            <xref linkend="dev-engine-ages"/>.)</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -98,7 +115,8 @@ JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
             The editor reads two kinds. A text operation, by the runs
             that point into it: position 2 its baseline, 3 the number of
             its font, 4 its size, 6 its text, 7 the advance of every
-            character in the font's units, 8 the spacing added to each.
+            character in the font's units, 8 the spacing added to each,
+            which is written only where it is not 0.
             And <literal>["link", x, top, width, height, to]</literal>,
             where <property>to</property> is <literal>#e:</literal> and
             the index of an element, <literal>#</literal> and an ID, or
@@ -113,7 +131,12 @@ JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
             the line's paragraph was made for; 7 is 1 for a line that is
             set again (a header, a footer, the head of a table on a later
             page); 8, where there is one, the element a paragraph made
-            in a mode was made for.</para>
+            in a mode was made for, and position 6 is -1 then. A line has
+            seven members, eight or nine: position 7 is written only
+            where it is 1 or position 8 follows. A line that is set again
+            may name an element all the same: the head of a table on the
+            page the table goes on to is the paragraph of its
+            cell.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -124,11 +147,21 @@ JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
             <property>element</property> from <property>offset</property>
             on, which are the characters of the operation
             <property>op</property> from its character
-            <property>char</property> on. <property>op</property> -1 is
-            white space no operation draws; <property>element</property>
-            -1 is text the document does not have;
-            <property>mode</property> 1 says the run was set while its
-            element was processed in a mode.</para>
+            <property>char</property> on. <property>op</property> -1 is a
+            run no text operation draws, and there are two of them. One
+            is white space: its <property>count</property> is the
+            characters of white space of the document that the one space
+            stands for, which may be more than one. The other, with a
+            <property>count</property> of 0 and the element -1, is a box
+            that stands in the line as one piece, a formula or a
+            graphic; the text in such a box is in no run.
+            <property>element</property> -1 is text the document does
+            not have; <property>mode</property>, written only where it
+            is 1, says the run was set while its element was processed
+            in a mode. <classname>Geometry</classname> takes a run of no
+            element or of no character as something the line has besides
+            the document's text (<property>others</property> of a line),
+            a box as a blank of its width.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -142,7 +175,10 @@ JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
             The numbers behind the sixth are there for a mark in a line
             of text (three: how its text is set) and for a paragraph
             that set nothing (four, or five:
-            <xref linkend="dev-geometry-made"/>).</para>
+            <xref linkend="dev-geometry-made"/>). The fifth, 1, says
+            that the line the paragraph would have has no room where the
+            mark stands: at the end of a page sequence on a page that is
+            full, and before something lower than a line.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -181,15 +217,21 @@ JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
       <varlistentry>
         <term><methodname>Session.set</methodname>, the whole document</term>
         <listitem>
-          <para>The stylesheet is read once: the first setting runs the
-            engine until the stylesheet is loaded and keeps the bytes of
-            its memory as they are then; every later setting with the
-            same arguments puts them back and goes on from there. The
-            answer is <literal>{ status, stderr, head, count, changed,
-            laid }</literal>: <property>changed</property> is the pages
-            that are other than the session said them last, each as
-            <literal>[number, bytes]</literal>, all of them the first
-            time.</para>
+          <para>The stylesheet is read once for a set of arguments: the
+            first setting runs the engine until the stylesheet is loaded
+            and keeps the bytes of its memory as they are then; every
+            later setting with the same arguments puts them back and
+            goes on from there. It is read a second time, in a new
+            instance, for a document whose setting takes more memory
+            than the session reserved for one: 64 megabytes unless the
+            constructor is told another
+            (<literal>new Session(module, { reserve, room })</literal>),
+            and a quarter more than the setting took from then on. The
+            answer is <literal>{ status, stdout, stderr, head, count,
+            changed, laid }</literal>: <property>changed</property> is
+            the pages that are other than the session said them last,
+            each as <literal>[number, bytes]</literal>, all of them the
+            first time.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -203,7 +245,16 @@ JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
             that differ. No rule of the stylesheet is evaluated. Where
             that cannot be had from what is kept it answers
             <literal>{ status: 'whole' }</literal> and has changed
-            nothing.</para>
+            nothing; where the run of the key ended the instance, the
+            answer says so beside that status, in
+            <property>failed</property> what the run ended with and in
+            <property>said</property> what it wrote. And one case
+            answers a number: for a document the engine runs twice
+            because a page says what only the pages decide (how many
+            pages there are, in a footer) it keeps nothing to set a key
+            from, and the status of a key is -1
+            (<xref linkend="dev-engine-not-zero"/>). The answer of a key
+            has no <property>stdout</property>.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -219,9 +270,15 @@ JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
             setting, <property>shift</property> (the same
             <literal>{ at, was, now }</literal> where elements came or
             went, else <literal>null</literal>),
-            <property>resumed</property>, <property>declared</property>
-            and, where the engine set the whole document in the place of
-            the change, <property>whole</property>.</para>
+            <property>resumed</property> (whether the one element was
+            processed by itself), <property>declared</property> (true
+            where the declaration of the document type was read, false
+            where the engine took the one the run before had read) and,
+            where the engine set the whole document in the place of the
+            change, <property>whole</property>; with it
+            <property>failed</property>, where the run of the change
+            ended the instance and the session set the document in a new
+            one: what that run ended with.</para>
         </listitem>
       </varlistentry>
     </variablelist>
@@ -300,19 +357,25 @@ JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
         except that each element behind the change has another index
         now. The engine does not say those pages again;
         <property>shift</property> of the answer tells whoever holds
-        pages to move the indexes itself. The session moves the bytes it
-        holds when they are next asked for
-        (<function>shift_page</function> in
-        <filename role="made">engine.mjs</filename>); the editor moves
-        the pages it has parsed and everything else it keeps by the
-        index of an element, with a function of the same name in
+        pages to move the indexes itself. The engine's module has two
+        functions for it. <function>shift_page</function>, which it
+        exports, moves a page that was read (the object
+        <literal>JSON.parse</literal> made of its line).
+        <code>shift_line</code> moves a page as the line of
+        text the session holds, when that line is next asked for: it
+        reads the lists of the line, moves them with
+        <function>shift_page</function>, and mends the links in the
+        operations without reading those. The editor moves the pages it
+        has parsed, and everything else it keeps by the index of an
+        element, with a function of its own that has the engine's name,
+        <function>shift_page</function> in
         <filename>web/geometry.mjs</filename>
         (<xref linkend="dev-geometry-shift"/>).</para>
-      <para>The two functions must agree on which positions of a page
-        are elements: position 0 of a mark, of a note and of a call,
+      <para>The engine's functions and the editor's must agree on which
+        positions of a page are elements, and they do, exactly: position 0 of a mark, of a note and of a call,
         positions 6 and 8 of a line, position 5 of a run, and the number
         in a link that begins with <literal>#e:</literal>. A field the
-        engine adds that names an element is added to both, or the pages
+        engine adds that names an element is added on both sides, or the pages
         an editor moved and the pages a second reader gets from the
         session differ after the first Enter key.</para>
     </section>
@@ -323,8 +386,9 @@ JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
         changed document, and a setting of the whole document gives it
         back. The session reserves room for that (half a gigabyte unless
         told another, less where the memory cannot be had) and, where
-        the room is used up, a change like the largest so far would not
-        fit, or the run of a change ended the instance, it sets the
+        the room is used up, where what is left of it would not hold one
+        and a half times the largest change so far, or where the run of
+        a change ended the instance, it sets the
         document whole itself, in the place of the change. The answer is
         that of a change, with <property>whole</property> true: the
         pages said are those that differ from the pages held, moved
@@ -442,6 +506,45 @@ JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
         Tests that set a document with a stylesheet of their own compare
         the standard error with the empty string for the same reason: a
         warning is a failure here.</para>
+      <para>It is the <emphasis>setting</emphasis> that throws, and
+        nothing before it. What the engine answers to a key or to a
+        change is never an error by itself
+        (<xref linkend="dev-engine-not-zero"/>).</para>
+    </section>
+
+    <section xml:id="dev-engine-not-zero">
+      <title>Every Answer to a Key or a Change That Is Not 0 Means: Set the Document</title>
+      <para><indexterm><primary>status of an answer</primary></indexterm><methodname>Session.type</methodname> and
+        <methodname>Session.change</methodname> answer 0 where pages
+        were set and read. Everything else they answer --
+        <literal>'whole'</literal>, a number the engine's run ended
+        with, the text of a trap, <literal>'no page
+        description'</literal> -- says one thing to the caller: this
+        cannot be had from what is kept, set the document.
+        <methodname>Editor.set</methodname> therefore asks only whether
+        the status is 0, and goes on to the next larger way where it is
+        not: from a key to a change, from a change to the whole
+        document. If the document cannot be set either, the setting
+        says so, with the engine's own messages
+        (<xref linkend="dev-engine-refuses"/>).</para>
+      <para>The rule is the engine's, and reading the status as a list
+        of known values breaks on the first one that is not in the
+        list. One is easy to meet. A stylesheet that says in a footer
+        how many pages the document has asks the engine for something
+        only the pages decide; the engine runs such a document twice
+        and keeps no tree of the second run, so it has nothing to set a
+        key from and answers every key with -1. An editor that threw
+        for a status it did not know could not be typed into in any
+        such document: every key was an error, and a page that takes a
+        command back when the stylesheet did not set it took back every
+        character.</para>
+      <para><filename>tests/web/keys.mjs</filename> has a round for it:
+        the book with the number of its pages at the foot of each, the
+        same commands given to an editor whose engine keeps and to one
+        that sets everything, their pages held against each other. No
+        key of that round is set from pages kept, and every one is on
+        the pages. An engine that does not set such a footer at all is
+        told by its message, and the round is skipped by name.</para>
     </section>
 
     <section xml:id="dev-engine-ages">

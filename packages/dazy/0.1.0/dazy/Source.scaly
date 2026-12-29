@@ -165,6 +165,11 @@ define Source
     var unit_width: int
     var unit_tab: bool
     var unit_crlf: bool
+    ; ... and how the lines of a FILE end, for a line end of a text that
+    ; was not read: the file that was asked last (NONE: none yet), and
+    ; whether its lines end in two characters
+    var ends_asked: u32
+    var ends_two: bool
 
     ; writing the files as they are with a file more or a file less
     ; (again): the element that is written into a file of its own (NONE:
@@ -247,6 +252,8 @@ define Source
         s.unit_width := 0 - 2
         s.unit_tab := false
         s.unit_crlf := false
+        s.ends_asked := NONE
+        s.ends_two := false
         s.cut := NONE
         s.cut_on := false
         s.cut_from := 0
@@ -2689,11 +2696,71 @@ define Source
         fresh(n, said, now, out)
     }
 
-    ; characters of a text as the tree writes them
+    ; Whether the lines of a file end in two characters (CR LF): as its
+    ; first line ends. A file without a line end, and one that was not
+    ; read, says nothing: as the document's own file.
+    procedure two_ended(mutable this: ref[Source], file: u32) returns bool
+    {
+        if ends_asked = file
+            return ends_two
+        var two false
+        var said false
+        if (file as size_t) < contents.get_length()
+        {
+            let all contents[file as size_t]
+            let b all.as_slice()
+            var i: size_t 0
+            while i < b.length
+            {
+                if b[i] = 0x0A
+                {
+                    said := true
+                    if i > 0
+                        two := b[i - 1] = 0x0D
+                    break
+                }
+                i := i + 1
+            }
+        }
+        if (said = false) and (file <> 0)
+            two := two_ended(0)
+        ends_asked := file
+        ends_two := two
+        two
+    }
+
+    ; Characters of a text as the tree writes them -- but a line end as
+    ; the FILE has its line ends: the tree writes one character for it,
+    ; and in a file whose lines end in two a line end that came in would
+    ; be the one line of the file that ends otherwise. (The tree writes a
+    ; line feed for nothing else: one that is no line end is a reference.)
     procedure fresh(mutable this: ref[Source], n: u32, from: u32, to: u32, mutable out: ref[StringBuilder])
     {
-        if target = want
+        if target <> want
+            return
+        if two_ended(target) = false
+        {
             tree.write_text(n, from, to, out)
+            return
+        }
+        var plain StringBuilder()
+        tree.write_text(n, from, to, plain)
+        let written plain.to_string()
+        let b written.as_slice()
+        var begin: size_t 0
+        var i: size_t 0
+        while i < b.length
+        {
+            if b[i] = 0x0A
+            {
+                out.append(b.subslice(begin, i))
+                out.append(0x0D as char)
+                out.append(0x0A as char)
+                begin := i + 1
+            }
+            i := i + 1
+        }
+        out.append(b.subslice(begin, b.length))
     }
 
     ; Whether the literal of an attribute as it was read (the bytes `from`
@@ -2982,8 +3049,8 @@ define Source
         {
             if as_read
                 text_out(n, inner, out)
-            else if target = want
-                tree.write(n, out)
+            else
+                fresh(n, 0, tree.length_of(n), out)
             return
         }
         var c tree.first_of(n)

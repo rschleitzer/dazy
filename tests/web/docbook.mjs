@@ -249,6 +249,32 @@ await round('opened');
   check((await core.own_text(para)).startsWith('A paragraph with , with, with a'), 'takes the white space as one');
   await worked('taken back', () => editor.undo());
   check(await file() === original, 'taken back: the file as it was');
+  // A line end with nothing behind it (a file that is not indented) is two
+  // units of the text, and a step back over it crosses a line feed as a
+  // step out of the paragraph does. The Backspace key behind one takes the
+  // line end: the first paragraph of an item stays in its list, a heading
+  // keeps its section, a term its entry.
+  for (const [said, at, name, above] of [['The first item.', 3, 'para', 'listitem'], ['A section in a section', 1, 'title', 'sect2'], ['A term', 1, 'term', 'varlistentry']]) {
+    const node = await saying(said);
+    await core.group();
+    check(await core.replace_text(node, at, at + 1, '\r\n', true), `a line end into "${said}"`);
+    await editor.set();
+    const broken = await xml();
+    await caret(node, at + 2);
+    await worked(`the Backspace key behind a line end in "${said}"`, () => editor.erase(-1));
+    const still = await core.in_document(node);
+    check(still && await core.name(node) === name && await core.name(await core.parent(node)) === above && await core.own_text(node) === said.slice(0, at) + said.slice(at + 1),
+      `the Backspace key behind a line end in "${said}" takes the line end and nothing else: ${still ? `${await core.name(node)} in ${await core.name(await core.parent(node))} says ${JSON.stringify(await core.own_text(node))}` : `the ${name} is gone`}`);
+    await editor.undo();
+    check(await xml() === broken, `... taken back: the line end in "${said}" again`);
+    // ... and where the paragraph does begin, the key is what it was
+    await caret(node, 0);
+    await worked(`the Backspace key at the beginning of "${said}", which has a line end in it`, () => editor.erase(-1));
+    check(!await core.in_document(node) || await core.name(await core.parent(node)) !== above, `the Backspace key at the beginning of "${said}" leaves it in its ${above}`);
+    await editor.undo(); await editor.undo();
+    await round('taken back');
+    check(await file() === original, `a line end in "${said}", taken back: the file as it was`);
+  }
 }
 
 // ---- sections ----

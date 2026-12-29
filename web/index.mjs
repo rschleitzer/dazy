@@ -268,7 +268,17 @@ export function index_panel(root, editor, view, told, { tell = () => {}, by_lett
       if (next !== index) { index = next; render(); }
     }
     // (the line of the term the caret stands at: of several side by side, the line marked if it is among them)
-    const at = await terms.at_caret(), lines = at.map(node => index.lines.findIndex(l => l.terms.some(term => term.node === node))).filter(line => line >= 0);
+    // (a term that ends a range is no place of a line: the line of its beginning)
+    const line_of = node => index.lines.findIndex(l => l.terms.some(term => term.node === node));
+    const lines = [];
+    for (const node of await terms.at_caret()) {
+      let line = line_of(node);
+      if (line < 0) {
+        const term = await terms.term_at(node), other = term && term.kind === 'endofrange' ? await terms.other_end(term) : null;
+        if (other) line = line_of(other.node);
+      }
+      if (line >= 0) lines.push(line);
+    }
     mark_here(lines.length === 0 ? -1 : lines.includes(marked) ? marked : lines[0]);
     // (the document is another: the places gone through are read anew)
     if (walk && !walk.busy && (walk.stamp !== stamp_now() || editor.stale)) await walk_look();

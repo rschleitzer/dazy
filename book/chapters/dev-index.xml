@@ -652,24 +652,36 @@
         that stand there side by side, the nearest first; where the
         place is at the very beginning of what holds it, it goes up
         and looks before that element, eight levels at most. So it
-        finds the term in the first case and in the third. In the
+        finds the term in the first case and in the third. For the
         second, a term that ends its paragraph with the caret before
-        it, it finds nothing: the panel does not ask the caret
-        there, <function>go</function> and the card it opens are
-        handed the node. The row of such a term is not marked as
-        the one the caret is at, and <guibutton>index
-        this</guibutton> there opens the card of a new term.</para>
+        it, it looks the other way: where nothing stands right before
+        the place, it reads from the place to the end of what holds it,
+        and where nothing but index terms follow there, those are the
+        terms. A term with text behind it is not found so; the caret
+        before a word is at that word and at no term.</para>
       <para>The two change together. If
         <methodname>Editor.land</methodname> puts the caret
         elsewhere, the row of the term the caret stands at is no
         longer marked in the panel and <guibutton>index
         this</guibutton> at a term makes a second one instead of
         opening the first.
-        <filename>tests/web/terms.mjs</filename> holds both ways for
-        a term in a line and for one between a heading and a
-        paragraph; <filename>tests/web/index.mjs</filename> holds
-        that the row is marked after the
-        <keycap>Enter</keycap> key in the box.</para>
+        <filename>tests/web/terms.mjs</filename> holds all three ways:
+        a term in a line, one between a heading and a paragraph, and
+        one and two terms that end their paragraph, with a term that
+        has text behind it as the case that must not be found.
+        <filename>tests/web/index.mjs</filename> holds what the panel
+        makes of it: the row is marked after the
+        <keycap>Enter</keycap> key in the box, and at a term that ends
+        its paragraph the row is marked and <guibutton>index
+        this</guibutton> opens that term.</para>
+      <para><indexterm><primary>index terms (in the modules)</primary><secondary>the end of a range in the panel</secondary></indexterm>One term more has no line of its own in the panel: the one
+        that ends a range. A line of the index is made of the term a
+        range begins with, so the panel, asked which row the caret is
+        at, takes the end of a range to its beginning
+        (<methodname>Terms.term_at</methodname>,
+        <methodname>Terms.other_end</methodname>) and marks that row;
+        <guibutton>index this</guibutton> there opens the range. Held
+        by <filename>tests/web/index.mjs</filename>.</para>
     </section>
 
     <section xml:id="dev-index-switch">

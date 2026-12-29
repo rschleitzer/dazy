@@ -30,9 +30,12 @@
       started, and the address is printed:
       <literal>dazy: http://127.0.0.1:</literal><replaceable>port</replaceable><literal>/</literal>.
       After that line the program only answers requests.</para>
-    <para>The program ends early in four ways, each with a line and a
+    <para>The program ends early in five ways, each with a line and a
       status: more than four names, a dictionary not given as a language
-      and a path, or no page to serve, with the usage and 2; a first argument that is no directory with
+      and a path, or no page to serve, with the usage and 2; an option
+      it does not know, or one that lacks what it names, with a line
+      that says which, the usage and 2
+      (<xref linkend="dev-server-options"/>); a first argument that is no directory with
       1; a port it cannot listen on with 1; and, with 0, after it has
       handed its directory to a program that runs
       (<xref linkend="dev-server-kept"/>). The line with the address is
@@ -138,8 +141,9 @@ procedure desk() returns ref[Desk]
     (scaly_atomic_load_u64(&amp;desk_at) as size_t) as ref[Desk]</programlisting>
     <para>The handlers are plain procedures that take the request and
       the response of the package <literal>http</literal>. One of them
-      that hands out a file with the package's
-      <function>serve_file</function> carries the clause
+      that hands out a file, with the package's
+      <function>serve_file</function> or with the program's
+      <function>file_itself</function>, carries the clause
       <literal>mutable static_cache</literal> behind its signature, as
       <function>serve_file</function> does: a procedure of Scaly names
       the globals it writes, itself or through what it calls, and the
@@ -326,18 +330,24 @@ procedure desk() returns ref[Desk]
 
   <section xml:id="dev-server-serve-file">
     <title>What the Package Does With a File</title>
-    <para><indexterm significance="preferred"><primary><function>serve_file</function></primary></indexterm>Six handlers hand out a file, and all six do it with
+    <para><indexterm significance="preferred"><primary><function>serve_file</function></primary></indexterm><indexterm significance="preferred"><primary><function>file_itself</function></primary></indexterm>Six handlers hand out a file. Two do it with
       <function>serve_file</function> of the package
       <literal>http</literal>: <function>page_file</function> and
-      <function>page_index</function> for the page,
+      <function>page_index</function>, for the page. Four do it with
+      <function>file_itself</function> of
+      <filename>app/serve.scaly</filename>:
       <function>file_read</function> for a file of a directory,
       <function>font_read</function>,
       <function>pattern_read</function> and
       <function>dictionary</function> for what is the machine's. Each
-      gives it the request, the response, a directory and a path under
-      it. What the package does then is nowhere in
-      <filename>app/serve.scaly</filename>; this is what its version
-      0.2.1 does, the one an installed Scaly 0.2.38 brings.</para>
+      gives the request or its path, the response, a directory and a
+      path under it. The two ways differ in one thing, the packed twin,
+      and <function>file_itself</function> is made of the package's own
+      parts (<function>safe_relative</function>,
+      <function>static_entry</function>,
+      <function>media_type</function>) so that they differ in nothing
+      else. This is what version 0.2.1 of the package does, the one an
+      installed Scaly 0.2.38 brings.</para>
     <variablelist>
       <varlistentry>
         <term>The path</term>
@@ -376,9 +386,9 @@ procedure desk() returns ref[Desk]
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term>A packed twin, first</term>
+        <term>A packed twin, first -- for the page alone</term>
         <listitem>
-          <para>Where the request says in
+          <para><function>serve_file</function> only. Where the request says in
             <literal>Accept-Encoding</literal> that it takes brotli
             or gzip, the package looks beside the file for one of the
             same name with <filename role="made">.br</filename> or
@@ -388,8 +398,10 @@ procedure desk() returns ref[Desk]
             <literal>Content-Encoding</literal>. Of the two it tries
             first the one the request weighs higher, and brotli where
             they weigh the same. The package packs nothing itself.
-            Every answer that is a file says
-            <literal>Vary: Accept-Encoding</literal>.</para>
+            Every answer of <function>serve_file</function> that is a
+            file says <literal>Vary: Accept-Encoding</literal>.
+            <function>file_itself</function> asks for no twin and says
+            no coding: the file is sent as it lies.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -409,7 +421,8 @@ procedure desk() returns ref[Desk]
             new file at the next request, and one that was taken away
             is 404. The global this is kept in is the
             <literal>static_cache</literal> each of the six handlers
-            names (<xref linkend="dev-server-shape"/>).</para>
+            names, and <function>file_itself</function> with them
+            (<xref linkend="dev-server-shape"/>).</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -426,17 +439,33 @@ procedure desk() returns ref[Desk]
     </variablelist>
     <para>The twin is the part to know, because a browser says with
       every request that it takes gzip, and a page cannot make it say
-      otherwise. No build lays a packed file into the page's
-      directory, so there the rule does nothing. But
-      <function>file_read</function> hands out the same way: in a
-      directory that is open, a file
+      otherwise. For the page's own files that is as it should be: a
+      build may lay a module beside its packed form, and the browser is
+      given the smaller one. For a file of a directory that is open it
+      was a fault. A file
       <filename role="made">chapter.xml.gz</filename> beside
-      <filename role="made">chapter.xml</filename> is what a browser
-      is given for <filename role="made">chapter.xml</filename>,
-      unpacked by the browser, and the page takes it for the file.
-      The program does nothing against this, and no test has such a
-      pair of files. A request without the field gets the file as it
-      lies.</para>
+      <filename role="made">chapter.xml</filename> is another file of
+      that directory, an export or a copy somebody kept, and nothing
+      says it is the chapter packed; handed out by
+      <function>serve_file</function> it was what a browser was given
+      for <filename role="made">chapter.xml</filename>, unpacked by
+      the browser, and the page took it for the chapter and would have
+      written it back as the chapter. The same holds for a dictionary,
+      a file of patterns and a font, which lie in directories the
+      program does not fill. So none of the four asks for a twin.</para>
+    <para>A new handler that hands out a file the program did not lay
+      there itself goes through <function>file_itself</function>; only
+      what the build laid goes through
+      <function>serve_file</function>. Held by
+      <filename>tests/app.mjs</filename>: a file of the directory, a
+      dictionary, a file of patterns and a font, each with a
+      <filename role="made">.gz</filename> and a
+      <filename role="made">.br</filename> of other content beside it,
+      asked for as a browser asks, and each answered with its own
+      bytes and no coding. The other side has no test: no build lays
+      a packed file into the page's directory, and what the package
+      does with one there is read in the package
+      (<xref linkend="dev-server-page-files"/>).</para>
   </section>
 
   <section xml:id="dev-server-directories">
@@ -933,20 +962,48 @@ procedure desk() returns ref[Desk]
         time, and reads what the first wrote:</para>
       <programlisting language="scaly">var turn kept_file("directories.turn")
 var mine mkdir(turn.to_c_string(), 448) = 0
-var waited 0
-while mine = false and waited &lt; 400
+var asked 0
+while mine = false and asked &lt; TURN_ASKED
 {
-    scaly_eio_sleep_us(5000)
-    waited := waited + 1
+    if turn_left(turn)
+        turn_cleared(turn)
+    else
+        scaly_eio_sleep_us(5000)
+    asked := asked + 1
     mine := mkdir(turn.to_c_string(), 448) = 0
 }
-let all last_read()</programlisting>
+let all last_read()
+; ... the list is written ...
+if mine
+    rmdir(turn.to_c_string())</programlisting>
       <para> The new list is written
         beside the old one and laid in its place
         (<function>dazy_host_replace</function>), so that whoever reads
         it reads one or the other, whole; then the turn is given back
-        with <function>rmdir</function>. A turn left by a program that
-        ended with it is passed over after two seconds. Whatever else
+        with <function>rmdir</function>.</para>
+      <para><indexterm><primary><function>turn_left</function></primary></indexterm><indexterm><primary><function>turn_cleared</function></primary></indexterm>Two rules keep the turn one program's. The first: the turn
+        is given back by the program that has it, and by no other
+        (<literal>if mine</literal>). A program that had waited in
+        vain and then took the turn away all the same took away
+        another's, and a third came in beside the one whose turn it
+        was. The second: a turn left by a program that ended with it
+        is known by its age, not by how long somebody waited.
+        <function>turn_left</function> asks the system when the
+        directory was made, and one older than two seconds
+        (<constant>TURN_LEFT_NS</constant>) is a left one -- no program
+        holds the turn longer than it takes to read and write a file
+        of twenty lines. <function>turn_cleared</function> takes such
+        a turn away, and it does so in a way that is safe where
+        several find it at the same moment: it renames the directory
+        to a name of its own, which the system does for one of them,
+        looks at it again there, and lays it back where it is a fresh
+        one that another program made between the look and the taking.
+        Whoever cleared it then asks for the turn as everybody does.
+        A program that asked eight hundred times
+        (<constant>TURN_ASKED</constant>, four seconds) for a turn
+        that was always another's writes the list without one and
+        leaves the turn where it lies.</para>
+      <para>Whatever else
         comes to be written in the configuration directory by reading it
         first takes the same turn and gives it back.
         <function>directory_made</function>, which makes the
@@ -958,7 +1015,11 @@ let all last_read()</programlisting>
         configuration directory but
         <filename role="made">directories</filename>,
         <filename role="made">instance</filename> and
-        <filename role="made">settings.json</filename>.</para>
+        <filename role="made">settings.json</filename>. It starts six
+        more beside a turn that was left a minute ago, and holds the
+        same; and one beside a turn that the test itself holds and
+        keeps fresh, which must wait for it and must not take it
+        away.</para>
     </section>
 
     <section xml:id="dev-server-instance">
@@ -1037,6 +1098,19 @@ let all last_read()</programlisting>
         be open; a second request is answered 409 and the page says so.
         Another command that may take long is run the same way, never
         directly in a handler.</para>
+      <para><function>directory_open</function> asks whether a dialog
+        is open and says that one is in a single step
+        (<function>scaly_atomic_cas_u64</function>: the cell is made 1
+        only where it is 0, and what it was is the answer). Read first
+        and written then, two requests on two serving threads could
+        both read 0, and both open a dialog. A flag the serving threads
+        share is taken so, never looked at and then set.
+        <filename>tests/open.mjs</filename> sends sixteen requests at
+        once and holds that each is answered 200 or 409, at least one
+        of them 200, and that the dialog is free again afterwards. It
+        cannot hold the two dialogs themselves: a test's dialog
+        (<envar>DAZY_DIALOG</envar>) answers at once, so none is open
+        long enough for a second request to meet it.</para>
     </section>
 
     <section xml:id="dev-server-beside">
@@ -1071,6 +1145,33 @@ let all last_read()</programlisting>
         the list, and asks.</para>
     </section>
 
+    <section xml:id="dev-server-options">
+      <title>An argument written as an option is an option, known or refused</title>
+      <para><indexterm><primary><function>not_taken</function></primary></indexterm><indexterm><primary>program</primary><secondary>an option it does not know</secondary></indexterm>The loop over the arguments knows its options by name and
+        took everything else for a name: the directory, the document,
+        the stylesheet, the declaration. An option written wrongly was
+        therefore a directory that does not exist, said as such; and
+        an option that names something, standing last without it --
+        <option>--port</option> and nothing behind --, was the name of
+        a <emphasis>document</emphasis>, and the program started and
+        served a directory with a document called so. Now an argument
+        that begins with two hyphens and has more behind them
+        (<function>option_like</function>) is an option. One the loop
+        does not know, and one that lacks what it names, goes to
+        <function>not_taken</function>, which says which of the two it
+        is and how the program is started, and the status is 2. A new
+        option is added to the loop <emphasis>before</emphasis> that
+        last branch, and one that takes a value asks for it the way
+        the others do, or it is refused as unknown. A directory whose
+        name begins with two hyphens is named with a path
+        (<literal>./--name</literal>). Held by
+        <filename>tests/open.mjs</filename>: an unknown option alone,
+        one behind a directory, <option>--port</option> without its
+        number behind a directory, and
+        <option>--dictionary</option> without its value -- each the
+        status 2, the line, the usage, and nothing opened.</para>
+    </section>
+
     <section xml:id="dev-server-page-files">
       <title>What the page brings is a file under the page's directory, and has no route</title>
       <para><indexterm><primary>handbooks in the application</primary><secondary>handed out by the program</secondary></indexterm>The handbooks came into the application without a line of
@@ -1098,10 +1199,14 @@ let all last_read()</programlisting>
         file is laid there whose name is that of another file with
         <filename role="made">.br</filename> or
         <filename role="made">.gz</filename> behind it, unless it is
-        that file, packed: a browser is given it in the other's place
+        that file, packed: a browser is given it in the other's place.
+        That holds for the page's directory alone; a file of a
+        directory that is open is handed out as itself
         (<xref linkend="dev-server-serve-file"/>).
         <filename>tests/help.mjs</filename> starts the program at a
-        directory that has such a file and asks for both; it also
+        directory that has a
+        <filename role="made">help/index.html</filename> of its own
+        and asks for both; it also
         holds the types the handbooks are handed out with, and that a
         path which climbs out of them is not answered.</para>
     </section>
@@ -1146,8 +1251,10 @@ let all last_read()</programlisting>
             patterns it was started with, listed and read, the file of a
             name taken from the directory named first; a file written,
             made and named anew, and none of the three where it must not
-            be; the PDF in pieces, and for no document that is not
-            there. The larger part of the file holds the page's side of
+            be; a file, a dictionary, a file of patterns and a font each
+            handed out as itself with a packed file of its name beside
+            it (<xref linkend="dev-server-serve-file"/>); the PDF in
+            pieces, and for no document that is not there. The larger part of the file holds the page's side of
             saving (<xref linkend="dev-app-page-tests"/>).</para>
         </listitem>
       </varlistentry>
@@ -1158,9 +1265,12 @@ let all last_read()</programlisting>
             directory, with a second one, from a
             <quote>terminal</quote>, with a port of its own. It holds
             the keys, the list of the directories opened last, the
-            dialog through its stand-in, the secret, the settings of a
-            directory, the dictionaries of the user's settings, and the
-            turn.</para>
+            dialog through its stand-in and sixteen requests for it at
+            once, the secret, the settings of a directory, the
+            dictionaries of the user's settings, an option that is none
+            (<xref linkend="dev-server-options"/>), and the turn: six
+            programs at once, six beside a turn that was left, one
+            beside a turn that is held.</para>
         </listitem>
       </varlistentry>
       <varlistentry>

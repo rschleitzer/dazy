@@ -229,6 +229,16 @@ check(page.activeElement === view.input, 'and then gives the keys back to the te
   const { focus } = await editor.selection();
   // (the end of the range ends its paragraph: the caret stands before it, at the end of the text)
   check(focus.at === await core.units(focus.holder) - 1 && (await core.xml(focus.holder)).includes('class="endofrange"'), `and goes there: ${focus.at} in ${await core.xml(focus.holder)}`);
+  // ... and from there it is the term the caret stands at: its line is marked, and "index this" opens it
+  check(rows().find(r => by_class(r, 'entry')[0].textContent === 'notes').classList.contains('here'), 'the line of a range is marked as the one the caret stands at where the caret stands before its end, which ends its paragraph');
+  await panel.term();
+  {
+    const cards = () => by_class(page.body, 'dazy-index-card').filter(c => !c.classList.contains('menu'));
+    check(cards().length === 1 && cards()[0].querySelector('h4').textContent === 'the index term that begins a range', `"index this" before the term that ends a range and its paragraph opens the range, not the card of a new term: ${cards()[0]?.querySelector('h4').textContent}`);
+    cards()[0]?.all(c => c.tagName === 'BUTTON').find(b => b.textContent === 'close')?.click();
+    await settled();
+    check(cards().length === 0, 'and its card is closed again');
+  }
 }
 
 // ---- the commands of a line ----
@@ -547,6 +557,24 @@ async function saying(said_by) {
   panel.shown(true);
   await settled();
   check(entries().some(e => e === 'unseen=1'), 'seen again, it has read');
+}
+
+// ---- a term that ends its paragraph: the caret is taken before it, and it is the term the caret stands at ----
+{
+  const para = await saying('And its second item.'), end = await core.units(para);
+  await view.run(() => panel.terms.make({ primary: { text: 'ending' } }, { from: { holder: para, at: end } }));
+  await settled();
+  const line = () => rows().find(r => by_class(r, 'entry')[0].textContent === 'ending');
+  check(line() !== undefined && !line().classList.contains('here'), 'a term at the end of a paragraph has its line');
+  by_class(line(), 'entry')[0].click();
+  await settled();
+  const { focus } = await editor.selection();
+  check(focus.holder === para && focus.at === end && (await core.unit(para, end)).kind === 1, `a click on its line puts the caret before it, at the end of the text: ${focus.at} of ${await core.units(para)}`);
+  check(line().classList.contains('here'), 'and its line is marked as the one the caret stands at');
+  await panel.term();
+  check(card() !== null && card().querySelector('h4').textContent === 'the index term here' && card().querySelector('input').value === 'ending', `"index this" there opens that term: ${card()?.querySelector('h4').textContent}`);
+  key(card().querySelector('input'), 'Escape');
+  await view.run(() => {}); await settled();
 }
 check(errors.length === 0, `nothing went wrong in a turn of the view: ${errors.map(e => e.message).join(' | ')}`);
 

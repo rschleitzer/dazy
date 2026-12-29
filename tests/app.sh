@@ -106,7 +106,7 @@ for _ in $(seq 1 50); do
   sleep 0.1
 done
 if [ -z "$address" ]; then echo "dazy-app: FAIL (the program did not say its address)"; cat "$WORK/serve.log"; exit 1; fi
-"$NODE" --no-warnings tests/app.mjs "$APP/page" "$address" "$WORK/texts" "$WORK/fonts" "$real" "$WORK/patterns" "$WORK/patterns2"
+"$NODE" --no-warnings tests/app.mjs "$APP/page" "$address" "$WORK/texts" "$WORK/fonts" "$real" "$WORK/patterns" "$WORK/patterns2" "$WORK/elsewhere/letter"
 app=$?
 "$NODE" --no-warnings tests/open.mjs "$APP" tests/data "$WORK/open"
 open=$?

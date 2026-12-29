@@ -44,12 +44,13 @@
 // in the directory's settings.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
+import { gzipSync, brotliCompressSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import process from 'node:process';
 
-const [page_dir, address, directory, fonts_directory, fonts_real, patterns_directory, patterns_more] = process.argv.slice(2);
+const [page_dir, address, directory, fonts_directory, fonts_real, patterns_directory, patterns_more, dictionary_path] = process.argv.slice(2);
 if (!address) {
   console.log('usage: node app.mjs <page-dir> <address> [directory]');
   process.exit(2);
@@ -171,6 +172,55 @@ const elsewhere = await new Promise(done => {
   r.end();
 });
 check(elsewhere === 403, `a request that names another host is not answered (${elsewhere})`);
+
+// ---- a file is handed out as itself ----
+// Beside a file may lie one of its name with .gz or .br behind it: another
+// file. A browser says with every request that it takes those codings, and
+// a page cannot make it say otherwise -- it is given the file it asked
+// for all the same, in a directory that is open and where the machine
+// keeps its dictionaries, patterns and fonts.
+{
+  const as_browser = path => new Promise(done => {
+    const url = new URL(base);
+    const r = request({ host: url.hostname, port: url.port, path, headers: { 'Accept-Encoding': 'gzip, deflate, br, zstd' } }, answer => {
+      const pieces = [];
+      answer.on('data', piece => pieces.push(piece));
+      answer.on('end', () => done({ status: answer.statusCode, coding: answer.headers['content-encoding'] ?? '', bytes: Buffer.concat(pieces) }));
+    });
+    r.on('error', () => done({ status: 0, coding: '', bytes: Buffer.alloc(0) }));
+    r.end();
+  });
+  const itself = (got, lying) => got.status === 200 && got.coding === '' && got.bytes.equals(lying);
+  const twins = [];
+  const beside = path => {
+    for (const [ending, packed] of [['.gz', gzipSync], ['.br', brotliCompressSync]]) { writeFileSync(path + ending, packed(`ANOTHER file, packed (${ending})\n`)); twins.push(path + ending); }
+  };
+  const file = join(directory, 'twin.xml');
+  writeFileSync(file, '<twin>the file itself</twin>\n');
+  twins.push(file);
+  beside(file);
+  let got = await as_browser('/file/twin.xml');
+  check(itself(got, readFileSync(file)), `a file of the directory beside which one of its name with .gz and one with .br lie is read as itself: ${got.status} ${got.coding} ${JSON.stringify(got.bytes.toString('latin1').slice(0, 40))}`);
+  got = await as_browser('/file/twin.xml.gz');
+  check(itself(got, readFileSync(file + '.gz')) && new TextDecoder().decode(await desk.read('twin.xml')) === '<twin>the file itself</twin>\n', 'and the packed one is a file of the directory as any other, read as it lies');
+  if (dictionary_path) {
+    beside(dictionary_path + '.aff');
+    got = await as_browser('/dictionary/en.aff');
+    check(itself(got, readFileSync(dictionary_path + '.aff')), `a dictionary is read as itself: ${got.status} ${got.coding}`);
+  }
+  if (patterns_directory) {
+    beside(join(patterns_directory, 'hyph-zz.pat.txt'));
+    got = await as_browser('/hyphenation/hyph-zz.pat.txt');
+    check(itself(got, readFileSync(join(patterns_directory, 'hyph-zz.pat.txt'))), `a file of patterns is read as itself: ${got.status} ${got.coding}`);
+  }
+  if (fonts_directory) {
+    beside(join(fonts_directory, 'Other.otf'));
+    const n = (await desk.fonts()).findIndex(([name]) => name === 'Other.otf');
+    got = await as_browser(`/font/${n}`);
+    check(n >= 0 && itself(got, readFileSync(join(fonts_directory, 'Other.otf'))), `a font file is read as itself: ${got.status} ${got.coding}`);
+  }
+  for (const twin of twins) rmSync(twin);
+}
 
 // ---- a dictionary the program was started with ----
 {
@@ -678,4 +728,4 @@ if (directory) {
 }
 
 if (failed) { console.log(`dazy-app: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-app: PASS (${checks} checks: what the server refuses; the font files it was started with, said and read, and a page set with one; the files of patterns words are parted by, of the directory it was started with and of the user's settings, and a page set with them; a letter read from the directory through it, set, typed into and saved where it lies; a file another hand wrote left alone; keys that do not wait for their pages; a letter of three files saved into the file that changed; the PDF written beside the text; a chapter made a file of its own, its file named anew, taken out with its file and brought in again, and taken back; files that changed in the directory taken in, with what was changed here, and as they lie there where both changed the same lines; a file that is gone made again; a stylesheet made from the document type, written into the directory and named as its own)`);
+console.log(`dazy-app: PASS (${checks} checks: what the server refuses; a file, a dictionary, a file of patterns and a font handed out as themselves where a packed file of the same name lies beside them; the font files it was started with, said and read, and a page set with one; the files of patterns words are parted by, of the directory it was started with and of the user's settings, and a page set with them; a letter read from the directory through it, set, typed into and saved where it lies; a file another hand wrote left alone; keys that do not wait for their pages; a letter of three files saved into the file that changed; the PDF written beside the text; a chapter made a file of its own, its file named anew, taken out with its file and brought in again, and taken back; files that changed in the directory taken in, with what was changed here, and as they lie there where both changed the same lines; a file that is gone made again; a stylesheet made from the document type, written into the directory and named as its own)`);

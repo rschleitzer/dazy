@@ -3,7 +3,9 @@
 ;   dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path>]... [--hyphenation <directory>]... [--page <page-dir>] [<directory> [document [stylesheet [declaration]]]]
 ;
 ; (--page: the files of the page; without it, the directory `page` beside
-; the program.)
+; the program. An argument that begins with two hyphens is an option:
+; one the program does not know, and one that lacks what it names, is
+; said with this line and ends the program with the status 2.)
 ;
 ;   dazy-serve --version      what this program is: the first line of the
 ;                             file VERSION beside it (an archive of a
@@ -66,7 +68,9 @@
 ;                          not named stays
 ;   GET /tree              the files of the directory: [["path", bytes,
 ;                          written (ms)], ...]
-;   GET /file/<path>       one of them
+;   GET /file/<path>       one of them, as it lies: a file of the same
+;                          name with .gz or .br behind it is another
+;                          file, not this one packed
 ;   PUT /file/<path>       one of them written: the body is the file
 ;   PUT /new/<path>        a file that is NOT there made, with the
 ;                          directories above it: a part of a document
@@ -158,9 +162,11 @@ use http.Response.Response
 use http.Router.Router
 use json.Value.JsonValue
 
-; what a file is on disk (scaly/fiber/eio.c): out[0] its size; -1 when
-; there is no file
+; what a file is on disk (scaly/fiber/eio.c): out[0] its size, out[1]
+; when it was written, in nanoseconds; -1 when there is no file
 procedure scaly_eio_stat(path: pointer[const_char], fd: i32, mutable out: pointer[i64]) returns i32 extern
+; the clock that time is taken from, in nanoseconds
+procedure scaly_eio_wall_ns() returns i64 extern
 procedure fflush(stream: pointer[void]) returns i32 extern
 ; (a file written piece by piece: the PDF of a book is larger than a request)
 procedure fopen(path: pointer[const_char], mode: pointer[const_char]) returns pointer[void] extern
@@ -415,15 +421,55 @@ procedure among_last(all: String, path: Slice[u8]) returns bool
     false
 }
 
+; how old a turn is that nobody will give back (nanoseconds), and how
+; often it is asked for, five milliseconds apart, before the list is
+; written without it
+define TURN_LEFT_NS: i64 2000000000
+define TURN_ASKED: int 800
+
+; whether the turn that lies there was left by a program that ended with
+; it: it was made longer ago than a program ever has it (or is stamped
+; with a time that is yet to come, which no program that runs made)
+procedure turn_left(turn: String) returns bool
+{
+    var st i64[4]
+    if scaly_eio_stat(turn.to_c_string(), 0 - 1, &st[0]) <> 0
+        return false
+    let age scaly_eio_wall_ns() - st[1]
+    age > TURN_LEFT_NS or age < 0 - TURN_LEFT_NS
+}
+
+; A turn that was left is taken away. It is taken ASIDE first, under a
+; name of this program -- the system does that for one of several that
+; find it at the same moment, the others find none and ask anew -- and
+; looked at again there: one of them may have made a turn of its own
+; between the look and the taking, and that one, which is no older than a
+; moment, is laid back where it was.
+procedure turn_cleared(turn: String)
+{
+    let d desk()
+    var aside "`turn`.`d.secret`"
+    if rename(turn.to_c_string(), aside.to_c_string()) <> 0
+        return
+    if turn_left(aside) = false and rename(aside.to_c_string(), turn.to_c_string()) = 0
+        return
+    rmdir(aside.to_c_string())
+}
+
 ; A directory put first among those opened last.
 ; ONE PROGRAM AT A TIME: the list is read, changed and written again, and
 ; of two programs started together both had read it before either wrote
 ; -- the second laid its list over the first's, and the first's directory
 ; was gone. So the list has a TURN, a directory beside it: the system
 ; makes a directory for one of two that ask at once, the other waits and
-; reads what the first wrote. It is taken away when the list is written;
-; one left by a program that ended with it is passed over after two
-; seconds.
+; reads what the first wrote. It is taken away when the list is written
+; -- by the program that HAS it, and by no other: a program that took
+; away a turn it never had let a third in beside the one whose turn it
+; was. One left by a program that ended with it is known by its age: it
+; is taken away by whoever finds it two seconds old (`turn_cleared`), and
+; asked for anew as any other, so of several that find it one has it. A
+; program that waited four seconds for a turn that is always another's
+; writes the list without one and leaves the turn where it is.
 procedure remembered(path: Slice[u8])
 {
     let d desk()
@@ -433,11 +479,14 @@ procedure remembered(path: Slice[u8])
         return
     var turn kept_file("directories.turn")
     var mine mkdir(turn.to_c_string(), 448) = 0
-    var waited 0
-    while mine = false and waited < 400
+    var asked 0
+    while mine = false and asked < TURN_ASKED
     {
-        scaly_eio_sleep_us(5000)
-        waited := waited + 1
+        if turn_left(turn)
+            turn_cleared(turn)
+        else
+            scaly_eio_sleep_us(5000)
+        asked := asked + 1
         mine := mkdir(turn.to_c_string(), 448) = 0
     }
     let all last_read()
@@ -467,7 +516,8 @@ procedure remembered(path: Slice[u8])
     var path_of kept_file("directories")
     if File.write_from_string(beside, out.to_string())
         dazy_host_replace(beside.to_c_string(), path_of.to_c_string())
-    rmdir(turn.to_c_string())
+    if mine
+        rmdir(turn.to_c_string())
 }
 
 ; the directory a key stands for ("" for a key that is none): the one
@@ -577,7 +627,40 @@ function as_written(path: Slice[u8]) returns bool
     true
 }
 
-; the page
+; A FILE HANDED OUT AS ITSELF. `serve_file` of the package http looks
+; first for a packed twin -- a file of the same name with .br or .gz
+; behind it -- wherever the request says it takes that coding, and sends
+; the twin in the file's place. That is right for the page, whose build
+; may lay a module beside its packed form. It is wrong for a file of a
+; directory that is open and for what the machine keeps (a dictionary, a
+; file of patterns, a font): beside a chapter may lie another file that
+; happens to be called so, a browser says with every request that it
+; takes gzip, and the page would be given that other file for the
+; chapter. So those are read here: the same path, the same type by the
+; ending, the same contents kept and held against the disk (the package's
+; `static_entry`) -- and no twin asked for.
+procedure file_itself(mutable res: ref[Response], root: Slice[u8], rel: Slice[u8]) mutable static_cache
+{
+    if safe_relative(rel) = false
+    {
+        refuse(res, 404)
+        return
+    }
+    var path Array[u8]()
+    path.add(root)
+    if root.length > 0 and root[root.length - 1] <> 47
+        path.add(47 as u8)
+    path.add(rel)
+    let e static_entry(path.as_slice())
+    if e.present = false
+    {
+        refuse(res, 404)
+        return
+    }
+    res.send_encoded(media_type(rel), "", e.content.as_slice())
+}
+
+; the page (with a packed twin where one lies beside a file of it)
 procedure page_file(req: ref[Request], mutable res: ref[Response]) mutable static_cache
 {
     let rel percent_decode(req.param("path"), false)
@@ -728,7 +811,7 @@ procedure file_read(req: ref[Request], mutable res: ref[Response]) mutable stati
         refuse(res, 404)
         return
     }
-    serve_file(req, res, root, rel)
+    file_itself(res, root, rel)
 }
 
 ; The PDF of a document, written beside it: the path names the DOCUMENT,
@@ -859,7 +942,7 @@ procedure dictionary(req: ref[Request], mutable res: ref[Response]) mutable stat
                             if cut = begin
                                 folder := "."
                             let file name.to_string()
-                            serve_file(req, res, folder, file.as_slice())
+                            file_itself(res, folder, file.as_slice())
                             return
                         }
                         seen := seen + 1
@@ -1006,7 +1089,7 @@ procedure pattern_read(req: ref[Request], mutable res: ref[Response]) mutable st
             if asked.length > 0 and paths.subslice(cut, j).equals(asked)
             {
                 let folder String(paths.subslice(begin, cut))
-                serve_file(req, res, folder, paths.subslice(cut, j))
+                file_itself(res, folder, paths.subslice(cut, j))
                 return
             }
             begin := j + 1
@@ -1122,7 +1205,7 @@ procedure font_read(req: ref[Request], mutable res: ref[Response]) mutable stati
                 while cut > begin and paths[cut - 1] <> 47
                     cut := cut - 1
                 let folder String(paths.subslice(begin, cut))
-                serve_file(req, res, folder, paths.subslice(cut, j))
+                file_itself(res, folder, paths.subslice(cut, j))
                 return
             }
             seen := seen + 1
@@ -1398,12 +1481,13 @@ procedure directory_open(req: ref[Request], mutable res: ref[Response])
             refuse(res, 501)
             return
         }
-        if scaly_atomic_load_u64(&dialog_open) <> 0
+        ; (asked and taken in ONE step: of two requests that come at the
+        ; same moment both would find none open and both would open one)
+        if scaly_atomic_cas_u64(&dialog_open, 0 as u64, 1 as u64) <> 0
         {
             refuse(res, 409)
             return
         }
-        scaly_atomic_store_u64(&dialog_open, 1)
         chosen := dialog_asked()
         scaly_atomic_store_u64(&dialog_open, 0)
         if chosen.get_length() = 0
@@ -1728,11 +1812,28 @@ procedure program_folder() returns String
     self.substring(0, end)
 }
 
+; an argument that is written as an option: two hyphens and more
+function option_like(a: Slice[u8]) returns bool
+    a.length > 2 and a[0] = 45 and a[1] = 45
+
 procedure usage() returns int
 {
     print "usage: dazy-serve [--port n] [--fonts <directory>]... [--no-fonts] [--dictionary <language>=<path without .aff and .dic>]... [--hyphenation <directory of patterns>]... [--page <page-dir>] [<directory> [document [stylesheet [declaration]]]]"
     print "       dazy-serve --version"
     2
+}
+
+; an option that is none, or one that lacks what it names: said, with how
+; the program is started (a directory whose name begins with two hyphens
+; is named with a path, ./--name)
+procedure not_taken(a: Slice[u8], known: bool) returns int
+{
+    let said String(a)
+    if known
+        print "dazy: `said` names nothing: what it takes is missing"
+    else
+        print "dazy: `said` is no option"
+    usage()
 }
 
 procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
@@ -1759,6 +1860,8 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
             with_fonts := false
         else if a.equals("--version")
             version_asked := true
+        else if (a.equals("--fonts") or a.equals("--hyphenation") or a.equals("--port") or a.equals("--page") or a.equals("--dictionary")) and i >= args.length
+            return not_taken(a, true)
         else if a.equals("--fonts") and i < args.length
         {
             ; (a directory of font files, in place of the machine's)
@@ -1799,6 +1902,8 @@ procedure main(argc: int, argv: pointer[pointer[const_char]]) returns int
             dictionaries.append(named.subslice(at + 1, named.length))
             dictionaries.append("\n" as char)
         }
+        else if option_like(a)
+            return not_taken(a, false)
         else
             given.add(a)
     }

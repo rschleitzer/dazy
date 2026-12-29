@@ -239,6 +239,30 @@ if (real !== undefined) {
   check(await terms.remove(terms.made) && await file() === before, 'and taken away');
 }
 
+// ---- a term that ends its paragraph: before it, it is the term asked of ----
+{
+  const para = await saying('Its only paragraph.'), end = await core.units(para), before = await file();
+  check(await terms.make({ primary: { text: 'ending' } }, { from: { holder: para, at: end } }) && await core.parent(terms.made) === para && await core.offset(terms.made) === end, `a term at the end of a paragraph: ${terms.why}`);
+  const last = terms.made;
+  await round('a term at the end of a paragraph');
+  await editor.land(last);
+  let { focus } = await editor.selection(), here = await terms.here();
+  check(focus.holder === para && focus.at === end && here.term === last && (await terms.at_caret()).join() === String(last),
+    `the caret taken to a term that ends its paragraph is before it, and the term is found from there: ${JSON.stringify(here)}, ${await terms.at_caret()}`);
+  // (a second one behind it: the caret is taken before both, and both are found, the nearest first)
+  check(await terms.make({ primary: { text: 'ending too' } }, { from: { holder: para, at: end + 1 } }) && await core.offset(terms.made) === end + 1, `a second term at the end of a paragraph: ${terms.why}`);
+  const second = terms.made;
+  await editor.land(second);
+  ({ focus } = await editor.selection());
+  check(focus.holder === para && focus.at === end && (await terms.at_caret()).join() === [last, second].join() && (await terms.here()).term === last,
+    `two terms that end a paragraph are found from before them, the nearest first: ${await terms.at_caret()}`);
+  // (terms that stand before text are not found from before them: the caret is taken behind those)
+  const begins = await saying('Before the list.');
+  await caret(begins, 7);
+  check((await terms.at_caret()).length === 0, 'a term behind the caret with text behind it is not the term the caret is at');
+  check(await terms.remove(second) && await terms.remove(last) && await file() === before, 'and taken away');
+}
+
 // ---- in an element that takes no term: before it, in the same paragraph ----
 {
   const code = await saying('code and a  of it'), para = await core.parent(code), before = await file();

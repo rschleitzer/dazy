@@ -320,7 +320,17 @@ define Document
                 if tree.kind_of(c) <> K_TEXT
                 {
                     if declared <> DDC_ANY
+                    {
+                        ; (content declared as characters alone: the
+                        ; element is not taken, and text is all that is)
+                        let home Page.get(this as pointer[void])
+                        var said StringBuilder()
+                        said.append "e\t"
+                        said.append(tree.name_of(c))
+                        said.append "\ttext"
+                        missed := String^home(said.to_string())
                         return V_CONTENT
+                    }
                     if type_of(c) = null
                     {
                         where := c
@@ -2220,6 +2230,9 @@ define Document
         d.done := done - from
         d.top := top - from
         d.group := group
+        ; (the paragraph preferred is the document's: what an element costs
+        ; with it is worked out again when it is asked)
+        d.plain := String^host(plain)
         d
     }
 

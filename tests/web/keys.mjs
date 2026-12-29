@@ -224,10 +224,38 @@ if (failed === 0) {
   if (!at_the_foot(second.plain.description.pages, engine_dir) && second.most_notes === 0) second = { ...second, skipped: true };
   else check(second.in_note > 0 && second.note_moved > 0, `with footnotes: ${second.in_note} keys typed in a footnote, a footnote on another page behind a command ${second.note_moved} times`);
 }
+// And once more with a stylesheet that says at the foot of every page how
+// many pages the document has: what such a thing holds the pages decide
+// (an indirect sosofo), the engine runs the document twice for it and
+// keeps nothing a key could be set from. It answers a key with a status
+// that is neither 0 nor 'whole' -- and whatever is not 0 means "set the
+// document": the key is on the pages all the same, by a whole setting.
+let third = null, unpaged = '';
+if (failed === 0) {
+  const sheet = new TextDecoder().decode(files['/work/docbook.dsl']);
+  const paged = sheet.replace('center-header:', `center-footer: (general-indirect-sosofo
+      (lambda (page pages) (literal (string-append "page " (number->string page) " of " (number->string pages))))
+      (page-number) (total-node-page-numbers (current-node)))
+    center-header:`);
+  check(paged !== sheet, 'the stylesheet of the book is as this test takes it to be');
+  const with_pages = { ...files, '/work/paged.dsl': new TextEncoder().encode(paged) };
+  // (an engine that does not set such a thing says so, and sets no page)
+  const asked = new Engine(engine_module, { ...given, files: new engine_wasi.MemoryFiles(with_pages) });
+  const tried = await asked.run(['-t', 'canvas', '--origins', '-o', 'paged.json', '-d', 'paged.dsl', 'xml.dcl', 'docbook.xml']);
+  if (tried.status !== 0 || tried.stderr) unpaged = (tried.stderr.split('\n')[0] || `status ${tried.status}`).slice(0, 160);
+  else {
+    third = await round(with_pages, 'paged.dsl', Math.max(30, Math.floor(count / 5)), false);
+    const pages = third.plain.description.pages.length;
+    check(third.plain.description.pages.every((page, i) => JSON.stringify(page.ops).includes(`"${pages}"`)) && third.keeps.keys + third.keeps.settings > 2,
+      `with the number of the pages at the foot of each: every page says ${pages}; ${third.keeps.keys} keys from the pages kept, the document set whole ${third.keeps.settings} times`);
+  }
+}
+const paged_said = () => (third ? `; and with the number of the document's pages at the foot of each, which the engine keeps nothing for: ${third.count} commands, ${third.keeps.keys} keys set from the pages kept, the document set whole ${third.keeps.settings} times against ${third.plain.settings}` : '');
 if (failed) { console.log(`dazy-keys: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
+if (unpaged) console.log(`dazy-keys: SKIPPED the keys in a document whose pages say how many they are: this engine does not set it (${unpaged})`);
 if (second.skipped) {
-  console.log(`dazy-keys: PASS (${checks} checks; ${said_of(first)}; and over the book with footnotes ${said_of(second)})`);
+  console.log(`dazy-keys: PASS (${checks} checks; ${said_of(first)}; and over the book with footnotes ${said_of(second)}${paged_said()})`);
   console.log(`dazy-keys: SKIPPED the keys in footnotes at the foot of the pages: ${NO_FOOT} (one built from a dazzle of 2026-12-24 or newer does)`);
   process.exit(0);
 }
-console.log(`dazy-keys: PASS (${checks} checks; ${said_of(first)}; and with footnotes at the foot of the pages, up to ${second.most_notes} of them, ${said_of(second)} -- ${second.in_note} of the keys typed in a footnote, a footnote on another page behind a command ${second.note_moved} times)`);
+console.log(`dazy-keys: PASS (${checks} checks; ${said_of(first)}; and with footnotes at the foot of the pages, up to ${second.most_notes} of them, ${said_of(second)} -- ${second.in_note} of the keys typed in a footnote, a footnote on another page behind a command ${second.note_moved} times${paged_said()})`);

@@ -203,6 +203,10 @@ They are made for a page that is edited.
   (`%figure-title-after%`, `%table-title-after%`, `%example-title-after%`).
   Under it, the places of the page are not in the order of the document:
   whoever edits finds the place behind the picture above the title.
+- **An equation is one line, its formula and its number, and a caption
+  stands under that line**: the caption's paragraphs are set as
+  paragraphs, at the left edge (they were set inside the line of the
+  formula, in the middle, with the number alone on a line behind them).
 - **What is in a document for whoever writes it has a switch each**:
   `%show-comments%` for a `remark` and `%show-annotations%` for an
   `annotation` (both `#t`: what a page does not show cannot be edited on
@@ -990,7 +994,11 @@ generated document for every element the document type declares to a PDF
 the lines of the contents and the pages they name, references, emphasis,
 links, the outline of the PDF), and asks whether every element that takes
 text has a place on the pages, empty and with a text in it (`places.py`;
-once more for the parts of an index term with `%show-indexterms%`).
+once more for the parts of an index term with `%show-indexterms%`), and
+whether a rule makes a paragraph for an element that holds paragraphs, or
+sets a paragraph inside the line of what holds it (`paragraphs.py`: the
+mark of an element says that a paragraph was made for it, and an editor
+then takes the element for one paragraph with everything in it).
 `switches.py` sets `switches.xml` with each switch for index terms,
 annotations and remarks on and off; `more.py` sets `more.xml` -- title
 pages, numbered listings, callouts, a reference page, a bibliography, an

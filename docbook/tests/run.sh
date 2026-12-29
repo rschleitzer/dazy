@@ -31,6 +31,9 @@
 #      sheets/core.xml what they must say; the two stylesheets over the
 #      main one set it too; and sheets/places.py asks whether every
 #      element that takes text has a place on the pages, empty and filled;
+#      sheets/paragraphs.py whether a rule makes a paragraph for an
+#      element that holds paragraphs, or sets one inside the line of what
+#      holds it;
 #      sheets/stoppers.xml -- valid, and full of what a stylesheet may
 #      stumble over -- is set by all three; sheets/switches.py sets
 #      sheets/switches.xml with each switch for index terms, annotations
@@ -217,6 +220,15 @@ else
     else
       grep -v '^FAIL' "$WORK/places.txt" | sed 's/^/      /'
       while read -r line; do fail "${line#FAIL  }"; done < <(grep '^FAIL' "$WORK/places.txt")
+    fi
+    # no paragraph made in the rule of an element that holds paragraphs,
+    # and none set inside the line of what holds it: the documents for
+    # every element, and those of this directory, which have text in them
+    if python3 -I "$HERE/sheets/paragraphs.py" "$ENGINE" "$SHEETS/dazy.dsl" "$OUTFIT_DCL" "$WORK/every" "$HERE"/*.xml "$HERE"/looser/*.xml "$HERE/sheets/core.xml" "$HERE/sheets/more.xml" > "$WORK/paragraphs.txt"; then
+      sed 's/^/ok    /' "$WORK/paragraphs.txt"
+    else
+      grep -v '^FAIL' "$WORK/paragraphs.txt" | sed 's/^/      /'
+      while read -r line; do fail "${line#FAIL  }"; done < <(grep '^FAIL' "$WORK/paragraphs.txt")
     fi
     # what a switch of the stylesheets gives a place: the parts of an index term
     if python3 -I "$HERE/sheets/places.py" "$ENGINE" "$SHEETS/dazy.dsl" "$OUTFIT_DCL" "$WORK/every" --define '(define %show-indexterms% #t)' --only primary,secondary,tertiary,see,seealso > "$WORK/places.txt"; then

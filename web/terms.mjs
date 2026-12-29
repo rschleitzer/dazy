@@ -304,20 +304,35 @@ export class Terms {
     return around >= 0 ? [around] : this.#before(focus);
   }
 
-  // The index terms right before a place, side by side, the nearest
-  // first -- and for a place at the very beginning of a paragraph those
-  // that stand right before that paragraph, between it and the one
-  // before: where the caret is put when it is taken to such a term.
+  // The index terms a place stands at, side by side, the nearest first:
+  // where the caret is put when it is taken to such a term
+  // (`Editor.land`). Those right before the place -- the caret is put
+  // behind a term. Where none stands there, those from the place to the
+  // end of what holds it, if nothing else follows: a term that ends its
+  // paragraph has the caret BEFORE it and those beside it. And for a place
+  // at the very beginning of a paragraph those that stand right before
+  // that paragraph, between it and the one before.
   async #before(place) {
     const core = this.core, out = [];
+    const is_term = async unit => unit.kind === 1 && await core.name(unit.node) === this.element;
     let holder = place.holder, at = place.at;
     for (let depth = 0; depth < 8; depth++) {
       for (let k = at - 1; k >= 0 && out.length < 16; k--) {
         const unit = await core.unit(holder, k);
-        if (unit.kind !== 1 || await core.name(unit.node) !== this.element) break;
+        if (!await is_term(unit)) break;
         out.push(unit.node);
       }
-      if (out.length > 0 || at > 0) break;
+      if (out.length > 0) break;
+      if (depth === 0) {
+        const behind = [];
+        for (let k = at; behind.length <= 16; k++) {
+          const unit = await core.unit(holder, k);
+          if (unit.kind < 0 && behind.length > 0) return behind;
+          if (!await is_term(unit)) break;
+          behind.push(unit.node);
+        }
+      }
+      if (at > 0) break;
       at = await core.offset(holder);
       holder = await core.parent(holder);
       if (holder < 0 || await core.kind(holder) !== 1) break;

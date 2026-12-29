@@ -303,5 +303,36 @@ if (d) {
   }
 }
 
+// ---- a file whose lines end in two characters: a line end that comes in is one of the file's ----
+{
+  const ends = text => { const two = (text.match(/\r\n/g) ?? []).length; return { two, one: (text.match(/\n/g) ?? []).length - two }; };
+  for (const [what, lines] of [['lines that end in two characters', '\r\n'], ['lines that end in one', '\n']]) {
+    const part = first.replace(/\n/g, lines);
+    const d2 = await open({ ...three, '/work/parts/first.xml': part }, 'three.xml', 'xml.dcl');
+    if (!d2) continue;
+    await as_read(d2, `three.xml, the file of its first part with ${what}`);
+    const at = d2.paths.findIndex(path => path.endsWith('first.xml'));
+    let p = -1;
+    for (let e = 0, n = await d2.core.elements(); e < n && p < 0; e++) { const node = await d2.core.element_node(e); if (await d2.core.name(node) === 'p') p = node; }
+    // (as the Enter key in text that keeps its lines lays one: the two characters a line end is in the tree)
+    await d2.core.group();
+    if (!await d2.core.replace_text(p, 3, 3, '\r\n')) fail(`a line end into a file with ${what}: refused`);
+    const now = (await written(d2))[at], was = ends(part), has = ends(now);
+    const wanted = lines === '\r\n' ? { two: was.two + 1, one: 0 } : { two: 0, one: was.one + 1 };
+    if (has.two !== wanted.two || has.one !== wanted.one) fail(`a line end that comes into a file with ${what} is not one of the file's: ${has.two} of two characters and ${has.one} of one, where ${wanted.two} and ${wanted.one} are wanted -- ${JSON.stringify(now.slice(0, 60))}`);
+    if (now !== part.replace('The first', 'The' + lines + ' first')) fail(`a line end that comes into a file with ${what} changes more than its place: ${JSON.stringify(now.slice(0, 80))}`);
+    await d2.core.undo();
+    await as_read(d2, `a line end into a file with ${what}, taken back`);
+    // ... and in a text that was not read at all: an element that comes in with two lines
+    await d2.core.group();
+    if (!await d2.core.insert_element(p, 3, 'b') || !await d2.core.replace_text((await d2.core.unit(p, 3)).node, 0, 0, 'two\r\nlines')) fail(`an element of two lines into a file with ${what}: refused`);
+    const with_two = (await written(d2))[at];
+    const two_has = ends(with_two);
+    if (!with_two.includes('The<b>two' + lines + 'lines</b> first') || (lines === '\r\n' ? two_has.one !== 0 || two_has.two !== was.two + 1 : two_has.two !== 0 || two_has.one !== was.one + 1)) fail(`the lines of an element that comes into a file with ${what} do not end as the file's: ${JSON.stringify(with_two.slice(0, 90))}`);
+    await d2.core.undo();
+    await as_read(d2, `an element of two lines into a file with ${what}, taken back`);
+  }
+}
+
 if (failed) { console.log(`dazy-files: FAIL -- ${failed}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-files: PASS (the letter, the book and a letter of three files written as they were read; a character typed ${total} times, each one line of one file; eleven changes, each what it is in the files; an element a file of its own, and none again)`);
+console.log(`dazy-files: PASS (the letter, the book and a letter of three files written as they were read; a character typed ${total} times, each one line of one file; eleven changes, each what it is in the files; an element a file of its own, and none again; a line end that comes into a file ends as the lines of that file end, in two characters or in one)`);

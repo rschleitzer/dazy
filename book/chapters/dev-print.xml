@@ -553,15 +553,70 @@
         (<xref linkend="dev-print-lines"/>): a paragraph made while a
         node is processed in a mode is a line of the page and nobody's
         paragraph.</para>
-      <para>No test of the repository catches a new such rule: the
-        document is set, every text has its place, and the editor's test
-        types into paragraphs that are still there. The check is by
-        hand, and short. Set a document that uses the element with
-        <option>-t canvas</option> <option>--origins</option> and look at
-        the mark of the element among the <literal>marks</literal> of
-        its page: the fourth number is 1 where a paragraph was made for
-        it, and for an element that is not in
-        <code>%text-elements%</code> it must be 0.</para>
+      <para><indexterm><primary><filename>docbook/tests/sheets/paragraphs.py</filename></primary></indexterm>Held by <filename>docbook/tests/sheets/paragraphs.py</filename>,
+        which <filename>docbook/tests/run.sh</filename> runs over the
+        document made for every element and over the documents of
+        <filename>docbook/tests/</filename>. It sets each with
+        <option>-t canvas</option> <option>--origins</option> and looks
+        at the marks of the pages: the fourth number of a mark is 1 where
+        a paragraph was made for the element. That number alone does not
+        say a rule is wrong, and the check tells four cases apart for an
+        element that is not in <code>%text-elements%</code>:</para>
+      <itemizedlist>
+        <listitem>
+          <para>Its paragraph has no line of any height. That is the
+            place at the open end of a sequence of pages
+            (<xref linkend="dev-print-pages-end"/>), made in the rule of
+            a chapter, a book, an index. Nothing is set and nothing is
+            wrong.</para>
+        </listitem>
+        <listitem>
+          <para>Its paragraph has a line, and nothing in the element has
+            a paragraph of its own. An author, a copyright and a synopsis
+            are a line of their own elements, and that line is their
+            paragraph.</para>
+        </listitem>
+        <listitem>
+          <para>Its paragraph has a line, something in the element has a
+            paragraph of its own, and the mark of one of its elements
+            stands in that line. The line is made of the element's own
+            elements, and a block stands beside it: a synopsis that also
+            holds a block of information, an equation with a caption.</para>
+        </listitem>
+        <listitem>
+          <para>Its paragraph has a line that holds nothing of the
+            element, and something in it has a paragraph of its own. That
+            is the line written into the rule of an element that holds
+            paragraphs, and the check fails with the element's name.</para>
+        </listitem>
+      </itemizedlist>
+      <para>The check fails for one thing more, whatever the element: a
+        line of a paragraph of something in it stands between two lines
+        of its own paragraph. Then a block was processed inside the
+        paragraph of what holds it.
+        <xref linkend="dev-print-block-in-line"/> is the case that was
+        found so.</para>
+    </section>
+
+    <section xml:id="dev-print-block-in-line">
+      <title>A Block Is Not Processed Inside the Paragraph of What Holds It</title>
+      <para><indexterm><primary><function>displayed-equation</function></primary></indexterm><indexterm><primary>caption of an equation</primary></indexterm>The rule of an equation makes one paragraph, in the middle of
+        the measure, for the formula and the number behind it
+        (<function>displayed-equation</function> in
+        <filename>docbook/dsssl/math.dsl</filename>). An equation may
+        also hold a <tag>caption</tag>, and a caption holds paragraphs.
+        Processed with the formula, those paragraphs were set inside the
+        equation's line: in the middle as the formula is, and the number
+        stood alone on a line behind them. To the editor the caption's
+        paragraphs lay inside the paragraph of the equation. The caption
+        is therefore left out of that paragraph and processed behind it,
+        where its paragraphs are paragraphs of the page. A rule that
+        makes a paragraph for the line of an element processes in it
+        only what stands in a line; what the element holds beyond that
+        is processed before or behind the paragraph. Held by
+        <filename>docbook/tests/sheets/paragraphs.py</filename> with the
+        equation of <filename>docbook/tests/blocks.xml</filename> that
+        has a caption of two paragraphs.</para>
     </section>
 
     <section xml:id="dev-print-mode-default">
@@ -1144,6 +1199,12 @@
             <entry><filename>docbook/tests/sheets/places.py</filename></entry>
             <entry>every element that takes text has a place, empty and
               filled; once more with index terms shown</entry>
+          </row>
+          <row>
+            <entry><filename>docbook/tests/sheets/paragraphs.py</filename></entry>
+            <entry>no paragraph is made in the rule of an element that
+              holds paragraphs, and none is set inside the line of what
+              holds it</entry>
           </row>
           <row>
             <entry><filename>docbook/tests/sheets/core.py</filename> with

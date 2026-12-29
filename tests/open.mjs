@@ -28,7 +28,7 @@
 // and the directory a program was started with among those it says
 // whatever became of the list.
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, statSync, cpSync, realpathSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, statSync, cpSync, realpathSync, readdirSync, utimesSync } from 'node:fs';
 import { request } from 'node:http';
 import * as paths from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -134,6 +134,13 @@ try {
   check((await asked(a, 'GET', '/d/0123456789abcdef/tree')).status === 404 && (await asked(a, 'GET', '/d/0123456789abcdef/file/letter.xml')).status === 404
     && (await asked(a, 'GET', '/tree')).status === 404, 'a key that is none, and no key, reach nothing');
 
+  // (asked many times at once: one dialog at a time -- each is answered with the directory or told that a dialog is open, and the dialog is free again behind them)
+  {
+    const at_once = await Promise.all(Array.from({ length: 16 }, () => asked(a, 'PUT', '/open', PAGE)));
+    check(at_once.every(answer => answer.status === 200 || answer.status === 409) && at_once.some(answer => answer.status === 200) && (await asked(a, 'PUT', '/open', PAGE)).status === 200,
+      `a directory asked for sixteen times at once: ${at_once.map(answer => answer.status).join(' ')}`);
+  }
+
   // ---- by its path: for a program of this user, never for the page ----
   const by_path = `/open?path=${encodeURIComponent(two)}`;
   check((await asked(a, 'PUT', by_path, PAGE)).status === 403, 'a directory is not opened by its path without the secret');
@@ -153,6 +160,13 @@ try {
   const alone = once([]);
   check(alone.status === 0 && alone.said === `dazy: ${a}/?open`, `started alone, it says the page of what there is to open: ${alone.said}`);
   check(once([join(work, 'nowhere')]).status === 1, 'what is no directory is said to be none');
+  // (an option the program does not know, and one that lacks what it names, are no directory's name)
+  for (const [args, what] of [[['--frobnicate'], '--frobnicate is no option'], [['--frobnicate', two], '--frobnicate is no option'], [[two, '--port'], '--port names nothing'], [['--dictionary'], '--dictionary names nothing']]) {
+    const refused = once(args);
+    check(refused.status === 2 && refused.said.startsWith(`dazy: ${what}`) && refused.said.includes('usage: dazy-serve') && !refused.said.includes('http:'),
+      `"${args.join(' ').replace(two, '<directory>')}" is refused, with what is wrong and how the program is started: ${refused.status} ${refused.said.split('\n')[0]}`);
+  }
+  check((await said(a, '/desk')).directories.length === 2, 'and none of them opened anything');
 
   // ---- two directories at once, each its own ----
   check((await asked(a, 'GET', `/d/${key_two}/file/book.xml`)).status === 200 && (await asked(a, 'GET', `/d/${key_two}/file/letter.xml`)).status === 404
@@ -249,12 +263,48 @@ try {
     }
     check(lost.length === 0, `${each} programs started at once, ${rounds} times: every directory among those opened last, once -- ${lost.slice(0, 4).join('; ')}`);
     check(unlisted === 0 && left === '', `each of them says all of them, and nothing is left beside the list: ${unlisted} that did not, "${left}"`);
-    // a turn left by a program that ended with it is passed over
+    // a turn left by a program that ended with it -- one made some seconds ago -- is taken away and taken anew
     const config_of = join(work, 'together', 'config left'), dir = join(work, 'together', '0-0');
-    mkdirSync(join(config_of, 'dazy', 'directories.turn'), { recursive: true });
+    const turn = join(config_of, 'dazy', 'directories.turn');
+    mkdirSync(turn, { recursive: true });
+    const long_ago = new Date(Date.now() - 60000);
+    utimesSync(turn, long_ago, long_ago);
     const began = Date.now(), late = await started(['--port', '0', dir], { XDG_CONFIG_HOME: config_of });
     check(readFileSync(join(config_of, 'dazy', 'directories'), 'utf8') === dir + '\n' && readdirSync(join(config_of, 'dazy')).join() === 'directories' && Date.now() - began < 8000,
       `a turn nobody gave back is passed over: ${readdirSync(join(config_of, 'dazy')).join()} after ${Date.now() - began} ms`);
+    // ... by six that find it at the same moment too: every directory in the list, once
+    {
+      const config_six = join(work, 'together', 'config left by six'), dirs = [];
+      for (let i = 0; i < each; i++) dirs.push(join(work, 'together', `0-${i}`));
+      mkdirSync(join(config_six, 'dazy', 'directories.turn'), { recursive: true });
+      utimesSync(join(config_six, 'dazy', 'directories.turn'), long_ago, long_ago);
+      const programs = await Promise.all(dirs.map(d => started(['--port', '0', d], { XDG_CONFIG_HOME: config_six })));
+      const kept_now = readFileSync(join(config_six, 'dazy', 'directories'), 'utf8').split('\n').filter(l => l);
+      check(dirs.every(d => kept_now.filter(l => l === d).length === 1) && readdirSync(join(config_six, 'dazy')).join() === 'directories',
+        `six programs started at once where a turn was left: every directory among those opened last, once -- ${kept_now.length} of ${each}, beside the list "${readdirSync(join(config_six, 'dazy')).join()}"`);
+      await Promise.all(programs.map(program => stop(program.child)));
+    }
+    // A TURN THAT IS ANOTHER'S IS NOT TAKEN AWAY: while one holds it -- this test, which makes it anew again and again as programs that follow each other would --
+    // a program waits, and the turn it did not have is still there when it has gone on without it
+    {
+      const config_held = join(work, 'together', 'config held'), held = join(config_held, 'dazy', 'directories.turn');
+      mkdirSync(held, { recursive: true });
+      let holding = true, taken_away = 0;
+      const holder = (async () => {
+        while (holding) {
+          await new Promise(done => setTimeout(done, 200));
+          if (!holding) break;
+          if (!existsSync(held)) { taken_away++; mkdirSync(held, { recursive: true }); } else { const now = new Date(); utimesSync(held, now, now); }
+        }
+      })();
+      const began_held = Date.now(), waiting = await started(['--port', '0', dir], { XDG_CONFIG_HOME: config_held });
+      const waited = Date.now() - began_held;
+      holding = false;
+      await holder;
+      check(taken_away === 0 && existsSync(held) && waited > 2500, `a turn another holds is waited for and not taken away: taken away ${taken_away} times, ${existsSync(held) ? 'there' : 'gone'} after ${waited} ms`);
+      check((await said(waiting.address, '/desk')).directories.some(d => d.path === dir), 'and the program says its directory all the same');
+      await stop(waiting.child);
+    }
     // THE DIRECTORY A PROGRAM WAS STARTED WITH IS ALWAYS AMONG THOSE IT SAYS, whatever became of the list
     writeFileSync(join(config_of, 'dazy', 'directories'), join(work, 'together', '0-1') + '\n');
     const now = await said(late.address, '/desk');
@@ -279,4 +329,4 @@ if (failed > 0) {
   for (const text of failures) console.log(text);
   process.exit(1);
 }
-console.log(`dazy-open: PASS (${checks} checks: started without a directory; a directory opened through the system's dialog, its answer given, and by its path for a program that has read the secret of the one that runs -- never for a page; a directory named in a terminal handed to the program that runs; two directories open at once, each its own; the directories opened last; a directory's own settings, and what is named at the start before them; the dictionaries of the user's settings; the old way of starting; programs started at the same moment, none of their directories lost, and a program's own directory always among those it says)`);
+console.log(`dazy-open: PASS (${checks} checks: started without a directory; a directory opened through the system's dialog, its answer given, and by its path for a program that has read the secret of the one that runs -- never for a page; a directory named in a terminal handed to the program that runs; two directories open at once, each its own; the directories opened last; a directory's own settings, and what is named at the start before them; the dictionaries of the user's settings; the old way of starting; programs started at the same moment, none of their directories lost, also where a turn was left, and a turn that is held waited for and not taken away; a program's own directory always among those it says; the dialog asked for sixteen times at once; an option that is none, and one without what it names, refused with the status 2)`);

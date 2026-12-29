@@ -1406,6 +1406,21 @@ touch_any()</programlisting>
         <methodname>Session.selected</methodname> both do. A reader that
         does not ask takes the line ends of a paragraph written by hand
         for the ends of paragraphs.</para>
+      <para><indexterm><primary><methodname>Session.move_on</methodname></primary></indexterm><methodname>Session.move_on</methodname> is the third reader, for
+        a step by a word. It passes the boundary of two paragraphs and
+        then stops, and it took the line feed of a line end for that
+        boundary: a word step back from the first word of a line rested
+        between the two characters of the line end before it, and the
+        word taken away from there left a lone carriage return in the
+        file. It asks the blocks now, at the step that begins the walk
+        and at every step in it. Held by
+        <methodname>Check.test_word_over_a_line_end</methodname>: a
+        paragraph of two lines, a word step back and forward over the
+        line end, and the step at the boundary of two paragraphs, which
+        is the boundary alone as before.
+        The editor's own reader of the same number is
+        <methodname>Editor.#left</methodname>
+        (<xref linkend="dev-editor-white"/>).</para>
     </section>
 
     <section xml:id="dev-session-found-run">
@@ -1667,6 +1682,29 @@ touch_any()</programlisting>
         taken back comes to stand beside the paragraph.
         <indexterm><primary><function>test_list_names</function></primary></indexterm><function>test_list_names</function> holds it.</para>
     </section>
+
+    <section xml:id="dev-session-tab-loose">
+      <title>The Tab key leads out of every cell it leads into</title>
+      <para><indexterm><primary><methodname>Session.table_next</methodname></primary></indexterm><indexterm><primary>Tab key in the head of a table</primary></indexterm>A table is told to the session by three names: the table,
+        its row, its cell. <methodname>Session.caret_cell</methodname>
+        finds the caret's cell only in a row of that name, and every
+        command of a table begins with it. But the walk from cell to
+        cell goes by the cells: a document type may put the cells of a
+        head into an element of another name, and Shift+Tab from the
+        first cell of the first row then leads into the last cell of
+        that head, where the Tab key found no cell of a row and did
+        nothing. <methodname>Session.table_next</methodname> therefore
+        takes the caret's cell loosely where
+        <methodname>Session.caret_cell</methodname> finds none: the
+        nearest element of the cell's name around the caret, what it is
+        in as its row, and the table around that. From such a row the
+        key goes only to an element that is a cell by its name, and no
+        row comes in behind it. Nothing else takes it for a row: a row
+        or a column that comes or goes still asks
+        <methodname>Session.caret_cell</methodname>. Held by
+        <methodname>Check.test_tab_in_a_head</methodname>, in the
+        fixture's table, whose head is such an element.</para>
+    </section>
   </section>
 
   <section xml:id="dev-session-tests">
@@ -1715,8 +1753,8 @@ touch_any()</programlisting>
             <entry>The commands that go through what is not valid, and that they are not taken where what they arrive at is not valid.</entry>
           </row>
           <row>
-            <entry><function>test_tables</function>, <function>test_cals_tables</function></entry>
-            <entry>Rows and columns come and go, the Tab key, a cell that stays; the same for a table with a head, a body and a count of its columns.</entry>
+            <entry><function>test_tables</function>, <function>test_cals_tables</function>, <function>test_tab_in_a_head</function></entry>
+            <entry>Rows and columns come and go, the Tab key, a cell that stays; the same for a table with a head, a body and a count of its columns; the Tab key out of a head that is no row by its name.</entry>
           </row>
           <row>
             <entry><function>test_find</function>, <function>test_find_over_lines</function></entry>
