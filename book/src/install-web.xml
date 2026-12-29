@@ -1,0 +1,122 @@
+<chapter xml:id="install-web">
+  <title>The Editor for a Page of Your Own</title>
+  <para><indexterm significance="preferred"><primary>web archive</primary></indexterm><indexterm><primary>page of your own</primary></indexterm>The application is one page that uses the editor. Whoever
+    builds another, an application of their own in which a document is
+    edited on its pages, takes the editor as files: every release has
+    them in one archive, built and ready to be served. This chapter
+    says what the archive holds, how it is fetched, unpacked and served,
+    and where the <citetitle>User's Guide</citetitle> goes on from
+    there.</para>
+
+  <section xml:id="install-web-holds">
+    <title>What the Archive Holds</title>
+    <para>The archive is
+      <filename>dazy-<replaceable>day</replaceable>-<replaceable>commit</replaceable>-web.zip</filename>,
+      with its checksum beside it. It is the same file for every
+      system: what is in it is WebAssembly and JavaScript, and runs in
+      the browser of whoever opens your page. This is what the script
+      of the repository packs into it from the sources this book was
+      made with:</para>
+    <screen>@@exp 28-web/archive.out@@</screen>
+    <variablelist>
+      <varlistentry>
+        <term>The libraries</term>
+        <listitem>
+          <para><filename>core.wasm</filename> holds a document;
+            <filename>engine.wasm</filename> sets its pages, and is
+            dazzle built as a library;
+            <filename>dssslls.wasm</filename> is the language server
+            for DSSSL, for a page that shows a stylesheet beside its
+            pages; <filename>dazzle.wasm</filename> is the engine as
+            the whole program, which <filename>run.mjs</filename>
+            starts from a command line, under node.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The modules</term>
+        <listitem>
+          <para>JavaScript modules without dependencies beyond each
+            other. A page imports the ones it uses; <xref
+            linkend="pieces-overview"/> says what each gives and what
+            it needs.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>VERSION</filename></term>
+        <listitem>
+          <para>What the files were built from: the commits of dazy, of
+            dazzle and of the package that writes the PDF, the versions
+            of the tools, and the version of the outfit for DocBook of
+            that day.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Two things are not in it. The page of the application is the
+      application's own and comes with it (<xref
+      linkend="install-application"/>). And the outfit for DocBook is
+      not in the archive: a page that edits DocBook hands the document
+      type and the stylesheets to the editor among the files of its
+      documents, and the script of the sources lays them into a
+      directory (<xref linkend="outfit-copy-script"/>).</para>
+  </section>
+
+  <section xml:id="install-web-unpack">
+    <title>Fetching, Checking, Unpacking</title>
+    <para><indexterm><primary>checksum</primary></indexterm>Fetch the archive and the file ending in
+      <filename>.sha256</filename> from the release
+      (<uri>https://github.com/rschleitzer/dazy/releases</uri>), and
+      compare. On macOS and Linux, with the two files in one
+      directory:</para>
+    <programlisting language="sh">shasum -a 256 -c dazy-2026-12-26-4c1131c-web.zip.sha256</programlisting>
+    <para>(<command>sha256sum -c</command> where that is the command
+      the system has; in PowerShell <command>Get-FileHash</command>
+      says the checksum to compare with the file's.) The archive holds
+      its files without a directory around them, so unpack it into a
+      directory of its own:</para>
+    <programlisting language="sh">unzip dazy-2026-12-26-4c1131c-web.zip -d editor</programlisting>
+    <para>Keep the files together and under their names. The modules
+      import each other by name from the directory they lie in, and a
+      page fetches the libraries by their names.</para>
+  </section>
+
+  <section xml:id="install-web-serve">
+    <title>Serving the Files</title>
+    <para><indexterm><primary>server of static files</primary></indexterm>A page must come over HTTP: a browser loads no module from a
+      file. Any server of static files will do, as long as it sends
+      <filename>.wasm</filename> files as
+      <literal>application/wasm</literal>. Nothing in the files asks
+      another machine for anything; what a page reads and where it
+      saves is the page's own doing.</para>
+    <para>To see the files work before an application of your own
+      exists, lay a page beside them. <xref linkend="pieces-page"/> has
+      the smallest page that edits: a page of HTML, a module of some
+      forty lines, and a small document with its document type and its
+      stylesheet.</para>
+  </section>
+
+  <section xml:id="install-web-newer">
+    <title>A Newer Release</title>
+    <para>The core, the modules and the engine of one archive were
+      built against each other, and <filename>VERSION</filename> says
+      from what. Take a newer release as a whole: put all its files in
+      the place of all the old ones, and do not mix modules of two
+      releases. The modules have no version of their own and no promise
+      of compatibility written down; what a page can rely on from one
+      release to the next is said in <xref
+      linkend="pieces-stable"/>.</para>
+  </section>
+
+  <section xml:id="install-web-on">
+    <title>Where to Go On</title>
+    <para>The fourth part of the <citetitle>User's Guide</citetitle> is
+      for whoever builds such a page. <xref linkend="pieces"/> takes the
+      files of this archive to a page that edits; <xref
+      linkend="editor-api"/> lists the commands of the editor without a
+      screen, and <xref linkend="view-api"/> the view and what a page
+      listens to; <xref linkend="host"/> is about rules, fields and
+      files of an application around the editor. The same files are
+      built from the sources by one script (<xref
+      linkend="pieces-build"/>), with the tools <xref
+      linkend="dev-building"/> names.</para>
+  </section>
+</chapter>

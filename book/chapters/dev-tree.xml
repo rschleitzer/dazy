@@ -1,0 +1,645 @@
+<chapter xml:id="dev-tree">
+  <title>The Tree and Its Steps</title>
+  <para><indexterm significance="preferred"><primary><classname>Tree</classname> (the document as a tree)</primary></indexterm><indexterm><primary><filename>packages/dazy/0.1.0/dazy/Tree.scaly</filename></primary></indexterm>An engine that sets a document reads it and is done with it. An
+    editor keeps it and changes it, a thousand times and back again. The
+    document it keeps is the <classname>Tree</classname> of
+    <filename>packages/dazy/0.1.0/dazy/Tree.scaly</filename>: elements
+    and text, written only through six <firstterm>steps</firstterm>, each
+    of which answers the step that takes it back. Everything else in the
+    package stands on it. This chapter describes the tree, its steps, how
+    a place is carried through a step, how the tree is written as XML,
+    and how a document gets into it (<classname>Load</classname>, in
+    <filename>packages/dazy/0.1.0/dazy/Load.scaly</filename>). What
+    decides whether a step may be taken, and what keeps the steps for
+    undo, is the next chapter's (<xref linkend="dev-document"/>).</para>
+
+  <section xml:id="dev-tree-package">
+    <title>The Package</title>
+    <para><indexterm><primary>package (the document in Scaly)</primary><secondary>its modules</secondary></indexterm><indexterm><primary><filename>packages/dazy/0.1.0/dazy.scaly</filename></primary></indexterm>The root of the package,
+      <filename>packages/dazy/0.1.0/dazy.scaly</filename>, names what it
+      is built on and what it is made of:</para>
+    <programlisting language="scaly">package scaly 0.2.0
+package opensp 0.2.0 "github.com/rschleitzer/dazzle"
+
+define dazy
+{
+    module Tree
+    module Load
+    module Document
+    module Source
+    module Session
+    module Spell
+    module Check
+}</programlisting>
+    <para><indexterm><primary>package (the document in Scaly)</primary><secondary>what it is built on</secondary></indexterm><literal>opensp</literal> is the parser, dazzle's port of
+      OpenSP; it is found under <filename>packages/opensp/</filename>, a
+      link into a checkout of dazzle (<xref linkend="dev-building"/>).
+      The modules lie in the directory beside the root, one file each,
+      and each builds on those before it: <classname>Tree</classname>
+      knows nothing of a DTD, <classname>Load</classname> fills a tree
+      from what the parser read, <classname>Document</classname> holds
+      a tree against the DTD and keeps the history,
+      <classname>Source</classname> keeps the files
+      (<xref linkend="dev-source"/>), <classname>Session</classname> is a
+      document held open for a page (<xref linkend="dev-session"/>),
+      <classname>Spell</classname> a dictionary
+      (<xref linkend="dev-spelling"/>), and <classname>Check</classname>
+      holds the tests of all of them, which <command>scaly test</command>
+      runs (<xref linkend="dev-testing"/>).</para>
+  </section>
+
+  <section xml:id="dev-tree-nodes">
+    <title>Nodes Are Numbers</title>
+    <para><indexterm><primary>nodes of the tree</primary><secondary>as numbers</secondary></indexterm>A node is a number, a <literal>u32</literal>, and what is
+      known of a node stands at that number in the arrays of the tree.
+      There is no object for a node and no pointer to one: a step names
+      nodes by their numbers, the session hands numbers to a page, and a
+      number means the same node as long as that node lives.
+      <constant>NONE</constant> (<literal>0xFFFFFFFF</literal>) is no
+      node.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Arrays of <classname>Tree</classname></entry>
+            <entry>What stands at a node's number</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><property>kind</property></entry>
+            <entry>what the node is: <constant>K_DOCUMENT</constant>, <constant>K_ELEMENT</constant>, <constant>K_TEXT</constant>, <constant>K_FRAGMENT</constant>, or <constant>K_FREE</constant> for a number without a node</entry>
+          </row>
+          <row>
+            <entry><property>parent</property>, <property>first</property>, <property>last</property>, <property>next</property>, <property>prev</property></entry>
+            <entry>the holder the node is in, its first and last child, its neighbours: the children of a holder are a chain in both directions</entry>
+          </row>
+          <row>
+            <entry><property>name</property>, <property>attributes</property></entry>
+            <entry>of an element: the number of its name among <property>names</property>, and the first record of its attributes</entry>
+          </row>
+          <row>
+            <entry><property>text</property>, <property>length</property></entry>
+            <entry>of a text: a buffer of code points, and how many of them are the text's own</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary>nodes of the tree</primary><secondary>kinds</secondary></indexterm>There are four kinds of node. The
+      <emphasis>document</emphasis> is node 0, the one holder of the
+      document element; <methodname>Tree.make</methodname> makes it with
+      the tree. An <emphasis>element</emphasis> has a name, attributes in
+      an order, and content. A <emphasis>text</emphasis> is characters, a
+      code point each, in the content of a holder. A
+      <emphasis>fragment</emphasis> is a holder of content that is in no
+      document: what a step brings in comes in a fragment, and what it
+      takes out lies in one afterwards. <methodname>Tree.in_document</methodname>
+      says whether the node nothing holds, above a node, is node 0
+      (<methodname>Tree.root_of</methodname>).</para>
+    <para><indexterm><primary>names of elements and attributes, interned</primary></indexterm>Names are interned: <methodname>Tree.intern</methodname> gives
+      a name its number when it is first met, and the names of elements
+      and of attributes share the one list. An attribute is a record of
+      three arrays (<property>attribute_name</property>,
+      <property>attribute_value</property>,
+      <property>attribute_next</property>); the records of an element are
+      a chain in the order the attributes are written in. A value is
+      never changed in its record's place in memory: a new value is a new
+      string on the tree's page, so the string a step answered as "what
+      the value was" stays what it was.</para>
+    <para><indexterm><primary>content, normalized</primary></indexterm>Content is <emphasis>normalized</emphasis>: no text in a
+      holder is empty, and no two texts stand side by side.
+      <methodname>Tree.check</methodname> is the tree's own word on
+      itself: 0 where the chains agree in both directions, every node
+      that has a parent is in that parent's chain, only elements and
+      texts are held, and the content is normalized; else a negative
+      number that says which of these failed first. The tests call it
+      after every step they draw.</para>
+  </section>
+
+  <section xml:id="dev-tree-places">
+    <title>Places Are a Holder and an Offset in Units</title>
+    <para><indexterm significance="preferred"><primary>units (of the content of a holder)</primary></indexterm><indexterm><primary>places in a document</primary><secondary>as a holder and an offset</secondary></indexterm>A place in a document is a holder and an offset in the content
+      of that holder, counted in <firstterm>units</firstterm>: every
+      character of a text of the holder's own counts one, every child
+      element one. Offset 0 is before everything,
+      <methodname>Tree.units</methodname> of the holder behind
+      everything, and between two child elements that touch there is
+      exactly one offset. A step says where it acts in the same way: a
+      holder, <property>from</property> and <property>to</property>.
+      <methodname>Tree.offset_of</methodname> is the offset at which a
+      child begins in its parent.</para>
+    <para>The paragraph
+      <literal>&lt;p&gt;Hello, &lt;b&gt;world&lt;/b&gt;!&lt;/p&gt;</literal>
+      has nine units: seven characters, the element
+      <tag>b</tag>, one character. The place before "w" is not in the
+      paragraph at all; it is offset 0 of the <tag>b</tag>. That an
+      offset never reaches into a child is what makes a range of units
+      a run of whole children and pieces of the holder's own text, which
+      is all a step ever moves.</para>
+    <para>A character is a code point. A page that counts in UTF-16, as
+      JavaScript does, converts where it hands an offset over; that is
+      the library's business (<xref linkend="dev-core"/>).</para>
+  </section>
+
+  <section xml:id="dev-tree-building">
+    <title>Building Outside the Document</title>
+    <para><indexterm><primary>building content outside the document</primary></indexterm><indexterm><primary>fragments</primary></indexterm>What is to come into a document is built first, detached:
+      <methodname>Tree.element</methodname> makes an element of a name
+      without content, <methodname>Tree.element_like</methodname> one
+      with the name of another, <methodname>Tree.fragment</methodname> a
+      fragment; <methodname>Tree.add_text</methodname> (UTF-8),
+      <methodname>Tree.add_characters</methodname> (code points) and
+      <methodname>Tree.add_node</methodname> put text and elements at the
+      end of a detached holder. Building is no step. It answers no
+      inverse, and all three refuse a holder that is in the document.
+      <methodname>Tree.add_node</methodname> also refuses an element that
+      is held already, and one that the holder is in.</para>
+  </section>
+
+  <section xml:id="dev-tree-steps">
+    <title>The Six Steps</title>
+    <para><indexterm significance="preferred"><primary><classname>Step</classname> (the record of a step)</primary></indexterm><indexterm><primary>steps of the tree</primary><secondary>the six kinds</secondary></indexterm>Each step changes the tree and answers its inverse, a
+      <classname>Step</classname> that, taken, leaves the tree as it was.
+      A step that cannot be taken answers a refusal and changes
+      nothing.</para>
+    <informaltable>
+      <tgroup cols="3">
+        <thead>
+          <row>
+            <entry>Step</entry>
+            <entry>What it does</entry>
+            <entry>Its inverse</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><methodname>Tree.replace</methodname><indexterm><primary><methodname>Tree.replace</methodname></primary></indexterm> (holder, from, to, fragment)</entry>
+            <entry>The units from..to of the holder and the content of the fragment change places. Typing, erasing, putting in.</entry>
+            <entry>a replace with the same fragment, over what came in</entry>
+          </row>
+          <row>
+            <entry><methodname>Tree.split</methodname><indexterm><primary><methodname>Tree.split</methodname></primary></indexterm> (element, at, second)</entry>
+            <entry>The content of the element from <literal>at</literal> on moves into <literal>second</literal>, a detached element of the same name without content, which becomes its next sibling.</entry>
+            <entry>join</entry>
+          </row>
+          <row>
+            <entry><methodname>Tree.join</methodname><indexterm><primary><methodname>Tree.join</methodname></primary></indexterm> (element)</entry>
+            <entry>The content of the next sibling, an element of the same name, moves to the end of the element; the sibling is detached, with its attributes.</entry>
+            <entry>split, with that sibling as the second</entry>
+          </row>
+          <row>
+            <entry><methodname>Tree.wrap</methodname><indexterm><primary><methodname>Tree.wrap</methodname></primary></indexterm> (holder, from, to, wrapper)</entry>
+            <entry>The units from..to of the holder move into <literal>wrapper</literal>, a detached element without content, which takes their place.</entry>
+            <entry>unwrap</entry>
+          </row>
+          <row>
+            <entry><methodname>Tree.unwrap</methodname><indexterm><primary><methodname>Tree.unwrap</methodname></primary></indexterm> (element)</entry>
+            <entry>The content of the element takes its place; the element is detached, with its attributes.</entry>
+            <entry>wrap, with that element as the wrapper</entry>
+          </row>
+          <row>
+            <entry><methodname>Tree.attribute</methodname><indexterm><primary><methodname>Tree.attribute</methodname></primary></indexterm> (element, name, value or none, index)</entry>
+            <entry>Sets, changes or removes an attribute; a new one is put at <literal>index</literal> among the element's attributes (0 the first; beyond the last, behind it).</entry>
+            <entry>attribute, with what was and where it stood</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Split, join, wrap and unwrap say nothing a replace could not.
+      They are steps of their own because they keep every node its
+      number: what stood in a paragraph before it was split is the same
+      node after, and whoever holds a place in it, or a page that knows
+      it by its number, need not learn anything new. A replace that took
+      the second half of a paragraph out and put a new paragraph in would
+      have made new nodes of all of it.</para>
+    <para>A step is written as one record, whatever its kind, so that it
+      can be kept, handed on and taken later with
+      <methodname>Tree.apply</methodname><indexterm><primary><methodname>Tree.apply</methodname></primary></indexterm>:</para>
+    <programlisting language="scaly">define Step
+(
+    var kind: int        ; S_REPLACE ... S_ATTRIBUTE, or S_REFUSED
+    var node: u32        ; the holder or the element
+    var from: u32        ; an offset; of a refusal, the reason
+    var to: u32
+    var other: u32       ; the fragment, the second element, the wrapper
+    var name: u32        ; of an attribute
+    var index: u32
+    var has_value: bool
+    var value: String
+)</programlisting>
+    <para><indexterm><primary>steps of the tree</primary><secondary>refused</secondary></indexterm>A refusal is a step of the kind <constant>S_REFUSED</constant>
+      whose <property>from</property> says why:
+      <constant>R_NODE</constant> (no such node, or not of the kind the
+      step takes), <constant>R_RANGE</constant> (an offset beyond the
+      content), <constant>R_ATTACHED</constant> (a node that must be
+      detached is not, or has content), <constant>R_INSIDE</constant> (a
+      holder inside what is to go into it), <constant>R_NAME</constant>
+      (two elements that must have one name have two),
+      <constant>R_SIBLING</constant> (no next sibling to join, or no
+      parent) and <constant>R_STEP</constant> (no such step). The
+      document adds two reasons of its own to these, for validity and
+      for protection (<xref linkend="dev-document"/>).</para>
+    <section xml:id="dev-tree-steps-inside">
+      <title>How a Step Is Taken</title>
+      <para><indexterm><primary><methodname>Tree.cut</methodname></primary></indexterm><indexterm><primary><methodname>Tree.seam</methodname></primary></indexterm>All six are made of four small procedures that only steps
+        call. <methodname>Tree.cut</methodname> answers the child of a
+        holder that begins at an offset, and where the offset lies inside
+        a text it cuts that text in two there: the tail becomes a new
+        text node. <methodname>Tree.move</methodname> takes a run of
+        siblings out of one holder and puts it into another
+        (<methodname>Tree.unlink</methodname>,
+        <methodname>Tree.link</methodname>).
+        <methodname>Tree.seam</methodname> makes one text of two that
+        have come to stand side by side: the second goes into the one
+        before it and is unlinked. A replace, for one, checks its
+        arguments, cuts the holder at <literal>to</literal> and at
+        <literal>from</literal>, moves the range to the end of the
+        fragment and what the fragment held into the gap, and seams the
+        two joints. Its answer is a replace of the same holder and the
+        same fragment over <literal>from</literal> to
+        <literal>from</literal> plus the units that came in.</para>
+      <para>Every step checks everything it will rely on before it
+        changes anything. That is why a refusal can promise that nothing
+        changed, and why the document above can take a step first and
+        look at the result afterwards.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-tree-map">
+    <title>A Place Carried Through a Step</title>
+    <para><indexterm significance="preferred"><primary><methodname>Tree.map</methodname></primary></indexterm><indexterm><primary>places in a document</primary><secondary>carried through a step</secondary></indexterm>A caret is a place, and a place must survive the steps taken
+      around it. <methodname>Tree.map</methodname> takes a step as it was
+      asked, the inverse it answered, and a place of the document as it
+      was <emphasis>before</emphasis> the step, and makes of it the place
+      it is now:</para>
+    <programlisting language="scaly">procedure map(this: ref[Tree], s: Step, inverse: Step,
+    mutable node: ref[u32], mutable offset: ref[u32], behind: bool)</programlisting>
+    <para>A place behind a replace in the same holder moves by what came
+      and went; one in the second half of an element that was split is
+      in the second element, less the offset of the split; one in an
+      element that was unwrapped is in its parent. A place
+      <emphasis>inside</emphasis> what a replace took out is where that
+      was taken out.</para>
+    <para><indexterm><primary><literal>behind</literal> (which side a place takes)</primary></indexterm>Some places are ties: exactly where content came in, exactly
+      where an element was split, exactly where a wrapper without
+      content was put. <literal>behind</literal> decides them: the place
+      stays before what came, or goes behind it. A caret that types
+      wants to end up behind its own text; the beginning of a selection
+      wants to stay before text put in at it. The session keeps that
+      choice with every place it carries
+      (<xref linkend="dev-session"/>).</para>
+    <para>The inverse is needed because a step does not say all that
+      happened: how many units came in with a replace is in the answer
+      (<literal>inverse.to - inverse.from</literal>), and so is the
+      second element a join detached. A step that is taken back is
+      mapped the same way, with the two records in the other
+      order.</para>
+  </section>
+
+  <section xml:id="dev-tree-xml">
+    <title>The Tree Written as XML</title>
+    <para><indexterm><primary><methodname>Tree.xml</methodname></primary></indexterm><indexterm><primary>XML, written from the tree</primary></indexterm><methodname>Tree.xml</methodname> writes a node:
+      an element with its attributes in their order and its content, an
+      element without content as an empty-element tag, a text with
+      <literal>&amp;</literal>, <literal>&lt;</literal> and
+      <literal>&gt;</literal> as references, a holder as its content
+      (<methodname>Tree.write</methodname>,
+      <methodname>Tree.write_open</methodname>,
+      <methodname>Tree.write_close</methodname>,
+      <methodname>Tree.write_text</methodname>). In an attribute's value
+      <literal>&amp;</literal>, <literal>&lt;</literal> and the quotation
+      mark are references. This is the document as the engine is given
+      it to set, and what every test compares; the document as its
+      <emphasis>files</emphasis>, with the comments, entities and line
+      breaks the tree has not, is written by
+      <classname>Source</classname> with the same small procedures
+      (<xref linkend="dev-source"/>).</para>
+    <para><indexterm><primary>line ends</primary><secondary>in the tree</secondary></indexterm>One thing is not as it looks. The end of a line in a file is
+      two characters to the parser, the end of a record
+      (<literal>0x0D</literal>) and the start of the next
+      (<literal>0x0A</literal>), and both are in the tree, as two units.
+      <methodname>Tree.write_text</methodname> writes the pair as the one
+      line end it was read from. One of the two alone, which a file has
+      only as a character reference, is written as a reference again
+      (<literal>&amp;#13;</literal>, <literal>&amp;#10;</literal>). What
+      is written is so read back as the same tree
+      (<xref linkend="dev-tree-line-ends"/>).</para>
+  </section>
+
+  <section xml:id="dev-tree-memory">
+    <title>Memory, and Numbers Given Out Again</title>
+    <para><indexterm><primary>memory</primary><secondary>of the tree</secondary></indexterm><indexterm significance="preferred"><primary><methodname>Tree.copy_to</methodname></primary></indexterm>Everything of a tree lies on the page the tree was made on (a
+      <classname>Page</classname> of Scaly's memory: a region that gives
+      nothing back but itself). So a long session leaves things behind:
+      the tail a cut made and a seam dropped again, the buffer a text
+      has outgrown, the record of a value an attribute had, the content
+      a step took out long ago that no undo reaches any more. None of it
+      is freed one by one.</para>
+    <para>It all goes at once when the tree is copied to a new page and
+      the old page is given back. <methodname>Tree.copy_to</methodname>
+      takes the new page and a list that says, for every number, whether
+      its node is alive. A live node is written into the copy at the
+      same number, with its place in its chain, its attributes and its
+      characters. Every other number is free in the copy:
+      <constant>K_FREE</constant> in <property>kind</property> and on the
+      list <property>free</property>, from which
+      <methodname>Tree.node</methodname> gives numbers out again before
+      it makes new ones (<methodname>Tree.free_numbers</methodname> says
+      how many wait). Which nodes are alive is not the tree's to know;
+      the document says it, by its history
+      (<xref linkend="dev-document-long"/>).</para>
+  </section>
+
+  <section xml:id="dev-tree-load">
+    <title>A Document Read Into the Tree</title>
+    <para><indexterm significance="preferred"><primary><classname>Load</classname></primary></indexterm><indexterm><primary><filename>packages/dazy/0.1.0/dazy/Load.scaly</filename></primary></indexterm><indexterm><primary>parser (dazzle's port of OpenSP)</primary><secondary>reading a document</secondary></indexterm>The parser is not dazy's. <methodname>Load.parse</methodname>
+      hands dazzle's parser a page, an SGML declaration (or none), the
+      name of a coding system as the parser's
+      <envar>SP_ENCODING</envar> takes it (<literal>"XML"</literal>: what
+      the XML declaration says, UTF-8 without one), and the path of the
+      document, and gets back the parser's state
+      (<methodname>Parser.parse_document_to_state</methodname>): the run
+      of events it read, the DTD, the concrete syntax. What the parser
+      has to say of the document it has said on the standard error, and
+      <literal>get_n_errors</literal> counts it.</para>
+    <para><indexterm><primary><methodname>Load.fill</methodname></primary></indexterm><methodname>Load.fill</methodname> makes the tree of that
+      run. A start tag becomes an element, built detached and added to
+      the element open above it; a run of data (the events of the kinds
+      <constant>LEV_DATA</constant> and <constant>LEV_SDATA</constant>)
+      becomes text at the end of the open element; an end tag closes it.
+      The document element is put into a fragment and comes into node 0
+      by the one replace <methodname>Load.fill</methodname> takes, on the
+      tree alone: nothing of the reading is in any history. It answers
+      false for a parse without a document element.</para>
+    <para>Two things about what it reads are decisions. Only the
+      attributes the document <emphasis>specifies</emphasis> become
+      attributes of the tree, not those the DTD defaults: what is written
+      again must not have grown attributes nobody wrote. And they are
+      added as the parser lists them, which is the order of their
+      declaration and not the order of the start tag
+      (<xref linkend="dev-document-declared-order"/>).</para>
+    <para><indexterm><primary>comments and processing instructions, not in the tree</primary></indexterm>What a document has beside elements and text is not in the
+      tree: comments, processing instructions, the marked sections and
+      entity references its text came from, the white space between a
+      tag and its attributes. It is in the files, which
+      <classname>Source</classname> keeps beside the tree. One kind of
+      processing instruction is read here all the same:
+      <methodname>Load.hints</methodname><indexterm><primary><methodname>Load.hints</methodname></primary></indexterm>
+      gathers those of the prolog whose target is <literal>ed</literal>
+      or begins with <literal>ed-</literal>, a line each, up to the
+      first start tag. They are what a document type says to whoever
+      edits its documents (<xref linkend="hints"/>,
+      <xref linkend="dev-hints"/>).</para>
+    <para>The parser's state stays on the page it was made on for as
+      long as the document is open, because its DTD is what every step
+      is held against. The tree lies on another page, so that it can be
+      copied and its page given back without the DTD moving
+      (<methodname>Session.open</methodname> makes both;
+      <xref linkend="dev-session"/>).</para>
+  </section>
+
+  <section xml:id="dev-tree-must">
+    <title>What Must Hold</title>
+
+    <section xml:id="dev-tree-inverse">
+      <title>A step answers the step that takes it back, to the character of the XML</title>
+      <para><indexterm><primary>steps of the tree</primary><secondary>and their inverses</secondary></indexterm><indexterm><primary>inverse of a step</primary></indexterm>A run of steps and the run of their inverses, last first,
+        leave the document as it was: the same XML, and a tree that
+        <methodname>Tree.check</methodname> finds whole. And the inverse
+        of an inverse is the step again. Undo, redo, a command that
+        gives up half way, and a step the DTD refuses after it was taken
+        all rest on nothing else.</para>
+      <para>So the answer of a step must carry everything the way back
+        needs and the step did not say: the offset a join joined at, the
+        node it detached, the place an attribute stood at among the
+        others and the value it had. A step that is changed, or a new
+        one, is right when its answer applied gives the XML from before
+        and when that answer's answer applied gives the XML from after;
+        an attribute that comes back at the end of the list instead of
+        where it stood is a file that differs for nothing.
+        <function>test_steps</function><indexterm><primary><function>test_steps</function></primary></indexterm>
+        holds each step against the XML it must leave;
+        <function>test_random_steps</function><indexterm><primary><function>test_random_steps</function></primary></indexterm>
+        draws steps by chance, twenty seeds of four hundred rounds, takes
+        each back and again to the same XML, and at the end takes all of
+        them back to the document it began with.</para>
+    </section>
+
+    <section xml:id="dev-tree-refusal">
+      <title>A step that is refused has changed nothing</title>
+      <para><indexterm><primary>steps of the tree</primary><secondary>checked before they change anything</secondary></indexterm>Every check of a step stands before its first change: the
+        kinds of the nodes, that what must be detached is detached and
+        empty, that the holder is not inside what is to go into it, the
+        range. Whoever asks a step need not look first whether it can be
+        taken, and need not repair anything when it could not. A check
+        added behind a <methodname>Tree.cut</methodname> would leave a
+        text cut in two, which is a tree that is not normalized, in a
+        step that said it did nothing.</para>
+    </section>
+
+    <section xml:id="dev-tree-numbers">
+      <title>An element keeps its number through every step; a text does not</title>
+      <para><indexterm><primary>nodes of the tree</primary><secondary>which keep their numbers</secondary></indexterm>The number of an element is good for as long as the element
+        is in the document or in a step that can still be taken back or
+        again. The session, the page and the engine's answers all name
+        elements across steps and rely on it. The number of a
+        <emphasis>text</emphasis> is good for nothing beyond the moment:
+        a cut makes a new node of a text's tail, a seam drops a node,
+        and a text taken back by an inverse may be another node than it
+        was. That is why a place is a holder and an offset in units and
+        never a text node and an index into it
+        (<xref linkend="dev-tree-places"/>), and why nothing outside
+        this file keeps the number of a text.</para>
+      <para>A step that would rebuild elements instead of moving them
+        breaks the first half of the rule without any test of the XML
+        noticing; the places and the origins of a page would notice.
+        <function>test_random_places</function><indexterm><primary><function>test_random_places</function></primary></indexterm>
+        maps places through steps drawn by chance: the place is a place
+        of the document after the step, through a step that moves no
+        text it has the same text before it, and mapped back through
+        the inverse it is the place it was, but for the places a step
+        folds into one.</para>
+    </section>
+
+    <section xml:id="dev-tree-handed">
+      <title>A node handed to a step belongs to the history from then on</title>
+      <para><indexterm><primary>fragments</primary></indexterm>The fragment of a replace holds, after the step, what the
+        step took out, and the inverse names that same fragment to bring
+        it back. The second element of a split comes back detached from
+        a join, with its attributes, and waits in the answer for the
+        next split; a wrapper likewise. These nodes are detached, so the
+        building procedures would take them: text can be added to such a
+        fragment, an attribute set on such an element by
+        <methodname>Tree.attribute</methodname> directly. Nothing
+        refuses it, and the next undo puts into the document what was
+        never there.</para>
+      <para>So: a fragment, a second element or a wrapper is made fresh
+        for the step it is for, and is not touched again by whoever made
+        it. A command that needs the same content twice builds it
+        twice.</para>
+    </section>
+
+    <section xml:id="dev-tree-only-steps">
+      <title>What is in the document changes through a step and through nothing else</title>
+      <para><indexterm><primary>steps of the tree</primary><secondary>the only way to change the document</secondary></indexterm><methodname>Tree.link</methodname>,
+        <methodname>Tree.unlink</methodname>,
+        <methodname>Tree.move</methodname>,
+        <methodname>Tree.put_character</methodname>,
+        <methodname>Tree.cut</methodname> and
+        <methodname>Tree.seam</methodname> are the steps' own tools and
+        are called by nothing else on a node that is in the document;
+        the building procedures refuse such a holder by themselves. A
+        change made past the steps has no inverse, is in no history, is
+        not looked at by the DTD, and is not told to anything that
+        follows the document: the places the session carries, the words
+        it keeps for the spelling, the files, what it says to the
+        engine of a change (<xref linkend="dev-session"/>). The one
+        mutation the package makes that is no step is the copy to a
+        fresh page, and the session says for it, by hand, that
+        everything may be another
+        (<xref linkend="dev-document-long"/>).</para>
+    </section>
+
+    <section xml:id="dev-tree-normal">
+      <title>No text is empty and no two texts stand side by side</title>
+      <para><indexterm><primary>content, normalized</primary></indexterm>The offsets of a holder are only then one for every place.
+        Two texts side by side would be written as the same XML and
+        would still be two children, and a walk from child to child
+        (which is how the automaton of a content model is run, how units
+        are counted, how the files are written) would meet text twice
+        where the parser, reading the document again, meets it once.
+        Every step that can bring two texts together seams the joints
+        it made, both of them, and a step that empties a text leaves no
+        node of it in the chain. <methodname>Tree.check</methodname>
+        answers -2 for an empty text that is held and -6 for two texts
+        that touch.</para>
+    </section>
+
+    <section xml:id="dev-tree-line-ends">
+      <title>A line end of the file is two characters of the tree and is written as one</title>
+      <para><indexterm><primary>line ends</primary><secondary>two units, written as one</secondary></indexterm>A text read from a file that has
+        <literal>one</literal>, a line end and <literal>two</literal> in
+        it holds <literal>0x0D 0x0A</literal> between the two words. An
+        offset counts both. Whatever counts characters of a text beside
+        the tree, in the XML or on a page, counts one where the tree
+        counts two: the session's steps of a caret, its finding of a
+        text and its counting of what was typed all know it
+        (<xref linkend="dev-session"/>), and so does the scanner that
+        reads places out of the XML for the index
+        (<xref linkend="dev-index"/>). On the way out
+        <methodname>Tree.write_text</methodname> must write the pair as
+        one line end and a lone one as a reference; written otherwise,
+        a document read again has another tree than the one that was
+        written, and every test that reads a written document with a
+        second session fails.
+        <function>test_line_ends</function><indexterm><primary><function>test_line_ends</function></primary></indexterm>
+        holds a text with a line end, a lone <literal>&amp;#13;</literal>
+        and a lone <literal>&amp;#10;</literal>: written as it was read,
+        and read again as the same.</para>
+    </section>
+
+    <section xml:id="dev-tree-free">
+      <title>A number is given out again only by a copy, and what is alive is closed</title>
+      <para><indexterm><primary>nodes of the tree</primary><secondary>numbers given out again</secondary></indexterm>On one page a number is never used twice: a node that was
+        detached keeps its number for ever, because a step somewhere may
+        still name it. Only <methodname>Tree.copy_to</methodname> frees
+        numbers, those of the nodes its caller did not name as alive.
+        The list it is given must be <emphasis>closed</emphasis>: with a
+        node its parent and everything in it. The copy writes the chains
+        as they are, and a live node whose neighbour was left out would
+        point at a number that is free and will be another node
+        soon.</para>
+      <para>For whoever holds a tree this means: across a copy, the
+        number of a node that is in no document and in no step that was
+        kept is the number of nothing, and later of something else. A
+        number is not kept across it outside the history.
+        <function>test_long_session</function><indexterm><primary><function>test_long_session</function></primary></indexterm>
+        copies a document every two hundred groups of steps, sixty
+        times, holds the copy against the original each time, and holds
+        that the bytes alive and the numbers given out stop
+        growing.</para>
+    </section>
+
+    <section xml:id="dev-tree-mirrored">
+      <title>The parser's kinds of event are said again in <classname>Load</classname></title>
+      <para><indexterm><primary>parser (dazzle's port of OpenSP)</primary><secondary>constants said again</secondary></indexterm>A constant of another package does not come with
+        <literal>use</literal>. <filename>packages/dazy/0.1.0/dazy/Load.scaly</filename>
+        therefore defines the parser's kinds of event it reads under
+        names of its own (<constant>LEV_START_ELEMENT</constant> 0,
+        <constant>LEV_END_ELEMENT</constant> 1,
+        <constant>LEV_DATA</constant> 2, <constant>LEV_PI</constant> 3,
+        <constant>LEV_SDATA</constant> 9), as the parser's
+        <literal>Event</literal> numbers them. A parser that numbers
+        them otherwise is read without a message and wrongly: start
+        tags taken for text, or nothing read at all. Where the pinned
+        dazzle is raised (<xref linkend="dev-release"/>) and its events
+        changed, these five lines change with it;
+        <function>test_load</function><indexterm><primary><function>test_load</function></primary></indexterm>,
+        which reads a letter and holds the tree's XML against it, fails
+        at once if they did not.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-tree-tests">
+    <title>The Tests That Hold It</title>
+    <para><indexterm><primary><filename>packages/dazy/0.1.0/dazy/Check.scaly</filename></primary><secondary>tests of the tree</secondary></indexterm>The tests of the tree are the first functions of
+      <filename>packages/dazy/0.1.0/dazy/Check.scaly</filename> and need
+      nothing but the package; <filename>tests/run.sh</filename> runs
+      them with all the others.</para>
+    <variablelist>
+      <varlistentry>
+        <term><function>test_steps</function></term>
+        <listitem>
+          <para>A small document built by hand
+            (<function>sample</function>), and each kind of step taken
+            once, held against the XML it must leave and taken back:
+            typing before an element, erasing across one, a split in the
+            middle of a text and its join, a wrap and its unwrap, two
+            attributes set, one changed, one removed. Then refusals,
+            which change nothing.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_random_steps</function></term>
+        <listitem>
+          <para>Steps drawn by chance
+            (<function>random_steps</function>; <function>draw</function>
+            is a generator that gives the same run of numbers at every
+            run, so a failure says its seed and round and happens
+            again). After each step that was taken the tree is whole,
+            the step is taken back and again to the same XML, and the
+            inverses of all of them leave the document the run began
+            with. A run in which fewer than a quarter of the steps were
+            taken fails too: it would hold little.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_random_places</function></term>
+        <listitem>
+          <para><methodname>Tree.map</methodname>, as described under
+            <xref linkend="dev-tree-numbers"/>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_load</function>, <function>test_line_ends</function></term>
+        <listitem>
+          <para>A document with a DTD in its prolog, written to a file
+            and read by the parser: the tree's XML is the document
+            without the white space between its elements' tags that the
+            DTD lets the parser drop; and line ends, as above.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_long_session</function>, <function>test_large_copy</function></term>
+        <listitem>
+          <para>The copy to a fresh page, together with the history that
+            decides what is alive; both are the document's as much as
+            the tree's (<xref linkend="dev-document-tests"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>A change to a step is held by these and, further up, by every
+      test that takes steps through a session; the random tests of the
+      next chapter draw the same six steps against a DTD.</para>
+  </section>
+</chapter>

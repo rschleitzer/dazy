@@ -54,8 +54,9 @@ it listens on this machine alone.
 - **What is installed, and where**: everything under `~/.dazy` (Windows:
   `%USERPROFILE%\.dazy`; `DAZY_PREFIX` names another place) -- `app/` is
   the archive of the release as it unpacks (the program `dazy-serve`, the
-  page with the engine and the outfit for DocBook, the licences, `VERSION`),
-  `bin/dazy` the command. Nothing else is written: the installer SAYS the
+  page with the engine, the outfit for DocBook and the handbooks -- the
+  three books of The dazy Book as pages, which *help* in the page and the
+  key F1 open --, the licences, `VERSION`), `bin/dazy` the command. Nothing else is written: the installer SAYS the
   line that puts `dazy` on the `PATH`. What the program keeps for you -- the
   directories opened last -- lies in `~/.config/dazy` (Windows:
   `%APPDATA%\dazy`).
@@ -100,8 +101,14 @@ it listens on this machine alone.
 
 A release also holds the editor for a web page of your own
 (`dazy-<day>-<commit>-web.zip`: the core, the modules, the engine they
-were built against, the language server for DSSSL) and The dazy Book as a
-PDF.
+were built against, the language server for DSSSL) and The dazy Book, its
+three books as a PDF each: `-install.pdf`, `-user.pdf`, `-developer.pdf`.
+
+All of this, and what follows it -- what the program keeps and reads for
+you, dictionaries, hyphenation patterns, fonts, a newer release, taking
+dazy away, the archive for a web page --, is the subject of the first of
+those books, *Installation* (`book/chapters/install-*.xml`; see *The
+book*).
 
 ## What is here
 
@@ -914,6 +921,53 @@ memory, by the address of the program, and gone with another port; and
 the real dialog was never driven by a test -- its answer is given there
 (`DAZY_DIALOG`).
 
+**The handbooks are in the application.** A build lays the three books of
+The dazy Book beside the page as pages of HTML (`app/build.sh`:
+`book/tools/set.sh html` into `page/help/`), and the page has an entry for
+them: *help* in the first row of its bar, the key F1, and, where no
+directory is open and the page has no bar, a line under what there is to
+open. They open in a tab of their own, read from the program on this
+machine and not from the web, and the keys stay where they were. THEY OPEN
+AT THE CHAPTER ABOUT WHERE ONE IS: the part of the page that has the keys
+-- the stylesheet beside the pages, the index, the bar a text is found
+with --, else the part the pointer rests on (so the structure too, which
+never has the keys: a click on a row leaves them in the text), else a
+panel that was asked for (the index, the stylesheet; that the structure is
+shown says nothing, a wide window begins with it), and at their first
+page else; with nothing open yet, at the chapter on starting the
+application. Which place is which page is said in ONE table (`PLACES` in
+`app/page/help.mjs`: IDs of the books, a section behind a `#`), and
+`tests/help.mjs`, in `tests/app.sh`, holds every line of it against the
+books of the tree and against the pages of the build -- a chapter given
+another ID fails a test, not a click. The program hands the pages out as
+it hands out its page; no route was added, and a file `help/index.html`
+of a directory that is open is that directory's as ever. The pages of a
+set in another language lie under `page/help/<language>/` under the same
+names, `page/help/help.json` says which languages there are, and the page
+opens the handbooks in the first language the browser asks for that is
+there, in English else. THE PDFs are not in an archive: the first page of
+the handbooks of a release, and the first page of each book, lead to the
+three files that hang on that very release (`DAZY_HELP_PDFS` of the build;
+`tools/release.sh` names its own and looks for the three addresses in what
+it built), and a build that is no release names none. The engine that
+sets the pages is the program `DAZZLE` names, else the engine the build
+has anyway, run under node (`dazzle.wasm` with dazzle's `run.mjs`): the
+same pages, byte for byte, in 3.5 s and in 5 s for the 77 pages of today.
+A build that cannot set them -- no node that starts and no `DAZZLE`, no
+python3, a book the engine says an error of -- says so in one line and
+goes on: its page has no entry, and the key is the browser's.
+`DAZY_HELP=no` leaves them out on purpose. Driven in a Chrome without a
+window: the entry and the key from a document, with the keys in the
+index and in the stylesheet, with the pointer on the structure, from the
+bar to find with and from the page of what there is to open; the search
+of the handbooks in their tab; a browser that asks for German at a page
+that has the pages twice; a build without them. Not here: help for the
+element the caret is in, for a button or for a message of the bar; the
+handbooks in German (there is no German set yet, and where the PDFs of a
+second language hang no release says); the PDFs of a build that is no
+release; the handbooks on the pages to try dazy on (their page is the
+application's without a program, and its entry stays hidden).
+
 A file that changes in the directory while its document is open -- another
 hand wrote it, a program did -- is noticed and taken in: when the window
 gets the keys again, and every two seconds while it is seen (the files are
@@ -1105,7 +1159,8 @@ is another draws every page anew at the next turn, and so does
 that says nothing, over an observer of what is in sight that it must not
 ask: every page drawn and said, every page anew at another scale,
 `on_change` after each of five keys that are not waited for, the key with
-Alt the key without it -- and each against a view that sets the option.
+Alt the key without it, the Tab key left to the page it is in -- and each
+against a view that sets the option (`tab_stays` for the last).
 
 And not the whole book is set for a key. The engine is kept as dazzle's
 `Session` keeps it: the stylesheet is read once; the pages are said one
@@ -1825,7 +1880,7 @@ that are other, for a key set from the pages kept, and -- if it has
 ```sh
 tests/run.sh        # needs an installed Scaly, and dazzle's package opensp
 tests/web.sh        # also node and a wasi-sdk, and a dazzle to build the engine from
-tests/app.sh        # the same: the program of app/ started at a directory, and what its page does there; directories opened; the outfit for DocBook laid into one
+tests/app.sh        # the same: the program of app/ started at a directory, and what its page does there; directories opened; the outfit for DocBook laid into one; the handbooks handed out
 ```
 
 The package `opensp` is dazzle's: `packages/opensp` is a link to
@@ -1844,12 +1899,17 @@ of C the program has: `packages/dazyhost`), a wasi-sdk (`WASI_SDK`, else
 `~/opt/wasi-sdk-*`) and python3 (the outfit's script). `app/build.sh
 --program <dir>` builds the program and its starter alone, `--page <dir>`
 the page alone -- the page is WebAssembly and JavaScript, the same for
-every system.
+every system. The handbooks in the page are set by node with the engine
+the build has (`NODE`, else the `node` on the `PATH`), or by the program
+`DAZZLE` names; without either the application is built without them, and
+`DAZY_HELP=no` leaves them out.
 
 **A release** is `tools/release.sh [outdir]`, on the system it runs on: the
 page built once, with the engine, the parser and the language server of
 dazzle at the commit `tools/pins` names and the package pdf at its (another
-commit, or a tree with changes, stops the script); the package's tests and
+commit, or a tree with changes, stops the script), and with the handbooks
+in it, which lead to the PDFs of this release (a page without them stops
+the script); the package's tests and
 `tests/web.sh` run against it; the web archive in the form it always had,
 with what came since beside it -- the same file wherever it is built from
 the same files: its entries in the order of their names, each with the
@@ -1858,18 +1918,21 @@ time of the commit, and the script says the checksum of every file in it
 `dazy-<day>-<commit>-<system>` unpacked again and `tests/app.sh` run
 against what was unpacked (`DAZY_APP=<directory> tests/app.sh` does that
 for any unpacked or built application, with nothing built); and, where
-`DAZZLE` names the program, The dazy Book as a PDF -- set in the fonts of
-the machine, which the script says. Every archive carries
+`DAZZLE` names the program, the three books of The dazy Book as a PDF
+each (`book/tools/set.sh pdf`, after `book/tools/build.py --check`) -- set
+in the fonts of the machine, which the script says. Every archive carries
 `VERSION` -- the commits of dazy, dazzle and pdf, the Scaly and the
 wasi-sdk it was built with -- and the licences of the four. The workflow
 `release` (`.github/workflows/release.yml`, started by hand) runs that
 script on seven machines: one builds the page, the web archive and the
-book -- on Linux, where the book is set in the Liberation fonts --; six
+books -- on Linux, where they are set in the Liberation fonts --; six
 build the program for their system (Linux in a container of
 AlmaLinux 9, for its glibc); and six more, which have built nothing,
 install what was built with `install.sh` or `install.ps1` and run
 `tests/fresh.mjs` -- from the installed command to a sentence saved in a
-book, under node. With `publish` it lays out as the release
+book, under node, with the handbooks asked for on the way: a page for
+every place the application's page leads to, and PDFs that are this
+release's. With `publish` it lays out as the release
 `<day>-<commit>` what was built AND proved so. `tools/pins` is raised by
 hand, with the tests green at the new commits.
 
@@ -2324,7 +2387,12 @@ it stands" lists them -- the heading of the section, a tab, the sentence
 with what was found between asterisks (an entry under a primary is named
 with the primary and a comma before it). A file a document names as an entity
 of its own is read where it is referred to, so the terms are in the
-order of the document. What it does not know is said in its head: it is
+order of the document. Of a set of books each book is measured by itself,
+as the stylesheets make an index of the terms of the book it stands in:
+one after the other under a line that names the book, or the one
+`--book <id>` names (the panel of the application does not: of a set it
+files the terms of all books as ONE index, below under "Not here"). What it does not
+know is said in its head: it is
 no parser (a term in a marked section, an entity of the document's own
 in a term), a term's `type` is not looked at, a place is a term, not
 a page, and what takes text is not read from a document type: an element
@@ -2370,7 +2438,18 @@ term the caret is in, and the menu of a term's row in the structure has
 "its index term": the card every element has is not what an index term
 is changed in. Not
 here: an index of a
-`type` (every term is a line of the one index); the `zone` of a term is
+`type` (every term is a line of the one index); an index for each book of
+a set -- the panel files the terms of all books of a set as one index,
+which is the index a `setindex` prints (held against the pages: its lines
+are that index's, line for line) and the index of no book where each book
+has an `index` of its own: a word of two books is one line with the places
+of both, and the measures are the set's, so two words that stand in
+different books are called alike and a line that has four places in each
+of two books has too many, while a secondary alone in its book and a `see`
+to an entry only another book has are not said (the terms of one book
+filed by themselves are that book's printed index, and what
+`tools/index.py --book` says, line for line -- the panel does not ask for
+them yet); the `zone` of a term is
 counted and kept, not made or changed in the card; the card chooses ONE
 element around a name, without attributes -- markup in the middle of a
 wording, an attribute of it (`<tag class="attribute">`) or one element
@@ -2694,6 +2773,15 @@ and `html.dsl`, which makes pages of HTML of the same documents.
 `docbook/dsssl/README.md` says how the rules are made, what a stylesheet of
 one's own says again, and lists the parameters.
 
+- **A set of books is one document and a file for each book**:
+  `%set-book%`, given for a run (`-V '(define %set-book% "guide")'`), sets
+  the one book of a set that has that `xml:id` by itself -- the title of
+  the set over its own on its title page, its contents, its pages, its
+  index, numbered as in the set. A reference that leads into ANOTHER
+  book of a set says the book, and behind a number the title ("Chapter
+  2, "Tides" in *The Coast*", `%xref-other-book%`), on the printed pages
+  and in HTML; in the file of one book it is text and no link. An ID no
+  book has stops the engine.
 - **A book, an article, any element by itself is set**: title pages, the
   contents with their pages -- the number of a line at its right edge
   also where a title fills its measure --, lists of figures, tables and
@@ -3000,118 +3088,136 @@ moved to one yet.
 
 ## The book
 
-`book/` is The dazy Book, a first draft: a DocBook document, read, set and
-edited with the outfit for DocBook it describes -- `dazy-book.xml`, a file
-for each chapter, and a stylesheet of the book's own over the outfit's
-(`style/dazy-book.dsl`). The copy of the outfit it names lies in
-`book/docbook/` and is not in the repository, since the outfit itself is:
+`book/` is The dazy Book, a first draft: ONE DocBook document, a set of
+three books (`dazy-book.xml`), read, set and edited with the outfit for
+DocBook it describes.
+
+- **Installation** (`book-install`, chapters `install-*.xml`): what there
+  is to install and where it hangs; the line that installs the
+  application, the systems, what the script does, by hand and not signed
+  -- with `install.sh` tried without the network on a stand-in for a
+  release --; a first directory and a first book; what the program keeps
+  and reads for its user, with the program itself asked; dictionaries,
+  hyphenation patterns, fonts; what differs between the systems; a newer
+  release, an older one, one that lacks a system, what a newer release
+  leaves alone, taking dazy away; and the archive with the editor for a
+  web page -- what it holds (read from the script that packs it), how it
+  is checked, unpacked and served.
+- **User's Guide** (`book-user`): the book as it was, in its four parts --
+  for an author (starting the application, the caret, marks and elements
+  in a line, the path with its cards and the catalogue, the structure,
+  paragraphs, lists, sections and tables, footnotes, links, finding and
+  spelling, files and the PDF, indexing a book, and what is not there);
+  setting DocBook (the outfit, how a page is made, the parameters taken
+  from `docbook/dsssl/param.dsl` and its README when the chapter is made,
+  a stylesheet of one's own, the same book in HTML); setting up a document
+  type (what the editor does with a document type alone, hints, handles,
+  the stylesheet made from a document type); the editor in a page of your
+  own (the pieces, the editor without a screen, the view, a host) -- and
+  its appendices: the keys, the hints, the local program (arguments and
+  options, the files, the address, what it answers), what is not here.
+- **Developer's Guide** (`book-developer`, chapters `dev-*.xml`): how dazy
+  is made, for whoever changes it -- the package, the editor in a page,
+  the application, DocBook, releases and these books. Every chapter says
+  what its piece is for, how its parts work together and what must hold in
+  it, each rule a section with an ID of its own and the test that holds
+  it.
+
+Every chapter is a file under `book/chapters/`, named as an entity in the
+set's document; an ID is one in the whole set, and the pages of HTML are
+named after the IDs, so a page keeps its address
+(<https://scaly.io/dazy/book/>). Each book has its index, made of its own
+index terms.
+
+**Setting them.** One command, for a release, a site and the
+application's own help alike:
+
+    DAZZLE=<the program dazzle> book/tools/set.sh pdf <out-dir>
+    DAZZLE=<the program dazzle> book/tools/set.sh html <out-dir>
+
+`pdf` writes `dazy-install.pdf`, `dazy-user.pdf` and `dazy-developer.pdf`:
+the one document set three times, each time one book of the set by itself
+(`%set-book%` of the stylesheets, with the book's own stylesheet over
+them, `book/style/dazy-book.dsl`), a reference into another book said
+with its title and its book and no link. `html` writes the pages of all
+three into one directory (`book/style/dazy-book-html.dsl`): `index.html`
+names the three with their contents, and the search of every page is
+over all three; `SET_PDFS` says where the PDFs lie (a directory or an
+address, never a file), and the first page of each book then leads to
+its PDF -- `dazy-user.pdf` there, or what `SET_PDF_PREFIX` says a name
+begins with in the place of `dazy-`, as a release's files are named
+after it. The script works at a copy -- the
+document, the chapters, the stylesheets, and the outfit laid beside them
+as a book's copy of it lies -- and writes nothing into the tree; an error
+of the engine fails it. A third argument names a language
+(`book/tools/set.sh html <out-dir> de` writes into `<out-dir>/de/`):
+there is no set but the English one yet, and the script says so.
+
+The copy of the outfit the document names lies in `book/docbook/` and is
+not in the repository, since the outfit itself is:
 
     python3 docbook/outfit.py book/docbook
 
-lays it, and `book/tools/build.py` and `book/examples/run.sh` do the same
-where it is not there. The book has a title page, footnotes at the foot
-of their pages and an index of some six hundred terms -- the keys, the
-parameters of the stylesheets, roles, hints, handles, the commands of the
-editor --, all three the outfit's work. The
-part for an author is written -- starting the application, the caret, marks
-and elements in a line, the path with its cards and the catalogue, the
-structure, paragraphs, lists, sections and tables, footnotes at the foot
-of their page, links, finding and spelling, files and the PDF, indexing a
-book -- the rule an index is made by, with the book's own as the example,
-the switch, index this, the panel and what it says is to look at, the
-index as it prints and in HTML --, and what is
-not there -- and so are the
-appendices of the keys, of the hints a document type gives and of the local
-program -- how it is installed with nothing built, for which systems, what
-the installer checks and that the programs are not signed, with
-`install.sh` tried without the network on a stand-in for a release, one
-that has no archive for the system yet among them; what its build needs,
-and what a release is made of and where; where it keeps things on each
-system --, and of what is not here. The chapter on starting begins with the line that installs.
-Written too
-are the part for whoever sets up a document type -- what the editor does
-with a document type alone, on the pages of the stylesheet the application
-makes from it where a directory has none, what that stylesheet makes of
-the roles and how it is kept and written on, hints, handles, and what a
-stylesheet must do so that its pages can be edited, all of it on one small
-document type of the book's own, and the roles of a longer document
-(footnotes, references, captions, terms, remarks, the parts of a table,
-what is said about a document, a title page) on a second one, a handbook,
-with the pages the made stylesheet sets of it as a whole document, its
-parameters, and what happens when the document type goes on under an open
-document --, the part for whoever puts the editor into a page of
-their own -- the pieces and the smallest page that edits, the editor
-without a screen with its commands by name, the view with what a page
-listens to and its panels, and rules, fields and files of a host, with
-what was added for the application told from what a page had before --,
-and the part about setting DocBook: the outfit -- what a copy holds, how a
-directory gets one from the script and from the application, the stamp, a
-changed copy left as it is, a newer outfit taken --, with what the script
-says printed as an example gave it and no version, day or number of files
-in it that is not read from the tree; how a page is made, on the dazy
-stylesheets for DocBook with the DocBook DSSSL Stylesheets 1.79 as what
-also works; the parameters of those stylesheets,
-the list taken from `docbook/dsssl/param.dsl` and its README when the
-chapter is made (an example holds that the chapter has every one), with
-what the switches show and hide, how the pages are numbered, what stays on
-one page, a long line of a listing broken with its sign and what is left
-of it further in (the book says at its first such line that the sign is
-not typed), shades and frames, text in columns, an index made of the index
-terms and set in columns, where a footnote stands, and words parted by
-pattern files the example writes itself -- by the engine as a program and
-on the application's pages --, as examples say it; and a stylesheet of one's own over them --
-a parameter, a procedure and a rule said again, what a rule must keep so
-that its pages are still edited, and the stylesheet written beside its
-pages in the application; and the same book in HTML -- the one command,
-what is a page and what it is named, a set of books in directories of
-their own and the search of a set, the pictures copied beside the pages,
-a long name ended where the printed page ends it, the words of a listing
-in colours, the index page -- made, too, for a document without an
-index -- and the box that finds its entries, a stylesheet and a CSS of
-one's own, the parameters of `html-param.dsl` taken into the chapter as those of
-`param.dsl` are.
-The examples of these parts were run as they are printed: every hint read
-by the reader against a document type, the handles and the commands
-through an editor under node, two pages in a browser, the stylesheets set
-and edited, a stylesheet for DocBook with the language server for DSSSL
-and the document it sets, and a first book made in the application itself
-by clicks and keys -- an empty directory, the button that begins a book,
-a title, a heading, two paragraphs, a word made bold, the book saved --,
-and a link with bold text in it put in from the clipboard and copied again. Those examples lie under `book/examples/`, a directory for a
-chapter, in the order of their numbers (a chapter that came in later has
-its directory between two that were there): the files the chapter shows -- the memo with its
-document type, hints, handles and stylesheets, the notice of a host, the
-two pages, a harbour guide in DocBook with two stylesheets over the dazy
-stylesheets --, the checks of what it says, and what each gave
-(`expected/`). `book/examples/run.sh` runs them all again and compares,
-with the pieces built from this tree as `tests/web.sh` builds them
-(`DAZZLE_WEB` for an engine already built) and with a copy of the outfit
-for DocBook that `docbook/outfit.py` of this tree writes for them (`OUTFIT`
-for another one; where the outfit's stamp does not hold its files are laid
-by hand); what needs the document type of DocBook 5.0 and the 1.79
-stylesheets beside the book, an outfit with a stamp that holds, the
-language server beside the engine, a browser for the pages, or the
-application (`DAZY_APP` for one already built by `app/build.sh`; without
-it the runner builds one when the first command needs it), or the
-installation script with a shell and tar, or curl, is
-skipped by name where that is not there (two commands are held against
-DocBook 5.0 and 1.79: what also works). The part for an author was gone
-through in the application built from the tree, key by key and click by
-click in a browser without a window, and says what happened there: where
-a card takes the keyboard and where it leaves it in the text, which of
-three names a catalogue marks, how the arrow keys go through a footnote,
-what is copied over a reference, what the menu of a misspelled word
-holds, how a file of the directory is asked for, and how a book begun in
-an empty directory is gone on with. The chapters of these parts are
-made from templates in `book/src/` by `book/tools/build.py`, which takes
-every listing from those files and some of the outputs from what was
-recorded (`--check` says whether a chapter is what its template gives: one
+lays it, for whoever opens `book/` in the application, and
+`book/tools/build.py` and `book/examples/run.sh` do the same where it is
+not there.
+
+**Chapters from templates.** A chapter that shows a file or what a
+command gave is made from a template in `book/src/` by
+`book/tools/build.py`, which takes every listing from the files of the
+examples and the outputs from what was recorded; a chapter without a
+template is written by hand. `book/tools/build.py --check` writes nothing
+and holds three things: every such chapter is what its template gives (one
 that takes from the stylesheets is another when they changed, and is made
-again); a chapter without a template is written by hand. Not here: an
-author and a licence on the title page, the stylesheet's panel, the line
-about a made stylesheet with its button and the application's part of the
-outfit driven in a browser as examples that are run again (they were
-looked at by hand).
+again); `book/tools/names.py` -- what a chapter of the Developer's Guide
+marks up as a file of the repository is there, what it marks up as a
+function, a method, a field, a class, a constant or an environment
+variable is a word of the sources, every listing says a language the
+stylesheets know, and every section has an ID that begins with its
+chapter's --; and `book/tools/languages.py` -- a set in another language
+(`dazy-book.<language>.xml`, its chapters under `chapters/<language>/`) is
+the English one chapter by chapter: the same entities, the same elements
+with IDs in the same order, the same listings, the same directives in its
+templates. A release runs `--check` before it sets the books.
+
+**Examples that are run again.** The examples lie under `book/examples/`,
+a directory for a chapter, in the order of their numbers (a chapter that
+came in later has its directory between two that were there): the files
+the chapter shows -- the memo with its document type, hints, handles and
+stylesheets, the notice of a host, the two pages, a harbour guide in
+DocBook with two stylesheets over the dazy stylesheets --, the checks of
+what it says, and what each gave (`expected/`). `book/examples/run.sh`
+runs them all again and compares, with the pieces built from this tree as
+`tests/web.sh` builds them (`DAZZLE_WEB` for an engine already built) and
+with a copy of the outfit for DocBook that `docbook/outfit.py` of this
+tree writes for them (`OUTFIT` for another one; where the outfit's stamp
+does not hold its files are laid by hand); what needs the document type
+of DocBook 5.0 and the 1.79 stylesheets beside the book, an outfit with a
+stamp that holds, the language server beside the engine, a browser for
+the pages, or the application (`DAZY_APP` for one already built by
+`app/build.sh`; without it the runner builds one when the first command
+needs it), or the installation script with a shell and tar, or curl, is
+skipped by name where that is not there (two commands are held against
+DocBook 5.0 and 1.79: what also works). Among them: the set itself
+opened by the editor's core and set by the engine, its three books, their
+title pages and an index for each; every hint read against a document
+type; the handles and the commands through an editor under node; two
+pages in a browser; a stylesheet for DocBook with the language server and
+the document it sets; a first book made in the application itself by
+clicks and keys; the installation script without the network; the
+application started with settings of its user, and asked what it has for
+the page.
+
+**The index of each book** is held by `tools/index.py`, which measures
+the books of a set one by one (`--book book-user` for one): an example
+asks it about the User's Guide whenever the examples are run, and what it
+may say is lines that differ only in a sign or an ending.
+
+Not here: an author and a licence on the title pages; a German set (the
+tools take a language, and `languages.py` is written for the day its
+chapters come); the stylesheet's panel, the line about a made stylesheet
+with its button and the application's part of the outfit driven in a
+browser as examples that are run again (they were looked at by hand).
 
 ## License
 

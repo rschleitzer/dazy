@@ -1,0 +1,142 @@
+<chapter xml:id="install-what">
+  <title>What There Is to Install</title>
+  <para>dazy is handed out built. This chapter says what there is to
+    take, who needs which of it, where it hangs, and what a machine must
+    have before any of it is of use. The chapters behind it take the
+    pieces one at a time: the application, what it finds on your
+    machine, a newer release and the way back, and the editor for a page
+    of your own.</para>
+
+  <section xml:id="install-what-forms">
+    <title>Three Things, and Who Needs Which</title>
+    <variablelist>
+      <varlistentry>
+        <term>The application</term>
+        <listitem>
+          <para><indexterm><primary>application</primary></indexterm>The editor for the texts of your own machine: a small
+            program that serves the editor's page to a browser of the
+            machine it runs on, and reads and writes the files of the
+            directories you open with it. This is what an author
+            installs, and whoever sets DocBook or prepares a document
+            type. One line installs it, without the rights of an
+            administrator and with nothing built (<xref
+            linkend="install-application"/>). It has these books in it,
+            as pages its page opens (<xref
+            linkend="start-help"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The editor for a page of your own</term>
+        <listitem>
+          <para><indexterm><primary>page of your own</primary></indexterm>The same editor as files to serve from a web server: the
+            core that holds a document, the engine that sets it, and the
+            modules of a page, in one archive that is the same for every
+            system. This is for whoever builds an application of their
+            own around the editor (<xref
+            linkend="install-web"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The sources</term>
+        <listitem>
+          <para><indexterm><primary>sources</primary></indexterm>The repository,
+            <uri>https://github.com/rschleitzer/dazy</uri>. Whoever
+            wants to change dazy builds it from there, and so does
+            whoever has a system there is no archive for, or would
+            rather not run a program built elsewhere. Building is not
+            the subject of this book: <xref linkend="dev-building"/>
+            says what it needs and how it goes.</para>
+          <para>Two scripts of the sources are for whoever writes a
+            book and builds nothing. They need python3 alone and are not
+            in what is installed:
+            <filename>docbook/outfit.py</filename>, which lays the
+            outfit for DocBook into a directory (<xref
+            linkend="outfit-copy-script"/>), and
+            <filename>tools/index.py</filename>, which measures the
+            index of a book in a terminal (<xref
+            linkend="indexing-terminal"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="install-what-releases">
+    <title>Releases</title>
+    <para><indexterm significance="preferred"><primary>releases</primary></indexterm>What is handed out hangs on a release of the repository
+      (<uri>https://github.com/rschleitzer/dazy/releases</uri>). A
+      release is named after the day and the commit it was built from,
+      <literal>2026-12-26-4c1131c</literal>, and so is every file of
+      it:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>File</entry>
+            <entry>What it is</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><filename>dazy-<replaceable>day</replaceable>-<replaceable>commit</replaceable>-<replaceable>system</replaceable>.tar.gz</filename>,
+              <filename>.zip</filename> for Windows</entry>
+            <entry>the application for one system (<xref
+              linkend="program-install-systems"/>), with these books
+              in it as pages</entry>
+          </row>
+          <row>
+            <entry><filename>dazy-<replaceable>day</replaceable>-<replaceable>commit</replaceable>-web.zip</filename></entry>
+            <entry>the editor for a page of your own</entry>
+          </row>
+          <row>
+            <entry><filename>dazy-<replaceable>day</replaceable>-<replaceable>commit</replaceable>-install.pdf</filename>,
+              <filename>-user.pdf</filename>,
+              <filename>-developer.pdf</filename></entry>
+            <entry>the three books of <citetitle>The dazy
+              Book</citetitle>, this one first</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary>checksum</primary></indexterm>Beside each hangs a file of the same name that ends in
+      <filename>.sha256</filename>: the checksum of the file as the
+      workflow of the repository built it. The scripts that install
+      compare it; whoever fetches by hand compares it too (<xref
+      linkend="program-install-hand"/>).</para>
+    <para>The release the repository calls the latest is the one the
+      scripts take. An older one stays where it is and can be named
+      (<xref linkend="program-install-newer"/>).</para>
+  </section>
+
+  <section xml:id="install-what-needs">
+    <title>What a Machine Needs</title>
+    <para><indexterm><primary>browser</primary></indexterm>For the application: one of the systems there is an archive
+      for, and a web browser. The editor is WebAssembly drawn on a
+      canvas, which every browser of today has; the examples of these
+      books that open a page were run in Chrome. Nothing else is
+      installed with it or before it: no runtime, no package of the
+      system, no font.</para>
+    <para>The script for macOS and Linux needs what such a system has:
+      a shell, <command>curl</command> or <command>wget</command>,
+      <command>tar</command>, and <command>sha256sum</command> or
+      <command>shasum</command>. The script for Windows is written for
+      the PowerShell every Windows 10 has.</para>
+    <para>Three things make the application better and are yours to
+      bring, because each is somebody's work under a licence of its
+      own: dictionaries for the spelling, patterns by which words are
+      parted at the end of a line, and the fonts the stylesheets name.
+      Without them the application works; it marks no word, parts none,
+      and sets with the fonts it finds. <xref linkend="install-working"/>
+      says where each is looked for.</para>
+    <para>For the editor in a page of your own: a server of static
+      files, and nothing on the reader's machine but the browser.</para>
+  </section>
+
+  <section xml:id="install-what-try">
+    <title>Looking Before Installing</title>
+    <para><indexterm><primary>trying dazy</primary></indexterm>To look at the editor with nothing installed, open
+      <uri>https://rschleitzer.github.io/dazy/</uri> in a browser: a
+      letter and a small book in DocBook, each edited on its pages. Those
+      pages read no file of your machine and save nothing; the
+      application does both.</para>
+  </section>
+</chapter>

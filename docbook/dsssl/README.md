@@ -178,6 +178,21 @@ They are made for a page that is edited.
   document: the number of a chapter, of a section in its section, of a
   figure in its chapter. A part counts within its book as a chapter
   does: in a set of books every book begins at Part I.
+- **A set of books is one document and may be a file for each book.**
+  Set as it is, a set is its title page and book behind book. With
+  `%set-book%` -- the `xml:id` of one of its books, given for the run:
+  `-V '(define %set-book% "guide")'` -- that book is set by itself, its
+  title page, its contents, its pages, its index, numbered as in the
+  set; so a set of three books is three runs and three files, and every
+  reference between the books is still checked by the parser. A
+  reference that leads into ANOTHER book says the book, and behind a
+  number the title: "Chapter 2, "Tides", in *The Coast*" where it says
+  "Chapter 2" in its own book (`%xref-other-book%`; the words are those
+  of the language, `xref-other-book`) -- every book has its Chapter 1.
+  In the file of one book such a reference is text and no link: there is
+  no page it could lead to. An ID that no book of the document has stops
+  the engine. The pages of HTML are always those of the whole set, and
+  say the book in such a reference too.
 - **The page number of a line of the contents stays with its dots**: a
   title that fills its measure does not put the number alone at the left
   of the next line -- its last word goes there, with the dots and the
@@ -564,7 +579,9 @@ book and `targetptr` the ID of the place in it (or `targetptr` alone;
 `targetdoc` alone leads to the book), and the link says its own text or
 what a reference to the place says. One that names a document that is
 not part of this one is what it names, and no link -- there is no
-database of other documents; the printed pages do the same.
+database of other documents; the printed pages do the same. A reference
+or an `olink` without text that leads into another book of a set says
+the book, as on the printed pages (`%xref-other-book%`).
 
 **Around the text.** Every page has, over its text, the pages it stands
 in from the first one down (`%html-trail%`), the box of the search, and
@@ -713,6 +730,16 @@ titles of a large book do not bury what the reader's own book has, and
 a line says its book by where it stands. On a page of the set itself
 every book stands under its title.
 
+The index a page of a set leads to is its own book's. A book that has an
+`index` has it named in the head of each of its pages (`link
+rel="index"`) and in the place of the box -- the link a reader without
+scripts has, and what the box offers while nothing is typed. A book
+without one leads to the `setindex` of its set, where the set has one,
+and to no index else: the index of another book is not this page's, and
+the box is then a link to the first page. The first page of a set
+without a `setindex` names the index of each of its books in its head,
+each with the title of its book.
+
 The entries are in a file the stylesheets write beside the pages
 (`%html-search-data%`): a script that sets one variable, read when the
 box is first used and not before -- so it works from a file system, where
@@ -858,6 +885,7 @@ with a colon stays with what it announces (`%lead-in-colon%`).
 | a listing divided wherever the page ends | `%verbatim-min-lines%`, `%verbatim-keep-lines%` |
 | `%shade-verbatim%` of the HTML stylesheets | `%shade-verbatim%` for pages, with `%shade-verbatim-color-rgb%` |
 | a sidebar and an admonition between lines or bare | `%sidebar-frame%`, `%admon-frame%`, `%frame-thickness%`, `%frame-margin%` |
+| a set is one file, and a reference says in every book what it says in its own | `%set-book%` (one book of a set by itself), `%xref-other-book%` |
 | -- | `%math-font-family%`, `%graphic-max-height%`, `%linenumber-max-lines%`, `%table-frame-default%`, `%table-rule-thickness%`, `%table-cell-margin%` |
 
 **Not here, and why:**
@@ -989,7 +1017,12 @@ line of a long name in the index is broken behind its hyphens, a listing
 is broken where its line ends, and each of the five parameters defined
 otherwise; a command in the typewriter face in the index and heavy in
 the text, `code` and `literal` alike there; an `olink` into a book of
-the same set as a link that says what a reference says; words parted
+the same set as a link that says what a reference says; a set of two
+books whose references into the other book say its number, its title
+and the book, and say what they said with the parameter off, and each
+book of it set by itself -- the title of the set over its own, its pages
+from 1, its own index, a reference into the other book text and no
+link, an ID that is no book refused; words parted
 in a paragraph and a phrase that say the language a pattern file written
 by the test is for, and nowhere else; `stoppers.xml` is valid and full of what
 a stylesheet may stumble over. The files themselves are held to be ASCII
@@ -1022,7 +1055,8 @@ printed index), a command to be `code` there and `b` in the text. Of what
 came later it asks: a set of two books in directories of their own --
 what all pages share named above them, the pages around a page found
 from one directory into the other, a reference and an `olink` leading
-across, the same set in one directory and as one page --; a long name
+across and naming the book, the same set in one directory and as one
+page --; a long name
 with a `wbr` at each place of the printed page and at no other, a short
 one held together, an option with its argument, an element in a name,
 an address, a listing with nothing put in, the three parameters defined

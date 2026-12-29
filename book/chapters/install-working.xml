@@ -1,0 +1,339 @@
+<chapter xml:id="install-working">
+  <title>A First Directory, and What dazy Finds on Your Machine</title>
+  <para>What the script installed is complete: the program, the page,
+    the engine, the outfit for DocBook. This chapter takes it from there
+    to a first book, and then says what the application looks for on
+    your machine and does not bring: your own settings, dictionaries,
+    patterns for parting words, and fonts. None of them is needed for a
+    first book. Each is said here once, with where it is looked for; the
+    <citetitle>User's Guide</citetitle> says what the editor does with
+    it.</para>
+
+  <section xml:id="install-first">
+    <title>The Command, and a First Book</title>
+    <para><indexterm><primary><code>PATH</code></primary></indexterm><indexterm><primary>starting the program</primary></indexterm>The script wrote the command <command>dazy</command> into
+      <filename>.dazy/bin</filename> of your home directory and changed
+      no file of yours. So that the shell finds it, that directory goes
+      on the <code>PATH</code>. On macOS and Linux this is a line for the
+      profile of your shell; the script says it with the path
+      written out:</para>
+    <programlisting language="sh">export PATH="$HOME/.dazy/bin:$PATH"</programlisting>
+    <para>On Windows the script says a line for PowerShell that adds
+      <filename>%USERPROFILE%\.dazy\bin</filename> to the
+      <code>Path</code> of your user; new terminals see it. Without
+      either, the command is called by its path,
+      <filename>~/.dazy/bin/dazy</filename> or
+      <filename>%USERPROFILE%\.dazy\bin\dazy.cmd</filename>. These
+      books write <command>dazy</command>.</para>
+    <para><indexterm><primary>book, begun in an empty directory</primary></indexterm>From there to the first sentence of a book it is two lines and
+      a click:</para>
+    <screen>$ <userinput>mkdir mybook</userinput>
+$ <userinput>dazy mybook</userinput>
+<computeroutput>dazy: http://127.0.0.1:52117/</computeroutput></screen>
+    <para>The program prints an address of this machine and keeps
+      running; the number behind the colon is a free port the system
+      chose. Open the address in a browser. The page finds the directory
+      empty and offers <guibutton>begin a book here</guibutton>. The
+      button lays a copy of the outfit for DocBook into the directory,
+      as <filename>docbook/</filename>, and makes
+      <filename>book.xml</filename> beside it: a book of one chapter of
+      one paragraph, set and ready to be typed into.
+      <keycap>Ctrl</keycap>+<keycap>S</keycap> saves it (on a Mac
+      <keycap>Command</keycap>+<keycap>S</keycap>), and the button
+      <guibutton>PDF</guibutton> writes <filename>book.pdf</filename>
+      beside it. <xref linkend="outfit-copy-application"/> shows such a
+      first book key by key, and <xref linkend="start"/> goes through
+      everything the window shows.</para>
+    <para><indexterm><primary>help</primary></indexterm><indexterm><primary><keycap>F1</keycap></primary></indexterm>What is installed has these books in it. The key
+      <keycap>F1</keycap>, or <guibutton>help</guibutton> in the first
+      row of the page, opens them in a tab of their own, from the
+      program on your machine and without the web (<xref
+      linkend="start-help"/>). Their first page leads to the PDFs of
+      the release that is installed.</para>
+    <para>The program stays in the terminal until it is stopped there
+      (<keycap>Ctrl</keycap>+<keycap>C</keycap>), and the page works
+      only as long as it runs. It listens on this machine alone and
+      answers no other; <xref linkend="program-safety"/> says what it
+      answers and what it reaches. <command>dazy</command> started
+      without a directory shows the directories opened last (<xref
+      linkend="start-switch-none"/>), and the arguments and options of
+      the command are listed in <xref
+      linkend="program-arguments"/>.</para>
+    <para>A directory that already holds a document needs nothing
+      installed into it but what the document itself names: its
+      document type, and a stylesheet where it has one. <xref
+      linkend="start-directory"/> says what must lie in a directory,
+      and <xref linkend="outfit-copy"/> how a directory with a DocBook
+      document gets its copy of the outfit.</para>
+  </section>
+
+  <section xml:id="install-kept">
+    <title>What the Program Keeps for You</title>
+    <para><indexterm significance="preferred"><primary>configuration directory</primary></indexterm><indexterm><primary><envar>XDG_CONFIG_HOME</envar></primary></indexterm>Outside the directories you open, the program writes into one
+      place: your configuration directory. That is
+      <filename>dazy</filename> under <envar>XDG_CONFIG_HOME</envar>
+      where that variable is set; else, on Windows,
+      <filename>%APPDATA%\dazy</filename>; else, on macOS and Linux,
+      <filename>~/.config/dazy</filename>. It is made when the program
+      first has something to keep. Here the program is started once at
+      a new directory, with a home directory of the example's own
+      (<filename>home</filename>; <filename>/somewhere</filename> is
+      written for the directory the example ran in), and stopped:</para>
+    <screen>$ dazy mybook
+dazy: http://127.0.0.1:PORT/
+-- in home/.config/dazy:
+    directories
+    instance
+-- instance can be read by: you alone
+-- directories:
+    /somewhere/mybook</screen>
+    <variablelist>
+      <varlistentry>
+        <term><filename>directories</filename></term>
+        <listitem>
+          <para><indexterm><primary>directories opened last</primary></indexterm>The directories opened last, a path a line, the last
+            first, twenty at most. It is what the page offers when you
+            go to another directory (<xref
+            linkend="start-switch"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>instance</filename></term>
+        <listitem>
+          <para>Where the running program listens, and a secret by
+            which a later <command>dazy</command> of yours is known to
+            it: that is how a second start hands its directory to the
+            program that already runs (<xref
+            linkend="program-running"/>). Only you can read the
+            file.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>settings.json</filename></term>
+        <listitem>
+          <para>Your own settings. The program reads the file and never
+            writes it; it is there only if you wrote it (<xref
+            linkend="install-settings"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>What a directory says of itself lies in that directory, not
+      here: which document and which stylesheet it is opened with
+      (<filename>.dazy/settings.json</filename> in it), and the words
+      you called right (<filename>dazy.words</filename>). <xref
+      linkend="program-files"/> lists every file the program reads and
+      keeps. And what the page remembers of a directory, the document
+      that was open last and which panels are shown, is the browser's
+      memory, kept by the address of the page.</para>
+  </section>
+
+  <section xml:id="install-settings">
+    <title>Your Own Settings</title>
+    <para><indexterm><primary>settings of your own</primary></indexterm><indexterm significance="preferred"><primary><filename>settings.json</filename></primary></indexterm>Dictionaries and patterns belong to the machine, not to a
+      directory you open. They can be named with every start, by an
+      option, or once, in the file <filename>settings.json</filename>
+      of your configuration directory:</para>
+    <variablelist>
+      <varlistentry>
+        <term><literal>"dictionaries"</literal></term>
+        <listitem>
+          <para>A language and, for it, the path of a dictionary
+            without its two endings.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"hyphenation"</literal></term>
+        <listitem>
+          <para>The directories of patterns, as a list; or one path.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>What an option names at the start goes before what the
+      settings name. Here the example writes a dictionary of three
+      words and a file of one pattern, names both in the settings, and
+      asks the program what it then has for the page; and starts it
+      once more with a second dictionary named by an option:</para>
+    <screen>$ cat home/.config/dazy/settings.json
+{
+  "dictionaries": {
+    "en": "/somewhere/words/en_XX"
+  },
+  "hyphenation": ["/somewhere/patterns"]
+}
+$ dazy mybook
+dazy: http://127.0.0.1:PORT/
+-- the languages it has a dictionary for: en
+-- the pattern files it hands to the page: hyph-en.pat.txt
+$ dazy --dictionary de=/somewhere/more/de_XX mybook
+dazy: http://127.0.0.1:PORT/
+-- the languages it has a dictionary for: de en</screen>
+    <para>The file is read when the program starts. After a change to
+      it, stop the program and start it again.</para>
+  </section>
+
+  <section xml:id="install-dictionaries">
+    <title>Dictionaries</title>
+    <para><indexterm significance="preferred"><primary>dictionaries</primary></indexterm><indexterm><primary>spelling</primary></indexterm>No dictionary comes with dazy: the free dictionaries have
+      licences of their own, and you use the ones you have or fetch
+      for your machine. The editor reads the dictionaries of Hunspell,
+      two files of one name for a language:
+      <filename>en_US.aff</filename>, the rules, and
+      <filename>en_US.dic</filename>, the words. Many systems have them
+      already or have a package for them, often under
+      <filename>/usr/share/hunspell</filename>; the free office suites
+      use the same files, and their projects hand them out.</para>
+    <para>Name a dictionary by its language and its path without the
+      endings, for one start</para>
+    <screen><userinput>dazy --dictionary en=/usr/share/hunspell/en_US --dictionary de=/usr/share/hunspell/de_DE mybook</userinput></screen>
+    <para>or for every start, in your settings (<xref
+      linkend="install-settings"/>). The first one named is the
+      dictionary for text that says no language. The files are read
+      from where they lie and never written. The line under the bar of
+      the page says which were read and how many words each has. Without
+      a dictionary nothing is checked and nothing is marked. <xref
+      linkend="spell"/> is about the spelling itself.</para>
+  </section>
+
+  <section xml:id="install-hyphenation">
+    <title>Patterns for Parting Words</title>
+    <para><indexterm significance="preferred"><primary>hyphenation</primary></indexterm><indexterm><primary>pattern files</primary><see>hyphenation</see></indexterm>A word that does not fit its line is parted only where the
+      stylesheet asks for it and the patterns of the word's language
+      allow it. No patterns come with dazy either, for the same
+      reason. The engine reads the text files of TeX's collection
+      hyph-utf8:
+      <filename>hyph-<replaceable>language</replaceable>.pat.txt</filename>,
+      or
+      <filename>hyph-<replaceable>language</replaceable>-<replaceable>country</replaceable>.pat.txt</filename>
+      where the text says a country, the names in small letters, and
+      beside each a file ending in <filename>.hyp.txt</filename> with
+      the words that are parted otherwise. Lay the files of the
+      languages you write in into a directory and name it, for one
+      start</para>
+    <screen><userinput>dazy --hyphenation ~/patterns mybook</userinput></screen>
+    <para>or for every start, in your settings. Of two files of one
+      name in two directories, the directory named first has it. The
+      program hands the page the files of those names and nothing else
+      of the directory. <xref linkend="parameters-hyphenation"/> says
+      how a stylesheet asks for words to be parted and what the engine
+      does with the patterns, and the parameter
+      <literal>hyphenation=none</literal> of the page's address sets a
+      document without them (<xref
+      linkend="program-address"/>).</para>
+  </section>
+
+  <section xml:id="install-fonts">
+    <title>Fonts</title>
+    <para><indexterm significance="preferred"><primary>fonts</primary></indexterm>The pages are set with the fonts of your machine, and the PDF
+      embeds them. The program reads the font files, never writes one,
+      from where each system keeps them:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>System</entry>
+            <entry>Where font files are looked for</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>macOS</entry>
+            <entry><filename>/System/Library/Fonts</filename>,
+              <filename>/Library/Fonts</filename>,
+              <filename>~/Library/Fonts</filename></entry>
+          </row>
+          <row>
+            <entry>Linux</entry>
+            <entry><filename>/usr/share/fonts</filename>,
+              <filename>/usr/local/share/fonts</filename>,
+              <filename>~/.fonts</filename>,
+              <filename>~/.local/share/fonts</filename></entry>
+          </row>
+          <row>
+            <entry>Windows</entry>
+            <entry><filename>Fonts</filename> under
+              <code>%WINDIR%</code>, and
+              <filename>Microsoft\Windows\Fonts</filename> under
+              <code>%LOCALAPPDATA%</code>, where fonts installed for one
+              user lie</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>The stylesheets of the outfit ask for Times New Roman, Arial
+      and Courier New. Where a machine has not those, the engine takes
+      the Liberation fonts, which have their widths, and DejaVu for a
+      character those lack. A machine with neither sets with the
+      standard fonts of a PDF, which have no file: the pages are then
+      not the pages of a machine that has the fonts, and a book breaks
+      its lines elsewhere. So on a Linux machine without the first
+      three, install the Liberation fonts from the packages of the
+      system; the books of a release are set that way. The line under
+      the bar of the page names the families that were taken.</para>
+    <para>Two options change where the program looks:
+      <option>--fonts</option> with a directory takes the font files of
+      that directory in place of the system's, and
+      <option>--no-fonts</option> hands out none:</para>
+    <screen>$ dazy mybook
+dazy: http://127.0.0.1:PORT/
+-- font files of this machine handed to the page: some
+$ dazy --no-fonts mybook
+dazy: http://127.0.0.1:PORT/
+-- font files handed to the page: 0
+$ dazy --fonts /somewhere/faces mybook
+dazy: http://127.0.0.1:PORT/
+-- font files handed to the page, of a directory that holds none: 0</screen>
+    <para>A font installed while the page is open is noticed when the
+      page is loaded again. <xref linkend="files-fonts"/> says how the
+      page chooses among the files, and what it does not find.</para>
+  </section>
+
+  <section xml:id="install-systems">
+    <title>What Differs Between the Systems</title>
+    <para><indexterm><primary>systems, what differs between them</primary></indexterm>The program is the same on macOS, Linux and Windows, built
+      from one source. Four things differ.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Asking for a directory</term>
+        <listitem>
+          <para><indexterm><primary>dialog for a directory</primary></indexterm>When the page asks for another directory, the program
+            opens the system's own dialog. macOS and Windows always have
+            one. On Linux it is the dialog of <command>zenity</command>
+            or of <command>kdialog</command>, where one of them is
+            installed and there is a screen; without one, the page says
+            that this system has no dialog, and a directory is opened by
+            naming it when <command>dazy</command> is started.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The names</term>
+        <listitem>
+          <para>On Windows the program is
+            <filename>dazy-serve.exe</filename> and the command
+            <filename>dazy.cmd</filename>, installed under
+            <filename>%USERPROFILE%\.dazy</filename>; the
+            configuration directory is
+            <filename>%APPDATA%\dazy</filename>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Paths</term>
+        <listitem>
+          <para>On Windows the program refuses a request whose path
+            that system would read otherwise than it is written (<xref
+            linkend="program-safety"/>). A document is not touched by
+            this; it concerns what a page may ask.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>How long it has been lived with</term>
+        <listitem>
+          <para>On Windows and Linux the program is new: every
+            release is built, installed and tried there by the workflow
+            of the repository (<xref
+            linkend="program-install-run"/>), and it has not been lived
+            with as on macOS.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+</chapter>

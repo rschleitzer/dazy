@@ -4,6 +4,7 @@
     tools/index.py [--full] [--by-signs] <file or directory> ...
     tools/index.py --wrong | --index     <file or directory> ...
     tools/index.py --where <entry>       <file or directory> ...
+    tools/index.py --book <id> ...       <the document of a set>
 
 Reads every index term of the XML files named (of a directory: all below
 it) and says how many terms, lines and places the index made of them has,
@@ -37,6 +38,7 @@ and `marked` says so.
 --wrong     nothing but what is wrong, a line each: the kind, a tab, the
             line of the index it is said of
 --index     nothing but the index, a line each
+--book      of a set of books, the one book that has this xml:id (below)
 --where     the places where the words of an entry stand in the text and
             no term of it stands in the same paragraph -- what the panel
             lists under "where else it stands" (web/terms.mjs), in the
@@ -59,6 +61,17 @@ and `marked` says so.
             element a term of it names (zone), is indexed; a heading,
             text that keeps its lines and what is in <info> are not
             looked at.
+
+A SET OF BOOKS has an index for each book, as the stylesheets make one
+of the terms of the book an index stands in: where a file read is a set
+(its document, with the chapters it names as entities in their places),
+every book of it is measured by itself, one after the other under a line
+that names it -- `== <title> (<xml:id>)` --, and --book <id> says one of
+them alone, as a book that is a document of its own is said. Without
+--book, a line of --wrong has the book's ID behind a second tab, --index
+has the line that names the book before the book's lines, and --where
+looks in every book that has the entry. The chapters named by themselves,
+or by their directory, are no set: their terms are one index.
 
 WHAT IT DOES NOT KNOW. The files are read with regular expressions, not
 by a parser: a term in a comment is left out, one in a marked section or
@@ -749,6 +762,7 @@ def unindexed(terms, lines, at, text):
 COMMENT = re.compile(r'<!--.*?-->', re.S)
 ENTITY = re.compile(r'<!ENTITY\s+([^\s%]+)\s+SYSTEM\s+(?:"([^"]*)"|\'([^\']*)\')\s*>')
 TERM = re.compile(r'<indexterm\b([^>]*?)(?:/>|>(.*?)</indexterm\s*>)', re.S)
+BOOK = re.compile(r'<book\b([^>]*)>(.*?)</book\s*>', re.S)
 NAMED = {'amp': '&', 'lt': '<', 'gt': '>', 'quot': '"', 'apos': "'"}
 
 
@@ -857,15 +871,73 @@ def terms_of(text, where):
     return out
 
 
+def books_of(text):
+    """The books of a set: [(xml:id or its place, title, text)]; none where
+    the text is no set of books."""
+    if not re.search(r'<set\b', text):
+        return []
+    out = []
+    for n, m in enumerate(BOOK.finditer(text)):
+        title = re.search(r'<title\b[^>]*>(.*?)</title\s*>', m.group(2), re.S)
+        out.append((attribute('xml:id', m.group(1)) or attribute('id', m.group(1)) or 'book-%d' % (n + 1),
+                    squeezed(plain(title.group(1))) if title else '', m.group(2)))
+    return out
+
+
+def summary(through, terms, lines, wrong, full):
+    primaries = [l for l in lines if l['level'] == 0]
+    print('files %d, index terms %d, lines %d (primaries %d), places %d, see and see also %d' % (
+        through, len(terms), sum(1 for l in lines if l['terms']), len(primaries),
+        sum(l['places'] for l in lines), sum(len(l['sees']) + len(l['seealsos']) for l in lines)))
+    one = 0
+    for at, l in enumerate(lines):
+        if l['level'] == 0 and l['places'] + sum(lines[k]['places'] for k in range(at + 1, at + 1 + l['under'])) <= 1:
+            one += 1
+    print('primaries with one place in all: %d of %d' % (one, len(primaries)))
+    said = {
+        'many': 'lines with more than %d places (a reader gives up: secondaries that say which, a range, or only the places that matter)' % MOST_PLACES,
+        'crowded': 'primaries with more than %d secondaries' % MOST_SECONDARIES,
+        'alone': 'a secondary alone under its primary',
+        'beside': 'a primary with places of its own beside its secondaries (other than the one preferred)',
+        'both': 'a line that refers to another entry and has places of its own',
+        'alike': 'lines that differ only in capitals, signs or an ending',
+        'nowhere': 'see and see also that lead to no entry',
+        'range': 'ranges that do not end, or end without a beginning',
+        'marked': 'lines whose terms do not write them alike (with markup and without, or in another element)',
+    }
+    for kind, title in said.items():
+        rows = [text for k, _, text in wrong if k == kind]
+        print('\n%s: %d' % (title, len(rows)))
+        for row in rows[:40]:
+            print('  ' + row)
+        if len(rows) > 40:
+            print('  ... %d more' % (len(rows) - 40))
+    if full:
+        print('\nthe index')
+        for l, text in zip(lines, index_lines(lines)):
+            if l['head'] is not None:
+                print('\n' + l['head'])
+            # (what a term of the line marks up, between backticks)
+            own = l['texts'][l['level']]
+            written = next((s for s in l['shapes'] if s != own), own)
+            if written != own:
+                text = text.replace(own, re.sub(r'(?:</?[^<>]+>)+', '`', written), 1)
+            print(text + ('   <-- ' + ', '.join(l['wrong']) if l['wrong'] else ''))
+
+
 def main():
     asked = sys.argv[1:]
-    # (the entry looked for stands behind --where, and may begin with a sign)
-    entry = None
+    # (the entry looked for stands behind --where, and may begin with a
+    # sign; the ID of a book behind --book)
+    entry = book = None
     if '--where' in asked and asked.index('--where') + 1 < len(asked):
         entry = asked.pop(asked.index('--where') + 1)
+    if '--book' in asked and asked.index('--book') + 1 < len(asked):
+        book = asked.pop(asked.index('--book') + 1)
     flags = {a for a in asked if a.startswith('--')}
     given = [a for a in asked if not a.startswith('--')]
-    if not given or flags - {'--full', '--by-signs', '--wrong', '--index', '--where'} or ('--where' in flags and entry is None):
+    if (not given or flags - {'--full', '--by-signs', '--wrong', '--index', '--where', '--book'}
+            or ('--where' in flags and entry is None) or ('--book' in flags and book is None)):
         sys.stderr.write(__doc__)
         return 2
     files = []
@@ -892,67 +964,64 @@ def main():
         through |= reached
         texts.append((path, text))
     texts.sort(key=lambda pair: files.index(pair[0]))
-    terms = []
+    # what is one index: the books of a set each, where a file read is one;
+    # else all that was read
+    scopes = []
     for path, text in texts:
-        terms += terms_of(text, path)
-    lines, wrong = index_of(terms, '--by-signs' not in flags)
+        for name, title, inner in books_of(text):
+            scopes.append({'id': name, 'title': title, 'terms': terms_of(inner, path), 'text': inner})
+    if scopes:
+        if book is not None:
+            scopes = [scope for scope in scopes if scope['id'] == book]
+            if not scopes:
+                sys.stderr.write('index.py: no book of the set has the ID "%s"\n' % book)
+                return 1
+    else:
+        if book is not None:
+            sys.stderr.write('index.py: --book %s, and what was read is no set of books (name the document of the set)\n' % book)
+            return 1
+        terms = []
+        for path, text in texts:
+            terms += terms_of(text, path)
+        scopes = [{'id': None, 'title': '', 'terms': terms, 'text': '\n'.join(text for _, text in texts)}]
+    # (one index is said as it always was; several each under its line)
+    several = len(scopes) > 1
+    for scope in scopes:
+        scope['lines'], scope['wrong'] = index_of(scope['terms'], '--by-signs' not in flags)
+        scope['head'] = '== %s (%s)' % (scope['title'], scope['id'])
 
     if '--where' in flags:
-        at = next((k for k, l in enumerate(lines) if ', '.join(l['texts']) == squeezed(entry)), -1)
-        if at < 0:
+        found = []
+        for scope in scopes:
+            at = next((k for k, l in enumerate(scope['lines']) if ', '.join(l['texts']) == squeezed(entry)), -1)
+            if at >= 0:
+                found.append((scope, at))
+        if not found:
             sys.stderr.write('index.py: the index has no line "%s" (a line is named as --index says it, one under a primary with the primary and a comma before it)\n' % entry)
             return 1
-        places = unindexed(terms, lines, at, '\n'.join(text for _, text in texts))
-        if places:
-            print('\n'.join(places))
+        for scope, at in found:
+            places = unindexed(scope['terms'], scope['lines'], at, scope['text'])
+            if several:
+                print(scope['head'])
+            if places:
+                print('\n'.join(places))
         return 0
 
     if '--wrong' in flags or '--index' in flags:
-        if '--wrong' in flags:
-            for kind, _, said in wrong:
-                print('%s\t%s' % (kind, said))
-        if '--index' in flags:
-            print('\n'.join(index_lines(lines)))
+        for scope in scopes:
+            if '--wrong' in flags:
+                for kind, _, said in scope['wrong']:
+                    print('%s\t%s' % (kind, said) + ('\t' + scope['id'] if several else ''))
+            if '--index' in flags:
+                if several:
+                    print(scope['head'])
+                print('\n'.join(index_lines(scope['lines'])))
         return 0
 
-    primaries = [l for l in lines if l['level'] == 0]
-    print('files %d, index terms %d, lines %d (primaries %d), places %d, see and see also %d' % (
-        len(through), len(terms), sum(1 for l in lines if l['terms']), len(primaries),
-        sum(l['places'] for l in lines), sum(len(l['sees']) + len(l['seealsos']) for l in lines)))
-    one = 0
-    for at, l in enumerate(lines):
-        if l['level'] == 0 and l['places'] + sum(lines[k]['places'] for k in range(at + 1, at + 1 + l['under'])) <= 1:
-            one += 1
-    print('primaries with one place in all: %d of %d' % (one, len(primaries)))
-    said = {
-        'many': 'lines with more than %d places (a reader gives up: secondaries that say which, a range, or only the places that matter)' % MOST_PLACES,
-        'crowded': 'primaries with more than %d secondaries' % MOST_SECONDARIES,
-        'alone': 'a secondary alone under its primary',
-        'beside': 'a primary with places of its own beside its secondaries (other than the one preferred)',
-        'both': 'a line that refers to another entry and has places of its own',
-        'alike': 'lines that differ only in capitals, signs or an ending',
-        'nowhere': 'see and see also that lead to no entry',
-        'range': 'ranges that do not end, or end without a beginning',
-        'marked': 'lines whose terms do not write them alike (with markup and without, or in another element)',
-    }
-    for kind, title in said.items():
-        rows = [text for k, _, text in wrong if k == kind]
-        print('\n%s: %d' % (title, len(rows)))
-        for row in rows[:40]:
-            print('  ' + row)
-        if len(rows) > 40:
-            print('  ... %d more' % (len(rows) - 40))
-    if '--full' in flags:
-        print('\nthe index')
-        for l, text in zip(lines, index_lines(lines)):
-            if l['head'] is not None:
-                print('\n' + l['head'])
-            # (what a term of the line marks up, between backticks)
-            own = l['texts'][l['level']]
-            written = next((s for s in l['shapes'] if s != own), own)
-            if written != own:
-                text = text.replace(own, re.sub(r'(?:</?[^<>]+>)+', '`', written), 1)
-            print(text + ('   <-- ' + ', '.join(l['wrong']) if l['wrong'] else ''))
+    for n, scope in enumerate(scopes):
+        if several:
+            print(('\n' if n else '') + scope['head'])
+        summary(len(through), scope['terms'], scope['lines'], scope['wrong'], '--full' in flags)
     return 0
 
 

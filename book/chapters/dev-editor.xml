@@ -1,0 +1,1222 @@
+<chapter xml:id="dev-editor">
+  <title>The Editor Without a Screen</title>
+  <para><indexterm significance="preferred"><primary><filename>web/editor.mjs</filename></primary></indexterm><indexterm><primary><classname>Editor</classname></primary></indexterm><filename>web/editor.mjs</filename> stands between the two libraries.
+    It holds the document in the core and the pages from the engine, keeps
+    a caret, and offers everything a hand does to a text as a method by
+    name. It draws nothing and listens to nothing, so it runs under node,
+    which is how nearly all of it is tested. <xref linkend="editor-api"/>
+    lists its options and commands for whoever calls it. This chapter is
+    for whoever changes it: what it keeps between two commands, the way
+    of a command from the core to new pages, how a place of the document
+    becomes a caret on a page, and the rules, most of which were learned
+    from a failure that no test under node showed.</para>
+
+  <section xml:id="dev-editor-state">
+    <title>What an Editor Keeps</title>
+    <para>The document is the core's and the pages are the engine's; the
+      editor owns only what joins them.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Field</entry>
+            <entry>What it is</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>slots <constant>ANCHOR</constant> and <constant>FOCUS</constant> of the core</entry>
+            <entry>the selection: two places the core carries through every step (<xref linkend="dev-core-slots"/>). The editor has no copy of them.</entry>
+          </row>
+          <row>
+            <entry><property>bound</property></entry>
+            <entry><literal>'before'</literal> or <literal>'after'</literal>: which of the two characters beside the caret's place the caret is drawn at</entry>
+          </row>
+          <row>
+            <entry><property>typing</property>, <property>column</property></entry>
+            <entry>a run of typing is one thing to take back; the x that a run of steps up and down keeps to</entry>
+          </row>
+          <row>
+            <entry><property>pending</property>, <property>waiting</property>, <property>made</property></entry>
+            <entry>marks switched with nothing selected, for what is typed next (<xref linkend="dev-editor-hollow"/>)</entry>
+          </row>
+          <row>
+            <entry><property>description</property>, <property>geometry</property>, <property>text</property></entry>
+            <entry>the pages as they were last set, the geometry made of them, and the document as text as it was last set whole</entry>
+          </row>
+          <row>
+            <entry><property>stale</property>, <property>synced</property>, <property>loose</property>, <property>changed</property></entry>
+            <entry>how far the pages are behind the document (<xref linkend="dev-editor-paths"/>, <xref linkend="dev-editor-stale"/>)</entry>
+          </row>
+          <row>
+            <entry><property>blocks_told</property></entry>
+            <entry>what the core said of the elements the pages mark as paragraphs (<xref linkend="dev-editor-take"/>)</entry>
+          </row>
+          <row>
+            <entry><property>settings</property>, <property>keys</property>, <property>changes</property>, <property>looked</property>, <property>whole_ms</property></entry>
+            <entry>counters that tests and the application read: how often the document was set whole, a key from the pages kept, a change with what the engine kept; how often all pages were looked through; what the last whole setting cost</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Three fields are set from outside and called by the editor:
+      <property>on_set</property> after every setting (the view notes
+      that pages were set), <property>hurry</property> (the view says
+      that another command waits), and <property>on_files</property>
+      where the document has a file more or one less
+      (<methodname>Editor.file_split</methodname>,
+      <methodname>Editor.file_join</methodname>,
+      <methodname>Editor.file_rename</methodname>, which are no steps of
+      the document: nothing takes them back but the other, and no page
+      is set). Whoever keeps something by the number of a file counts
+      anew there.</para>
+    <para>Everything else in the constructor is the handles: what these
+      documents call a paragraph, a mark, a list, a table, a section
+      (<xref linkend="editor-api-make"/>). The editor knows no element by
+      name. A behaviour that needs one is given the name as an
+      option.</para>
+  </section>
+
+  <section xml:id="dev-editor-command">
+    <title>A Command, From the Core to New Pages</title>
+    <para>Every command that changes the document has the same
+      skeleton. <methodname>Editor.enter</methodname> without its special
+      cases:</para>
+    <programlisting language="javascript">this.column = null;
+this.typing = false;
+await this.core.group();                           // what follows is one thing to take back
+if (!await this.core.break_paragraph()) return false;   // refused: nothing changed
+return this.#changed();                            // caret collapsed, bound 'before', pages renewed</programlisting>
+    <para><methodname>Editor.#changed</methodname> forgets what was
+      switched for the next character, puts the anchor where the caret
+      is and calls <methodname>Editor.#renew</methodname>, which sets
+      the pages or, where a view says another command is waiting
+      (<property>hurry</property>), marks them
+      <property>stale</property>. A command that keeps the selection
+      (a mark over what is selected, an attribute of paragraphs) calls
+      <methodname>Editor.set</methodname> itself. A movement changes no
+      document and sets nothing: it moves the slot and ends in
+      <methodname>Editor.#moved</methodname>.</para>
+    <para><indexterm><primary><methodname>Editor.set</methodname></primary></indexterm><methodname>Editor.set</methodname> has three ways to new pages,
+      tried in this order with an engine that keeps
+      (<xref linkend="dev-engine-keeps"/>):</para>
+    <orderedlist>
+      <listitem>
+        <para><emphasis>A key.</emphasis>
+          <methodname>Core.typed</methodname> says that one run of text
+          changed; <methodname>Session.type</methodname> sets it from
+          the pages kept. <property>loose</property> becomes true.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>A change.</emphasis>
+          <methodname>Core.changed</methodname> says that the content of
+          one element is another; the document is written to the
+          engine's files and <methodname>Session.change</methodname>
+          sets it with what the engine kept.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>The whole document.</emphasis> Everything else,
+          and whatever the engine answered <literal>'whole'</literal>
+          to.</para>
+      </listitem>
+    </orderedlist>
+    <para><indexterm><primary><methodname>Editor.#take</methodname></primary></indexterm><indexterm><primary><methodname>Editor.#placed</methodname></primary></indexterm>With such an engine the answer goes to
+      <methodname>Editor.#take</methodname>: it moves the pages the
+      answer did not say where elements came or went, parses the pages
+      it did say into <property>description.pages</property>, notes
+      their numbers in <property>changed</property>, and calls
+      <methodname>Editor.#placed</methodname>. That method does the one
+      thing the pages cannot: for every element the pages mark as a
+      paragraph it asks the core whether the element has content
+      (<methodname>Core.block_told</methodname>), which also tells the
+      core that this element makes a paragraph. Then it makes the
+      <classname>Geometry</classname> and calls
+      <property>on_set</property>. With a plain engine the description
+      is read whole and <methodname>Editor.#placed</methodname> is given
+      every page.</para>
+    <para>What makes a paragraph is thereby decided by the stylesheet
+      and learned from the pages, not declared. The option
+      <property>blocks</property> exists only for elements a stylesheet
+      sets in a mode and nowhere else, which the engine cannot mark
+      (<xref linkend="dev-geometry-lone"/>).</para>
+  </section>
+
+  <section xml:id="dev-editor-caret">
+    <title>From a Place to a Caret</title>
+    <para><indexterm><primary>place shown as a caret</primary></indexterm><indexterm><primary><methodname>Editor.#shown</methodname></primary></indexterm>The caret is a place of the document. Where it is drawn is read
+      from the pages each time it is asked, by
+      <methodname>Editor.#shown</methodname>: the core says the character
+      before the place and the one behind it
+      (<methodname>Core.edge</methodname>), and the geometry says where
+      the edge of that character is. A place between two characters has
+      two edges that are mostly one point, but not where a line was
+      broken between them, and not where one of them is set by no run.
+      <property>bound</property> says which is tried first:
+      <literal>'before'</literal> after typing (the caret stays at the
+      end of the line), <literal>'after'</literal> after a click on the
+      left half of a character.</para>
+    <para>Where neither character is set (white space the layout
+      dropped at the beginning of a paragraph or at a line break), a
+      scout place steps outward, up to 64 characters each way inside the
+      paragraph, until it meets a character that has an edge. Where the
+      place is in an element without content, the answer is the edge of
+      a made line (<methodname>Geometry.empty</methodname>) or, without
+      one, the element's mark, returned with
+      <literal>mark: true</literal>.</para>
+    <para><methodname>Editor.caret</methodname> turns that edge into a
+      box. For a place between elements it asks the core what stands
+      around the place (<methodname>Core.place_between</methodname>) and
+      the geometry where such a place has room
+      (<methodname>Geometry.gap</methodname>). For a made line of an
+      engine that says no height with the mark, it looks for a line of
+      the nearest paragraph <emphasis>like</emphasis> it
+      (<methodname>Editor.#like_height</methodname>: made for an element
+      of the same name, in an element of the same name, in the same
+      flow; at most 400 lines and 48 elements asked), because the line
+      beside it may be a heading's. With
+      <property>exact</property> it adds <property>ink</property>, the
+      shape of the text there: its top and height, whether it slants,
+      whether it is bold. The shape has three sources, by what shows
+      the place. Where a character does, it is that character's run
+      (<methodname>Editor.#ink</methodname>). Where the place is in a
+      paragraph without content, it is the <property>shape</property>
+      of the made line, which the engine said with the paragraph's
+      mark (<xref linkend="dev-geometry-made"/>). And where it is in
+      an element laid empty in a line, shown by the element's mark
+      alone, it is the three numbers the engine says behind such a
+      mark: the size, the baseline, and <literal>how</literal>, whose
+      first bit is a slant and whose second is bold
+      (<xref linkend="dev-engine-description"/>). A fourth way a place
+      can be shown needs its ink said too, or the caret there is a bar
+      as high as its line whatever is typed next;
+      <filename>tests/web/exact.mjs</filename> asks the caret for its
+      ink in each of the three.</para>
+    <para>The selection is drawn from two such edges
+      (<methodname>Editor.#ends</methodname>,
+      <methodname>Editor.selection_boxes</methodname>). Both ends are
+      shown with <property>bound</property>
+      <literal>'after'</literal>, whatever the caret's is, so that an
+      end where a line was broken shows at the beginning of the next
+      line and adds no box of no width.</para>
+  </section>
+
+  <section xml:id="dev-editor-switches">
+    <title>The Application's Switches</title>
+    <para><indexterm><primary>switches of the editor</primary></indexterm>Seven options of the constructor are off unless given and were
+      added for the application. Each changes one behaviour and leaves
+      an editor without it exactly as it was
+      (<xref linkend="dev-editor-host"/>).</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Option</entry>
+            <entry>With it</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><property>stops</property></entry>
+            <entry>a step out of a paragraph rests at the place between the elements first</entry>
+          </row>
+          <row>
+            <entry><property>exact</property></entry>
+            <entry>every place is its own (<xref linkend="dev-editor-exact"/>)</entry>
+          </row>
+          <row>
+            <entry><property>written</property></entry>
+            <entry>a click on what a stylesheet wrote for an element without characters selects that element (<xref linkend="dev-editor-written"/>)</entry>
+          </row>
+          <row>
+            <entry><property>flowed</property></entry>
+            <entry>what is copied is as the page sets it: a run of white space one space, none at the ends of a paragraph, a reference the text the page shows for it</entry>
+          </row>
+          <row>
+            <entry><property>carries</property>, <property>address</property></entry>
+            <entry>the clipboard carries code, text set low and high, and links (<xref linkend="dev-editor-carries"/>)</entry>
+          </row>
+          <row>
+            <entry><property>onward</property></entry>
+            <entry>the Enter key in a heading behind which no paragraph may stand goes on to the next place for text</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Two things of the same kind are methods:
+      <methodname>Editor.whole_unless_shown</methodname>
+      (<xref linkend="dev-editor-shown"/>) and
+      <methodname>Editor.land</methodname>
+      (<xref linkend="dev-editor-land"/>).
+      <filename>tests/web/walked.mjs</filename> holds
+      <property>flowed</property>, <property>carries</property> and
+      <property>onward</property> each against an editor without it;
+      <filename>tests/web/exact.mjs</filename> holds
+      <property>exact</property>.</para>
+  </section>
+
+  <section xml:id="dev-editor-hold">
+    <title>What Must Hold: Commands and Pages</title>
+
+    <section xml:id="dev-editor-host">
+      <title>What a Host Uses Stays As It Is; a Thing for the Application Is New</title>
+      <para><indexterm><primary>what a host uses</primary></indexterm>The editor is embedded by pages that are not in this repository
+        and cannot be tested from it. They were written against the
+        editor as it was and take a newer one when they choose. A
+        change that alters what they call breaks them at that moment,
+        far from here. So the rule of every change
+        in <filename>web/</filename> is: what a host has keeps its
+        behaviour, and what the application needs comes in as a new
+        option that is off unless given, a listener nobody has to set, a
+        new method, or a new module.</para>
+      <para>What "a host has" is listed in
+        <xref linkend="host-stable"/>: <classname>Core</classname>, the
+        plain <classname>Engine</classname>, the editor's commands,
+        <classname>View</classname> with <property>on_change</property>,
+        <property>on_atom</property>, <property>on_misspelled</property>
+        and <methodname>View.run</methodname>, and the bar of the
+        handles. Two things beyond that list are read by embedding pages
+        though the user's guide calls neither an interface:
+        <property>geometry</property> of an editor and
+        <property>frames</property> of a view. Their shape is weighed
+        like a method's.</para>
+      <para>In practice this decides small things. The bar made of the
+        document type did not change <filename>web/bar.mjs</filename>;
+        it is <filename>web/elements.mjs</filename>. An element laid by
+        its name alone is <methodname>Editor.mark_element</methodname>,
+        not a new meaning of <methodname>Editor.toggle</methodname>.
+        <methodname>Editor.click</methodname> and
+        <methodname>Editor.atom_at</methodname> answer as they did
+        unless <property>written</property> is set. A defect of the
+        application that could be mended by changing what a command
+        does is mended by a switch instead, and
+        <filename>tests/web/walked.mjs</filename> and
+        <filename>tests/web/hosted.mjs</filename> get a round that holds
+        the editor or view without the switch to what it did
+        (<xref linkend="dev-change"/>).</para>
+    </section>
+
+    <section xml:id="dev-editor-paths">
+      <title>A Key Is Set From the Pages Kept Only While Core and Engine Stand at the Same Document</title>
+      <para><indexterm><primary><property>synced</property></primary></indexterm>The two cheap ways through
+        <methodname>Editor.set</methodname> describe a difference: "this
+        run of that element is now this text". A difference is only
+        true against a known state, so both sides must stand at the same
+        document when it is said. <property>synced</property> is true
+        from a setting that was read (<methodname>Editor.#take</methodname>)
+        until something breaks the pairing, and
+        <methodname>Core.typed_begin</methodname> is called at exactly
+        the moments the engine's state becomes the core's: after a key
+        was set, after a change was set, before the whole document is
+        written.</para>
+      <para>The rules that follow:</para>
+      <itemizedlist>
+        <listitem>
+          <para>A key goes to <methodname>Session.type</methodname> only
+            for an answer of <methodname>Core.typed</methodname> that is
+            an object: one run, counted in the parser's characters
+            (<xref linkend="dev-core-typed"/>). The editor passes
+            <property>element</property>, <property>from</property>,
+            <property>count</property> and <property>text</property> as
+            they are.</para>
+        </listitem>
+        <listitem>
+          <para>Any failure sets <property>synced</property> false
+            before it throws, and the whole setting begins with
+            <literal>this.synced = false</literal>: until pages of the
+            document as it is now were read, no key is set from what the
+            engine kept.</para>
+        </listitem>
+        <listitem>
+          <para><methodname>Editor.open</methodname> sets it false too.
+            Whatever else replaces the document under the editor (a
+            file reloaded) goes through
+            <methodname>Editor.open</methodname> or does the
+            same.</para>
+        </listitem>
+        <listitem>
+          <para>The file <filename role="made">dazy-document.xml</filename>
+            is written for a change and for a whole setting, not for a
+            key: after keys it is the document of before
+            (<xref linkend="dev-engine-document"/>).</para>
+        </listitem>
+      </itemizedlist>
+      <para>What goes wrong otherwise is the worst kind of defect an
+        editor has: a page that shows a text the document does not
+        hold, with no error anywhere.
+        <filename>tests/web/keys.mjs</filename> exists to find it. It
+        gives the same commands, drawn by chance, to an editor whose
+        engine keeps and to one whose engine sets everything, and after
+        each compares the documents, the pages once they are settled,
+        and the carets. A change to either cheap path is run against it
+        before anything else.</para>
+    </section>
+
+    <section xml:id="dev-editor-emptied">
+      <title>An Element That Becomes Empty, or Gets Its First Text, Is Not a Plain Key</title>
+      <para><indexterm><primary><methodname>Editor.#emptied</methodname></primary></indexterm>A key set from the pages kept assumes that the stylesheet makes
+        of the new text what it made of the old. That is false at one
+        boundary: a stylesheet makes of an element without content
+        another thing than of one with text. The cell of a table gets
+        its paragraph from the rule of its row only while it holds text;
+        a paragraph that holds nothing sets no line at all.</para>
+      <para><methodname>Editor.#emptied</methodname> looks at what
+        <methodname>Core.typed</methodname> said and answers
+        <literal>null</literal> for a text that is another text, or
+        <literal>{ filled, how }</literal>:</para>
+      <itemizedlist>
+        <listitem>
+          <para>An element that has <emphasis>no content any
+            more</emphasis> (<property>filled</property> false) is not
+            given to <methodname>Session.type</methodname>. It is said
+            as a change in what it is in:
+            <property>how</property> is
+            <literal>{ parent, at, was: 1, now: 1 }</literal>, the
+            element as one that went and came, so that the engine
+            styles it anew.</para>
+        </listitem>
+        <listitem>
+          <para>An element that <emphasis>had none and has its first
+            text</emphasis> (<property>filled</property> true) is given
+            to <methodname>Session.type</methodname> first, as
+            <literal>type(element, 0, 0, text)</literal>. The engine
+            puts the text into the paragraph it made for the empty
+            element where the stylesheet made one, the first key behind
+            the Enter key at the end of a paragraph, and answers
+            <literal>'whole'</literal> where it made none (a cell, the
+            first paragraph of an item). Only then is the same
+            <property>how</property> said as a change.</para>
+        </listitem>
+      </itemizedlist>
+      <para>The order of the second case is the point. Said as a change
+        at once, the first character behind every Enter key would style
+        the paragraph's parent again, several times the cost of a key in
+        a long book; said only as a key, a cell would keep the pages of
+        an empty cell. A third case needs no code here: the first
+        character of a run that was empty beside other content (before
+        a phrase a paragraph begins with) is said by the core as the
+        content of its element with no element come or gone, and goes
+        the way of a change.</para>
+      <para><filename>tests/web/far.mjs</filename> counts the pages the
+        engine says for "the first character of the new paragraph" and
+        "that character erased"; <filename>tests/web/work.mjs</filename>
+        counts the first character of a run that was empty; and
+        <filename>docbook/tests/editor.mjs</filename> types into every
+        element of DocBook that takes text, empties it and takes it
+        away, with both engines.</para>
+    </section>
+
+    <section xml:id="dev-editor-take">
+      <title>What the Editor Holds by the Index of an Element Is Moved in <methodname>Editor.#take</methodname></title>
+      <para><indexterm><primary><property>blocks_told</property></primary></indexterm><property>blocks_told</property> is five collections of element
+        indexes: <property>seen</property> (marked as a paragraph on
+        some page), <property>bare</property> (of those, without
+        content), <property>stood</property> (a paragraph in which an
+        empty element shows, and which), <property>moded</property> and
+        <property>lone</property>
+        (<xref linkend="dev-geometry-lone"/>). They are built up over
+        settings, because for a key
+        <methodname>Editor.#placed</methodname> is given only the pages
+        that changed. So they outlive a change in which elements came
+        or went, and <methodname>Editor.#take</methodname> moves every
+        index in them by the answer's <property>shift</property> before
+        anything else, dropping what went
+        (<xref linkend="dev-geometry-shift"/>). A new collection of the
+        editor that is kept across settings by index is added
+        there.</para>
+      <para>The collections must also lose what no page marks any more:
+        an element whose content went, where the stylesheet makes no
+        paragraph for it then. To know that for certain means looking
+        through the marks of all pages, which in a book is five hundred
+        pages for one key. <methodname>Editor.#take</methodname>
+        therefore collects, before it replaces a page, what that page
+        marked as a paragraph (<varname>marked</varname>, in the indexes
+        of now), and <methodname>Editor.#placed</methodname> looks
+        through all pages only where one of those is marked on none of
+        the pages given. <property>looked</property> counts how often it
+        did; <filename>tests/web/work.mjs</filename> holds it at zero
+        for its commands. A new thing kept per element that a page can
+        take away needs its own "what the changed pages said before",
+        or it either goes stale or looks through the book for every
+        key.</para>
+    </section>
+
+    <section xml:id="dev-editor-changed">
+      <title>A Page That Changed Is Known Three Times</title>
+      <para>With an engine that keeps, the same fact lives in three
+        places: the bytes the session holds for the page
+        (<property>pages</property> of the engine's
+        <classname>Session</classname>), the parsed page in
+        <property>description.pages</property> (the same array from
+        setting to setting, its entries replaced), and its number in
+        <property>changed</property>, the set of pages that are other
+        since the screen last looked, or <literal>null</literal> for
+        all of them. The view reads <property>changed</property> to
+        draw only those canvases and sets it to an empty set when it
+        has (<xref linkend="dev-view-stale"/>).</para>
+      <para>Two rules keep them one. The page objects that did not
+        change must stay the same objects, because the geometry keeps
+        its parts by them (<xref linkend="dev-geometry-parts"/>): a
+        well-meant copy of <property>description.pages</property>
+        makes every key cost the whole book. And whoever reads
+        <property>changed</property> besides the view takes it for a
+        hint that is consumed: a second reader finds an empty set.
+        <methodname>Editor.#take</methodname> sets it to
+        <literal>null</literal> where the number of pages changed.</para>
+    </section>
+
+    <section xml:id="dev-editor-stale">
+      <title>Whatever Reads the Pages Calls <methodname>Editor.fresh</methodname> First</title>
+      <para><indexterm><primary><methodname>Editor.fresh</methodname></primary></indexterm>A view with <property>patience</property> tells the editor,
+        through <property>hurry</property>, that another command is
+        already waiting; a command that changed the document then
+        leaves the pages as they are and sets
+        <property>stale</property>. What is typed is in the document at
+        once and on the page with the next setting. So the pages may be
+        behind the document by any number of commands, and every method
+        that reads <property>geometry</property> or
+        <property>description</property> begins with
+        <literal>await this.fresh()</literal>: a click, a step up or
+        down, the caret, the misspellings, a link, the PDF.</para>
+      <para>A new method that reads the pages and forgets it is right in
+        every test that awaits its commands and wrong for a hand that
+        types fast: it answers with the geometry of a document several
+        keys old, and an edge of it names characters that have moved.
+        <methodname>Editor.pdf</methodname> shows the full form: fresh
+        pages first, then the document written anew, because after keys
+        the engine's file is the document of before.</para>
+    </section>
+
+    <section xml:id="dev-editor-group">
+      <title>A Command That Changes the Document Begins With <methodname>Core.group</methodname></title>
+      <para>The history is in groups, and a group is what one undo takes
+        back. A command calls <methodname>Core.group</methodname> before
+        its first step and never between two steps that belong
+        together. A command made of several steps that the document
+        refuses halfway takes back what it took
+        (<methodname>Core.undo</methodname>, as
+        <methodname>Editor.fill</methodname> and
+        <methodname>Editor.place</methodname> do) and answers false
+        with the document as it was: "a refused command has changed
+        nothing" is what every caller relies on.</para>
+      <para>The call has a second duty since places are made for what
+        is typed next: it takes such a place away
+        (<xref linkend="dev-editor-hollow"/>). A new command that
+        changes the document without beginning a group leaves an empty
+        element lying in it.</para>
+    </section>
+
+    <section xml:id="dev-editor-unset">
+      <title>A Stylesheet May Refuse a Document the DTD Takes</title>
+      <para><indexterm><primary><methodname>Editor.revoke</methodname></primary></indexterm><indexterm><primary><code>on_unset()</code></primary></indexterm>The core takes a step when the document type allows it. The
+        stylesheet is a program of its own and may stop at the result: a
+        link without what it links to, a list whose rule expects an
+        attribute. Then the document is valid and cannot be set, and
+        <methodname>Editor.set</methodname> throws "the engine did not
+        set ..." with the engine's messages
+        (<xref linkend="dev-engine-refuses"/>).</para>
+      <para>What becomes of that is decided by who runs the command. A
+        view with a listener <property>on_unset</property> catches the
+        error inside its turn, takes the command back with
+        <methodname>Editor.revoke</methodname> and tells the listener
+        the messages (<xref linkend="dev-view-turn"/>). Without a
+        listener the error goes to the console and the page keeps its
+        old pages over a changed document.</para>
+      <para>Three rules come from this:</para>
+      <itemizedlist>
+        <listitem>
+          <para>Such a command is taken back with
+            <methodname>Editor.revoke</methodname>, not
+            <methodname>Editor.undo</methodname>: nothing of it is left
+            to take again (a redo would bring back a document that
+            cannot be set), and the selection is put back to what it
+            was before the command.</para>
+        </listitem>
+        <listitem>
+          <para>What an element needs is asked <emphasis>before</emphasis>
+            it comes in and laid with it in <emphasis>one</emphasis>
+            step: <methodname>Editor.mark_element</methodname> takes
+            attributes for that. The document between "the element came
+            in" and "its attribute was set" would not be set.</para>
+        </listitem>
+        <listitem>
+          <para>Code that sets the pages inside a view's turn and
+            expects that the stylesheet may refuse (a stylesheet typed
+            into beside its pages) catches the error itself. Thrown out
+            of the turn it would revoke the user's last command, which
+            had nothing to do with it
+            (<xref linkend="dev-sheet"/>).</para>
+        </listitem>
+      </itemizedlist>
+    </section>
+
+    <section xml:id="dev-editor-section">
+      <title>A Rule of the Editor Is Looked At by the Editor, Not Left to the Document Type</title>
+      <para><methodname>Editor.section</methodname> makes the paragraph
+        of the caret the heading of a new section beside the one it is
+        in, unless that would leave the old section with its heading
+        alone; then the new one goes into it. An earlier form tried the
+        first and relied on the document type to refuse a section of a
+        title alone. A looser document type takes one, and the command
+        left such a section behind.
+        <methodname>Editor.#heads</methodname> now looks itself.</para>
+      <para>The general rule: a command may leave validity to the core,
+        which never takes a step that breaks it. It may not use a
+        refusal as the test of a rule that is the editor's own idea of
+        a good document, because the next document type refuses
+        differently. <filename>tests/web/docbook.mjs</filename> runs
+        every command of DocBook's handles once with the fixture's
+        small document type and once with
+        <filename>docbook/dazy.dtd</filename>, which takes far more,
+        for this reason.</para>
+    </section>
+
+    <section xml:id="dev-editor-declined">
+      <title>A Command Says Which It Was Only Where the Core's Reason Cannot</title>
+      <para><property>declined</property> is set by the four commands
+        whose refusal reads alike in the core
+        (<literal>'item deeper'</literal>, <literal>'item out'</literal>,
+        <literal>'section deeper'</literal>,
+        <literal>'section out'</literal>) and is cleared by
+        <methodname>View.run</methodname> before every command. A
+        listener <property>on_refused</property> gets it as
+        <property>asked</property>. It is not a general error channel: a
+        command that can tell why from the core's
+        <methodname>Core.refusal</methodname> leaves it alone.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-editor-hold-caret">
+    <title>What Must Hold: Places and the Caret</title>
+
+    <section xml:id="dev-editor-exact">
+      <title>One Point of the Page Is Several Places, and Two Modes Say Which Is Meant</title>
+      <para><indexterm><primary><property>exact</property></primary></indexterm>In "H<subscript>2</subscript>O" the point behind the 2 is two
+        places: the end of the subscript, and the place before the O
+        outside it. The page cannot tell them apart.</para>
+      <para>Without <property>exact</property> the editor does not try.
+        The kept place is whichever a step came to, and the core types
+        "as the character before it is": before it types, the session
+        settles the place into the element that ends there. A host's
+        caret behaves like a word processor's, and bold text goes on
+        bold.</para>
+      <para>With it (<methodname>Core.exact</methodname>, told at every
+        <methodname>Editor.open</methodname>) the kept place
+        <emphasis>is</emphasis> the place. A step that does not extend
+        rests at every tag in a line
+        (<methodname>Core.move_resting</methodname>, which answers
+        0xFFFA as what it crossed, a third thing beside a character and
+        the 0x0A of a paragraph boundary), and
+        <methodname>Editor.caret</methodname> says the shape of the
+        text there in <property>ink</property>, since the point alone
+        no longer says where the caret is.</para>
+      <para>What must hold: any question of the form "would what is
+        typed here be in X" (is this text bold, would it be in a link)
+        is asked of the core, which settles the same way the typing
+        will (<methodname>Core.marked</methodname>,
+        <methodname>Core.marked_as</methodname>,
+        <methodname>Core.mark_value</methodname>). Code that walks up
+        from the caret's holder to answer it is right with
+        <property>exact</property> and wrong without.
+        <filename>tests/web/exact.mjs</filename> walks through such a
+        line tag by tag, with the caret's shape at each place, and
+        types at each.</para>
+    </section>
+
+    <section xml:id="dev-editor-hollow">
+      <title>The Place for What Is Typed Next Is Made in the Document</title>
+      <para><indexterm><primary>place made for what is typed next</primary></indexterm><indexterm><primary><methodname>Editor.#turn</methodname></primary></indexterm>A mark switched with nothing selected says something about a
+        character that does not exist yet. Without
+        <property>exact</property> the editor remembers it
+        (<property>pending</property>) and lays the mark over the next
+        character once it is typed
+        (<methodname>Editor.#mark_typed</methodname>). With
+        <property>exact</property> that is not enough, because the caret
+        is to show at once how the text will be set. So the place is
+        made real (<methodname>Editor.#turn</methodname>,
+        <methodname>Editor.#make_place</methodname>): a mark switched on
+        lays its element empty at the caret, the caret in it, or goes
+        into one that begins or ends right there; a mark switched off
+        parts its element where the caret stands. The core holds all of
+        that as one thing between
+        <methodname>Core.place_begin</methodname> and
+        <methodname>Core.place_end</methodname>, and takes it away again
+        as if it had never been made as long as nothing was typed into
+        it.</para>
+      <para>The document therefore holds, for a while, something nobody
+        typed. Five rules keep that from leaking:</para>
+      <orderedlist>
+        <listitem>
+          <para><methodname>Core.group</methodname> takes the place
+            away. So <methodname>Editor.insert</methodname> asks
+            <methodname>Core.placed</methodname> and does
+            <emphasis>not</emphasis> begin a group when a place lies:
+            what is typed there is one thing with the place's coming. A
+            new command that must keep the place asks the same.
+            <methodname>Core.hollow</methodname> answers only for an
+            element laid empty; whether <emphasis>anything</emphasis>
+            lies is <methodname>Core.placed</methodname>.</para>
+        </listitem>
+        <listitem>
+          <para>Right behind what is typed into it,
+            <methodname>Core.place_typed</methodname> joins what was
+            parted only to give the caret its shape, and
+            <property>made</property> is cleared.</para>
+        </listitem>
+        <listitem>
+          <para>Where the caret goes without a change, the place goes:
+            <methodname>Editor.#away</methodname> drops it and sets the
+            pages without it (<xref linkend="dev-editor-away"/>).</para>
+        </listitem>
+        <listitem>
+          <para>Whatever <emphasis>writes</emphasis> the document calls
+            <methodname>Editor.rest</methodname> first, so that a file
+            does not hold an empty element
+            (<xref linkend="host-stable"/>).</para>
+        </listitem>
+        <listitem>
+          <para>While a place lies, taking back is not a plain undo in
+            the session: it drops the place and forgets what could be
+            taken again (<xref linkend="dev-session"/>). The editor's
+            <methodname>Editor.undo</methodname> needs no code for
+            that, but a test that types, switches a mark and takes back
+            must expect it.</para>
+        </listitem>
+      </orderedlist>
+      <para><filename>tests/web/exact.mjs</filename> switches marks on
+        and off with nothing selected, types into the place, leaves it,
+        and takes everything back; <filename>tests/web/keys.mjs</filename>
+        has a mark among its commands.</para>
+    </section>
+
+    <section xml:id="dev-editor-made">
+      <title>The Place Is Made Anew for Every Switch, and Its Record Is <property>made</property></title>
+      <para>Several marks switched at one caret are one place.
+        <property>made</property> records what was switched off and on
+        since the caret came there
+        (<literal>{ off: [...], on: [{ id, given }] }</literal>), and
+        <methodname>Editor.#make_place</methodname> first drops the
+        place that lies and then makes the whole of it again from where
+        the caret stood. It does not add to a place that lies: a second
+        <methodname>Core.place_part</methodname> on one is refused, and
+        making it anew is also what lets a mark switched twice leave the
+        document exactly as it was. Where the document does not take
+        the new place, the old one is made again and the mark falls
+        back to <property>pending</property>.</para>
+      <para>The record is not called <literal>place</literal> because
+        <methodname>Editor.place</methodname> is a method that hosts
+        call (an element placed by its name). A field of that name
+        replaced the method on every instance, and the class was broken
+        for exactly the pages that cannot be tested here. Before a
+        field is added to <classname>Editor</classname> or
+        <classname>View</classname>, its name is looked for among the
+        methods.</para>
+    </section>
+
+    <section xml:id="dev-editor-away">
+      <title>A New Way the Caret Moves Calls <methodname>Editor.#away</methodname></title>
+      <para><indexterm><primary><methodname>Editor.#away</methodname></primary></indexterm>Every movement ends in <methodname>Editor.#go</methodname>,
+        <methodname>Editor.#moved</methodname> or a direct call of
+        <methodname>Editor.#away</methodname>, which clears
+        <property>pending</property>, <property>waiting</property> and
+        <property>made</property> and drops a place that lies. A method
+        that sets the slots itself
+        (<methodname>Editor.go_to</methodname>,
+        <methodname>Editor.land</methodname>,
+        <methodname>Editor.select_between</methodname>,
+        <methodname>Editor.find</methodname>) calls it by hand. One that
+        does not leaves an empty element in the document at the place
+        the caret left, and a mark waiting to be laid over text typed
+        somewhere else. Commands that change the document clear
+        <property>pending</property> and <property>waiting</property>
+        in <methodname>Editor.#changed</methodname> and rely on their
+        <methodname>Core.group</methodname> for the place.</para>
+    </section>
+
+    <section xml:id="dev-editor-kinds">
+      <title>Two Marks May Be One Element, and Then a Mark Is a Kind of It</title>
+      <para><indexterm><primary>marks that are one element</primary></indexterm>In DocBook italic is an <tag>emphasis</tag> and bold is an
+        <tag>emphasis</tag> with a <tag class="attribute">role</tag>. The
+        handles say so (<literal>{ element, attribute, values }</literal>),
+        and the constructor sorts them: <property>told</property> has
+        the marks told by an attribute, <property>apart</property> the
+        elements that have such marks, and <property>marks</property>
+        puts an element's plain mark behind those told apart.
+        <methodname>Editor.#kind</methodname> answers what tells a
+        handle from the others of its element: an attribute with the
+        values that make it this mark, an attribute with no values for
+        the mark that is the element <emphasis>without</emphasis> it, or
+        <literal>null</literal> for a mark that has its element to
+        itself.</para>
+      <para>Everything that asks or lays a mark goes through
+        <methodname>Editor.#has</methodname> and
+        <methodname>Editor.#put</methodname>, which call the core's
+        methods for kinds (<methodname>Core.marked_as</methodname>,
+        <methodname>Core.mark_as</methodname>) where there is one. Code
+        that compares the element's name alone takes bold for italic;
+        the same rule binds every walker in the session
+        (<xref linkend="dev-session"/>). Three details belong to the
+        editor:</para>
+      <itemizedlist>
+        <listitem>
+          <para>Where both marks cover the same text the element
+            without the attribute is outside.
+            <methodname>Editor.#make_place</methodname> orders what it
+            lays the same way as the core's
+            <methodname>Core.mark_as</methodname>; a third place that
+            lays marks keeps the order, or files differ for
+            nothing.</para>
+        </listitem>
+        <listitem>
+          <para>Two <emphasis>handles</emphasis> may be the same mark
+            (<literal>sub</literal> from the hints and
+            <literal>subscript</literal> from a list to choose from).
+            <methodname>Editor.#marks_typed</methodname> asks each
+            element and kind once; asked twice, the second handle took
+            off what the first had laid.
+            <methodname>Editor.#mark_of</methodname> answers the last
+            such handle, and with <property>carries</property> the
+            first, which is the one the clipboard has a name for.</para>
+        </listitem>
+        <listitem>
+          <para>An element by its name alone is a handle that begins
+            with <literal>=</literal> and is never put into
+            <property>marks</property>. The clipboard turns that map
+            around to say what an element is called
+            (<methodname>Editor.copy_rich</methodname>), and a name in
+            it would be carried out as a mark.</para>
+        </listitem>
+      </itemizedlist>
+      <para><filename>tests/web/docbook.mjs</filename> lays marks in
+        marks and marks told by an attribute;
+        <filename>tests/web/names.mjs</filename> lays an element by its
+        name where the handles see two marks.</para>
+    </section>
+
+    <section xml:id="dev-editor-between">
+      <title>The Caret May Stand Between Elements, and "the Caret's Paragraph" Asks That First</title>
+      <para><indexterm><primary>caret between elements</primary></indexterm>A place in an element that takes no text (before the first
+        paragraph of a section, between two items) is a place for the
+        caret: <methodname>Editor.leave</methodname> and
+        <methodname>Editor.go_between</methodname> put it there,
+        <methodname>Core.step_between</methodname> moves it over one tag
+        or one element, and <methodname>Editor.between</methodname> says
+        where it is.</para>
+      <para>The trap is <methodname>Core.block_of</methodname>. A
+        stylesheet may make a paragraph in the rule of a section (for
+        its number), and the engine then names the section as an element
+        a paragraph was made for. So "the paragraph the caret's holder
+        is in" may be the whole section, or the chapter, or the book.
+        A method that reads "the caret's paragraph" without asking first
+        whether the caret is between elements read the whole book into
+        the view's text area for every step, 90 milliseconds each.
+        <methodname>Editor.reading</methodname>,
+        <methodname>Editor.select</methodname> and
+        <methodname>Editor.standing</methodname> begin with</para>
+      <programlisting language="javascript">const block = await this.core.between(focus.holder) ? -1 : await this.core.block_of(focus.holder);</programlisting>
+      <para>and a new method that needs the caret's paragraph does
+        too. A new command that moves the caret or changes the document
+        is also asked what it does at such a place:
+        <filename>tests/web/docbook.mjs</filename> goes through every
+        command there, and <filename>tests/web/keys.mjs</filename> draws
+        such places among its keys ("out of an element or over
+        one").</para>
+      <para>The places that share one white on the page are shown in
+        the order of the document only because the counts of tags
+        (<property>tags_before</property>,
+        <property>tags_behind</property> of
+        <methodname>Core.place_between</methodname>) count to the
+        nearest thing the page <emphasis>shows</emphasis>; the session
+        counts them without walking what the holder holds
+        (<xref linkend="dev-session"/>).</para>
+    </section>
+
+    <section xml:id="dev-editor-white">
+      <title>A Run of White Space Is One Step, and 0x0A Is Two Things</title>
+      <para>A paragraph written by hand is broken into lines in its file
+        and indented. In the tree that is a line end, two units (0x0D
+        0x0A), and blanks; on the page it is one space.
+        <methodname>Editor.#step_on</methodname> therefore crosses a
+        whole run of white space in one step of the caret, and erases it
+        as one; <methodname>Editor.#out_of_white</methodname> takes a
+        caret that a click put inside such a run to its end. In text
+        that keeps its lines (<property>verbatim</property>) only the
+        two units of a line end are one.</para>
+      <para><methodname>Core.move</methodname> answers what the step
+        crossed, and 0x0A is its answer for two different things: the
+        boundary between two paragraphs, where no character was crossed,
+        and the second character of a line end inside a paragraph. They
+        are told apart by the paragraph:
+        <methodname>Core.block_of</methodname> of the holder before the
+        step and behind it is the same for a line end and another for a
+        boundary. <methodname>Editor.#step_on</methodname> asks exactly
+        that before it goes on through a run. Code that reads
+        <property>crossed</property> and cares which it was must ask
+        the same; code that only wants "did the step leave the
+        paragraph" compares the blocks and does not look at
+        <property>crossed</property> at all.</para>
+      <para>Finding text has the same problem from the other side: a
+        blank of the text looked for stands for a run of white space of
+        the document. That is the core's
+        (<methodname>Core.find</methodname>,
+        <methodname>Core.found_is</methodname>,
+        <xref linkend="dev-session"/>), and
+        <methodname>Editor.replace</methodname> asks the core whether
+        what is selected is the text, where it once compared two
+        strings and never found a match across a line end.</para>
+    </section>
+
+    <section xml:id="dev-editor-flow">
+      <title>Across Flows the Document Says Which of Two Places Comes First</title>
+      <para>Where footnotes stand at the foot of their pages, the order
+        of the lines is not the order of the document
+        (<xref linkend="dev-geometry-flows"/>). The editor's side of
+        that:</para>
+      <itemizedlist>
+        <listitem>
+          <para><methodname>Editor.#flow</methodname> says the flow of a
+            node by walking its parents in the
+            <emphasis>document</emphasis>, not by a line: an element
+            without a line is in a flow too.</para>
+        </listitem>
+        <listitem>
+          <para><methodname>Editor.#shown</methodname> shows a place by
+            a character of its own flow. An edge of another flow is only
+            the last resort: without that, the place behind a footnote
+            was shown behind the footnote's last character, at the foot
+            of the page.</para>
+        </listitem>
+        <listitem>
+          <para><methodname>Editor.#ends</methodname> orders the two
+            ends of a selection by line and x only within one flow;
+            across flows it asks
+            <methodname>Editor.#behind_note</methodname> (a place of the
+            text against a footnote) or compares the two footnotes'
+            elements. <methodname>Editor.#boxes</methodname> is for two
+            edges of one flow and walks with
+            <methodname>Geometry.line_on</methodname>;
+            <methodname>Editor.selection_boxes</methodname> puts the
+            pieces together.</para>
+        </listitem>
+        <listitem>
+          <para>"The end of the document"
+            (<methodname>Editor.#edge</methodname>) is the end of its
+            text, not the last line of the last page, which may be a
+            footnote's.</para>
+        </listitem>
+      </itemizedlist>
+      <para>Not done, and known:
+        <methodname>Editor.reading</methodname> of a paragraph that
+        calls a footnote has the footnote's text in it, where it is
+        called; and a command that brought a footnote in, taken back
+        and taken again, leaves the caret in the line that calls the
+        footnote while the text comes back at the foot.
+        <filename>tests/web/notes.mjs</filename> clicks into
+        every footnote, walks through the document step by step and
+        back, and selects over a footnote, into one and out of one, as a
+        host has the editor and with <property>exact</property>.</para>
+    </section>
+
+    <section xml:id="dev-editor-shown">
+      <title>What Is a Whole Only While the Pages Show Nothing of It</title>
+      <para><indexterm><primary><methodname>Editor.whole_unless_shown</methodname></primary></indexterm><indexterm><primary><methodname>Editor.shows</methodname></primary></indexterm>An index term is left out by the stylesheet where it stands,
+        and then it must come and go as a whole: no place in it is on
+        the page. With a switch of the stylesheet the same term shows in
+        its line, and then a hand wants to click into it.
+        <methodname>Editor.whole_unless_shown</methodname> takes names,
+        asks <methodname>Editor.shows</methodname> of each and tells the
+        core (<methodname>Core.protect_as</methodname>: atomic, or no
+        rule). The application calls it whenever the pages were set
+        (<xref linkend="dev-app-page"/>).</para>
+      <para>What must hold in it:</para>
+      <orderedlist>
+        <listitem>
+          <para><emphasis>"Shown" is asked of the marks of what is in
+            the element, never of runs alone.</emphasis> An index at the
+            back of the book sets the parts of every term in a mode,
+            which gives them runs and no mark. Asked by runs, every book
+            with an index had its terms open, and a step through a
+            paragraph went to the back of the book. An element without
+            children is shown by a run of its own text that is in no
+            mode and no line set again; one without content by text of
+            the stylesheet where it begins
+            (<methodname>Geometry.made</methodname>), unless an element
+            behind it begins at the same x, which the text could be
+            for.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>A rule of protection is changed, not
+            added.</emphasis> <methodname>Core.protect</methodname>
+            appends a rule and the first an element meets is its rule,
+            so a rule once laid could not be taken away.
+            <methodname>Core.protect_as</methodname> changes the rule of
+            exactly that name. A host's
+            <methodname>Core.protect</methodname> is as it was.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>It is by name and is asked again when the
+            pages are others.</emphasis> The first index term of a book
+            is a whole until the pages were set with it.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>The names are remembered in
+            <property>parting</property></emphasis> and told to the
+            spelling as elements that part words
+            (<methodname>Core.spell_apart</methodname>, again at every
+            <methodname>Editor.open</methodname>): shown, a term stands
+            in its line with no white space before it, and the word
+            before it and its first word would be one word.
+            <methodname>Editor.go_to</methodname> of such an element
+            puts the caret behind it while it is a whole, since nothing
+            would show it selected.</para>
+        </listitem>
+      </orderedlist>
+      <para>It is not general for everything atomic, on purpose: an
+        equation shows the text of what it holds and stays a whole.
+        <filename>tests/web/shown.mjs</filename> holds a term left out
+        (a whole, though an index sets its parts), the same term shown
+        (a click puts the caret into it), one without content, and a
+        reference that stays a whole.</para>
+    </section>
+
+    <section xml:id="dev-editor-land">
+      <title>A Place Behind What the Pages Leave Out Is Shown by What Stands There</title>
+      <para><indexterm><primary><methodname>Editor.land</methodname></primary></indexterm>The place right behind an index term has, as "the character
+        before it", the term's last character, and the only place the
+        pages have for that character is the index at the back of the
+        book. So a caret put behind a term was drawn in the index.</para>
+      <para>Two things prevent it, both only where names were told to
+        <methodname>Editor.whole_unless_shown</methodname>, so a host's
+        editor is as it was.
+        <methodname>Editor.#shown</methodname> passes over an edge whose
+        element is in such a whole
+        (<methodname>Editor.#unseen</methodname>) and takes the
+        character on the other side.
+        And <methodname>Editor.land</methodname> is how the caret is
+        taken <emphasis>to</emphasis> such an element, by a link or by a
+        list that names it: behind the term and those like it that
+        follow at once; before it where it ends its paragraph; at the
+        beginning of the next paragraph where it stands between two.
+        Whatever else takes the caret to an element that may be left
+        out goes through <methodname>Editor.land</methodname>, not
+        <methodname>Editor.go_to</methodname>; the index's panel finds a
+        term again from where it put the caret
+        (<xref linkend="dev-index"/>).</para>
+      <para><filename>tests/web/links.mjs</filename> follows a link in a
+        line of an index to where its term stands, behind a term the
+        pages leave out and into one they show.</para>
+    </section>
+
+    <section xml:id="dev-editor-written">
+      <title>A Click on What a Stylesheet Wrote Is a Switch</title>
+      <para>A reference has no character of its own; the page shows a
+        number or a title the stylesheet wrote. With
+        <property>written</property>,
+        <methodname>Editor.click</methodname> and
+        <methodname>Editor.atom_at</methodname> look first whether the
+        point is in such text of an element that goes as a whole
+        (<methodname>Geometry.made_at</methodname>) and select the
+        element. It is a switch because both methods are among what a
+        host calls, and a host's click there has always been a place
+        beside the element.</para>
+    </section>
+
+    <section xml:id="dev-editor-links">
+      <title>A Link Is Known by the Document Type's Types and by XLink's Namespace, Never by a Name</title>
+      <para><indexterm><primary><methodname>Editor.leads_at</methodname></primary></indexterm><methodname>Editor.leads_at</methodname> says where a point of a
+        page leads: by a link the stylesheet made there, and where it
+        made none, by the document. The document's part names no
+        element and no attribute. It reads the declared type of an
+        attribute (IDREF and IDREFS: <property>refers</property> of
+        <methodname>Core.declared</methodname>), an attribute
+        <literal>href</literal> whose prefix stands for XLink's
+        namespace (in the document, or fixed by the document type:
+        <methodname>Core.declared_value</methodname>), and an address
+        by its pattern in the text. What only the meaning of one
+        document type makes a link is for that document type's handles
+        to say, not for the editor. A name written here works for
+        DocBook and breaks the promise that the editor serves any
+        document type.</para>
+      <para>Where a link leads to an element, the caret goes to the
+        first place for text in it
+        (<methodname>Editor.follow</methodname> asks the geometry for
+        the link at a point and calls
+        <methodname>Editor.go_into</methodname>, which goes by
+        <methodname>Core.first_for_text</methodname>: what the document
+        type declares to take text, again not a name).
+        <methodname>Editor.go_to</methodname> itself was left as it
+        is, to the element's own beginning: the rows of a structure
+        panel and hosts call it.</para>
+    </section>
+
+    <section xml:id="dev-editor-carries">
+      <title>The Runs of One Address Come In as One Element</title>
+      <para>With <property>carries</property>, the text of a link put in
+        from the clipboard becomes the element the document type has
+        for an address. Its runs arrive one by one, each with marks of
+        its own, and laying the element over each run would make three
+        links of one. So the place before the first run is kept in the
+        slot <constant>LINK</constant>, the runs are typed and marked,
+        and when the last has come in the element is laid from that
+        place to the caret (<methodname>Editor.#linked</methodname>),
+        both ends first taken out of the marks they ended up in.</para>
+      <para>The slot is the point: "the caret minus the number of
+        characters typed" is no place once a mark was laid over what
+        was typed, and a link with bold in it began some characters too
+        early. It is done only with <property>exact</property>, because
+        without it what is typed behind a link is typed into it.
+        <filename>tests/web/walked.mjs</filename> puts in the text of a
+        link with one mark, with two and beside another link.</para>
+    </section>
+    <section xml:id="dev-editor-flowed-twice">
+      <title>What Is Copied as the Page Sets It Is Said Twice, Once for the Text and Once for the HTML</title>
+      <para><indexterm><primary><methodname>Editor.copy_rich</methodname></primary></indexterm><indexterm><primary>copying as the page sets it</primary></indexterm>With
+        <property>flowed</property> a paragraph is copied as the page
+        sets it: a run of white space of the file is one space, none
+        stands at the ends of a paragraph, and text that keeps its lines
+        keeps them. That rule is written in two places which do not call
+        each other. The text of a copy is the core's:
+        <methodname>Session.selected</methodname> collapses the runs
+        once <methodname>Session.be_flowed</methodname> was told (<xref
+        linkend="dev-session-flowed"/>). The HTML is the editor's:
+        <methodname>Editor.copy_rich</methodname> builds its paragraphs
+        from <methodname>Core.selected_tokens</methodname>, whose texts
+        are as the file has them, and collapses them itself, run by run,
+        passing over the paragraphs of an element in
+        <property>verbatim</property>. An element that goes as a whole
+        and has no text is said twice in the same way: in the text it is
+        one character that <methodname>Editor.copy</methodname> fills
+        with what the page shows for it
+        (<methodname>Geometry.written</methodname>), in the tokens an
+        element that ends where it began, where
+        <methodname>Editor.copy_rich</methodname> puts the same
+        text.</para>
+      <para>So a change to what "as the page sets it" means -- another
+        character that counts as white space, another rule at a line
+        that was broken by hand, one more kind of element that keeps its
+        lines -- is made in both. Made in one, a paragraph put into a
+        word processor differs from the same paragraph put into a field
+        of plain text, and each of the two looks right by itself.
+        <filename>tests/web/walked.mjs</filename> holds them against
+        each other for one paragraph: its text and its HTML say the same
+        sentence, with one space where the file has the end of a line
+        and an indentation, and with the text the page shows for a
+        reference.</para>
+    </section>
+
+    <section xml:id="dev-editor-lists">
+      <title>There Are Two Kinds of Lists, and a Command Over Lists Asks Which</title>
+      <para>In a small document type an item is a paragraph. In DocBook
+        an item <emphasis>holds</emphasis> paragraphs
+        (<property>holds</property> in the handles;
+        <property>held</property> of the editor). The core has two sets
+        of commands (<methodname>Core.list_on</methodname> and
+        <methodname>Core.held_on</methodname>, and so on), and the
+        editor chooses in three small methods:
+        <methodname>Editor.#listed</methodname>,
+        <methodname>Editor.#list_on</methodname>,
+        <methodname>Editor.#list_off</methodname>. A new command over
+        lists goes through them or asks <property>held</property>
+        itself, as <methodname>Editor.toggle_list</methodname>,
+        <methodname>Editor.enter</methodname> and
+        <methodname>Editor.paste_rich</methodname> do. A command written
+        for one kind alone is right with the document type it was tried
+        with and does nothing, or the wrong thing, with the
+        other.</para>
+    </section>
+
+    <section xml:id="dev-editor-units">
+      <title>The End of a Paragraph Is <methodname>Core.units</methodname>, Not the Length of Its Text</title>
+      <para>An offset in a holder counts a child element as one unit and
+        an own character as one. <methodname>Core.own_text</methodname>
+        of a paragraph that holds elements is shorter than its units,
+        and its length in JavaScript counts a character beyond the
+        basic plane as two. A driver or a command that wants "the end
+        of this paragraph" keeps
+        <literal>await core.units(node)</literal>; one that wants the
+        place before an own character asks
+        <methodname>Core.own_place</methodname>. Mixing the two is
+        right in a paragraph of plain text, which is what a first test
+        uses.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-editor-clipboard">
+    <title>The Clipboard</title>
+    <para><indexterm><primary><filename>web/clipboard.mjs</filename></primary></indexterm>What is copied is said twice, as text and as HTML, because the
+      clipboard of a desktop carries nothing else between programs.
+      Between the document and HTML stands a small form that knows no
+      document type, an array of paragraphs:</para>
+    <programlisting language="javascript">[{ list: null | 'bullets' | 'numbers',
+   runs: [{ text, marks: ['bold', 'italic'], href } | { br: true }] }]</programlisting>
+    <para><methodname>Editor.copy_rich</methodname> makes it from
+      <methodname>Core.selected_tokens</methodname> (a paragraph begins,
+      an element opens and closes, text), naming every open element by
+      the handle it is (<methodname>Editor.#mark_of</methodname>);
+      <methodname>Editor.paste_rich</methodname> types it run by run and
+      lays the marks each run comes with.
+      <filename>web/clipboard.mjs</filename> has the other half:
+      <function>to_html</function> and <function>from_html</function>,
+      which reads what programs put on a clipboard (tags and their
+      style attribute, the paragraphs a word processor marks as items),
+      with no tree and no style sheet. Both take
+      <literal>{ more }</literal> for an editor with
+      <property>carries</property>.</para>
+    <para>Two things are worth knowing before changing it. A paragraph
+      may hold paragraphs (a footnote stands in a line and holds some),
+      so <methodname>Editor.copy_rich</methodname> counts how many
+      elements were open where nested paragraphs began and starts a
+      paragraph of its own for what follows them in the line. And a
+      host's <methodname>Editor.copy</methodname> still says a run of
+      white space as the file has it, line end and indentation: only
+      <property>flowed</property> changes that, since changing it would
+      change what a host copies.</para>
+  </section>
+
+  <section xml:id="dev-editor-tests">
+    <title>The Tests</title>
+    <para><indexterm><primary><filename>tests/web/docbook.mjs</filename></primary></indexterm><indexterm><primary><filename>tests/web/walked.mjs</filename></primary></indexterm>The editor has no test of its own name; it is what most of
+      <filename>tests/web/</filename> drives. By what a change
+      touches:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>A change to</entry>
+            <entry>is run against</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>a command</entry>
+            <entry><filename>tests/web/docbook.mjs</filename>, four times: with the fixture's document type and with <filename>docbook/dazy.dtd</filename>, each with a plain engine and with <literal>kept</literal></entry>
+          </row>
+          <row>
+            <entry><methodname>Editor.set</methodname>, <methodname>Editor.#take</methodname>, <methodname>Editor.#placed</methodname></entry>
+            <entry><filename>tests/web/keys.mjs</filename>, <filename>tests/web/far.mjs</filename>, <filename>tests/web/work.mjs</filename>, <filename>tests/web/changes.mjs</filename></entry>
+          </row>
+          <row>
+            <entry>the caret, steps, the place for what is typed next</entry>
+            <entry><filename>tests/web/exact.mjs</filename>, <filename>tests/web/notes.mjs</filename></entry>
+          </row>
+          <row>
+            <entry>a switch of the application</entry>
+            <entry><filename>tests/web/walked.mjs</filename>, <filename>tests/web/shown.mjs</filename>, <filename>tests/web/links.mjs</filename>, <filename>tests/web/names.mjs</filename></entry>
+          </row>
+          <row>
+            <entry><methodname>Editor.reading</methodname>, <methodname>Editor.retype</methodname>, <methodname>Editor.select</methodname></entry>
+            <entry><filename>tests/web/reading.mjs</filename></entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>The commands of DocBook's handles, by themselves:</para>
+    <programlisting language="sh">node --no-warnings tests/web/docbook.mjs ~/core "$DAZZLE_WEB" tests/data app/handles/docbook.json
+node --no-warnings tests/web/docbook.mjs ~/core "$DAZZLE_WEB" tests/data app/handles/docbook.json kept docbook/dazy.dtd
+node --no-warnings tests/web/walked.mjs ~/core "$DAZZLE_WEB" tests/data app/handles/docbook.json</programlisting>
+    <para>After each command <filename>tests/web/docbook.mjs</filename>
+      holds that the document is valid, writes it, reads it with a
+      second core as the same, and sets its file as the pages shown. A
+      new command gets its lines there, at a caret in text and at a
+      caret between elements.</para>
+  </section>
+</chapter>

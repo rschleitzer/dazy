@@ -1,0 +1,224 @@
+<chapter xml:id="install-application">
+  <title>Installing the Application</title>
+  <para><indexterm significance="preferred"><primary>installing</primary></indexterm>The application is a page and a small program that serves it
+    and is its hands on the directories you open. It is handed out
+    built: an archive for each system hangs on a release of the
+    repository, and a script installs the one of your machine. This
+    chapter has the line that installs, the systems there is an archive
+    for, what the script does step by step, the way without the script,
+    and what it means that the programs are not signed.</para>
+
+  <section xml:id="program-install">
+    <title>The Line That Installs</title>
+    <para>On macOS and Linux, in a terminal:</para>
+    <screen><userinput>curl -fsSL https://raw.githubusercontent.com/rschleitzer/dazy/main/install.sh | sh</userinput></screen>
+    <para>On Windows, in PowerShell:</para>
+    <screen><userinput>irm https://raw.githubusercontent.com/rschleitzer/dazy/main/install.ps1 | iex</userinput></screen>
+    <para>Neither needs the rights of an administrator, and nothing is
+      built. Each is one line: where a line of a listing is longer than
+      a page of this book is wide, the sign ¬ stands at the end of
+      what was broken and the rest follows in the next line, further
+      in; the sign is not typed, and no line end is typed there.</para>
+    <para>When the script has ended, the program is the command
+      <command>dazy</command> in <filename>.dazy/bin</filename> of your
+      home directory, and <userinput>dazy --version</userinput> says
+      which release it is. <xref linkend="install-working"/> goes on
+      from there, to a first directory and a first book.</para>
+  </section>
+
+  <section xml:id="program-install-systems">
+    <title>The Systems There Is an Archive For</title>
+    <informaltable>
+      <tgroup cols="3">
+        <thead>
+          <row>
+            <entry>System</entry>
+            <entry>In the archive's name</entry>
+            <entry>It runs on</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>macOS on Apple silicon, on Intel</entry>
+            <entry><literal>darwin-arm64</literal>, <literal>darwin-x86_64</literal></entry>
+            <entry>macOS 13 and newer</entry>
+          </row>
+          <row>
+            <entry>Linux on x86-64, on arm64</entry>
+            <entry><literal>linux-x86_64</literal>, <literal>linux-aarch64</literal></entry>
+            <entry>a system with glibc 2.34 or newer: RHEL 9, Debian 12, Ubuntu 22.04 and what came after</entry>
+          </row>
+          <row>
+            <entry>Windows on x64</entry>
+            <entry><literal>windows-x86_64</literal></entry>
+            <entry>Windows 10 and newer</entry>
+          </row>
+          <row>
+            <entry>Windows on arm64</entry>
+            <entry><literal>windows-arm64</literal></entry>
+            <entry>Windows 11</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary>installing</primary><secondary>systems</secondary></indexterm>An archive is named
+      <filename>dazy-<replaceable>day</replaceable>-<replaceable>commit</replaceable>-<replaceable>system</replaceable>.tar.gz</filename>
+      (<filename>.zip</filename> for Windows), after the day and the
+      commit of the release, and has a file of the same name ending in
+      <filename>.sha256</filename> beside it. A release may come out
+      without the archive of one of these systems and get it later
+      (<xref linkend="program-install-lacking"/>). On any other system
+      the program is built from its sources (<xref
+      linkend="dev-building"/>).</para>
+  </section>
+
+  <section xml:id="program-install-does">
+    <title>What the Script Does</title>
+    <para><indexterm><primary>installing</primary><secondary>what the script does</secondary></indexterm>In this order, and it stops at the first step that
+      fails:</para>
+    <orderedlist>
+      <listitem>
+        <para>It asks which system and which machine this is, and
+          which release is the newest.</para>
+      </listitem>
+      <listitem>
+        <para>It fetches the archive for the system and its checksum,
+          and compares. An archive whose checksum is another, or that
+          has none, is not installed.</para>
+      </listitem>
+      <listitem>
+        <para>It unpacks the archive beside the place it will go to,
+          and starts the program in it once, to see that it runs on
+          this machine.</para>
+      </listitem>
+      <listitem>
+        <para>Only then it puts what it unpacked in the place of what
+          was installed before, and writes the command.</para>
+      </listitem>
+    </orderedlist>
+    <para>Everything goes under one directory, <filename>.dazy</filename>
+      in your home directory (on Windows
+      <filename>%USERPROFILE%\.dazy</filename>): in
+      <filename>app</filename> the archive as it unpacks, which is the
+      program <command>dazy-serve</command>, the page with the engine,
+      the outfit for DocBook and these three books as pages to read in
+      a browser (<filename>page/help/</filename>), the licences and a
+      file <filename>VERSION</filename>; in <filename>bin</filename> the
+      command <command>dazy</command>
+      (<filename>dazy.cmd</filename>). Nothing else is written. The
+      line that puts <command>dazy</command> on the
+      <code>PATH</code> is said, not added to a file of yours.</para>
+    <para>This is the script for macOS and Linux run on the machine
+      this book was made on, without the network: its home directory
+      is a directory of the example's own
+      (<filename>home</filename>), and what it installs is a stand-in
+      for a release, the application as it was built for this book,
+      packed and named as an archive is, with its checksum:</para>
+    <screen>$ sh install.sh
+
+dazy-install: done: dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)
+  installed in ~/.dazy (the licences and VERSION lie in ~/.dazy/app)
+
+  Begin:      mkdir mybook &amp;&amp; ~/.dazy/bin/dazy mybook
+              open the address it says in a browser, and there: "begin a book
+                  here"
+  On PATH:    export PATH="home/.dazy/bin:$PATH"      (a line for your shell's
+      profile; then: dazy mybook)
+  Again:      this script, to take a newer release
+  Uninstall:  curl -fsSL
+      https://raw.githubusercontent.com/rschleitzer/dazy/main/install.sh | sh
+      -s -- uninstall
+-- in home/.dazy, two levels deep:
+    app
+    app/VERSION
+    app/dazy-serve
+    app/page
+    bin
+    bin/dazy
+$ home/.dazy/bin/dazy --version
+dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)</screen>
+    <para>An archive of a release has the licences in
+      <filename>app</filename> as well, and its
+      <filename>VERSION</filename> names the day and the commit of the
+      release; <userinput>dazy --version</userinput> says its first
+      line.</para>
+    <para><indexterm><primary>environment variables</primary></indexterm>Three variables of the environment change what the script
+      does.</para>
+    <variablelist>
+      <varlistentry>
+        <term><code>DAZY_PREFIX</code></term>
+        <listitem>
+          <para>The directory to install into, in place of
+            <filename>.dazy</filename> in your home directory.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><indexterm significance="preferred"><primary><envar>DAZY_VERSION</envar></primary></indexterm><code>DAZY_VERSION</code></term>
+        <listitem>
+          <para>The release to take, by its name; without it, the
+            newest.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>DAZY_INSTALL_BASE</code></term>
+        <listitem>
+          <para>Where the archives and their checksums lie, in place
+            of the releases of the repository: a directory of the
+            machine, or an address under which they lie side by side.
+            That is how a release is installed on a machine without a
+            way out, and how the examples here run.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="program-install-hand">
+    <title>By Hand, and Not Signed</title>
+    <para><indexterm><primary>installing</primary><secondary>by hand, and not signed</secondary></indexterm>The archives can be fetched without the script, from the
+      releases of the repository
+      (<uri>https://github.com/rschleitzer/dazy/releases</uri>).
+      Compare the archive with its <filename>.sha256</filename>,
+      unpack it anywhere, and start
+      <userinput>dazy <replaceable>directory</replaceable></userinput>
+      in what was unpacked (<filename>dazy.cmd</filename> on
+      Windows).</para>
+    <para>The programs are not signed. No certificate of Apple's or of
+      Microsoft's says who built them; the checksum says only that an
+      archive is the one the release workflow of the repository
+      published. In practice: installed by the scripts the program
+      starts, because what <command>curl</command> and PowerShell
+      fetch is not marked as come from the web. An archive fetched
+      with a browser is marked. macOS then refuses to start the
+      program in it until the mark is taken off
+      (<userinput>xattr -dr com.apple.quarantine <replaceable>the unpacked directory</replaceable></userinput>),
+      and Windows shows a warning before the first start, which lets
+      you go on, or you take the mark off the archive with
+      <command>Unblock-File</command> before unpacking it. A scanner
+      may hold back a program it has never seen. Whoever would rather
+      not trust a program built elsewhere builds it (<xref
+      linkend="dev-building"/>).</para>
+  </section>
+
+  <section xml:id="program-install-run">
+    <title>What Was Run for This Book, and What Was Not</title>
+    <para><indexterm><primary>releases</primary></indexterm>The examples of this book, here and in <xref
+      linkend="install-keeping"/>, ran the script for macOS and Linux with
+      a stand-in archive, on one machine. That every archive of a
+      release installs and works on its system is not shown here; it
+      is held by the workflow that makes a release, in the repository
+      (<filename>.github/workflows/release.yml</filename>, <xref
+      linkend="dev-release"/>): six
+      machines that have built nothing, one of each system, install
+      what was built, with <filename>install.sh</filename> or
+      <filename>install.ps1</filename>, and run
+      <filename>tests/fresh.mjs</filename> under node, which goes from
+      the installed command to a book begun in an empty directory, a
+      sentence typed into it and saved, and its PDF written. An
+      archive hangs on a release only when its own machine has proved
+      it so. The
+      script for Windows was not run for this book. And on Windows
+      and Linux the program itself is new: it is built and tried
+      there by that workflow and has not been lived with as on
+      macOS.</para>
+  </section>
+</chapter>

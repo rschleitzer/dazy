@@ -16,8 +16,14 @@
 #       linux-x86_64, linux-aarch64, windows-x86_64, windows-arm64 --:
 #       the program dazy-serve, its starter `dazy` (dazy.cmd), the page
 #       (page/: the core, the engine, the language server for DSSSL, the
-#       editor's modules, the handles, the outfit for DocBook), the
-#       licences, and a file VERSION that says what it was built from.
+#       editor's modules, the handles, the outfit for DocBook, and under
+#       page/help/ the handbooks -- The dazy Book as pages of HTML, which
+#       the page's entry "help" opens), the licences, and a file VERSION
+#       that says what it was built from.
+#       The handbooks of a release lead to the PDFs of THAT release, by
+#       the address the three files have once they hang on it; those of a
+#       trial (a tree with changes, other commits than the pinned ones)
+#       name no PDF. No PDF is in an archive.
 #   dazy-<day>-<commit>-web.zip
 #       THE EDITOR FOR A WEB PAGE, as the releases before had it: the core
 #       (core.wasm, core.mjs), the modules, and beside them the engine they
@@ -33,12 +39,16 @@
 #       application that was built before: a system handed in to a release
 #       later gets the page the others have, to the byte, and nothing is
 #       built for WebAssembly again.
-#   dazy-<day>-<commit>-book.pdf        (where DAZZLE names the program)
-#       The dazy Book, set with the outfit for DocBook of this tree. The
-#       program is to be the pinned dazzle's (the workflow builds it from
-#       the checkout); an error the engine says of the book stops the
-#       script, and what it says otherwise is shown.
-#       The PDF holds the fonts of the machine it is set on, and the script
+#   dazy-<day>-<commit>-install.pdf     (where DAZZLE names the program)
+#   dazy-<day>-<commit>-user.pdf
+#   dazy-<day>-<commit>-developer.pdf
+#       The dazy Book, its three books -- Installation, the User's Guide,
+#       the Developer's Guide --, each a file, set with the outfit for
+#       DocBook of this tree by book/tools/set.sh. The program is to be
+#       the pinned dazzle's (the workflow builds it from the checkout);
+#       an error the engine says of a book stops the script, and what it
+#       says otherwise is shown.
+#       A PDF holds the fonts of the machine it is set on, and the script
 #       says which: the stylesheets ask for Times New Roman, Arial and
 #       Courier New, and where those are not the engine takes the
 #       Liberation fonts, which have their widths (RELEASE_BOOK_FONTS).
@@ -61,7 +71,9 @@
 #   scaly           the tool, on the PATH or named by $SCALY (https://scaly.io),
 #                   and a C compiler for the few lines of C the program has
 #   for the page:   a wasi-sdk ($WASI_SDK, else ~/opt/wasi-sdk-*), python3
-#                   (the outfit's script), git, and the dazzle checkout
+#                   (the outfit's script), git, and the dazzle checkout;
+#                   and for its handbooks node, which runs the engine
+#                   just built, or the program dazzle named in DAZZLE
 #   for the checks: node
 #
 # What a build machine may say:
@@ -75,16 +87,19 @@
 #                     -- said in the output, never silently
 #   RELEASE_UNPINNED  1: build with the dazzle and the pdf that are there,
 #                     whatever their commits (VERSION says "NOT the pinned")
-#   DAZZLE            the program dazzle, for the book's PDF
-#   RELEASE_BOOK_FONTS  a pattern (grep -E) one of the fonts the book is
+#   DAZZLE            the program dazzle, for the PDFs of the books; it
+#                     sets the handbooks of the page too where it is named
+#   RELEASE_BOOK_FONTS  a pattern (grep -E) one of the fonts each book is
 #                     set in must match, e.g. "Liberation|Times": a machine
 #                     without the fonts asked for stops here instead of
-#                     handing out a book in the fourteen standard ones
+#                     handing out books in the fourteen standard ones
 #
 # What it does:
 #   1. the page (unless RELEASE_PAGE): the engine and the language server
 #      from the pinned dazzle (its web/build.sh), then app/build.sh --page.
-#      Checked: tests/run.sh, and tests/web.sh with that engine.
+#      Checked: the outfit and the handbooks are in it, the first page of
+#      the handbooks leads to the PDF of every book of this release;
+#      tests/run.sh, and tests/web.sh with that engine.
 #   2. the web archive, from the same files.
 #   3. the program for this system (app/build.sh --program) beside the
 #      page, the licences, VERSION: the application's archive.
@@ -92,7 +107,7 @@
 #      unpacked (DAZY_APP) -- the program started at directories of the
 #      test, a document read, set, typed into and saved through it,
 #      directories opened, the outfit laid into one and a book begun.
-#   4. the book, where DAZZLE is named.
+#   4. the three books, where DAZZLE is named.
 #
 # The archives are named by the day and the commit of the tree, as the
 # releases before: a tree with changes that are not committed is refused
@@ -219,33 +234,32 @@ PIN="$(sed -n 's/^dazzle  *//p' tools/pins | tr -d '[:space:]')"
 PDF_PIN="$(sed -n 's/^pdf  *//p' tools/pins | tr -d '[:space:]')"
 [ -n "$PIN" ] && [ -n "$PDF_PIN" ] || fail "tools/pins does not name the commits of dazzle and pdf"
 
-# ============================================================= 4. the book
+# ============================================================ 4. the books
+# The three books of the set, a PDF each: book/tools/set.sh sets them at a
+# copy of the book with the outfit laid beside it, stops at an error of
+# the engine and at a font that is none of those asked for, and says what
+# the engine said otherwise, the pages and the fonts of each.
+BOOKS="install user developer"
 book() {
   [ -n "${DAZZLE:-}" ] || return 0
   [ -x "$DAZZLE" ] || fail "no program at $DAZZLE"
   case "$DAZZLE" in /*|[A-Za-z]:*) ;; *) DAZZLE="$ROOT/$DAZZLE" ;; esac
-  say "The dazy Book"
-  cp -R book "$W/book"
-  rm -rf "$W/book/docbook"
-  python3 -I docbook/outfit.py "$W/book/docbook" > "$W/book-outfit.log" 2>&1 || { head -3 "$W/book-outfit.log"; fail "the book's copy of the outfit"; }
-  ( cd "$W/book" && SP_ENCODING=utf-8 "$DAZZLE" -t pdf -o "$OUT/dazy-$STAMP-book.pdf" -d style/dazy-book.dsl docbook/xml.dcl dazy-book.xml ) > "$W/book.log" 2>&1 \
-    || { head -8 "$W/book.log"; fail "the book is not set"; }
-  # (an error of the book stops the release; what the engine says otherwise
-  # -- of a font it took in the place of another, on a machine that has
-  # other fonts -- is said here, and read by whoever lays the release out)
-  if grep -q ':E: ' "$W/book.log"; then grep ':E: ' "$W/book.log" | head -8; fail "the engine says errors of the book"; fi
-  [ ! -s "$W/book.log" ] || { say "the engine said of the book ($(wc -l < "$W/book.log" | tr -d ' ') lines):"; head -5 "$W/book.log" | sed 's/^/  /'; }
-  head -c 5 "$OUT/dazy-$STAMP-book.pdf" | grep -q '%PDF-' || fail "the book is no PDF"
-  # the fonts it is set in: those of this machine, embedded (the name of
-  # each as the file says it, without the six letters of a subset)
-  fonts="$(LC_ALL=C grep -a -o '/BaseFont */[A-Za-z0-9+_-]*' "$OUT/dazy-$STAMP-book.pdf" | sed 's|^/BaseFont */||; s|^[A-Z]\{6\}+||' | sort -u | tr '\n' ' ')"
-  # (its pages: the objects of that type -- the page tree's own is /Pages)
-  say "the book has $(LC_ALL=C grep -a -o '/Type */Page[^s]' "$OUT/dazy-$STAMP-book.pdf" | wc -l | tr -d ' ') pages and is set in ${fonts:-fonts the file does not name in the clear}"
-  if [ -n "${RELEASE_BOOK_FONTS:-}" ]; then
-    echo "$fonts" | tr ' ' '\n' | grep -E -q "$RELEASE_BOOK_FONTS" || fail "none of the book's fonts is one of \"$RELEASE_BOOK_FONTS\": this machine has not the fonts the stylesheets ask for"
-  fi
-  sum "$OUT/dazy-$STAMP-book.pdf"
-  say "OK -> $OUT/dazy-$STAMP-book.pdf ($(du -h "$OUT/dazy-$STAMP-book.pdf" | cut -f1))"
+  say "The dazy Book: Installation, the User's Guide, the Developer's Guide"
+  python3 -I book/tools/build.py --check > "$W/books-check.log" 2>&1 || { grep -v 'as its template gives it' "$W/books-check.log" | head -12; fail "the books are not what their templates and their checks say (python3 book/tools/build.py --check)"; }
+  mkdir -p "$W/books"
+  DAZZLE="$DAZZLE" SET_FONTS="${RELEASE_BOOK_FONTS:-}" sh book/tools/set.sh pdf "$W/books" > "$W/books.log" 2>&1 \
+    || { tail -14 "$W/books.log"; fail "the books are not set"; }
+  sed 's/^/  /' "$W/books.log"
+  for one in $BOOKS; do
+    [ -f "$W/books/dazy-$one.pdf" ] || fail "the set has no book \"$one\": book/tools/set.sh wrote no dazy-$one.pdf"
+    cp "$W/books/dazy-$one.pdf" "$OUT/dazy-$STAMP-$one.pdf"
+    sum "$OUT/dazy-$STAMP-$one.pdf"
+    say "OK -> $OUT/dazy-$STAMP-$one.pdf ($(du -h "$OUT/dazy-$STAMP-$one.pdf" | cut -f1))"
+  done
+  # (a book the set has and this list has not would hang on no release)
+  for one in "$W/books"/dazy-*.pdf; do
+    case " $BOOKS " in *" $(basename "$one" .pdf | sed 's/^dazy-//') "*) ;; *) fail "the set has a book this script does not lay out: $(basename "$one") (BOOKS, and the workflow's list)" ;; esac
+  done
 }
 
 # ============================================================== 1. the page
@@ -317,9 +331,35 @@ else
   done
 
   say "the page"
-  WASI_SDK="$wasi" DAZZLE_WEB="$ENGINE" app/build.sh --page "$W" "$SCALY" > "$W/page.log" 2>&1 || { tail -12 "$W/page.log"; fail "the page"; }
-  grep 'NOT in this build' "$W/page.log" && fail "the page has no outfit for DocBook (python3 docbook/outfit.py --check)"
+  # THE HANDBOOKS OF THE PAGE lead to the PDFs of this release: the three
+  # files `book` lays out, by the address they have once they hang on the
+  # release named as these archives are. A trial -- a tree with changes,
+  # other commits than the pinned ones: what VERSION will say "NOT the
+  # pinned" of -- is no release, and its handbooks name no PDF.
+  # (the package pdf the tool fetched for the engine just built is held
+  # against its pin further down; here it is only looked at)
+  HELP_PDFS=""
+  if [ -z "$dirty" ] && [ -n "$pinned" ]; then
+    case "$pdf_pinned" in
+      1) HELP_PDFS=1 ;;
+      later) [ "$(sed -n 's/^commit //p' "$fetched/packages/pdf/$PDFV.fetched" 2> /dev/null || true)" != "$PDF_PIN" ] || HELP_PDFS=1 ;;
+    esac
+  fi
+  [ -z "$HELP_PDFS" ] || HELP_PDFS="https://github.com/rschleitzer/dazy/releases/download/$STAMP/dazy-$STAMP"
+  WASI_SDK="$wasi" DAZZLE_WEB="$ENGINE" DAZY_HELP="" DAZY_HELP_PDFS="$HELP_PDFS" app/build.sh --page "$W" "$SCALY" > "$W/page.log" 2>&1 || { tail -12 "$W/page.log"; fail "the page"; }
+  grep 'the outfit for DocBook is NOT in this build' "$W/page.log" && fail "the page has no outfit for DocBook (python3 docbook/outfit.py --check)"
   [ -f "$PAGE/outfit/docbook/dazy.outfit" ] || fail "the page has no outfit for DocBook"
+  grep 'the handbooks are NOT in this build' "$W/page.log" && fail "the page has no handbooks (app/build.sh sets them with node and the engine it built, or with the program DAZZLE names)"
+  [ -f "$PAGE/help/index.html" ] && [ -f "$PAGE/help/help.json" ] || fail "the page has no handbooks"
+  if [ -n "$HELP_PDFS" ]; then
+    for one in $BOOKS; do
+      grep -q "href=\"$HELP_PDFS-$one.pdf\"" "$PAGE/help/index.html" || fail "the first page of the handbooks does not lead to dazy-$STAMP-$one.pdf of this release"
+    done
+  else
+    ! grep -q '\.pdf"' "$PAGE/help/index.html" || fail "the first page of the handbooks of a trial names a PDF"
+    say "the handbooks name no PDF: this is no release (a tree with changes, or not the pinned commits)"
+  fi
+  [ -z "$(find "$PAGE/help" -name '*.pdf')" ] || fail "a PDF lies among the handbooks of the page"
 
   # what it was built from, said in every archive
   if [ "$pdf_pinned" = later ]; then
@@ -429,7 +469,7 @@ say "checking -- the archive unpacked, and the program started from it"
 mkdir -p "$W/unpacked"
 if [ "$os" = windows ]; then "$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe" -x -f "$(cygpath -w "$OUT/$ARCHIVE")" -C "$(cygpath -w "$W/unpacked")"
 else tar -xzf "$OUT/$ARCHIVE" -C "$W/unpacked"; fi
-for f in "dazy-serve$EXE" VERSION LICENSE-dazy.txt LICENSE-dazzle.txt LICENSE-pdf.txt LICENSE-scaly.txt page/index.html page/core.wasm page/engine.wasm page/dssslls.wasm page/handles/docbook.json page/outfit/docbook/dazy.outfit; do
+for f in "dazy-serve$EXE" VERSION LICENSE-dazy.txt LICENSE-dazzle.txt LICENSE-pdf.txt LICENSE-scaly.txt page/index.html page/core.wasm page/engine.wasm page/dssslls.wasm page/handles/docbook.json page/outfit/docbook/dazy.outfit page/help.mjs page/help/help.json page/help/index.html page/help/dazy-index.js; do
   [ -f "$W/unpacked/$NAME/$f" ] || fail "the archive has no $f"
 done
 if [ "$os" = windows ]; then [ -f "$W/unpacked/$NAME/dazy.cmd" ] || fail "the archive has no dazy.cmd"

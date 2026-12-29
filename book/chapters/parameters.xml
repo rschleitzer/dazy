@@ -214,7 +214,7 @@ a line of the contents: "Tide Tables ... 1"</screen>
       <filename>param.dsl</filename> where the stylesheets lie and this
       chapter as it was made, and says how many parameters the file
       defines and whether each has its entry here:</para>
-    <screen>param.dsl defines 192 parameters in 20 groups; the chapter lists 192 in 20
+    <screen>param.dsl defines 194 parameters in 21 groups; the chapter lists 194 in 21
     sections
 defined and not in the chapter: none
 in the chapter and not defined: none
@@ -952,6 +952,44 @@ definitions the chapter does not print as the file has them: none</screen>
           <para>The level of heading a simplesect has where it
             stands in no section.</para>
           <programlisting language="dsssl">(define %default-simplesect-level% 4)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-a-set-of-books">
+    <title>A Set of Books</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%set-book%</code><indexterm><primary><code>%set-book%</code></primary></indexterm></term>
+        <listitem>
+          <para>Of a set of books: the book that is set, by its
+            xml:id – its title page, its contents, its pages,
+            and nothing of the set or of its other books. So one
+            document gives a file for each of its books, each by
+            a run of its own (-V '<code>(define %set-book%
+            "guide")</code>'), numbered as they are in the set.
+            A reference that leads into another book is then
+            text and no link, and what it says names the book
+            (<code>%xref-other-book%</code>). An ID no book has
+            stops the engine. For the printed pages alone: the
+            pages of HTML are those of the whole set.
+            <code>#f</code>: the set, book behind book.</para>
+          <programlisting language="dsssl">(define %set-book% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%xref-other-book%</code><indexterm><primary><code>%xref-other-book%</code></primary></indexterm></term>
+        <listitem>
+          <para>Does a reference that leads into ANOTHER book of a
+            set say the book, and behind a number the title too
+            – "Chapter 2, "Tides", in The Coast" where it says
+            "Chapter 2" in its own book? Every book of a set has
+            its Chapter 1, and a reader of one has the other as
+            another file or another volume. The words are those
+            of the language ("xref-other-book").
+            <code>#f</code>: a reference says what it says in
+            its own book.</para>
+          <programlisting language="dsssl">(define %xref-other-book% #t)</programlisting>
         </listitem>
       </varlistentry>
     </variablelist>
@@ -2883,6 +2921,10 @@ the console of the pages: nothing but the hints no command is made of</screen>
         <row>
           <entry>a sidebar and an admonition between lines or bare</entry>
           <entry><code>%sidebar-frame%</code>, <code>%admon-frame%</code>, <code>%frame-thickness%</code>, <code>%frame-margin%</code></entry>
+        </row>
+        <row>
+          <entry>a set is one file, and a reference says in every book what it says in its own</entry>
+          <entry><code>%set-book%</code> (one book of a set by itself), <code>%xref-other-book%</code></entry>
         </row>
         <row>
           <entry>–</entry>

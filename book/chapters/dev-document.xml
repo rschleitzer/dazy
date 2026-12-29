@@ -1,0 +1,1057 @@
+<chapter xml:id="dev-document">
+  <title>The Document Held Against Its DTD</title>
+  <para><indexterm significance="preferred"><primary><classname>Document</classname></primary></indexterm><indexterm><primary><filename>packages/dazy/0.1.0/dazy/Document.scaly</filename></primary></indexterm>The tree takes any step that leaves it a tree. A document is
+    more: after every step it is <emphasis>valid</emphasis>, as the
+    parser that read it would find it. <classname>Document</classname>,
+    in <filename>packages/dazy/0.1.0/dazy/Document.scaly</filename>, is a
+    <classname>Tree</classname> (<xref linkend="dev-tree"/>) together
+    with the DTD the parser read. It takes a step, looks at what the
+    step touched, and takes it back if that is not valid any more. The
+    same module answers what a place of the document would take (the
+    catalogue), keeps the user out of the parts a host closes (the rules
+    of protection), and keeps every step with its inverse, so that what
+    was done is taken back and taken again. This chapter goes through
+    these in turn and ends with what a change to any of them must
+    keep.</para>
+  <para>It knows nothing of a caret, of pages or of files. Those are the
+    session's (<xref linkend="dev-session"/>), which is the only caller
+    the document has outside the tests.</para>
+
+  <section xml:id="dev-document-valid">
+    <title>What Valid Means Here</title>
+    <para><indexterm><primary>validity</primary><secondary>what it means</secondary></indexterm><methodname>Document.valid</methodname> answers 0 for a
+      document of which all of this is true, and else what is wrong
+      (<methodname>Document.wrong_at</methodname> says where):</para>
+    <itemizedlist>
+      <listitem>
+        <para>The document holds its document element and nothing else
+          (<constant>V_ROOT</constant>).</para>
+      </listitem>
+      <listitem>
+        <para>Every element is declared
+          (<constant>V_UNDECLARED</constant>), and its content is what
+          its declaration allows (<constant>V_CONTENT</constant>):
+          nothing for <literal>EMPTY</literal>, text for
+          <literal>CDATA</literal> and <literal>RCDATA</literal>,
+          declared elements and text for <literal>ANY</literal>, and for
+          a content model what the model's automaton accepts.</para>
+      </listitem>
+      <listitem>
+        <para>Every attribute is declared for its element
+          (<constant>V_ATTRIBUTE</constant>), has one of the tokens of a
+          declared group or the value of a <literal>#FIXED</literal>
+          one, and a tokenized value is its tokens with one space
+          between them and none around them, each of the characters its
+          kind takes (<constant>V_VALUE</constant>); every
+          <literal>#REQUIRED</literal> one is there
+          (<constant>V_REQUIRED</constant>).</para>
+      </listitem>
+      <listitem>
+        <para>No two elements have one ID (<constant>V_ID</constant>),
+          and what refers to an ID (<literal>IDREF</literal>,
+          <literal>IDREFS</literal>) refers to one an element has
+          (<constant>V_IDREF</constant>).</para>
+      </listitem>
+    </itemizedlist>
+    <para>A tokenized value is held to the form the parser leaves a
+      value in after reading it, so that what is written is read back
+      the same (<methodname>Document.tokens</methodname>, with the
+      character classes of the document's concrete syntax). Not looked
+      at: entity names against what they refer to, the lengths an SGML
+      declaration sets, and the inclusions and exclusions of SGML, which
+      XML has not.</para>
+    <para>The procedures are small and nest:
+      <methodname>Document.content</methodname> and
+      <methodname>Document.attributes</methodname> look at one element,
+      <methodname>Document.under</methodname> at an element with
+      everything in it, <methodname>Document.holder</methodname> at the
+      own content of a holder (of node 0: that it holds the document
+      element the DTD names; a fragment holds what it likes),
+      <methodname>Document.ids</methodname> at the IDs of the whole
+      document.</para>
+  </section>
+
+  <section xml:id="dev-document-automaton">
+    <title>The Parser's Automaton</title>
+    <para><indexterm significance="preferred"><primary>automaton of a content model</primary></indexterm><indexterm><primary>parser (dazzle's port of OpenSP)</primary><secondary>its automaton asked</secondary></indexterm>Whether the children of an element are what its content model
+      allows is not decided by code of dazy's. The parser compiled every
+      content model of the DTD into an automaton when it read the DTD,
+      to check the document it was reading, and the document asks that
+      same automaton. Seven calls of the parser's
+      <classname>ContentToken</classname> are all it uses:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Call</entry>
+            <entry>What the document asks with it</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><function>make_match_state</function></entry>
+            <entry>a state of the automaton at the beginning of an element's content</entry>
+          </row>
+          <row>
+            <entry><function>ms_try_transition</function>, <function>ms_try_transition_pcdata</function></entry>
+            <entry>the state takes an element of a type, or text, next: true and the state has moved on, or false</entry>
+          </row>
+          <row>
+            <entry><function>ms_is_finished</function></entry>
+            <entry>the content may end here</entry>
+          </row>
+          <row>
+            <entry><function>ms_possible_transitions</function></entry>
+            <entry>the element types the state could go on with</entry>
+          </row>
+          <row>
+            <entry><function>ms_copy</function></entry>
+            <entry>a second state like this one, to try something on without losing this one</entry>
+          </row>
+          <row>
+            <entry><function>ms_equals</function></entry>
+            <entry>two states are the same place of the model: what a search uses to know where it has been</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><methodname>Document.content</methodname><indexterm><primary><methodname>Document.content</methodname></primary></indexterm>
+      is the plain use: a state is made, every child is given to it in
+      order, and at the end it must be finished. The declared type of an
+      element is looked up in the DTD by its name once and then kept by
+      the number of the name (<methodname>Document.type_of</methodname>,
+      <property>types</property>).</para>
+    <para><indexterm><primary>memory</primary><secondary>a page for one question</secondary></indexterm>A state lives on a page of memory, and a question may make
+      hundreds of copies of one. So every question that runs the
+      automaton takes a page of its own for it
+      (<literal>Page.allocate_page()</literal>) and gives it back before
+      it answers; only the answer, a string or a list of types, is made
+      on memory that stays.</para>
+  </section>
+
+  <section xml:id="dev-document-step">
+    <title>A Step on the Document</title>
+    <para><indexterm significance="preferred"><primary><methodname>Document.step</methodname></primary></indexterm><indexterm><primary>steps of the tree</primary><secondary>held against the DTD</secondary></indexterm><methodname>Document.step</methodname> is short enough to say
+      whole. It takes the step on the tree
+      (<methodname>Tree.apply</methodname>); a refusal of the tree is
+      its answer. A step on content that is in no document is taken as
+      the tree takes it and that is all: what is being built need not be
+      valid before it is put in. For a step in the document it calls
+      <methodname>Document.touched</methodname>; if that finds nothing
+      wrong, the step and its inverse are recorded
+      (<xref linkend="dev-document-history"/>) and the inverse is the
+      answer. If it finds something, the inverse is applied at once, the
+      tree is as it was, and the answer is a refusal: kind
+      <constant>S_REFUSED</constant>, <property>from</property>
+      <constant>R_INVALID</constant>, <property>to</property> one of the
+      <literal>V_</literal> constants above, <property>node</property>
+      where.</para>
+    <para><indexterm><primary><methodname>Document.touched</methodname></primary></indexterm><indexterm><primary>validity</primary><secondary>checked by what a step touched</secondary></indexterm>What a step touches is little, and only that is looked
+      at:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Step</entry>
+            <entry>What <methodname>Document.touched</methodname> looks at</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>replace</entry>
+            <entry>the own content of the holder; every element that came in, with everything in it; the IDs of the document, if an element came or went</entry>
+          </row>
+          <row>
+            <entry>split</entry>
+            <entry>the content of the parent, of the element and of the second; the attributes of the second; the IDs</entry>
+          </row>
+          <row>
+            <entry>join</entry>
+            <entry>the content of the parent and of the element; the IDs (the second went, with the ID it had)</entry>
+          </row>
+          <row>
+            <entry>wrap</entry>
+            <entry>the content of the holder and of the wrapper; the attributes of the wrapper; the IDs</entry>
+          </row>
+          <row>
+            <entry>unwrap</entry>
+            <entry>the content of the holder the element stood in; the IDs</entry>
+          </row>
+          <row>
+            <entry>attribute</entry>
+            <entry>the attributes of the element; the IDs</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Typing a character is therefore one run of the automaton over
+      the children of one paragraph. The IDs are the one thing asked of
+      the whole document (<methodname>Document.ids</methodname> gathers
+      every ID and every reference anew), and they are asked by every
+      step but a replace that moved text alone.</para>
+    <para><indexterm><primary><property>missed</property></primary></indexterm>Of content that is not allowed, the document also says what
+      was not taken and what would have been. The field
+      <property>missed</property> holds, after such a refusal, a letter
+      (<literal>e</literal>: an element was not taken,
+      <literal>t</literal>: text was not, <literal>m</literal>: more
+      must follow, <literal>n</literal>: the element holds nothing), a
+      tab, the name of the element not taken, a tab, and the names of
+      what the automaton would have gone on with at that place, with
+      <literal>text</literal> among them where it takes text. The
+      session hands it on as
+      <methodname>Session.refused_said</methodname>, and a page makes
+      the sentence it shows of it
+      (<xref linkend="editor-api-refusals"/>).</para>
+    <section xml:id="dev-document-attribute-place">
+      <title>Where a New Attribute Stands</title>
+      <para><indexterm><primary><methodname>Document.declared_place</methodname></primary></indexterm><indexterm><primary>attributes</primary><secondary>their order</secondary></indexterm>One thing <methodname>Document.step</methodname> changes
+        in a step before it takes it. An attribute step that sets a new
+        attribute and names no place for it
+        (<property>index</property> <constant>NONE</constant>) is given
+        the place the declaration gives the attribute: before the first
+        attribute of the element that is declared behind it
+        (<methodname>Document.declared_place</methodname>). The parser
+        lists the attributes of an element in the order they are
+        declared in, whatever the order of the start tag, and
+        <methodname>Load.fill</methodname> adds them so; an attribute
+        set later stands where the parser would have put it. The reason
+        is under <xref linkend="dev-document-declared-order"/>.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-document-catalogue">
+    <title>The Catalogue</title>
+    <para><indexterm><primary>catalogue</primary><secondary>how it is worked out</secondary></indexterm>The automaton that decides every step also says what a place
+      takes. That is the <firstterm>catalogue</firstterm>: the list a
+      page shows under the caret, from which an element comes in whole
+      (<xref linkend="elements-catalogue"/> describes it from
+      outside).</para>
+    <section xml:id="dev-document-catalogue-place">
+      <title>What a Place Takes</title>
+      <para><indexterm significance="preferred"><primary><methodname>Document.taken_at</methodname></primary></indexterm><indexterm><primary><methodname>Document.taken_over</methodname></primary></indexterm><methodname>Document.taken_at</methodname> answers the
+        element types the content of an element takes at a unit of its
+        content, <emphasis>with what stands before the place and behind
+        it</emphasis>. It runs a state over the children before the
+        place, asks <function>ms_possible_transitions</function> what
+        the state could go on with, and tries each of those on a copy:
+        the copy must take the type, and then take all the children
+        behind the place and be finished
+        (<methodname>Document.rest</methodname>). A title is thus not
+        offered behind the title a section has, though the model names
+        one. A place inside a text has the first part of the text before
+        it and the rest behind.
+        <methodname>Document.taken_over</methodname> is the same
+        question for an element that is to stand <emphasis>in the
+        place</emphasis> of a run of whole children, which is what is
+        asked before something is laid around them.</para>
+    </section>
+    <section xml:id="dev-document-catalogue-least">
+      <title>The Least an Element Must Hold</title>
+      <para><indexterm significance="preferred"><primary><methodname>Document.cost_of</methodname></primary></indexterm><indexterm><primary><methodname>Document.least</methodname></primary></indexterm><indexterm><primary>least an element must hold</primary></indexterm>A chapter that came in empty would not be valid: it must
+        have a title. So an element is made with the
+        <emphasis>least</emphasis> it must hold, and that is found by
+        the same automaton: the cheapest way through the element's model
+        to a state that is finished.
+        <methodname>Document.cost_of</methodname> searches it. It keeps
+        the states reached, what each cost to reach and by which
+        elements; the cheapest state not looked at yet is looked at
+        next, and the first that is finished is the answer. An element
+        on the way costs what it costs to make <emphasis>it</emphasis>
+        with its own least, which is the same question asked of its
+        type; an element itself costs 2, and 1 if it is the paragraph a
+        page prefers (<methodname>Document.prefer</methodname><indexterm><primary><methodname>Document.prefer</methodname></primary></indexterm>,
+        the field <property>plain</property>), so that where a model
+        leaves the choice the chapter is made with a
+        <tag>para</tag> and not with whatever the model names
+        first.</para>
+      <para>The answer is kept by element type
+        (<property>least_cost</property>, <property>least_names</property>):
+        the names of the children in their order, parted by spaces, which
+        <methodname>Document.least</methodname> hands out and the
+        session's <methodname>Session.made</methodname> builds an
+        element from, each child with its own least in turn. A type that
+        is asked while it is being asked (a model that needs itself) has
+        no least; the answer is then 100000, which is not kept, because
+        what was asked in a circle may have another answer when asked
+        from outside. The search gives up after 96 rounds.
+        <methodname>Document.prefer</methodname> with another name
+        forgets every answer.</para>
+    </section>
+    <section xml:id="dev-document-catalogue-lines">
+      <title>What the Document Says of a Place and of Its Type</title>
+      <para><indexterm significance="preferred"><primary><methodname>Document.catalogue</methodname></primary></indexterm>All answers that leave the package are text: lines parted by
+        line feeds, fields by tabs, names by spaces. A page reads them
+        through the library (<xref linkend="dev-core"/>).</para>
+      <informaltable>
+        <tgroup cols="2">
+          <thead>
+            <row>
+              <entry>Question</entry>
+              <entry>A line of the answer</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry><methodname>Document.catalogue</methodname> (element, unit)</entry>
+              <entry>the name of an element the place takes; letters, <literal>t</literal>: it takes text, <literal>m</literal>: it can be made here with the least it must hold; the attributes it must have. In the order of the model.</entry>
+            </row>
+            <row>
+              <entry><methodname>Document.wrappers</methodname> (element, from, to)</entry>
+              <entry>the same three fields for an element that can be laid around those children; then what it must hold before them; then a field that is always empty (<xref linkend="dev-document-around"/>)</entry>
+            </row>
+            <row>
+              <entry><methodname>Document.elements_declared</methodname></entry>
+              <entry>the name of a declared element; what it holds, <literal>m</literal>: text and elements, <literal>e</literal>: elements, <literal>0</literal>: nothing, <literal>a</literal>: anything, <literal>c</literal>: characters alone; the names its content model names</entry>
+            </row>
+            <row>
+              <entry><methodname>Document.declared</methodname> (element), <methodname>Document.declared_named</methodname> (name)</entry>
+              <entry>the name of a declared attribute; letters, <literal>R</literal> required, <literal>F</literal> fixed, <literal>I</literal> an ID, <literal>X</literal> what refers to one; the tokens of a group</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </informaltable>
+      <para>The letter <literal>m</literal> is a promise
+        (<xref linkend="dev-document-offered-made"/>). It is withheld
+        where <methodname>Document.lacking</methodname><indexterm><primary><methodname>Document.lacking</methodname></primary></indexterm>
+        finds that the element made with its least could not be valid:
+        it has no least, or an element in that least must have an
+        attribute, which nobody would give it. A figure is such an
+        element in DocBook (its picture must name a file), and a table
+        (its group must say its columns). They are offered as
+        <emphasis>taken</emphasis> and not as made; what brings them in
+        is a command that knows what to ask for. The attributes the
+        element <emphasis>itself</emphasis> must have are in the third
+        field, and whoever makes it gives them.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-document-around">
+    <title>What Can Be Laid Around Elements</title>
+    <para><indexterm significance="preferred"><primary><methodname>Document.around</methodname></primary></indexterm><indexterm><primary><methodname>Document.wrappers</methodname></primary></indexterm><indexterm><primary>elements laid around elements</primary><secondary>how they are found</secondary></indexterm>An element can be laid around children of another where two
+      things are true: the content of that other takes it in their place
+      (<methodname>Document.taken_over</methodname>), and its own
+      content takes them. The second is not as simple as running a state
+      over the children, because a section around two paragraphs is
+      valid only with a title before them.
+      <methodname>Document.around</methodname> therefore searches as
+      <methodname>Document.cost_of</methodname> does, with one more kind
+      of move: from a state that stands before the children it goes on
+      by an element the model offers, at that element's cost, or by the
+      children themselves, all of them at once, at no cost. A state
+      behind the children that is finished is the answer, and the names
+      on the way to it are what must come in before the children.</para>
+    <para>Two bounds are part of the design and not a tuning. Behind the
+      children nothing comes in: a state that has passed them is asked
+      only whether it is finished. And the search is short: 24 rounds,
+      and no state looked at that cost more than 6 to reach. The reasons
+      are under <xref linkend="dev-document-around-bounded"/>.</para>
+    <para><methodname>Document.wrappers</methodname> puts the two
+      together for a run of whole children
+      (<methodname>Document.begins_at</methodname> finds the child that
+      begins at a unit, and nothing is offered around a piece of a
+      text). Its letter <literal>m</literal> says, as in the catalogue,
+      that what must come in with the wrapper can be made by nobody's
+      word. The session's <methodname>Session.wrap_in</methodname> reads
+      its own element's line from this answer and does what it says
+      (<xref linkend="structure-wrap"/> shows it from outside).</para>
+  </section>
+
+  <section xml:id="dev-document-loose">
+    <title>Commands That Go Through What Is Not Valid</title>
+    <para><indexterm significance="preferred"><primary>commands through what is not valid</primary></indexterm><indexterm><primary><methodname>Document.loosen</methodname></primary></indexterm><indexterm><primary><methodname>Document.tighten</methodname></primary></indexterm>A paragraph does not become an item of a list in steps each of
+      which leaves a document. After the first step the item is in no
+      list yet, or the list holds a paragraph. Lists, sections, terms
+      and tables are all built by commands of several steps whose
+      middle is not valid.</para>
+    <para>The document has one switch for that.
+      <methodname>Document.loosen</methodname> sets the field
+      <property>loose</property>; while it is set,
+      <methodname>Document.step</methodname> takes every step the tree
+      takes and records it without looking.
+      <methodname>Document.tighten</methodname> clears the switch and
+      answers <methodname>Document.valid</methodname>: the document is
+      looked at, all of it. The steps taken in between stay taken; who
+      began the command takes them back if it did not arrive at a
+      document.</para>
+    <para><indexterm><primary><methodname>Session.arrive</methodname></primary></indexterm><indexterm><primary><methodname>Session.give_up</methodname></primary></indexterm>Every command of the session that goes this way has the
+      same frame:</para>
+    <programlisting language="scaly">let mark document.done_count()
+document.loosen()
+var done wrap(false, holder, from, to, name)
+; ... more steps, each only if done = 1 ...
+if arrive(done, mark, n0, o0, n1, o1) = 0
+    return 0</programlisting>
+    <para><literal>mark</literal> is how many steps were done when the
+      command began, and the four numbers are the two ends of the
+      selection as they were.
+      <methodname>Session.arrive</methodname> tightens. If a step of the
+      command was refused (<literal>done</literal> is 0), or the document
+      is not valid, it calls <methodname>Session.give_up</methodname>,
+      which has the document take back and forget every step since the
+      mark (<methodname>Document.abandon</methodname><indexterm><primary><methodname>Document.abandon</methodname></primary></indexterm>)
+      and puts the selection back. The refusal a page is then told is
+      that of the step that failed, or what
+      <methodname>Document.valid</methodname> found and where. So a
+      command is
+      taken as a whole or not at all, and "the DTD does not allow this
+      here" needs no code in the command: it wraps, splits, joins and
+      unwraps as if it were allowed, and the document decides where it
+      has arrived.</para>
+    <para><indexterm><primary><methodname>Session.rename</methodname></primary></indexterm><indexterm><primary><methodname>Session.renamed</methodname></primary></indexterm>Two helpers of these commands show why the middle cannot be
+      valid. The tree has no step that gives an element another name,
+      so <methodname>Session.rename</methodname> wraps the element in a
+      new one of the wanted name and then unwraps the old one. Between
+      the two steps a <tag>para</tag> stands in a <tag>listitem</tag>
+      that stands where a paragraph was. The old element goes with its
+      attributes and the new one has none;
+      <methodname>Session.renamed</methodname> builds the new one with
+      the attributes of the old before it wraps. Both answer the new
+      element, which is another node: the content keeps its numbers,
+      the element that was renamed does not.</para>
+    <para>The rules of protection hold in a loosened command as they do
+      outside one. They are asked by
+      <methodname>Document.edit</methodname> before the step reaches
+      <methodname>Document.step</methodname>
+      (<xref linkend="dev-document-rules"/>).</para>
+  </section>
+
+  <section xml:id="dev-document-rules">
+    <title>The Rules of Protection</title>
+    <para><indexterm significance="preferred"><primary>rules of protection</primary></indexterm><indexterm><primary><methodname>Document.edit</methodname></primary></indexterm>There are two who ask for steps.
+      <methodname>Document.step</methodname> is the host's: the DTD
+      alone decides. <methodname>Document.edit</methodname> is the
+      user's, and the user may be kept out of parts of a document by
+      rules the host gives (<xref linkend="host-rules"/> says what they
+      are for). A rule names elements by their name, by an attribute
+      they have with a value, or by both, and makes them one of two
+      things:</para>
+    <variablelist>
+      <varlistentry>
+        <term>locked, <constant>P_LOCKED</constant></term>
+        <listitem>
+          <para><indexterm><primary>locked elements</primary></indexterm>Nothing in the element and nothing of it is changed by an
+            edit, and it is not taken out: no edit has its holder in it
+            or is a step on it, no replace takes out a range it is in,
+            and no join joins it away.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>atomic, <constant>P_ATOMIC</constant></term>
+        <listitem>
+          <para><indexterm><primary>whole elements</primary></indexterm>Nothing in the element and nothing of it is changed by an
+            edit, but it comes and goes as a whole: a replace in its
+            parent may take it out or put one in.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary><methodname>Document.protection_of</methodname></primary></indexterm>The rules are four arrays side by side
+      (<property>rule_name</property>, <property>rule_attribute</property>,
+      <property>rule_value</property>, <property>rule_kind</property>),
+      in the order they were given.
+      <methodname>Document.protection_of</methodname> goes through them
+      for an element and answers the kind of the first rule the element
+      meets; <methodname>Document.sealed</methodname> answers the
+      nearest element at or above a node that is locked or atomic, and
+      <methodname>Document.locked_in</methodname> a locked element at or
+      below one. <methodname>Document.guard</methodname> puts them
+      together for a step: the element that keeps the step from being
+      taken, or none. <methodname>Document.edit</methodname> asks it for
+      a step in the document and answers a refusal with
+      <property>from</property> <constant>R_PROTECTED</constant> and the
+      element in <property>node</property>, or hands the step to
+      <methodname>Document.step</methodname>.</para>
+    <para><indexterm><primary><methodname>Document.protect</methodname></primary></indexterm><indexterm><primary><methodname>Document.rule</methodname></primary></indexterm><methodname>Document.protect</methodname> lays a rule behind
+      those there are. <methodname>Document.rule</methodname> changes
+      the kind of the rule of exactly that name, attribute and value
+      where there is one, also to <constant>P_FREE</constant>, which
+      makes it no rule; where there is none it lays one as
+      <methodname>Document.protect</methodname> does. The session's
+      <methodname>Session.protect</methodname> and
+      <methodname>Session.protect_as</methodname> are the two entries a
+      page has to them.</para>
+    <para>What an edit may not do the host still may, with the same
+      steps asked through <methodname>Document.step</methodname>: that
+      is how a page fills a field its user cannot type in.
+      <methodname>Session.take</methodname>, through which every step
+      of the session goes, has a flag for it
+      (<literal>as_host</literal>), and the commands a host may call
+      for itself hand it on.</para>
+  </section>
+
+  <section xml:id="dev-document-history">
+    <title>Back and Again</title>
+    <para><indexterm significance="preferred"><primary>history of steps</primary></indexterm><indexterm><primary>undo and redo</primary></indexterm>Every step taken on the document is kept with its inverse.
+      The history is three arrays and two counts:</para>
+    <programlisting language="scaly">var forth: ref[Array[Step]]     ; the steps as they were taken
+var back: ref[Array[Step]]      ; what takes each back
+var groups: ref[Array[u32]]     ; the group of each
+var done: size_t                ; those before it are done
+var top: size_t                 ; those from done up to it can be taken again
+var group: u32                  ; the group a step taken now gets</programlisting>
+    <para><indexterm><primary><methodname>Document.record</methodname></primary></indexterm><indexterm><primary><methodname>Document.next_group</methodname></primary></indexterm><methodname>Document.record</methodname> writes a step and
+      its inverse at <property>done</property>, moves
+      <property>done</property> on and sets <property>top</property> to
+      it: a new step forgets what could be taken again. A step that was
+      refused is not recorded and is in no group.
+      <methodname>Document.next_group</methodname> draws a line: the
+      steps taken from now on are another group than those before. Who
+      draws the lines is the session's caller
+      (<methodname>Session.group</methodname>): the editor draws one at
+      the head of a command (<xref linkend="dev-editor"/>), and by where
+      it draws them it decides what one undo takes back. A run of
+      characters typed may be one group, and a command of twenty steps
+      is one.</para>
+    <para><methodname>Document.undo</methodname> applies the inverses of
+      the last group, last first, and
+      <methodname>Document.redo</methodname> the steps of the group last
+      taken back. Neither applies what was written when the step was
+      first taken. Taking a step back <emphasis>answers</emphasis> the
+      step that takes it again, and that answer is written over
+      <property>forth</property>; taking it again answers the inverse,
+      which is written over <property>back</property>. The history is
+      thus always made of what the tree last said, with the nodes the
+      tree last detached.</para>
+    <para><indexterm><primary><methodname>Document.undo_one</methodname></primary></indexterm>The session does not call those two. It wants to see each
+      step before it goes, to say what the step changes
+      (<xref linkend="dev-session"/>), and takes a group back one step
+      at a time: <methodname>Document.group_back</methodname> and
+      <methodname>Document.step_back</methodname> say the group and the
+      step that would go next,
+      <methodname>Document.undo_one</methodname> takes it; and
+      <methodname>Document.group_forth</methodname>,
+      <methodname>Document.step_forth</methodname>,
+      <methodname>Document.redo_one</methodname> the other way.
+      Afterwards it maps its places through the steps with
+      <methodname>Document.back_at</methodname> and
+      <methodname>Document.forth_at</methodname>.
+      <methodname>Document.forget_forth</methodname> drops what could be
+      taken again without taking a step, for a command that was taken
+      back because it must not come again.
+      <methodname>Document.abandon</methodname> takes back everything
+      since a count of steps and forgets it, across groups: a command
+      that could not be finished.</para>
+    <para>The rules of protection are not asked on the way back or
+      again. What was taken is taken back whoever took it.</para>
+  </section>
+
+  <section xml:id="dev-document-long">
+    <title>A Long Session</title>
+    <para><indexterm significance="preferred"><primary><methodname>Document.copy_to</methodname></primary></indexterm><indexterm><primary>memory</primary><secondary>of a long session</secondary></indexterm><indexterm><primary><methodname>Session.compact</methodname></primary></indexterm>The tree gives no memory back, and the history grows with
+      every key. <methodname>Document.copy_to</methodname> is the
+      document on a new page: it decides what is alive and has
+      <methodname>Tree.copy_to</methodname> copy that
+      (<xref linkend="dev-tree-memory"/>). Alive are the nodes of the
+      document, and every node a step that is kept names (the
+      <property>node</property> and the <property>other</property> of
+      the step and of its inverse), each with all it is in and all that
+      is in it (<methodname>Document.mark_named</methodname>). Kept are
+      the last <literal>keep</literal> steps that can be taken back, cut
+      at the line between two groups so that no group is taken back by
+      half, and all that can be taken again. The copy has the rules of
+      protection, the same DTD and the same syntax, and counts its
+      groups on from where the original stood.</para>
+    <para><methodname>Session.compact</methodname> is the caller: it
+      copies, gives the old page back, and tells everything that keeps
+      something by the document that the document may be another
+      (<xref linkend="host-long"/> says when a page calls it).</para>
+  </section>
+
+  <section xml:id="dev-document-must">
+    <title>What Must Hold</title>
+
+    <section xml:id="dev-document-after-step">
+      <title>After every step the document is valid, and a refused step leaves it as it was</title>
+      <para><indexterm><primary>validity</primary><secondary>after every step</secondary></indexterm>This is the promise everything above the package is built
+        on. The engine is handed the document after any command and must
+        be able to set it; the files are written at any moment and must
+        be read again; an editor shows no state its user could not
+        save. A step is therefore taken first and looked at afterwards,
+        and what is found wrong is undone by the step's own inverse, so
+        that "as it was" needs no code of its own.</para>
+      <para><function>test_valid</function><indexterm><primary><function>test_valid</function></primary></indexterm>
+        takes one step of every kind the DTD allows and one it does not,
+        with the reason of each refusal.
+        <function>test_random_valid</function><indexterm><primary><function>test_random_valid</function></primary></indexterm>
+        draws steps by chance against a DTD, ten seeds of six hundred
+        rounds: what is taken leaves the whole document valid, by
+        <methodname>Document.valid</methodname> and every so often by
+        the parser's own word on the XML written; what is refused leaves
+        the XML as it was; and all taken back is the document the run
+        began with.</para>
+    </section>
+
+    <section xml:id="dev-document-touched">
+      <title>A step is checked by what it touched, and the tests check the whole</title>
+      <para><indexterm><primary>validity</primary><secondary>the little and the whole</secondary></indexterm><methodname>Document.touched</methodname> is an argument:
+        that looking at these elements is enough for this kind of step.
+        The argument is easy to get wrong. A join changes the content of
+        the parent too (an element went), a replace can take an ID out
+        that something refers to, an unwrap puts children into a holder
+        whose model never saw them. A new kind of step, or a step that
+        comes to touch more than it did, gets its case there, and what
+        holds the case is that the random tests ask
+        <methodname>Document.valid</methodname> of the whole document
+        after every step taken. Looking at less in
+        <methodname>Document.touched</methodname> is found by them;
+        looking at less in the tests is found by nobody.</para>
+    </section>
+
+    <section xml:id="dev-document-one-automaton">
+      <title>The catalogue is the parser's automaton asked, not a second reading of the DTD</title>
+      <para><indexterm><primary>catalogue</primary><secondary>asked of the automaton</secondary></indexterm>What a place takes, what an element must hold, and whether a
+        step is valid are three questions to one automaton, the one the
+        parser built. The other way would be to read the content models
+        once more in dazy and work out from the groups and their
+        occurrence signs what may follow what. It would be a second
+        implementation of the hardest part of an SGML parser, and the
+        two would differ somewhere: the catalogue would offer what the
+        step then refuses, or keep back what it would take.</para>
+      <para>So a new question about what a document type allows is put
+        as a run of the automaton, with
+        <function>ms_copy</function> where something is only tried and
+        <function>ms_equals</function> where a search must know its
+        states. <methodname>Document.named_in</methodname>, which walks
+        the groups of a model for
+        <methodname>Document.elements_declared</methodname>, answers
+        only which names a model names at all, never what a place
+        takes. If the parser's automaton changes, both sides follow by
+        themselves; <function>test_catalogue</function> holds that they
+        still agree.</para>
+    </section>
+
+    <section xml:id="dev-document-offered-made">
+      <title>What the catalogue offers as made comes in, and what it does not offer is refused</title>
+      <para><indexterm><primary>catalogue</primary><secondary>what it promises</secondary></indexterm>The letter <literal>m</literal> of a line means: asked to
+        make this element at this place with no attributes,
+        <methodname>Session.make</methodname> takes it, and the document
+        is valid. And an element that is not in the answer, or is there
+        with an attribute it must have, is not taken when asked for so.
+        A page shows the catalogue as a list to choose from; an entry
+        that then does nothing is a defect a user sees at once, and an
+        element that could come in and is not offered is one nobody
+        sees.</para>
+      <para><function>test_catalogue</function><indexterm><primary><function>test_catalogue</function></primary></indexterm>
+        tries it everywhere in a document of DocBook's shape
+        (<filename>tests/data/docbook.xml</filename>): before every
+        element, behind it and in the middle of it, every element the
+        fixture's DTD declares is asked for
+        (<function>catalogue_holds</function>). Offered as made, it must
+        come in, the document must be valid, and taken back the document
+        must be the one it was; not offered so, it must be refused. A
+        change to <methodname>Document.taken_over</methodname>,
+        <methodname>Document.cost_of</methodname> or
+        <methodname>Document.lacking</methodname> is held by it, and so
+        is a change to <methodname>Session.make</methodname>.</para>
+    </section>
+
+    <section xml:id="dev-document-around-bounded">
+      <title>What is laid around elements takes nothing behind them, and the search for it is bounded</title>
+      <para><indexterm><primary>elements laid around elements</primary><secondary>the bounds of the search</secondary></indexterm><methodname>Document.around</methodname> answers only
+        wrappers that are finished behind the children as they are, and
+        looks no further than 24 rounds and a cost of 6. Neither bound
+        can go without the other being felt. DocBook's lists take
+        paragraphs before their items; searched without a bound, and
+        with elements allowed to come in behind the children too, a
+        list is offered around a plain paragraph (the paragraph before
+        the items, and an item made behind it), and so are a glossary
+        and a bibliography. That is not what anybody laying something
+        around a paragraph means, and the question takes several times
+        as long.</para>
+      <para>It took long where it hurts. While elements are selected as
+        wholes a page asks this question after every command, to show
+        what can be laid around them (<xref linkend="dev-panels"/>).
+        The answer must stay a matter of a few tens of milliseconds in a
+        document type of four hundred elements, and a search through
+        models as wide as DocBook's does not, unless it is cut short.
+        What must come in before the children of a wrapper is a title,
+        not a chapter: a cost of 6 is three elements made empty, and no
+        wrapper a hand expects needs more.</para>
+      <para>Whoever raises a bound measures the question in a book with
+        DocBook's own document type first. Whoever wants elements to
+        come in behind the children changes more than the search: the
+        last field of a line of <methodname>Document.wrappers</methodname>
+        is where they would be named, and
+        <methodname>Session.wrap_in</methodname> already reads it, but
+        the offer itself must then be made narrower by some other rule.
+        <function>test_around</function><indexterm><primary><function>test_around</function></primary></indexterm>
+        holds the answers for a paragraph of a section (a note), for a
+        paragraph and the list behind it (a section one deeper, with its
+        title before them), and that nothing is offered around a title,
+        around a piece of a text, or around nothing.</para>
+      <para>One thing costs more than it must:
+        <methodname>Session.wrap_in</methodname> loosens the document
+        for every wrapper, so every one ends with the whole document
+        looked at, though a wrapper that brings nothing in and has no
+        attribute is a single step that could be checked by what it
+        touched.</para>
+    </section>
+
+    <section xml:id="dev-document-arrive">
+      <title>A command that loosens the document arrives, on every path</title>
+      <para><indexterm><primary>commands through what is not valid</primary><secondary>must arrive</secondary></indexterm>Between <methodname>Document.loosen</methodname> and
+        <methodname>Document.tighten</methodname> nothing holds the
+        document against its DTD. A command that returns between the
+        two, on a path somebody added for a special case, leaves the
+        switch set, and from then on every step of every command is
+        taken unseen: the document goes invalid without a refusal, and
+        the first to notice is the engine, or the parser when the file
+        is opened the next day. In the session there is no
+        <literal>return</literal> between a
+        <methodname>Document.loosen</methodname> and its
+        <methodname>Session.arrive</methodname>; a step that fails sets
+        <literal>done</literal> to 0 and the command runs on to its
+        end.</para>
+      <para>Three more things belong to the frame. The mark is taken
+        <emphasis>before</emphasis> the first step, with
+        <methodname>Document.done_count</methodname>, or giving up takes
+        back too little. The line between groups is drawn before the
+        command and not inside it, or an undo takes back half of a list.
+        And a helper that takes steps of its own
+        (<methodname>Session.rename</methodname>) is called only inside
+        such a frame: outside one, what its first step leaves is seldom
+        a document, and the step is refused.</para>
+      <para>The commands are held one by one by the session's tests
+        (<function>test_lists</function>,
+        <function>test_sections</function>,
+        <function>test_items_that_hold</function>,
+        <function>test_cals_tables</function> and others;
+        <xref linkend="dev-session"/>), and all together by
+        <function>test_random_docbook</function><indexterm><primary><function>test_random_docbook</function></primary></indexterm>,
+        which draws them by chance and asks after every one that the
+        document is valid and is read from its written file as the same
+        document.</para>
+    </section>
+
+    <section xml:id="dev-document-own-rules">
+      <title>What a command must refuse beyond the DTD, the command looks at itself</title>
+      <para><indexterm><primary>commands through what is not valid</primary><secondary>rules of their own</secondary></indexterm>"The document decides where it has arrived" is only as
+        strict as the document type. A command may lean on a refusal
+        without saying so: one that makes a section of what follows a
+        heading can end, at the end of a chapter, with a section of a
+        title alone, and with a DTD in which a section must hold
+        something behind its title that is refused and the command is
+        taken back, as it should be. A document type that takes a
+        section of a title alone takes that too, and the command has
+        made something no user asked for.</para>
+      <para>So a rule of the <emphasis>editor</emphasis> (a section is
+        not made of a title alone; a list is not left without items) is
+        looked at by the editor, before or after its steps, and is not
+        left to <methodname>Session.arrive</methodname>. The test for
+        whether a command leans on the DTD is to run it with a looser
+        one: the commands of DocBook's handles are run with the
+        fixture's small document type and once more with
+        <filename>docbook/dazy.dtd</filename>, which is DocBook as it is
+        declared (<filename>tests/web/docbook.mjs</filename>;
+        <xref linkend="dev-dtd"/>).</para>
+    </section>
+
+    <section xml:id="dev-document-first-rule">
+      <title>The first rule an element meets is its rule, so a rule is changed in its place</title>
+      <para><indexterm><primary>rules of protection</primary><secondary>changed in place</secondary></indexterm><indexterm><primary><methodname>Session.protect_as</methodname></primary></indexterm>Rules are appended and asked in order. With appending alone
+        a rule could never be taken away: a second rule for the same
+        elements stands behind the first and is never met. That was no
+        lack while rules were laid once, when a document is opened. It
+        became one with elements that are a whole only as long as the
+        pages show nothing of them (an index term is atomic while the
+        stylesheet leaves it out, and must be open to the caret once a
+        switch shows it): what such an element is changes while the
+        document is open, again and again.</para>
+      <para><methodname>Document.rule</methodname> therefore finds the
+        rule of exactly that name, attribute and value and writes
+        another kind into it, and <constant>P_FREE</constant> is a kind:
+        <methodname>Document.protection_of</methodname> passes such a
+        rule over and goes on to the rules behind it, so the element is
+        what the other rules say. Two things follow for whoever touches
+        this. A walk over the rules that returns the kind of the first
+        rule that <emphasis>matches</emphasis>, without the test for
+        <constant>P_FREE</constant>, makes a rule that was taken away
+        shadow every rule behind it. And
+        <methodname>Document.protect</methodname> itself stays what it
+        was, appending without looking, because a host lays its rules
+        with it and may lay the same rule twice.</para>
+      <para>Both entries of the session count the change
+        (<property>spell_rules</property>): the spelling keeps words by
+        what the rules were (<xref linkend="dev-spelling"/>).
+        <function>test_protect</function><indexterm><primary><function>test_protect</function></primary></indexterm>
+        holds what locked and atomic keep out and let in; the rule that
+        changes with the pages is held from the page's side
+        (<filename>tests/web/shown.mjs</filename>,
+        <xref linkend="dev-editor"/>).</para>
+    </section>
+
+    <section xml:id="dev-document-host-user">
+      <title>A step of the user goes through <methodname>Document.edit</methodname>, also where the document is loose</title>
+      <para><indexterm><primary>rules of protection</primary><secondary>hold in every command of the user</secondary></indexterm>The rules are not part of validity and are not looked at by
+        <methodname>Document.tighten</methodname>. They hold because
+        every step a user's command takes is asked as an edit, one by
+        one. A command that takes a step through
+        <methodname>Document.step</methodname> because it is "only in
+        between", or builds on the tree what it could ask as a step,
+        lets the user change a locked heading by making a list next to
+        it. In the session this is the flag of
+        <methodname>Session.take</methodname>: a command hands on the
+        <literal>as_host</literal> it was called with and never writes
+        <literal>true</literal> for a step the user caused. (A few
+        commands of a page are the host's on purpose, such as what is
+        written into an index term; they say so where they do it,
+        <xref linkend="dev-index"/>.)</para>
+      <para>The other half: a refusal for protection answers before
+        anything is taken, so it needs no taking back; but a command of
+        several steps that meets one in its middle has taken the steps
+        before it and must give up as for any other refusal.</para>
+    </section>
+
+    <section xml:id="dev-document-missed">
+      <title>A refusal names up to 96 elements, and who says them chooses</title>
+      <para><indexterm><primary><property>missed</property></primary></indexterm>Where content is refused, <property>missed</property> lists
+        what the automaton would have taken at that place: all of it, up
+        to 96 names. The document does not pick the likely ones and
+        does not say "and others". It cannot know what is likely: that
+        depends on what a hand calls a paragraph and on what the page
+        shows, which the document has never heard of. A message is made
+        where those are known, and whoever makes it chooses which names
+        to say and counts the rest (the application does it in
+        <filename>app/page/local.mjs</filename>,
+        <xref linkend="dev-app-page"/>). A reader of
+        <property>missed</property> that shows the field as it is puts
+        ninety names of DocBook into one sentence.</para>
+    </section>
+
+    <section xml:id="dev-document-groups">
+      <title>A group is taken back whole, and a new step forgets what could be taken again</title>
+      <para><indexterm><primary>history of steps</primary><secondary>groups</secondary></indexterm>Three things are true of the history at every moment. The
+        steps before <property>done</property> are exactly those the
+        tree has in it, in their order, so their inverses applied last
+        first lead back through documents that were. What lies between
+        <property>done</property> and <property>top</property> can be
+        taken again because nothing was done since it was taken back;
+        any step recorded ends that, since a step kept from before would
+        name offsets and nodes of a document that is no longer the one
+        it was taken in. And all steps of a group go together: a state
+        in the middle of a command may be one that is not valid.</para>
+      <para>Hence: whatever applies a step to the tree of a document
+        without recording it (there is one such place, the taking back
+        of a step found invalid, which undoes itself) breaks the first;
+        a group line drawn inside a command breaks the third.
+        <function>test_undo</function><indexterm><primary><function>test_undo</function></primary></indexterm>
+        holds groups, a refused step that is in none, and the forgetting;
+        <function>test_random_undo</function><indexterm><primary><function>test_random_undo</function></primary></indexterm>
+        draws groups, undo and redo by chance, ten seeds of five hundred
+        rounds, against the XML the document had after every
+        group.</para>
+    </section>
+
+    <section xml:id="dev-document-page">
+      <title>What the history keeps lies on the document's own page</title>
+      <para><indexterm><primary>history of steps</primary><secondary>where its values lie</secondary></indexterm>A step comes with a value, the new value of an attribute,
+        and that string is its caller's: made in some routine, on memory
+        that is given back when the routine ends.
+        <methodname>Document.record</methodname> keeps a copy made on
+        the document's page (<methodname>Document.copied</methodname>),
+        and <methodname>Document.copy_to</methodname> copies every kept
+        step's value again onto the new page. A step kept as it came
+        reads, at the next undo, whatever was written since where its
+        value lay. <function>test_value_kept</function><indexterm><primary><function>test_value_kept</function></primary></indexterm>
+        sets a value in a routine that ends, writes other text where
+        that memory was, and holds that the history still has the value,
+        taken back and again and through a copy.</para>
+      <para>The same care in the other direction: the list of the nodes
+        that are alive is made on a page of its own, which goes back
+        when the copy is made, with all the pages it grew onto.
+        <function>test_large_copy</function><indexterm><primary><function>test_large_copy</function></primary></indexterm>
+        copies a document too large for one page of helpers and holds
+        that the bytes alive afterwards are those from before.</para>
+    </section>
+
+    <section xml:id="dev-document-copy">
+      <title>A copy carries the history and the rules, and what else a field means is said again</title>
+      <para><indexterm><primary>memory</primary><secondary>what a copy carries</secondary></indexterm><methodname>Document.copy_to</methodname> writes a new
+        <classname>Document</classname> with
+        <methodname>Document.make</methodname> and fills in what it
+        carries: the tree, the kept steps with their groups, the counts,
+        the rules. Every other field begins as in a document just
+        opened. For the element types looked up and the least worked out
+        that is right; they are found again when asked. For a field that
+        holds something a caller <emphasis>said</emphasis> it is a
+        loss, and there is one such field today: the preferred paragraph
+        (<property>plain</property>) is empty in the copy, so after
+        <methodname>Session.compact</methodname> an element is made with
+        whatever its model names first until
+        <methodname>Document.prefer</methodname> is called again. A
+        field added to <classname>Document</classname> is looked at
+        here: carried, or said again by who compacts.</para>
+      <para>What the copy must not lose is what an undo will need: a
+        node named by a kept step, with the tree it hangs in
+        (<xref linkend="dev-tree-free"/>). And it is made between two
+        commands, never inside one: it does not carry
+        <property>loose</property>, and whoever holds a node of its own
+        that is in no document and in no step holds the number of
+        nothing afterwards. <function>test_long_session</function><indexterm><primary><function>test_long_session</function></primary></indexterm>
+        holds a copy against its original (the same XML, a whole tree,
+        the same number of steps taken back, the same XML then), sixty
+        times in a session of twelve thousand groups.</para>
+    </section>
+
+    <section xml:id="dev-document-scratch">
+      <title>The page a question runs the automaton on goes back on every path</title>
+      <para><indexterm><primary>memory</primary><secondary>a page for one question</secondary><tertiary>given back</tertiary></indexterm><methodname>Document.content</methodname>,
+        <methodname>Document.taken_over</methodname>,
+        <methodname>Document.cost_of</methodname> and
+        <methodname>Document.around</methodname> each allocate a page,
+        run on it, and end with
+        <literal>scratch.deallocate_extensions()</literal> and
+        <literal>Page.release_page(scratch)</literal>. None of them
+        returns in between; a refusal on the way sets a flag and falls
+        through to the end. <methodname>Document.content</methodname>
+        runs for every key. A return added between the two lines loses
+        a page for every key, in a library whose memory a page counts
+        (<xref linkend="host-long"/>); and an answer that points into
+        the scratch page, a string or a state handed out without being
+        made again on memory that stays, is read after the page went
+        back.</para>
+    </section>
+
+    <section xml:id="dev-document-declared-order">
+      <title>The attributes of an element stand in the order of their declaration</title>
+      <para><indexterm><primary>attributes</primary><secondary>in the order of their declaration</secondary></indexterm>A document that is written and read again must be the same
+        tree, attribute for attribute: the tests compare the XML of two
+        sessions, and the files are written from the tags as they were
+        read with only what changed made anew
+        (<xref linkend="dev-source"/>). The parser gives attributes in
+        the order of the declaration. So an attribute that a step adds
+        to an element of the document is put at its declared place
+        (<xref linkend="dev-document-attribute-place"/>), and taken back
+        and set again it returns to the place it had, which the inverse
+        carries. An attribute appended at the end would be one order in
+        this session and another in the next.</para>
+      <para>The rule is kept by <methodname>Document.step</methodname>
+        alone, for a step on an element that is in the document and
+        names no place. An element that is <emphasis>built</emphasis>
+        with several attributes and then put in has them in the order
+        its builder gave them; who builds one gives them in the order
+        that, read again, is the declaration's. And it is why a test
+        cannot expect the same string of a start tag with two attributes
+        under two document types: <filename>tests/web/docbook.mjs</filename>
+        sorts the attributes of both sides before it compares where the
+        document type is not the fixture's.</para>
+    </section>
+
+    <section xml:id="dev-document-mirrored">
+      <title>The parser's constants are said again in <classname>Document</classname></title>
+      <para><indexterm><primary>parser (dazzle's port of OpenSP)</primary><secondary>constants said again</secondary></indexterm>As in <classname>Load</classname>
+        (<xref linkend="dev-tree-mirrored"/>), what the parser numbers
+        is numbered here once more, because a constant does not come
+        with <literal>use</literal>: the kinds of declared content
+        (<constant>DDC_MODEL_GROUP</constant> 0,
+        <constant>DDC_ANY</constant> 1, <constant>DDC_CDATA</constant> 2,
+        <constant>DDC_RCDATA</constant> 3, <constant>DDC_EMPTY</constant>
+        4), the kind of an attribute that is required
+        (<constant>DADK_REQUIRED</constant> 0), and the kind of a node
+        of a content model that is a group
+        (<constant>DNK_GROUP</constant> 1). They follow the parser's
+        where the parser changes. A wrong one is not loud everywhere:
+        with <constant>DDC_EMPTY</constant> off by one, elements
+        declared empty would take content and
+        <function>test_valid</function> fails; with
+        <constant>DNK_GROUP</constant> wrong, only the list of what a
+        model names is empty, and what fails is what a page
+        makes of the document type: its hints held against it, and a
+        stylesheet made from it
+        (<filename>tests/web/hints.mjs</filename>,
+        <filename>tests/web/plain.mjs</filename>).</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-document-tests">
+    <title>The Tests That Hold It</title>
+    <para><indexterm><primary><filename>packages/dazy/0.1.0/dazy/Check.scaly</filename></primary><secondary>tests of the document</secondary></indexterm>All are functions of
+      <filename>packages/dazy/0.1.0/dazy/Check.scaly</filename>, run by
+      <filename>tests/run.sh</filename>. The first group needs a DTD and
+      no session: it writes a small letter with its DTD in the prolog
+      (<function>prolog</function>, <function>letter</function>) to a
+      file, has the parser read it, and works on the
+      <classname>Document</classname> directly.</para>
+    <variablelist>
+      <varlistentry>
+        <term><function>test_valid</function>, <function>test_random_valid</function></term>
+        <listitem>
+          <para>Steps held against the DTD, one by one with their
+            reasons and by chance; the second also has the parser read
+            the written XML every so often
+            (<xref linkend="dev-document-after-step"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_protect</function></term>
+        <listitem>
+          <para>A locked head, a paragraph locked by an attribute's
+            value, an atomic element in a line: edits into them, of
+            them, taking them out and joining them away are kept out,
+            with the element that keeps them out; the atomic one goes
+            and comes back as a whole; the host is let in everywhere.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_undo</function>, <function>test_random_undo</function></term>
+        <listitem>
+          <para>Groups taken back and again
+            (<xref linkend="dev-document-groups"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_long_session</function>, <function>test_value_kept</function>, <function>test_large_copy</function></term>
+        <listitem>
+          <para>The copy to a fresh page: that it is the document, that
+            memory and numbers stop growing
+            (<function>stretch</function> makes a session that also
+            takes content out, so that the document does not only
+            grow), and that what the history keeps is its own
+            (<xref linkend="dev-document-page"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>The second group opens a session on the fixture of DocBook's
+      shape, <filename>tests/data/docbook.xml</filename>, and asks
+      through it:</para>
+    <variablelist>
+      <varlistentry>
+        <term><function>test_catalogue</function></term>
+        <listitem>
+          <para>What single places offer (in a paragraph what stands in
+            a line and no paragraph; a reference only with what it
+            refers to; a note that comes in with its paragraph and the
+            caret in it; a chapter with its title and a paragraph), and
+            then every element at every place
+            (<xref linkend="dev-document-offered-made"/>). It fails too
+            if fewer than five hundred elements were made: a catalogue
+            that offers nothing would pass otherwise.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_around</function></term>
+        <listitem>
+          <para>What is offered around elements, the wrapper laid and
+            its tags taken away again, a section that comes in with its
+            title and the caret in it, and what the document does not
+            take refused with nothing changed
+            (<xref linkend="dev-document-around-bounded"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_random_docbook</function></term>
+        <listitem>
+          <para>The commands of a hand drawn by chance, the catalogue
+            among them: after every one the document valid and its file
+            read by a second session as the same document
+            (<xref linkend="dev-document-arrive"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>From a page, the same answers are held once more with DocBook
+      as it is declared: <filename>tests/web/docbook.mjs</filename> runs
+      every command of DocBook's handles through an editor, and
+      <filename>tests/web/hints.mjs</filename> and
+      <filename>tests/web/plain.mjs</filename> read what the document
+      says of its type (<xref linkend="dev-testing"/>).</para>
+  </section>
+</chapter>

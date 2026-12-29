@@ -1,0 +1,128 @@
+<chapter xml:id="install-keeping">
+  <title>A Newer Release, and Taking dazy Away</title>
+  <para>What is installed stays as it is until the script is run
+    again: the application looks for no newer release and fetches
+    nothing by itself. This chapter says how a newer release is taken,
+    how an older one is gone back to, what happens where the newest
+    release has no archive for your system, what a newer release leaves
+    alone, and how dazy is taken away again.</para>
+
+  <section xml:id="program-install-newer">
+    <title>A Newer Release, an Older One, and None</title>
+    <para><indexterm><primary>installing</primary><secondary>newer or older release</secondary></indexterm><indexterm><primary><envar>DAZY_VERSION</envar></primary></indexterm>The script run again takes the newest release, and
+      <code>DAZY_VERSION</code> names any other:</para>
+    <screen>@@wexp 26-program/3-newer.out@@</screen>
+    <para>What is installed is touched only when the new archive has
+      passed every check. Here are an archive that was changed after
+      its checksum was made, one without a checksum, one that holds
+      something else, and a damaged newer one over an older one that
+      is installed:</para>
+    <screen>@@wexp 26-program/4-refused.out@@</screen>
+    <para>The script puts the new application in the place of the old
+      one. A program that still runs is the old program, and it serves
+      the page that lies there from then on, which is the new one. Stop
+      it before the script is run, and start it again afterwards.</para>
+  </section>
+
+  <section xml:id="program-install-lacking">
+    <title>A Release Without an Archive for Your System</title>
+    <para><indexterm><primary>installing</primary><secondary>no archive for this system</secondary></indexterm>The program is built on a machine of each system. Where
+      none was to be had for one of them on the day of a release,
+      the release comes out without that system and gets its
+      archive later, under the name it would have had. In between,
+      the script finds the newest release, asks it for the archive
+      of your system, and stops. Here the stand-in for the newest
+      release has an archive for another system alone, and
+      <literal>RELEASES</literal> is written for the address the
+      archives are fetched from:</para>
+    <screen>@@wexp 26-program/5-lacking.out@@</screen>
+    <para>Nothing was installed, and a release installed before is
+      as it was. Above the error <command>curl</command> says a line
+      of its own about the address, which is left out here. The
+      error names three cases: a release from before the application
+      was handed out, a name that is no release, and a release the
+      archive of this system is still to be handed in to. Where the
+      release named is the newest, it is the third, and the page of
+      that release among the releases of the repository says so
+      under <quote>Not in this release yet</quote>, with the systems
+      it lacks.</para>
+    <para>There are three ways on from there. The error says two of
+      them, and the example goes those. <code>DAZY_VERSION</code>
+      with the name of the release before installs that one. The line
+      that installs, run
+      again once the archive was handed in, takes the newest. And
+      the program can be built, on any day (<xref
+      linkend="dev-building"/>). On Windows the script says the
+      same error, and <code>$env:DAZY_VERSION</code> names the
+      release.</para>
+  </section>
+
+  <section xml:id="install-keeping-left">
+    <title>What a Newer Release Leaves Alone</title>
+    <para><indexterm><primary>installing</primary><secondary>what a newer release leaves alone</secondary></indexterm>A newer release replaces the directory
+      <filename>app</filename> of what is installed and the command
+      beside it, and nothing else. Three things of yours are not
+      touched.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Your configuration directory</term>
+        <listitem>
+          <para>The directories opened last and your settings (<xref
+            linkend="install-kept"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Your directories</term>
+        <listitem>
+          <para>The documents, and what each directory says of
+            itself.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The copies of the outfit for DocBook in them</term>
+        <listitem>
+          <para><indexterm><primary>outfit for DocBook</primary></indexterm>A book is set with the copy of the outfit in its own
+            directory, not with the one the application brings, so a
+            newer application sets an old book as the old one did.
+            Where the application has a newer outfit than the copy, the
+            page says so in a line under the bar and offers to take
+            it; a copy that was changed is named and left as it is
+            (<xref linkend="outfit-newer-application"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="install-remove">
+    <title>Taking dazy Away</title>
+    <para><indexterm><primary>installing</primary><secondary>removing the program</secondary></indexterm><indexterm><primary>uninstalling</primary><see>installing</see></indexterm>To remove the program, give the script the word
+      <userinput>uninstall</userinput> (the line that installs, ending
+      in <userinput>| sh -s -- uninstall</userinput>); on Windows set
+      <code>DAZY_UNINSTALL</code> to <literal>1</literal> before the
+      line that installs; or remove the directory
+      <filename>.dazy</filename> of your home directory by hand. Here
+      the installed command is started at a new directory, stopped, and
+      the program removed:</para>
+    <screen>@@wexp 26-program/2-started.out@@</screen>
+    <para>The script says what it leaves, because each is yours:</para>
+    <itemizedlist>
+      <listitem>
+        <para>the configuration directory, with the directories opened
+          last and your settings;</para>
+      </listitem>
+      <listitem>
+        <para>a line of your shell's profile that put the command on
+          the <code>PATH</code>.</para>
+      </listitem>
+    </itemizedlist>
+    <para>It says nothing of your directories, and touches none: the
+      documents, the copy of the outfit in <filename>docbook/</filename>
+      of a book, a directory's own
+      <filename>.dazy/settings.json</filename> and
+      <filename>dazy.words</filename> stay. A book with its copy of the
+      outfit is still set without the application, by the engine as a
+      program, which is dazzle's (<xref linkend="outfit-copy-script"/>
+      has the line). What the browser remembered of the page goes with
+      the data it keeps for the address the program had.</para>
+  </section>
+</chapter>

@@ -328,7 +328,7 @@ valid: true</screen>
       what the pages are set with a moment later.</para>
     <para><indexterm><primary>language server for DSSSL</primary></indexterm>The button is there when the application was built with the
       engine's language server for DSSSL (<xref
-      linkend="program-build"/>).</para>
+      linkend="dev-building"/>).</para>
     <section xml:id="adapting-pages-panel">
       <title>The Panel</title>
       <para><indexterm><primary>stylesheet beside its pages</primary><secondary>panel</secondary></indexterm>Over the text stands a row with a list of files, an arrow
@@ -631,31 +631,37 @@ saved: own.dsl; the file in the directory says "(element command (mono))":
     <title>A Small Example: The Stylesheet of This Book</title>
     <para><indexterm><primary>stylesheet of your own</primary><secondary>examples</secondary></indexterm>This book is set with a stylesheet of its own,
       <filename>style/dazy-book.dsl</filename> in its directory. It is
-      all three things in a few lines: two parameters, two procedures
-      of the stylesheets said again, and a rule.</para>
+      all three things in a few lines: two parameters, procedures of
+      the stylesheets said again, and a rule.</para>
     <programlisting language="dsssl">&lt;!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN" [
 &lt;!ENTITY dazy.dsl SYSTEM "../docbook/dsssl/dazy.dsl" CDATA DSSSL&gt;
 ]&gt;
 &lt;!--
     dazy-book.dsl: the stylesheet The dazy Book is set with, a stylesheet
     over the dazy stylesheets for DocBook. It says again the few things
-    this book wants otherwise, and nothing else.
+    these books want otherwise, and nothing else. The document is a set
+    of three books, and each is set to a file of its own by naming it
+    for the run:
+      dazzle -t pdf -V '(define %set-book% "book-user")' -d style/dazy-book.dsl ...
 --&gt;
 &lt;style-sheet&gt;
 &lt;style-specification use="dazy"&gt;
 &lt;style-specification-body&gt;
 
 ;; The contents name chapters and their sections, not what is in those:
-;; the book has some three hundred sections.
+;; the books have some five hundred sections.
 (define %toc-section-depth% 1)
 
-;; The front of the title page says what kind of book this is, the back
-;; what it is about; both lists in the order they are written here.
+;; The front of a title page says what kind of book this is, the back
+;; what it is about; both lists in the order they are written here, and
+;; the title page of the set as that of each of its books.
 (define %titlepage-in-info-order% #f)
 (define (book-titlepage-recto-elements)
   '("title" "subtitle" "releaseinfo"))
 (define (book-titlepage-verso-elements)
   '("title" "abstract"))
+(define (set-titlepage-recto-elements) (book-titlepage-recto-elements))
+(define (set-titlepage-verso-elements) (book-titlepage-verso-elements))
 
 ;; A key is set as keys are lettered: upright, heavy, in the face of the
 ;; headings, a little smaller than the text around it. The rule makes a
@@ -676,7 +682,12 @@ saved: own.dsl; the file in the directory says "(element command (mono))":
     <para><indexterm><primary>title page</primary></indexterm>The two lists are how a title page is put together: what an
       <code>info</code> holds is set on the front or on the back as the
       lists name it, and with <code>%titlepage-in-info-order%</code>
-      off, in their order. The keys you read in this book, <keycap>Ctrl</keycap>+<keycap>B</keycap>,
+      off, in their order. This book is one of a set of three, which
+      are one document; the title page of the set is put together as
+      that of a book, so its two lists are the book's. The comment at
+      the head of the file names the parameter by which one book of
+      the set is set to a file of its own (<xref
+      linkend="param-a-set-of-books"/>). The keys you read in this book, <keycap>Ctrl</keycap>+<keycap>B</keycap>,
       are set by the last rule.</para>
     <para>A stylesheet of your own lies beside the document, as the
       script that lays the outfit says. This one lies in a directory of

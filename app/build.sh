@@ -22,6 +22,23 @@
 # without it the page has no such panel.
 # And under page/outfit/docbook the outfit for DocBook as docbook/outfit.py
 # writes it (needs python3; without it the page knows of no outfit).
+# And under page/help/ the handbooks, The dazy Book as pages of HTML
+# (book/tools/set.sh html), which the page's entry "help" opens: set by
+# the program DAZZLE where one is named, else by the engine this build has
+# anyway, run under node (NODE, else the `node` on the PATH; dazzle.wasm
+# and run.mjs of the engine's directory) -- the same pages, byte for byte.
+# Without either the build has no handbooks and the page no entry for
+# them, and one line says so (page/help/help.json then says no language).
+#   DAZY_HELP=no         leaves them out: a build that is a few seconds
+#                        shorter, for work that does not look at them
+#   DAZY_HELP_PDFS=<address>
+#                        where the PDFs of the books are to be had, up to
+#                        the name of a book: <address>-install.pdf,
+#                        <address>-user.pdf and <address>-developer.pdf
+#                        are the files. The first page of the handbooks
+#                        and the first page of each book then lead to
+#                        them (a release names its own); without it no
+#                        page names a PDF, and none is ever in the build.
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 PARTS=both
@@ -84,7 +101,7 @@ fi
 pages="$engine/pages.mjs"
 [ -f "$pages" ] || pages="$dazzle/web/dazzle/pages.mjs"
 cp "$pages" "$OUT/page/pages.mjs" || { echo "app: FAIL -- no pages.mjs (dazzle's web/dazzle/pages.mjs)"; exit 1; }
-cp web/geometry.mjs web/blocks.mjs web/clipboard.mjs web/editor.mjs web/view.mjs web/bar.mjs web/elements.mjs web/path.mjs web/tree.mjs web/words.mjs web/find.mjs web/hints.mjs web/icons.mjs web/plain.mjs web/code.mjs web/sheets.mjs web/sheet.mjs web/sheet-server.mjs web/sheet-worker.mjs web/filing.mjs web/terms.mjs web/index.mjs app/page/index.html app/page/local.mjs app/page/desk.mjs app/page/merge.mjs app/page/beside.mjs app/page/outfit.mjs app/page/engine-worker.mjs "$OUT/page/" || exit 1
+cp web/geometry.mjs web/blocks.mjs web/clipboard.mjs web/editor.mjs web/view.mjs web/bar.mjs web/elements.mjs web/path.mjs web/tree.mjs web/words.mjs web/find.mjs web/hints.mjs web/icons.mjs web/plain.mjs web/code.mjs web/sheets.mjs web/sheet.mjs web/sheet-server.mjs web/sheet-worker.mjs web/filing.mjs web/terms.mjs web/index.mjs app/page/index.html app/page/local.mjs app/page/desk.mjs app/page/merge.mjs app/page/beside.mjs app/page/outfit.mjs app/page/help.mjs app/page/engine-worker.mjs "$OUT/page/" || exit 1
 mkdir -p "$OUT/page/handles" && cp app/handles/*.json app/handles/*.ed "$OUT/page/handles/" || exit 1
 # the SGML declaration for XML: what the page reads an XML document with
 # where its directory names none
@@ -98,6 +115,84 @@ rm -rf "$OUT/page/outfit"
 if ! outfit="$(python3 -I docbook/outfit.py "$OUT/page/outfit/docbook" 2>&1)"; then
   rm -rf "$OUT/page/outfit"
   echo "app: the outfit for DocBook is NOT in this build -- $(echo "$outfit" | head -1)"
+fi
+# THE HANDBOOKS (book/tools/set.sh html): the three books of The dazy Book
+# as pages under page/help/ -- the first one index.html, a page for each
+# chapter named after its ID --, the pages of a set in another language
+# (book/dazy-book.<language>.xml) under page/help/<language>/, and
+# page/help/help.json, which says the languages: what the page reads to
+# know that it has handbooks, and in which (app/page/help.mjs). Where
+# they are not set -- no engine to set them with, no python3, an error the
+# engine says of the books -- the build has none: help.json says no
+# language, and the page shows no entry.
+rm -rf "$OUT/page/help"
+if [ "${DAZY_HELP:-}" = no ]; then
+  echo "app: the handbooks are NOT in this build -- DAZY_HELP=no"
+  mkdir -p "$OUT/page/help" && printf '{"languages": []}\n' > "$OUT/page/help/help.json" || exit 1
+else
+  scratch="$(mktemp -d)"
+  setter="${DAZZLE:-}"
+  why=""
+  if [ -z "$setter" ]; then
+    # (the engine of the page as a program: dazzle's run.mjs runs the
+    # module under node, with the files of this machine)
+    node="${NODE:-$(command -v node 2>/dev/null)}"
+    with="$(cd "$engine" 2>/dev/null && pwd)"
+    if [ -n "$node" ] && "$node" -e 0 2>/dev/null && [ -f "$with/dazzle.wasm" ] && [ -f "$with/run.mjs" ]; then
+      printf '#!/bin/sh\nexec "%s" "%s/run.mjs" "%s/dazzle.wasm" "$@"\n' "$node" "$with" "$with" > "$scratch/dazzle"
+      chmod +x "$scratch/dazzle"
+      setter="$scratch/dazzle"
+    else
+      why="no engine to set them with: DAZZLE names the program dazzle, or a node that starts runs dazzle.wasm with run.mjs of $engine"
+    fi
+  fi
+  # (where the PDFs are to be had: the directory, and what their names begin with)
+  pdfs="${DAZY_HELP_PDFS:-}"
+  case "$pdfs" in
+    '') ;;
+    *[!A-Za-z0-9._~:/@%+-]*|*/) pdfs=/ ;;
+    */*) ;;
+    *) pdfs=/ ;;
+  esac
+  if [ "$pdfs" = / ]; then
+    echo "app: FAIL -- DAZY_HELP_PDFS is no address up to the name of a book (https://.../dazy): $DAZY_HELP_PDFS" >&2
+    rm -rf "$scratch"
+    exit 1
+  fi
+  languages=""
+  if [ -z "$why" ]; then
+    for one in book/dazy-book.xml book/dazy-book.*.xml; do
+      [ -f "$one" ] || continue
+      language="$(basename "$one" .xml | sed 's/^dazy-book\.\{0,1\}//')"
+      language="${language:-en}"
+      # (the PDFs of the English books alone: where those of another
+      # language are to be had no release says yet. The address is taken
+      # apart as book/tools/set.sh wants it: the directory, and what the
+      # name of each file begins with -- dazy-<book>.pdf as it comes, a
+      # release's begin with the release's name.)
+      at=""
+      begins=""
+      if [ -n "$pdfs" ] && [ "$language" = en ]; then
+        at="${pdfs%/*}"
+        begins="${pdfs##*/}-"
+      fi
+      if ! DAZZLE="$setter" SET_PDFS="$at" SET_PDF_PREFIX="$begins" sh book/tools/set.sh html "$OUT/page/help" "$language" > "$scratch/set.log" 2>&1; then
+        why="$(grep 'FAIL' "$scratch/set.log" | head -1 | sed 's/^set: FAIL -- //')"
+        why="the books are not set ($language): ${why:-$(tail -1 "$scratch/set.log")}"
+        break
+      fi
+      languages="$languages${languages:+ }$language"
+    done
+  fi
+  if [ -z "$why" ] && [ -f "$OUT/page/help/index.html" ]; then
+    printf '{"languages": [%s]}\n' "$(printf '"%s", ' $languages | sed 's/, $//')" > "$OUT/page/help/help.json"
+    echo "app: the handbooks -- $(ls "$OUT/page/help" | grep -c '\.html$') pages under page/help ($languages)"
+  else
+    rm -rf "$OUT/page/help"
+    echo "app: the handbooks are NOT in this build -- ${why:-book/tools/set.sh wrote no first page}"
+    mkdir -p "$OUT/page/help" && printf '{"languages": []}\n' > "$OUT/page/help/help.json" || exit 1
+  fi
+  rm -rf "$scratch"
 fi
 [ "$PARTS" != page ] || { echo "app: the page -- $OUT/page"; exit 0; }
 echo "app: ready -- $OUT/dazy [<directory> [document [stylesheet]]]"

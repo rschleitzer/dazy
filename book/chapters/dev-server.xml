@@ -1,0 +1,1203 @@
+<chapter xml:id="dev-server">
+  <title>The Program</title>
+  <para><indexterm significance="preferred"><primary><filename>app/serve.scaly</filename></primary></indexterm>The application is a page and a program. The program,
+    <filename role="made">dazy-serve</filename>, serves the page to a
+    browser of the machine it runs on and is that page's hands at the
+    directories that are open: it says what files are in one, hands
+    them out, and writes one back when the page saves it. It is one
+    Scaly file, <filename>app/serve.scaly</filename>, over the package
+    <literal>http</literal> that Scaly brings, and it has a small
+    package of C beside it, <filename>packages/dazyhost/</filename>,
+    for what three systems answer each its own way. What the program
+    does for whoever starts it -- its arguments, the files it keeps,
+    the address it says, what it answers and what it reaches -- is in
+    <xref linkend="program"/>. This chapter says how it is built and
+    what a change to it must keep. The page it serves is the subject of
+    <xref linkend="dev-app-page"/>, building both of
+    <xref linkend="dev-building"/>.</para>
+
+  <section xml:id="dev-server-shape">
+    <title>One File, One Record, One Router</title>
+    <para><indexterm><primary><function>main</function> (of the program)</primary></indexterm>Everything happens in <function>main</function>, in this
+      order: the arguments are read in a loop of its own, the page is
+      looked for, <option>--version</option> is answered, a program
+      that already runs is asked to open the directory in its place,
+      the port is listened on, the user's own settings are read, the
+      fonts of the machine are listed, the record
+      <classname>Desk</classname> is made, the directory is put among
+      those opened last, the routes are given to a
+      <classname>Router</classname> of the package, the server is
+      started, and the address is printed:
+      <literal>dazy: http://127.0.0.1:</literal><replaceable>port</replaceable><literal>/</literal>.
+      After that line the program only answers requests.</para>
+    <para>The program ends early in four ways, each with a line and a
+      status: more than four names, a dictionary not given as a language
+      and a path, or no page to serve, with the usage and 2; a first argument that is no directory with
+      1; a port it cannot listen on with 1; and, with 0, after it has
+      handed its directory to a program that runs
+      (<xref linkend="dev-server-kept"/>). The line with the address is
+      what every script waits for that starts the program -- the
+      starter's user, <filename>tests/app.sh</filename>, the tests that
+      start it themselves --, so it is written as soon as the server
+      runs and the output is flushed behind it.</para>
+    <para><indexterm><primary>program</primary><secondary>starting</secondary></indexterm>Beside the program a build writes a starter,
+      <filename role="made">dazy</filename>: on macOS and Linux a shell
+      script of one line that starts
+      <filename role="made">dazy-serve</filename> with
+      <option>--page</option> and the directory
+      <filename role="made">page</filename> beside itself, on Windows a
+      command file that starts the program by its name and gives it
+      nothing, because the program finds its page itself
+      (<xref linkend="dev-server-beside"/>).</para>
+    <para><indexterm significance="preferred"><primary><classname>Desk</classname> (record of the program)</primary></indexterm>What the program was started with is one record, made once and
+      never changed:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <colspec colwidth="1*"/>
+        <colspec colwidth="3*"/>
+        <thead>
+          <row>
+            <entry>Field of <classname>Desk</classname></entry>
+            <entry>What it holds</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><property>root</property>, <property>key</property></entry>
+            <entry>the directory named at the start, as the system names
+              it, and its key; both empty where none was named</entry>
+          </row>
+          <row>
+            <entry><property>page</property></entry>
+            <entry>the directory of the page's files</entry>
+          </row>
+          <row>
+            <entry><property>document</property>,
+              <property>stylesheet</property>,
+              <property>declaration</property></entry>
+            <entry>what was named behind the directory</entry>
+          </row>
+          <row>
+            <entry><property>port</property></entry>
+            <entry>the port the program listens on</entry>
+          </row>
+          <row>
+            <entry><property>languages</property>,
+              <property>dictionaries</property></entry>
+            <entry>the languages there is a dictionary for, a blank behind
+              each, and the paths of the dictionaries without their
+              endings, a line each, in the same order</entry>
+          </row>
+          <row>
+            <entry><property>fonts</property>,
+              <property>patterns</property></entry>
+            <entry>the paths of the font files and of the files of
+              hyphenation patterns, a line each</entry>
+          </row>
+          <row>
+            <entry><property>kept</property></entry>
+            <entry>the configuration directory, empty where the system
+              names none</entry>
+          </row>
+          <row>
+            <entry><property>secret</property></entry>
+            <entry>thirty-two hexadecimal digits drawn for this run</entry>
+          </row>
+          <row>
+            <entry><property>system</property></entry>
+            <entry><constant>MACOS</constant>, <constant>LINUX</constant>
+              or <constant>WINDOWS</constant>, as the package
+              <literal>dazyhost</literal> says it</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>A list in this record is a text with a line for each entry,
+      and a handler walks the lines. That is on purpose. The record and
+      its texts are allocated on a page of memory that lives as long as
+      the program (<literal>String^home(...)</literal> in
+      <function>main</function>), nothing in them changes once the
+      server runs, and so every thread may read them without asking
+      anybody.</para>
+    <para>It also fixes what the program knows of the machine to the
+      moment it was started. The command line, the user's
+      <filename role="made">settings.json</filename>, the fonts, the
+      patterns and the dictionaries are read once: a font installed
+      while the program runs is not in its list until it is started
+      again. What belongs to a directory is read whenever it is asked:
+      its files, its own settings, and the list of the directories
+      opened last, which another program may have written since.</para>
+    <para><indexterm><primary><function>desk</function></primary></indexterm>The record is reached through <function>desk</function>. A
+      mutable global of Scaly is a thread's own, so a global that held
+      the record would be empty on every thread but the one that filled
+      it. The record's address is kept in a cell that is shared, stored
+      before the server starts its threads:</para>
+    <programlisting language="scaly">shared atomic desk_at: u64 0
+
+procedure desk() returns ref[Desk]
+    (scaly_atomic_load_u64(&amp;desk_at) as size_t) as ref[Desk]</programlisting>
+    <para>The handlers are plain procedures that take the request and
+      the response of the package <literal>http</literal>. One of them
+      that hands out a file with the package's
+      <function>serve_file</function> carries the clause
+      <literal>mutable static_cache</literal> behind its signature, as
+      <function>serve_file</function> does: a procedure of Scaly names
+      the globals it writes, itself or through what it calls, and the
+      package keeps what it has read of a file in such a global.</para>
+  </section>
+
+  <section xml:id="dev-server-routes">
+    <title>The Routes</title>
+    <para><indexterm><primary>program</primary><secondary>routes</secondary></indexterm><indexterm significance="preferred"><primary>routes of the program</primary></indexterm>All routes are registered at the end of
+      <function>main</function>. Before any of them runs,
+      <function>guard</function> looks at the request
+      (<xref linkend="dev-server-who"/>).</para>
+    <informaltable>
+      <tgroup cols="3">
+        <colspec colwidth="5*"/>
+        <colspec colwidth="4*"/>
+        <colspec colwidth="8*"/>
+        <thead>
+          <row>
+            <entry>Route</entry>
+            <entry>Handler</entry>
+            <entry>What it answers</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><literal>GET /</literal></entry>
+            <entry><function>page_index</function></entry>
+            <entry>the page: <filename role="made">index.html</filename>
+              of the page's directory</entry>
+          </row>
+          <row>
+            <entry><literal>GET /desk</literal></entry>
+            <entry><function>desk_said</function></entry>
+            <entry>what there is to open: the key of the directory named
+              at the start, whether a directory can be asked for on this
+              system, and the directories opened last that are still
+              there, each with its key and its path</entry>
+          </row>
+          <row>
+            <entry><literal>PUT /open</literal></entry>
+            <entry><function>directory_open</function></entry>
+            <entry>a directory opened: the one chosen in the system's
+              dialog, or the one <literal>?path=</literal> names for a
+              request with the secret. 200 with key and path; 204
+              nothing chosen; 501 no dialog here; 409 a dialog is open;
+              404 no directory; 403 not allowed</entry>
+          </row>
+          <row>
+            <entry><literal>GET /config</literal></entry>
+            <entry><function>config</function></entry>
+            <entry>what the directory is opened with: document,
+              stylesheet and declaration -- what was named at the start
+              before what the directory's own settings say --, the
+              directory's key and path, and the languages of the
+              dictionaries</entry>
+          </row>
+          <row>
+            <entry><literal>PUT /settings</literal></entry>
+            <entry><function>settings_write</function></entry>
+            <entry>the directory's
+              <filename role="made">.dazy/settings.json</filename>
+              written: what the request names, each a file of the
+              directory that is there, and the rest as it was</entry>
+          </row>
+          <row>
+            <entry><literal>GET /tree</literal></entry>
+            <entry><function>tree</function></entry>
+            <entry>the files of the directory, each with its size and the
+              time it was written, in milliseconds</entry>
+          </row>
+          <row>
+            <entry><literal>GET /file/</literal><replaceable>path</replaceable></entry>
+            <entry><function>file_read</function></entry>
+            <entry>one file</entry>
+          </row>
+          <row>
+            <entry><literal>PUT /file/</literal><replaceable>path</replaceable></entry>
+            <entry><function>file_write</function></entry>
+            <entry>a file that is there written: the body is the file.
+              404 where there is none</entry>
+          </row>
+          <row>
+            <entry><literal>PUT /new/</literal><replaceable>path</replaceable></entry>
+            <entry><function>file_new</function></entry>
+            <entry>a file that is not there made, with the directories
+              above it. 409 where one lies</entry>
+          </row>
+          <row>
+            <entry><literal>PUT /move/</literal><replaceable>path</replaceable><literal>?from=</literal></entry>
+            <entry><function>file_move</function></entry>
+            <entry>a file named anew, to a name no file has. 409 where
+              one lies, 404 without the first</entry>
+          </row>
+          <row>
+            <entry><literal>PUT /pdf/</literal><replaceable>path</replaceable><literal>?at=</literal></entry>
+            <entry><function>pdf_write</function></entry>
+            <entry>a piece of the PDF of the document
+              <replaceable>path</replaceable>, written beside it under
+              its name</entry>
+          </row>
+          <row>
+            <entry><literal>GET /fonts</literal>,
+              <literal>GET /font/</literal><replaceable>n</replaceable></entry>
+            <entry><function>fonts_list</function>,
+              <function>font_read</function></entry>
+            <entry>the font files of the machine, each with its name and
+              size, and one of them by its place in that list</entry>
+          </row>
+          <row>
+            <entry><literal>GET /hyphenation</literal>,
+              <literal>GET /hyphenation/</literal><replaceable>name</replaceable></entry>
+            <entry><function>patterns_list</function>,
+              <function>pattern_read</function></entry>
+            <entry>the files of patterns, and one of them by its
+              name</entry>
+          </row>
+          <row>
+            <entry><literal>GET /dictionary/</literal><replaceable>language</replaceable><literal>.aff</literal>,
+              <literal>.dic</literal></entry>
+            <entry><function>dictionary</function></entry>
+            <entry>one of the two files of a dictionary</entry>
+          </row>
+          <row>
+            <entry><literal>GET /</literal><replaceable>path</replaceable></entry>
+            <entry><function>page_file</function></entry>
+            <entry>any other file of the page, the outfit and the
+              handbooks in their directories among them; registered
+              last, so that it takes what no other route does</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary>routes of the program</primary><secondary>in two forms</secondary></indexterm>The eight routes from <literal>/config</literal> to
+      <literal>/pdf</literal> are asked of one directory, and each is
+      registered twice: as it stands in the table, for the directory
+      named at the start, and under
+      <literal>/d/</literal><replaceable>key</replaceable><literal>/</literal>
+      for the directory of that key. Both forms go to the same handler.
+      What is the machine's -- fonts, patterns, dictionaries,
+      <literal>/desk</literal>, <literal>/open</literal> -- has one form
+      and no key.</para>
+    <para><indexterm><primary><function>page_file</function></primary></indexterm>What the page brings with it needs no route of its own.
+      <function>page_file</function> hands out whatever lies under the
+      page's directory by its path: the modules, the handles, the
+      outfit for DocBook under
+      <filename role="made">outfit/docbook/</filename>, and the
+      handbooks under <filename role="made">help/</filename>, which
+      are some eighty pages, a style sheet and two scripts. The
+      package's <function>serve_file</function> says what each file
+      is by its ending, so a page of the handbooks comes as a page
+      and the script of their search as a script, and it refuses a
+      path that climbs out of the directory
+      (<xref linkend="dev-server-serve-file"/>,
+      <xref linkend="dev-server-page-files"/>).</para>
+    <para>A handler of a directory begins like this one, which writes
+      a piece of a PDF. The order is the same in all of them: may the
+      request change anything; the path, decoded; the directory, from
+      the request; and one refusal for a path that is not to be reached,
+      an empty one, or a key that is none.</para>
+    <programlisting language="scaly">procedure pdf_write(req: ref[Request], mutable res: ref[Response])
+{
+    if may_write(req) = false
+    {
+        refuse(res, 403)
+        return
+    }
+    let decoded percent_decode(req.param("path"), false)
+    let rel decoded.as_slice()
+    let root rooted(req)
+    if reachable(rel) = false or rel.length = 0 or root.get_length() = 0
+    {
+        refuse(res, 404)
+        return
+    }
+    var document joined(root, rel)</programlisting>
+    <para>An answer without a body is <function>refuse</function> with
+      the status, also where nothing is refused: a file written is
+      <literal>refuse(res, 204)</literal>. An answer with one is JSON
+      put together by hand in a <classname>StringBuilder</classname>,
+      with <function>quoted</function> for every text that comes from
+      the machine -- a path may hold a quotation mark.</para>
+  </section>
+
+  <section xml:id="dev-server-serve-file">
+    <title>What the Package Does With a File</title>
+    <para><indexterm significance="preferred"><primary><function>serve_file</function></primary></indexterm>Six handlers hand out a file, and all six do it with
+      <function>serve_file</function> of the package
+      <literal>http</literal>: <function>page_file</function> and
+      <function>page_index</function> for the page,
+      <function>file_read</function> for a file of a directory,
+      <function>font_read</function>,
+      <function>pattern_read</function> and
+      <function>dictionary</function> for what is the machine's. Each
+      gives it the request, the response, a directory and a path under
+      it. What the package does then is nowhere in
+      <filename>app/serve.scaly</filename>; this is what its version
+      0.2.1 does, the one an installed Scaly 0.2.38 brings.</para>
+    <variablelist>
+      <varlistentry>
+        <term>The path</term>
+        <listitem>
+          <para>It must be the one way to write a file under the
+            directory: not empty, not beginning with a slash, and no
+            name between two slashes that is empty,
+            <literal>.</literal> or <literal>..</literal>. Any other
+            is answered 404 without a body. That is all the package
+            knows of a path; what a system reads otherwise than it is
+            written is the program's to refuse
+            (<xref linkend="dev-server-slashes"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The type</term>
+        <listitem>
+          <para>By what stands behind the last dot of the name, from
+            a table of the package: <literal>html</literal> and
+            <literal>htm</literal>, <literal>css</literal>,
+            <literal>js</literal> and <literal>mjs</literal>,
+            <literal>json</literal>, <literal>svg</literal>,
+            <literal>png</literal>, <literal>jpg</literal> and
+            <literal>jpeg</literal>, <literal>gif</literal>,
+            <literal>webp</literal>, <literal>ico</literal>,
+            <literal>woff</literal> and <literal>woff2</literal>,
+            <literal>txt</literal>, <literal>xml</literal>,
+            <literal>wasm</literal> and <literal>pdf</literal>. Every
+            other ending -- a stylesheet, a document type, the hints,
+            a font of the machine -- is
+            <literal>application/octet-stream</literal>. The page
+            takes the bytes of what it asks for and does not look at
+            the type; a browser does for what it loads itself, a
+            page, a module, a style sheet, which is why the handbooks
+            need nothing but their endings.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A packed twin, first</term>
+        <listitem>
+          <para>Where the request says in
+            <literal>Accept-Encoding</literal> that it takes brotli
+            or gzip, the package looks beside the file for one of the
+            same name with <filename role="made">.br</filename> or
+            <filename role="made">.gz</filename> behind it, and where
+            one lies it sends <emphasis>that</emphasis>, under the
+            type of the file asked for and with the coding said in
+            <literal>Content-Encoding</literal>. Of the two it tries
+            first the one the request weighs higher, and brotli where
+            they weigh the same. The package packs nothing itself.
+            Every answer that is a file says
+            <literal>Vary: Accept-Encoding</literal>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>No file</term>
+        <listitem>
+          <para>404, without a body.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>What was read is kept, and held against the disk</term>
+        <listitem>
+          <para>The contents of a file are kept for each serving
+            thread. Every request asks the system what the file is
+            now -- its size, the time it was written, its number in
+            the file system --, and a file that is another is read
+            again before it is sent. A file that was written is the
+            new file at the next request, and one that was taken away
+            is 404. The global this is kept in is the
+            <literal>static_cache</literal> each of the six handlers
+            names (<xref linkend="dev-server-shape"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A request for the head</term>
+        <listitem>
+          <para>The router answers <literal>HEAD</literal> with the
+            route of <literal>GET</literal> and leaves the body out:
+            the status, the type and the length are those of the
+            file. The page asks so whether it has the language server
+            for DSSSL, and <filename>tests/fresh.mjs</filename>
+            whether the handbooks have a page for every place.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>The twin is the part to know, because a browser says with
+      every request that it takes gzip, and a page cannot make it say
+      otherwise. No build lays a packed file into the page's
+      directory, so there the rule does nothing. But
+      <function>file_read</function> hands out the same way: in a
+      directory that is open, a file
+      <filename role="made">chapter.xml.gz</filename> beside
+      <filename role="made">chapter.xml</filename> is what a browser
+      is given for <filename role="made">chapter.xml</filename>,
+      unpacked by the browser, and the page takes it for the file.
+      The program does nothing against this, and no test has such a
+      pair of files. A request without the field gets the file as it
+      lies.</para>
+  </section>
+
+  <section xml:id="dev-server-directories">
+    <title>Directories and Their Keys</title>
+    <para><indexterm significance="preferred"><primary>key of a directory</primary></indexterm><indexterm><primary><function>key_of</function></primary></indexterm><indexterm><primary>directory</primary><secondary>key of</secondary></indexterm>A page works in one directory, and one program serves as many
+      as were opened: two windows of a browser, two directories. Each
+      open directory has a key, sixteen hexadecimal digits, and what a
+      page asks of its directory it asks under that key. The key is not
+      a number the program counts up. It is the directory's path counted
+      through (<function>key_of</function>): two running sums over its
+      bytes, each taken modulo a prime below 2<superscript>31</superscript>,
+      stirred once so that two paths alike but for their end have keys
+      that are not, and written as eight digits each.</para>
+    <para><indexterm><primary><function>root_of</function></primary></indexterm><indexterm><primary><function>rooted</function></primary></indexterm>The way back, from a key to its directory, is
+      <function>root_of</function>: no key, or the key of the directory
+      named at the start, is that directory; any other key is looked for
+      among the directories opened last, by counting each of their paths
+      through again. So the list of the directories opened last
+      <emphasis>is</emphasis> the table of the keys. It is a file
+      (<xref linkend="dev-server-kept"/>), it is read for every request
+      with a key, and a directory is reached under its key exactly as
+      long as it is among the twenty (<constant>LAST</constant>) opened
+      last. A handler never calls <function>root_of</function> itself:
+      it asks <function>rooted</function>, which takes the key from the
+      request.</para>
+    <para>This is why the key is derived. A table of open directories in
+      memory would be shared by the threads that serve, and would be gone
+      when the program is started again; an address with a derived key in
+      it holds as long as the directory is on the list, whichever program
+      answers.</para>
+    <para><indexterm><primary><function>directory_open</function></primary></indexterm><indexterm><primary>directory</primary><secondary>opened by its path</secondary></indexterm>A directory comes onto the list in three ways, and all three end
+      in <function>remembered</function>: it is named when the program
+      is started; the user chooses it in the system's dialog, which the
+      page asks for with <literal>PUT /open</literal>; or a second
+      program, started in a terminal with a directory, hands it to the
+      one that runs with <literal>PUT /open?path=</literal>. Whatever
+      path comes in is first made the one the system names the directory
+      by (<function>directory_named</function>, over
+      <function>dazy_host_real</function>: every link followed, on
+      Windows the long name), so that one directory has one path and with
+      it one key.</para>
+    <para><indexterm><primary>dialog of the system</primary></indexterm><indexterm significance="preferred"><primary><envar>DAZY_DIALOG</envar></primary></indexterm>The dialog is another program:
+      <command>osascript</command> on a Mac, <command>zenity</command>
+      or <command>kdialog</command> on Linux, PowerShell's dialog for a
+      directory on Windows (<function>dialog_command</function>). Its
+      command is run by the system's shell and what it writes is the
+      directory chosen. Whether there is one at all,
+      <function>dialog_here</function> says: on Linux only with a
+      display and one of the two programs installed, and
+      <literal>GET /desk</literal> tells the page, which then says to
+      name the directory in a terminal. Where the environment has
+      <envar>DAZY_DIALOG</envar>, no dialog is shown: its value is the
+      answer, or names a file whose first line is the answer -- a test
+      that opens one directory and then another writes that file between
+      the two.</para>
+  </section>
+
+  <section xml:id="dev-server-kept">
+    <title>What Is Kept for the User</title>
+    <para><indexterm><primary>configuration directory</primary></indexterm><indexterm><primary><envar>XDG_CONFIG_HOME</envar></primary></indexterm><function>kept_directory</function> says where:
+      <filename role="made">dazy</filename> under
+      <envar>XDG_CONFIG_HOME</envar> where that is set, on every system;
+      else under <envar>APPDATA</envar> on Windows; else
+      <filename role="made">.config/dazy</filename> under
+      <envar>HOME</envar>. Three files lie there, and the program writes
+      two of them.</para>
+    <variablelist>
+      <varlistentry>
+        <term><filename role="made">directories</filename></term>
+        <listitem>
+          <para><indexterm><primary>directory</primary><secondary>opened last</secondary></indexterm><indexterm significance="preferred"><primary><function>remembered</function></primary></indexterm>The paths of the directories opened last, a line each, the
+            last first. <function>remembered</function> puts a path
+            first, drops it where it stood, and keeps twenty.
+            <function>last_read</function> reads the file; nothing holds
+            it in memory.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename role="made">instance</filename></term>
+        <listitem>
+          <para><indexterm significance="preferred"><primary>secret of a run</primary></indexterm>Two lines: the port the running program listens on and its
+            secret. It is how a program that is started finds the one
+            that runs, and how it shows that it is a program of this
+            user. The secret is sixteen bytes the system draws
+            (<function>secret_drawn</function>); where the system draws
+            none, the secret is empty and no directory is ever opened by
+            its path.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename role="made">settings.json</filename></term>
+        <listitem>
+          <para><indexterm><primary>settings</primary><secondary>your own</secondary></indexterm>Read at the start, never written: the dictionaries and the
+            directories of patterns of this machine, each behind those
+            named on the command line. A file that is no JSON is said in
+            one line and passed over.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary>program</primary><secondary>when one already runs</secondary></indexterm><indexterm><primary><option>--port</option> (option)</primary></indexterm>A program started without <option>--port</option> reads
+      <filename role="made">instance</filename> before it listens. With
+      a directory it asks the port named there for
+      <literal>PUT /open?path=</literal>, with the secret; the answer has
+      the key, and the program prints the address of the running one with
+      <literal>?d=</literal> and that key, and ends. Without a directory
+      it asks <literal>GET /desk</literal> and, if that is answered,
+      prints the address with <literal>?open</literal>. The request is
+      written by hand over a <classname>TcpStream</classname>
+      (<function>asked_of_running</function>), and only an answer that
+      says 200 counts (<function>body_of</function>). A file left by a
+      program that ended costs nothing: nobody answers, and the program
+      goes on to listen itself and writes the file anew. A program
+      started with <option>--port</option> is an instance of its own: it
+      neither asks nor writes
+      <filename role="made">instance</filename>.</para>
+    <para><indexterm><primary>settings</primary><secondary>of a directory</secondary></indexterm>What a directory is opened with is not kept here but in the
+      directory, in <filename role="made">.dazy/settings.json</filename>
+      (<function>settings_read</function>,
+      <function>settings_write</function>), and is read again with every
+      <literal>GET /config</literal>. What was named at the start goes
+      before it, for the directory named at the start alone.</para>
+  </section>
+
+  <section xml:id="dev-server-who">
+    <title>Who Is Answered</title>
+    <para><indexterm significance="preferred"><primary><function>guard</function></primary></indexterm><indexterm><primary>security of the program</primary></indexterm><xref linkend="program-safety"/> says what the program promises.
+      Four procedures keep the promise.</para>
+    <variablelist>
+      <varlistentry>
+        <term><function>guard</function></term>
+        <listitem>
+          <para>Runs before every route. It answers 403 unless the
+            request's <literal>Host</literal> field is
+            <literal>127.0.0.1</literal> or <literal>localhost</literal>
+            with the program's port (<function>is_here</function>): a
+            page of another site whose name resolves to this machine
+            sends its own name there. On Windows it also answers 404 to
+            a path that <function>as_written</function> refuses
+            (<xref linkend="dev-server-slashes"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>may_write</function><indexterm significance="preferred"><primary><function>may_write</function></primary></indexterm></term>
+        <listitem>
+          <para>Asked by every handler that changes something. The
+            request must carry the field <literal>X-Dazy</literal>, and
+            its <literal>Origin</literal>, if it has one, must be this
+            server. A page of another site cannot send a field of its own
+            without asking first, and that question, a preflight, has no
+            route and is not answered.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>reachable</function><indexterm significance="preferred"><primary><function>reachable</function></primary></indexterm></term>
+        <listitem>
+          <para>Asked of every path of a directory. The package's
+            <function>safe_relative</function> refuses a path that climbs
+            out; <function>reachable</function> refuses in addition any
+            name that begins with a dot, at the top or below. The
+            repository's own files stay the repository's, and
+            <filename role="made">.dazy/</filename> stays the
+            program's.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>the secret, in <function>directory_open</function></term>
+        <listitem>
+          <para>A path is taken only from a request that carries the
+            secret in <literal>X-Dazy-Secret</literal> and no
+            <literal>Origin</literal> at all. A page has not read the
+            file the secret is in, and a request a page sends says where
+            it comes from.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="dev-server-files">
+    <title>The Files of a Directory</title>
+    <para><indexterm><primary><function>listed</function></primary></indexterm><function>tree</function> walks the directory with
+      <function>listed</function>: names that begin with a dot are
+      passed over, no deeper than <constant>TREE_DEPTH</constant> (24)
+      directories and no more than <constant>TREE_FILES</constant>
+      (20000) files. Each entry is the path, the size and the time the
+      file was last written. The page compares the last two to see that
+      a file is another than the one it read
+      (<xref linkend="dev-app-page-watch"/>).</para>
+    <para>The three handlers that write a file differ in what must lie
+      there. <function>file_write</function> writes only a file that
+      exists. <function>file_new</function> makes only a file that does
+      not, with the directories above it
+      (<function>above_made</function>), and is how a part of a document
+      that became a file of its own, a stylesheet that was made, and the
+      files of the outfit come into a directory.
+      <function>file_move</function> gives a file a name no file has.
+      There is no route that takes a file away.</para>
+    <para><indexterm><primary>PDF</primary></indexterm><function>pdf_write</function> is the one handler that names its
+      file itself: the path of the request is the
+      <emphasis>document</emphasis>, which must be there, and what is
+      written is the file of its name with
+      <filename role="made">.pdf</filename> in the place of its ending.
+      The PDF of a book is larger than the package takes in one request,
+      so it comes in pieces: <literal>at=0</literal> begins the file,
+      and a later piece is appended only if <literal>at</literal> is the
+      size the file has now. A piece that does not go on where the file
+      ends is answered 409, and the page stops.</para>
+    <para><function>settings_write</function> takes its three names from
+      the query, holds each against the directory
+      (<function>settled</function>: reachable, there, and a file),
+      keeps what the request does not name from the settings as they
+      are, and writes the file whole.</para>
+  </section>
+
+  <section xml:id="dev-server-machine">
+    <title>Fonts, Patterns and Dictionaries</title>
+    <para><indexterm><primary>fonts</primary><secondary>listed by the program</secondary></indexterm><indexterm><primary>hyphenation</primary></indexterm><indexterm><primary>dictionaries</primary></indexterm>These lie where the machine keeps them, not in a directory that
+      is open, and the page needs them: it sets with the fonts an engine
+      started on this machine would set with
+      (<xref linkend="files-fonts"/>). The three are listed once, in
+      <function>main</function>, and the lists are fields of the
+      record.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Fonts</term>
+        <listitem>
+          <para><function>fonts_of_machine</function> calls
+            <function>fonts_under</function> for every place a system
+            keeps fonts in (<xref linkend="program-files"/> names them),
+            each to a depth of its own; a file counts by its ending,
+            <filename role="made">.ttf</filename> or
+            <filename role="made">.otf</filename>. With
+            <option>--fonts</option> the directories named take the
+            place of the machine's, with <option>--no-fonts</option> the
+            list is empty. <literal>GET /fonts</literal> says name and
+            size of each; <literal>GET /font/</literal><replaceable>n</replaceable>
+            hands out the one at that place of the list.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Patterns</term>
+        <listitem>
+          <para><function>patterns_under</function> takes of a directory,
+            not below it, the files
+            <filename role="made">hyph-*.pat.txt</filename> and
+            <filename role="made">hyph-*.hyp.txt</filename>, but for a
+            name that is listed already. The directories of
+            <option>--hyphenation</option> come first, then those of the
+            user's settings, so of two files of one name the directory
+            named first has it -- the order in which the engine itself
+            looks through the directories it is given.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Dictionaries</term>
+        <listitem>
+          <para><option>--dictionary</option> names a language and a path
+            without ending; the user's settings add those of languages
+            the command line did not name.
+            <function>dictionary</function> finds the language of the
+            request among <property>languages</property>, takes the line
+            of the same number from <property>dictionaries</property>,
+            and hands out that path with the ending asked for.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="dev-server-systems">
+    <title>One Source for Three Systems</title>
+    <para><indexterm><primary>program</primary><secondary>on three systems</secondary></indexterm><indexterm significance="preferred"><primary><filename>packages/dazyhost/</filename></primary></indexterm>The program is the same on macOS, Linux and Windows. Scaly has no
+      way to say <quote>on Windows</quote> in a source: there is no
+      conditional compilation, and what the compiler makes of a source
+      is the same for every system it is then built for. So what the
+      systems do differently is either asked while the program runs, or
+      it is not Scaly. The second kind is C, and a
+      program -- one file -- cannot bring C into its link; a package can.
+      <filename>packages/dazyhost/0.1.0/dazyhost.scaly</filename> is
+      that package, and it has two C files,
+      <filename>packages/dazyhost/0.1.0/dazyhost/host.c</filename> for
+      macOS and Linux and
+      <filename>packages/dazyhost/0.1.0/dazyhost/host_windows.c</filename>
+      for Windows. The Scaly tool takes the one whose name fits the
+      system it builds for. The program declares the five procedures
+      itself, as <literal>extern</literal>, beside what it asks of the C
+      library.</para>
+    <informaltable>
+      <tgroup cols="3">
+        <colspec colwidth="4*"/>
+        <colspec colwidth="5*"/>
+        <colspec colwidth="5*"/>
+        <thead>
+          <row>
+            <entry>Procedure</entry>
+            <entry>macOS and Linux</entry>
+            <entry>Windows</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><function>dazy_host_system</function><indexterm significance="preferred"><primary><function>dazy_host_system</function></primary></indexterm></entry>
+            <entry>1 or 2, by the compiler's own names for the
+              systems</entry>
+            <entry>3</entry>
+          </row>
+          <row>
+            <entry><function>dazy_host_run</function></entry>
+            <entry>a command run by <command>/bin/sh</command>
+              (<function>popen</function>), what it writes read</entry>
+            <entry>the same by <command>cmd.exe</command>, read as
+              bytes</entry>
+          </row>
+          <row>
+            <entry><function>dazy_host_real</function><indexterm><primary><function>dazy_host_real</function></primary></indexterm></entry>
+            <entry><function>realpath</function>: every link
+              followed</entry>
+            <entry>the full path of something that is there, a short name
+              made the long one, <literal>\</literal> made
+              <literal>/</literal>, no slash at its end but for a
+              drive</entry>
+          </row>
+          <row>
+            <entry><function>dazy_host_replace</function></entry>
+            <entry><function>rename</function>, which lays a file in the
+              place of another</entry>
+            <entry>a move that is told to replace: the system's
+              <function>rename</function> refuses where a file of the new
+              name lies</entry>
+          </row>
+          <row>
+            <entry><function>dazy_host_private</function></entry>
+            <entry>the file made readable for its user alone</entry>
+            <entry>nothing: what lies under a user's profile is that
+              user's</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Everything else that differs is decided while the program
+      runs. <function>dialog_command</function> and
+      <function>dialog_here</function> ask
+      <property>system</property>. <function>kept_directory</function>
+      asks the environment, and the system only for
+      <envar>APPDATA</envar>. <function>fonts_of_machine</function> does
+      not ask at all: it looks in the places of all three systems, and a
+      place that is not there lists nothing.
+      <function>program_folder</function>, which parts the program's own
+      path from its name, takes either sign between names, because that
+      path is the system's own answer.</para>
+  </section>
+
+  <section xml:id="dev-server-must">
+    <title>What Must Hold</title>
+
+    <section xml:id="dev-server-compiled">
+      <title>Nothing in the program is decided when it is compiled</title>
+      <para><indexterm><primary>systems (macOS, Linux, Windows)</primary><secondary>one source</secondary></indexterm>A release builds the program for six systems from the one
+        <filename>app/serve.scaly</filename>
+        (<xref linkend="dev-release"/>), and no line of it can be for
+        one of them alone. A constant or a path that is right for the
+        system it was written on is therefore in the program of every
+        other system too. What differs is asked of
+        <function>dazy_host_system</function> at run time -- the record's
+        <property>system</property> --, of the environment, or of the
+        file system. A change that needs a call one C library has and
+        another has not does not declare that call in
+        <filename>app/serve.scaly</filename>: the link fails on the
+        system that lacks it, and only there. It goes into the package
+        (<xref linkend="dev-server-host-c"/>). The suite of the program
+        runs against the unpacked archive on every system of a release,
+        which is what holds this; on a developer's machine nothing
+        does.</para>
+    </section>
+
+    <section xml:id="dev-server-host-c">
+      <title>What a system answers its own way has two C files, and the Windows one declares what it calls</title>
+      <para><indexterm><primary>systems (macOS, Linux, Windows)</primary><secondary>the C files of the package</secondary></indexterm>A new thing the systems answer differently is a procedure with
+        the same name and signature in
+        <filename>packages/dazyhost/0.1.0/dazyhost/host.c</filename> and
+        in
+        <filename>packages/dazyhost/0.1.0/dazyhost/host_windows.c</filename>,
+        and one <literal>extern</literal> declaration in the program. A
+        count crosses as <literal>unsigned long long</literal>, an answer
+        that may fail as <literal>long long</literal> or
+        <literal>int</literal>: those are as wide on every system, which
+        <literal>long</literal> and <literal>size_t</literal> are not
+        between them. The Windows file includes no header. It declares
+        each function of the C library and of the system that it calls,
+        as the header would; so it can be compiled on a machine that has
+        no headers of Windows, with <command>clang</command> and
+        <option>--target=x86_64-pc-windows-msvc</option>, and a mistake
+        in it is seen before a release builds it. A call added there
+        without its declaration compiles nowhere.</para>
+    </section>
+
+    <section xml:id="dev-server-slashes">
+      <title>A path is said with a slash between its names, and Windows is asked nothing it reads otherwise</title>
+      <para><indexterm significance="preferred"><primary><function>as_written</function></primary></indexterm><indexterm><primary>systems (macOS, Linux, Windows)</primary><secondary>paths</secondary></indexterm>The program keeps, compares and prints every path with
+        <literal>/</literal> between its names, on every system: Windows
+        takes such a path, and <function>dazy_host_real</function> hands
+        one back. The keys depend on it -- one directory must have one
+        path -- and so does every walk through a path that looks for the
+        byte 47. But <function>safe_relative</function> and
+        <function>reachable</function> know what a path means on a
+        system that reads it as it is written. Windows does not: a
+        <literal>\</literal> parts names too, a <literal>:</literal>
+        names a drive or a second stream of a file, a dot or a blank at
+        the end of a name is dropped, so that <literal>.. </literal> is
+        the directory above, and a short name such as
+        <literal>GIT~1</literal> is <filename role="made">.git</filename>.
+        <function>as_written</function> refuses all four, and
+        <function>guard</function> asks it for every request on Windows,
+        before any route. A check added to one handler instead would
+        leave the others open. <filename>tests/fresh.mjs</filename> asks
+        such paths of the program on each system and expects no
+        answer.</para>
+    </section>
+
+    <section xml:id="dev-server-guard">
+      <title>Every route is behind guard, and every path of a directory is asked of reachable</title>
+      <para><indexterm><primary>routes of the program</primary><secondary>what a new one owes</secondary></indexterm><function>guard</function> is registered once, for the empty
+        prefix, so a new route is behind it without doing anything. The
+        rest is the handler's: it decodes the path
+        (<function>percent_decode</function>), asks
+        <function>reachable</function>, and joins it to the directory
+        only then; a handler that changes something asks
+        <function>may_write</function> first. A handler that derives a
+        second path from the first asks again --
+        <function>pdf_write</function> asks
+        <function>reachable</function> of the PDF's name as well as of
+        the document's, and <function>file_move</function> of both its
+        paths. <filename>tests/app.mjs</filename> begins with what the
+        server refuses: a name that begins with a dot, a path that climbs
+        out, a writing without the page's field or from another origin,
+        a request that names another host.</para>
+    </section>
+
+    <section xml:id="dev-server-rooted">
+      <title>A handler of a directory asks rooted, and its route has both forms</title>
+      <para><indexterm><primary><function>rooted</function></primary></indexterm><property>root</property> of the record is the directory named
+        at the start, and for a request with a key it is the wrong one. A
+        handler that reads <literal>desk().root</literal> works in every
+        test that starts the program with one directory and writes into
+        the first window's files from the second. A handler takes its
+        directory from <function>rooted</function>, answers 404 where
+        that is empty -- a key that is none, or a program started without
+        a directory --, and is registered as
+        <literal>/x</literal> and as
+        <literal>/d/{key}/x</literal>. <filename>tests/open.mjs</filename>
+        holds two directories open at once, each reaching its own files
+        only, and a file made under one key not made in the
+        other.</para>
+    </section>
+
+    <section xml:id="dev-server-threads">
+      <title>The serving threads share nothing that changes but the files</title>
+      <para><indexterm significance="preferred"><primary>threads of the program</primary></indexterm>Requests are served on several threads. The record is written
+        before they start; the one cell that changes afterwards,
+        <varname>dialog_open</varname>, is an atomic one. There is no
+        lock in the program, and a mutable global would not even be
+        shared. So a new thing the program must remember from one request
+        to the next goes into a file, as the directories opened last do,
+        or it is derived whenever it is asked, as the keys are. The same
+        holds between two programs: what one wrote, the other reads from
+        the file.</para>
+    </section>
+
+    <section xml:id="dev-server-key">
+      <title>The key of a directory is counted from its path and from nothing else</title>
+      <para><indexterm><primary>key of a directory</primary></indexterm>An address with a key in it is kept outside the program: in
+        the browser's history, in a bookmark, and by the page, which
+        keeps under the key what this browser remembers of a directory
+        (<xref linkend="dev-app-page-memory"/>). All of it holds only
+        while the same path gives the same key, in every program and
+        after every start. A change to <function>key_of</function>
+        breaks every such address at once; a key that depended on
+        anything of the run -- a counter, the time, the secret -- would
+        break them with every start. For the same reason a path reaches
+        <function>key_of</function> only as
+        <function>directory_named</function> returned it.
+        <filename>tests/open.mjs</filename> opens a directory twice and
+        expects the same key.</para>
+    </section>
+
+    <section xml:id="dev-server-turn">
+      <title>What is kept by reading it first is written in a turn</title>
+      <para><indexterm significance="preferred"><primary>turn (for a file read, changed and written again)</primary></indexterm><indexterm><primary><function>remembered</function></primary></indexterm><function>remembered</function> reads the list, changes it and
+        writes it again. Of two programs started together both had read
+        it before either wrote; the second laid its list over the
+        first's, and the first's directory was gone. So the list has a
+        turn: a directory
+        <filename role="made">directories.turn</filename> beside it,
+        made with <function>mkdir</function>, which a system does for one
+        of two that ask at once. The other waits, five milliseconds at a
+        time, and reads what the first wrote:</para>
+      <programlisting language="scaly">var turn kept_file("directories.turn")
+var mine mkdir(turn.to_c_string(), 448) = 0
+var waited 0
+while mine = false and waited &lt; 400
+{
+    scaly_eio_sleep_us(5000)
+    waited := waited + 1
+    mine := mkdir(turn.to_c_string(), 448) = 0
+}
+let all last_read()</programlisting>
+      <para> The new list is written
+        beside the old one and laid in its place
+        (<function>dazy_host_replace</function>), so that whoever reads
+        it reads one or the other, whole; then the turn is given back
+        with <function>rmdir</function>. A turn left by a program that
+        ended with it is passed over after two seconds. Whatever else
+        comes to be written in the configuration directory by reading it
+        first takes the same turn and gives it back.
+        <function>directory_made</function>, which makes the
+        configuration directory, looks again where making it fails:
+        another program may have made it meanwhile.
+        <filename>tests/open.mjs</filename> starts six programs at the
+        same moment, five times, and holds that every directory is among
+        those opened last, once, and that nothing lies in the
+        configuration directory but
+        <filename role="made">directories</filename>,
+        <filename role="made">instance</filename> and
+        <filename role="made">settings.json</filename>.</para>
+    </section>
+
+    <section xml:id="dev-server-instance">
+      <title>The file with the secret is the user's alone before anything is in it</title>
+      <para><indexterm><primary>secret of a run</primary></indexterm><filename role="made">instance</filename> is written empty,
+        made private (<function>dazy_host_private</function>), and only
+        then filled: written in one step it would hold the secret for a
+        moment with the rights a new file has. Only a program without
+        <option>--port</option> writes it, and only that one is asked by
+        a later <command>dazy</command>; a program with a port of its
+        own must not take the place of the one that runs.
+        <filename>tests/open.mjs</filename> reads the file's mode and
+        starts a program with a port beside one without.</para>
+    </section>
+
+    <section xml:id="dev-server-writes">
+      <title>A file that is there is written only as that file, and one is made only where none lies</title>
+      <para><indexterm><primary><function>file_write</function></primary></indexterm><indexterm><primary><function>file_new</function></primary></indexterm><indexterm><primary><function>file_move</function></primary></indexterm>The three writing handlers do not overlap:
+        <function>file_write</function> answers 404 where no file is,
+        <function>file_new</function> and
+        <function>file_move</function> answer 409 where one is. The page
+        is built on that. It saves a file by writing over what it read,
+        and takes a refusal of <literal>/new</literal> as the sign that
+        another hand made a file of that name, which it then leaves
+        alone (<xref linkend="dev-app-page-texts"/>). A route that writes
+        whether or not a file lies there would take that sign away, and a
+        route that removes a file would make the page able to lose what
+        it cannot bring back. The one handler that may write over a file
+        without having read it is <function>pdf_write</function>, and it
+        chooses the name itself.</para>
+    </section>
+
+    <section xml:id="dev-server-secret">
+      <title>A request that changes something carries the page's field, and a path is taken only with the secret</title>
+      <para><indexterm><primary><function>may_write</function></primary></indexterm>Two things a page of another site must not be able to do are
+        to write a file and to name a path. The first is refused by
+        <function>may_write</function> in every handler registered with
+        <literal>put</literal>; a new one asks it in its first line. The
+        second is refused in <function>directory_open</function>, the
+        only place where a path comes from outside: the secret must be
+        the run's own, it must not be empty, and the request must have no
+        <literal>Origin</literal>. A new way to hand the program a path
+        of the machine -- a file to import, a directory of fonts -- is
+        held to the same three conditions.
+        <filename>tests/open.mjs</filename> asks without the secret,
+        with another, with the right one from a page, and with the
+        secret of another program.</para>
+    </section>
+
+    <section xml:id="dev-server-listed">
+      <title>Of the machine nothing is read but a file of a list made at the start</title>
+      <para><indexterm><primary><function>font_read</function></primary></indexterm>Fonts, patterns and dictionaries lie outside every open
+        directory, so <function>reachable</function> does not protect
+        what is around them. The handlers take no path at all: a font is
+        asked for by a number, a file of patterns by a name that must be
+        one of the list's, a dictionary by a language that must be one
+        of those the program was started with. Each then hands out the
+        path it has in the record. A route that joined a name of the
+        request to a directory of the machine would read whatever lies
+        there. And because a font is a number, the list must not change
+        while the program runs: the page asks for the list once and for
+        the files by their places in it afterwards.
+        <filename>tests/app.mjs</filename> asks for a font beyond the
+        list, for a file of patterns the list has not, and for a
+        dictionary of a language that was not named.</para>
+    </section>
+
+    <section xml:id="dev-server-dialog">
+      <title>The system's dialog waits on a thread of its own, and one at a time</title>
+      <para><indexterm><primary>dialog of the system</primary></indexterm>The dialog waits for the user, perhaps for minutes.
+        <function>command_said</function> therefore runs its command
+        through <function>command_worker</function> on a thread of its
+        own (<literal>Io.offload</literal>), and the program answers
+        other requests meanwhile -- the page that asked goes on looking
+        for changed files. <varname>dialog_open</varname> lets one dialog
+        be open; a second request is answered 409 and the page says so.
+        Another command that may take long is run the same way, never
+        directly in a handler.</para>
+    </section>
+
+    <section xml:id="dev-server-beside">
+      <title>The program finds its page and its version beside itself</title>
+      <para><indexterm><primary><option>--version</option> (option)</primary></indexterm><indexterm><primary><option>--page</option> (option)</primary></indexterm>Started without <option>--page</option>, the program takes
+        the directory <filename role="made">page</filename> beside its
+        own file (<function>program_folder</function>), and
+        <option>--version</option> prints the first line of the file
+        <filename role="made">VERSION</filename> there, which an archive
+        of a release has. Two things rest on it. The starter on Windows
+        is the program's name and nothing else, and an installer starts
+        the program with <option>--version</option> before it puts
+        anything in place (<xref linkend="dev-release"/>). So
+        <option>--version</option> must answer without a page, without a
+        port and without writing anything: it is handled before the
+        usage is checked and before the configuration directory is
+        touched. <filename>tests/fresh.mjs</filename> holds both against
+        an installed program.</para>
+    </section>
+
+    <section xml:id="dev-server-started">
+      <title>The directory a program was started with is open there, whatever became of the list</title>
+      <para>The list is shared by every program of the user and holds
+        twenty paths; a program that runs for a day may find its own
+        directory pushed off it. <function>root_of</function> therefore
+        answers the key of the directory named at the start from the
+        record, before it reads the list, and
+        <function>desk_said</function> puts that directory first where
+        the list has lost it. Without that a page would say <quote>no
+        directory</quote> for the one it is working in.
+        <filename>tests/open.mjs</filename> starts a program, overwrites
+        the list, and asks.</para>
+    </section>
+
+    <section xml:id="dev-server-page-files">
+      <title>What the page brings is a file under the page's directory, and has no route</title>
+      <para><indexterm><primary>handbooks in the application</primary><secondary>handed out by the program</secondary></indexterm>The handbooks came into the application without a line of
+        <filename>app/serve.scaly</filename>: the build lays them
+        under the page's directory, and the route that hands out the
+        page's modules hands them out. That is the way for everything
+        that is the same for every directory and every user -- the
+        outfit went the same way before. A handler written for such a
+        thing would be a second place that takes a path from a request
+        and must refuse the wrong ones, and one more thing to prove
+        on three systems; <function>page_file</function> is behind
+        <function>guard</function> already, reads only, and knows no
+        directory that is open.</para>
+      <para>Three things follow for whoever lays something new there. A
+        directory of the page must not have the first name of a route
+        -- <literal>file</literal>, <literal>new</literal>,
+        <literal>d</literal>, <literal>fonts</literal> and the others
+        of the table --, since the route is asked first and the files
+        would never be reached. And the page's directory and an open
+        directory are two things with paths that may look alike: a
+        file <filename role="made">help/index.html</filename> of a
+        directory that is open is that directory's, read under
+        <literal>/file/help/index.html</literal>, and
+        <literal>/help/index.html</literal> is the page's. And no
+        file is laid there whose name is that of another file with
+        <filename role="made">.br</filename> or
+        <filename role="made">.gz</filename> behind it, unless it is
+        that file, packed: a browser is given it in the other's place
+        (<xref linkend="dev-server-serve-file"/>).
+        <filename>tests/help.mjs</filename> starts the program at a
+        directory that has such a file and asks for both; it also
+        holds the types the handbooks are handed out with, and that a
+        path which climbs out of them is not answered.</para>
+    </section>
+
+    <section xml:id="dev-server-config-tests">
+      <title>Whatever starts the program for a test names the configuration directory and the dialog's answer</title>
+      <para><indexterm><primary><envar>XDG_CONFIG_HOME</envar></primary></indexterm><indexterm><primary><envar>DAZY_DIALOG</envar></primary></indexterm>A program started without <envar>XDG_CONFIG_HOME</envar>
+        writes into the configuration directory of whoever runs the
+        test: its directory comes onto that person's list, and without
+        <option>--port</option> it asks, or replaces, the program that
+        person has running. And <literal>PUT /open</literal> without
+        <envar>DAZY_DIALOG</envar> opens the real dialog and waits for a
+        click that never comes. <filename>tests/app.sh</filename>,
+        <filename>tests/open.mjs</filename>,
+        <filename>tests/outfit.mjs</filename>,
+        <filename>tests/help.mjs</filename> and
+        <filename>tests/fresh.mjs</filename> each set the first to a
+        directory of their own -- on Windows <envar>APPDATA</envar>
+        where the test is about where things are kept --, and
+        <filename>tests/open.mjs</filename> takes
+        <envar>DAZY_DIALOG</envar> out of the environment of every
+        program it does not give it to. A new test does the same.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-server-tests">
+    <title>The Tests That Hold It</title>
+    <para><indexterm><primary><filename>tests/app.sh</filename></primary></indexterm><filename>tests/app.sh</filename> builds the application, or
+      takes the one <envar>DAZY_APP</envar> names, starts the program at
+      a copy of <filename>tests/data/</filename> with fonts, patterns and
+      a dictionary of the test's own, and runs four files under node.
+      None of them needs a browser: each asks the program as the page
+      does, through the page's own module
+      <filename>app/page/desk.mjs</filename>, and as a program in a
+      terminal does. <xref linkend="dev-testing"/> says what the suite
+      needs and how long it runs.</para>
+    <variablelist>
+      <varlistentry>
+        <term><filename>tests/app.mjs</filename><indexterm><primary><filename>tests/app.mjs</filename></primary></indexterm></term>
+        <listitem>
+          <para>What the server refuses; the fonts and the files of
+            patterns it was started with, listed and read, the file of a
+            name taken from the directory named first; a file written,
+            made and named anew, and none of the three where it must not
+            be; the PDF in pieces, and for no document that is not
+            there. The larger part of the file holds the page's side of
+            saving (<xref linkend="dev-app-page-tests"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tests/open.mjs</filename><indexterm><primary><filename>tests/open.mjs</filename></primary></indexterm></term>
+        <listitem>
+          <para>Starts the program itself, several times: without a
+            directory, with a second one, from a
+            <quote>terminal</quote>, with a port of its own. It holds
+            the keys, the list of the directories opened last, the
+            dialog through its stand-in, the secret, the settings of a
+            directory, the dictionaries of the user's settings, and the
+            turn.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tests/outfit.mjs</filename><indexterm><primary><filename>tests/outfit.mjs</filename></primary></indexterm></term>
+        <listitem>
+          <para>The outfit laid into a directory through
+            <literal>/new</literal> and <literal>/file</literal>; of the
+            program it holds that these two routes are enough, and that
+            the configuration directory has nothing new in it
+            afterwards.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tests/help.mjs</filename><indexterm><primary><filename>tests/help.mjs</filename></primary></indexterm></term>
+        <listitem>
+          <para>The handbooks handed out from the page's directory: a
+            page, the style sheet and the scripts each as what it is,
+            a path that climbs out not answered, a file of the same
+            name in the open directory still that directory's. The
+            rest of the file is the page's side
+            (<xref linkend="dev-app-page-tests"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tests/fresh.mjs</filename><indexterm><primary><filename>tests/fresh.mjs</filename></primary></indexterm></term>
+        <listitem>
+          <para>Not part of <filename>tests/app.sh</filename>: the
+            program as an installer left it, on a machine that has built
+            nothing. <option>--version</option>, a start at an empty
+            directory without a port, the page, its modules and its
+            handbooks fetched, a path the system would read otherwise than it is written
+            refused, a book begun, saved and written as a PDF, and what
+            the program kept lying where this system keeps such things.
+            A release runs it on every system
+            (<xref linkend="dev-release"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+</chapter>

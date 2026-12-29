@@ -20,7 +20,13 @@
 //    each; with `patience` once for the run;
 //  - Alt and an arrow (on a Mac Option+Command) is the key it is without
 //    the Alt key, and the caret stays in the text; with `leaves` it goes
-//    out of what it is in.
+//    out of what it is in;
+//  - the Tab key in a paragraph that is neither a cell nor an item is the
+//    browser's (nothing prevents what it does there: it goes on to the
+//    next thing of the page that takes keys); with `tab_stays` it is kept
+//    from the browser and does nothing -- no command, the document and the
+//    caret as they were --, and Shift+Tab is the browser's still. In a
+//    cell the key is a command in both, from cell to cell.
 import { readFileSync, mkdtempSync, copyFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -169,6 +175,42 @@ check(said_beside(view) === pages, `and every page is said beside its canvas: ${
   check(await leaving.between() !== null, 'with `leaves` the key takes the caret out of what it is in, to a place between elements');
 }
 
+// ---- the Tab key in a paragraph that is neither a cell nor an item ----
+{
+  // (an editor that knows the book's table, as a page that edits one does)
+  const table = { table: 'table', row: 'row', cell: 'cell' };
+  const round = async (options, who) => {
+    const e = await editor_of({ table }), v = new View(e, new Element('div'), options);
+    await e.document_edge(false);
+    await v.refresh();
+    // (the first paragraph of the first chapter)
+    await v.run(async () => { for (let i = 0; i < 3; i++) await e.line(1); });
+    const at = async () => { const { focus } = await e.selection(); return `${focus.holder}:${focus.at}`; };
+    const from = await at(), xml = await e.core.xml();
+    let told = 0;
+    v.on_change = () => { told++; };
+    check(!v.in_table && !v.in_item && await e.core.name(Number(from.split(':')[0])) === 'p', `${who}: the caret is in a paragraph that is neither a cell nor an item (${await e.core.name(Number(from.split(':')[0]))})`);
+    const kept = key(v, 'Tab'), shifted = key(v, 'Tab', { shiftKey: true }), commanded = key(v, 'Tab', MAC ? { metaKey: true } : { ctrlKey: true }), alted = key(v, 'Tab', { altKey: true });
+    await settle(v);
+    const same = told === 0 && await at() === from && await e.core.xml() === xml && !await e.core.can_undo();
+    // in a cell of a row: a command, whatever the view was asked
+    let cell = -1;
+    for (let i = 0; i < 200 && cell < 0; i++) { const node = await e.core.element_node(i); if (node >= 0 && await e.core.name(node) === 'cell' && await e.core.name(await e.core.parent(node)) === 'row') cell = node; }
+    await v.run(() => e.go_to(cell));
+    const in_cell = await at(), was_in = v.in_table;
+    const taken = key(v, 'Tab');
+    await settle(v);
+    const moved = was_in && taken && v.in_table && await at() !== in_cell && await e.core.xml() === xml;
+    v.on_change = null;
+    return { kept, shifted, commanded, alted, same, moved, told };
+  };
+  const host = await round({}, 'a view that was not asked to'), stays = await round({ tab_stays: true }, 'a view with tab_stays');
+  check(!host.kept && !host.shifted && host.same, `in a view that was not asked to, the Tab key in such a paragraph is the browser's -- nothing keeps it from going on to the next thing of the page --, and no command: ${JSON.stringify(host)}`);
+  check(stays.kept && stays.same, `with \`tab_stays\` the key is kept from the browser and does nothing: no command is told, the document and the caret are as they were (${JSON.stringify(stays)})`);
+  check(!stays.shifted && !stays.commanded && !stays.alted, `and Shift+Tab, and the key with the command key or the Alt key, are the browser's still: ${JSON.stringify(stays)}`);
+  check(host.moved && stays.moved, `in a cell the key is a command in both, from cell to cell: ${host.moved} and ${stays.moved}`);
+}
+
 // ---- with `near`: only the pages the observer says ----
 {
   const before = observers.length;
@@ -192,4 +234,4 @@ check(said_beside(view) === pages, `and every page is said beside its canvas: ${
 }
 
 if (failed) { console.log(`dazy-hosted: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-hosted: PASS (${checks} checks: a view that says nothing of what a page for a book asks for -- every one of ${pages} pages drawn and said beside its canvas whatever is in sight; a scale set and stale said in a command, every page anew; on_change told and the pages set after every command of a run that is not waited for; Alt and an arrow the key it is without it -- and each against a view that sets the option: near, patience, leaves)`);
+console.log(`dazy-hosted: PASS (${checks} checks: a view that says nothing of what a page for a book asks for -- every one of ${pages} pages drawn and said beside its canvas whatever is in sight; a scale set and stale said in a command, every page anew; on_change told and the pages set after every command of a run that is not waited for; Alt and an arrow the key it is without it; the Tab key in a paragraph that is neither a cell nor an item the browser's -- and each against a view that sets the option: near, patience, leaves, tab_stays)`);

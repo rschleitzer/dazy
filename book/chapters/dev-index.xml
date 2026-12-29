@@ -1,0 +1,1019 @@
+<chapter xml:id="dev-index">
+  <title>The Index of a Book</title>
+  <para>The application helps an author index a book: it shows the
+    index as the stylesheets will file it, without a page being set,
+    says what is wrong with it as an index, makes and changes index
+    terms in a card, and finds the places where the words of an entry
+    stand and no term of it does. <xref linkend="indexing"/> describes
+    all of that from the author's side. This chapter says how it is
+    made: three modules of a page, a script that says the same rules
+    of the files in a terminal, and the stylesheets, which are the
+    third place the order of an index is written down. Nothing of it
+    is a host's: a page that embeds the editor has none of these
+    modules unless it takes them, and nothing here changes what such
+    a page has (<xref linkend="dev-editor-host"/>).</para>
+
+  <section xml:id="dev-index-parts">
+    <title>Three Modules, a Script and the Stylesheets</title>
+    <para><indexterm><primary>index (how it is made)</primary><secondary>the pieces</secondary></indexterm>The work is divided by what a piece needs to run.</para>
+    <informaltable>
+      <tgroup cols="3">
+        <thead>
+          <row>
+            <entry>Piece</entry>
+            <entry>What it gives</entry>
+            <entry>What it needs</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><indexterm significance="preferred"><primary><filename>web/filing.mjs</filename></primary></indexterm><filename>web/filing.mjs</filename></entry>
+            <entry>the index made of terms (<function>index_of</function>):
+              its lines in their order, what is wrong with it, the
+              lines that answer to something typed
+              (<function>found</function>, <function>offers</function>),
+              and where the words of an entry stand in a text
+              (<function>sought</function>, <function>stands</function>,
+              <function>sentence_of</function>)</entry>
+            <entry>nothing: no document, no editor, no screen</entry>
+          </row>
+          <row>
+            <entry><indexterm significance="preferred"><primary><filename>web/terms.mjs</filename></primary></indexterm><filename>web/terms.mjs</filename></entry>
+            <entry>the class <classname>Terms</classname>: the terms of
+              the document read, a term made, changed and taken away,
+              the commands on a line of the index, the places of an
+              entry that have no term</entry>
+            <entry>an editor and its core; no screen</entry>
+          </row>
+          <row>
+            <entry><indexterm significance="preferred"><primary><filename>web/index.mjs</filename></primary></indexterm><filename>web/index.mjs</filename></entry>
+            <entry><function>index_panel</function>: the panel beside
+              the pages and the card of a term</entry>
+            <entry>an editor, a view, an element of the page</entry>
+          </row>
+          <row>
+            <entry><indexterm significance="preferred"><primary><filename>tools/index.py</filename></primary></indexterm><filename>tools/index.py</filename></entry>
+            <entry>the same index, the same measures and the same
+              places, read from XML files with regular expressions
+              (<xref linkend="indexing-terminal"/>)</entry>
+            <entry>python3 and its standard library</entry>
+          </row>
+          <row>
+            <entry><indexterm><primary><filename>docbook/dsssl/filing.dsl</filename></primary></indexterm><filename>docbook/dsssl/filing.dsl</filename></entry>
+            <entry>the entries of the index that is printed and of the
+              one in HTML: what a term is filed by, the order of two
+              terms, the terms that are one entry</entry>
+            <entry>the engine (<xref linkend="dev-print"/>)</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>The application puts them into its page in
+      <filename>app/page/local.mjs</filename> (<xref
+      linkend="dev-app-page"/>): it makes the panel only where
+      <methodname>Terms.able</methodname> answers that the document
+      type declares index terms, gives it the buttons <guibutton>index</guibutton>,
+      <guibutton>index this</guibutton> and the switch that shows the
+      terms where they stand, and the keys
+      <keycap>Alt</keycap>+<keycap>Shift</keycap>+<keycap>X</keycap>
+      and <keycap>Alt</keycap>+<keycap>Shift</keycap>+<keycap>I</keycap>.
+      The names of elements and attributes are DocBook's
+      (<tag>indexterm</tag>, <tag>primary</tag>, <tag>secondary</tag>,
+      <tag>tertiary</tag>, <tag>see</tag>, <tag>seealso</tag>;
+      <tag class="attribute">class</tag>,
+      <tag class="attribute">startref</tag>,
+      <tag class="attribute">significance</tag>,
+      <tag class="attribute">zone</tag>,
+      <tag class="attribute">sortas</tag>); the attribute that names
+      a term is the one its declaration says is an ID, so an older
+      DocBook with <tag class="attribute">id</tag> works as one with
+      <tag class="attribute">xml:id</tag> does.</para>
+    <para>A command travels like this. The card asks
+      <methodname>View.run</methodname> for a turn (<xref
+      linkend="dev-view-turn"/>); in it a method of
+      <classname>Terms</classname> takes its steps in the core and
+      then has the editor set the pages, as any command of the editor
+      does. The view tells what it tells after every command; the
+      panel hears it, waits until the hand rests, and reads the terms
+      again behind the commands.</para>
+  </section>
+
+  <section xml:id="dev-index-data">
+    <title>A Term, a Part, a Line</title>
+    <para><indexterm><primary>index terms (in the modules)</primary><secondary>as a record</secondary></indexterm>Everything passes three kinds of records around. A
+      <emphasis>term</emphasis> is what <function>term_of</function>
+      makes of an <tag>indexterm</tag> as the core writes it:</para>
+    <programlisting language="javascript">{ primary, secondary, tertiary,   // each null or a part
+  see, seealso,                   // a text or null; texts
+  kind,                           // '' | 'startofrange' | 'endofrange'
+  id, startref,                   // of a range
+  preferred,                      // significance="preferred"
+  zone, type,                     // the IDs it names; its type or null
+  node }                          // its element, added by Terms.read</programlisting>
+    <para><indexterm><primary>parts of an index term</primary><secondary>runs and shape</secondary></indexterm>A <emphasis>part</emphasis> is
+      <literal>{ text, sortas, runs, shape }</literal>.
+      <property>text</property> is the part without its markup, white
+      space squeezed (<function>squeezed</function>).
+      <property>runs</property> is the same text piece by piece, each
+      piece with the elements around it from the outermost in:
+      <literal>[{ text, wraps: [[name, { attribute: value }]] }]</literal>
+      (<function>runs_in</function>). <property>shape</property> is
+      the part as it is written without the attributes of its markup,
+      and its text where it has no markup
+      (<function>shape_of</function>);
+      <function>mark_of</function> says the one element that lies
+      around the whole of a part, where there is one. A part read also has
+      <property>wraps</property>, the elements around its text where
+      it is one run and null where it is several: an older form that
+      is still read where a part is given.</para>
+    <para><indexterm><primary>lines of an index</primary></indexterm>A <emphasis>line</emphasis> is one line of the index as
+      <function>index_of</function> files it:</para>
+    <programlisting language="javascript">{ level,            // 0 a primary, 1, 2
+  texts,            // what it is filed under, the primary first
+  head,             // on the first line under a new letter: the letter,
+                    // 'Symbols', 'Numbers'; else null
+  terms,            // the terms that stand for the line itself
+  places, ranges, preferred,
+  sees, seealsos,
+  of, under,        // the line it stands under (-1); how many stand under it
+  wrong,            // the kinds of what is wrong with it
+  part, shapes }    // its own text as a term writes it; the ways its terms do</programlisting>
+    <para>A primary that only has secondaries is a line with no terms
+      of its own. <function>index_of</function> answers
+      <literal>{ lines, wrong, counts, terms, by_letters }</literal>;
+      an entry of <property>wrong</property> is
+      <literal>{ kind, line, said }</literal>, with
+      <property>line</property> -1 for what is said of no line (the
+      end of a range that never begins).</para>
+    <para><indexterm><primary><function>filing_key</function></primary></indexterm>The order comes from <function>filing_key</function>, which
+      makes of a text five things: the places of its letters and
+      digits in the alphabet (<constant>ALPHABET</constant>, a group
+      for each place), the place of each among the letters that share
+      its place (the plain letter before the one with a mark), small
+      or capital, its signs, and what it is headed by. Two keys are
+      compared in that order (<function>keys_compared</function>), so
+      the signs tell apart only what is the same but for them. With
+      <property>by_letters</property> false a sign is a place of its
+      own before every letter, as the stylesheets file with
+      <code>%index-file-by-letters%</code> <literal>#f</literal>. A
+      part is filed by what it says it is sorted as where it says so,
+      else by its text. <function>arranged</function> sorts by the
+      primary, those of one primary by the secondary, those of one
+      secondary by the tertiary; entries filed alike stay in the
+      order of the document, those of one text together.</para>
+  </section>
+
+  <section xml:id="dev-index-terms">
+    <title>Terms Read, Made and Changed</title>
+    <para><indexterm significance="preferred"><primary><classname>Terms</classname></primary></indexterm>A <classname>Terms</classname> is made over an editor and
+      asks its core. What it reads:</para>
+    <variablelist>
+      <varlistentry>
+        <term><methodname>Terms.able</methodname></term>
+        <listitem>
+          <para>What the document type has of an index, asked once:
+            null without <tag>indexterm</tag> and <tag>primary</tag>,
+            else <literal>{ id, range, preferred, zone, sortas, parts,
+            names }</literal>. The card shows a field only for what is
+            there.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Terms.read</methodname>, <methodname>Terms.index</methodname></term>
+        <listitem>
+          <para>The terms in the order of the document, each read
+            from <methodname>Core.xml</methodname> of its element, and
+            the index made of them. Both answer the objects they
+            answered last while no term is another (<xref
+            linkend="dev-index-same-object"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Terms.here</methodname></term>
+        <listitem>
+          <para>What <guibutton>index this</guibutton> is asked of:
+            the text selected, or the word at the caret, its two ends
+            in the order of the document, whether it reaches over
+            more than one paragraph, the element of a name all of it
+            lies in (<property>mark</property>), and the term the
+            caret is in or at (<property>term</property>), which is
+            then opened instead of a second one made. To find the
+            word it selects it in the core and puts the selection
+            back: reading changes nothing.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Terms.at_caret</methodname>, <methodname>Terms.within</methodname>, <methodname>Terms.term_at</methodname>, <methodname>Terms.other_end</methodname>, <methodname>Terms.section_here</methodname></term>
+        <listitem>
+          <para>The terms the caret stands at; the one it is in; the
+            term of a node as it stands now; the other end of a
+            range; the section around the caret with the beginning
+            of its first paragraph and the end of its last, for a
+            range over all of it.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary>commands on index terms</primary><secondary>the seven</secondary></indexterm>And what it changes: <methodname>Terms.make</methodname> (a
+      term right before a place, or a range from one place to
+      another), <methodname>Terms.change</methodname>,
+      <methodname>Terms.remove</methodname> (a range with its other
+      end), and on a line of the index
+      <methodname>Terms.reword</methodname> (another wording in every
+      term of the line), <methodname>Terms.merge</methodname> (two
+      entries made one), <methodname>Terms.under</methodname> (the
+      places of a primary made a secondary of another) and
+      <methodname>Terms.remove_all</methodname>. Each answers whether
+      it was done, or how many terms it changed and -1;
+      <property>why</property> says why not, in words the card
+      shows, and <property>made</property> is the node of the term
+      <methodname>Terms.make</methodname> laid.</para>
+    <para>All seven go through one private method,
+      <methodname>Terms.#command</methodname>. It closes what was
+      typed before (<methodname>Core.group</methodname>), hands the
+      command a counter for its steps, and afterwards does what a
+      command of the editor does: it clears what the editor kept for
+      the next key, puts the anchor where the focus is, and sets the
+      pages, or leaves them stale where another command is waiting
+      already (<property>hurry</property>). The rules it keeps are
+      <xref linkend="dev-index-one-step"/> and the three sections
+      that follow it.</para>
+  </section>
+
+  <section xml:id="dev-index-walk">
+    <title>Where Else It Stands</title>
+    <para><indexterm significance="preferred"><primary>where else it stands (the walk)</primary></indexterm>The walk lists the paragraphs in which the words of an entry
+      stand and no term of the entry does. It is made of two halves
+      that do not know each other.</para>
+    <para>The first is in <filename>web/filing.mjs</filename> and
+      works on plain text. <function>sought</function> makes of a
+      line of the index what it is looked for by: a part for the
+      primary and one for every level down to the line, each a
+      <emphasis>name</emphasis> (a part its term marks up: looked for
+      exactly, and only inside an element of that name) or
+      <emphasis>words</emphasis> (a notion: whole words one behind
+      the other, each in the forms <function>forms_of</function>
+      makes of it, and not where the text marks a name up). It
+      answers null where the primary has nothing to look for, signs
+      alone. <function>stands</function> finds the places in the text
+      of one paragraph, and is given a function that says whether an
+      offset of that text lies in an element of a name. For a line
+      under a primary it finds one place a sentence: where the
+      primary stands and every telling word of the line's own
+      wording stands in the same sentence
+      (<function>sentence_at</function>).
+      <function>sentence_of</function> cuts the sentence around a
+      place for showing. The rule itself is in
+      <xref linkend="indexing-panel-commands"/>.</para>
+    <para><indexterm><primary><function>paragraphs_in</function></primary></indexterm>The second is in <filename>web/terms.mjs</filename> and
+      knows the document. <function>paragraphs_in</function> reads
+      the whole document as <methodname>Core.xml</methodname> writes
+      it and answers its paragraphs and where its index terms stand.
+      A paragraph is an element that takes text in one that takes
+      none; what stands in a line of it is its text too, and what is
+      in it and is no text of it (an element without text, text that
+      keeps its lines, a footnote's own paragraph) leaves one
+      character U+FFFC. Each paragraph has its
+      <property>text</property>, its <property>pieces</property>
+      (<literal>{ start, text, frame, at }</literal>: the offset in
+      the text, the element the piece is right in, the unit of that
+      element's content it begins at), its
+      <property>order</property> among paragraphs and terms, and
+      <property>skip</property> for what gets no term: a heading,
+      text that keeps its lines, what is said about a text in its
+      <tag>info</tag>. A <emphasis>frame</emphasis> is an element as
+      it was read: its number in the order of the document, its
+      name, its parent, how many units it holds, its ID, its
+      heading.</para>
+    <para><indexterm><primary><methodname>Terms.unindexed</methodname></primary></indexterm><methodname>Terms.unindexed</methodname> puts the halves
+      together. It leaves a paragraph out where a term of the entry
+      or of a line under it stands in it, where it lies between the
+      two ends of a range of the entry, and where it is in an element
+      a term of the entry names (<tag class="attribute">zone</tag>).
+      Of every other paragraph in which the words stand it says one
+      place, the first:</para>
+    <programlisting language="javascript">{ from, to,   // what is selected there: the words found
+  at,         // where a term is laid: before them, and before the
+              // element a name stands in
+  said,       // its sentence, [[text, found]]
+  more,       // how often it stands in the paragraph beyond that
+  heading,    // the heading of the section it is in
+  key }       // what it is known by while the document is the same</programlisting>
+    <para><property>from</property>, <property>to</property> and
+      <property>at</property> are places of the document: a holder
+      and a unit. <methodname>Terms.unindexed_take</methodname> lays
+      a term of the entry at <property>at</property>, every part
+      written as the index writes it. The panel does the rest
+      (<function>walk_begin</function>, <function>walk_look</function>,
+      <function>walk_to</function>, <function>walk_take</function>):
+      it shows the places in the place of its list, selects the words
+      of one on the page with
+      <methodname>Editor.select_between</methodname>, and goes on to
+      the next when one got its term.</para>
+  </section>
+
+  <section xml:id="dev-index-panel">
+    <title>The Panel and the Card</title>
+    <para><indexterm><primary><function>index_panel</function></primary></indexterm><function>index_panel</function> is given an element, the
+      editor, the view and the array of functions the page calls
+      after every command, and fills the element: a box to look in
+      the index, the counts, the list, the bar and the list of the
+      walk, and a line that says what was done. It answers an object
+      with what the page's buttons and keys call:
+      <function>term</function> (the card for what
+      <methodname>Terms.here</methodname> says),
+      <function>card</function> and <function>card_at</function> (the
+      card of a term that is there), <function>term_within</function>,
+      <function>shown</function> (the panel is seen, or no longer),
+      <function>where_else</function>, <function>go</function>,
+      <function>read</function>, <function>focus</function>,
+      <function>close</function>.</para>
+    <para>The list is made of <function>found</function> for what
+      stands in the box, three hundred rows at a time
+      (<constant>ROWS</constant>) and more as it is scrolled. A click
+      on a row calls <function>go</function>, which takes the caret
+      to the next term of the line with
+      <methodname>Editor.land</methodname> and says on which page it
+      stands. The commands of a line open a card that asks
+      (<function>ask</function>), and the command runs in a turn of
+      the view through <function>done_of</function>.</para>
+    <para>The card of a term is filled by
+      <function>fill_term</function>. Each part is a
+      <function>field</function>: an input, beside it the element
+      its name is marked up with and what it is sorted as, and under
+      it the entries the index already has for what is typed
+      (<function>offers</function>). A field answers
+      <literal>{ input, as, value, sortas, mark, touched, form }</literal>;
+      the last three decide how the part is written (<xref
+      linkend="dev-index-field"/>).</para>
+  </section>
+
+  <section xml:id="dev-index-hold">
+    <title>What Must Hold</title>
+    <para>Each of these is a rule the code keeps today and that a
+      change breaks without a test of its own failing, unless the
+      rule names the test that holds it.</para>
+
+    <section xml:id="dev-index-order">
+      <title>The Order of an Index Is Written in Three Places, and All Three Change Together</title>
+      <para><indexterm><primary>rules written in more than one place</primary><secondary>the order of an index</secondary></indexterm><indexterm significance="preferred"><primary>order of an index</primary></indexterm>The index a book is printed with is filed by the
+        stylesheets: <code>%index-alphabet%</code>,
+        <code>filing-key</code>, <code>keys-compared</code> and
+        <code>arranged</code> of
+        <filename>docbook/dsssl/filing.dsl</filename>, which the
+        printed index and the one in HTML both use. The panel says
+        the same order without a page being set:
+        <constant>ALPHABET</constant>,
+        <function>filing_key</function>,
+        <function>keys_compared</function> and
+        <function>arranged</function> of
+        <filename>web/filing.mjs</filename>. The script says it a
+        third time, with the same names, in
+        <filename>tools/index.py</filename>. None of the three reads
+        another.</para>
+      <para>The reason is what each can run in: the engine compares
+        two texts only by the rules of a language a stylesheet
+        defines, so the stylesheets carry an alphabet of their own;
+        the panel must not set a book to show an index; the script
+        must run where there is no node and no engine.</para>
+      <para>A rule changed in one place only gives an author a panel
+        that shows another order than the printed book, and nothing
+        says so while the application runs.
+        <filename>tests/web/filing.mjs</filename> holds them
+        together in two pairs. It has the engine set a book with
+        every case of filing (signs before a letter, capitals, marks,
+        digits, <tag class="attribute">sortas</tag>, three levels,
+        references, a range, marked-up parts) with
+        <filename>docbook/dsssl/dazy.dsl</filename>, reads the lines
+        of the index off the pages column by column, and holds them
+        against the lines of <function>index_of</function>, once
+        filed by letters and once with the signs first. Then it runs
+        the script with <option>--index</option>, and with
+        <option>--by-signs</option>, on the same file and holds its
+        output against <function>index_lines</function> line for
+        line; that half is SKIPPED by name without a python3. The
+        stylesheets and the script are never compared with each
+        other: the module stands between them. A new rule of filing
+        gets its case in the book of that test.</para>
+    </section>
+
+    <section xml:id="dev-index-measures">
+      <title>A Measure Is Written Twice, Kind by Kind and Word for Word</title>
+      <para><indexterm><primary>rules written in more than one place</primary><secondary>the measures of an index</secondary></indexterm><indexterm significance="preferred"><primary>measures of an index</primary></indexterm>What is wrong with an index as an index has nine kinds:
+        <literal>many</literal>, <literal>crowded</literal>,
+        <literal>alone</literal>, <literal>beside</literal>,
+        <literal>both</literal>, <literal>alike</literal>,
+        <literal>nowhere</literal>, <literal>range</literal>,
+        <literal>marked</literal> (<xref
+        linkend="indexing-panel-look"/>). The second half of
+        <function>index_of</function> in
+        <filename>web/filing.mjs</filename> finds them, and
+        <function>index_of</function> of
+        <filename>tools/index.py</filename> finds them again; the
+        limits <constant>MOST_PLACES</constant> and
+        <constant>MOST_SECONDARIES</constant> are in both. What a
+        kind says to a reader is in <constant>WRONG</constant> for
+        the panel and in the dictionary <literal>said</literal> of
+        the script's <function>main</function>.</para>
+      <para>The test holds <function>wrong_lines</function> of a
+        book with every case against what the script prints with
+        <option>--wrong</option>, the kind, a tab and what it is
+        said of, line for line, and it holds that every key of
+        <constant>WRONG</constant> has its case in that book. So a
+        new measure is five things: the kind in both
+        <function>index_of</function>, its sentence in
+        <constant>WRONG</constant>, its title in
+        <literal>said</literal>, and a case in the measured book of
+        the test. One of them left out fails the test; the sentence
+        for an author in <xref linkend="indexing-panel-look"/> is
+        held by nothing.</para>
+    </section>
+
+    <section xml:id="dev-index-where-rule">
+      <title>The Rule of Where an Entry's Words Stand Is Written in Three Places</title>
+      <para><indexterm><primary>rules written in more than one place</primary><secondary>where the words of an entry stand</secondary></indexterm>The head of <filename>web/filing.mjs</filename> says the
+        rule in words and <function>forms_of</function>,
+        <function>looked_for</function>, <function>sought</function>,
+        <function>stands</function> and
+        <function>sentence_at</function> carry it out, with the
+        lists <constant>NAMES</constant> (the elements a name is
+        marked up with), <constant>STOPS</constant> (words that say
+        nothing) and <constant>GERMAN_ENDINGS</constant>. The file
+        <filename>README.md</filename> says it for whoever reads the
+        record of what the editor does.
+        <filename>tools/index.py</filename> has functions and lists
+        of the same names and a <function>paragraphs_in</function>
+        of its own for <option>--where</option>.</para>
+      <para>The two programs do not read a document alike. The
+        module reads what the core writes and knows from the
+        document type which elements take text; the script reads
+        files with regular expressions and takes an element to take
+        text if it has some of its own anywhere in the files. The
+        module takes the elements that keep their lines from the
+        editor (<property>verbatim</property>) and the headings from
+        <property>titles</property> of <classname>Terms</classname>;
+        the script has the fixed sets <constant>VERBATIM</constant>
+        and <constant>TITLES</constant>. The patterns are not the
+        same text either: the module's are made for the flag
+        <literal>u</literal> with <literal>\p{L}</literal>, the
+        script's with what python's <literal>re</literal> has.</para>
+      <para>A form, a stop word or a name of
+        <constant>NAMES</constant> changed in one is changed in all
+        three, or the list an author walks in the application is
+        another than the one the script prints for the same book.
+        <filename>tests/web/filing.mjs</filename> holds the forms of
+        a word, a notion, a name and a line under a primary by
+        themselves, and then a book with every case (a range, a
+        zone, a footnote, a listing, what is said about the book):
+        the places <methodname>Terms.unindexed</methodname> says,
+        written as <function>where_line</function> writes them,
+        against <option>--where</option> of the script, line for
+        line, for five entries.</para>
+      <para>One trap is in the module alone. The forms are generated
+        from the entry and put into a regular expression;
+        <function>escaped</function> makes a text safe for that and
+        must not escape the hyphen, because a regular expression
+        with the flag <literal>u</literal> refuses
+        <literal>\-</literal> outside a class and throws where an
+        entry has a hyphen.</para>
+    </section>
+
+    <section xml:id="dev-index-text">
+      <title>A Term Is Filed, Found and Measured by Its Text; Only the Showing and One Measure Look at the Markup</title>
+      <para><indexterm><primary>parts of an index term</primary><secondary>filed by their text</secondary></indexterm>A part may be marked up, so that an identifier stands in
+        the index as the text writes it:
+        <literal>&lt;primary&gt;&lt;function&gt;element&lt;/function&gt; (flow object class)&lt;/primary&gt;</literal>.
+        It is one line with the same text without markup. The key of
+        a line, what <function>found</function> and
+        <function>offers</function> compare, what
+        <function>folded</function> makes of it for
+        <literal>alike</literal>, the name a range gets: all of them
+        take <property>text</property>. Two things take more. The
+        line's <property>part</property> is what a row and an offer
+        are shown by: the part of the first term of that text, and of
+        the first with markup where one has it. And
+        <property>shapes</property> lists the ways the terms of a
+        line write it; more than one is the measure
+        <literal>marked</literal>.</para>
+      <para>The shape leaves the attributes of the markup out, so two
+        <tag>tag</tag> of different
+        <tag class="attribute">class</tag> are one shape and no
+        warning. <function>shape</function> of the script says the
+        same, and the stylesheets set a line with the first term
+        that has markup (<code>shown-term</code>). Filing by the
+        shape, or comparing shapes with their attributes, would part
+        entries that are one line in the printed index; the test's
+        measured book has the three cases (with and without markup,
+        in two elements, alike but for an attribute).</para>
+    </section>
+
+    <section xml:id="dev-index-runs">
+      <title>A Part Is Written Through One Method From Its Runs, and a Command That Words Terms Anew Hands the Runs On</title>
+      <para><indexterm><primary>parts of an index term</primary><secondary>written from their runs</secondary></indexterm>Whatever writes a part goes through
+        <methodname>Terms.#write</methodname>, which lays runs at
+        the end of an element: for each run the elements around it,
+        their attributes, then the text.
+        <methodname>Terms.#rewrite</methodname> empties the part
+        first and writes it whole where its runs are to be others; a
+        part is never patched in place. Which runs a part that is
+        given gets is decided in one place,
+        <methodname>Terms.#runs</methodname>: the
+        <property>runs</property> it says; else those of the element
+        it names in <property>mark</property>
+        (<function>runs_of</function>: one element around the name,
+        and what stands behind the name in parentheses outside it);
+        else, for a wording typed anew, the form of the part it
+        takes the place of (<function>runs_like</function>); and
+        plain for a new part that says neither.</para>
+      <para>The rule for a new command follows: one that words terms
+        anew hands on <property>runs</property> of the line's
+        <property>part</property>, never the text alone.
+        <methodname>Terms.reword</methodname> makes one part for all
+        the terms of a line, in the form of the entry that has the
+        new wording already or in the line's own;
+        <methodname>Terms.merge</methodname> and
+        <methodname>Terms.under</methodname> take the runs of the
+        line that stays; <methodname>Terms.unindexed_take</methodname>
+        takes them level by level. A command that handed on the text
+        would take the markup out of every term of an entry in one
+        step, and the only thing that says so afterwards is the
+        measure <literal>marked</literal> where some terms were not
+        touched. <filename>tests/web/terms.mjs</filename> holds the
+        runs after each of these commands, a name in its element
+        among them.</para>
+    </section>
+
+    <section xml:id="dev-index-one-step">
+      <title>A Command Is One Step of the History, and One That Fails Takes Back Only What It Took</title>
+      <para><indexterm><primary>commands on index terms</primary><secondary>one step of the history</secondary></indexterm>A command of <classname>Terms</classname> is many steps of
+        the core: another wording in an entry with fourteen places
+        empties and writes fourteen parts. They are one thing to take back because
+        <methodname>Terms.#command</methodname> begins with
+        <methodname>Core.group</methodname> and nothing in the
+        command calls it again; the next command, whoever's, begins
+        a group of its own.</para>
+      <para>A command that cannot finish, because the document type
+        refuses a step, calls <methodname>Core.revoke</methodname>,
+        which takes the group back and leaves nothing to take again.
+        It does so only where the counter says it took a step. With
+        no step taken there is no group of this command, and
+        <methodname>Core.revoke</methodname> would take back the
+        author's last command instead. Every step of a command
+        therefore goes through the counter it is handed
+        (<literal>step(core.insert_element(...))</literal>); a step
+        taken beside it is one the command does not know it
+        took.</para>
+      <para><filename>tests/web/terms.mjs</filename> takes every
+        command back once and holds the file against the file as it
+        was, and holds after a command that was refused that the
+        file is unchanged and the step before it is still the one
+        taken back next.</para>
+    </section>
+
+    <section xml:id="dev-index-valid">
+      <title>Every State Between Two Steps Is Valid: Parts Go From the End and Come From the Beginning</title>
+      <para><indexterm><primary>commands on index terms</primary><secondary>valid between two steps</secondary></indexterm>The core holds every step against the document type, and
+        these commands do not go through what is not valid. So the
+        order of the steps is part of the command.
+        <methodname>Terms.#change</methodname> first takes away what
+        goes, from the end of the term: the <tag>seealso</tag> from
+        the last, the <tag>see</tag>, the tertiary, the secondary. A
+        secondary taken out before its tertiary would leave a
+        tertiary under no secondary. Then it writes what stays or
+        comes from the beginning: primary, secondary, tertiary,
+        <tag>see</tag>, each <tag>seealso</tag> at the end.
+        <methodname>Terms.under</methodname> rewrites the secondary
+        and lays what it was as the tertiary behind it.</para>
+      <para><indexterm><primary>ranges of an index</primary></indexterm>A range is two terms, and the second refers to the first
+        (<tag class="attribute">startref</tag>).
+        <methodname>Terms.make</methodname> lays the beginning with
+        its name first and the end after it;
+        <methodname>Terms.#drop</methodname> takes the end away
+        first. The beginning comes into the document before the
+        place where the end is to stand, so that place moves:
+        <methodname>Terms.make</methodname> keeps it in a slot of
+        the core (<methodname>Core.keep</methodname>), which carries
+        a place through every step, reads it back when the beginning
+        lies, and forgets it. The slot is 7
+        (<constant>TO</constant>); <constant>FROM</constant>, 6, is
+        named beside it. The editor has slots 0 to 3 (<xref
+        linkend="dev-session"/>), and whoever needs another slot
+        takes neither 6 nor 7.</para>
+      <para>The name of a range is made of the text it is filed
+        under (<literal>ix.second-items</literal>), with a number
+        behind it until <methodname>Core.with_id</methodname> finds
+        no element of that name.</para>
+    </section>
+
+    <section xml:id="dev-index-host">
+      <title>What Is in a Term Is Written as the Host, the Term Itself Comes and Goes as the Author's</title>
+      <para><indexterm><primary>commands on index terms</primary><secondary>written as the host</secondary></indexterm>While the pages show nothing of an index term it is a
+        whole to the author: the core refuses a step into it (<xref
+        linkend="dev-editor-shown"/>). The parts of a term are
+        nevertheless written by these commands, so every step inside
+        a term says that the host takes it: the last argument
+        <literal>true</literal> of
+        <methodname>Core.insert_element</methodname>,
+        <methodname>Core.set_attribute</methodname>,
+        <methodname>Core.remove_attribute</methodname> and
+        <methodname>Core.replace_text</methodname>.</para>
+      <para>The term itself is laid and taken away without it, in
+        <methodname>Terms.#place</methodname> and
+        <methodname>Terms.#drop</methodname>, and both ask
+        <methodname>Core.locked</methodname> first. A place the
+        author may not change therefore takes no term, and a term
+        there cannot be taken away. A new command that lays the
+        term as the host would index text the page has locked; one
+        that writes a part as the author is refused as soon as the
+        term is a whole, which is always but while the switch shows
+        the terms. The last round of
+        <filename>tests/web/terms.mjs</filename> locks an element
+        and holds that no term comes into a paragraph in it.</para>
+      <para>Where the place is in an element that takes no index
+        term, a piece of code, <methodname>Terms.#place</methodname>
+        tries before that element and goes up as far as the
+        paragraph; beyond it, it gives up and says so.</para>
+    </section>
+
+    <section xml:id="dev-index-before">
+      <title>A Term Is Found Again From Where the Caret Was Put When It Was Taken to It</title>
+      <para><indexterm><primary><methodname>Terms.#before</methodname></primary></indexterm>The caret cannot stand in a term the pages leave out.
+        <methodname>Editor.land</methodname> puts it beside the term
+        (<xref linkend="dev-editor-land"/>): behind the term and
+        those like it that follow at once, so that it is shown
+        before the word the term is for; before the term where
+        nothing follows it in its paragraph; and at the beginning of
+        the paragraph behind it where the term stands between two
+        paragraphs.</para>
+      <para><methodname>Terms.#before</methodname> is the other half
+        of that agreement, and
+        <methodname>Terms.at_caret</methodname> and
+        <methodname>Terms.here</methodname> go through it. It reads
+        the units right before a place and collects the index terms
+        that stand there side by side, the nearest first; where the
+        place is at the very beginning of what holds it, it goes up
+        and looks before that element, eight levels at most. So it
+        finds the term in the first case and in the third. In the
+        second, a term that ends its paragraph with the caret before
+        it, it finds nothing: the panel does not ask the caret
+        there, <function>go</function> and the card it opens are
+        handed the node. The row of such a term is not marked as
+        the one the caret is at, and <guibutton>index
+        this</guibutton> there opens the card of a new term.</para>
+      <para>The two change together. If
+        <methodname>Editor.land</methodname> puts the caret
+        elsewhere, the row of the term the caret stands at is no
+        longer marked in the panel and <guibutton>index
+        this</guibutton> at a term makes a second one instead of
+        opening the first.
+        <filename>tests/web/terms.mjs</filename> holds both ways for
+        a term in a line and for one between a heading and a
+        paragraph; <filename>tests/web/index.mjs</filename> holds
+        that the row is marked after the
+        <keycap>Enter</keycap> key in the box.</para>
+    </section>
+
+    <section xml:id="dev-index-switch">
+      <title>The Switch That Shows the Terms Is a Definition Beside the Stylesheet, Never a Stylesheet Written</title>
+      <para><indexterm><primary><constant>TERMS_SHOWN</constant></primary></indexterm><indexterm><primary>index terms (in the modules)</primary><secondary>the switch that shows them</secondary></indexterm>The stylesheets of the outfit leave an index term out where
+        it stands unless <code>%show-indexterms%</code> is true
+        (<xref linkend="indexing-shown"/>). The application's switch
+        gives the engine that definition as an argument,
+        <option>-V</option> and the form, kept in
+        <constant>TERMS_SHOWN</constant> of
+        <filename>app/page/local.mjs</filename>: it is put into
+        <property>more</property> of the editor and taken out by
+        comparing with those two strings, and the document is set
+        whole. No file changes. Four things in that code are easy to
+        lose:</para>
+      <itemizedlist>
+        <listitem>
+          <para>The PDF is written as the stylesheet says: the page
+            takes the arguments out for
+            <methodname>Editor.pdf</methodname> and puts them back,
+            and calls <methodname>Editor.fresh</methodname> before,
+            because a stale document would otherwise be set with
+            the arguments found at that moment.</para>
+        </listitem>
+        <listitem>
+          <para>An error of the engine is caught inside the view's
+            turn, and the document set again with the arguments it
+            had. Thrown out of the turn, the page would take it for
+            a command the stylesheet does not set and take the
+            author's last command back (<xref
+            linkend="dev-editor-unset"/>).</para>
+        </listitem>
+        <listitem>
+          <para><literal>sheet_setting</literal> is true around it,
+            so that the setting is not told as a change of the
+            document.</para>
+        </listitem>
+        <listitem>
+          <para>Whether the terms are a whole is asked again after
+            the pages were set
+            (<methodname>Editor.whole_unless_shown</methodname>):
+            shown, a term is none, and the caret goes into its
+            parts.</para>
+        </listitem>
+      </itemizedlist>
+      <para><filename>tests/web/terms.mjs</filename> works the
+        switch as the page does, with a stylesheet that knows the
+        parameter: shown, a term is no whole and what is typed into
+        a part stands there; switched off, it is a whole again and
+        the file is the file it was. The four points above are the
+        page's and are held only where the application is driven in
+        a browser (<xref linkend="dev-testing"/>).</para>
+    </section>
+
+    <section xml:id="dev-index-same-object">
+      <title>The Index Is the Same Object While No Term Is Another</title>
+      <para><indexterm><primary><methodname>Terms.index</methodname></primary></indexterm><methodname>Terms.read</methodname> asks the core for every
+        term and its text each time, which costs milliseconds in a
+        book with two thousand terms, and compares what it got, the
+        nodes with the texts, with what it got last. Where nothing
+        differs it answers the array of terms it answered before,
+        and <methodname>Terms.index</methodname> then answers the
+        index it made of that array. Whoever shows the index
+        compares by identity: the panel makes its list anew only
+        where <literal>next !== index</literal>.</para>
+      <para>Two things follow. A caller must not change an index or
+        its terms: the next caller gets the same objects. And a
+        line number is good only for the index it was taken from;
+        the commands take the index with the line
+        (<literal>terms.reword(index, line, ...)</literal>) and read
+        the terms from it, and
+        <methodname>Terms.unindexed</methodname> refuses an index
+        that has another number of terms than the document.
+        <filename>tests/web/terms.mjs</filename> holds that asking
+        again with no term changed gives the same index, and
+        <filename>tests/web/index.mjs</filename> that a panel that
+        is not seen is not made anew.</para>
+    </section>
+
+    <section xml:id="dev-index-behind">
+      <title>The Panel Reads Behind the Commands, a Moment After the Hand Rests, and Only While It Is Seen</title>
+      <para><indexterm><primary>index (how it is made)</primary><secondary>read behind the commands</secondary></indexterm>What the page tells after a command runs inside the view's
+        turn (<xref linkend="dev-view-told"/>), under the key. The
+        panel's function there starts a timer and nothing else:
+        120 ms where only the caret moved, 300 ms where the document
+        changed, told apart by a stamp of the editor's three
+        counters (<function>stamp_now</function>:
+        <property>settings</property>,
+        <property>keys</property>, <property>changes</property>).
+        When the timer fires, <function>look</function> is put
+        behind whatever the view is doing: it is chained to
+        <property>busy</property> of the view without
+        <methodname>View.run</methodname>, so nothing is told of it
+        and it cannot start itself again. It asks nothing while
+        neither the panel is seen nor a card is open.</para>
+      <para>A command is the other case and goes through
+        <methodname>View.run</methodname>: a card's commit, a
+        command of a line, <function>go</function>. A reading put
+        into <methodname>View.run</methodname> would be told as a
+        command and read again without end; a command chained
+        behind <property>busy</property> would change the document
+        and tell nobody. <filename>tests/web/index.mjs</filename>
+        has a view of its own that runs one command after the other
+        and tells of each, and holds at its end that nothing went
+        wrong in a turn.</para>
+    </section>
+
+    <section xml:id="dev-index-rows">
+      <title>What the Panel Keeps Across a Reading Is Kept by Texts, Never by a Number or an Element of the Page</title>
+      <para>The list is made anew whenever the index is another, and
+        under an open card too. Three things rely on that being
+        harmless. A row is made of its line when the list is made
+        and holds only the number of the line
+        (<tag class="attribute">data-line</tag>); the mark of the
+        line the caret is at and the mark of the arrow keys are put
+        on by that number after every making. Where a line went to
+        last, so that a click again goes to the next of its places,
+        is kept in <literal>stops_at</literal> by what the line is
+        filed under (<function>key_of</function>), not by its
+        number, which is another as soon as an entry comes in before
+        it. And the anchor of a card that a row's button opens is
+        the point where the button was, taken when the card opens:
+        the button itself is gone with the next reading.</para>
+      <para>The walk keeps the same way: its line by the texts it is
+        filed under, found again in every new index, and its row by
+        the <property>key</property> of the place.</para>
+    </section>
+
+    <section xml:id="dev-index-units">
+      <title>The Places of the Walk Are Counted as the Core Writes, and Are Good Only for the Text They Were Read From</title>
+      <para><indexterm><primary>where else it stands (the walk)</primary><secondary>counting units</secondary></indexterm><function>paragraphs_in</function> is a scanner over the
+        text <methodname>Core.xml</methodname> answers, and it turns
+        offsets of that text into places of the document. So its
+        counting is the writer's (<xref linkend="dev-core-xml"/>). A
+        unit of a holder's content is a character of its own text or
+        an element in it. The core writes the two characters of a
+        line end of the file as one line feed, which is therefore
+        two units; a character beyond the first plane is two code
+        units of the string and one unit; a carriage return or a
+        line feed alone is written as a numbered reference and is
+        one unit (<function>units_of</function>). The scanner knows
+        the three references of text the core writes and those two
+        numbered ones, and tags whose attributes stand between
+        double quotes; a tag written otherwise it refuses with an
+        error. A change to how <methodname>Core.xml</methodname>
+        writes text is not refused: the places are then a unit off
+        behind the first line end, and nothing says so.</para>
+      <para>The elements are found again by number:
+        <methodname>Core.element_node</methodname> of a frame's
+        index, and <methodname>Terms.#node</methodname> holds the
+        node against the frame's name and units. A place is good
+        only for the text it was read from.
+        <methodname>Terms.#paragraphs</methodname> keeps the text
+        with the paragraphs and reads again only where the core
+        writes another, and <methodname>Terms.unindexed_take</methodname>
+        refuses a place where it does.</para>
+      <para><filename>tests/web/filing.mjs</filename> selects a
+        place in a paragraph that is broken into lines in its file
+        and holds the text selected;
+        <filename>tests/web/terms.mjs</filename> lays a term at a
+        place, holds that a place read before is refused then, and
+        that read anew the others are as they were.</para>
+    </section>
+
+    <section xml:id="dev-index-walk-list">
+      <title>The List of Places Is the Panel's While It Walks, and Follows the Document</title>
+      <para><indexterm><primary>where else it stands (the walk)</primary><secondary>the list follows the document</secondary></indexterm>While a walk is open, <function>look</function> calls
+        <function>walk_look</function> wherever the stamp is another
+        than the walk's or the editor's pages are stale, and the
+        list is read anew. A place that got its term another way is
+        gone, one whose term was taken back is there again. Four
+        things keep that from being felt:</para>
+      <itemizedlist>
+        <listitem>
+          <para>The walk stays at the place it was at where that is
+            still one, by its key; else at the first of those that
+            followed it.</para>
+        </listitem>
+        <listitem>
+          <para>How many were indexed is counted from the document:
+            what <methodname>Terms.unindexed</methodname> says is
+            indexed now, less what it said when the walk began
+            (<literal>got.indexed - walk.began</literal>). A counter
+            of its own would not take one back when the author takes
+            a term back.</para>
+        </listitem>
+        <listitem>
+          <para>The rows are made anew, and the row that had the
+            keys is gone with them: where the keys were in the list,
+            they are given to the row that is marked now. Without
+            it the arrow keys stop after the first place
+            indexed.</para>
+        </listitem>
+        <listitem>
+          <para><function>walk_to</function> selects the words with
+            <methodname>Editor.select_between</methodname>, which
+            answers false for a place that is none any more; it
+            then reads anew and goes once more.</para>
+        </listitem>
+      </itemizedlist>
+      <para><filename>tests/web/index.mjs</filename> walks a list,
+        indexes a place with the key and one with the button of its
+        row, takes one back, and holds the count, the row marked and
+        the element that has the keys after each.</para>
+    </section>
+
+    <section xml:id="dev-index-field">
+      <title>A Field of the Card Lays Only the Element That Was Chosen</title>
+      <para><indexterm><primary>card of an index term</primary></indexterm>Beside a part the card shows the element its name is marked
+        up with. That choice shows three different things: what the
+        part has, what an entry of the same wording has, or what
+        the author set by hand. <function>touched</function> says
+        whether it was set by hand, or taken along from the text,
+        which counts as chosen; <function>form</function> is the
+        part whose way of writing the choice shows. When the card
+        is committed, a part gets its runs in this order: the
+        element chosen by hand; else, where the text is as it was,
+        nothing, so that <classname>Terms</classname> keeps the part
+        as it is written; else the runs of the entry that has the
+        new text at this level; else the runs of the form, or the
+        wording in the form's way
+        (<function>runs_like</function>).</para>
+      <para>The trap is a field that shows an element and lays it
+        though nobody chose it: a part written in several runs shows
+        <guilabel>as written</guilabel> and must stay so, and an
+        entry typed out letter by letter must be written as that
+        entry is, not as the choice stood before. A new field, or a
+        new use of <function>field</function>, asks
+        <function>touched</function> before it takes
+        <function>mark</function>, as the command for another
+        wording does. <filename>tests/web/index.mjs</filename> goes
+        through a name taken along from the text, an entry taken
+        from those offered, an element taken off, and a term typed
+        over that keeps its element.</para>
+    </section>
+
+    <section xml:id="dev-index-names">
+      <title>An Element Marks a Name Up Only Where It Is in a Fixed List and the Document Type Takes It in a Primary</title>
+      <para><indexterm><primary><constant>NAMES</constant></primary></indexterm><constant>NAMES</constant> of
+        <filename>web/filing.mjs</filename> lists the elements a
+        name is marked up with in a text and in its index.
+        <methodname>Terms.able</methodname> answers as
+        <property>names</property> those of the list that the
+        declaration of <tag>primary</tag> holds. Both conditions are
+        needed: the list alone would offer an element the document
+        type refuses in a part, and the declaration alone would
+        offer <tag>emphasis</tag>. In the fixture's document type a
+        <tag>primary</tag> takes <tag>option</tag> and
+        <tag>literal</tag>, so <tag>code</tag> is no name there and
+        is one in DocBook.</para>
+      <para>With the caret in such an element,
+        <methodname>Terms.here</methodname> answers the whole name
+        as the text, its element as <property>mark</property>, and
+        as the place the unit before that element in its parent: a
+        term does not stand inside the name. With a piece of the
+        name selected it answers that piece and a place in the
+        element, and <methodname>Terms.#place</methodname> then
+        goes up. The walk does the same for a name it finds
+        (<property>at</property> of a place). The script has the
+        same list, and a name added to one is added to the other
+        (<xref linkend="dev-index-where-rule"/>).</para>
+    </section>
+
+    <section xml:id="dev-index-standin">
+      <title>The Panel's Test Has a Page of Its Own, With Only What the Panel Uses</title>
+      <para><indexterm><primary><filename>tests/web/index.mjs</filename></primary></indexterm><filename>tests/web/index.mjs</filename> runs the panel
+        under node over elements that are no browser's: a class
+        with attributes, children, listeners and a text, events
+        that go down and up the tree as a page tells them, focus
+        and blur, and a global <literal>Option</literal>. It is not
+        the stand-in of the other tests (<xref
+        linkend="dev-testing"/>). A method of the DOM that the
+        panel newly uses is added to that class, or the test fails
+        in a place that has nothing to do with the change. And what
+        only a browser decides, where a card is put, which element
+        scrolls, is not held there at all.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-index-tests">
+    <title>The Tests</title>
+    <para><indexterm><primary><filename>tests/web/filing.mjs</filename></primary></indexterm><indexterm><primary><filename>tests/web/terms.mjs</filename></primary></indexterm>Three tests of <filename>tests/web.sh</filename> hold the
+      piece (<xref linkend="dev-testing"/> for the suite):</para>
+    <variablelist>
+      <varlistentry>
+        <term><filename>tests/web/filing.mjs</filename></term>
+        <listitem>
+          <para>A key by itself; the index against the pages the
+            stylesheets set, and against the script; the nine
+            measures, and the script saying the same; what answers
+            to something typed; the forms of a word; the places of
+            an entry, and the script saying the same. The parts with
+            the script are SKIPPED by name without a python3.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tests/web/terms.mjs</filename></term>
+        <listitem>
+          <para>Every command of <classname>Terms</classname>, run
+            four times: with the fixture's document type, which
+            names a term by <tag class="attribute">id</tag>, and
+            with <filename>docbook/dazy.dtd</filename>, each with an
+            engine that sets anew and one that keeps. After each
+            command the document is valid, is written as its file,
+            is read by a second core as the same document, and the
+            file's pages are the pages shown; and each is taken
+            back with one step.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tests/web/index.mjs</filename></term>
+        <listitem>
+          <para>The panel and the card over the stand-in page: the
+            list, the box, a line gone to, each command of a line,
+            a term made and changed in the card, the walk.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>One of them is run by itself against pieces that were
+      built once (<xref linkend="dev-building"/>): the directory
+      <filename>web/build.sh</filename> wrote, and the engine's.</para>
+    <programlisting language="sh">web/build.sh ~/core
+node --no-warnings tests/web/filing.mjs ~/core "$DAZZLE_WEB" docbook tools/index.py python3
+node --no-warnings tests/web/terms.mjs ~/core "$DAZZLE_WEB" tests/data app/handles/docbook.json kept docbook/dazy.dtd
+node --no-warnings tests/web/index.mjs ~/core "$DAZZLE_WEB" tests/data app/handles/docbook.json</programlisting>
+    <para>The last two arguments of the second line are the two
+      choices; without them the fixture's document type and an
+      engine that sets anew are taken. Each test ends with one
+      line:</para>
+    <screen>dazy-filing: PASS (58 checks: ...)
+dazy-terms: PASS (434 checks, 72 rounds, DocBook as it is declared, an engine that keeps: ...)
+dazy-index: PASS (95 checks: ...)</screen>
+    <para>The script is tried on the book itself, whose chapters are
+      a text with some thousand index terms:</para>
+    <programlisting language="sh">python3 tools/index.py --wrong book/chapters
+python3 tools/index.py --where 'index terms' book/chapters</programlisting>
+    <para>What the tests do not hold is what only a browser shows:
+      where a card is put and that it stays in the window, the list
+      scrolled to the row that is marked, the page brought into
+      sight at the caret, the keys
+      <keycap>Alt</keycap>+<keycap>Shift</keycap>+<keycap>X</keycap>
+      and <keycap>Alt</keycap>+<keycap>Shift</keycap>+<keycap>I</keycap>,
+      and the four points of <xref linkend="dev-index-switch"/>.
+      Those are looked at in the application, driven in a browser
+      without a window.</para>
+  </section>
+</chapter>

@@ -7,7 +7,12 @@
 # tests/outfit.mjs, which starts it at directories without anything -- the
 # outfit for DocBook laid there, held against a newer one, an empty book
 # begun (SKIPPED by name where the build has no outfit: a file of it
-# changed and its stamp did not).
+# changed and its stamp did not); and tests/help.mjs, which holds the
+# handbooks the build laid beside the page -- the table of "where one is ->
+# which page" against the books of this tree and against those pages, the
+# program handing them out, a page without them, a second language (what
+# needs the handbooks SKIPPED by name where the build has none:
+# DAZY_HELP=no builds without them, a few seconds sooner).
 # What the program keeps for the user it keeps in a directory of the test
 # (XDG_CONFIG_HOME), never in the user's own.
 #
@@ -47,7 +52,8 @@ if [ -n "${DAZY_APP:-}" ]; then
   if [ -z "$APP" ] || [ ! -f "$APP/page/index.html" ]; then echo "dazy-app: FAIL ($DAZY_APP is no application: no page/index.html)"; exit 1; fi
 else
   APP="$WORK/app"
-  app/build.sh "$APP" "$SCALY" > "$WORK/build.log" 2>&1
+  # (the handbooks are set by the node the tests run under, where no DAZZLE names a program)
+  NODE="$NODE" app/build.sh "$APP" "$SCALY" > "$WORK/build.log" 2>&1
   rc=$?
   if [ "$rc" -eq 3 ]; then echo "dazy-app: SKIP (no wasi-sdk: set WASI_SDK)"; exit 0; fi
   if [ "$rc" -ne 0 ]; then echo "dazy-app: FAIL (build)"; tail -8 "$WORK/build.log"; exit 1; fi
@@ -106,4 +112,6 @@ app=$?
 open=$?
 "$NODE" --no-warnings tests/outfit.mjs "$APP" "$WORK/outfit"
 outfit=$?
-[ "$app" -eq 0 ] && [ "$open" -eq 0 ] && [ "$outfit" -eq 0 ]
+"$NODE" --no-warnings tests/help.mjs "$APP" "$WORK/help"
+help=$?
+[ "$app" -eq 0 ] && [ "$open" -eq 0 ] && [ "$outfit" -eq 0 ] && [ "$help" -eq 0 ]

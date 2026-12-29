@@ -1,0 +1,1201 @@
+<chapter xml:id="dev-print">
+  <title>The Stylesheets for Print</title>
+  <para><indexterm significance="preferred"><primary><filename>docbook/dsssl/dazy.dsl</filename></primary></indexterm>The stylesheets in <filename>docbook/dsssl/</filename> set
+    DocBook to pages: a PDF, and the pages the editor shows, which are
+    the same pages. They are DSSSL, written new for the engine of dazzle
+    and for a page that is edited, and that second purpose shapes nearly
+    every rule in them. This chapter says how the files divide the work,
+    how a rule is written, and what must hold when one is changed. Most
+    of what must hold is a trap: something the obvious way of writing a
+    rule runs into, in SGML, in the language, in the engine, or in the
+    editor that reads the pages.</para>
+  <para>What the stylesheets do, parameter by parameter, is their
+    README, <filename>docbook/dsssl/README.md</filename>, and for a user
+    <xref linkend="pages"/>, <xref linkend="parameters"/> and
+    <xref linkend="adapting"/>. Nothing of that is repeated here. The
+    language and the engine are dazzle's and have a book of their own,
+    The dazzle Book; where a trap is the engine's, this chapter says what
+    a writer of these stylesheets must know and names the place
+    there.</para>
+
+  <section xml:id="dev-print-files">
+    <title>How the Files Divide the Work</title>
+    <para><indexterm><primary>print stylesheets</primary><secondary>files</secondary></indexterm><filename>docbook/dsssl/dazy.dsl</filename> is the stylesheet one
+      names to the engine. It is an SGML document with one specification,
+      <literal>dazy</literal>, and holds almost no rule itself: its
+      document type declaration names thirty files as entities, and its
+      body is the references to them, one after the other. Before the
+      first it declares what the engine has beyond the standard and the
+      stylesheets use everywhere (the characteristics by which a long
+      name is broken, the two procedures for the head of a front and of
+      a first page). The files then come in four groups:</para>
+    <variablelist>
+      <varlistentry>
+        <term>What a rule is written with</term>
+        <listitem>
+          <para><filename>docbook/dsssl/param.dsl</filename>, every
+            parameter with its comment;
+            <filename>docbook/dsssl/lib.dsl</filename>, small procedures
+            on nodes, strings and lengths;
+            <filename>docbook/dsssl/names.dsl</filename>, the three lists
+            made from the document type
+            (<xref linkend="dev-dtd-names"/>); the words the stylesheets
+            write, by language (<filename>docbook/dsssl/text.dsl</filename>
+            and one file a language).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>What a document is, asked and not set</term>
+        <listitem>
+          <para><filename>docbook/dsssl/labels.dsl</filename>,
+            <filename>docbook/dsssl/numbers.dsl</filename>,
+            <filename>docbook/dsssl/structure.dsl</filename>,
+            <filename>docbook/dsssl/references.dsl</filename> and
+            <filename>docbook/dsssl/filing.dsl</filename>: what an
+            element is called and counted as, what a reference says, the
+            entries of an index in their order. No flow object for a
+            page is made in them. These and the group above are read by
+            the stylesheets for HTML too
+            (<xref linkend="dev-html-shared"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The rules, by subject</term>
+        <listitem>
+          <para>From <filename>docbook/dsssl/pages.dsl</filename> (page
+            sequences, the <literal>root</literal> rule) through title
+            pages, books, contents, sections, blocks, lists, listings,
+            tables, what stands in a line, links, pictures, mathematics,
+            synopses, the index and bibliographies. The README has the
+            table of them.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>The last rule</term>
+        <listitem>
+          <para><filename>docbook/dsssl/others.dsl</filename>, read last:
+            the <literal>default</literal> rule for an element no rule
+            was written for.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>The order matters in one way only: a definition that is
+      evaluated when it is read, a <code>define</code> of a value and not
+      of a procedure, needs what it names to stand before it. The
+      parameters are therefore first, and <code>%link-color%</code>,
+      which is made of a parameter, is in the library behind
+      them.</para>
+    <para><indexterm><primary><filename>docbook/dsssl/scaly.dsl</filename></primary></indexterm>Two more documents, <filename>docbook/dsssl/scaly.dsl</filename>
+      and <filename>docbook/dsssl/standard.dsl</filename>, are
+      stylesheets <emphasis>over</emphasis> the main one, as a book's own
+      is: they use the specification and say again a few parameters, a
+      procedure and some rules. They are in the outfit as examples and in
+      the tests as the proof that the main stylesheet can be built
+      on.</para>
+  </section>
+
+  <section xml:id="dev-print-rule">
+    <title>How a Rule Is Written</title>
+    <para><indexterm><primary><function>text-paragraph</function></primary></indexterm><indexterm><primary><function>gentext</function></primary></indexterm><indexterm><primary><function>linked</function></primary></indexterm><indexterm><primary>print stylesheets</primary><secondary>how a rule is written</secondary></indexterm>The rule for a paragraph is one line, and what it calls shows
+      the pattern of all of them:</para>
+    <programlisting language="dsssl">(element para (text-paragraph))
+
+(define (text-paragraph)
+  (in-language (text-paragraph-itself)))</programlisting>
+    <para><function>text-paragraph-itself</function> looks at where the
+      paragraph stands. Where it begins the item of a list it makes the
+      paragraph with the item's mark before the text
+      (<function>item-paragraph</function>); in a
+      <tag>formalpara</tag> it puts the title into the same paragraph, in
+      a mode; else it makes a plain paragraph with the spaces the
+      parameters say, and asks <function>leads-to-display?</function>
+      whether to stay with what follows. Four habits are in
+      this:</para>
+    <itemizedlist>
+      <listitem>
+        <para>The element that takes the text makes the paragraph. The
+          list item makes none; its mark is set by its first paragraph.
+          <xref linkend="dev-print-own-paragraph"/> says why.</para>
+      </listitem>
+      <listitem>
+        <para>A rule is a call of a procedure with a name, so that a
+          stylesheet over this one can say the procedure again without
+          copying the rule, and so that several elements share it
+          (<tag>simpara</tag> has the same line).</para>
+      </listitem>
+      <listitem>
+        <para>What an element is called, its number and its label, is
+          asked of where it stands
+          (<function>label-of</function>,
+          <function>heading-prefix</function>,
+          <function>chapter-number</function>), never kept from a walk
+          over the document. The editor sets a changed element by itself,
+          with the pages around it kept (<xref linkend="dev-engine"/>);
+          a number that came from a counter carried along would be wrong
+          on every page that was not set again.</para>
+      </listitem>
+      <listitem>
+        <para>A word the stylesheet writes comes from
+          <function>gentext</function> with a key and the node, so it is
+          in the language of the element; a size or a space comes from a
+          parameter.</para>
+      </listitem>
+    </itemizedlist>
+    <para>An element in a line goes through <function>linked</function>,
+      which lays the link its attributes ask for around it and says its
+      language; a name in the typewriter face goes through
+      <function>mono</function> or one of its kin
+      (<xref linkend="dev-print-name-procedures"/>). An element nobody
+      wrote a rule for reaches the <literal>default</literal> rule and is
+      set by the lists made from the document type.</para>
+
+    <section xml:id="dev-print-lines">
+      <title>Lines the Stylesheet Writes</title>
+      <para><indexterm significance="preferred"><primary>lines the stylesheet writes</primary></indexterm>Some lines are nobody's text: the word "Note" over a note
+        without a title, the heading of the contents, the mark of an item
+        that begins with a listing. Each kind is made in a mode of its
+        own that has one <literal>default</literal> rule, and the element
+        the line belongs to is processed in that mode:</para>
+      <programlisting language="dsssl">(mode word
+  (default (admonition-word (current-node))))
+
+;; ... in the rule of a note:
+(with-mode word (process-node-list nd))</programlisting>
+      <para>The modes of this kind are <literal>word</literal>,
+        <literal>heading</literal>, <literal>mark-alone</literal>,
+        <literal>contents-heading</literal>,
+        <literal>contents-line</literal>,
+        <literal>titles-heading</literal>,
+        <literal>titles-line</literal>,
+        <literal>line-numbers</literal>, <literal>line-marks</literal>,
+        <literal>index-made</literal>, <literal>link-note</literal>,
+        <literal>verso-again</literal> and
+        <literal>set-over</literal>. The procedure the default rule
+        calls is the place where a stylesheet over this one changes the
+        line. <xref linkend="dev-print-no-paragraph"/> is the reason for
+        the detour.</para>
+    </section>
+
+    <section xml:id="dev-print-again">
+      <title>A Text Shown Again</title>
+      <para><indexterm><primary><function>title-again</function></primary></indexterm><indexterm significance="preferred"><primary>text shown again</primary></indexterm>A title stands in its place and again in the contents, in a
+        running head, in a reference. The second showing goes through the
+        mode <literal>again</literal>
+        (<filename>docbook/dsssl/labels.dsl</filename>), reached by
+        <function>title-again</function> and
+        <function>short-title-again</function>. In that mode a title is
+        its content, a footnote, an index term, an anchor and a remark
+        are nothing, and a reference is a short text that resolves
+        nothing further. <xref linkend="dev-print-again-rule"/> says what
+        each of these prevents.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-print-sgml">
+    <title>What Must Hold: SGML Reads the File First</title>
+    <para>A stylesheet is an SGML document, and the files taken in as
+      entities are part of it. The parser reads all of it before the
+      first expression is read as an expression. The dazzle Book has
+      this under "Traps" in its chapter "Writing Stylesheets in an
+      Editor"; what follows is what it means in these files.</para>
+
+    <section xml:id="dev-print-sgml-markup">
+      <title>A Less-Than Sign Before a Letter Is Markup, in a String and in a Comment Too</title>
+      <para><indexterm><primary>traps of the stylesheets</primary><secondary>markup where none was meant</secondary></indexterm>A less-than sign followed by a letter, an exclamation mark,
+        a question mark or a slash begins a tag, a declaration, a
+        processing instruction or an end tag; an ampersand followed by a
+        letter or a number sign begins a reference. Scheme's quotation
+        marks and its semicolon mean nothing to the parser. So:</para>
+      <itemizedlist>
+        <listitem>
+          <para>A string that holds the beginning of a comment,
+            <literal>"&lt;!--"</literal>, begins one. If two hyphens
+            follow somewhere, the comment ends there, and everything
+            between is gone <emphasis>without a message</emphasis>: rules
+            that were in the file are simply not there.</para>
+        </listitem>
+        <listitem>
+          <para>The name of an element behind a less-than sign in a
+            <literal>;;</literal> comment is a start tag. The engine says
+            <computeroutput>element "TIDES" undefined</computeroutput> at
+            a line that holds only a remark about tides.</para>
+        </listitem>
+        <listitem>
+          <para>The standard's procedures that compare texts and
+            characters by "less than", <code>string&lt;?</code> and
+            <code>char&lt;?</code>, end in a less-than sign and a
+            question mark, which begins a processing instruction. The
+            rest of the file is its content; the message, where one
+            comes, is <computeroutput>unexpected end of
+            file</computeroutput> or <computeroutput>entity end not
+            allowed in processing instruction</computeroutput>, far from
+            the cause.</para>
+        </listitem>
+        <listitem>
+          <para>The comment at the head of a file that is itself a
+            document (<filename>docbook/dsssl/dazy.dsl</filename>) is an
+            SGML comment: no two hyphens in it.</para>
+        </listitem>
+      </itemizedlist>
+      <para>Such a character is written by its number,
+        <literal>\U-003C;</literal> in a string and
+        <literal>#\U-003C</literal> as a character, as
+        <filename>docbook/dsssl/text.dsl</filename> writes the angle
+        brackets around a tag. Held by
+        <filename>docbook/tests/run.sh</filename>, which searches every
+        file that is not itself a document for a less-than sign before a
+        letter, <literal>!</literal>, <literal>?</literal> or
+        <literal>/</literal> and for an ampersand before a letter or a
+        number sign, and fails with the first three places.</para>
+    </section>
+
+    <section xml:id="dev-print-sgml-ascii">
+      <title>The Files Are ASCII</title>
+      <para>The engine reads a stylesheet in the encoding its environment
+        names (<envar>SP_ENCODING</envar>), and a book is set on machines
+        that name different ones. A
+        character beyond ASCII in a stylesheet is then one character
+        here and two wrong ones there. Every such character is written
+        by its number: <literal>\U-2014;</literal> in a string,
+        <literal>#\U-00AC</literal> as a character. The same test reads
+        every byte of every file.</para>
+    </section>
+
+    <section xml:id="dev-print-sgml-declaration">
+      <title>The SGML Declaration for XML Is Never the Stylesheet's</title>
+      <para>The declaration that makes the parser read XML is named on
+        the command line as a file before the document, and in no
+        catalogue. A catalogue's <literal>SGMLDECL</literal> is given to
+        the stylesheet too, which then fails at its first element. This
+        is a rule of the outfit and has its section there:
+        <xref linkend="dev-outfit-catalogue"/>.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-print-names">
+    <title>What Must Hold: Names and What They Hide</title>
+
+    <section xml:id="dev-print-names-class">
+      <title>A Procedure Is Not Named Like a Flow Object Class</title>
+      <para><indexterm><primary>traps of the stylesheets</primary><secondary>names that hide</secondary></indexterm>A definition named <literal>paragraph</literal>,
+        <literal>table</literal>, <literal>rule</literal> or
+        <literal>box</literal> hides the class of that name. The engine
+        then says at the next <code>(make paragraph …)</code> that
+        <computeroutput>"paragraph" is not the name of any flow object
+        class</computeroutput>, at a line that was right yesterday. The
+        procedures of these files are named for what they make of an
+        element (<function>text-paragraph</function>,
+        <function>item-paragraph</function>,
+        <function>bare-cell</function>).</para>
+    </section>
+
+    <section xml:id="dev-print-names-hide">
+      <title>A Variable Named Like a Procedure Hides It</title>
+      <para>A <code>let</code> that binds <literal>list</literal> and
+        then calls <code>(list …)</code> in its body calls a string:
+        <computeroutput>call of non-function object</computeroutput>. The
+        names that invite this are the short ones of the standard:
+        <literal>list</literal>, <literal>length</literal>,
+        <literal>string</literal>, <literal>data</literal>,
+        <literal>children</literal>. And <literal>style</literal> cannot
+        be a variable at all, it is a keyword of the language:
+        <computeroutput>syntactic keyword "style" used as
+        variable</computeroutput>.</para>
+    </section>
+
+    <section xml:id="dev-print-names-letstar">
+      <title>A Name Is Bound Once in a <code>let*</code></title>
+      <para>In this engine a <code>let*</code> that binds one name twice
+        does not shadow the first binding with the second: the body sees
+        the first value and the second is lost, without a message.</para>
+      <programlisting language="dsssl">(let* ((name "first")
+       (name (string-append name "-second")))
+  (literal name))                       ; sets "first"</programlisting>
+      <para>The habit of refining a value step by step under one name
+        therefore needs a new name for each step. Nothing holds the rule but reading.</para>
+    </section>
+
+    <section xml:id="dev-print-names-rest">
+      <title>More Arguments Are <code>#!rest</code>, and Optional Ones <code>#!optional</code></title>
+      <para>The dotted form of Scheme for a procedure that takes any
+        number of arguments is not read:
+        <computeroutput>unexpected token "."</computeroutput>, and then
+        the procedure is undefined wherever it is called. DSSSL writes
+        <code>(define (h name atts #!rest content) …)</code>, and
+        <code>#!optional</code> with a default in parentheses for an
+        argument that may be left out, as
+        <function>attr</function> has it for the node.</para>
+    </section>
+
+    <section xml:id="dev-print-names-language">
+      <title>Capitals and the Order of Texts Need a Language the Stylesheet Has Not</title>
+      <para><indexterm><primary><function>in-capitals</function></primary></indexterm><indexterm><primary>traps of the stylesheets</primary><secondary>no current language</secondary></indexterm>The standard's procedures that turn a letter into its capital
+        or its small form (<code>char-upcase</code>,
+        <code>char-downcase</code>), and those that say which of two
+        texts comes first, work by a language a stylesheet has
+        defined. These
+        stylesheets define none, and the engine stops with
+        <computeroutput>no current language</computeroutput> (The dazzle
+        Book, appendix "Messages"). A language of the system is not to
+        be had either: the external procedure <code>language</code>
+        answers <literal>#f</literal> in this engine for any language
+        and country, and <code>declare-default-language</code> refuses
+        that. What the engine does take is a language the stylesheet
+        writes out itself (<code>define-language</code> with its pairs
+        of small letters and capitals): a table by another name. So
+        the stylesheets carry what they
+        need as tables: <code>%capitals%</code> with
+        <function>in-capitals</function> in
+        <filename>docbook/dsssl/text.dsl</filename>, and for the index a
+        whole alphabet, <code>%index-alphabet%</code> in
+        <filename>docbook/dsssl/filing.dsl</filename>, by which
+        <function>filing-key</function> turns a text into numbers that
+        can be compared.</para>
+    </section>
+
+    <section xml:id="dev-print-names-root">
+      <title>The <literal>root</literal> Rule Asks for the Document Element</title>
+      <para>In the <literal>root</literal> rule
+        <code>(children (current-node))</code> is an empty list in this
+        engine. The rule that wants to look at the document before it
+        decides how to page it asks for the property:</para>
+      <programlisting language="dsssl">(node-property 'document-element (current-node) default: (empty-node-list))</programlisting>
+      <para><code>(process-children)</code> works in the root rule as
+        everywhere. Both stylesheets, for print and for HTML, begin their
+        root rule with that line.</para>
+    </section>
+
+    <section xml:id="dev-print-names-external">
+      <title>An Extension of the Engine Is Asked For, and Called Through <code>apply</code></title>
+      <para><indexterm><primary><code>%copies-media%</code></primary></indexterm>What an engine has beyond the standard is not there in an
+        older engine, and a copy of the outfit meets older engines. The
+        standard's way to ask is an external procedure: its definition is
+        <literal>#f</literal> in an engine that has not got it. But the
+        obvious guard does not guard:</para>
+      <programlisting language="dsssl">(define known?
+  (external-procedure "UNREGISTERED::Dazzle//Procedure::flow-object-class?"))
+
+(and known? (known? "…"))                    ; an error in an engine without it
+(if known? (apply known? (list "…")) #f)     ; none</programlisting>
+      <para>An engine without the procedure says <computeroutput>call of
+        non-function object "#f"</computeroutput> of the first form,
+        though the <code>and</code> never lets the call be reached: it
+        looks at the call of a name it knows to be no procedure when it
+        reads the expression. Through <code>apply</code> the call is
+        looked at only when it is made.
+        <code>%copies-media%</code> in
+        <filename>docbook/dsssl/html-media.dsl</filename> is written so;
+        a new question to the engine is written the same way, and what
+        depends on the answer is skipped by name in the tests with an
+        engine that says no.</para>
+    </section>
+
+    <section xml:id="dev-print-own-names">
+      <title>Names a Book's Stylesheet Says Again Keep What They Take</title>
+      <para>A stylesheet over the outfit's says procedures again. Once a
+        name is known to be said again somewhere, its arguments are a
+        promise: <function>label-of</function>, <function>page?</function>,
+        <function>page-file</function>, <function>page-top</function>,
+        <function>division</function>, the lists of the title pages, and
+        the places made for the purpose, whose names begin and end with a
+        dollar sign (<code>$admon-graphic$</code>, and for the pages
+        of HTML <code>$html-under-title$</code>,
+        <code>$html-page-top$</code> and <code>$html-picture$</code> in
+        <filename>docbook/dsssl/html-param.dsl</filename>). A change that needs one more
+        argument makes a new procedure and has the old one call it. What
+        a book wants more is given a place of that kind among the
+        parameters, not a parameter named <literal>style</literal>.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-print-char">
+    <title>What Must Hold: Characteristics and What Is Inherited</title>
+
+    <section xml:id="dev-print-char-style">
+      <title>A <code>style</code> Takes Inherited Characteristics Only</title>
+      <para><indexterm><primary>traps of the stylesheets</primary><secondary>characteristics and inheritance</secondary></indexterm>A <code>style</code> expression bundles characteristics for
+        <code>use:</code>. It takes those that are inherited, the font
+        and its size, the indents, the line spacing; one that belongs to
+        a flow object alone is refused where the stylesheet is read:
+        <computeroutput>"space-before:" is not a valid keyword in a style
+        expression</computeroutput>. What is to be shared beyond that is
+        shared by a procedure that makes the flow object.</para>
+    </section>
+
+    <section xml:id="dev-print-char-inherited">
+      <title>What Asks an Inherited Value Is Called in the Value of a Characteristic</title>
+      <para>The procedures <code>inherited-start-indent</code>,
+        <code>inherited-font-size</code> and their kin have a meaning
+        only while the engine works out the value of a characteristic. A
+        procedure of one's own that calls one of them may be called
+        <emphasis>in</emphasis> such a value; called from a
+        <code>let</code> around the <code>make</code>, to keep the result
+        in a variable, it stops the engine: <computeroutput>procedure can
+        only be used in evaluation of characteristic
+        value</computeroutput>.</para>
+      <programlisting language="dsssl">(make display-group
+    column-set: (index-column-set (inherited-start-indent))  ; in the value
+  …)</programlisting>
+      <para>That is why <function>index-column-set</function> takes the
+        indent as an argument, and why the least count of letters before
+        the break of a name is written
+        <code>(name-least (inherited-hyphenation-remain-char-count))</code>
+        at each of the places that say it.</para>
+    </section>
+
+    <section xml:id="dev-print-char-footnote">
+      <title>A Footnote at the Foot Says Every Characteristic Anew</title>
+      <para><indexterm><primary><function>at-the-foot</function></primary></indexterm>A footnote that stands at the foot of its page is made where
+        it is called, by the flow object <literal>page-footnote</literal>,
+        and it inherits everything of that place: called in a heading it
+        would be large and heavy, in a link coloured, in an item indented.
+        <function>at-the-foot</function> in
+        <filename>docbook/dsssl/blocks.dsl</filename> therefore says the
+        indents, the quadding, the family, the size, the line spacing,
+        the weight, the posture and the colour, each of them, on a group
+        around the content; and the length of the line over the footnotes
+        on the <literal>page-footnote</literal> itself. A characteristic
+        newly used somewhere a footnote can be called from is added
+        there.</para>
+      <para>An engine without the flow object sets the content where it
+        is called and says nothing, so the tests want a newer one for
+        this: <filename>docbook/tests/sheets/more.py</filename> asks for
+        the footnotes at the feet of their pages.</para>
+    </section>
+
+    <section xml:id="dev-print-char-box">
+      <title>What Is in a Box Stands In by Its Own Indents and Spaces</title>
+      <para>A frame and a shade are a <literal>box</literal> that is
+        displayed. The box draws; it does not make room. The group in it
+        says <code>%frame-margin%</code> as its space before and after
+        and adds it to its indents (<function>framed</function>,
+        <function>shaded</function>). With no space of its own the
+        first line touches the frame at the top of a page.</para>
+    </section>
+
+    <section xml:id="dev-print-char-units">
+      <title>An <literal>em</literal> Is the Size of the Body, Wherever It Stands</title>
+      <para>The standard has no unit that follows the font. The library
+        defines one for convenience,
+        <code>(define-unit em %bf-size%)</code>, and it is a fixed
+        length: <literal>2em</literal> in a footnote or a heading is
+        twice the size of the body text, not of the footnote or the
+        heading. Where a length is to follow the font it stands in, it is
+        worked out: the indent of a broken line of a listing is
+        <code>%verbatim-wrap-indent%</code>, a count of characters,
+        multiplied by the listing's own size. And a stylesheet that does
+        not read the library has no such unit at all:
+        <computeroutput>quantity "em" undefined</computeroutput>.</para>
+    </section>
+
+    <section xml:id="dev-print-char-language">
+      <title>A Language Is a Symbol in Capitals, on a Group or a Sequence</title>
+      <para><indexterm><primary><function>in-language</function></primary></indexterm>The engine parts words by the characteristics
+        <code>language:</code> and <code>country:</code>, whose values
+        are symbols in capitals (<literal>'EN</literal>,
+        <literal>'US</literal>), and a document says
+        <literal>en-US</literal>. <function>language-symbol</function>
+        and <function>country-symbol</function> make one of the other,
+        through <function>in-capitals</function>
+        (<xref linkend="dev-print-names-language"/>). A block that says a
+        language of its own is wrapped in a group
+        (<function>in-language</function>), a piece of a line in a
+        sequence (<function>in-language-line</function>, which
+        <function>linked</function> calls, so that every element in a
+        line has it). A new rule for a block that may carry
+        <tag class="attribute">xml:lang</tag> goes through the
+        first.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-print-marks">
+    <title>What Must Hold: Paragraphs, Modes and the Places of an Editor</title>
+    <para>The editor reads the pages to know where the caret can stand
+      (<xref linkend="dev-geometry"/>). The engine tells it, for every
+      line, which element's paragraph the line is, and for every element
+      a mark where it begins. A stylesheet decides both by where it makes
+      its paragraphs. <xref linkend="adapting-keep"/> says these rules to
+      whoever adapts a stylesheet; here are the reasons and the
+      tests.</para>
+
+    <section xml:id="dev-print-own-paragraph">
+      <title>Every Element That Takes Text Makes Its Own Paragraph or Its Own Piece of a Line</title>
+      <para><indexterm><primary><filename>docbook/tests/sheets/places.py</filename></primary></indexterm><indexterm><primary>print stylesheets</primary><secondary>and the places of an editor</secondary></indexterm>The rule of an element that takes text ends in a
+        <literal>paragraph</literal> or, in a line, a
+        <literal>sequence</literal>, made in that rule and holding
+        <code>(process-children)</code>. A title is set by the rule for
+        <tag>title</tag>, which asks what it is the title of; it is not
+        set by the chapter's rule reaching into the title. Then every
+        character on a page is the document's where it stands, and an
+        element without content still has a place: the caret can be put
+        into a title that is empty yet.</para>
+      <para>Held by <filename>docbook/tests/sheets/places.py</filename>:
+        for each element in <code>%text-elements%</code> it sets the
+        generated document twice, as it is and with a text in every
+        element of that name, and asks the page description for a mark of
+        the empty one and for the characters of the filled one as that
+        element's own. What is on no page on purpose is listed in the
+        script with its reason (<constant>HIDDEN</constant>); anything
+        else without a place fails. A new element in a line that takes
+        text needs no rule to pass, the default rule gives it a
+        sequence.</para>
+    </section>
+
+    <section xml:id="dev-print-no-paragraph">
+      <title>An Element That Holds Paragraphs Makes None in Its Own Rule</title>
+      <para>A paragraph made in the rule of an element is, to the engine,
+        that element's paragraph, and the engine says so in the page
+        description: the mark of the element says a paragraph was made
+        for it. The editor then takes the element for a paragraph of the
+        page with everything in it, and a note that writes its word
+        "Note" this way is one block in which the caret steps over the
+        note's own paragraphs. The line is made in a mode instead
+        (<xref linkend="dev-print-lines"/>): a paragraph made while a
+        node is processed in a mode is a line of the page and nobody's
+        paragraph.</para>
+      <para>No test of the repository catches a new such rule: the
+        document is set, every text has its place, and the editor's test
+        types into paragraphs that are still there. The check is by
+        hand, and short. Set a document that uses the element with
+        <option>-t canvas</option> <option>--origins</option> and look at
+        the mark of the element among the <literal>marks</literal> of
+        its page: the fourth number is 1 where a paragraph was made for
+        it, and for an element that is not in
+        <code>%text-elements%</code> it must be 0.</para>
+    </section>
+
+    <section xml:id="dev-print-mode-default">
+      <title>In a Mode of One Default Rule, the Document's Own Is Processed Outside It</title>
+      <para>The <literal>default</literal> rule of such a mode catches
+        every node processed in the mode, the children too. A line the
+        stylesheet writes that holds something of the document must
+        leave the mode before it goes into the document. The mark of an
+        item is such a line, made in the mode
+        <literal>mark-alone</literal> where the item begins with a
+        listing, and a question may have a <tag>label</tag> of its own
+        that is to stand as the mark
+        (<function>item-mark</function>):</para>
+      <programlisting language="dsssl">(with-mode #f (process-node-list own))</programlisting>
+      <para>Without it the label is caught by the default rule and set
+        as the written line once more. The content of a footnote leaves
+        the mode the same way, since a footnote may be called from a
+        line that is set in one.</para>
+    </section>
+
+    <section xml:id="dev-print-again-rule">
+      <title>A Text Shown Again Resolves No Reference and Calls No Footnote</title>
+      <para>Three things go wrong where a title is shown again by
+        processing it as it is:</para>
+      <itemizedlist>
+        <listitem>
+          <para>A footnote in a title is called at every showing: once
+            in the chapter, once in the contents, once in every running
+            head. The mode <literal>again</literal> makes it nothing, and
+            every mode that shows a text again goes through it. In the
+            editor the damage is larger than a doubled note: the contents
+            call a footnote whose element is known only on the next whole
+            setting, and a click on such provisional pages lands
+            elsewhere.</para>
+        </listitem>
+        <listitem>
+          <para>A reference in a title whose target's title holds a
+            reference back is resolved for ever: <computeroutput>node
+            processing loop detected</computeroutput>. In the mode a
+            reference is <function>xref-text-short</function>, the label
+            and number of its target and no title.</para>
+        </listitem>
+        <listitem>
+          <para>An index term that is shown where it stands
+            (<code>%show-indexterms%</code>), an anchor and a remark
+            would stand in the contents too.</para>
+        </listitem>
+      </itemizedlist>
+      <para>A new rule that shows a title again uses
+        <function>title-again</function> or
+        <code>(with-mode again …)</code>, and a new element that must be
+        nothing there gets its line in the mode. Held by
+        <filename>docbook/tests/sheets/more.py</filename>, whose book has
+        a footnote in a title: it must be set once, at the foot of the
+        page of the heading, and not with the line of the contents.</para>
+    </section>
+
+    <section xml:id="dev-print-pages-end">
+      <title>A Sequence of Pages Whose End Is Open Ends With a Place That Leaves No Ink and Costs No Page</title>
+      <para><indexterm><primary><code>%set-nowhere%</code></primary></indexterm><indexterm><primary><function>open-end?</function></primary></indexterm><indexterm><primary><function>pages-end</function></primary></indexterm>The engine says where an element without content stands when
+        the next thing is put on the page, and makes a page only for what
+        has a place on one. An empty paragraph at the very end of a
+        chapter therefore had no mark, and a document of nothing but
+        empty elements, which is how every new book begins, had no page.
+        <function>pages-for</function> ends such a sequence with
+        <function>pages-end</function>: a paragraph of no height that
+        holds a rule of no size <emphasis>in its line</emphasis>. Two
+        things bound what it may be:</para>
+      <itemizedlist>
+        <listitem>
+          <para>It must leave no ink. A rule on a line of its own with
+            length 0 was drawn by engines before the one of 2026-12-24, a
+            stroke from a point to the same point, a speck at the end of
+            every chapter. A rule in a line is a place and nothing drawn.
+            An empty paragraph, sequence or group makes no area and does
+            not serve.</para>
+        </listitem>
+        <listitem>
+          <para>It must cost no page. It stands behind the room the last
+            block asks for under itself; where that room did not fit, it
+            stood alone on the next page, a page with a head and a number
+            and nothing else. So it is made only where the end is open,
+            where an element without content has nothing set behind it
+            (<function>open-end?</function>,
+            <function>open-end-of-component?</function>).</para>
+        </listitem>
+      </itemizedlist>
+      <para><function>end-of</function> decides "set" or "empty" by
+        looking from the end of the element backwards, and it must know
+        which elements set nothing: those declared empty, the three kinds
+        a switch hides, and the list <code>%set-nowhere%</code> in
+        <filename>docbook/dsssl/pages.dsl</filename>. <emphasis>A new
+        element whose rule sets nothing goes into that list</emphasis>,
+        or a chapter that ends with it is taken for one that ends with
+        text, and the empty paragraph before it has no place. And
+        whatever a rule newly sets behind the last text of a sequence,
+        notes or a generated block, is looked at in
+        <function>open-end-of-component?</function>.</para>
+      <para>Held by <filename>docbook/tests/sheets/core.py</filename> (no
+        page has a drawing of no size) and by two documents
+        <filename>docbook/tests/sheets/more.py</filename> writes: a
+        chapter whose last line ends close to the foot of its page must
+        not get a page more, and one that ends in elements without
+        content must show a place for each.</para>
+    </section>
+
+    <section xml:id="dev-print-nothing-stops">
+      <title>Nothing the Document Type Takes Stops the Engine</title>
+      <para><indexterm><primary><filename>docbook/tests/sheets/stoppers.xml</filename></primary></indexterm>A stylesheet may refuse a document the DTD takes: it can
+        call <code>error</code>, divide by a number that is none, ask the
+        first child of an element that has none. For a formatter that
+        runs once at the end this is a nuisance. For an editor it is a
+        wall: between two keys a reference has no target yet, a table has
+        a cell without a column, a list has an item with nothing in it,
+        and a stylesheet that stops there takes the command back
+        (<xref linkend="dev-editor"/>). So every rule here has an answer
+        for the document that is not finished: a reference to nothing is
+        <literal>???</literal> (<function>target-of</function> returns an
+        empty list for an ID nothing has), a number that is none is the
+        default (<function>number-of</function>), a picture without a
+        file is nothing. The one call of <code>error</code> in these
+        files answers a parameter given for a run and no document:
+        <code>%set-book%</code> with an ID that no book of the document
+        has.</para>
+      <para>Held three ways. Every one of the 412 generated documents,
+        the nine valid ones and the ten of
+        <filename>docbook/tests/looser/</filename> is set to a PDF with
+        status 0 and <emphasis>without a message</emphasis>.
+        <filename>docbook/tests/sheets/stoppers.xml</filename>, valid and
+        full of what a stylesheet may stumble over, is set by the main
+        stylesheet and by the two over it. And
+        <filename>docbook/tests/editor.mjs</filename> lets every element
+        the catalogue offers come in on the page, empty, and go
+        again.</para>
+    </section>
+
+    <section xml:id="dev-print-listing-table">
+      <title>Numbers and Marks Beside a Listing Are a Table of One Row</title>
+      <para><indexterm><primary><function>lines-kept</function></primary></indexterm>A stylesheet cannot go through a listing line by line and
+        set each with its number: the text of the listing is the
+        document's and must stay one paragraph of its element, or it
+        could not be edited. The numbers and the marks of callouts are
+        therefore columns of a table with one row, the listing in the
+        middle cell (<function>lines-kept</function> in
+        <filename>docbook/dsssl/verbatim.dsl</filename>), each column a
+        line the stylesheet writes, in the modes
+        <literal>line-numbers</literal> and
+        <literal>line-marks</literal>. Two consequences are designed and
+        not faults: a listing with numbers is not wrapped, since the
+        stylesheet does not know which line was broken; and an engine
+        that cannot divide a row lets a long one run off the page, for
+        which <code>%linenumber-max-lines%</code> sets a longer listing
+        without numbers.</para>
+    </section>
+
+    <section xml:id="dev-print-wrap-char">
+      <title>A Character the Stylesheet Writes Into a Text Is One Every Font Has</title>
+      <para>The sign at the end of a broken line
+        (<code>%verbatim-wrap-char%</code>,
+        <code>%name-wrap-char%</code>) is the not sign, U+00AC. A nicer
+        arrow is in few typewriter faces; the engine then takes it from
+        whatever other font the machine has, and the same book has
+        different pages on two machines, and under node, where the tests
+        set with two synthetic fonts, the character is missing. For the
+        editor such a sign is a run that belongs to no element, like the
+        marker of a list, and it needs nothing done for it. No suite
+        holds that: no listing of a fixture is long enough to be
+        broken, so a change to what the editor makes of such a run is
+        tried by hand on a copy of a fixture whose listing was made to
+        wrap.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-print-pages">
+    <title>What Must Hold: Pages, Keeps and Columns</title>
+
+    <section xml:id="dev-print-keep-next">
+      <title><code>keep-with-next?:</code> Takes the Whole Paragraph Along</title>
+      <para><indexterm><primary><function>leads-to-display?</function></primary></indexterm><indexterm><primary>traps of the stylesheets</primary><secondary>keeps and columns</secondary></indexterm>The engine keeps a block with the next by taking
+        <emphasis>all</emphasis> of it to the next page, and gives the
+        keep up before a block longer than half a page or a row that is
+        divided. On a heading that is what is wanted. On every paragraph
+        before a listing it would leave half-empty pages. The rule for a
+        paragraph that announces something is therefore narrow, by its
+        last character (<code>%lead-in-colon%</code> in
+        <function>leads-to-display?</function>), and a listing is not
+        kept whole but held by <code>orphan-count:</code> and
+        <code>widow-count:</code> (<code>%verbatim-min-lines%</code>).
+        The README has the numbers these defaults were chosen by.</para>
+    </section>
+
+    <section xml:id="dev-print-measured">
+      <title>A Default That Moves Page Breaks Is Measured, on a Copy of a Book</title>
+      <para>A new "stays with", a minimum, a keep: its default is chosen
+        by setting whole books with it and without, and counting three
+        things, the pages, the pages less than half full, and how often
+        the fault it is for still happens. The page description
+        (<option>-t canvas</option>) gives all three: the lowest line of
+        each page against its foot. Two cautions. Measure on a copy of
+        the book taken once, since a book that is being written changes
+        between two runs. And look into the book's own stylesheet first:
+        one that says the parameter again measures its own value, not
+        the default.</para>
+    </section>
+
+    <section xml:id="dev-print-columns-table">
+      <title>Nothing That May Be Long Is a Table Inside Columns</title>
+      <para>In columns, a table that is divided goes on at the head of
+        the next <emphasis>page</emphasis>, not of the next column, and
+        the columns beside it stay empty. That is the engine's. An entry
+        of the index is a table (its word the head, set again where the
+        entry goes on) only in an index of one column
+        (<code>%index-repeat-primary%</code>); in
+        <filename>docbook/dsssl/index.dsl</filename> the condition is
+        written into <function>index-entry</function>.</para>
+    </section>
+
+    <section xml:id="dev-print-columns-room">
+      <title>What Begins a Group in Columns Says No Room Before Itself</title>
+      <para>The room before the first area of a group with
+        <code>column-set:</code> is kept where the group begins in the
+        middle of a page, and dropped at the head of the next column. A
+        first heading that asks for room therefore stands lower in the
+        first column than the first line of the second. The letter over
+        the first group of an index says
+        <code>space-before: 0pt</code>; every later one says the usual
+        space.</para>
+    </section>
+
+    <section xml:id="dev-print-columns-width">
+      <title>A Width Is the Column's</title>
+      <para>Where the text may stand in columns
+        (<code>%page-n-columns%</code>, or
+        <code>%titlepage-n-columns%</code> on a title page), a width that
+        used to be <code>%text-width%</code> is
+        <function>text-column-width</function>: a picture is no wider
+        than its column. A table needs nothing, the engine makes it as
+        wide as its column.</para>
+    </section>
+
+    <section xml:id="dev-print-columns-heading">
+      <title>A Heading Stays With Columns Behind It Only in a Newer Engine</title>
+      <para>Engines before the one of 2026-12-25 kept a heading with a
+        block and not with a group in columns that begins behind it. An
+        index in a flow of
+        pages, in an article or a book set as one flow, had its heading
+        alone at the foot of a page. The default
+        <code>%index-new-page%</code> is <literal>#t</literal> for that
+        engine: the index begins a page
+        (<function>component-pages</function>). It is a default made for
+        the older engine on purpose
+        (<xref linkend="dev-print-older"/>).</para>
+    </section>
+    <section xml:id="dev-print-space-before">
+      <title>Space Before a Block Is the Larger of the Two That Meet, and Never Negative</title>
+      <para><indexterm><primary>space between two blocks</primary></indexterm>Where a block that asks for space
+        after itself is followed by one that asks for space before, the
+        engine does not add the two. It leaves the larger. And a
+        negative length is taken as none: a block is not drawn up into
+        the room of the one before it. Set with <option>-t
+        canvas</option>, a paragraph with 20 pt after it and one with 10
+        pt before it stand 20 pt apart, and so do one with 20 pt after
+        it and one with -6 pt before it.</para>
+      <para>Both are easy to forget when something is to be moved
+        closer. A heading is not drawn to the columns behind it, nor a
+        caption to its picture, by a smaller or a negative
+        <code>space-before:</code> on what follows, as long as the
+        <code>space-after:</code> of what stands before is the larger;
+        the stylesheet looks right and the page does not change. The
+        room between two blocks is changed where the larger of the two
+        is said. What must not be parted is kept (<xref
+        linkend="dev-print-keep-next"/>), or begins a page together with
+        what follows it, which is what the index does for an engine that
+        does not keep a heading with columns (<xref
+        linkend="dev-print-columns-heading"/>). No test holds the rule
+        by itself: it is the engine's.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-print-name">
+    <title>What Must Hold: Names in a Line</title>
+
+    <section xml:id="dev-print-name-procedures">
+      <title>A Rule That Sets a Name Goes Through One of the Procedures</title>
+      <para><indexterm><primary><function>mono</function></primary></indexterm><indexterm><primary>names in a line</primary><secondary>on the printed page</secondary></indexterm>A long name in a line of text, a file, an option, a function,
+        an address, is broken at its own places with nothing put in. Five
+        characteristics say how, and they stand <emphasis>in the sequence
+        of the name</emphasis>: <code>break-after-chars:</code>,
+        <code>break-before-chars:</code>, <code>word-wrap-char:</code>
+        and the two counts of hyphenation, as the least number of letters
+        on either side. The procedures that say them are
+        <function>mono</function>, <function>mono-italic</function>,
+        <function>mono-bold</function>, <function>name-bold</function>
+        in <filename>docbook/dsssl/inlines.dsl</filename> and
+        <function>address-text</function> in
+        <filename>docbook/dsssl/links.dsl</filename>. Two rules of
+        <filename>docbook/dsssl/inlines.dsl</filename> are no callers of
+        those and say the five lines in their own sequence, because
+        they write something around the text: the rule of
+        <tag>email</tag> and the rule of <tag>tag</tag>. A change to
+        how a name is broken is made in all seven places.</para>
+      <para>A new rule for an element that is a name calls one of them.
+        It does not wrap the element's own sequence in another that
+        carries the characteristics: the caret takes its shape from the
+        sequence of the element, and the outer one would be nobody's. In
+        a listing the sign is off (<function>name-sign</function> asks
+        <function>in-listing?</function>), since a listing has its own
+        sign for a broken line.</para>
+    </section>
+
+    <section xml:id="dev-print-name-pieces">
+      <title>The Engine Sets a Name in Pieces</title>
+      <para>Where a name has places at which a line may end, the engine
+        sets it as one text operation for each stretch between two
+        places, whether a line ends there or not. A test that looks in
+        the page description for the operation whose text
+        <emphasis>is</emphasis> the name finds none; it asks for a piece,
+        or puts the pieces of a line together.
+        <filename>docbook/tests/sheets/core.py</filename> and
+        <filename>docbook/tests/sheets/more.py</filename> both do. The
+        same holds for a text in the index that the stylesheet binds with
+        a no-break space: read from a page description it has U+00A0 in
+        it.</para>
+    </section>
+    <section xml:id="dev-print-name-least">
+      <title>The Least Piece of a Name Is a Measured Default, and Engines of Three Ages Break a Name Differently</title>
+      <para><indexterm><primary><function>name-least</function></primary></indexterm><indexterm><primary>names in a line</primary><secondary>the least piece</secondary></indexterm>Whether a name is broken at its
+        places at all is a switch, <code>%name-wrap%</code>. Which
+        places those are, two parameters say: the characters a line may
+        end behind (<code>%name-wrap-after%</code>) and before
+        (<code>%name-wrap-before%</code>). And
+        <code>%name-wrap-min%</code> says how many letters or digits
+        stand at least before such a place and behind it. It is 5, so
+        that a short name such as <filename
+        role="made">book.xml</filename> or
+        <literal>line-height</literal> is never parted and goes to the
+        next line whole. <function>name-least</function> hands it to the
+        engine as the two counts of hyphenation, in the value of the
+        characteristic (<xref
+        linkend="dev-print-char-inherited"/>).</para>
+      <para>The 5 was measured. Two books were set with 4, 5 and 6, and
+        three things counted in each: the lines that end in a name, the
+        shortest piece of a name left on a line, and the lines of a
+        paragraph that are more than 15 % short of their measure because
+        a name went to the next line whole. The numbers stand with the
+        parameter in <filename>docbook/dsssl/README.md</filename>.
+        Whoever changes the minimum, or the characters a line may end
+        behind, counts the three again on copies of whole books (<xref
+        linkend="dev-print-measured"/>): a value that looks better in
+        the paragraph at hand leaves a piece of two letters on a line
+        somewhere else.</para>
+      <para>What a name looks like on the page depends on the engine, in
+        three ages, and a stylesheet cannot ask which it has (<xref
+        linkend="dev-print-older"/>). An engine before 2026-12-25 takes
+        <code>break-after-chars:</code>,
+        <code>break-before-chars:</code> and
+        <code>word-wrap-char:</code> without a word and does nothing
+        with them: a name is a word, broken behind a hyphen between two
+        letters however short the piece, and one wider than its line is
+        parted without a sign. One that knows the three but has no
+        places of last resort still ends a line behind any hyphen
+        between letters, whatever the minimum says. The engine after it
+        holds the minimum for hyphens too, and where a column is too
+        narrow even for that it takes a place with fewer letters before
+        it parts the name by force.
+        <filename>docbook/tests/sheets/more.py</filename> holds that
+        last one: no short name parted where it can go to the next line
+        whole, and each parameter against a document of names. With an
+        older engine those are the checks that fail, and the message of
+        the first says so.</para>
+    </section>
+
+    <section xml:id="dev-print-name-where">
+      <title>A Rule May Look at Where Its Node Stands, Because a Mode Is Shared</title>
+      <para>A <tag>command</tag> is heavy in the text. In a line of the
+        index it is a name like the others, in the typewriter face, since
+        heavy there marks the page that defines. One would write a rule
+        in the mode the index sets its terms in; but that mode is
+        <literal>again</literal>, which titles go through too, and there
+        a command stays heavy. So the rule in the initial mode asks
+        (<function>in-index-term?</function>: in an
+        <tag>indexterm</tag> or an <tag>indexentry</tag>). The HTML side
+        has the same exception in another form
+        (<xref linkend="dev-html-search-kinds"/>). Another exception of
+        this kind is written the same way, as a question in the rule, and
+        not as a mode for one element.</para>
+    </section>
+
+    <section xml:id="dev-print-name-blank">
+      <title>An Option With Its Argument Is One Thing</title>
+      <para><literal>-t pdf</literal> in an <tag>option</tag>, and a
+        <tag>command</tag> with a blank in it, are asked to stay in one
+        line: <code>inhibit-line-breaks?:</code> in the sequence of the
+        name, where <function>name-bound?</function> says the element is
+        such a one (<code>%name-keep-blanks%</code>). The text stays the
+        document's, so the stylesheet cannot write a space no line is
+        broken at in its place. An engine before 2026-12-25 takes the
+        characteristic and does nothing with it.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-print-index">
+    <title>What Must Hold: The Index</title>
+
+    <section xml:id="dev-print-index-text">
+      <title>Terms Are One Line by Their Text, and the Order Is Written Down</title>
+      <para><indexterm><primary><function>shown-term</function></primary></indexterm><indexterm><primary><filename>docbook/dsssl/filing.dsl</filename></primary></indexterm>An index without entries is made of the index terms of the
+        document. <filename>docbook/dsssl/filing.dsl</filename> sets
+        nothing; it gives the entries in their order, and both the
+        printed index (<filename>docbook/dsssl/index.dsl</filename>) and
+        the index page of HTML are made of what it gives. Its rules, each
+        of which a change must keep or change everywhere at once:</para>
+      <itemizedlist>
+        <listitem>
+          <para>A term is filed by a key of five parts
+            (<function>filing-key</function>): the places of its letters
+            and digits in the alphabet, their places among letters that
+            share a place, small before capital, its signs, and the
+            letter it is headed by. A <tag class="attribute">sortas</tag>
+            gives the key; the text decides which terms are one
+            line.</para>
+        </listitem>
+        <listitem>
+          <para>Three levels are sorted one after the other
+            (<function>arranged</function>): by the primary, those of one
+            primary by the secondary, those of one secondary by the
+            tertiary.</para>
+        </listitem>
+        <listitem>
+          <para>Markup is not looked at when terms are merged. The line
+            is set with the first of its terms that has markup in that
+            part (<function>shown-term</function>), so a book whose first
+            term of a text is bare and whose later one is marked up
+            changes its printed line when this procedure is
+            touched.</para>
+        </listitem>
+      </itemizedlist>
+      <para>The order of an index is said three times in the repository:
+        here, in <filename>web/filing.mjs</filename> for the panel of the
+        application, and in <filename>tools/index.py</filename>
+        (<xref linkend="dev-index"/>). A rule of filing changed in one is
+        changed in all three. Held by
+        <filename>docbook/tests/sheets/more.py</filename>, which sets a
+        document with every case of filing and holds the order of the
+        printed lines; <filename>docbook/tests/sheets/htmlpages.py</filename>
+        holds the index page to the same order; and
+        <filename>tests/web/filing.mjs</filename> holds the lines on the
+        pages against the JavaScript and the tool.</para>
+    </section>
+
+    <section xml:id="dev-print-index-engine">
+      <title>The Number of a Page Is the Engine's</title>
+      <para>A stylesheet cannot look at the number of a page. It cannot
+        say "this term stands on the same page as the one before, leave
+        the number out". It writes the number of every term, and asks
+        the engine to leave out one that says the page before it in its
+        line again, with what stands between the two
+        (<code>page-number-once?:</code>). An older engine says a page
+        as often as terms stand on it. The same division of work holds
+        for the columns (<code>column-set:</code>) and their balancing:
+        the stylesheet says how wide, the engine fills.</para>
+    </section>
+
+    <section xml:id="dev-print-index-keeps">
+      <title>What Stays Together in a Line of the Index</title>
+      <para>A word with lines under it has <code>keep-with-next?:</code>,
+        as a letter has with its first entry, and the first page number
+        of a line is bound to the end of its term, and "see" to what it
+        names, by a no-break space in the literal
+        (<function>before-number</function>). The page number of a line
+        of the contents is bound to its dots the same way
+        (<function>before-page</function> in
+        <filename>docbook/dsssl/contents.dsl</filename>). The keep costs
+        lines, a column may end one or two early, and where the last page
+        of an index holds only a few lines, the engine's balancing of the
+        columns can still part a letter from its entry; that is the
+        engine's to mend and a stylesheet cannot see it. A test that
+        reads such a line from a page description takes the U+00A0 out
+        first, as <function>squeezed</function> of
+        <filename>docbook/tests/sheets/more.py</filename> does.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-print-param">
+    <title>What Must Hold: Parameters and Engines of Several Ages</title>
+
+    <section xml:id="dev-print-param-comment">
+      <title>A Parameter Has Its Comment Over It and Its Name in the README</title>
+      <para><indexterm><primary><filename>docbook/dsssl/param.dsl</filename></primary></indexterm>In <filename>docbook/dsssl/param.dsl</filename> and
+        <filename>docbook/dsssl/html-param.dsl</filename> every
+        definition has a comment directly over it, a line that begins
+        with two semicolons and a space, and a group begins with a line
+        of four equal signs and its name. The chapter of parameters in the user's book
+        is made of these files by a tool
+        (<xref linkend="dev-books"/>), so the comment is the text a
+        reader gets. And the README of the stylesheets names every
+        parameter between backticks. A parameter that nothing uses is a
+        hint of the language server: build what it promises or take it
+        out.</para>
+      <para>Held by <filename>docbook/tests/run.sh</filename> for both
+        files; when it ran for this chapter it counted 194 parameters of the pages and 35 of HTML.</para>
+    </section>
+
+    <section xml:id="dev-print-older">
+      <title>What Only a Newer Engine Does Is Said Under "With an Older Engine"</title>
+      <para><indexterm><primary>print stylesheets</primary><secondary>engines of several ages</secondary></indexterm>A copy of the outfit stays in a book for years and is set by
+        whatever engine is on the machine. The stylesheets ask the engine
+        for things by characteristics it has declared, keeps, a displayed
+        box, columns, a page said once, a language, the places of a name,
+        and an older engine takes each of them without a word and does
+        nothing. <emphasis>A stylesheet cannot tell the two
+        apart.</emphasis> So:</para>
+      <itemizedlist>
+        <listitem>
+          <para>A new default that is right only with the newer engine is
+            said in the README under "With an older engine", with what
+            the older one makes of it and which parameter undoes
+            it.</para>
+        </listitem>
+        <listitem>
+          <para>A default may be chosen for the older engine where the
+            newer one loses little by it
+            (<code>%index-new-page%</code>).</para>
+        </listitem>
+        <listitem>
+          <para>The tests are run with the older program too.
+            <filename>docbook/tests/run.sh</filename> with it must fail
+            only in checks of the new thing, and still set every
+            document without a message. A failure anywhere else means a
+            rule now needs what it only asked for before.</para>
+        </listitem>
+      </itemizedlist>
+      <para>Where the stylesheet can ask, it does
+        (<xref linkend="dev-print-names-external"/>), and the tests then
+        skip by name what the engine says it cannot do. One thing more
+        follows for every test: the pages of a document differ from one
+        engine to the next, as headings begin to stay with their text
+        and words to be parted, so a test that holds a page number or a
+        place on a page against a constant is looked at with the engine
+        in mind before the stylesheet is blamed.</para>
+    </section>
+
+    <section xml:id="dev-print-stamp">
+      <title>A Change to Any of These Files Owes the Outfit Its Stamp</title>
+      <para>The stylesheets are files of the outfit. A change to one, to
+        the README or to the style sheet and script of the HTML pages is
+        followed by <command>python3 docbook/outfit.py --stamp</command>
+        before the commit (<xref linkend="dev-outfit-stamp-owed"/>), and
+        the user's book follows where a parameter came, went or changed
+        its meaning (<xref linkend="dev-change-suites"/>).</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-print-tests">
+    <title>The Tests That Hold Them</title>
+    <para><indexterm><primary><filename>docbook/tests/sheets/core.py</filename></primary></indexterm><indexterm><primary><filename>docbook/tests/sheets/more.py</filename></primary></indexterm><indexterm><primary><filename>docbook/tests/sheets/</filename></primary></indexterm>All are parts of <filename>docbook/tests/run.sh</filename>
+      with the engine named; the scripts under
+      <filename>docbook/tests/sheets/</filename> are python3 with the
+      standard library alone, and each sets documents to the page
+      description and asks it questions.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <colspec colname="c1" colwidth="2*"/>
+        <colspec colname="c2" colwidth="3*"/>
+        <thead>
+          <row>
+            <entry>test</entry>
+            <entry>what it holds</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>every document of
+              <filename>docbook/tests/</filename>, of
+              <filename>docbook/tests/looser/</filename>, and one for
+              each element</entry>
+            <entry>set to a PDF with status 0, without a message</entry>
+          </row>
+          <row>
+            <entry><filename>docbook/tests/sheets/places.py</filename></entry>
+            <entry>every element that takes text has a place, empty and
+              filled; once more with index terms shown</entry>
+          </row>
+          <row>
+            <entry><filename>docbook/tests/sheets/core.py</filename> with
+              <filename>docbook/tests/sheets/core.xml</filename></entry>
+            <entry>what the pages of a small book must say: numbers,
+              labels, the lines of the contents and their pages,
+              references, links, the outline of the PDF; no drawing of no
+              size</entry>
+          </row>
+          <row>
+            <entry><filename>docbook/tests/sheets/more.py</filename> with
+              <filename>docbook/tests/sheets/more.xml</filename></entry>
+            <entry>title pages, numbered listings, callouts, a reference
+              page, the made index, footnotes, names, the end of a
+              sequence of pages, each as it comes and with one parameter
+              after the other defined otherwise</entry>
+          </row>
+          <row>
+            <entry><filename>docbook/tests/sheets/switches.py</filename></entry>
+            <entry>the three switches for index terms, annotations and
+              remarks, on and off</entry>
+          </row>
+          <row>
+            <entry><filename>docbook/tests/sheets/stoppers.xml</filename></entry>
+            <entry>set by all three stylesheets: references that name
+              nothing, numbers that are none, cells that name no
+              column</entry>
+          </row>
+          <row>
+            <entry>the checks written into the script</entry>
+            <entry>the files ASCII and without markup in their text;
+              every parameter with its comment and in the README; a book
+              laid as the README says set wherever its stylesheet lies;
+              the licence</entry>
+          </row>
+          <row>
+            <entry><filename>docbook/tests/editor.mjs</filename> (in
+              <filename>tests/web.sh</filename>)</entry>
+            <entry>the editor on these pages: after every command the
+              document valid, set, the caret on a page, and the pages
+              shown the pages the engine makes of the file</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>With the engine of the release this chapter was written beside,
+      the part of the stylesheets printed, among its lines:</para>
+    <screen>ok    19 documents of this directory and of looser/ set to a PDF, without a message
+ok    412 documents, one for each element declared, set to a PDF, without a message
+ok    180 elements that take text have a place, empty and with a text in them
+ok    16 are not on the pages on purpose: alt biblioid keyword meta mml:mi mml:mn mml:mo mml:mtext primary refmiscinfo secondary see seealso subjectterm tertiary titleabbrev
+ok    420 things the stylesheets do beyond the core and their parameters change, and they do them
+ok    69 things the pages of core.xml must say, and they say them</screen>
+  </section>
+</chapter>

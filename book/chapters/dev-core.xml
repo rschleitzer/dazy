@@ -1,0 +1,500 @@
+<chapter xml:id="dev-core">
+  <title>The Core in a Page</title>
+  <para><indexterm><primary>core (the library that holds the document)</primary></indexterm>A page does not link the package: it loads a WebAssembly module and
+    calls it. <filename>web/core.scaly</filename> is that module's source, a
+    session of the package asked in numbers, and
+    <filename>web/core.mjs</filename> is the class
+    <classname>Core</classname> that a page holds it with. This chapter says
+    how the two are made, what crosses between them and how, and the rules
+    that every module above them relies on. What a host calls is listed in
+    <xref linkend="editor-api"/> and <xref linkend="host"/>; what the
+    session behind the calls does is <xref linkend="dev-session"/>.</para>
+
+  <section xml:id="dev-core-library">
+    <title>A Library, Not a Program</title>
+    <para><indexterm><primary><filename>web/core.scaly</filename></primary></indexterm><indexterm><primary><filename>web/build.sh</filename></primary></indexterm><filename>web/build.sh</filename> builds
+      <filename>web/core.scaly</filename> with <command>scaly build --target
+      wasm32-wasip1 --library --release</command> into
+      <filename role="made">core.wasm</filename> and copies beside it
+      <filename>web/core.mjs</filename>, the modules that need no screen,
+      and two files of the Scaly installation's standard library:
+      <filename role="made">library.mjs</filename> and
+      <filename role="made">wasi.mjs</filename>. A library has no
+      <function>main</function>: the page makes one instance of it
+      (<classname>Library</classname> of
+      <filename role="made">library.mjs</filename>), and every procedure of
+      the source that is marked <literal>extern</literal> and has a body is
+      an export the page calls by name. What the module holds in its
+      globals it still holds at the next call; that is the whole of how a
+      document stays open.</para>
+    <para>The source has four globals that matter: the session
+      (<varname>session</varname>) with the page of memory it lives on
+      (<varname>home</varname>), the text the library last said
+      (<varname>said</varname>, on a page of its own), and the shelf of
+      spelling dictionaries, which stays when a document is closed. Below
+      them come some 190 routines, every one a few lines long: it answers
+      -2 or an empty text where no document is open and otherwise hands
+      its arguments to one method of <classname>Session</classname>. Nothing is decided in
+      this file. A behaviour that seems to belong here belongs in the
+      package, where <filename>tests/run.sh</filename> can hold it without
+      a page.</para>
+    <para>Three conventions carry everything across:</para>
+    <variablelist>
+      <varlistentry>
+        <term>Numbers</term>
+        <listitem>
+          <para>A node is a number, -1 is "none", -2 "no document is
+            open". A step answers 1 when it was taken and 0 when it was
+            refused; why, the routines
+            <function>dazy_refused_reason</function>,
+            <function>dazy_refused_detail</function>,
+            <function>dazy_refused_node</function> and
+            <function>dazy_refused_said</function> say afterwards. The
+            first argument of a step is who asks: 0 the user, who is kept
+            out of what the rules protect, anything else the host.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Text from the page</term>
+        <listitem>
+          <para>A name, a text or a path is laid into the module's memory
+            for one call (<methodname>Library.put</methodname>) and
+            crosses as an address and a length; the routine makes a
+            <classname>String</classname> of it
+            (<function>given</function>) and reads it during the
+            call.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Text from the library</term>
+        <listitem>
+          <para>A routine that answers text answers the address of what
+            <function>say</function> laid on the page
+            <varname>out</varname>; its length is asked with
+            <function>dazy_length</function>. The text stands until the
+            next routine that answers text is called, which releases the
+            page and takes a new one.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>A list crosses as lines: one record a line, its fields parted by
+      tabs or blanks, and <filename>web/core.mjs</filename> splits them
+      again (<methodname>Core.children</methodname>,
+      <methodname>Core.catalogue</methodname>,
+      <methodname>Core.spell_wrong</methodname>). There is no JSON on this
+      border and no structure in memory that both sides know.</para>
+  </section>
+
+  <section xml:id="dev-core-class">
+    <title>The Class <classname>Core</classname></title>
+    <para><indexterm significance="preferred"><primary><filename>web/core.mjs</filename></primary></indexterm><indexterm><primary><classname>Core</classname></primary></indexterm>Every public method of <classname>Core</classname> is one of three
+      shapes, and the three private helpers say which:</para>
+    <programlisting language="javascript">#ask(routine, numbers, texts)   // one call, answers a number
+#said(routine, numbers, texts)  // one call and dazy_length: answers a text
+#one(async () => { ... })       // several #call()s that are one answer</programlisting>
+    <para><methodname>Core.#call</methodname> is the call itself: it waits
+      for the instance, lays the texts, calls the routine and throws if the
+      call ended the library. <methodname>Core.#ask</methodname> and
+      <methodname>Core.#said</methodname> wrap it in
+      <methodname>Core.#one</methodname>, which queues what it is given
+      behind whatever was asked before
+      (<xref linkend="dev-core-turn"/>).</para>
+    <para>The methods come in the groups the source's comments name. The
+      ones the modules above lean on most:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Group</entry>
+            <entry>What it is for</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>the document, read (<methodname>Core.kind</methodname>, <methodname>Core.parent</methodname>, <methodname>Core.first</methodname>, <methodname>Core.next</methodname>, <methodname>Core.units</methodname>, <methodname>Core.xml</methodname>)</entry>
+            <entry>walking the tree node by node; the document as text for the engine</entry>
+          </row>
+          <row>
+            <entry>places (<methodname>Core.keep</methodname>, <methodname>Core.kept</methodname>, <methodname>Core.forget</methodname>)</entry>
+            <entry>eight slots, each a place the core carries through every step, taken, taken back or taken again</entry>
+          </row>
+          <row>
+            <entry>origins (<methodname>Core.element_node</methodname>, <methodname>Core.element_index</methodname>, <methodname>Core.own_place</methodname>, <methodname>Core.own_before</methodname>, <methodname>Core.edge</methodname>)</entry>
+            <entry>between what the engine says of a page (an element by its index, a character among its own) and a place of the tree</entry>
+          </row>
+          <row>
+            <entry>moving (<methodname>Core.move</methodname>, <methodname>Core.move_resting</methodname>, <methodname>Core.move_block</methodname>, <methodname>Core.step_between</methodname>, <methodname>Core.leave</methodname>)</entry>
+            <entry>a place one step on, and what the step crossed</entry>
+          </row>
+          <row>
+            <entry>commands (<methodname>Core.type</methodname>, <methodname>Core.erase</methodname>, <methodname>Core.break_paragraph</methodname>, <methodname>Core.paste</methodname>, <methodname>Core.mark</methodname>, <methodname>Core.make</methodname> and the commands of lists, sections, tables)</entry>
+            <entry>what a hand does, each taken whole or refused whole, over the selection in slots 0 and 1</entry>
+          </row>
+          <row>
+            <entry>what changed (<methodname>Core.typed</methodname>, <methodname>Core.typed_begin</methodname>, <methodname>Core.changed</methodname>, <methodname>Core.touched</methodname>)</entry>
+            <entry>what an engine that keeps its pages is told, and which file a step was written into</entry>
+          </row>
+          <row>
+            <entry>back and again (<methodname>Core.group</methodname>, <methodname>Core.undo</methodname>, <methodname>Core.redo</methodname>, <methodname>Core.revoke</methodname>)</entry>
+            <entry>the history in groups of steps</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary>element index</primary></indexterm>An element has two numbers, and most mistakes at this border
+      confuse them. Its <emphasis>node</emphasis> is its number in the
+      tree: it stays the same while the document is open, through every
+      step, and is what every method of <classname>Core</classname> takes
+      unless it says otherwise. Its <emphasis>index</emphasis> is its
+      place in the order of the document, counted from 0 over the start
+      tags: it is what the engine knows, because the engine reads the
+      document as text, and it is another number as soon as an element
+      comes in or goes before it.
+      <methodname>Core.element_node</methodname> and
+      <methodname>Core.element_index</methodname> turn one into the other.
+      Whatever is read from a page is an index and is good for the pages
+      it was read from; whatever is kept from one command to the next is
+      a node, or a place in a slot.</para>
+    <para>A place is a holder (a node: the document or an element) and an
+      offset in the units of its content, where a character of the
+      holder's own texts counts one and a child element counts one. Beside
+      it the origins count an element's <emphasis>own characters</emphasis>:
+      the characters of its texts alone, its child elements passed over,
+      which is how the engine names a character
+      (<xref linkend="dev-engine-description"/>).
+      <methodname>Core.own_place</methodname> makes a place of such a
+      count and <methodname>Core.own_before</methodname> the count of a
+      place.</para>
+    <para>To add a call: write the method in the package and test it
+      there; add a routine to <filename>web/core.scaly</filename> that
+      answers -2 or an empty text without a session and otherwise calls
+      it; add a method to <classname>Core</classname> through
+      <methodname>Core.#ask</methodname> or
+      <methodname>Core.#said</methodname>, with a comment that says what
+      it answers, since this file is what the modules above read. An
+      answer that needs two routines is written with
+      <methodname>Core.#one</methodname> and
+      <methodname>Core.#call</methodname>, never with two public
+      methods.</para>
+  </section>
+
+  <section xml:id="dev-core-hold">
+    <title>What Must Hold</title>
+
+    <section xml:id="dev-core-turn">
+      <title>An Answer That Takes Several Calls Is One Turn</title>
+      <para><indexterm><primary><methodname>Core.#one</methodname></primary></indexterm>Many answers are more than one call of the library: a text is its
+        address and then its length; a step is the step and then what it
+        crossed (<methodname>Core.move</methodname>); a file is its text,
+        its length and whether it is still of the document
+        (<methodname>Core.file_written</methodname>);
+        <methodname>Core.typed</methodname> is six calls. Each of them
+        runs inside <methodname>Core.#one</methodname>, which chains what
+        it is given onto one promise, so that nothing else is asked of
+        the library between the first call and the last.</para>
+      <para>The reason is that every call is awaited, and a page has more
+        than one thing asking: a bar asks for its state while a document
+        is saved, a panel reads the structure while a key is typed.
+        Without the turn, a second question between "where does the text
+        lie" and "how long is it" replaced the text, and the first
+        asker read the length of another answer. That happened: the bar
+        asked for its state while the page read the files it had just
+        opened, the page then held a wrong text as "what lies on the
+        disk", and every save was refused.</para>
+      <para>So a new method that makes more than one call is written as
+        one function handed to <methodname>Core.#one</methodname> and
+        uses <methodname>Core.#call</methodname> inside it. Calling
+        <methodname>Core.#ask</methodname> or a public method from inside
+        such a function waits for the turn it is in and never returns.
+        No test under node sees a missing turn, because a test awaits
+        every call before it makes the next; it shows in a page, under
+        load.</para>
+      <para>Not every answer of several calls is one turn.
+        <methodname>Core.kept</methodname> (the holder, then the offset),
+        <methodname>Core.unit</methodname> and
+        <methodname>Core.edge</methodname> (a number, then what the
+        routine left in a global of the library),
+        <methodname>Core.refusal</methodname> and
+        <methodname>Core.source</methodname> ask in turns of their own,
+        one behind the other. They are whole only because whoever calls
+        them is ordered by the rule of the next section. Whoever calls
+        one of them from outside that order, or adds a method of their
+        kind, puts it into one turn first.</para>
+    </section>
+
+    <section xml:id="dev-core-order">
+      <title>A Command Is Many Turns, and Nothing Orders Them but the Caller</title>
+      <para>The turn of <xref linkend="dev-core-turn"/> makes one answer
+        whole. It does not make a command whole. A command of the editor
+        asks the core dozens of things (where the caret is, what stands
+        before it, a step, the caret again), and a second command started
+        between them finds the caret where the first has not put it yet.
+        <classname>Core</classname> has no notion of a command and cannot
+        prevent this.</para>
+      <para>The order is therefore made one level up: whatever a page
+        asks of an editor goes through <methodname>View.run</methodname>
+        (<xref linkend="dev-view-turn"/>), and a program without a view
+        awaits each command before it gives the next
+        (<xref linkend="editor-api-order"/>). A module that calls
+        <classname>Core</classname> directly from a listener, beside the
+        view, is correct in every test and wrong in a page.</para>
+    </section>
+
+    <section xml:id="dev-core-microtasks">
+      <title>The Core Answers in Microtasks, Not in Tasks</title>
+      <para><indexterm><primary>microtasks</primary></indexterm>The library runs in the page's own thread, and a call of it
+        returns at once; what makes a method of
+        <classname>Core</classname> asynchronous is only the promise
+        around it. Its answers therefore arrive as microtasks, and
+        microtasks run before the browser goes on with the event it is
+        delivering. Everything a key's first listener starts, however
+        many awaits long, has finished before the same key reaches the
+        next listener.</para>
+      <para>What goes wrong: a listener on <literal>keydown</literal>
+        asks the core, builds a card or a menu from the answer and gives
+        it the focus; the key that asked for it is still on its way and
+        is then delivered to the new thing as well. A card opened by the
+        Enter key received that same Enter key and took its first row. A
+        key that opens something must stop there
+        (<literal>preventDefault</literal>, and
+        <literal>stopPropagation</literal> where another listener would
+        act on it), or open it from a task
+        (<function>setTimeout</function>).</para>
+      <para>Under node nothing delivers a key through listeners, so no
+        test holds this. It is one of the reasons a change to a panel is
+        tried in a browser (<xref linkend="dev-view-browser"/>).</para>
+    </section>
+
+    <section xml:id="dev-core-said">
+      <title>The Library's Text Is Read Before the Next Call</title>
+      <para>What <function>say</function> laid on its page is released
+        by the next routine that answers text. On the page's side
+        <methodname>Core.#said</methodname> copies the text out
+        (<methodname>Library.text</methodname>) inside the same turn, and
+        <methodname>Core.file_bytes</methodname> copies the bytes
+        (<literal>.slice()</literal>), because
+        <methodname>Library.bytes</methodname> is a view of the module's
+        memory and is another thing after the next call, or detached
+        when the memory grows.</para>
+      <para>Two routines use what the call before said and are called
+        through <methodname>Core.#text</methodname>:
+        <function>dazy_attribute</function> and
+        <function>dazy_mark_value</function> answer a number, and the
+        value is "what that call said". They are the pattern for an
+        answer that is "none" or a text; a new one is written the same
+        way, inside one turn.</para>
+    </section>
+
+    <section xml:id="dev-core-trap">
+      <title>A Call That Ends the Library Throws, and the Document Is Gone</title>
+      <para>A trap or a panic of the Scaly program leaves the instance
+        where it stopped. <classname>Library</classname> drops it and
+        answers a status that is not 0;
+        <methodname>Core.#call</methodname> throws
+        "<replaceable>routine</replaceable> ended the library". The next
+        call would get a fresh instance, whose globals are as the source
+        writes them: no session, no dictionaries. Nothing in
+        <filename>web/</filename> recovers from this, on purpose: the
+        document that was open cannot be had back, and an editor that
+        went on would show pages of a document the core no longer
+        holds.</para>
+      <para>For the developer this means that a panic in the package is
+        never a refused step. A routine that can fail answers so in a
+        number; a bounds error in the package ends the session of every
+        user who meets it. <classname>Check</classname> draws its steps
+        by chance for that reason (<xref linkend="dev-testing"/>).</para>
+    </section>
+
+    <section xml:id="dev-core-slots">
+      <title>The Eight Slots Are Given Out</title>
+      <para><indexterm><primary>slots (places kept by the core)</primary></indexterm>A place kept with <methodname>Core.keep</methodname> is moved by
+        the core with every step; it is the only way to hold a place
+        across a change. There are eight slots and no owner is written
+        into the core, so the modules share them by agreement:</para>
+      <informaltable>
+        <tgroup cols="3">
+          <thead>
+            <row>
+              <entry>Slot</entry>
+              <entry>Name</entry>
+              <entry>Whose</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>0, 1</entry>
+              <entry><constant>ANCHOR</constant>, <constant>FOCUS</constant></entry>
+              <entry>the selection: the core's own commands read them, the editor sets them</entry>
+            </row>
+            <row>
+              <entry>2</entry>
+              <entry><constant>SCOUT</constant></entry>
+              <entry><filename>web/editor.mjs</filename>: a place to look around with, forgotten before the method returns</entry>
+            </row>
+            <row>
+              <entry>3</entry>
+              <entry><constant>LINK</constant></entry>
+              <entry><filename>web/editor.mjs</filename>: where the text of a link began while it is put in (<xref linkend="dev-editor-carries"/>)</entry>
+            </row>
+            <row>
+              <entry>4</entry>
+              <entry></entry>
+              <entry>free</entry>
+            </row>
+            <row>
+              <entry>5</entry>
+              <entry></entry>
+              <entry>the session's own while one of its commands over the selection runs: a cursor (<xref linkend="dev-session-slots"/>)</entry>
+            </row>
+            <row>
+              <entry>6, 7</entry>
+              <entry><constant>FROM</constant>, <constant>TO</constant></entry>
+              <entry><filename>web/terms.mjs</filename>: the ends of a range while its terms come in (<xref linkend="dev-index"/>) -- and the session's own while one of its commands over the selection runs: the two ends of the selection in their order</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </informaltable>
+      <para>Slot 4 alone is free. Slots 5, 6 and 7 look free from a
+        page, since no module of <filename>web/</filename> but one names
+        them, and are not: while a command of the session over the
+        selection runs -- a mark laid or taken off, an attribute of
+        paragraphs, a list, finding, what is selected as tokens -- the
+        core keeps a cursor in 5 and the two ends of the selection in 6
+        and 7, and empties all three when it is done (<xref
+        linkend="dev-session-slots"/>).
+        <filename>web/terms.mjs</filename> keeps a place in 7 all the
+        same, and that holds only because nothing between its
+        <methodname>Core.keep</methodname> and its
+        <methodname>Core.kept</methodname> asks the core for one of
+        those commands. A module that cannot promise as much takes slot
+        4, names it as a constant at its head, forgets it when it is
+        done, and is added to this table. Two users of one slot fail
+        only when both are at work in one command, which no test of
+        either shows.</para>
+      <para>The last argument of <methodname>Core.keep</methodname>,
+        <parameter>behind</parameter>, says what becomes of the place
+        when content comes in exactly at it: it stays before what came
+        in, or goes behind it. The caret is kept with it (what is typed
+        stands before the caret); the beginning of a range is kept
+        without it.</para>
+    </section>
+
+    <section xml:id="dev-core-typed">
+      <title><methodname>Core.typed</methodname> and <methodname>Core.changed</methodname> Count as the Parser Counts</title>
+      <para><indexterm><primary><methodname>Core.typed</methodname></primary></indexterm><indexterm><primary><methodname>Core.changed</methodname></primary></indexterm>Between two settings of the pages the session records what the
+        steps did (<xref linkend="dev-session"/>).
+        <methodname>Core.typed_begin</methodname> starts the record;
+        <methodname>Core.typed</methodname> answers
+        <literal>null</literal> (nothing), an object
+        <literal>{ element, from, count, text }</literal> where the text
+        of ONE run of an element's own characters is another and nothing
+        else, or <literal>'more'</literal>.
+        <methodname>Core.changed</methodname> answers the same three
+        ways one level up: <literal>{ parent, at, was, now }</literal>
+        where the content of one element is another, with
+        <property>now</property> elements standing from the index
+        <property>at</property> on where <property>was</property>
+        stood.</para>
+      <para>All four numbers of the first and all of the second are
+        indexes and counts as the engine's parser has them, not as
+        JavaScript has them: an element by its index, characters as the
+        parser delivers them. The end of a line in a file is two
+        characters to the parser (a record end and a record start,
+        0x0D 0x0A in the tree), so a paragraph written over three lines
+        has four more own characters than its text has on the page. The
+        editor passes the answer to the engine as it is
+        (<xref linkend="dev-editor-paths"/>) and must not recount it
+        from a JavaScript string.</para>
+      <para>Both methods fall back to <literal>'more'</literal> when the
+        library answers something that cannot be right (an element of
+        -1, a range that begins before its parent). A change the session
+        cannot say exactly is always "more", never a guess: the cost is
+        one setting of the whole document, and a wrong answer is a page
+        that shows a text the document does not have.
+        <filename>tests/web/keys.mjs</filename> holds the pages of an
+        editor that uses these answers against one that never
+        does.</para>
+    </section>
+
+    <section xml:id="dev-core-xml">
+      <title>What <methodname>Core.xml</methodname> Writes Is Counted by Others</title>
+      <para><indexterm><primary><methodname>Core.xml</methodname></primary></indexterm><methodname>Core.xml</methodname> writes the document element (or
+        any node) as the tree has it: the document element only, without
+        what stands before it in the file, which the editor keeps as its
+        <property>prolog</property>. It is not the text of a file (that
+        is <methodname>Core.file</methodname>, the bytes that were read,
+        changed where the document changed); it is what the engine is
+        given to set.</para>
+      <para>Its writer (<function>write_text</function> in
+        <filename>packages/dazy/0.1.0/dazy/Tree.scaly</filename>) makes
+        one <literal>\n</literal> of the two characters of a line end,
+        writes a carriage return that stands alone as
+        <literal>&amp;#13;</literal> and a line feed that stands alone as
+        <literal>&amp;#10;</literal>, and the three markup characters as
+        references. So an offset in the written text is not an offset in
+        units: a line end is one character written and two units.</para>
+      <para>Two readers count in this text and break silently when the
+        writer changes. <methodname>Editor.source</methodname> turns
+        <methodname>Core.source_from</methodname> (bytes of UTF-8) into
+        an offset of the string. And the walk through the places where
+        the words of an index entry stand reads
+        <methodname>Core.xml</methodname> with a scanner of its own and
+        counts units as this writer writes them
+        (<xref linkend="dev-index"/>); its places are checked against
+        the document before anything is done at them, and
+        <filename>tests/web/terms.mjs</filename> types at them. A change
+        to how text or an element is written is followed into both, and
+        into <methodname>Editor.targets</methodname>, which finds the
+        IDs of the document in the text last set by a regular
+        expression.</para>
+    </section>
+
+    <section xml:id="dev-core-one">
+      <title>One Document Is Open, and Opening Closes</title>
+      <para><function>dazy_open</function> closes what was open before it
+        parses, whether or not the new document opens: a failed opening
+        leaves the core without a document, and every routine answers
+        -2 or an empty text from then on. The page of the session is
+        released whole, so no node, no slot and no rule survives; only
+        the dictionaries do. The editor tells the core everything again
+        at every opening for that reason
+        (<methodname>Editor.open</methodname>: the cell of the table,
+        the preferred paragraph, <methodname>Core.exact</methodname>,
+        the languages, the islands, the blocks, the names that keep
+        their lines), and a module that told the core a rule
+        (<methodname>Core.protect</methodname>,
+        <methodname>Core.spell_apart</methodname>) tells it again after
+        a document was opened anew. Forgetting this shows only after the
+        first time a document is reloaded, for instance when its files
+        changed under the editor.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-core-tests">
+    <title>The Tests</title>
+    <para><indexterm><primary><filename>tests/web/probe.mjs</filename></primary></indexterm><indexterm><primary><filename>tests/web/files.mjs</filename></primary></indexterm>Every test under <filename>tests/web/</filename> goes through
+      <classname>Core</classname>, so a broken method fails many of them.
+      Two are nearest to this layer.
+      <filename>tests/web/probe.mjs</filename> opens the letter of
+      <filename>tests/data/</filename>, has the engine set it, and holds
+      every run of every page against the document through the origins:
+      the element of an index, the place of an own character, the edge
+      that shows a place; then it types where the page was "clicked" and
+      takes it back. <filename>tests/web/files.mjs</filename> uses the
+      core alone, without an engine: documents written as the files they
+      were read from.</para>
+    <para>Both take the directory <filename>web/build.sh</filename>
+      wrote; the first also the directory of an engine
+      (<xref linkend="dev-engine"/>):</para>
+    <programlisting language="sh">web/build.sh ~/core
+node --no-warnings tests/web/probe.mjs ~/core "$DAZZLE_WEB" tests/data
+node --no-warnings tests/web/files.mjs ~/core tests/data</programlisting>
+    <para>The probe ends with a line that says what it held and what a
+      key costs in the core and with its page:</para>
+    <screen>dazy-web: PASS (the page held against the document 5 times: 548 runs, 1348 characters at their place, 2696 edges that are their places; 217 steps of the caret through the document and back; 300 keystrokes, each 0.03 ms in the core and 4.59 ms with its page; the core's memory 12386304 bytes, the engine's 25755648)</screen>
+    <para>What the package itself must hold is tested without a page, by
+      <filename>tests/run.sh</filename>; a method that is only reachable
+      through <filename>web/core.scaly</filename> has no test there, which
+      is the argument for keeping that file thin.</para>
+  </section>
+</chapter>

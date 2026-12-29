@@ -518,6 +518,26 @@ snow<indexterm><primary>snow</primary><secondary>wet</secondary></indexterm>. Se
 </set>
 """
 
+# A set whose books have indexes of their own: one made of the terms, one
+# with a title and a name, and a book that has none. With {over} a
+# setindex stands behind the books, and the first book has no index.
+INDEXED_BOOKS = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE set SYSTEM "dazy.dtd">
+<set xmlns="http://docbook.org/ns/docbook" version="5.2" xml:lang="en"><title>Three Books</title>
+<book xml:id="north"><title>The North</title>
+<chapter><title>Ice</title><para>Ice<indexterm><primary>ice</primary></indexterm> and
+snow<indexterm><primary>snow</primary><secondary>wet</secondary></indexterm>.</para></chapter>
+{north}</book>
+<book xml:id="south"><title>The South</title>
+<chapter xml:id="south-ice"><title>Ice</title><para>Ice<indexterm><primary>ice</primary></indexterm> again.</para></chapter>
+<index xml:id="south-words"><title>Words</title></index>
+</book>
+<book xml:id="east"><title>The East</title>
+<chapter xml:id="east-ice"><title>Ice</title><para>No terms.</para></chapter>
+</book>
+{over}</set>
+"""
+
 MARKED = """<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE book SYSTEM "dazy.dtd">
 <book xmlns="http://docbook.org/ns/docbook" version="5.2" xml:lang="en"><title>Marked</title>
@@ -1060,8 +1080,9 @@ def do_core(engine, sheet, dcl, core, more, work):
                   and pages["south/south-ice.html"].first("link", rel="next").get("href") == "../setindex-1.html",
                   f"the pages around a page are found from one directory into the other: {rel}")
             links = [(a.said(), a.get("href")) for a in ice.first("p", "para").all("a")]
-            check(links[:4] == [("Chapter 1", "../south/south-ice.html"), ("Chapter 1", "../south/south-ice.html"), ("the other book", "../south/index.html"), ("the floes", "north-chapter-1.html#floes")],
-                  f"a reference and an olink lead from one book into the other -- targetdoc the book, targetptr the place --, an olink with its text or with what a reference says: {links}")
+            check(links[:4] == [("Chapter 1, \u201cIce\u201d in The South", "../south/south-ice.html"), ("Chapter 1, \u201cIce\u201d in The South", "../south/south-ice.html"), ("the other book", "../south/index.html"), ("the floes", "north-chapter-1.html#floes")]
+                  and [c.said() for c in ice.first("p", "para").all("cite")] == ["The South", "The South"],
+                  f"a reference and an olink lead from one book into the other -- targetdoc the book, targetptr the place --, an olink with its text or with what a reference says, which names the book: {links}")
             spans = [n.said() for n in ice.first("p", "para").all("span", "olink")]
             check(len(links) == 4 and spans == ["north: south-ice", "elsewhere: floes"],
                   f"an olink to a place that is not in the book it names, or to a document that is not here, is what it names and no link: {spans}")
@@ -1082,6 +1103,44 @@ def do_core(engine, sheet, dcl, core, more, work):
         check(sorted(one) == ["index.html"] and one["index.html"].first("link", rel="stylesheet").get("href") == "dazy.css"
               and [a.get("href") for a in one["index.html"].first("p", "para").all("a")][:3] == ["index.html#south-ice", "index.html#south-ice", "index.html#south"],
               f"%html-one-page%: a set is one page, and no book has a directory: {sorted(one)}")
+    # ---- a set whose books have their own indexes: a page leads to the index of ITS book
+    def indexes(page):
+        box = page.first("div", "search")
+        return ([(n.get("href"), n.get("title")) for n in page.all("link") if n.get("rel") == "index"],
+                box.first("a").get("href"), box.first("a").said(), box.get("data-index"))
+
+    for name, define, at in (("set-indexes", None, lambda book, file: book + "/" + file),
+                             ("set-indexes-flat", "(define %html-book-dirs% #f)", lambda book, file: file)):
+        document = written("html-set-indexes.xml", INDEXED_BOOKS.format(north="<index/>\n", over=""))
+        pages, out = made(name, document, *([define] if define else []))
+        if not pages:
+            continue
+        flat = define is not None
+        north, south, east = (pages[at(book, file)] for book, file in (("north", "north-chapter-1.html"), ("south", "south-ice.html"), ("east", "east-ice.html")))
+        check(indexes(north) == ([("north-index-1.html", "Index")], "north-index-1.html", "Index", "north-index-1.html")
+              and indexes(south) == ([("south-words.html", "Words")], "south-words.html", "Words", "south-words.html"),
+              f"{name}: a page of a book that has an index names THAT index, in its head and in the place of the box: {indexes(north)} {indexes(south)}")
+        check(indexes(pages[at("north", "north.html" if flat else "index.html")])[0] == [("north-index-1.html", "Index")]
+              and indexes(pages[at("north", "north-index-1.html")])[0] == [] and indexes(pages[at("south", "south-words.html")])[0] == [],
+              f"{name}: the first page of a book names the book's index, and an index does not name itself: {indexes(pages[at('north', 'north-index-1.html')])}")
+        top = "index.html" if flat else "../index.html"
+        check(indexes(east) == ([], top, "Table of Contents", None),
+              f"{name}: a page of a book without an index names none -- another book's is not its own --, and leads to the first page: {indexes(east)}")
+        check(indexes(pages["index.html"]) == ([(at("north", "north-index-1.html"), "The North: Index"), (at("south", "south-words.html"), "The South: Words")],
+                                               "index.html", "Table of Contents", None),
+              f"{name}: the first page of a set without an index over all names the index of each book, with the book's title: {indexes(pages['index.html'])}")
+        both = tuple([li.first("span").said() for letter in pages[at(book, file)].all("div", "index-letter") for li in letter.all("li")]
+                     for book, file in (("north", "north-index-1.html"), ("south", "south-words.html")))
+        check(both == (["ice", "snow", "wet"], ["ice"]), f"{name}: the index of a book has the terms of that book alone: {both}")
+    pages, out = made("set-indexes-over", written("html-set-indexes-over.xml", INDEXED_BOOKS.format(north="", over="<setindex/>\n")))
+    if pages:
+        check(indexes(pages["north/north-chapter-1.html"]) == ([("../setindex-1.html", "Index")], "../setindex-1.html", "Index", "../setindex-1.html")
+              and indexes(pages["east/east-ice.html"])[0] == [("../setindex-1.html", "Index")]
+              and indexes(pages["south/south-ice.html"])[0] == [("south-words.html", "Words")]
+              and indexes(pages["index.html"]) == ([("setindex-1.html", "Index")], "setindex-1.html", "Index", "setindex-1.html")
+              and indexes(pages["setindex-1.html"])[0] == [],
+              "with an index over the set: a book that has its own leads to that, every other page to the set's: "
+              f"{indexes(pages['north/north-chapter-1.html'])} {indexes(pages['south/south-ice.html'])} {indexes(pages['index.html'])}")
     # ---- what marks a term up: an identifier in the typewriter face, a key as a key, on the index page and for the search
     pages, out = made("marked", written("html-marked.xml", MARKED))
     if pages:
@@ -1511,7 +1570,8 @@ def do_core(engine, sheet, dcl, core, more, work):
         check(heads == [f"Part {'I' if n == 1 else 'II'}. Part {b}{n}" for b in (1, 2, 3) for n in (1, 2)],
               f"a part counts within its book: {heads}")
         said = next((p.said() for p in pages["Book2/Ch21.html"].all("p") if p.said().startswith("See")), "")
-        check(said == "See Part I and Part II.", f"a reference to a part says the number its heading has: {said!r}")
+        check(said == "See Part I, \u201cPart 31\u201d in Book 3 and Part II, \u201cPart 12\u201d in Book 1.",
+              f"a reference to a part says the number its heading has, and of a part of another book its title and the book: {said!r}")
         toc = [a.said() for a in pages["Book3/index.html"].first("nav", "toc").all("a")][:1]
         check(toc == ["Part I. Part 31"], f"the contents of a book say its parts by their numbers in it: {toc}")
     pages, out = made("moved-first", moved, "(define %html-section-page-depth% 1)", "(define %html-first-section-stays% #t)")

@@ -1,0 +1,445 @@
+<chapter xml:id="dev-change">
+  <title>How a Change Is Made</title>
+  <para><indexterm significance="preferred"><primary>changes, how one is made</primary></indexterm>The chapters before this one say how each piece of dazy is
+    built and what must hold inside it. This one is about what holds
+    across all of them: the rules by which a change of any kind is made
+    in this repository. There are five. The README says what the editor
+    does, and a change says so there. A page that embeds the editor must
+    go on working. The tree is public, and some things do not belong in
+    it. A commit says what is true now. And a change of each kind owes
+    certain suites.</para>
+
+  <section xml:id="dev-change-readme">
+    <title>The README Is the Record of What Is Here and What Is Not</title>
+    <para><indexterm significance="preferred"><primary><filename>README.md</filename></primary></indexterm><indexterm><primary>record of what the editor does</primary><see><filename>README.md</filename></see></indexterm><filename>README.md</filename> at the top of the repository is
+      not an introduction with a link to the documentation. It is the
+      record of the editor, some three thousand lines, written capability
+      by capability, and each capability is said in a fixed way: what the
+      editor does, in whole sentences and in the words a user would use;
+      what holds it, by the name of the test; and, behind the words
+      <emphasis>Not here</emphasis>, what somebody might expect of it and
+      will not find.</para>
+    <para>The third part is the unusual one and the most useful. A list
+      of features says nothing of the edges. "Tables: one comes in, rows
+      and columns come and go" leaves a reader to find out by trying
+      whether a cell can span two columns; "Not here: cells that span
+      rows or columns" says it. The appendix of the user's book on what
+      the editor does not do (<xref linkend="not-here"/>) is gathered
+      from these sentences.</para>
+    <para>The rule that follows: <emphasis>a change that adds a
+      capability, takes one away or moves an edge says so in the README,
+      in the same commit.</emphasis> Not in a later one. The record is
+      only worth reading if it is true at every commit, and the commit is
+      the one moment at which the person who knows exactly what changed
+      is looking at it. A change that moves no edge, a fault mended in
+      something the README already says the editor does, changes no
+      sentence there.</para>
+    <para>The same holds one level down for the two other records in the
+      tree: <filename>docbook/README.md</filename> for the document type
+      and <filename>docbook/dsssl/README.md</filename> for the
+      stylesheets, which is a file of the outfit and goes with every copy
+      (<xref linkend="dev-outfit-list"/>). And the user's book follows
+      the README, a chapter at a time, in commits of its own
+      (<xref linkend="dev-books"/>).</para>
+  </section>
+
+  <section xml:id="dev-change-host">
+    <title>A Page That Embeds the Editor Must Not Break</title>
+    <para><indexterm><primary>page of your own</primary><secondary>what a change must not break</secondary></indexterm>dazy is two things at once: an application for the texts of a
+      machine, and an editing control that other applications put into
+      pages of their own. The second kind of user, a host, cannot be
+      seen from here. It takes the web archive of some release and
+      updates when it chooses to; nothing in this repository runs its
+      tests. What it built on must still be there when it does
+      update.</para>
+    <para>The application, meanwhile, keeps needing new things of the
+      editor. The rule that lets both live:</para>
+    <blockquote>
+      <para>What the application needs of the editor is a
+        <emphasis>new</emphasis> option, method or module, off unless it
+        is asked for. What a host has stays as it is.</para>
+    </blockquote>
+
+    <section xml:id="dev-change-host-has">
+      <title>What a Host Has</title>
+      <para>The part of the user's book on a page of one's own is the
+        list: <xref linkend="pieces"/>, <xref linkend="editor-api"/>,
+        <xref linkend="view-api"/> and <xref linkend="host"/>, whose last
+        section sorts every piece into what a change is not to break,
+        what was added for the application, and what is no interface at
+        all (<xref linkend="host-stable"/>). In short, a host has:</para>
+      <itemizedlist>
+        <listitem>
+          <para>the core as a library: <classname>Core</classname> with
+            the questions it answers about a document, its steps, its
+            rules of protection, its files;</para>
+        </listitem>
+        <listitem>
+          <para>the plain <classname>Engine</classname>, which sets the
+            whole document every time;</para>
+        </listitem>
+        <listitem>
+          <para><classname>Editor</classname> with its commands and
+            <emphasis>the names of its options</emphasis>;</para>
+        </listitem>
+        <listitem>
+          <para><classname>View</classname> with its listeners
+            (<property>on_change</property>,
+            <property>on_atom</property>,
+            <property>on_misspelled</property>) and
+            <methodname>View.run</methodname>;</para>
+        </listitem>
+        <listitem>
+          <para>the bar made of the handles, the path, the tree, the
+            finder and the menu of a word, as the sample page uses
+            them;</para>
+        </listitem>
+        <listitem>
+          <para>the files of the web archive by their names
+            (<xref linkend="dev-release-web-names"/>).</para>
+        </listitem>
+      </itemizedlist>
+      <para>Experience adds things no method promises and a host leans
+        on all the same, because they are the only way to do something
+        ordinary. A change is held against these too:</para>
+      <itemizedlist>
+        <listitem>
+          <para><emphasis>How the core writes XML.</emphasis> A page may
+            decide "has this changed" by comparing the text of an element
+            with what it was. The order of attributes, the form of an
+            empty element, how a character is escaped and where white
+            space stands are then a contract, though they look like
+            taste.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>One <property>on_change</property> for one
+            command.</emphasis> A page may count them, and its tests may
+            wait for one after a key.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>The settings object.</emphasis> A page may keep
+            the options of its editor in an object of its own and hand
+            the whole object to the constructor. A new option whose name
+            a host might already use for something else is then set by
+            accident; a new option gets a name that says what it
+            does.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>What the view makes on the screen.</emphasis>
+            The class names of a page's frame, of the caret, the
+            selection and a misspelled word, and the fields of the
+            geometry a page reads to lay something of its own over the
+            pages. The user's book calls these "not an interface", which
+            is the honest word for a reader; for a writer of the view
+            they are to be changed with a reason and said in the commit
+            and the README.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>The pages themselves.</emphasis> A host may
+            set its documents with the same engine outside the editor,
+            to show or to print them, and expect the pages it edited.
+            What a stylesheet makes of a document is dazzle's to keep;
+            what the editor hands the engine is the editor's.</para>
+        </listitem>
+      </itemizedlist>
+    </section>
+
+    <section xml:id="dev-change-host-new">
+      <title>A Thing for the Application Is a New Option, Off by Default, With Its Round in a Test</title>
+      <para><indexterm><primary>page of your own</primary><secondary>options made for the application</secondary></indexterm><indexterm><primary><filename>tests/web/hosted.mjs</filename></primary></indexterm><indexterm><primary><filename>tests/web/walked.mjs</filename></primary></indexterm>The shape of such a change is always the same. The new
+        behaviour gets a switch: an option of the constructor
+        (<property>exact</property>, <property>flowed</property>,
+        <property>carries</property>, <property>onward</property> of the
+        editor; <property>near</property>, <property>leaves</property>,
+        <property>patience</property>, <property>tab_stays</property> of
+        the view), a listener nobody has to set
+        (<property>on_unset</property>), a new method beside the old
+        (<methodname>Editor.mark_element</methodname> beside
+        <methodname>Editor.toggle</methodname>), or a module of its own
+        (<filename>web/elements.mjs</filename> beside
+        <filename>web/bar.mjs</filename>). The default is what the editor
+        did before. The application's page sets the switch.</para>
+      <para>And the change brings a round in a test that holds
+        <emphasis>both</emphasis> sides: with the switch, the new thing;
+        without it, exactly what was.
+        <filename>tests/web/hosted.mjs</filename> does this for the view,
+        a view that says nothing against one that sets
+        <property>near</property>, <property>patience</property>,
+        <property>leaves</property> or <property>tab_stays</property>:
+        each of the four options has its round there;
+        <filename>tests/web/walked.mjs</filename> for the switches of the
+        editor. The first round of <filename>tests/web/keys.mjs</filename>
+        has the numbers it had before footnotes and flows came, for the
+        same reason. A new option without its round against "a view
+        without" is not done: the next change to the same code will
+        quietly make the new behaviour the default. What a round
+        can hold under node is what the view does with the event: for
+        <property>tab_stays</property>, that the key is kept from the
+        browser and no command runs, against a view that leaves the
+        key alone. Where the keys then go in a browser is the
+        browser's, and is looked at in one.</para>
+      <para>What goes wrong otherwise is the worst kind of fault, one
+        that is invisible here. Every test of this repository passes, the
+        application is better, and a page somewhere else, at its next
+        update, has a caret that steps differently, a click that selects
+        something, a key that is eaten. The rule costs a little
+        indirection in the code, and an option list that grows; it has
+        been worth both.</para>
+    </section>
+
+    <section xml:id="dev-change-host-fix">
+      <title>A Fault Mended Is Mended for Everybody, Unless It Changes What a Page Sees</title>
+      <para>Not every change is a new thing. Where the editor did
+        something wrong, a host has the fault too, and the mend goes into
+        the shared code without a switch: a step that settled into an
+        element that takes no text, a walker that took one mark for
+        another. The line is what a page that embeds can observe in its
+        own data. If the mend changes what is copied, what is written to
+        a file, or what a command answers, it is a behaviour, and a host
+        may have built on the old one: then it is a switch after all, and
+        the README says of the old behaviour "Not here" for a host. The
+        clipboard that copies a paragraph as the page sets it, without
+        the line ends and the indentation of the file
+        (<property>flowed</property>), is the example: plainly better,
+        and a switch, because it changes what a host copies.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-change-public">
+    <title>The Tree Is Public</title>
+    <para><indexterm><primary>public tree, what belongs in it</primary></indexterm>Everything in the repository is read by strangers, and is
+      written for them.</para>
+    <itemizedlist>
+      <listitem>
+        <para><emphasis>Its language is English</emphasis>: code,
+          comments, the records, the tests' messages, the commits.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>A comment explains the code to whoever reads the
+          file</emphasis>: what a procedure is for, why it is written the
+          odd way it is, what breaks otherwise. It is not a diary. No
+          date of a finding, no account of an afternoon, no reference to
+          a conversation. Where the reason for a line is a failure, the
+          failure is said in a clause as the reason.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>No working notes.</emphasis> Plans, lists of what
+          to do next, records of a session, measurements kept for later:
+          none of it is in the tree. What was learned and holds goes into
+          a comment, a test, a record or this book; the rest is
+          somebody's notebook.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Nothing of anybody else.</emphasis> No name of
+          an application that embeds the editor, of an employer or a
+          customer, no document of theirs as a fixture, no path of a
+          private machine, no address of a person. What was learned from
+          a host is written as what the editor does or lacks; a document
+          that showed a fault is made anew, small, with words of its
+          own.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Nothing whose licence does not allow
+          it.</emphasis> No dictionary and no hyphenation pattern file is
+          in the repository; each has a licence of its own, some of them
+          not compatible with handing the file on under this one. The
+          schema of DocBook is data on the machine that runs the
+          comparison. The fixtures' fonts are synthetic. A test that
+          needs such a file writes a tiny one of its own, or names where
+          the real one is expected and is skipped by name without
+          it.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Before a commit, read the diff once as a stranger would, for
+      these.</para>
+  </section>
+
+  <section xml:id="dev-change-commit">
+    <title>What a Commit Says</title>
+    <para><indexterm><primary>commits, what the subject says</primary></indexterm>The subject of a commit in this repository is not fifty
+      characters. It says, in whole sentences and in the words of the
+      README, <emphasis>what is true now</emphasis>: a topic, a colon,
+      and what holds of it since this commit. It is as long as that
+      takes, and then there is no body. Three from the history:</para>
+    <screen>DocBook in HTML: a listing of Scaly is read with the language's own words and its block comment the right way round; the outfit is version 12
+
+The clipboard: the text of a link comes in as one link over exactly that text, whatever marks it has in it -- with bold text in it the link began some characters too early --, and a link that is copied goes out with its address
+
+A release is built with the dazzle that writes HTML with -t sgml-html, breaks a long name at its natural places, keeps a short one whole and keeps the room before a block on a new page: tools/pins names its commit 3da2bff</screen>
+    <para>What they have in common:</para>
+    <itemizedlist>
+      <listitem>
+        <para>The topic is a capability by the name the README gives it,
+          not a file and not a verb. "The clipboard:", not "fix
+          clipboard.mjs".</para>
+      </listitem>
+      <listitem>
+        <para>The sentence is in the present tense and says a fact about
+          the editor that a user could check. What was wrong before
+          appears, where it helps, as an aside between dashes.</para>
+      </listitem>
+      <listitem>
+        <para>What a reader of the history needs later is in it: the
+          version the outfit has now, the commit a pin names.</para>
+      </listitem>
+      <listitem>
+        <para>How it was done is not in it. That is in the diff, and
+          where it is not obvious, in a comment.</para>
+      </listitem>
+    </itemizedlist>
+    <para>A subject of this kind is easy to write exactly when the commit
+      is one thing, and hard when it is three; that is its second use.
+      And because it is in the README's words, the sentence it adds to
+      the README and the subject are usually the same sentence, which is
+      a quick test of <xref linkend="dev-change-readme"/>. The history
+      then reads as the record does, in order:
+      <command>git log --format=%s</command> is a changelog nobody has to
+      write.</para>
+  </section>
+
+  <section xml:id="dev-change-suites">
+    <title>Which Suites a Change Owes</title>
+    <para><indexterm><primary>suites a change owes</primary></indexterm>The suites themselves, what each needs and how long it takes,
+      are in <xref linkend="dev-testing"/>. This table says which of them
+      a change of each kind owes before it is committed, and what else it
+      owes that is no suite.</para>
+    <informaltable>
+      <tgroup cols="3">
+        <colspec colname="c1" colwidth="2*"/>
+        <colspec colname="c2" colwidth="3*"/>
+        <colspec colname="c3" colwidth="3*"/>
+        <thead>
+          <row>
+            <entry>what changed</entry>
+            <entry>suites</entry>
+            <entry>and besides</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>the package, <filename>packages/dazy/</filename></entry>
+            <entry><filename>tests/run.sh</filename>; then
+              <filename>tests/web.sh</filename>, since the core is built
+              from the package</entry>
+            <entry>a new kind of step or rule gets its round among the
+              tests that draw steps by chance
+              (<xref linkend="dev-testing"/>)</entry>
+          </row>
+          <row>
+            <entry>a module of <filename>web/</filename></entry>
+            <entry><filename>tests/web.sh</filename></entry>
+            <entry>for the view and the panels, a look in a real browser:
+              focus and the way of a key through the listeners are not
+              seen under node. A new option: its round in
+              <filename>tests/web/hosted.mjs</filename> or
+              <filename>tests/web/walked.mjs</filename></entry>
+          </row>
+          <row>
+            <entry>the application, <filename>app/</filename></entry>
+            <entry><filename>tests/app.sh</filename>, which builds it or
+              takes a built one</entry>
+            <entry>a look in a browser; for the program, the three
+              systems in mind (<xref linkend="dev-server"/>)</entry>
+          </row>
+          <row>
+            <entry>the document type,
+              <filename>docbook/dazy.dtd</filename></entry>
+            <entry><filename>docbook/tests/run.sh</filename> with the
+              schema and the engine; <filename>tests/web.sh</filename>
+              for the editor under it</entry>
+            <entry><filename>docbook/dsssl/names.py</filename>; the stamp
+              of the outfit; the hints for a new element</entry>
+          </row>
+          <row>
+            <entry>a stylesheet, the style sheet or the script of the
+              pages, <filename>docbook/dsssl/</filename></entry>
+            <entry><filename>docbook/tests/run.sh</filename> with the
+              engine; <filename>tests/web.sh</filename> for
+              <filename>docbook/tests/editor.mjs</filename></entry>
+            <entry>the stamp; the README of the stylesheets; a parameter
+              that came or went changes a chapter the book makes from
+              the file (<xref linkend="dev-books"/>); once with an older
+              engine (<xref linkend="dev-print-older"/>)</entry>
+          </row>
+          <row>
+            <entry>the hints or the handles of DocBook,
+              <filename>app/handles/</filename></entry>
+            <entry><filename>tests/web.sh</filename>
+              (<filename>tests/web/hints.mjs</filename> holds one against
+              the other)</entry>
+            <entry>the stamp, for the hints
+              (<xref linkend="dev-dtd-two-files"/>)</entry>
+          </row>
+          <row>
+            <entry>the outfit's script or the page's reader</entry>
+            <entry><filename>docbook/tests/outfit.sh</filename>;
+              <filename>tests/app.sh</filename> for
+              <filename>tests/outfit.mjs</filename></entry>
+            <entry>a change to one reader is made in the other
+              (<xref linkend="dev-outfit-two-readers"/>)</entry>
+          </row>
+          <row>
+            <entry>the book, <filename>book/</filename></entry>
+            <entry>the checks of the book
+              (<xref linkend="dev-books"/>): its chapters are what their
+              templates give, its examples run, it is valid, its index
+              has nothing wrong, it is set to PDF and to HTML without a
+              message</entry>
+            <entry>a commit of its own, whose subject begins "The dazy
+              Book"</entry>
+          </row>
+          <row>
+            <entry><filename>tools/pins</filename></entry>
+            <entry>all three of <filename>tests/run.sh</filename>,
+              <filename>tests/web.sh</filename>,
+              <filename>tests/app.sh</filename> at the new commits;
+              <filename>docbook/tests/run.sh</filename> with the new
+              engine</entry>
+            <entry>the README names what the editor needs of the engine;
+              a commit of its own
+              (<xref linkend="dev-release-pinned"/>)</entry>
+          </row>
+          <row>
+            <entry>the release script, a workflow, an installer</entry>
+            <entry>a run of the workflow without
+              <literal>publish</literal>;
+              <filename>tests/app.sh</filename> and
+              <filename>tests/fresh.mjs</filename> against an unpacked
+              archive</entry>
+            <entry>the installers are fetched from the main branch by
+              every user from the moment they are pushed</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Two rules sit over the table.</para>
+    <variablelist>
+      <varlistentry xml:id="dev-change-skipped">
+        <term>A suite that skipped is not a suite that passed</term>
+        <listitem>
+          <para><indexterm><primary>skipped by name</primary></indexterm>Every script of the tests says by name what it could not
+            run on this machine: no schema, no engine, no language
+            server, no browser, no outfit in the build. That line is to
+            be read. A change to the thing that was skipped is not held
+            by a green run, and the quietest failures of this repository
+            are of that kind
+            (<xref linkend="dev-outfit-stamp-owed"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry xml:id="dev-change-engine-first">
+        <term>What the editor needs of the engine is changed in dazzle
+          first</term>
+        <listitem>
+          <para>A new thing in the page description, a new
+            characteristic, a mended layout: it is made in dazzle, with
+            dazzle's tests, released there, and then named here by
+            raising the pin and saying in the README what the editor
+            needs. Until the pin is raised, the code here that uses the
+            new thing must work with the older engine too, and its test
+            skips by name what that engine cannot do
+            (<xref linkend="dev-engine"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+</chapter>

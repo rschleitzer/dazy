@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """build.py [--check] [name ...] -- chapters from their templates:
 src/<name>.xml -> chapters/<name>.xml, with every @@directive@@ replaced by
-what the example files and the recorded outputs hold.
+what the example files and the recorded outputs hold. The chapters are
+those of the three books of the set, dazy-book.xml; a chapter of the set
+in another language is <language>/<name>, src/de/start.xml ->
+chapters/de/start.xml, and takes from the same examples.
 
   @@file <dir>/<file>@@            a file of the examples, whole
   @@flines <dir>/<file> <a> <b>@@  its lines a to b
@@ -36,7 +39,12 @@ what the file is, and the pages of HTML then have its words in colours;
 a screen says none. A chapter without a template is written by
 hand and left alone. --check writes nothing and says which chapters are not
 what their templates give (exit 1 if any) -- a chapter that takes from the
-stylesheets is other when they changed: build it again.
+stylesheets is other when they changed: build it again. Asked of all
+chapters, --check then runs the two checks beside this script, which need
+no engine either: names.py (what the Developer's Guide marks up as a name
+of the sources is one) and languages.py (a set in another language is the
+English one chapter by chapter); what they say is shown, and a failure of
+theirs is one of this.
 
 The book is set with a copy of the outfit for DocBook in its directory,
 docbook/, which is not in the repository. Where it is not there, the
@@ -307,21 +315,33 @@ def directive(m):
 
 args = sys.argv[1:]
 check = '--check' in args
-names = [a for a in args if a != '--check'] or [os.path.basename(p)[:-4] for p in sorted(glob.glob(S + '/src/*.xml'))]
+given = [a for a in args if a != '--check']
+# (the templates of the English chapters, then those of each other language)
+names = given or ([os.path.basename(p)[:-4] for p in sorted(glob.glob(S + '/src/*.xml'))]
+                  + [os.path.relpath(p, S + '/src')[:-4].replace(os.sep, '/') for p in sorted(glob.glob(S + '/src/*/*.xml'))])
 other = 0
 for name in names:
     with open(f'{S}/src/{name}.xml', encoding='utf-8') as f:
         t = re.sub(r'^[ \t]*@@(parameters|readme) ([^@]+)@@', directive, f.read(), flags=re.M)
         t = re.sub(r'@@(\w+) ([^@]+)@@', directive, t)
     if check:
-        with open(f'{OUT}/{name}.xml', encoding='utf-8') as f:
-            same = f.read() == t
+        try:
+            with open(f'{OUT}/{name}.xml', encoding='utf-8') as f:
+                same = f.read() == t
+        except OSError:
+            same = False
         print(name, 'as its template gives it' if same else 'IS NOT what its template gives')
         other += not same
         continue
+    os.makedirs(os.path.dirname(f'{OUT}/{name}.xml'), exist_ok=True)
     with open(f'{OUT}/{name}.xml', 'w', encoding='utf-8') as f:
         f.write(t)
     print(name, len(re.sub(r'<[^>]+>', ' ', t).split()), 'words')
+if check and not given:
+    for script in ('names.py', 'languages.py'):
+        held = subprocess.run([sys.executable, '-I', os.path.join(S, 'tools', script)], capture_output=True, text=True)
+        print((held.stdout + held.stderr).rstrip('\n'))
+        other += held.returncode != 0
 if check and other:
     raise SystemExit(1)
 if not check and not os.path.exists(os.path.join(S, 'docbook', 'dazy.outfit')):

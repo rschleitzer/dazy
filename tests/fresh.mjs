@@ -16,8 +16,11 @@
 // Checked: the program says what it is (--version: the first line of the
 // file VERSION); started as a user starts it -- `dazy <directory>`, an
 // empty directory, no port named --, it says an address; there the page,
-// its modules, the outfit for DocBook with its stamp, the fonts of the
-// machine (how many it has is said, not asked for), what there is to open
+// its modules, the outfit for DocBook with its stamp, the handbooks --
+// their first page, a page for every place the page's "help" leads to,
+// the search's script, and, where the first page names PDFs, those of
+// this very release --, the fonts of the machine (how many it has is
+// said, not asked for), what there is to open
 // -- the directory, by the path the system names it with --; a request
 // whose path this system would read otherwise than it is written is not
 // answered; "begin a book here": the outfit laid into the directory and
@@ -101,12 +104,35 @@ try {
   const index = await text('/');
   check(index.status === 200 && index.text.includes('local.mjs'), `the page is handed out (${index.status})`);
   let modules = true;
-  for (const name of ['local.mjs', 'desk.mjs', 'outfit.mjs', 'editor.mjs', 'view.mjs', 'core.mjs', 'engine.mjs', 'core.wasm', 'engine.wasm', 'handles/docbook.json', 'handles/docbook.ed'])
+  for (const name of ['local.mjs', 'desk.mjs', 'outfit.mjs', 'help.mjs', 'editor.mjs', 'view.mjs', 'core.mjs', 'engine.mjs', 'core.wasm', 'engine.wasm', 'handles/docbook.json', 'handles/docbook.ed'])
     modules &&= (await fetch(`${address}/${name}`, { method: 'HEAD' })).status === 200;
   check(modules, 'with its modules, the core, the engine and the handles');
   const stamp = await text('/outfit/docbook/dazy.outfit');
   const outfit_version = /^version: (\d+)$/m.exec(stamp.text)?.[1];
   check(stamp.status === 200 && stamp.text.startsWith('dazy outfit: DocBook') && outfit_version > 0, `and the outfit for DocBook with its stamp: version ${outfit_version}`);
+  // the handbooks: what the page's entry "help" opens (page/help.mjs)
+  {
+    const { Help, PLACES } = await import(pathToFileURL(join(page, 'help.mjs')).href);
+    const help = new Help(address);
+    const there = await help.begin(['en']);
+    const first = await fetch(help.address('document'));
+    const first_text = await first.text();
+    check(there && first.status === 200 && /^text\/html/.test(first.headers.get('content-type') ?? '') && ['book-install', 'book-user', 'book-developer'].every(id => first_text.includes(`href="${id}.html"`)),
+      `the handbooks are handed out, their first page leading to the three books (${help.languages.join() || 'none'}: ${first.status})`);
+    let led = there;
+    for (const place of Object.keys(PLACES)) led &&= (await fetch(help.address(place), { method: 'HEAD' })).status === 200;
+    for (const name of ['dazy.css', 'dazy-search.js', 'dazy-index.js']) led &&= (await fetch(`${address}/help/${name}`, { method: 'HEAD' })).status === 200;
+    check(led, 'with a page for every place the page leads to, their style sheet and their search');
+    // (the PDFs a first page names are those of the release this
+    // application is of: the three books, where VERSION says a release --
+    // a day and a commit, built from the pinned commits --, and none where
+    // it is a trial's or there is no VERSION)
+    const named = [...first_text.matchAll(/href="([^"]*\.pdf)"/g)].map(found => found[1]);
+    const of_release = /^dazy (\d{4}-\d\d-\d\d) ([0-9a-f]+)( |$)/.exec(version_file ?? '');
+    const released = of_release !== null && !/NOT the pinned/.test(readFileSync(join(app_dir, 'VERSION'), 'utf8'));
+    check(named.length === (released ? 3 : 0) && named.every(one => one.startsWith(`https://github.com/rschleitzer/dazy/releases/download/${of_release[1]}-${of_release[2]}/dazy-${of_release[1]}-${of_release[2]}-`)),
+      `the PDFs the handbooks lead to are those of this release -- the three books --, and none where this is no release: ${named.length === 0 ? 'none' : named.join(' ')}`);
+  }
   const fonts = JSON.parse((await text('/fonts')).text);
   check(Array.isArray(fonts) && fonts.every(f => typeof f[0] === 'string' && f[1] >= 0), `the font files of this machine are said: ${fonts.length}`);
   if (fonts.length > 0) check((await fetch(`${address}/font/0`)).status === 200, 'and the first of them is read');
@@ -191,4 +217,4 @@ if (failed > 0) {
   for (const text of failures) console.log(text);
   process.exit(1);
 }
-console.log(`dazy-fresh: PASS (${checks} checks on ${process.platform}-${process.arch}: ${version_file ?? 'an application without VERSION'} -- started at an empty directory; the page, its modules, the outfit and the fonts handed out; a book begun, opened, set, a sentence typed, saved and in its file, its PDF beside it; what is kept for the user where this system keeps it)`);
+console.log(`dazy-fresh: PASS (${checks} checks on ${process.platform}-${process.arch}: ${version_file ?? 'an application without VERSION'} -- started at an empty directory; the page, its modules, the outfit, the handbooks and the fonts handed out; a book begun, opened, set, a sentence typed, saved and in its file, its PDF beside it; what is kept for the user where this system keeps it)`);

@@ -1,5 +1,5 @@
 # dazy, ready to use with nothing built: the application for six systems,
-# the editor for a web page, and the book. Dispatch by hand:
+# the editor for a web page, and the three books. Dispatch by hand:
 #
 #   gh workflow run release                      # build and check
 #   gh workflow run release -f publish=true      # ... and lay it all out as a GitHub release
@@ -16,7 +16,9 @@
 #       the handles, the outfit for DocBook), the licences, VERSION
 #   dazy-<day>-<commit>-web.zip                  the editor for a web page,
 #       in the form the releases before had it, with what came since beside it
-#   dazy-<day>-<commit>-book.pdf                 The dazy Book
+#   dazy-<day>-<commit>-install.pdf              The dazy Book, its three
+#   dazy-<day>-<commit>-user.pdf                 books: Installation, the
+#   dazy-<day>-<commit>-developer.pdf            User's Guide, the Developer's Guide
 # each with its checksum beside it. install.sh and install.ps1 of this
 # repository take the application from the release GitHub calls the latest.
 #
@@ -28,10 +30,10 @@
 #            parser and the language server of dazzle at the commit
 #            tools/pins names (and the package pdf at its), runs the
 #            package's tests and the editor's under node against it, packs
-#            the web archive, and sets the book with the dazzle of that
-#            commit. On Linux: such a machine is soonest to be had, and the
-#            book is then set in fonts anyone may hand on (Liberation, with
-#            DejaVu for a character those have not).
+#            the web archive, and sets the three books with the dazzle of
+#            that commit. On Linux: such a machine is soonest to be had, and
+#            the books are then set in fonts anyone may hand on (Liberation,
+#            with DejaVu for a character those have not).
 #   program  six machines build the program for their system, lay that page
 #            beside it, pack the archive, unpack it and run tests/app.sh
 #            against what was unpacked. Linux builds in a container of the
@@ -44,7 +46,7 @@
 #            of the oldest system promised: the program starts there.
 #   publish  with `publish`: the release <day>-<commit>, a prerelease until
 #            every file hangs on it; then the workflow `pages` is started,
-#            which lays the book of this release beside the pages to try
+#            which lays the books of this release beside the pages to try
 #            dazy on.
 #
 # A machine that is not to be had: macOS runs only where it must -- the two
@@ -158,7 +160,7 @@ jobs:
           { echo "tag=$tag"; echo "legs=$legs"; echo "page=$page"; } >> "$GITHUB_OUTPUT"
 
   page:
-    name: the page, the web archive, the book
+    name: the page, the web archive, the books
     needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -233,9 +235,9 @@ jobs:
           [ -x "$RUNNER_TEMP/$WASI_SDK_ARCHIVE/bin/clang" ] || { echo "the archive did not yield bin/clang"; ls "$RUNNER_TEMP"; exit 1; }
           echo "WASI_SDK=$RUNNER_TEMP/$WASI_SDK_ARCHIVE" >> "$GITHUB_ENV"
 
-      # The book's stylesheets ask for Times New Roman, Arial and Courier
+      # The books' stylesheets ask for Times New Roman, Arial and Courier
       # New; where those are not, the engine takes the Liberation fonts,
-      # which have their widths -- so the book of a release is set in fonts
+      # which have their widths -- so the books of a release are set in fonts
       # anyone may hand on (the SIL Open Font License), from the packages
       # of the runner's own system. DejaVu for a character those have not.
       - name: The Liberation fonts
@@ -246,7 +248,7 @@ jobs:
           sudo apt-get install -y -q fonts-liberation fonts-dejavu-core > /dev/null
           find /usr/share/fonts -iname 'Liberation*' -o -iname 'DejaVu*' | sort
 
-      # the program that sets the book: the dazzle of the pinned commit
+      # the program that sets the books: the dazzle of the pinned commit
       - name: dazzle, the program
         if: needs.plan.outputs.page == 'build'
         run: |
@@ -255,11 +257,11 @@ jobs:
           scaly build "packages/dazzle/$(tools/version.sh dazzle)/programs/dazzle.scaly" --release -o "$RUNNER_TEMP/dazzle"
           ls -l "$RUNNER_TEMP/dazzle"
 
-      - name: The page, the web archive, the book
+      - name: The page, the web archive, the books
         if: needs.plan.outputs.page == 'build'
         env:
           RELEASE_SKIP: ${{ inputs.skip }}
-          # (a runner whose fonts did not come stops here: no book in the fourteen standard fonts)
+          # (a runner whose fonts did not come stops here: no books in the fourteen standard fonts)
           RELEASE_BOOK_FONTS: Liberation
         run: |
           set -e
@@ -618,7 +620,7 @@ jobs:
             fi
           done
           if [ -z "$ONLY" ]; then
-            for one in "dazy-$tag-web.zip" "dazy-$tag-book.pdf"; do
+            for one in "dazy-$tag-web.zip" "dazy-$tag-install.pdf" "dazy-$tag-user.pdf" "dazy-$tag-developer.pdf"; do
               taken "$one" || { echo "$one or its checksum is missing"; exit 1; }
             done
             ls up | grep -q -E "^dazy-$tag-(darwin|linux|windows)-" || { echo "no application was built and proved: nothing is laid out"; exit 1; }
@@ -652,7 +654,7 @@ jobs:
             echo '    curl -fsSL https://raw.githubusercontent.com/rschleitzer/dazy/main/install.sh | sh        # macOS, Linux'
             echo '    irm https://raw.githubusercontent.com/rschleitzer/dazy/main/install.ps1 | iex             # Windows'
             echo
-            echo "or by hand: unpack the archive of your system ($has) and start \`dazy <directory>\` in it. The programs are not signed; the README says what that means."
+            echo "or by hand: unpack the archive of your system ($has) and start \`dazy <directory>\` in it. The programs are not signed; the book Installation says what that means."
             if [ -n "$lacks" ]; then
               echo
               echo "**Not in this release yet:**$lacks. No machine to build it on was to be had when the release was laid out; it is handed in. Until then the installer finds no archive for that system here: \`DAZY_VERSION=<the release before>\` takes an older one, and dazy is built from its sources in three commands (README)."
@@ -660,7 +662,7 @@ jobs:
             echo
             echo "**\`dazy-$tag-web.zip\`** -- the editor for a web page, ready to be served: the core (\`core.wasm\`, \`core.mjs\`), the editor's modules, and beside them the engine they were built against (\`engine.wasm\`, \`engine.mjs\`, \`pages.mjs\`, \`wasi.mjs\`, \`library.mjs\`, \`dazzle.wasm\` with \`run.mjs\`) and the language server for DSSSL (\`dssslls.wasm\`, \`dssslls.mjs\`). The files lie where they lay in the releases before."
             echo
-            echo "**\`dazy-$tag-book.pdf\`** -- The dazy Book, set by the engine of this release on Linux, in the Liberation fonts."
+            echo "**The dazy Book**, its three books, each set by the engine of this release on Linux, in the Liberation fonts: \`dazy-$tag-install.pdf\` -- Installation: getting dazy onto a machine and keeping it working; \`dazy-$tag-user.pdf\` -- the User's Guide: the manual; \`dazy-$tag-developer.pdf\` -- the Developer's Guide: how dazy is made, for whoever changes it."
             echo
             echo "Built by the release workflow from:"
             echo
@@ -675,7 +677,7 @@ jobs:
           # one that systems were handed in to stays what it was
           if [ -z "$ONLY" ]; then
             gh release edit "$tag" --repo "$repo" --prerelease=false --latest
-            # the pages to try it on, with this release's book beside them (a
+            # the pages to try it on, with this release's books beside them (a
             # release this token makes starts no workflow by itself)
             gh workflow run pages.yml --repo "$repo" --ref "${{ github.ref_name }}" || echo "the pages are not built: start the workflow pages by hand"
           fi

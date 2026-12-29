@@ -832,8 +832,59 @@ def main():
     said = [squeezed(line[0]) for page in got for line in lines(page)]
     line = next((text for text in said if text.startswith('See')), '')
     linked = sum(1 for page in got if any(squeezed(text[0]).startswith('See') for text in lines(page)) for op in page['ops'] if op[0] == 'link')
-    check(line == squeezed('See Chapter 1, the other book, north: floes and elsewhere: floes.') and linked == 2,
-          f'an olink into a book of the same set is what a reference to its place says and leads there; one to a place that is not in the book it names, or to another document, is what it names: {line!r}, {linked} links')
+    check(line == squeezed('See Chapter 1, \u201cFloes\u201d in South, the other book, north: floes and elsewhere: floes.') and linked == 2,
+          f'an olink into a book of the same set is what a reference to its place says -- the number, the title and the book -- and leads there; one to a place that is not in the book it names, or to another document, is what it names: {line!r}, {linked} links')
+
+    # ---- a set of books: a reference into another book says the book, and
+    # one book of the set is set by itself
+    coast = os.path.join(work, 'more-set.xml')
+    with open(coast, 'w') as out:
+        out.write('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE set SYSTEM "dazy.dtd">\n'
+                  '<set xmlns="http://docbook.org/ns/docbook" version="5.2"><title>The Coast</title>\n'
+                  '<book xml:id="north"><title>North</title><chapter xml:id="ice"><title>Ice</title>\n'
+                  '<para>See <xref linkend="tides"/>, <xref linkend="ebb"/>, <xref linkend="floes"/>, <xref linkend="south"/>, '
+                  '<link linkend="tides">the tides</link>, <link linkend="tides"/>, <xref linkend="tides" xrefstyle="select: label page"/> '
+                  'and <xref linkend="tides" xreflabel="unused"/>.<indexterm><primary>northern ice</primary></indexterm></para>\n'
+                  '<section xml:id="floes"><title>Floes</title><para>Text.</para></section></chapter><index/></book>\n'
+                  '<book xml:id="south"><title>South</title><chapter><title>Sand</title><para>Text.</para></chapter>\n'
+                  '<chapter xml:id="tides"><title>Tides</title><para xml:id="ebb">See <xref linkend="ice"/>.'
+                  '<indexterm><primary>southern tides</primary></indexterm></para></chapter><index/></book>\n</set>\n')
+    across = ('See Chapter 2, \u201cTides\u201d in South, paragraph in South, Section 1.1, \u201cSouth\u201d, the tides, '
+              'Chapter 2, \u201cTides\u201d in South, %s in South and Chapter 2, \u201cTides\u201d in South.')
+    def see(got):
+        said = [squeezed(text[0]) for page in got for text in lines(page)]
+        at = next((n for n, text in enumerate(said) if text.startswith('See')), None)
+        line = '' if at is None else said[at] + ('' if said[at].endswith('.') else said[at + 1])
+        # (the places the links of that page lead to: a link that goes
+        # over two lines is two operations to one place)
+        linked = len({op[5] for page in got if any(squeezed(text[0]).startswith('SeeChapter2') for text in lines(page)) for op in page['ops'] if op[0] == 'link'})
+        return said, line, linked
+    got = pages(of=coast)
+    said, line, linked = see(got)
+    check(line == squeezed(across % 'Chapter 2, page 2') and linked == 4,
+          f'a reference into another book of a set says the number, the title and the book; one in its own book, one to the other book itself and a link with text say what they said; each is a link, to four places: {line!r}, {linked}')
+    check(squeezed('See Chapter 1, \u201cIce\u201d in North.') in said and squeezed('The Coast') in said and len(got) == 10,
+          f'the set as it is: its title page and book behind book ({len(got)} pages)')
+    got = pages('%xref-other-book% #f', of=coast)
+    said, line, linked = see(got)
+    check(line == squeezed('See Chapter 2, paragraph, Section 1.1, \u201cSouth\u201d, the tides, Chapter 2, Chapter 2, page 2 and Chapter 2.') and linked == 4,
+          f'%xref-other-book% #f: a reference says in every book what it says in its own: {line!r}')
+    got = pages('%set-book% "north"', of=coast)
+    said, line, linked = see(got)
+    check(len(got) == 4 and said[:2] == [squeezed('The Coast'), 'North'] and not any('Sand' in text or 'southerntides' in text for text in said)
+          and any(text.startswith('northernice,1') for text in said) and printed(got, 3) == '1',
+          f'%set-book%: one book of the set by itself -- the title of the set over its own, its contents, its pages from 1, its own index, and nothing of the other book: {len(got)} pages, {said[:2]}')
+    check(line == squeezed(across % 'Chapter 2') and linked == 1,
+          f'... and a reference into the other book is what it says there, without the page, and no link ({linked} place linked: the one in its own book): {line!r}')
+    got = pages('%set-book% "south"', of=coast)
+    said, line, linked = see(got)
+    check(len(got) == 5 and said[:2] == [squeezed('The Coast'), 'South'] and squeezed('Chapter 2. Tides') in said
+          and squeezed('See Chapter 1, \u201cIce\u201d in North.') in said and any(text.startswith('southerntides,2') for text in said),
+          f'%set-book%: the second book has the numbers it has in the set ({len(got)} pages)')
+    done = subprocess.run([dazzle, '-t', 'canvas', '-o', os.path.join(work, 'more.json'), '-V', '(define %set-book% "tides")', '-d', sheet, declaration, os.path.basename(coast)],
+                          cwd=work, capture_output=True, text=True, env=env)
+    check(done.returncode != 0 and '%set-book%' in done.stderr and 'tides' in done.stderr,
+          f'%set-book% with an ID that is no book of the document stops the engine and says so: status {done.returncode}, {done.stderr.strip()[-120:]!r}')
 
     # ---- a part counts within its book, and a reference says the same
     parted = os.path.join(work, 'more-parts.xml')
@@ -845,7 +896,9 @@ def main():
                                       f'<para>See <xref linkend="p31"/> and <xref linkend="p12"/>.</para></chapter></part>\n' for n in (1, 2))
                             + '</book>\n' for b in (1, 2, 3))
                   + '</set>\n')
-    got = pages(of=parted)
+    # (the references as they are said in their own book: what is asked
+    # here is the number)
+    got = pages('%xref-other-book% #f', of=parted)
     said = [squeezed(line[0]) for page in got for line in lines(page)]
     labels = [text.split('.')[0] for text in said if text.startswith('Part') and text[-2:].isdigit() and '.Part' in text]
     check(labels == ['PartI', 'PartII'] * 3,

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # book/examples/run.sh -- run every example of The dazy Book again and hold
-# what the editor gives against what the book shows.
+# what the editor gives against what the book shows. (The book is a set of
+# three -- Installation, the User's Guide, the Developer's Guide --, and
+# the examples of all three lie here, a directory for a chapter.)
 #
 #   book/examples/run.sh [--record] [directory ...]
 #
@@ -48,8 +50,10 @@
 #                    DocBook, written by docbook/outfit.py: dazy.dtd,
 #                    xml.dcl, the dazy stylesheets in dsssl/, the hints,
 #                    its stamp), and the files of the chapter -- with
-#                    node on the PATH, the script in DAZY_OUTFIT and
-#                    the directory tools/ of this tree in DAZY_TOOLS.
+#                    node on the PATH, the script in DAZY_OUTFIT, the
+#                    directory tools/ of this tree in DAZY_TOOLS and the
+#                    directory of the books (book/, with their document
+#                    and the scripts in tools/) in DAZY_BOOK.
 #                    A line `# needs: docbook`, `# needs: outfit`,
 #                    `# needs: server`, `# needs: chrome`, `# needs:
 #                    application`, `# needs: install`, `# needs: curl`,

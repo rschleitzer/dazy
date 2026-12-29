@@ -10,7 +10,7 @@
 # Into out-dir go
 #   index.html   the start page (site/index.html): what there is to try,
 #                what these pages cannot do, how the application is
-#                installed, where the book is
+#                installed, where the books are
 #   letter/      the sample page (web/app/build.sh, unchanged): the letter
 #                of tests/data with its document type, stylesheet and
 #                handles
@@ -21,7 +21,10 @@
 #                app/page/index.html with site/book/book.mjs in the place
 #                of its module, and of the page's modules those that one
 #                imports
-#   dazy-book.pdf  The dazy Book, where SITE_BOOK names the file
+#   dazy-install.pdf, dazy-user.pdf, dazy-developer.pdf
+#                the three books of The dazy Book, where SITE_BOOKS names
+#                the directory they lie in (dazy-book.pdf, where SITE_BOOK
+#                names the one file a release before them had)
 #
 # Every address in these pages is relative: they are served under a path
 # (/dazy/), not at the top of a host. No file is fetched from elsewhere,
@@ -32,8 +35,12 @@
 # the package opensp under packages/ is linked into. Needs what
 # web/build.sh needs (a wasi-sdk) and python3 (the outfit's script).
 #
-#   SITE_BOOK     a PDF of The dazy Book to lay beside the pages
-#   SITE_RELEASE  the name of the release it is of, for the start page
+#   SITE_BOOKS    a directory with the three books of The dazy Book as
+#                 PDFs, to lay beside the pages: files that end in
+#                 -install.pdf, -user.pdf and -developer.pdf, as a release
+#                 names them and as book/tools/set.sh pdf writes them
+#   SITE_BOOK     the one PDF of a release from before there were three
+#   SITE_RELEASE  the name of the release they are of, for the start page
 set -eu
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
@@ -96,8 +103,16 @@ sed -e 's|<script type="module" src="local.mjs"></script>|<script type="module" 
 grep -q 'src="book.mjs"' "$BOOK/index.html" || fail "the book's page does not name its module"
 
 # ---- the start page
-book_line='  <li><a href="https://github.com/rschleitzer/dazy/releases/latest">The dazy Book</a> (a PDF, with the newest release): the editor for an author, for whoever sets up a document type, for whoever puts it into a page of their own, and setting DocBook.</li>'
-if [ -n "${SITE_BOOK:-}" ]; then
+book_line='  <li><a href="https://github.com/rschleitzer/dazy/releases/latest">The dazy Book</a> (three PDFs, with the newest release): Installation; the User&rsquo;s Guide, for an author, for whoever sets up a document type, for whoever puts the editor into a page of their own, and setting DocBook; and the Developer&rsquo;s Guide, how dazy is made.</li>'
+if [ -n "${SITE_BOOKS:-}" ]; then
+  [ -d "$SITE_BOOKS" ] || fail "SITE_BOOKS is no directory: $SITE_BOOKS"
+  for one in install user developer; do
+    file="$(ls "$SITE_BOOKS"/*-"$one".pdf 2> /dev/null | head -1)"
+    [ -n "$file" ] && head -c 5 "$file" | grep -q '%PDF-' || fail "SITE_BOOKS has no PDF that ends in -$one.pdf: $SITE_BOOKS"
+    cp "$file" "$OUT/dazy-$one.pdf"
+  done
+  book_line="  <li>The dazy Book (three PDFs${SITE_RELEASE:+, of the release $SITE_RELEASE}), itself written in the editor and set by the outfit it describes: <a href=\"dazy-install.pdf\">Installation</a>, getting dazy onto a machine and keeping it working; the <a href=\"dazy-user.pdf\">User&rsquo;s Guide</a>, for an author, for whoever sets up a document type, for whoever puts the editor into a page of their own, and setting DocBook; the <a href=\"dazy-developer.pdf\">Developer&rsquo;s Guide</a>, how dazy is made, for whoever changes it.</li>"
+elif [ -n "${SITE_BOOK:-}" ]; then
   [ -f "$SITE_BOOK" ] && head -c 5 "$SITE_BOOK" | grep -q '%PDF-' || fail "SITE_BOOK is no PDF: $SITE_BOOK"
   cp "$SITE_BOOK" "$OUT/dazy-book.pdf"
   book_line="  <li><a href=\"dazy-book.pdf\">The dazy Book</a> (a PDF${SITE_RELEASE:+, of the release $SITE_RELEASE}): the editor for an author, for whoever sets up a document type, for whoever puts it into a page of their own, and setting DocBook &ndash; itself written in the editor and set by the outfit it describes.</li>"

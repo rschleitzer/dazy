@@ -44,6 +44,10 @@
 // -- from then on it is the directory's, a file like any other. And an
 // XML document for which no SGML declaration is named is read with the
 // one this page has.
+//
+// THE HANDBOOKS of dazy lie beside the page where the build laid them
+// (help.mjs): the entry "help" of the bar, and the key F1, open them
+// beside this page, at the chapter about where one is.
 import { MemoryFiles } from './wasi.mjs';
 import { Core, LOCKED, ATOMIC, REFUSED, INVALID } from './core.mjs';
 import { Session } from './engine.mjs';
@@ -51,6 +55,7 @@ import { Editor, prolog_of, FILE_WHY } from './editor.mjs';
 import { View } from './view.mjs';
 import { Desk, Texts, Watch, is_read, fonts_wanted, patterns_wanted, rest_of } from './desk.mjs';
 import { Outfit } from './outfit.mjs';
+import { Help, place_of } from './help.mjs';
 import { EngineBeside } from './beside.mjs';
 import { bar } from './bar.mjs';
 import { element_bar } from './elements.mjs';
@@ -88,6 +93,58 @@ try {
   const address_of = key => `${location.pathname}?d=${encodeURIComponent(key)}`;
   // (leaving: a page with a document asks first where something is not saved)
   let leave = href => { location.href = href; };
+  // THE HANDBOOKS (help.mjs): The dazy Book as pages beside this one, where
+  // the build laid them -- a build without them has no entry here, and
+  // the key is the browser's. The entry "help" of the bar and the key F1
+  // open them in a tab of their own, in the language of the browser
+  // where they are there in it: at the chapter about WHERE ONE IS -- the
+  // part of the page that has the keys (the stylesheet, the index, the
+  // bar to find with), else the one the pointer rests on (the structure
+  // too), else a panel that was asked for --, and at their first page
+  // else. The table of that is help.mjs's, and this page says only what
+  // it knows of itself.
+  const help = new Help();
+  let help_there = false, with_document = false;
+  // (said where the browser opened no tab; with a document, as the bar says things: `tell`)
+  let help_refused = text => { state.textContent = text; state.className = 'wrong'; };
+  const help_here = () => {
+    const has = document.activeElement?.closest?.('#sheet, #index, #structure, #find'), under = document.querySelector(':is(#sheet, #index, #structure, #find):hover');
+    return help.address(place_of({ open: with_document, keys: has ? has.id : '', over: under ? under.id : '', shown: ['sheet', 'index', 'structure'].filter(id => !document.getElementById(id).hidden) }));
+  };
+  // (a page without a bar -- no directory is open --: a line under what there is to open)
+  const help_at_start = () => {
+    const start = document.getElementById('start');
+    if (!help_there || start.hidden || start.querySelector('a.help')) return;
+    const heading = document.createElement('h4'), link = document.createElement('a'), what = document.createElement('span');
+    heading.textContent = 'help';
+    link.className = 'help';
+    link.href = help.address('start');
+    link.target = '_blank';
+    link.textContent = 'the handbooks of dazy';
+    what.textContent = '  Installation, the User\'s Guide, the Developer\'s Guide (F1)';
+    link.appendChild(what);
+    start.append(heading, link);
+  };
+  help.begin().then(there => {
+    if (!there) return;
+    help_there = true;
+    const entry = document.getElementById('help');
+    // (the keys stay where they are -- that is where one is --, and the
+    // link leads where they are when it is followed)
+    entry.addEventListener('mousedown', event => event.preventDefault());
+    entry.addEventListener('click', () => { entry.href = help_here(); });
+    entry.hidden = false;
+    help_at_start();
+    window.addEventListener('keydown', event => {
+      if (event.key !== 'F1' || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      // (a key that opens something stops there)
+      event.preventDefault();
+      event.stopPropagation();
+      const opened = window.open(help_here(), '_blank');
+      if (opened) opened.opener = null;
+      else help_refused('the browser opened no tab for the handbooks: the entry "help" leads to them');
+    }, true);
+  }).catch(error => { console.error(error); });
   // what there is to open, laid into an element: the dialog's button and
   // the directories opened last
   const fill_directories = async into => {
@@ -258,6 +315,7 @@ try {
     start.hidden = false;
     // (the bar is a document's)
     document.getElementById('top').hidden = true;
+    help_at_start();
     await fill_directories(list);
   } else if (!stylesheet && !making) {
     // NO STYLESHEET KNOWN: those of the directory to choose from, and the
@@ -298,6 +356,7 @@ try {
   } else {
     document.getElementById('name').textContent = name;
     document.title = `${name} — dazy`;
+    with_document = true;
     try { localStorage.setItem(`dazy.document.${directory.key}`, name); } catch { /* a browser that keeps nothing */ }
     let started = performance.now();
     const { files, left, tree } = await desk.files({ told: (read, all) => { said.textContent = `reading the directory: ${read} of ${all} files`; } });
@@ -580,6 +639,7 @@ try {
     const save_button = document.getElementById('save'), undo_button = document.getElementById('undo'), redo_button = document.getElementById('redo');
     // (`whole`: what the line says in short, in full -- for the pointer that rests on it)
     const tell = (text, kind = '', whole = '') => { state.textContent = text; state.className = kind; state.title = whole; said_now = true; };
+    help_refused = text => tell(text, 'wrong');
     // SOME OF MANY NAMES: the line of the bar is a line, and a directory in
     // which a hundred files changed at once must not push the pages off the
     // screen -- the first of them, and how many more.
@@ -1530,7 +1590,7 @@ try {
     setInterval(look, 2000);
 
     // for a look from the console
-    globalThis.dazy = { editor, view, core, engine, desk, texts, save, look, get sheet() { return sheet; }, get index() { return index; } };
+    globalThis.dazy = { editor, view, core, engine, desk, texts, save, look, help, get sheet() { return sheet; }, get index() { return index; } };
 
     // SPELLING: the dictionaries the program was started with, each for its
     // language (they lie where the machine keeps them, not in the

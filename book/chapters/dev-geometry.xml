@@ -1,0 +1,607 @@
+<chapter xml:id="dev-geometry">
+  <title>The Geometry of the Pages</title>
+  <para><indexterm significance="preferred"><primary><filename>web/geometry.mjs</filename></primary></indexterm><indexterm><primary><classname>Geometry</classname></primary></indexterm><filename>web/geometry.mjs</filename> answers the two questions an
+    editor asks of pages it did not lay out: where on the pages does this
+    character of the document stand, and which character stands at this
+    point. It knows no tree and draws nothing. It is given the engine's
+    page description (<xref linkend="dev-engine-description"/>) and a few
+    sets of elements that only the document can name, and makes of them
+    one object, a <classname>Geometry</classname>, which the editor asks
+    until the pages are set again. This chapter says what that object
+    holds, how it is made cheaply for every key, and the rules its
+    cheapness depends on.</para>
+
+  <section xml:id="dev-geometry-data">
+    <title>Lines, Runs, Edges</title>
+    <para>The engine says a page as lines, and a line as runs: so many
+      own characters of one element, at such an x, drawn by such a text
+      operation. The geometry keeps that shape and adds what can be
+      worked out from it.</para>
+    <variablelist>
+      <varlistentry>
+        <term>A line</term>
+        <listitem>
+          <para>An object with every field, whether it needs it or
+            not:</para>
+          <programlisting language="javascript">{ page, line, x, top, width, height, baseline,   // as the engine says it; line -1: made here
+  runs, others, literal,                         // the runs that are places, and what is no place
+  paragraph, made_for_paragraph, moded,          // the element its paragraph was made for
+  empty, at,                                     // the element without content whose one edge it holds
+  made, made_for, beside, sized, shape, over,    // a line the engine did not make
+  bare, stood, lone, note }                      // why it holds an empty element; its footnote</programlisting>
+          <para><property>lines</property> of a geometry is all lines of
+            all pages in the order the engine set them, and "a line" in
+            every answer is an index into that array, not the line's
+            number on its page (that is the field
+            <property>line</property>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>A run</term>
+        <listitem>
+          <para><literal>{ element, own, count, line, local, x, width,
+            op, char, mode, again, xs, taken, place }</literal>.
+            <property>xs</property> is the x of each of the
+            <property>count</property> + 1 edges of its characters,
+            worked out from the advances of its text operation the first
+            time the run is taken as a place.
+            <property>op</property> is <literal>null</literal> for a run
+            of white space, which no operation draws: its edges are
+            spread evenly over its width.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>An edge</term>
+        <listitem>
+          <para><indexterm><primary>edge (of a character on a page)</primary></indexterm>What every question about a character answers:
+            <literal>{ page, line, x, element, own, side }</literal>,
+            the left or the right side of one own character of an
+            element. A paragraph without content has one edge,
+            <literal>{ page, line, x, element, empty: true }</literal>.
+            The editor turns an edge into a place of the tree
+            (<methodname>Core.own_place</methodname>) and a place into
+            an edge (<methodname>Core.edge</methodname>, then
+            <methodname>Geometry.left</methodname> or
+            <methodname>Geometry.right</methodname>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Not everything on a page is a place, and not every character
+      has one. Text the document does not have (the number of a list
+      item, a page number, the hyphen of a divided word, the sign a
+      stylesheet sets where it wraps a line of a listing) is in a line's
+      <property>others</property> and no edge is ever in it. A character
+      that no run sets (the white space a line was broken at, a soft
+      hyphen, white space the layout collapsed) has no edge:
+      <methodname>Geometry.left</methodname> and
+      <methodname>Geometry.right</methodname> answer
+      <literal>null</literal>, and whoever asked goes to a
+      neighbour.</para>
+    <para>Beside the lines a geometry holds maps from an element to what
+      is known of it: <property>runs</property> (its runs, in the order
+      of its own characters), <property>marks</property> (where it
+      begins), <property>within</property> (the line it begins in),
+      <property>empties</property> (the line of a paragraph without
+      content), <property>block_lines</property> (the lines of its
+      paragraph), <property>notes</property> and
+      <property>calls</property> (footnotes),
+      <property>rows</property> and <property>row_of</property>
+      (paragraphs side by side) and <property>moded</property> (elements
+      whose paragraph was made in a mode).</para>
+  </section>
+
+  <section xml:id="dev-geometry-making">
+    <title>How a Geometry Is Made</title>
+    <para>A geometry is made anew after every setting, including the
+      setting of one key in a book of five hundred pages. It is cheap
+      because it is made in two layers.</para>
+    <para><indexterm><primary><function>part_of</function></primary></indexterm>The first layer is the page.
+      <function>part_of</function> works out what one page gives by
+      itself: its lines, the runs in them, which elements show on it
+      (<property>shown</property>), where elements begin
+      (<property>begins</property>, <property>starts</property>), the
+      paragraphs that begin at one height (<property>begun</property>),
+      its footnote calls. The result, a <emphasis>part</emphasis>, is
+      kept in a <classname>WeakMap</classname> by the page object
+      (<constant>PARTS</constant>). An engine that keeps its pages
+      replaces only the page objects that changed
+      (<xref linkend="dev-editor-paths"/>), so for a key one part is
+      worked out and all others are taken as they were. The counters
+      <property>worked</property> and <property>kept</property> say how
+      many of each.</para>
+    <para>The second layer is what can only be said across pages, and it
+      is decided anew every time from the parts: the lines in one array,
+      the rows of a table, which line holds an empty element when
+      several could, and above all which showing of a text is its
+      place.</para>
+    <para><indexterm><primary>showings (of text set more than once)</primary></indexterm>A title stands in its heading, in the contents, in a running
+      head and in a reference to it, and the engine says a run for each.
+      The document has the text once, so one showing is the place and
+      the others are like text the document does not have. A showing is
+      the runs of an element as long as its own characters go on; where
+      they begin again, another showing begins.
+      <methodname>Geometry.#place</methodname> chooses, in this
+      order:</para>
+    <orderedlist>
+      <listitem>
+        <para>not a showing in a line that is set again (a header, the
+          head of a table on a later page), if there is another;</para>
+      </listitem>
+      <listitem>
+        <para>of those left, the one not set in a mode, if exactly one
+          is;</para>
+      </listitem>
+      <listitem>
+        <para>else the one that stands where the document has it:
+          behind where the element before it begins and before where the
+          next element behind it begins, as the marks say; with none
+          there, the one nearest to those neighbours.</para>
+      </listitem>
+    </orderedlist>
+    <para>That a run was set in a mode says nothing by itself: a
+      stylesheet may set the first paragraph of a list item in a mode
+      and nowhere else. The counts in <property>found</property>
+      (<property>once</property>, <property>again</property>,
+      <property>plain</property>, <property>between</property>,
+      <property>nearest</property>) say how each element's place was
+      found; <filename>tests/web/book.mjs</filename> holds every
+      character of a book with contents, running heads and references at
+      its one place.</para>
+    <para>The questions are then lookups.
+      <methodname>Geometry.hit</methodname> finds the line of a page
+      nearest to a point (<methodname>Geometry.line_at</methodname>) and
+      the edge in it nearest to the x
+      (<methodname>Geometry.edge_at</methodname>);
+      <methodname>Geometry.line_vertical</methodname> the line over or
+      under a line for a caret that keeps its column;
+      <methodname>Geometry.extent</methodname> the boxes an element takes
+      on the pages; <methodname>Geometry.gap</methodname> where a place
+      between elements has room: in the white between the last line
+      that shows something before the place and the first that shows
+      something behind it, as many parts down as tags stand before the
+      place of all the tags between the two.
+      <methodname>Geometry.made</methodname>,
+      <methodname>Geometry.written</methodname> and
+      <methodname>Geometry.made_at</methodname> are about text a
+      stylesheet wrote where an element without characters begins (the
+      text of a reference).</para>
+    <para>Paragraphs side by side, the cells of a row, begin at one
+      height and at different x; the marks say so. A point in the band
+      of such a row is in the paragraph whose column it is in, however
+      many lines its neighbours have, and a line up or down stays in the
+      column (<property>rows</property>,
+      <methodname>Geometry.#cell</methodname>).</para>
+  </section>
+
+  <section xml:id="dev-geometry-hold">
+    <title>What Must Hold</title>
+
+    <section xml:id="dev-geometry-parts">
+      <title>A Part Is the Page's Alone, and What It Asked Beyond the Page Is Kept With It</title>
+      <para><indexterm><primary><constant>PARTS</constant></primary></indexterm>A part may be taken again only if it would come out the same.
+        Most of it depends on the page object alone, which is the key.
+        Three things do not: whether an element is a paragraph without
+        content (<property>bare</property>), which empty element shows
+        in the paragraph of another (<property>stood</property>), and
+        whether that empty element already had its place on a page
+        before. The document knows these, not the page.
+        <function>part_of</function> therefore asks them through three
+        small functions that write every question and its answer into
+        <property>asked</property> of the part, as triples of a kind
+        (0, 1, 2), an element and the answer; and
+        <function>still</function> asks them all again before a part is
+        taken. A part is also dropped when its page has another number
+        or the fonts have other units.</para>
+      <para>The rule for a change: whatever
+        <function>part_of</function> comes to read that is not in its
+        page goes through such a function. A dependency that is read
+        directly is right in every test that sets the whole document and
+        wrong after the next key, when the answer has changed and the
+        part has not. <filename>tests/web/keys.mjs</filename> compares
+        the editor's geometry after every command with one made with
+        <literal>{ fresh: true }</literal>, which works every page out
+        and keeps nothing; that comparison is what finds a missing
+        question.</para>
+      <para>A second consequence is easy to overlook: the lines and runs
+        of a page that stayed are the same objects in the next geometry,
+        and the constructor writes into them again
+        (<property>paragraph</property>, <property>empty</property>,
+        <property>at</property>, <property>runs</property>, a run's
+        <property>line</property>). A geometry made before is therefore
+        not to be asked once the next exists. The editor has one. A
+        second one beside it, to compare, is made with
+        <property>fresh</property>.</para>
+    </section>
+
+    <section xml:id="dev-geometry-both">
+      <title>Every Line Has Every Field, in Both Places a Line Is Made</title>
+      <para><function>part_of</function> makes lines in two places: in
+        <function>put</function>, for a paragraph the engine made no line
+        for, and in the loop over the page's lines. Both write the same
+        fields in the same order, with
+        <literal>undefined</literal>, -1 or
+        <literal>false</literal> for what does not apply. A new field is
+        added to both. The constructor resets the fields it decides
+        (<property>paragraph</property>, <property>empty</property>,
+        <property>at</property>) on every line for every geometry,
+        because a kept line carries what the geometry before wrote into
+        it; a field that is set only where it applies keeps a stale
+        value on the lines where it no longer does.</para>
+      <para>A new field that holds the index of an element is also added
+        to <constant>LINE_ELEMENTS</constant>
+        (<xref linkend="dev-geometry-shift"/>).</para>
+    </section>
+
+    <section xml:id="dev-geometry-shift">
+      <title>Whatever Names an Element by Its Index Is Moved When Elements Come or Go</title>
+      <para><indexterm><primary><function>shift_page</function></primary></indexterm><indexterm><primary><methodname>Editor.#take</methodname></primary></indexterm>After a change in which elements came or went, the engine says
+        only the pages that differ in what they show
+        (<xref linkend="dev-engine-shift"/>). The pages it does not say
+        are kept, with their parts, and every index in them at or behind
+        the change is wrong by <literal>now - was</literal>.
+        <function>shift_page</function> moves them: in the page itself
+        the marks, notes, calls, lines, runs and the links that name an
+        element; in the part the fields of
+        <constant>LINE_ELEMENTS</constant> on every line, the element of
+        every run, the keys of <property>shown</property> and
+        <property>begins</property>, the cells of
+        <property>begun</property>, <property>starts</property>,
+        <property>calls</property>, and the elements in
+        <property>asked</property>. A page on which an element that went
+        is still named loses its part and is worked out anew.</para>
+      <para><methodname>Editor.#take</methodname> calls it for every page
+        the answer did not say, and moves what the editor itself keeps
+        by index, <property>blocks_told</property>
+        (<xref linkend="dev-editor-take"/>). The rule is one sentence:
+        whatever is held from one setting to the next by the index of an
+        element is moved in one of these two places, or it is wrong
+        after the next Enter key. A new field of a part goes into
+        <function>shift_page</function>; a new set or map of the editor
+        into <methodname>Editor.#take</methodname>.</para>
+      <para><indexterm><primary><constant>HIGHEST</constant></primary></indexterm><function>shift_page</function> skips a page that names no
+        element at or behind the change, which in a book is every page
+        before the paragraph that was split. It knows that from
+        <constant>HIGHEST</constant>, the highest index the page named
+        when it was last looked through. So whatever else writes an
+        index into a page object either goes through
+        <function>shift_page</function> or forgets the page's entry in
+        <constant>HIGHEST</constant>; otherwise the page is skipped with
+        an index in it that should have moved.</para>
+      <para><filename>tests/web/keys.mjs</filename> holds the places of
+        the editor that keeps against a geometry made anew and against
+        the editor that sets the whole document, after every one of
+        some hundred commands, the Enter key and its undo among
+        them.</para>
+    </section>
+
+    <section xml:id="dev-geometry-place">
+      <title><property>place</property> Says a Run Is a Place, and Lines Are Filled Only for Pages Where That Changed</title>
+      <para>A book has hundreds of thousands of runs, and going through
+        all of them for a key was most of what a key cost. Which runs
+        are places is therefore kept with the runs, in
+        <property>place</property>, and a line's
+        <property>runs</property> and <property>others</property> are
+        filled anew only for a part that is new
+        (<property>fresh</property>) or whose page is in
+        <property>dirty</property>.</para>
+      <para>Three things keep that sound.
+        <methodname>Geometry.#place</methodname> changes
+        <property>place</property> only through its helper
+        <function>be</function>, which adds the run's page to
+        <property>dirty</property> when the value changes; a second way
+        of making a run a place that writes the field directly leaves
+        lines with the runs of before. The other field,
+        <property>taken</property>, is only a stamp of the geometry
+        that took the run in this pass and says nothing afterwards. And
+        what a page found out about the showings of an element it has
+        alone is kept on the array of its runs
+        (<property>placed</property>, with
+        <property>settled</property> where one showing was taken): it
+        is cleared when the element comes to stand on a second page
+        (<property>joined</property>), and a new way of choosing a
+        showing clears <property>settled</property> where its choice may
+        differ.</para>
+      <para><property>filled</property> counts the pages whose lines were
+        filled; <filename>tests/web/work.mjs</filename> holds it at one
+        or two for a key in a book of fifty files, and
+        <filename>tests/web/keys.mjs</filename> holds the result against
+        a geometry made anew.</para>
+    </section>
+
+    <section xml:id="dev-geometry-flows">
+      <title>The Order of the Lines Is Not the Order of the Document Where Footnotes Stand at the Foot</title>
+      <para><indexterm><primary>flows (the text of the pages and its footnotes)</primary></indexterm><indexterm><primary>footnotes at the foot of a page</primary></indexterm>An engine that sets footnotes at the foot of the page puts a
+        footnote's lines on their page behind text that the document has
+        after the place the footnote is called. So the lines are in
+        <emphasis>flows</emphasis>: the text of the pages is one, every
+        footnote one of its own, and a footnote the page could not hold
+        goes on at the foot of the next. A line says its flow in
+        <property>note</property> (the element the footnote was made
+        for, <literal>undefined</literal> for the text);
+        <methodname>Geometry.note_of</methodname>,
+        <methodname>Geometry.line_on</methodname> (the next line of the
+        same flow), <methodname>Geometry.call</methodname>,
+        <methodname>Geometry.note_start</methodname> and
+        <methodname>Geometry.note_end</methodname> are the questions.</para>
+      <para>What must hold follows from that one fact:</para>
+      <itemizedlist>
+        <listitem>
+          <para>Whatever compares two edges by
+            <property>line</property> and <property>x</property> to say
+            which comes first asks first whether both are in one flow
+            (<literal>note_of(a.line) === note_of(b.line)</literal>).
+            Across flows the document decides, and the editor asks it
+            (<xref linkend="dev-editor-flow"/>).</para>
+        </listitem>
+        <listitem>
+          <para>Whatever walks "the next line" or "the lines between
+            these two" walks with
+            <methodname>Geometry.line_on</methodname>, not with
+            <methodname>Geometry.line_beside</methodname>, unless it
+            means the page as it is seen.
+            <methodname>Geometry.line_vertical</methodname> goes through
+            <methodname>Geometry.#beyond</methodname>: from the last
+            line of a page's text to the first of the next page's text,
+            not into the footnotes under it, and out of a footnote as
+            the document goes on.</para>
+        </listitem>
+        <listitem>
+          <para><methodname>Geometry.gap</methodname> takes the flow of
+            the caret (<property>note</property>) and looks only at
+            lines of it; <methodname>Geometry.extent</methodname> makes
+            a box of its own for a footnote's lines;
+            <function>part_of</function> puts a paragraph without
+            content of a footnote among that footnote's lines
+            (<varname>waiting_notes</varname>);
+            <methodname>Geometry.#place</methodname> takes as
+            neighbours of a showing only elements that begin in the same
+            flow.</para>
+        </listitem>
+        <listitem>
+          <para>The elements in <property>notes</property> and
+            <property>calls</property> of a page are indexes like any
+            other: position 0 of each is moved by
+            <function>shift_page</function>, and
+            <property>note</property> is in
+            <constant>LINE_ELEMENTS</constant>.</para>
+        </listitem>
+      </itemizedlist>
+      <para>All of it is dead code on pages that say no
+        <property>notes</property>: every such branch begins with
+        <literal>this.notes.size === 0</literal> or compares two values
+        that are both <literal>undefined</literal>, and a host whose
+        stylesheets make no footnotes at the foot has the numbers it
+        had. A new thing of the geometry that goes "the line before" or
+        "between these two lines" is written the same way and held the
+        same way: <filename>tests/web/keys.mjs</filename> types its
+        keys once into the book without footnotes and once into the
+        book of <filename>tests/web/noted.mjs</filename>, half of the
+        clicks in a footnote, and
+        <filename>tests/web/notes.mjs</filename> walks through that book
+        step by step and back.</para>
+      <para>A stylesheet has a part in this too. One that shows a title
+        again (in the contents, in a running head) must leave the
+        footnote out there, or the footnote is called at every showing
+        and the pages name a call for an element that has none
+        (<xref linkend="dev-print"/>).</para>
+    </section>
+
+    <section xml:id="dev-geometry-made">
+      <title>A Paragraph Without Content Is a Line the Geometry Makes, as the Mark Says It</title>
+      <para><indexterm><primary>paragraph without content</primary></indexterm>A paragraph that holds nothing sets nothing, so the engine has no
+        line for it; it has a mark with
+        <property>paragraph</property> 1. A caret must stand in it all
+        the same. <function>part_of</function> makes a line for every
+        such mark whose element the document says is bare
+        (<function>put</function>): at the mark's x and y, of no width,
+        with <property>made</property> true and the element in
+        <property>empty</property>. It is put before the first line of
+        a paragraph that comes behind it in the document.</para>
+      <para>How high that line is depends on what the engine says with
+        the mark, and three engines are in use
+        (<xref linkend="dev-engine-ages"/>):</para>
+      <informaltable>
+        <tgroup cols="2">
+          <thead>
+            <row>
+              <entry>The mark has</entry>
+              <entry>The made line</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>six numbers</entry>
+              <entry>is as high as the line beside it, which may be a heading's; the editor then looks for a line of a paragraph like it (<xref linkend="dev-editor-caret"/>)</entry>
+            </row>
+            <row>
+              <entry>ten: size, baseline, how, and the height of the line</entry>
+              <entry>has that height and baseline, <property>sized</property> true, and <property>shape</property> <literal>{ size, baseline, how }</literal> for the caret's ink</entry>
+            </row>
+            <row>
+              <entry>an eleventh, 1</entry>
+              <entry>has <property>over</property> true: the line has no room on that page, and a character typed begins the next. The engine says it where the paragraph without content ends a sequence of pages on a page that is full, and makes no page for it</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </informaltable>
+      <para>Three things follow that are easy to get wrong. The mark's y
+        is where the paragraph's first line <emphasis>would
+        begin</emphasis>: above what follows, and on the page before
+        where what follows went to the next, so a made line may lie on
+        another page than the block behind it. A made line takes no room:
+        <methodname>Geometry.line_at</methodname> gives it a distance one
+        larger than a real line's, so a point is in it only where no
+        line with text is nearer, and
+        <methodname>Geometry.in_text</methodname> does not count it. And
+        a line with <property>over</property> lies under the last line,
+        in the margin, on purpose: the caret is drawn there, and
+        <methodname>Editor.caret</methodname> says
+        <literal>over: true</literal> for a view that wants to show it
+        otherwise.</para>
+      <para>Two more kinds of empty element have a line without a made
+        one. A bare paragraph for which the stylesheet set something (the
+        number of an item) has a line of the engine's; the caret stands
+        at its end (<property>bare</property>). And an element whose
+        paragraph an empty element in it shows in, a note that holds one
+        empty paragraph, has that inner element at the end of its last
+        line (<property>stood</property>).
+        <filename>tests/web/exact.mjs</filename> holds the made line
+        against the line the engine makes once a character is typed
+        into it (top, height, baseline, the caret's shape), for each of
+        the three engines.</para>
+    </section>
+
+    <section xml:id="dev-geometry-lone">
+      <title>A Paragraph Made in a Mode for an Element Without Content Is That Element's Line</title>
+      <para><indexterm><primary>paragraph made in a mode</primary></indexterm>The first paragraph of a list item is set by the rule of the
+        item, behind its bullet; a heading by the rule of its section.
+        Both are made by the rule of <emphasis>another</emphasis>
+        element, with the element itself processed in a mode. For such
+        an element the engine marks nothing; it names the element with
+        the line, at position 8. While the element has text, its runs
+        say where it is. While it has none, only that position does,
+        and the line holds a bullet or a number and no character of the
+        document. <property>lone</property> is the set of such elements
+        that have no content, and the line is theirs, with one edge
+        behind what the stylesheet set there.</para>
+      <para>Three things are to be kept:</para>
+      <orderedlist>
+        <listitem>
+          <para>A line is a candidate by the page alone
+            (<property>paragraph</property> below 0,
+            <property>moded</property> at least 0, not set again, no run
+            of the document), and whether its element has content is
+            the core's to say. So the question is in
+            <property>asked</property> of the part with the others, and
+            the editor's set <property>lone</property> of
+            <property>blocks_told</property> is moved in
+            <methodname>Editor.#take</methodname> and pruned against all
+            pages (<xref linkend="dev-editor-take"/>).</para>
+        </listitem>
+        <listitem>
+          <para>Of several such lines of one element, its heading and
+            its line in the contents, the first at or behind where the
+            element <emphasis>before</emphasis> it begins is taken: the
+            contents stand before the text. A showing of an empty
+            element in a mode <emphasis>behind</emphasis> the text (a
+            list of figures at the back) would be taken wrongly; the
+            page says no more than it says.</para>
+        </listitem>
+        <listitem>
+          <para>Such a line beats a line that was
+            <emphasis>made</emphasis> for the element where an element
+            around it begins: that one stood only for want of this.</para>
+        </listitem>
+      </orderedlist>
+      <para><filename>tests/web/docbook.mjs</filename> shows a caret in
+        an element without content some dozen times (a heading, the
+        first paragraph of items that hold paragraphs), with DocBook's
+        own document type and the fixture's.</para>
+    </section>
+
+    <section xml:id="dev-geometry-white">
+      <title>A Run of White Space Has No Text Operation</title>
+      <para>White space between words is a run with
+        <property>op</property> <literal>null</literal>: it has a width
+        and a count and no font, size or baseline. Whatever reads how a
+        run is set (<methodname>Editor.#ink</methodname> for the caret's
+        shape) asks for a run that has an operation and goes to a
+        neighbour otherwise. A caret behind a blank that read the
+        blank's run had no shape at all.</para>
+    </section>
+
+    <section xml:id="dev-geometry-links">
+      <title>Links Are Read From the Operations Themselves</title>
+      <para><indexterm><primary>links in the page description</primary></indexterm>The links a stylesheet makes are operations of the page.
+        <methodname>Geometry.link_at</methodname> filters them once a
+        page object (<constant>LINKS</constant>) and keeps the
+        operations themselves, not copies: a link that names its
+        destination by an element (<literal>#e:</literal> and the index)
+        is rewritten in place by <function>shift_page</function>, and a
+        copy would go on naming the old index. A link by an ID
+        (<literal>#</literal> and the ID) needs no moving; the editor
+        resolves it with <methodname>Core.with_id</methodname> when it
+        is followed.</para>
+      <para>Of several links over one point the last the page says is
+        taken, the innermost.
+        <methodname>Geometry.in_text</methodname> tells whether the
+        point is in a line that holds text of the document, which
+        decides whether a plain click follows the link or puts the
+        caret (<xref linkend="dev-view-links"/>). The stylesheets of
+        the fixtures make no links;
+        <filename>tests/web/links.mjs</filename> writes one that does
+        into files of its own, and follows a link after elements came
+        in before its destination.</para>
+    </section>
+
+    <section xml:id="dev-geometry-rules">
+      <title>Which Rule Set a Part of a Page Is Said per Page, in Numbers of the Page's Own</title>
+      <para><indexterm><primary>rule that set a part of a page</primary></indexterm>An engine whose <option>--origins</option> names the rules
+        gives a page three more arrays. <property>rules</property> lists
+        the construction rules the page names, each
+        <literal>[file, line, character, mode, kind, within]</literal>;
+        <property>taken</property> every way a rule was come to,
+        <literal>[rule, under]</literal>, an entry of
+        <property>rules</property> and the entry of
+        <property>taken</property> it was come to from;
+        <property>by</property> is <literal>[lines, marks,
+        runs]</literal>, an entry of <property>taken</property> for
+        every line, for every mark, and for every run that another rule
+        set than its line's.</para>
+      <para><methodname>Geometry.rules_of</methodname> answers for an
+        element the rules that set it where it stands, each with its
+        chain up to the root: the rule that made its paragraph, the rule
+        that set its text in a line where that is another, and the rule
+        taken for it in the initial mode where that is yet another.
+        <methodname>Geometry.set_by</methodname> answers the other way:
+        the boxes and elements a rule set, for a predicate over
+        rules. <property>says_rules</property> is false with an engine
+        that does not say any of it, and both answer nothing.</para>
+      <para>The rule to keep is in the numbers. A page says its rules by
+        numbers of its own, so that a page set again without the others
+        is the same text when it is the same page. Nothing in these
+        three arrays is the index of an element, so
+        <function>shift_page</function> has nothing to move in them; and
+        nothing may be kept across pages by those numbers, because entry
+        3 of one page's <property>rules</property> is another rule on
+        the next. Both methods therefore walk page by page and turn
+        every number into the rule itself
+        (<literal>{ file, line, character, mode, kind, within }</literal>)
+        before they compare or answer. The file is as the engine's
+        parser resolved the entity, and the line is a line of the text
+        the engine took; what a panel beside the pages makes of that is
+        <xref linkend="dev-sheet"/>.
+        <filename>tests/web/rules.mjs</filename> holds both directions,
+        with the stylesheet typed into and the document changed, an
+        editor that keeps its pages against one that sets
+        everything.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-geometry-tests">
+    <title>The Tests</title>
+    <para><indexterm><primary><filename>tests/web/book.mjs</filename></primary></indexterm><indexterm><primary><filename>tests/web/exact.mjs</filename></primary></indexterm><indexterm><primary><filename>tests/web/notes.mjs</filename></primary></indexterm>No test imports the geometry alone; it is held through the
+      editor, which is how its answers are used.
+      <filename>tests/web/probe.mjs</filename> holds every edge of the
+      letter against the document, both ways.
+      <filename>tests/web/book.mjs</filename> holds the one place of
+      text shown more than once and prints how each was found:</para>
+    <screen>dazy-book: PASS (5 pages, 540 runs, 1375 characters shown, the 1165 of the document among them each at its one place (1165 looked at closely); 7 elements shown more than once: 4 beside lines set again, 0 beside a mode, 3 between their neighbours, 0 nearest to them)</screen>
+    <para><filename>tests/web/keys.mjs</filename> is the test of
+      everything that is kept from one setting to the next, and the one
+      to run after any change to <function>part_of</function>,
+      <function>shift_page</function> or
+      <methodname>Geometry.#place</methodname>; its line ends with "the
+      places of 1525 pages taken as they were kept and of 475 worked
+      out, each time what every page worked out anew says".
+      <filename>tests/web/notes.mjs</filename>,
+      <filename>tests/web/exact.mjs</filename>,
+      <filename>tests/web/links.mjs</filename> and
+      <filename>tests/web/rules.mjs</filename> hold the sections above
+      that name them. Each is run as
+      <filename>tests/web.sh</filename> runs it:</para>
+    <programlisting language="sh">node --no-warnings tests/web/book.mjs ~/core "$DAZZLE_WEB" tests/data
+node --no-warnings tests/web/notes.mjs ~/core "$DAZZLE_WEB" tests/data
+node --no-warnings tests/web/exact.mjs ~/core "$DAZZLE_WEB" tests/data app/handles/docbook.json</programlisting>
+  </section>
+</chapter>

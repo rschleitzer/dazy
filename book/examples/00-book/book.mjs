@@ -1,8 +1,9 @@
-// The book itself, as its directory has it: opened by the editor's core
-// with the document type of its copy of the outfit for DocBook, set by
-// the engine with its own stylesheet over the copy's, its files held --
-// and what the outfit makes for it: a title page, footnotes at the foot
-// of their pages, an index.
+// The books themselves, as their directory has them -- one document, a
+// set of three books: opened by the editor's core with the document type
+// of its copy of the outfit for DocBook, set by the engine with its own
+// stylesheet over the copy's, its files held -- and what the outfit makes
+// for it: title pages, footnotes at the foot of their pages, an index for
+// each book.
 import { core_of, lab, text_of } from './lab.mjs';
 import { lines } from './facts.mjs';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -29,7 +30,7 @@ console.log('its files are held:', (await core.source()).held, '| changed:', (aw
 console.log('files that are not the book\'s own or a chapter\'s:', JSON.stringify(names.filter(name => name !== 'dazy-book.xml' && !/^chapters\/[a-z-]+\.xml$/.test(name))));
 const outline = await editor.outline();
 const of = name => outline.filter(found => found.name === name).length;
-console.log('parts', of('part'), '| chapters', of('chapter'), '| appendices', of('appendix'));
+console.log('books', of('book'), '| parts', of('part'), '| chapters', of('chapter'), '| appendices', of('appendix'));
 
 // what the outfit makes of it
 const all = lines(editor.description);
@@ -37,10 +38,24 @@ console.log('the title page:', all.filter(l => l.number === 1 && !/^[ivx]+$/.tes
 const notes = all.filter(l => l.page.height - l.line[1] < 150000 && /^\d+\. ?\S/.test(l.text) && l.line[5].some(run => run[5] >= 0));
 const called = text => { const note = all.find(l => l.text.includes(text)); const call = note && all.find(l => l.number === note.number && /short rule\. ?\d/.test(l.text)); return note ? `on page ${note.number === call?.number ? 'of its call' : 'other than its call'}, in the lowest part of it: ${note.page.height - note.line[1] < 150000}` : 'on no page'; };
 console.log('the footnote that says "Like this one.":', called('Like this one.'));
-const index = all.find(l => l.text === 'Index' && l.line[5].every(run => run[5] < 0));
-const entries = index ? all.filter(l => l.number >= index.number && /, \d+$/.test(l.text)) : [];
-console.log('the index:', index ? `begins behind the last appendix, ${entries.length > 400 ? 'more than four hundred' : entries.length} lines with a page number` : 'none');
-for (const name of ['Enter', '%bf-size%', 'footnotes', 'toggle_list()', 'bold (role)']) {
-  const line = entries.find(l => l.text.startsWith(name + ','));
-  console.log(`  ${name}: ${line ? 'there' : 'NOT there'}`);
-}
+// an index for each book: its heading is the stylesheet's, and its lines
+// are those of the pages from there to the first page without one
+// (the pages of an index say "Index" at their heads too: an index begins
+// on the first of a run of such pages)
+const named = all.filter(l => l.text === 'Index' && l.line[5].every(run => run[5] < 0));
+const headings = named.filter((l, at) => named.findIndex(other => other.number === l.number) === at && !named.some(other => other.number === l.number - 1));
+console.log('the indexes:', headings.length, '-- one behind the last chapter or appendix of each book');
+const entered = /, \d+$/;
+const entries_of = heading => {
+  const out = [];
+  for (let number = heading.number; all.some(l => l.number === number && entered.test(l.text)); number++)
+    out.push(...all.filter(l => l.number === number && entered.test(l.text)));
+  return out;
+};
+const said = (title, heading, least, word, names) => {
+  const entries = heading ? entries_of(heading) : [];
+  console.log(`  ${title}: ${entries.length > least ? `more than ${word}` : entries.length} lines with a page number`);
+  for (const name of names) console.log(`    ${name}: ${entries.some(l => l.text.startsWith(name + ',')) ? 'there' : 'NOT there'}`);
+};
+said('Installation', headings[0], 20, 'twenty', ['installing', 'DAZY_VERSION', 'fonts']);
+said('User\'s Guide', headings[1], 400, 'four hundred', ['Enter', '%bf-size%', 'footnotes', 'toggle_list()', 'bold (role)']);
