@@ -421,11 +421,13 @@ procedure among_last(all: String, path: Slice[u8]) returns bool
     false
 }
 
-; how old a turn is that nobody will give back (nanoseconds), and how
-; often it is asked for, five milliseconds apart, before the list is
-; written without it
+; how old a turn is that nobody will give back, and how long it is asked
+; for, five milliseconds apart, before the list is written without it
+; (nanoseconds both). The wait is the CLOCK's, not a count of asks: a
+; pause of five milliseconds is as long as a busy machine makes it, and
+; eight hundred of them were more than ten seconds on one.
 define TURN_LEFT_NS: i64 2000000000
-define TURN_ASKED: int 800
+define TURN_WAITED_NS: i64 4000000000
 
 ; whether the turn that lies there was left by a program that ended with
 ; it: it was made longer ago than a program ever has it (or is stamped
@@ -479,15 +481,17 @@ procedure remembered(path: Slice[u8])
         return
     var turn kept_file("directories.turn")
     var mine mkdir(turn.to_c_string(), 448) = 0
-    var asked 0
-    while mine = false and asked < TURN_ASKED
+    ; (a clock that was set back ends the wait)
+    let began scaly_eio_wall_ns()
+    var waited: i64 0
+    while mine = false and waited >= 0 and waited < TURN_WAITED_NS
     {
         if turn_left(turn)
             turn_cleared(turn)
         else
             scaly_eio_sleep_us(5000)
-        asked := asked + 1
         mine := mkdir(turn.to_c_string(), 448) = 0
+        waited := scaly_eio_wall_ns() - began
     }
     let all last_read()
     let lines all.as_slice()

@@ -301,7 +301,7 @@ try {
       const waited = Date.now() - began_held;
       holding = false;
       await holder;
-      check(taken_away === 0 && existsSync(held) && waited > 2500, `a turn another holds is waited for and not taken away: taken away ${taken_away} times, ${existsSync(held) ? 'there' : 'gone'} after ${waited} ms`);
+      check(taken_away === 0 && existsSync(held) && waited > 2500 && waited < 8000, `a turn another holds is waited for, four seconds by the clock, and not taken away: taken away ${taken_away} times, ${existsSync(held) ? 'there' : 'gone'} after ${waited} ms`);
       check((await said(waiting.address, '/desk')).directories.some(d => d.path === dir), 'and the program says its directory all the same');
       await stop(waiting.child);
     }

@@ -962,15 +962,16 @@ procedure desk() returns ref[Desk]
         time, and reads what the first wrote:</para>
       <programlisting language="scaly">var turn kept_file("directories.turn")
 var mine mkdir(turn.to_c_string(), 448) = 0
-var asked 0
-while mine = false and asked &lt; TURN_ASKED
+let began scaly_eio_wall_ns()
+var waited: i64 0
+while mine = false and waited >= 0 and waited &lt; TURN_WAITED_NS
 {
     if turn_left(turn)
         turn_cleared(turn)
     else
         scaly_eio_sleep_us(5000)
-    asked := asked + 1
     mine := mkdir(turn.to_c_string(), 448) = 0
+    waited := scaly_eio_wall_ns() - began
 }
 let all last_read()
 ; ... the list is written ...
@@ -999,10 +1000,14 @@ if mine
         looks at it again there, and lays it back where it is a fresh
         one that another program made between the look and the taking.
         Whoever cleared it then asks for the turn as everybody does.
-        A program that asked eight hundred times
-        (<constant>TURN_ASKED</constant>, four seconds) for a turn
+        A program that asked for four seconds
+        (<constant>TURN_WAITED_NS</constant>) for a turn
         that was always another's writes the list without one and
-        leaves the turn where it lies.</para>
+        leaves the turn where it lies. The four seconds are the
+        clock's, not a count of asks: a pause of five milliseconds is
+        as long as a busy machine makes it, and a wait counted in
+        pauses was more than twice as long on one, longer than a test
+        waits for a program to say its address.</para>
       <para>Whatever else
         comes to be written in the configuration directory by reading it
         first takes the same turn and gives it back.
