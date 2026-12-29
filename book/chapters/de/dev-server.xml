@@ -20,14 +20,14 @@
     <xref linkend="dev-building"/>.</para>
 
   <section xml:id="dev-server-shape">
-    <title>Eine Datei, ein Datensatz, ein Router</title>
+    <title>Eine Datei, ein Record, ein Router</title>
     <para><indexterm><primary><function>main</function> (des Programms)</primary></indexterm>Alles geschieht in <function>main</function>, in dieser
       Reihenfolge: Die Argumente werden in einer eigenen Schleife
       gelesen, die Seite wird gesucht, <option>--version</option> wird
       beantwortet, ein Programm, das schon läuft, wird gebeten, das
       Verzeichnis an seiner Stelle zu öffnen, auf dem Port wird
       gelauscht, die eigenen Einstellungen des Benutzers werden gelesen,
-      die Schriften des Rechners werden aufgelistet, der Datensatz
+      die Schriften des Rechners werden aufgelistet, der Record
       <classname>Desk</classname> wird angelegt, das Verzeichnis kommt
       unter die zuletzt geöffneten, die Routen werden einem
       <classname>Router</classname> des Pakets übergeben, der Server
@@ -60,7 +60,7 @@
       Windows eine Befehlsdatei, die das Programm unter seinem Namen
       startet und ihm nichts mitgibt, weil das Programm seine Seite
       selbst findet (<xref linkend="dev-server-beside"/>).</para>
-    <para><indexterm significance="preferred"><primary><classname>Desk</classname> (Datensatz des Programms)</primary></indexterm>Womit das Programm gestartet wurde, ist ein einziger Datensatz,
+    <para><indexterm significance="preferred"><primary><classname>Desk</classname> (Record des Programms)</primary></indexterm>Womit das Programm gestartet wurde, ist ein einziger Record,
       einmal angelegt und nie geändert:</para>
     <informaltable>
       <tgroup cols="2">
@@ -126,9 +126,9 @@
         </tbody>
       </tgroup>
     </informaltable>
-    <para>Eine Liste in diesem Datensatz ist ein Text mit einer Zeile je
+    <para>Eine Liste in diesem Record ist ein Text mit einer Zeile je
       Eintrag, und ein Handler geht die Zeilen durch. Das ist Absicht.
-      Der Datensatz und seine Texte werden auf einer Speicherseite
+      Der Record und seine Texte werden auf einer Speicherseite
       angelegt, die so lange lebt wie das Programm
       (<literal>String^home(...)</literal> in
       <function>main</function>), nichts in ihnen ändert sich, sobald
@@ -145,11 +145,11 @@
       gefragt wird: seine Dateien, seine eigenen Einstellungen und die
       Liste der zuletzt geöffneten Verzeichnisse, die ein anderes
       Programm inzwischen geschrieben haben kann.</para>
-    <para><indexterm><primary><function>desk</function></primary></indexterm>An den Datensatz kommt man über <function>desk</function>.
+    <para><indexterm><primary><function>desk</function></primary></indexterm>An den Record kommt man über <function>desk</function>.
       Eine veränderliche globale Variable von Scaly gehört einem Thread
-      allein; eine globale Variable, die den Datensatz hielte, wäre
+      allein; eine globale Variable, die den Record hielte, wäre
       also in jedem Thread leer außer in dem, der sie gefüllt hat. Die
-      Adresse des Datensatzes steht in einer Speicherzelle, die sich die
+      Adresse des Records steht in einer Speicherzelle, die sich die
       Threads teilen, und wird dort eingetragen, bevor der Server seine
       Threads startet:</para>
     <programlisting language="scaly">shared atomic desk_at: u64 0
@@ -750,7 +750,7 @@ procedure desk() returns ref[Desk]
       den Schriften, mit denen eine auf diesem Rechner gestartete
       Satzmaschine setzen würde (<xref linkend="files-fonts"/>). Alle
       drei werden einmal aufgelistet, in <function>main</function>, und
-      die Listen sind Felder des Datensatzes.</para>
+      die Listen sind Felder des Records.</para>
     <variablelist>
       <varlistentry>
         <term>Schriften</term>
@@ -901,7 +901,7 @@ procedure desk() returns ref[Desk]
         deshalb auch im Programm jedes anderen Systems. Was sich
         unterscheidet, wird zur Laufzeit von
         <function>dazy_host_system</function> erfragt – dem
-        <property>system</property> des Datensatzes –, von der Umgebung
+        <property>system</property> des Records –, von der Umgebung
         oder vom Dateisystem. Eine Änderung, die einen Aufruf braucht,
         den eine C-Bibliothek hat und eine andere nicht, deklariert
         diesen Aufruf nicht in <filename>app/serve.scaly</filename>:
@@ -986,7 +986,7 @@ procedure desk() returns ref[Desk]
 
     <section xml:id="dev-server-rooted">
       <title>Ein Handler eines Verzeichnisses fragt rooted, und seine Route hat beide Formen</title>
-      <para><indexterm><primary><function>rooted</function></primary></indexterm><property>root</property> im Datensatz ist das beim Start
+      <para><indexterm><primary><function>rooted</function></primary></indexterm><property>root</property> im Record ist das beim Start
         genannte Verzeichnis, und für eine Anfrage mit einem Schlüssel
         ist es das falsche. Ein Handler, der
         <literal>desk().root</literal> liest, funktioniert in jedem
@@ -1006,7 +1006,7 @@ procedure desk() returns ref[Desk]
 
     <section xml:id="dev-server-threads">
       <title>Die Threads, die Anfragen beantworten, teilen nichts, was sich ändert, außer den Dateien</title>
-      <para><indexterm significance="preferred"><primary>Threads des Programms</primary></indexterm>Anfragen werden in mehreren Threads beantwortet. Der Datensatz
+      <para><indexterm significance="preferred"><primary>Threads des Programms</primary></indexterm>Anfragen werden in mehreren Threads beantwortet. Der Record
         wird geschrieben, bevor sie starten; die eine Speicherzelle, die
         sich danach ändert, <varname>dialog_open</varname>, ist atomar.
         Im Programm gibt es keine Sperre, und eine veränderliche globale
@@ -1186,7 +1186,7 @@ if mine
         Namen, der einer der Liste sein muss, ein Wörterbuch mit einer
         Sprache, die eine von denen sein muss, mit denen das Programm
         gestartet wurde. Jeder liefert dann den Pfad aus, den er im
-        Datensatz hat. Eine Route, die einen Namen der Anfrage an ein
+        Record hat. Eine Route, die einen Namen der Anfrage an ein
         Verzeichnis des Rechners hängte, läse, was immer dort liegt.
         Und weil eine Schrift eine Nummer ist, darf sich die Liste
         nicht ändern, solange das Programm läuft: Die Seite fragt
@@ -1254,7 +1254,7 @@ if mine
         kann erleben, dass sein eigenes Verzeichnis von ihr verdrängt
         wurde.
         <function>root_of</function> beantwortet den Schlüssel des beim
-        Start genannten Verzeichnisses deshalb aus dem Datensatz, bevor
+        Start genannten Verzeichnisses deshalb aus dem Record, bevor
         es die Liste liest, und <function>desk_said</function> stellt
         dieses Verzeichnis an den Anfang, wenn die Liste es verloren
         hat. Sonst würde eine Seite <quote>kein Verzeichnis</quote> für

@@ -83,7 +83,7 @@ define dazy
           </row>
           <row>
             <entry><property>name</property>, <property>attributes</property></entry>
-            <entry>bei einem Element: die Nummer seines Namens in <property>names</property> und der erste Datensatz seiner Attribute</entry>
+            <entry>bei einem Element: die Nummer seines Namens in <property>names</property> und der erste Record seiner Attribute</entry>
           </row>
           <row>
             <entry><property>text</property>, <property>length</property></entry>
@@ -111,13 +111,13 @@ define dazy
     <para><indexterm><primary>Namen von Elementen und Attributen, interniert</primary></indexterm>Namen werden interniert: <methodname>Tree.intern</methodname>
       gibt einem Namen seine Nummer, wenn er zum ersten Mal vorkommt, und
       die Namen von Elementen und von Attributen teilen sich eine einzige
-      Liste. Ein Attribut ist ein Datensatz in drei Arrays
+      Liste. Ein Attribut ist ein Record in drei Arrays
       (<property>attribute_name</property>,
       <property>attribute_value</property>,
-      <property>attribute_next</property>); die Datensätze eines Elements
+      <property>attribute_next</property>); die Records eines Elements
       bilden eine Kette in der Reihenfolge, in der die Attribute
       geschrieben werden. Ein Wert wird nie an dem Platz im Speicher
-      geändert, an dem sein Datensatz ihn hält: Ein neuer Wert ist eine
+      geändert, an dem sein Record ihn hält: Ein neuer Wert ist eine
       neue Zeichenkette auf der Speicherseite des Baums. Die
       Zeichenkette, die ein Schritt in seiner Antwort als den früheren
       Wert genannt hat, bleibt deshalb, was sie war.</para>
@@ -179,7 +179,7 @@ define dazy
 
   <section xml:id="dev-tree-steps">
     <title>Die sechs Schritte</title>
-    <para><indexterm significance="preferred"><primary><classname>Step</classname> (der Datensatz eines Schritts)</primary></indexterm><indexterm><primary>Schritte des Baums</primary><secondary>die sechs Arten</secondary></indexterm>Jeder Schritt ändert den Baum und antwortet mit seiner Umkehrung,
+    <para><indexterm significance="preferred"><primary><classname>Step</classname> (der Record eines Schritts)</primary></indexterm><indexterm><primary>Schritte des Baums</primary><secondary>die sechs Arten</secondary></indexterm>Jeder Schritt ändert den Baum und antwortet mit seiner Umkehrung,
       einem <classname>Step</classname>, dessen Ausführung den Baum so
       hinterlässt, wie er war. Ein Schritt, der nicht ausgeführt werden
       kann, antwortet mit einer Ablehnung und ändert nichts.</para>
@@ -234,7 +234,7 @@ define dazy
       nichts Neues erfahren. Ein Ersetzen, das die zweite Hälfte eines
       Absatzes herausnähme und einen neuen Absatz hineinlegte, hätte aus
       alledem neue Knoten gemacht.</para>
-    <para>Ein Schritt wird, welcher Art auch immer, als ein Datensatz
+    <para>Ein Schritt wird, welcher Art auch immer, als ein Record
       geschrieben, damit er aufbewahrt, weitergereicht und später mit
       <methodname>Tree.apply</methodname><indexterm><primary><methodname>Tree.apply</methodname></primary></indexterm>
       ausgeführt werden kann:</para>
@@ -332,7 +332,7 @@ define dazy
       (<literal>inverse.to - inverse.from</literal>), und ebenso das
       zweite Element, das ein Verbinden losgelöst hat. Durch einen
       Schritt, der zurückgenommen wird, wird eine Stelle auf dieselbe
-      Weise mitgeführt, mit den beiden Datensätzen in umgekehrter
+      Weise mitgeführt, mit den beiden Records in umgekehrter
       Reihenfolge.</para>
   </section>
 
@@ -374,7 +374,7 @@ define dazy
       Speicher: einer Region, die nur als Ganzes zurückgegeben wird).
       Eine lange Sitzung lässt deshalb manches zurück: das hintere Stück,
       das ein Schnitt erzeugt und ein Vernähen wieder fallen gelassen
-      hat, den Puffer, dem ein Text entwachsen ist, den Datensatz eines
+      hat, den Puffer, dem ein Text entwachsen ist, den Record eines
       Wertes, den ein Attribut hatte, den Inhalt, den ein Schritt vor
       langer Zeit herausgenommen hat und den kein Rückgängigmachen mehr
       erreicht. Nichts davon wird einzeln freigegeben.</para>

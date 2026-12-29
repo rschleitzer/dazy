@@ -21,7 +21,7 @@
     unverändert unter node.</para>
 
   <section xml:id="dev-hints-read">
-    <title>Von einer Verarbeitungsanweisung zu einem Datensatz</title>
+    <title>Von einer Verarbeitungsanweisung zu einem Record</title>
     <para><indexterm><primary><filename>web/hints.mjs</filename></primary></indexterm>Der Parser reicht die Verarbeitungsanweisungen des Dokumenttyps
       mit ihm weiter. <methodname>Core.hints</methodname> liefert jene,
       deren Ziel <literal>ed</literal> ist oder mit
@@ -60,7 +60,7 @@
             <literal>{ version, elements, attributes, roles, errors,
             warnings, passed }</literal>: die Tipps nach Element (und
             nach Element in einem Kontext) und nach Attribut (und nach
-            Wert), und die Rollen als Liste von Datensätzen. Ein
+            Wert), und die Rollen als Liste von Records. Ein
             Hinweis mit einem Fehler wird weggelassen und in
             <literal>errors</literal> gemeldet, jeder in einer Zeile,
             in der die Anweisung, wie sie geschrieben wurde, vor dem
@@ -79,17 +79,17 @@
         </listitem>
       </varlistentry>
     </variablelist>
-    <para>Eine Rolle ist ein Datensatz, und alles hinter
+    <para>Eine Rolle ist ein Record, und alles hinter
       <function>read_hints</function> arbeitet mit solchen
-      Datensätzen:</para>
+      Records:</para>
     <programlisting language="javascript">{ role, element, attribute, values, context, level, src,
   columns, around, width, name, align, icon, preferred, tip }</programlisting>
     <para><literal>attribute</literal> ist null bei einer Rolle, die
       allein am Namen des Elements festgemacht ist; ist sie an einem
       Attribut festgemacht, werden die Hinweise zu einem Element, einem
-      Attribut und einem Kontext zu einem Datensatz zusammengelegt,
+      Attribut und einem Kontext zu einem Record zusammengelegt,
       dessen <literal>values</literal> wachsen. Alles andere im Modul
-      stellt einem solchen Datensatz drei Fragen und baut durchweg auf
+      stellt einem solchen Record drei Fragen und baut durchweg auf
       ihnen auf: ob die Rolle allein am Namen festgemacht ist
       (<code>attribute === null</code>), ob sie überall gilt
       (<code>context === null</code>) und welcher von mehreren
