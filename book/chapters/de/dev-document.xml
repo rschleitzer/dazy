@@ -536,24 +536,24 @@ var group: u32                  ; the group a step taken now gets</programlistin
       abgelehnter Schritt wird nicht aufgezeichnet und ist in keiner
       Gruppe. <methodname>Document.next_group</methodname> zieht eine
       Grenze: Die Schritte, die von nun an ausgeführt werden, sind eine
-      andere Gruppe als die davor. Die Grenzen zieht der Aufrufer der
-      Sitzung (<methodname>Session.group</methodname>): Der Editor zieht
-      eine am Anfang eines Befehls (<xref linkend="dev-editor"/>), und
-      wo er sie zieht, entscheidet darüber, was ein einzelnes
-      Rückgängigmachen zurücknimmt. Eine Folge getippter Zeichen kann
+      andere Gruppe als die davor. Von sich aus zieht das Dokument keine
+      Grenze. Das tut, wer die Sitzung benutzt
+      (<methodname>Session.group</methodname>): Der Editor zieht eine am
+      Anfang eines Befehls (<xref linkend="dev-editor"/>) und entscheidet
+      so, was ein einzelnes Rückgängigmachen zurücknimmt.
+      Eine Folge getippter Zeichen kann
       eine Gruppe sein, und ein Befehl aus zwanzig Schritten ist
       eine.</para>
     <para><methodname>Document.undo</methodname> wendet die Umkehrungen
       der letzten Gruppe an, die letzte zuerst, und
       <methodname>Document.redo</methodname> die Schritte der zuletzt
-      zurückgenommenen Gruppe. Keines von beiden wendet an, was
-      aufgeschrieben wurde, als der Schritt zum ersten Mal ausgeführt
-      wurde. Wird ein Schritt zurückgenommen, ist die
-      <emphasis>Antwort</emphasis> der Schritt, der ihn
-      wiederherstellt, und diese Antwort wird über
-      <property>forth</property> geschrieben; wird er
-      wiederhergestellt, ist die Antwort die Umkehrung, die über
-      <property>back</property> geschrieben wird. Der Verlauf besteht
+      zurückgenommenen Gruppe. Beide schreiben den Verlauf dabei neu. Eine
+      Umkehrung ist ein Schritt wie jeder andere; wird sie angewendet, ist
+      die <emphasis>Antwort</emphasis> deshalb wieder deren Umkehrung: der
+      Schritt, der den ersten wiederherstellt. Diese Antwort wird in
+      <property>forth</property> an die Stelle des Schrittes geschrieben,
+      der dort stand; und wird der Schritt wiederhergestellt, kommt die
+      Antwort darauf in <property>back</property>. Der Verlauf besteht
       so immer aus dem, was der Baum zuletzt gesagt hat, mit den Knoten,
       die der Baum zuletzt losgelöst hat.</para>
     <para><indexterm><primary><methodname>Document.undo_one</methodname></primary></indexterm>Die Sitzung ruft diese beiden nicht auf. Sie will jeden Schritt

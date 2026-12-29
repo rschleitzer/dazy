@@ -767,10 +767,11 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
 
   <section xml:id="dev-app-page-panels">
     <title>The Stylesheet's Panel, the Index, the PDF</title>
-    <para>The three are modules of <filename>web/</filename>
-      (<xref linkend="dev-sheet"/>, <xref linkend="dev-index"/>); the
-      page gives each what it needs of the directory and of the
-      bar.</para>
+    <para>The panel of the stylesheet and that of the index are modules of
+      <filename>web/</filename> (<xref linkend="dev-sheet"/>, <xref
+      linkend="dev-index"/>); the page gives each what it needs of the
+      directory and of the bar. The PDF has no module of its own: the page
+      has a button for it, and the engine writes it.</para>
     <para><indexterm><primary>language server for DSSSL</primary></indexterm>The stylesheet's button is shown only where the page has
       <filename role="made">dssslls.wasm</filename>, which is asked with
       a request for its head. The language server is started when the
@@ -871,13 +872,15 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
       character. A key that opens or does something is stopped where
       it is taken, so that it is not also a key for the panel or the
       view under it; the key that is only noted is not.</para>
-    <para>Three more listeners are on <literal>document</literal>.
+    <para>Other listeners for keys and for the mouse are on
+      <literal>document</literal>.
       Two in the capture phase, for <literal>keydown</literal> and
       <literal>mousedown</literal>, do nothing but clear
       <varname>said_now</varname>
-      (<xref linkend="dev-app-page-said"/>). One closes the list of
-      directories at the <keycap>Escape</keycap> key, in every state
-      that has a directory. And one, not in the capture phase, takes
+      (<xref linkend="dev-app-page-said"/>). Two close the list of
+      directories, at the <keycap>Escape</keycap> key and at a click outside
+      of it, in every state that has a directory.
+      And one, not in the capture phase, takes
       <keycap>Ctrl</keycap>+<keycap>F</keycap> where nobody has
       prevented it and calls <literal>view.on_find</literal>: in the
       text the view takes that key itself and hands over what is

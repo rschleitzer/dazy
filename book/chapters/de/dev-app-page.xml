@@ -818,10 +818,12 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
 
   <section xml:id="dev-app-page-panels">
     <title>Das Bedienfeld des Stylesheets, das Stichwortverzeichnis, das PDF</title>
-    <para>Die drei sind Module aus <filename>web/</filename>
-      (<xref linkend="dev-sheet"/>, <xref linkend="dev-index"/>); die
-      Seite gibt jedem, was es vom Verzeichnis und von der Leiste
-      braucht.</para>
+    <para>Das Bedienfeld des Stylesheets und das des Stichwortverzeichnisses
+      sind Module aus <filename>web/</filename> (<xref
+      linkend="dev-sheet"/>, <xref linkend="dev-index"/>); die Seite gibt
+      jedem, was es vom Verzeichnis und von der Leiste braucht. Das PDF hat
+      kein eigenes Modul: Die Seite hat eine Schaltfläche dafür, und die
+      Satzmaschine schreibt es.</para>
     <para><indexterm><primary>Sprachserver für DSSSL</primary></indexterm>Die Schaltfläche des Stylesheets wird nur gezeigt, wenn die
       Seite <filename role="made">dssslls.wasm</filename> hat; das klärt
       eine Anfrage, die nur den Kopf der Antwort verlangt. Der
@@ -931,13 +933,15 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
       angehalten, wo sie entgegengenommen wird, damit sie nicht auch
       eine Taste für das Bedienfeld oder die Ansicht darunter ist; die
       Taste, die nur vermerkt wird, wird es nicht.</para>
-    <para>Drei weitere Listener hängen an <literal>document</literal>.
+    <para>Weitere Listener für Tasten und für die Maus hängen an
+      <literal>document</literal>.
       Zwei in der Capture-Phase, für <literal>keydown</literal> und
       <literal>mousedown</literal>, tun nichts, als
       <varname>said_now</varname> zu löschen
-      (<xref linkend="dev-app-page-said"/>). Einer schließt bei der
-      <keycap>Esc</keycap>-Taste die Liste der Verzeichnisse, in jedem
-      Zustand, der ein Verzeichnis hat. Und einer, nicht in der
+      (<xref linkend="dev-app-page-said"/>). Zwei schließen die Liste der
+      Verzeichnisse, bei der <keycap>Esc</keycap>-Taste und bei einem Klick
+      neben die Liste, in jedem Zustand, der ein Verzeichnis hat.
+      Und einer, nicht in der
       Capture-Phase, nimmt <keycap>Strg</keycap>+<keycap>F</keycap>
       entgegen, wenn niemand die Taste unterbunden hat, und ruft
       <literal>view.on_find</literal> auf: Im Text nimmt die Ansicht

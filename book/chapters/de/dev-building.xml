@@ -1,8 +1,10 @@
 <chapter xml:id="dev-building">
   <title>dazy bauen</title>
-  <para><indexterm><primary>Bauen</primary><secondary>aus den Quellen</secondary></indexterm>Vier Shell-Skripte bauen dazy: den Kern für eine Seite, die
-    Beispielseite, die Anwendung, ein Release. Jedes ruft das
-    darunterliegende auf. Keines von ihnen hat eine Konfiguration; was
+  <para><indexterm><primary>Bauen</primary><secondary>aus den Quellen</secondary></indexterm>Vier
+    Shell-Skripte bauen dazy. Das erste baut den Kern für eine Seite; das
+    zweite, für die Beispielseite, und das dritte, für die Anwendung, rufen
+    das erste auf und fügen hinzu, was zu ihnen gehört; das vierte, für ein
+    Release, ruft das dritte auf. Keines von ihnen hat eine Konfiguration; was
     sie brauchen, finden sie an festen Stellen oder erfahren es aus der
     Umgebung. Dieses Kapitel sagt, was auf dem Rechner vorhanden sein
     muss, was jedes Skript tut und schreibt und was ein Build, der
@@ -147,7 +149,7 @@ ln -s ../../dazzle/packages/opensp dazy/packages/opensp</programlisting>
           <row>
             <entry><filename>tools/release.sh</filename></entry>
             <entry>was ein Release enthält, aus den festgelegten Commits gebaut, gepackt und im ausgepackten Zustand getestet</entry>
-            <entry>alle obigen und die Suiten (<xref linkend="dev-release"/>)</entry>
+            <entry><filename>app/build.sh</filename>, <filename>book/tools/set.sh</filename> und die Suiten (<xref linkend="dev-release"/>)</entry>
           </row>
         </tbody>
       </tgroup>
@@ -410,7 +412,8 @@ export DAZZLE_WEB=~/engine</programlisting>
       und die HTML-Seiten enthalten nichts, was vom Rechner stammt.
       Auf dem Rechner, auf
       dem dieses Kapitel durchgespielt wurde, setzte das Programm die
-      77 Seiten der drei Bücher in dreieinhalb Sekunden und das Modul
+      77 Seiten der drei englischen Bücher
+      in dreieinhalb Sekunden und das Modul
       unter node in fünf; der Rest eines Builds, dessen Teile das
       Werkzeug in seinem Cache hat, dauert eine Sekunde. Mit den Büchern in zwei
       Sprachen läuft die Satzmaschine viermal statt einmal: Jede Reihe

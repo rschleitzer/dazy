@@ -494,21 +494,22 @@ var group: u32                  ; the group a step taken now gets</programlistin
       it: a new step forgets what could be taken again. A step that was
       refused is not recorded and is in no group.
       <methodname>Document.next_group</methodname> draws a line: the
-      steps taken from now on are another group than those before. Who
-      draws the lines is the session's caller
+      steps taken from now on are another group than those before. The
+      document draws no line of itself. Whoever uses the session does
       (<methodname>Session.group</methodname>): the editor draws one at
-      the head of a command (<xref linkend="dev-editor"/>), and by where
-      it draws them it decides what one undo takes back. A run of
+      the head of a command (<xref linkend="dev-editor"/>), and so decides
+      what one undo takes back. A run of
       characters typed may be one group, and a command of twenty steps
       is one.</para>
     <para><methodname>Document.undo</methodname> applies the inverses of
       the last group, last first, and
       <methodname>Document.redo</methodname> the steps of the group last
-      taken back. Neither applies what was written when the step was
-      first taken. Taking a step back <emphasis>answers</emphasis> the
-      step that takes it again, and that answer is written over
-      <property>forth</property>; taking it again answers the inverse,
-      which is written over <property>back</property>. The history is
+      taken back. Both write the history anew as they go. An inverse is a
+      step like any other, so applying it is <emphasis>answered</emphasis>
+      with its own inverse: the step that takes the first one again. That
+      answer is written into <property>forth</property> in the place of the
+      step that stood there; and when the step is taken again, the answer to
+      that is written into <property>back</property>. The history is
       thus always made of what the tree last said, with the nodes the
       tree last detached.</para>
     <para><indexterm><primary><methodname>Document.undo_one</methodname></primary></indexterm>The session does not call those two. It wants to see each

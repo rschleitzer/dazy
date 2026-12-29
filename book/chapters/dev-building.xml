@@ -1,8 +1,10 @@
 <chapter xml:id="dev-building">
   <title>Building It</title>
-  <para><indexterm><primary>building</primary><secondary>from the source</secondary></indexterm>dazy is built by four shell scripts, each of which calls the
-    one below it: the core for a page, the sample page, the
-    application, a release. None of them has a configuration; what they
+  <para><indexterm><primary>building</primary><secondary>from the source</secondary></indexterm>dazy
+    is built by four shell scripts. The first builds the core for a page;
+    the second, for the sample page, and the third, for the application,
+    call the first and add what is theirs; the fourth, for a release, calls
+    the third. None of them has a configuration; what they
     need they find at fixed places or are told in the environment. This
     chapter says what must be on the machine, what each script does and
     writes, and what a build that seems to have worked may have left
@@ -140,7 +142,7 @@ ln -s ../../dazzle/packages/opensp dazy/packages/opensp</programlisting>
           <row>
             <entry><filename>tools/release.sh</filename></entry>
             <entry>what a release holds, built at the pinned commits, packed and tested as unpacked</entry>
-            <entry>all of the above, and the suites (<xref linkend="dev-release"/>)</entry>
+            <entry><filename>app/build.sh</filename>, <filename>book/tools/set.sh</filename> and the suites (<xref linkend="dev-release"/>)</entry>
           </row>
         </tbody>
       </tgroup>
@@ -386,8 +388,8 @@ export DAZZLE_WEB=~/engine</programlisting>
     </variablelist>
     <para>The pages are the same either way, byte for byte: both are
       the same sources of dazzle, and the pages of HTML hold nothing
-      of the machine. On the machine this chapter was run on the
-      program set the 77 pages of the three books in three and a half
+      of the machine. On the machine this chapter was run on the program set
+      the 77 pages of the three English books in three and a half
       seconds and the module under node in five; the rest of a build
       whose parts the tool has in its cache takes one. With the books
       in two languages the engine runs four times in place of once:

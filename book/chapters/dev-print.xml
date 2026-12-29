@@ -1126,12 +1126,13 @@
     <section xml:id="dev-print-older">
       <title>What Only a Newer Engine Does Is Said Under "With an Older Engine"</title>
       <para><indexterm><primary>print stylesheets</primary><secondary>engines of several ages</secondary></indexterm>A copy of the outfit stays in a book for years and is set by
-        whatever engine is on the machine. The stylesheets ask the engine
-        for things by characteristics it has declared, keeps, a displayed
-        box, columns, a page said once, a language, the places of a name,
-        and an older engine takes each of them without a word and does
-        nothing. <emphasis>A stylesheet cannot tell the two
-        apart.</emphasis> So:</para>
+        whatever engine is on the machine. Much of what the stylesheets
+        ask of it they ask through characteristics: that lines are kept together, a
+        displayed box, columns, a page said once, a language, the places
+        where a name may end a line. An older engine takes a characteristic
+        it cannot carry out without a word and does nothing with it, and
+        <emphasis>a stylesheet cannot tell whether the engine that sets it
+        is such an older one.</emphasis> So:</para>
       <itemizedlist>
         <listitem>
           <para>A new default that is right only with the newer engine is
@@ -1148,18 +1149,20 @@
           <para>The tests are run with the older program too.
             <filename>docbook/tests/run.sh</filename> with it must fail
             only in checks of the new thing, and still set every
-            document without a message. A failure anywhere else means a
-            rule now needs what it only asked for before.</para>
+            document without a message. A failure anywhere else means that a
+            rule no longer only profits from something new in the engine but
+            fails without it.</para>
         </listitem>
       </itemizedlist>
       <para>Where the stylesheet can ask, it does
         (<xref linkend="dev-print-names-external"/>), and the tests then
         skip by name what the engine says it cannot do. One thing more
         follows for every test: the pages of a document differ from one
-        engine to the next, as headings begin to stay with their text
-        and words to be parted, so a test that holds a page number or a
-        place on a page against a constant is looked at with the engine
-        in mind before the stylesheet is blamed.</para>
+        engine to the next, because a newer one keeps a heading with its
+        text or parts words where an older one did not. Where a test that
+        holds a page number or a place on a page against a constant fails,
+        ask first whether the engine is another, and only then what is wrong
+        in the stylesheet.</para>
     </section>
 
     <section xml:id="dev-print-stamp">

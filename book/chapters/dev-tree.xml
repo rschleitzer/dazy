@@ -82,6 +82,10 @@ define dazy
             <entry><property>text</property>, <property>length</property></entry>
             <entry>of a text: a buffer of code points, and how many of them are the text's own</entry>
           </row>
+          <row>
+            <entry><property>origin</property></entry>
+            <entry>of a text: which of its characters were read, and as which characters of which text; told when the files are read, carried along by the steps, asked by <classname>Source</classname> alone (<xref linkend="dev-source-pieces"/>)</entry>
+          </row>
         </tbody>
       </tgroup>
     </informaltable>
@@ -241,8 +245,11 @@ define dazy
       for protection (<xref linkend="dev-document"/>).</para>
     <section xml:id="dev-tree-steps-inside">
       <title>How a Step Is Taken</title>
-      <para><indexterm><primary><methodname>Tree.cut</methodname></primary></indexterm><indexterm><primary><methodname>Tree.seam</methodname></primary></indexterm>All six are made of four small procedures that only steps
-        call. <methodname>Tree.cut</methodname> answers the child of a
+      <para><indexterm><primary><methodname>Tree.cut</methodname></primary></indexterm><indexterm><primary><methodname>Tree.seam</methodname></primary></indexterm>The
+        five steps that move content -- all but the one that sets an
+        attribute -- are made of a few small procedures, which nothing but a
+        step calls on a node of the document.
+        <methodname>Tree.cut</methodname> answers the child of a
         holder that begins at an offset, and where the offset lies inside
         a text it cuts that text in two there: the tail becomes a new
         text node. <methodname>Tree.move</methodname> takes a run of
@@ -250,8 +257,9 @@ define dazy
         (<methodname>Tree.unlink</methodname>,
         <methodname>Tree.link</methodname>).
         <methodname>Tree.seam</methodname> makes one text of two that
-        have come to stand side by side: the second goes into the one
-        before it and is unlinked. A replace, for one, checks its
+        have come to stand side by side: the second goes into the one before
+        it and is unlinked. Both carry along which characters were read, and
+        where (<property>origin</property>). A replace, for one, checks its
         arguments, cuts the holder at <literal>to</literal> and at
         <literal>from</literal>, moves the range to the end of the
         fragment and what the fragment held into the gap, and seams the

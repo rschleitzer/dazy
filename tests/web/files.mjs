@@ -25,7 +25,9 @@
 // that text; an element taken out takes its line with it; an element that
 // comes in begins a line as its neighbours do; a file that is one element
 // is said to be that, an element becomes a file of its own and is none
-// again, and every file is then as it was read.
+// again, and every file is then as it was read. And of a text that is cut
+// in pieces and put together: each character is written as it was read, in
+// whichever piece it stands.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -334,5 +336,103 @@ if (d) {
   }
 }
 
+// ---- a text in pieces: what is written as one thing stays that, in whichever piece it stands ----
+// A step cuts a text where it changes something, and puts texts together
+// where nothing stands between them any more: the characters behind an
+// element that came in, those before which one was typed, the second
+// paragraph of a split, two paragraphs that became one. Each is written
+// with the bytes it was read from, and a comment in a text stays behind
+// the character it stood behind.
+let pieces = 0;
+{
+  const parted = `<!-- the first part -->
+<p id="p1">The first, by &who;&#8212;and
+  on a second <b>line &#8212; bold &who;</b>, &#8212; its end.</p>
+<p>More of it, &#8212;<!-- a note --> by &who;<![CDATA[ & c]]>.</p>
+<p>&who; is the last.</p>
+`;
+  const files = { ...disk, '/work/three.xml': letter, '/work/parts/first.xml': parted, '/work/parts/second.xml': second };
+  const d3 = await open(files, 'three.xml', 'xml.dcl');
+  if (d3) {
+    const core = d3.core, at = d3.paths.findIndex(path => path.endsWith('first.xml'));
+    await as_read(d3, 'a text in pieces');
+    const named = async (name, nth) => {
+      for (let e = 0, k = 0, n = await core.elements(); e < n; e++) { const node = await core.element_node(e); if (await core.name(node) === name && k++ === nth) return node; }
+      return -1;
+    };
+    const p = [await named('p', 0), await named('p', 1), await named('p', 2)], bold = await named('b', 0);
+    // each: what is done, and the file then
+    const rounds = [
+      ['an element that comes into a text', [() => core.insert_element(p[0], 3, 'b')], parted.replace('The first', 'The<b/> first')],
+      ['a character typed at the beginning of a text', [() => core.replace_text(p[0], 0, 0, 'q')], parted.replace('The first', 'qThe first')],
+      ['the beginning of a text erased', [() => core.replace_text(p[0], 0, 4, '')], parted.replace('The first', 'first')],
+      ['an element laid around words', [() => core.wrap(p[0], 4, 9, 'b')], parted.replace('The first', 'The <b>first</b>')],
+      ['an element laid around references', [() => core.wrap(p[0], 14, 19, 'b')], parted.replace('&who;&#8212;and', '<b>&who;&#8212;</b>and')],
+      ['an element laid around half of what a reference says', [() => core.wrap(p[0], 14, 16, 'b')], parted.replace('&who;&#8212;and', '<b>da</b>zy&#8212;and')],
+      ['an element laid around words and taken away', [() => core.wrap(p[0], 4, 9, 'i'), async () => core.unwrap(await named('i', 0))], parted],
+      ['an element of the file taken away around its text', [() => core.unwrap(bold)], parted.replace('<b>', '').replace('</b>', '')],
+      ['a paragraph split', [() => core.split(p[0], 11)], parted.replace('The first, by', 'The first, </p>\n<p>by')],
+      ['a paragraph split and joined', [() => core.split(p[0], 11), () => core.join(p[0])], parted],
+      ['two paragraphs made one', [() => core.join(p[1])], parted.replace('.</p>\n<p>&who;', '.&who;')],
+      ['an element beside a comment in the text', [() => core.insert_element(p[1], 3, 'b')], parted.replace('More', 'Mor<b/>e')],
+      ['the character before a comment erased, behind an element', [() => core.insert_element(p[1], 3, 'b'), () => core.replace_text(p[1], 13, 14, '')], parted.replace('More', 'Mor<b/>e').replace('&#8212;<!--', '<!--')],
+      ['an element where a comment stands', [() => core.insert_element(p[1], 13, 'b')], parted.replace('&#8212;<!-- a note -->', '&#8212;<!-- a note --><b/>')],
+      ['an element into a marked section', [() => core.insert_element(p[1], 23, 'b')], parted.replace('<![CDATA[ & c]]>', ' &amp;<b/> c')],
+    ];
+    for (const [what, steps, expected] of rounds) {
+      await core.group();
+      let done = true;
+      for (const step of steps) if (!await step()) { fail(`${what}: refused`); done = false; break; }
+      const now = await written(d3);
+      if (done && now[at] !== expected) fail(`${what}: the file is\n${now[at]}\nand not\n${expected}`);
+      await core.undo();
+      if (!await as_read(d3, `${what}, taken back`)) break;
+      pieces++;
+    }
+  }
+  // Steps drawn by chance, one upon the other: what is written is read as
+  // the document it was written from; every character that was read as a
+  // reference is one still (none of them is ever typed); no comment is
+  // there twice; all taken back, every file is as it was read; and taken
+  // again, as it was written.
+  let seed = 20;
+  const chance = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
+  for (let round = 0; round < 12; round++) {
+    const d4 = await open(files, 'three.xml', 'xml.dcl');
+    if (!d4) break;
+    const core = d4.core;
+    await core.group();
+    let taken = 0;
+    for (let k = 0; k < 14; k++) {
+      const holders = [];
+      for (let e = 0, n = await core.elements(); e < n; e++) { const node = await core.element_node(e); if (['p', 'b', 'i'].includes(await core.name(node))) holders.push(node); }
+      const h = holders[chance(holders.length)], units = await core.units(h), from = chance(units + 1), to = Math.min(units, from + chance(6));
+      const what = chance(8);
+      const done = what === 0 ? await core.replace_text(h, from, from, 'q')
+        : what === 1 ? await core.replace_text(h, from, to, '')
+        : what === 2 ? await core.replace_text(h, from, to, 'xy')
+        : what === 3 ? await core.insert_element(h, from, 'b')
+        : what === 4 ? await core.wrap(h, from, to, chance(2) ? 'b' : 'i')
+        : what === 5 ? await core.unwrap(h)
+        : what === 6 ? await core.split(h, from)
+        : await core.join(h);
+      if (done) taken++;
+    }
+    const now = await written(d4), all = now.join('\n'), xml = await core.xml();
+    const laid = { ...files };
+    for (let i = 0; i < d4.count; i++) laid[d4.paths[i].startsWith('/') ? d4.paths[i] : '/work/' + d4.paths[i]] = now[i];
+    const again = await open(laid, 'three.xml', 'xml.dcl');
+    if (!again) { fail(`round ${round} of steps drawn by chance: what is written is not read\n${all}`); break; }
+    if (await again.core.xml() !== xml) { fail(`round ${round} of steps drawn by chance: the files are read as another document\n${all}`); break; }
+    if (all.includes('\u2014')) { fail(`round ${round} of steps drawn by chance: a reference is written as its character\n${all}`); break; }
+    if ((all.match(/<!-- a note -->/g) ?? []).length > 1) { fail(`round ${round} of steps drawn by chance: a comment is there twice\n${all}`); break; }
+    await core.undo();
+    if (!await as_read(d4, `round ${round}: ${taken} steps drawn by chance, taken back`)) break;
+    await core.redo();
+    if ((await written(d4)).join('\n') !== all) { fail(`round ${round} of steps drawn by chance: taken back and taken again, the files are others`); break; }
+    pieces += taken;
+  }
+}
+
 if (failed) { console.log(`dazy-files: FAIL -- ${failed}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-files: PASS (the letter, the book and a letter of three files written as they were read; a character typed ${total} times, each one line of one file; eleven changes, each what it is in the files; an element a file of its own, and none again; a line end that comes into a file ends as the lines of that file end, in two characters or in one)`);
+console.log(`dazy-files: PASS (the letter, the book and a letter of three files written as they were read; a character typed ${total} times, each one line of one file; eleven changes, each what it is in the files; an element a file of its own, and none again; a line end that comes into a file ends as the lines of that file end, in two characters or in one; a text cut in pieces and put together keeps its references and comments: ${pieces} steps)`);

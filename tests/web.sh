@@ -19,7 +19,8 @@
 # the document more than once and set text in a mode that is shown nowhere
 # else -- every character at its one place. And tests/web/files.mjs: a
 # document is written as the files it was read from, changed where it
-# changed (the library alone, no engine). And tests/web/docbook.mjs: the
+# changed, a text cut in pieces and put together again with its references
+# and comments (the library alone, no engine). And tests/web/docbook.mjs: the
 # commands of a hand over a document of DocBook's shape, with DocBook's
 # handles (app/handles/docbook.json) -- after each the document valid,
 # written, read by a second core as the same, its file set as the pages

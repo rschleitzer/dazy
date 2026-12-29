@@ -341,6 +341,35 @@
         </listitem>
       </varlistentry>
       <varlistentry>
+        <term>Ein Text in Stücken oder einer, der aus mehreren zusammengesetzt ist</term>
+        <listitem>
+          <para><indexterm><primary><methodname>Source.characters_out</methodname></primary></indexterm><indexterm><primary><property>Tree.origin</property></primary></indexterm>Ein Schritt schneidet einen Text in zwei Teile, wenn ein
+            Element hineinkommt, wenn Wörter in eines gelegt werden, wenn
+            ein Absatz geteilt wird; er setzt Texte zusammen, wenn ein
+            Absatz mit dem davor verbunden wird oder Tags wegfallen. Welcher Knoten
+            die Zeichen hat, sagt dann nichts mehr darüber, was gelesen
+            wurde; deshalb sagt der Baum es für die Zeichen selbst:
+            <property>origin</property> eines Texts besteht aus Folgen
+            von Zeichen, jede mit dem Text, in dem sie gelesen wurde,
+            und ihrer Stelle darin.
+            <methodname>Source.whereabouts</methodname> stellt einmal
+            für jeden Stand des Dokuments fest, welcher Text des
+            Dokuments die Zeichen jedes gelesenen Texts hat. Ist es ein
+            einziger und hat er keine Zeichen aus einem anderen, dann ist
+            er jener Text, geändert, wie oben. Sonst schreibt
+            <methodname>Source.characters_out</methodname> Folge für
+            Folge: <methodname>Source.piece_out</methodname> die
+            Fragmente der Zeichen einer Folge, eine Referenz oder einen
+            markierten Abschnitt dann, wenn die Folge alles davon hat, und <methodname>Source.fresh</methodname>, was nicht gelesen
+            wurde.</para>
+          <para>Ein Kommentar in einem solchen Text wird einmal
+            geschrieben. Er steht hinter dem Zeichen, hinter dem er
+            stand, in welchem Stück auch immer; ist dieses Zeichen fort,
+            steht er vor dem nächsten, das noch im Dokument steht, und wenn
+            keines mehr da ist, hinter dem letzten.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
         <term>Ein Element, das gelesen wurde</term>
         <listitem>
           <para>Als Start-Tag wird sein Fragment geschrieben, wenn
@@ -641,8 +670,10 @@
       Zeichen jenseits von ASCII in seiner UTF-8-Form. Das trifft</para>
     <itemizedlist>
       <listitem>
-        <para>jeden Knoten, der nicht gelesen wurde: was getippt,
-          hereingeholt oder eingefügt wurde;</para>
+        <para>jedes Element und jedes Zeichen, das nicht gelesen wurde: was
+          getippt, hereingeholt oder eingefügt wurde – auch wenn es aus dem
+          Dokument selbst eingefügt wird, denn die Zwischenablage hat die
+          Zeichen und nicht, wie sie geschrieben waren;</para>
       </listitem>
       <listitem>
         <para>was in einem gelesenen Text neu ist, und die ganze Mitte
@@ -661,8 +692,9 @@
           hat;</para>
       </listitem>
       <listitem>
-        <para>ein Element, das über mehr als eine Datei hinweg gelesen
-          wurde und jetzt anderswo steht;</para>
+        <para>ein Element, das über mehr als eine Datei hinweg gelesen wurde
+          und jetzt anderswo steht, und was ein Schnitt von einem Text
+          abtrennt, der über mehr als eine Datei hinweg gelesen wurde;</para>
       </listitem>
       <listitem>
         <para>nachdem eine Datei hinzugekommen oder weggefallen ist:
@@ -787,6 +819,47 @@
         prüft sie an der gelesenen Datei.</para>
     </section>
 
+    <section xml:id="dev-source-pieces">
+      <title>Gelesene Zeichen werden erkannt, wo immer sie stehen, und was einen Text schneidet oder zwei zusammensetzt, gibt das an</title>
+      <para><indexterm><primary>Referenzen, in den Dateien erhaltene</primary></indexterm>Ein Element wird an seiner Nummer erkannt, ein Text nicht: Ein
+        Schritt, der mitten in einem Text etwas ändert, lässt dessen
+        Zeichen in zwei Knoten zurück, und einer, der ein Zeichen vor das
+        erste tippt, lässt sie alle in einem anderen Knoten zurück als
+        dem, der gelesen wurde. Die Nummer eines Texts sagt also nichts
+        über seine Zeichen, und dass ein Knoten neu ist, ist kein Grund,
+        etwas so zu schreiben, „wie der Baum es schreibt“. Gefragt wird
+        <property>origin</property> des Baums, und jede
+        Prozedur, die Zeichen von einem Text in einen anderen bringt,
+        führt es mit (<methodname>Tree.runs_of</methodname>): heute
+        <methodname>Tree.cut</methodname>,
+        <methodname>Tree.seam</methodname> und
+        <methodname>Tree.copy_to</methodname>. Eine neue, die es nicht
+        tut, beschädigt nichts, was man auf der Seite sieht: Das Dokument
+        ist dasselbe. Aber die Referenzen, die markierten Abschnitte und
+        die Kommentare hinter der geänderten Stelle gehen in der Datei
+        verloren; geschrieben werden die Zeichen, für die sie stehen. Und
+        den Schritt zurückzunehmen bringt sie nicht wieder, denn der Baum,
+        der dabei entsteht, ist der richtige.</para>
+      <para>Ob ein Kind eines Elements eines der Kinder ist, die das Element
+        hatte, wird danach geprüft, <emphasis>wofür es steht</emphasis>
+        (<methodname>Source.stands_for</methodname>): Ein Text, der die
+        Zeichen eines Texts hat, der nicht mehr im Dokument ist, steht an
+        dessen Stelle, mit dem, was davor stand. Die Folgen nennen die
+        Texte EINES Lesens. <methodname>Source.hold</methodname> nimmt
+        sie jedem Text des Baums, bevor es neu sagt, was gelesen wurde;
+        ein zweites Lesen, das die alten stehen ließe, schriebe die Bytes
+        einer anderen Stelle.</para>
+      <para><filename>tests/web/files.mjs</filename> prüft fünfzehn
+        Änderungen, die einen Text schneiden oder Texte zusammensetzen,
+        jede an der Datei, die entstehen muss, und nach dem Zurücknehmen
+        an der gelesenen; dann zufällig gezogene Schritte, jeden auf dem
+        Ergebnis des vorigen: Was geschrieben wird, wird als dasselbe Dokument
+        gelesen, jedes Zeichen, das als Referenz gelesen wurde, ist noch
+        eine, kein Kommentar steht zweimal da.
+        <function>test_source</function> macht zwei solche Änderungen, mit
+        <methodname>Session.compact</methodname> dazwischen.</para>
+    </section>
+
     <section xml:id="dev-source-three">
       <title>Was vor einem Knoten stand, sind drei Dinge, und wer nach „dem Leerraum davor“ fragt, nimmt das mittlere</title>
       <para><indexterm><primary>Dateien, neben dem Baum erhaltene</primary><secondary>was vor einem Knoten steht</secondary></indexterm><indexterm><primary><methodname>Source.past_tail</methodname></primary></indexterm>Bevor Dateien ein Element sein konnten, waren die Fragmente
@@ -902,9 +975,10 @@
       <para>Eine Referenz, ein markierter Abschnitt und das Ende einer
         Zeile sind jeweils mehrere Bytes für Zeichen, die sich nicht aus
         ihnen herausschneiden lassen.
-        <methodname>Source.text_out</methodname> sieht sich deshalb
-        jedes Fragment <constant>SF_WHOLE</constant> an, bevor es
-        schreibt: Sind nicht alle seine Zeichen erhalten, eines hinter
+        <methodname>Source.text_out</methodname> und
+        <methodname>Source.piece_out</methodname> sehen sich deshalb jedes
+        Fragment <constant>SF_WHOLE</constant> an, bevor sie schreiben:
+        Sind nicht alle seine Zeichen erhalten, eines hinter
         dem anderen, ist keines von ihnen erhalten, und sie werden
         geschrieben, wie der Baum sie schreibt. Ein markierter
         Abschnitt, in dem ein Zeichen geändert wurde, wird zu reinem
@@ -1099,8 +1173,9 @@
             einer Referenz, zwei Wörter in einem Text, ein Zeichen in
             einem markierten Abschnitt, Markup-Zeichen getippt, ein
             Attribut in einem Tag mit Leerzeichen um sein
-            Gleichheitszeichen, ein Element mit seiner Zeile
-            herausgenommen, ein Absatz geteilt, die Sitzung auf frischen
+            Gleichheitszeichen, ein Element mit seiner Zeile herausgenommen,
+            ein Absatz geteilt, ein Element vor einer Referenz in einen Text
+            gelegt, die Sitzung auf frischen
             Speicher umgezogen – jedes Mal entsteht die Datei, die es
             sein muss, und nach dem Zurücknehmen wieder die gelesene
             Datei.</para>
@@ -1146,9 +1221,11 @@
       wie gelesen; ein Zeichen, in Texte quer durch jedes dieser
       Dokumente getippt, macht eine einzige Zeile einer einzigen Datei um
       ein Byte länger, und nach dem Zurücknehmen ist jede Datei wieder
-      wie gelesen; elf Änderungen stehen jeweils so in den Dateien, wie
-      sie dort stehen müssen; ein Element wird zu einer Datei und ist
-      wieder keine. Bekommt dieser Test ein Verzeichnis und ein eigenes
+      wie gelesen; elf Änderungen stehen jeweils so in den Dateien, wie sie
+      dort stehen müssen; ein Element wird zu einer Datei und ist wieder
+      keine; ein Text, in Stücke geschnitten und zusammengesetzt, behält
+      seine Referenzen (<xref linkend="dev-source-pieces"/>).
+      Bekommt dieser Test ein Verzeichnis und ein eigenes
       Dokument, sagt er, ob dieses Dokument erhalten ist – mit
       dem Grund, der Datei und der Zeile, wenn es das nicht ist – und
       was das Öffnen und das Schreiben gekostet haben:</para>

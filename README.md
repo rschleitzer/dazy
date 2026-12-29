@@ -791,7 +791,18 @@ text that changed, the characters it still has are the bytes they were read
 from -- a reference stays a reference, a comment stays where it stood -- and
 what is new is written between them, a line end that came in as the lines
 of THAT file end: in two characters where they do (it was one, the only
-such line of its file). An attribute that changed is written
+such line of its file). That holds wherever those characters stand now:
+behind an element that came into the text, in one laid around them, in the
+second paragraph of a split, in the paragraph they were joined to, behind
+a character typed before the first (`Check.test_source`, and
+`tests/web/files.mjs`, there with steps drawn by chance too; the
+characters of a text that was cut were written as the tree writes them, a
+reference as the character, and taking the step back did not always bring
+the reference back). A comment in such a text is written once, behind the
+character it stood behind. Not here: text that is cut or copied and put in
+again is text that came in, its references written as their characters;
+and what is cut off a text that was read through the file of an entity. An
+attribute that changed is written
 into the start tag as it was read: its value between the quotes it had,
 an attribute that is new behind the others, one that went gone with the
 white space before it -- the lines of the tag, its blanks and the
@@ -994,7 +1005,8 @@ looks for the address of every book of every language in what it built),
 and a build that is no release names none. The engine that
 sets the pages is the program `DAZZLE` names, else the engine the build
 has anyway, run under node (`dazzle.wasm` with dazzle's `run.mjs`): the
-same pages, byte for byte, in 3.5 s and in 5 s for the 77 pages of today.
+same pages, byte for byte, in 3.5 s and in 5 s for the 77 pages of the
+English books.
 A build that cannot set them -- no node that starts and no `DAZZLE`, no
 python3, a book the engine says an error of -- says so in one line and
 goes on: its page has no entry, and the key is the browser's.

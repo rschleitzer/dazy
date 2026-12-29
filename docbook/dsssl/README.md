@@ -394,7 +394,9 @@ They are made for a page that is edited.
   variable `DAZZLE_HYPHENATION` names: `hyph-<language>-<country>.pat.txt`
   where there is one, else `hyph-<language>.pat.txt`, with
   `hyph-<language>.hyp.txt` for exceptions -- the text files of TeX's
-  hyph-utf8, in small letters (`hyph-en-us.pat.txt`, `hyph-de.pat.txt`).
+  hyph-utf8, in small letters (`hyph-en-us.pat.txt`, `hyph-fr.pat.txt`; one
+  that has a longer name there, as the German `hyph-de-1996.pat.txt`, is
+  laid as `hyph-de.pat.txt`).
   NO pattern file comes with the stylesheets or with the engine: each has
   a licence of its own. A language without a file is set whole, without a
   word about it. A listing is never parted.

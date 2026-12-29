@@ -31,7 +31,10 @@
 ; where it was read is its fragments again, byte for byte; a text that
 ; changed is the fragments of the characters it still has, and what it has
 ; more is written between them; a node that was not read is written as the
-; tree writes it. So a document that was not
+; tree writes it. A text that was cut in two or put together with another
+; is known by its CHARACTERS: the tree says of each which text it was read
+; in and where (Tree.origin), and each piece is written as the fragments
+; of what it has. So a document that was not
 ; changed is written as the files it was read from, and one in which a
 ; character was typed differs from them in that character.
 ;
@@ -86,6 +89,9 @@ define SW_TEXT: u32 4       ; characters the tree has not, or has others
 define SW_ENTITY: u32 5     ; a reference to an entity that is not known, or that holds markup
 define SW_END: u32 6        ; the files end and the tree does not
 define SW_TWICE: u32 7      ; a file read twice
+
+; the characters of a text that was read, in more texts than one
+define MANY: u32 0xFFFFFFFE
 
 ; the parser's kinds of entity text that matter here (opensp Entity)
 define SE_SGML: int 0
@@ -145,6 +151,14 @@ define Source
     var n_after: ref[Array[u32]]
     var n_order: ref[Array[u32]]
     var n_tag: ref[Array[u64]]
+    ; ... and, of a text, where its characters stand in the document that
+    ; is written: the text that has them, in their order (NONE: nowhere;
+    ; MANY: in more than one, or in another order)
+    var n_where: ref[Array[u32]]
+    ; ... looked up when the tree had been changed so often (Tree.links),
+    ; and whether it was looked up at all
+    var where_links: u32
+    var where_known: bool
 
     ; reading: the element that is open, its next child, how many of that
     ; child's characters are read, and the first fragment that belongs to
@@ -242,6 +256,9 @@ define Source
         s.n_after := Array[u32]^host()
         s.n_order := Array[u32]^host()
         s.n_tag := Array[u64]^host()
+        s.n_where := Array[u32]^host()
+        s.where_links := 0
+        s.where_known := false
         s.node := 0
         s.child := NONE
         s.taken := 0
@@ -303,6 +320,7 @@ define Source
             n_after.add(NONE)
             n_order.add(0)
             n_tag.add(0)
+            n_where.add(NONE)
             i := i + 1
         }
         let first file(path, 0, 0)
@@ -332,6 +350,7 @@ define Source
     procedure moved(mutable this: ref[Source], to: ref[Tree])
     {
         tree := to
+        where_known := false
         let count n_held.get_length()
         var i: size_t 0
         while i < count
@@ -1179,6 +1198,9 @@ define Source
     procedure hold(mutable this: ref[Source])
     {
         let count n_held.get_length()
+        ; (whatever a text was read as before, in files read before, is of
+        ; those: it is what is read now or nothing)
+        tree.none_read()
         var i: size_t 0
         while i < count
         {
@@ -1190,7 +1212,9 @@ define Source
                     n_held.put(i, true)
                     n_up.put(i, tree.parent_of(n))
                     n_after.put(i, tree.next_of(n))
-                    if tree.kind_of(n) <> K_TEXT
+                    if tree.kind_of(n) = K_TEXT
+                        tree.was_read(n)
+                    else
                     {
                         n_begin.put(i, tree.first_of(n))
                         var c tree.first_of(n)
@@ -1426,6 +1450,7 @@ define Source
         entered := false
         if unit_width = 0 - 2
             measure()
+        whereabouts()
         node_out(0, true, false, 0 - 1, &out)
         last_want := o
         last_live := (o = 0) or entered
@@ -2567,17 +2592,321 @@ define Source
         }
     }
 
-    ; A text that was read: the fragments of the characters it still has,
+    ; ---- a text and the texts its characters were read in ----
+
+    ; Of every text that was read, which text of the document has its
+    ; characters now (`n_where`). Once for a state of the document: a book
+    ; is fifty files, each written from the whole tree.
+    procedure whereabouts(mutable this: ref[Source])
+    {
+        if where_known and (where_links = tree.links)
+            return
+        where_known := true
+        where_links := tree.links
+        var i: size_t 0
+        while i < n_where.get_length()
+        {
+            n_where.put(i, NONE)
+            i := i + 1
+        }
+        var n: u32 0
+        while n <> NONE
+        {
+            if tree.kind_of(n) = K_TEXT
+                stands_in(n)
+            var next tree.first_of(n)
+            while (next = NONE) and (n <> NONE)
+            {
+                next := tree.next_of(n)
+                if next = NONE
+                    n := tree.parent_of(n)
+            }
+            n := next
+        }
+    }
+
+    procedure stands_in(mutable this: ref[Source], n: u32)
+    {
+        let runs tree.origin[n as size_t]
+        if runs = null
+            return
+        var i: size_t 0
+        while i < runs.get_length()
+        {
+            let r runs[i + 1]
+            if r <> NONE
+            {
+                let where n_where[r as size_t]
+                if where = NONE
+                    n_where.put(r as size_t, n)
+                else if where <> n
+                    n_where.put(r as size_t, MANY)
+                else
+                {
+                    ; (the run of the same text before this one)
+                    var j i
+                    while j > 0
+                    {
+                        j := j - 3
+                        if runs[j + 1] = r
+                        {
+                            if runs[j + 2] > runs[i + 2]
+                                n_where.put(r as size_t, MANY)
+                            break
+                        }
+                    }
+                }
+            }
+            i := i + 3
+        }
+    }
+
+    ; the one text a text has all of its read characters from: NONE where
+    ; none of them was read, MANY where it is more than one
+    function read_in(this: Source, n: u32) returns u32
+    {
+        var one: u32 NONE
+        let runs tree.origin[n as size_t]
+        if runs = null
+            return NONE
+        var i: size_t 0
+        while i < runs.get_length()
+        {
+            let r runs[i + 1]
+            if r <> NONE
+            {
+                if one = NONE
+                    one := r
+                else if one <> r
+                    return MANY
+            }
+            i := i + 3
+        }
+        one
+    }
+
+    ; What a node of the document stands for among those that were read: a
+    ; node that was read for itself. A text that was not stands for the
+    ; text its first read character is from, where that one is no longer in
+    ; the document -- its beginning was erased, or something was typed
+    ; before it, and the characters are another node's. NONE: for nothing.
+    function stands_for(this: Source, n: u32) returns u32
+    {
+        if holds(n)
+            return n
+        if tree.kind_of(n) <> K_TEXT
+            return NONE
+        let runs tree.origin[n as size_t]
+        if runs = null
+            return NONE
+        var i: size_t 0
+        while i < runs.get_length()
+        {
+            let r runs[i + 1]
+            if r <> NONE
+            {
+                if holds(r)
+                {
+                    if tree.in_document(r)
+                        return NONE
+                }
+                return r
+            }
+            i := i + 3
+        }
+        NONE
+    }
+
+    ; whether a text was read from one file, with no entity in it (said by
+    ; what was read: the node may be gone)
+    function single_text(this: Source, r: u32) returns bool
+    {
+        let first n_open[r as size_t]
+        let behind n_trail[r as size_t]
+        if f_file[first as size_t] <> f_file[(behind - 1) as size_t]
+            return false
+        f_entries[behind as size_t] = f_entries[first as size_t]
+    }
+
+    ; whether one of the characters `a` to `b` of a text that was read
+    ; stands in the document
+    function stands_any(this: Source, r: u32, a: u32, b: u32) returns bool
+    {
+        if a >= b
+            return false
+        if n_where[r as size_t] = NONE
+            return false
+        let count tree.count()
+        var n: u32 0
+        while n < count
+        {
+            if tree.kind_of(n) = K_TEXT
+            {
+                let runs tree.origin[n as size_t]
+                if runs <> null
+                {
+                    var i: size_t 0
+                    while i < runs.get_length()
+                    {
+                        if (runs[i + 1] = r) and (runs[i + 2] < b) and ((runs[i + 2] + runs[i]) > a)
+                        {
+                            if tree.in_document(n)
+                                return true
+                        }
+                        i := i + 3
+                    }
+                }
+            }
+            n := n + 1
+        }
+        false
+    }
+
+    ; A text of the document. `here`: what it stands for stands where it
+    ; was read. One that has what is left of one text, and is alone in
+    ; that, is that text changed; else it is written run by run, each the
+    ; fragments of its characters in the text they were read in.
+    procedure characters_out(mutable this: ref[Source], n: u32, here: bool, copy: bool, mutable out: ref[StringBuilder])
+    {
+        let own tree.origin[n as size_t]
+        if here and (own <> null)
+        {
+            ; (nearly every text: it is what it was read as, or that changed)
+            if (own.get_length() = 3) and (n = own[1])
+            {
+                if n_where[n as size_t] = n
+                {
+                    text_out(n, n, copy, out)
+                    return
+                }
+            }
+        }
+        let length tree.length_of(n)
+        var stood: u32 NONE
+        if here
+            stood := stands_for(n)
+        ; (a text that goes through files is written in its own place, and
+        ; nowhere else)
+        if stood <> NONE
+        {
+            if single_text(stood) = false
+            {
+                text_out(n, stood, copy, out)
+                return
+            }
+        }
+        var one read_in(n)
+        if (one = NONE) and holds(n)
+        {
+            if n_where[n as size_t] = NONE
+                one := n
+        }
+        if one = NONE
+        {
+            fresh(n, 0, length, out)
+            return
+        }
+        if one <> MANY
+        {
+            var alone (n_where[one as size_t] = n) or (n_where[one as size_t] = NONE)
+            if alone
+                alone := single_text(one)
+            if alone
+            {
+                text_out(n, one, copy or (stood <> one), out)
+                return
+            }
+        }
+        if (stood <> NONE) and (copy = false)
+            aim(f_file[n_open[stood as size_t] as size_t])
+        if target <> want
+            return
+        var at: u32 0
+        let runs tree.origin[n as size_t]
+        if runs <> null
+        {
+            var i: size_t 0
+            while i < runs.get_length()
+            {
+                let count runs[i]
+                let r runs[i + 1]
+                var read r <> NONE
+                if read
+                    read := single_text(r)
+                if read
+                    piece_out(n, at, count, r, runs[i + 2], out)
+                else
+                    fresh(n, at, at + count, out)
+                at := at + count
+                i := i + 3
+            }
+        }
+        fresh(n, at, length, out)
+    }
+
+    ; `count` characters of a text, from `at` on, that are the characters
+    ; from `from` on of the text `r` as it was read. A thing written whole
+    ; is kept where all of it is here. What is not of the tree is written
+    ; once: behind the character it stood behind; where that one is gone,
+    ; and it is no white space, before the next that stands somewhere, or
+    ; behind the last.
+    procedure piece_out(mutable this: ref[Source], n: u32, at: u32, count: u32, r: u32, from: u32, mutable out: ref[StringBuilder])
+    {
+        let a n_open[r as size_t]
+        let b n_trail[r as size_t]
+        let base f_at[a as size_t]
+        let was f_at[b as size_t] - base
+        let end from + count
+        var f a
+        while f < b
+        {
+            let kind f_kind[f as size_t]
+            let fa f_at[f as size_t] - base
+            let fb f_at[(f + 1) as size_t] - base
+            if fa = fb
+            {
+                var mine (fa > from) and (fa <= end)
+                if (mine = false) and (fa > 0) and ((kind <> SF_SPACE) or (fa = from))
+                {
+                    if fa <= from
+                        mine := stands_any(r, fa - 1, from) = false
+                    else
+                        mine := stands_any(r, end, was) = false
+                }
+                if mine
+                    put(f, true, out)
+            }
+            else if (fb > from) and (fa < end)
+            {
+                var c fa
+                if c < from
+                    c := from
+                var d fb
+                if d > end
+                    d := end
+                if kind <> SF_WHOLE
+                    part(f, c - fa, d - fa, true, out)
+                else if (c = fa) and (d = fb)
+                    put(f, true, out)
+                else
+                    fresh(n, at + (c - from), at + (d - from), out)
+            }
+            f := f + 1
+        }
+    }
+
+    ; A text that has the characters of the text `r` as it was read, or
+    ; what is left of them: the fragments of the characters it still has,
     ; and what it has more as the tree writes it, where it stands. A thing
     ; that is written whole -- a reference, a marked section, the end of a
     ; line -- is kept whole or not at all. What is not of the tree and no
     ; white space (a comment) stays where the characters around it went.
-    procedure text_out(mutable this: ref[Source], n: u32, copy: bool, mutable out: ref[StringBuilder])
+    procedure text_out(mutable this: ref[Source], n: u32, r: u32, copy: bool, mutable out: ref[StringBuilder])
     {
         if copy and (target <> want)
             return
-        let a n_open[n as size_t]
-        let b n_trail[n as size_t]
+        let a n_open[r as size_t]
+        let b n_trail[r as size_t]
         let base f_at[a as size_t]
         let was f_at[b as size_t] - base
         let now tree.length_of(n)
@@ -3040,19 +3369,15 @@ define Source
             target := home
             return
         }
+        let inner copy or (here = false)
+        if tree.kind_of(n) = K_TEXT
+        {
+            characters_out(n, here, inner, out)
+            return
+        }
         var as_read holds(n)
         if as_read and (here = false)
             as_read := single(n)
-        let inner copy or (here = false)
-        let k tree.kind_of(n)
-        if k = K_TEXT
-        {
-            if as_read
-                text_out(n, inner, out)
-            else
-                fresh(n, 0, tree.length_of(n), out)
-            return
-        }
         var c tree.first_of(n)
         if as_read = false
         {
@@ -3142,23 +3467,24 @@ define Source
                 between(o, before, out)
                 reference_out(out)
             }
-            var stays holds(c) and (o <> NONE)
+            let r stands_for(c)
+            var stays (r <> NONE) and (o <> NONE)
             if stays
-                stays := n_up[c as size_t] = n
+                stays := n_up[r as size_t] = n
             if stays
-                stays := n_order[c as size_t] >= n_order[o as size_t]
+                stays := n_order[r as size_t] >= n_order[o as size_t]
             if stays
             {
-                while (o <> c) and (o <> NONE)
+                while (o <> r) and (o <> NONE)
                 {
                     passed(o, inner, out)
                     o := n_after[o as size_t]
                 }
-                put_range(lead_from(c), n_open[c as size_t], inner, out)
+                put_range(lead_from(r), n_open[r as size_t], inner, out)
                 node_out(c, true, inner, 0 - 1, out)
-                tail_out(c, inner, out)
-                before := c
-                o := n_after[c as size_t]
+                tail_out(r, inner, out)
+                before := r
+                o := n_after[r as size_t]
             }
             else
             {

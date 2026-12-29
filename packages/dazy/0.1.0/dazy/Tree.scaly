@@ -58,6 +58,13 @@
 ; (`element`, `fragment`, `add_text`, `add_node`); building is no step and
 ; refuses a holder that is in the document.
 ;
+; WHERE CHARACTERS WERE READ. A step cuts a text in two and puts two
+; together, and a text is then no longer the node it was read as. So the
+; tree carries with every text which of its characters are which characters
+; of which text as it was read (`origin`) -- it says nothing more of them,
+; and a tree whose texts were never told (`was_read`) carries nothing.
+; What those characters were in a file is Source's to know.
+;
 ; MEMORY. Everything is on the page the tree was made on and stays there:
 ; a page gives nothing back but itself. What a long session leaves behind --
 ; the buffers texts have outgrown, the values attributes had, nodes that
@@ -130,6 +137,11 @@ define Tree
     ; a text: its characters and how many of the buffer are its own
     var text: ref[Array[ref[Array[u32]]?]]
     var length: ref[Array[u32]]
+    ; ... and which of them were read, in runs of three numbers: how many
+    ; characters, the text they were read as (NONE: they were not read)
+    ; and the place of the first in it. Null: none was; what stands behind
+    ; the last run was not read either
+    var origin: ref[Array[ref[Array[u32]]?]]
     var names: ref[Array[String]]
     ; the attributes, each a name, a value and the next of its element
     var attribute_name: ref[Array[u32]]
@@ -138,6 +150,9 @@ define Tree
     ; the numbers free to be given out again, `free_count` of them
     var free: ref[Array[u32]]
     var free_count: size_t
+    ; how often a node was put into the chain of a holder or taken out of
+    ; it: whoever has looked through the tree asks whether it is the same
+    var links: u32
 )
 {
     ; A tree without a node, on `host`.
@@ -154,12 +169,14 @@ define Tree
         t.attributes := Array[u32]^host()
         t.text := Array[ref[Array[u32]]?]^host()
         t.length := Array[u32]^host()
+        t.origin := Array[ref[Array[u32]]?]^host()
         t.names := Array[String]^host()
         t.attribute_name := Array[u32]^host()
         t.attribute_value := Array[String]^host()
         t.attribute_next := Array[u32]^host()
         t.free := Array[u32]^host()
         t.free_count := 0
+        t.links := 0
         t
     }
 
@@ -203,6 +220,7 @@ define Tree
                 t.attributes.add(NONE)
                 t.text.add(null)
                 t.length.add(0)
+                t.origin.add(null)
                 if kind[i] = K_TEXT
                 {
                     let buffer Array[u32]^host()
@@ -214,6 +232,12 @@ define Tree
                     {
                         t.put_character(i as u32, source[j])
                         j := j + 1
+                    }
+                    if origin[i] <> null
+                    {
+                        let runs Array[u32]^host()
+                        runs_of(i as u32, 0, length[i], runs)
+                        t.origin.put(i, &runs)
                     }
                 }
                 ; the attributes in their order
@@ -245,6 +269,7 @@ define Tree
                 t.attributes.add(NONE)
                 t.text.add(null)
                 t.length.add(0)
+                t.origin.add(null)
                 t.free.add(i as u32)
                 t.free_count := t.free_count + 1
             }
@@ -405,6 +430,7 @@ define Tree
         attributes.add(NONE)
         text.add(null)
         length.add(0)
+        origin.add(null)
         n
     }
 
@@ -448,6 +474,7 @@ define Tree
     ; (NONE: the last)
     procedure link(mutable this: ref[Tree], h: u32, n: u32, before: u32)
     {
+        links := links + 1
         parent.put(n as size_t, h)
         next.put(n as size_t, before)
         if before = NONE
@@ -472,6 +499,7 @@ define Tree
 
     procedure unlink(mutable this: ref[Tree], n: u32)
     {
+        links := links + 1
         let h parent[n as size_t]
         let p prev[n as size_t]
         let x next[n as size_t]
@@ -513,6 +541,87 @@ define Tree
         else
             buffer.add(c)
         length.put(t as size_t, (at + 1) as u32)
+    }
+
+    ; ---- which characters were read, and as what ----
+
+    ; a run more behind the last of `runs`: one with it where it goes on
+    procedure add_run(mutable runs: ref[Array[u32]], count: u32, read: u32, at: u32)
+    {
+        if count = 0
+            return
+        let n runs.get_length()
+        if n > 0
+        {
+            let before runs[n - 3]
+            var on runs[n - 2] = read
+            if on and (read <> NONE)
+                on := (runs[n - 1] + before) = at
+            if on
+            {
+                runs.put(n - 3, before + count)
+                return
+            }
+        }
+        runs.add(count)
+        runs.add(read)
+        runs.add(at)
+    }
+
+    ; the runs of the characters a..b of the text `t`, behind those `to`
+    ; has: b - a characters in all
+    procedure runs_of(this: ref[Tree], t: u32, a: u32, b: u32, mutable to: ref[Array[u32]])
+    {
+        var u: u32 0
+        let own origin[t as size_t]
+        if own <> null
+        {
+            var i: size_t 0
+            while i < own.get_length()
+            {
+                let count own[i]
+                let read own[i + 1]
+                var from u
+                if from < a
+                    from := a
+                var end u + count
+                if end > b
+                    end := b
+                if from < end
+                {
+                    var at: u32 0
+                    if read <> NONE
+                        at := own[i + 2] + (from - u)
+                    add_run(to, end - from, read, at)
+                }
+                u := u + count
+                i := i + 3
+            }
+        }
+        if u < a
+            u := a
+        if u < b
+            add_run(to, b - u, NONE, 0)
+    }
+
+    ; the characters of a text are from here on those it was read with
+    procedure was_read(mutable this: ref[Tree], t: u32)
+    {
+        let host Page.get(this as pointer[void])
+        let runs Array[u32]^host()
+        add_run(runs, length[t as size_t], t, 0)
+        origin.put(t as size_t, &runs)
+    }
+
+    ; no character of any text was read
+    procedure none_read(mutable this: ref[Tree])
+    {
+        var i: size_t 0
+        while i < origin.get_length()
+        {
+            origin.put(i, null)
+            i := i + 1
+        }
     }
 
     ; a text node with the characters a..b of `t`
@@ -558,6 +667,16 @@ define Tree
                 if at < (u + len)
                 {
                     let tail text_of(c, at - u, len)
+                    if origin[c as size_t] <> null
+                    {
+                        let host Page.get(this as pointer[void])
+                        let before Array[u32]^host()
+                        runs_of(c, 0, at - u, before)
+                        let behind Array[u32]^host()
+                        runs_of(c, at - u, len, behind)
+                        origin.put(c as size_t, &before)
+                        origin.put(tail as size_t, &behind)
+                    }
                     length.put(c as size_t, at - u)
                     link(h, tail, next[c as size_t])
                     return tail
@@ -584,6 +703,14 @@ define Tree
             return
         if kind[p as size_t] <> K_TEXT
             return
+        if (origin[p as size_t] <> null) or (origin[c as size_t] <> null)
+        {
+            let host Page.get(this as pointer[void])
+            let runs Array[u32]^host()
+            runs_of(p, 0, length[p as size_t], runs)
+            runs_of(c, 0, length[c as size_t], runs)
+            origin.put(p as size_t, &runs)
+        }
         let source text[c as size_t]
         let n length[c as size_t] as size_t
         var i: size_t 0

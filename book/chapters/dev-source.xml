@@ -317,6 +317,35 @@
         </listitem>
       </varlistentry>
       <varlistentry>
+        <term>A text in pieces, or put together of several</term>
+        <listitem>
+          <para><indexterm><primary><methodname>Source.characters_out</methodname></primary></indexterm><indexterm><primary><property>Tree.origin</property></primary></indexterm>A step cuts a text in two where an element comes into
+            it, where words are laid into one, where a paragraph is
+            split; it puts texts together where a paragraph is joined
+            to the one before it or tags go. Which node has the characters
+            then says nothing of what was read, and so the tree says it of
+            the characters themselves:
+            <property>origin</property> of a text is runs of them, each
+            with the text it was read in and its place there.
+            <methodname>Source.whereabouts</methodname> looks up, once
+            for a state of the document, which text of the document
+            has the characters of every text that was read. Where that
+            is one, and it has none of another, it is that text
+            changed, as above. Otherwise
+            <methodname>Source.characters_out</methodname> writes run
+            by run: <methodname>Source.piece_out</methodname> the
+            fragments of the characters of a run, a reference or a
+            marked section where the run has all of it, and
+            <methodname>Source.fresh</methodname> what was not
+            read.</para>
+          <para>A comment in such a text is written once. It stands
+            behind the character it stood behind, in whichever piece
+            that is; if that character is gone, before the next one
+            that still stands in the document, and if none does, behind
+            the last.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
         <term>An element that was read</term>
         <listitem>
           <para>Its start tag is its fragment if
@@ -590,8 +619,10 @@
       character beyond ASCII as its UTF-8. That happens to</para>
     <itemizedlist>
       <listitem>
-        <para>every node that was not read: what was typed, laid in or
-          pasted;</para>
+        <para>every element, and every character, that was not read: what
+          was typed, laid in or pasted -- also where it is pasted from the
+          document itself, for the clipboard has the characters and not how
+          they were written;</para>
       </listitem>
       <listitem>
         <para>what is new in a text that was read, and the whole middle
@@ -607,8 +638,9 @@
           any of its attributes is another;</para>
       </listitem>
       <listitem>
-        <para>an element that was read through more than one file and
-          stands elsewhere now;</para>
+        <para>an element that was read through more than one file and stands
+          elsewhere now, and what a cut takes off a text that was read through
+          more than one;</para>
       </listitem>
       <listitem>
         <para>after a file came or went: whatever was not in the
@@ -720,6 +752,46 @@
         against the file read.</para>
     </section>
 
+    <section xml:id="dev-source-pieces">
+      <title>Characters that were read are known wherever they stand, and whatever cuts a text or puts two together says so</title>
+      <para><indexterm><primary>references, kept in the files</primary></indexterm>An element is known by its number, but a text is not: a step
+        that changes something in the middle of a text leaves its
+        characters in two nodes, and one that types a character before
+        the first leaves all of them in another node than the one that
+        was read. So the number of a text says nothing of its
+        characters, and nothing may be written "as the tree writes it"
+        because the node is a new one. What is asked is
+        <property>origin</property> of the tree, and every procedure
+        that moves characters from one text to another carries it along
+        (<methodname>Tree.runs_of</methodname>): today
+        <methodname>Tree.cut</methodname>,
+        <methodname>Tree.seam</methodname> and
+        <methodname>Tree.copy_to</methodname>. A new one that does not
+        breaks nothing one sees on the page: the document is the same.
+        But the references, marked sections and comments behind the
+        place that was changed are lost from the file, written as the
+        characters they stand for, and a step taken back does not bring
+        them back, because the tree it brings back is the right
+        one.</para>
+      <para>A child of an element is held against the children the
+        element had by what it <emphasis>stands for</emphasis>
+        (<methodname>Source.stands_for</methodname>): a text that has
+        the characters of one that is no longer in the document stands
+        in its place, with what stood before it. The runs name the texts
+        of ONE reading. <methodname>Source.hold</methodname> takes them
+        from every text of the tree before it says anew what was read;
+        a second reading that left the old ones would write the bytes of
+        another place.</para>
+      <para><filename>tests/web/files.mjs</filename> holds fifteen
+        changes that cut a text or put texts together, each against the
+        file it must be and against the file read once it is taken back;
+        then steps drawn by chance, one upon the other: what is written
+        is read as the same document, every character that was read as a
+        reference is one still, no comment is there twice.
+        <function>test_source</function> makes two such changes, with
+        <methodname>Session.compact</methodname> between.</para>
+    </section>
+
     <section xml:id="dev-source-three">
       <title>What stood before a node is three things, and whoever asks for "the white space before it" takes the middle one</title>
       <para><indexterm><primary>files kept beside the tree</primary><secondary>what stands before a node</secondary></indexterm><indexterm><primary><methodname>Source.past_tail</methodname></primary></indexterm>Before files could be one element, the fragments from
@@ -828,9 +900,10 @@
       <title>What was written as one thing is kept whole or not at all</title>
       <para>A reference, a marked section and the end of a line are
         each several bytes for characters that cannot be cut out of
-        them. <methodname>Source.text_out</methodname> therefore looks
-        at every fragment <constant>SF_WHOLE</constant> before it
-        writes: if not all of its characters are kept, one behind the
+        them. <methodname>Source.text_out</methodname> and
+        <methodname>Source.piece_out</methodname> therefore look at every
+        fragment <constant>SF_WHOLE</constant> before they write:
+        if not all of its characters are kept, one behind the
         other, none of them is, and they are written as the tree writes
         them. A marked section in which one character was changed
         becomes plain text with references; an entity whose text was
@@ -1002,8 +1075,9 @@
             read; a character typed, a word beside a reference, two
             words in one text, a character in a marked section, markup
             characters typed, an attribute in a tag with blanks around
-            its sign, an element taken out with its line, a paragraph
-            split, the session compacted -- each the file it must be,
+            its sign, an element taken out with its line, a paragraph split,
+            an element laid into a text before a reference, the session
+            compacted -- each the file it must be,
             and taken back the file read.</para>
         </listitem>
       </varlistentry>
@@ -1044,8 +1118,10 @@
       fixtures and a letter of three files are written as read; a
       character typed into texts all through each is one line of one
       file one byte longer, and taken back every file is as read; eleven
-      changes are each what they must be in the files; an element
-      becomes a file and is none again. Given a directory and a document
+      changes are each what they must be in the files; an element becomes a
+      file and is none again; a text cut in pieces and put together keeps
+      its references (<xref linkend="dev-source-pieces"/>).
+      Given a directory and a document
       of one's own, the same file says whether that document is held --
       with the reason, the file and the line where it is not -- and what
       opening and writing it cost:</para>

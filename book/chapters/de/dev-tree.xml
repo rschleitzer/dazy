@@ -89,6 +89,10 @@ define dazy
             <entry><property>text</property>, <property>length</property></entry>
             <entry>bei einem Text: ein Puffer von Codepunkten, und wie viele davon dem Text gehören</entry>
           </row>
+          <row>
+            <entry><property>origin</property></entry>
+            <entry>bei einem Text: welche seiner Zeichen gelesen wurden, und als welche Zeichen welches Texts; beim Lesen der Dateien eingetragen, von den Schritten mitgeführt, nur von <classname>Source</classname> abgefragt (<xref linkend="dev-source-pieces"/>)</entry>
+          </row>
         </tbody>
       </tgroup>
     </informaltable>
@@ -262,8 +266,11 @@ define dazy
       (<xref linkend="dev-document"/>).</para>
     <section xml:id="dev-tree-steps-inside">
       <title>Wie ein Schritt ausgeführt wird</title>
-      <para><indexterm><primary><methodname>Tree.cut</methodname></primary></indexterm><indexterm><primary><methodname>Tree.seam</methodname></primary></indexterm>Alle sechs bestehen aus vier kleinen Prozeduren, die nur von
-        Schritten aufgerufen werden. <methodname>Tree.cut</methodname>
+      <para><indexterm><primary><methodname>Tree.cut</methodname></primary></indexterm><indexterm><primary><methodname>Tree.seam</methodname></primary></indexterm>Die
+        fünf Schritte, die Inhalt bewegen – alle außer dem, der ein Attribut
+        setzt –, bestehen aus einigen kleinen Prozeduren, die für einen
+        Knoten des Dokuments nur ein Schritt aufruft.
+        <methodname>Tree.cut</methodname>
         antwortet mit dem Kind eines Behälters, das an einem Offset
         beginnt, und liegt der Offset in einem Text, schneidet es diesen
         Text dort entzwei: Das hintere Stück wird zu einem neuen
@@ -273,8 +280,10 @@ define dazy
         anderen (<methodname>Tree.unlink</methodname>,
         <methodname>Tree.link</methodname>).
         <methodname>Tree.seam</methodname> macht einen Text aus zweien,
-        die nebeneinander zu stehen gekommen sind: Der zweite geht in
-        dem davor auf und wird aus der Kette genommen. Ein Ersetzen zum
+        die nebeneinander zu stehen gekommen sind: Der zweite geht in dem
+        davor auf und wird aus der Kette genommen. Beide führen mit, welche
+        Zeichen gelesen wurden und wo (<property>origin</property>).
+        Ein Ersetzen zum
         Beispiel prüft seine Argumente, schneidet den Behälter bei
         <literal>to</literal> und bei <literal>from</literal>,
         verschiebt den Bereich an das Ende des Fragments und das, was

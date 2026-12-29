@@ -4806,6 +4806,35 @@ define Check
         r := file_is(s, file, 63)
         if r <> 0
             return r
+
+        ; an element that comes into a text cuts it in two: what stands
+        ; behind it -- a reference, a marked section -- is as it was read,
+        ; and on a fresh page still; and so with a character typed at the
+        ; beginning of a text, whose characters are another node's then
+        s.group()
+        if s.insert_element(false, p1, 12, "b") <> 1
+            return 64
+        r := file_is(s, with(file, "A second &#8211;", "A <b/>second &#8211;"), 65)
+        if r <> 0
+            return r
+        s.compact(8)
+        r := file_is(s, with(file, "A second &#8211;", "A <b/>second &#8211;"), 66)
+        if r <> 0
+            return r
+        s.undo()
+        r := file_is(s, file, 67)
+        if r <> 0
+            return r
+        s.compact(8)
+        s.group()
+        if s.replace_text(false, p1, 10, 10, "q") <> 1
+            return 68
+        s.compact(8)
+        s.undo()
+        s.compact(8)
+        r := file_is(s, file, 69)
+        if r <> 0
+            return r
         s.close()
         home.deallocate_extensions()
         Page.release_page(home)
