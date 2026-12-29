@@ -574,6 +574,53 @@
         (<command>htmlpages.py copies</command>) and skips by name what
         needs the copy.</para>
     </section>
+
+    <section xml:id="dev-html-alternates-there">
+      <title>A Page Leads to Another Language Only Where That Language Has the Page</title>
+      <para><indexterm><primary><code>%html-alternates%</code></primary></indexterm><indexterm><primary>languages of the books</primary><secondary>the switch of a page</secondary></indexterm>A document that is there in several languages has the same
+        IDs in each, so a page has the same name in each, and the switch
+        at the head of a page (<code>nav.languages</code>, written by
+        <function>language-switch</function> of
+        <filename>docbook/dsssl/html-pages.dsl</filename>) leads to the
+        file of that name where <code>%html-alternates%</code> says the
+        other language lies. That the page would have the same name does
+        not say that it is there: a translation may lack a chapter, or a
+        whole book of a set. So the parameter names, for each language,
+        the pages that are there, and
+        <function>alternates-there</function> leaves a language out of
+        the switch of a page it has not. No page leads to a page that is
+        not there, the link in its head
+        (<literal>rel="alternate"</literal>) no more than the one over
+        its text.</para>
+      <para>The list of the pages is not written by hand, and not made
+        by reading the document a second way: the stylesheets say it
+        themselves, in a run that writes nothing but the file of every
+        page, a line each (<code>%html-pages-list%</code>,
+        <function>pages-listed</function>). What is a page and how it is
+        named is decided by one rule
+        (<xref linkend="dev-html-names-stay"/>), and the list comes
+        from that rule. <filename>book/tools/set.sh</filename> makes
+        such a run for every other language before it writes the pages
+        (<xref linkend="dev-books-languages-switch"/>).</para>
+      <para>Two things follow for a change. The index page that is made
+        for a document without an index has no element, so its switch
+        is named by hand, as its links are
+        (<function>generated-index-alternates</function>): what the
+        switch of a page gets, that page gets there. And without the
+        parameter a page says nothing of another language and is byte
+        for byte the page it was. Whatever a page gets for the languages
+        of a document stands behind the same question, whether the
+        parameter names any, or the pages of every published book
+        change.</para>
+      <para>Held by <filename>docbook/tests/sheets/htmlpages.py</filename>
+        in its part <literal>alternates</literal>, on a book in two
+        languages whose second lacks a chapter of the first: every page
+        leads to the same page of the other language, over its text and
+        in its head; the page the other has not leads nowhere; the list
+        a document says of its pages is the pages a run writes; and a
+        page set without the parameter is the page set with it less the
+        two lines of the switch.</para>
+    </section>
   </section>
 
   <section xml:id="dev-html-rules-files">
@@ -773,6 +820,14 @@
               names, heads, contents, numbers and references as in print,
               footnotes, tables, listings, the index filed as print files
               it, each parameter that divides or names pages</entry>
+          </row>
+          <row>
+            <entry>the same, <literal>alternates</literal></entry>
+            <entry>the switch between languages on a book in two of
+              them: every page leads to the same page of the other
+              language and to none that is not there, the list of its
+              pages a document says, the bytes of a page without the
+              parameter</entry>
           </row>
           <row>
             <entry><filename>docbook/tests/sheets/search.mjs</filename></entry>

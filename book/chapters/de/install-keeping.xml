@@ -1,0 +1,193 @@
+<chapter xml:id="install-keeping">
+  <title>Ein neueres Release, und dazy wieder entfernen</title>
+  <para>Was installiert ist, bleibt, wie es ist, bis das Skript wieder
+    ausgeführt wird: Die Anwendung sucht nach keinem neueren Release und
+    holt von sich aus nichts. Dieses Kapitel sagt, wie Sie zu einem
+    neueren Release kommen, wie Sie zu einem älteren zurückgehen, was
+    geschieht, wenn das neueste Release kein Archiv für Ihr System
+    hat, was ein neueres Release unangetastet lässt und wie dazy
+    wieder entfernt wird.</para>
+
+  <section xml:id="program-install-newer">
+    <title>Ein neueres Release, ein älteres, und keines</title>
+    <para><indexterm><primary>Installieren</primary><secondary>neueres oder älteres Release</secondary></indexterm><indexterm><primary><envar>DAZY_VERSION</envar></primary></indexterm>Wird das Skript wieder ausgeführt, nimmt es das neueste
+      Release; mit <code>DAZY_VERSION</code> lässt sich jedes andere
+      nennen:</para>
+    <screen>$ home/.dazy/bin/dazy --version
+dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)
+-- a newer release lies beside it; $ sh install.sh
+dazy-install: done: dazy 2026-02-28-4567def, a stand-in for a release (SYSTEM)
+$ home/.dazy/bin/dazy --version
+dazy 2026-02-28-4567def, a stand-in for a release (SYSTEM)
+$ DAZY_VERSION=2026-01-31-0123abc sh install.sh
+dazy-install: done: dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)
+$ home/.dazy/bin/dazy --version
+dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)</screen>
+    <para>Was installiert ist, wird erst angetastet, wenn das neue Archiv
+      jede Prüfung bestanden hat. Das Beispiel zeigt ein Archiv, das
+      geändert wurde, nachdem seine Prüfsumme gebildet war, eines ohne
+      Prüfsumme, eines, das etwas anderes enthält, und ein beschädigtes
+      neueres, während ein älteres installiert ist:</para>
+    <screen>-- an archive that is not the one its checksum was made of:
+dazy-install: error: checksum mismatch for
+    dazy-2026-01-31-0123abc-SYSTEM.tar.gz -- the download is damaged, or not
+    the one published (nothing was installed)
+    (no home/.dazy)
+-- an archive without a checksum beside it:
+dazy-install: error: no fetched/dazy-2026-01-31-0123abc-SYSTEM.tar.gz.sha256:
+    an archive is not installed unchecked
+    (no home/.dazy)
+-- an archive that holds something else:
+dazy-install: error: the archive is not the application: no dazy-serve with
+    its page
+    (home/.dazy is empty)
+-- a damaged newer one, with an older one installed:
+dazy-install: error: checksum mismatch for
+    dazy-2026-02-28-4567def-SYSTEM.tar.gz -- the download is damaged, or not
+    the one published (nothing was installed)
+$ home/.dazy/bin/dazy --version
+dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)</screen>
+    <para>Das Skript legt die neue Anwendung an die Stelle der alten. Läuft
+      das Programm noch, so ist es weiterhin das alte, liefert aber von da
+      an die Seite aus, die jetzt dort liegt, also die neue. Beenden Sie
+      das Programm, bevor Sie das Skript ausführen, und starten Sie es
+      danach wieder.</para>
+  </section>
+
+  <section xml:id="program-install-lacking">
+    <title>Ein Release ohne Archiv für Ihr System</title>
+    <para><indexterm><primary>Installieren</primary><secondary>kein Archiv für dieses System</secondary></indexterm>Das Programm wird für jedes System auf einem Rechner dieses Systems
+      gebaut. War am Tag eines Release für eines der Systeme kein Rechner
+      zu haben, erscheint das Release ohne dieses System und bekommt
+      dessen Archiv später, unter dem Namen, den es gehabt hätte. In der
+      Zwischenzeit findet das Skript das neueste Release, sucht dort das
+      Archiv für Ihr System und bricht ab. Hier hat der
+      Stellvertreter für das neueste Release nur ein Archiv für ein
+      anderes System, und <literal>RELEASES</literal> steht anstelle der
+      Adresse, von der die Archive geholt werden:</para>
+    <screen>-- the newest release has no archive for this system yet; $ sh install.sh
+dazy-install: fetching RELEASES/dazy-2026-02-28-4567def-SYSTEM.tar.gz
+dazy-install: error: the release 2026-02-28-4567def has no archive for SYSTEM
+    (RELEASES/dazy-2026-02-28-4567def-SYSTEM.tar.gz): a release before the
+    application was handed out, a name that is none, or a release this
+    system's archive is still to be handed in to -- then run this again later,
+    or take the release before it with DAZY_VERSION=&lt;its name&gt;;
+    https://github.com/rschleitzer/dazy/releases lists them
+    (no home/.dazy)
+$ DAZY_VERSION=2026-01-31-0123abc sh install.sh
+dazy-install: done: dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)
+$ home/.dazy/bin/dazy --version
+dazy 2026-01-31-0123abc, a stand-in for a release (SYSTEM)
+-- the archive for this system was handed in; $ sh install.sh
+dazy-install: done: dazy 2026-02-28-4567def, a stand-in for a release (SYSTEM)
+$ home/.dazy/bin/dazy --version
+dazy 2026-02-28-4567def, a stand-in for a release (SYSTEM)</screen>
+    <para>Nichts wurde installiert, und ein Release, das vorher
+      installiert war, ist unverändert. Über der Fehlermeldung gibt
+      <command>curl</command> eine eigene Zeile zur Adresse aus; diese
+      Zeile ist hier weggelassen. Die Fehlermeldung nennt drei Fälle: ein
+      Release aus der Zeit, bevor die Anwendung ausgeliefert wurde, einen
+      Namen, der kein Release ist, und ein Release, zu dem das Archiv
+      dieses Systems noch nachgereicht wird. Ist das genannte Release das
+      neueste, dann liegt der dritte Fall vor. Das steht auch auf der
+      Seite dieses Release, die zu den Releases des Repositorys gehört:
+      unter <quote>Not in this release yet</quote> (in diesem Release noch
+      nicht enthalten), mit den Systemen, die dem Release fehlen.</para>
+    <para>Von dort führen drei Wege weiter. Zwei davon nennt die
+      Fehlermeldung, und das Beispiel geht sie. Nennt
+      <code>DAZY_VERSION</code> das Release davor, wird dieses
+      installiert. Ist das Archiv nachgereicht und wird die Zeile, die
+      installiert, erneut ausgeführt, nimmt sie das neueste. Und bauen
+      lässt sich das Programm jederzeit (<xref
+      linkend="dev-building"/>). Unter Windows meldet das Skript
+      denselben Fehler, und <code>$env:DAZY_VERSION</code>
+      nennt das Release.</para>
+  </section>
+
+  <section xml:id="install-keeping-left">
+    <title>Was ein neueres Release unangetastet lässt</title>
+    <para><indexterm><primary>Installieren</primary><secondary>was ein neueres Release unangetastet lässt</secondary></indexterm>Ein neueres Release ersetzt das Verzeichnis
+      <filename>app</filename> der installierten Anwendung und den Befehl
+      daneben, sonst nichts. Drei Dinge, die Ihnen gehören, werden nicht
+      angetastet.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Ihr Konfigurationsverzeichnis</term>
+        <listitem>
+          <para>Die zuletzt geöffneten Verzeichnisse und Ihre
+            Einstellungen (<xref linkend="install-kept"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Ihre Verzeichnisse</term>
+        <listitem>
+          <para>Die Dokumente, und was jedes Verzeichnis über sich selbst
+            sagt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Kopien der Ausstattung für DocBook darin</term>
+        <listitem>
+          <para><indexterm><primary>Ausstattung für DocBook</primary></indexterm>Ein Buch wird mit der Kopie der Ausstattung in seinem eigenen
+            Verzeichnis gesetzt, nicht mit der, die die Anwendung
+            mitbringt; eine neuere Anwendung setzt ein altes Buch also so,
+            wie die alte es tat. Hat die Anwendung eine neuere Ausstattung
+            als die Kopie, meldet die Seite das in einer Zeile unter der
+            Leiste und bietet an, die neuere zu übernehmen; eine Kopie, die
+            geändert wurde, wird genannt und bleibt, wie sie ist
+            (<xref linkend="outfit-newer-application"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="install-remove">
+    <title>dazy wieder entfernen</title>
+    <para><indexterm><primary>Installieren</primary><secondary>das Programm entfernen</secondary></indexterm><indexterm><primary>Entfernen</primary><see>Installieren</see></indexterm>Um das Programm zu entfernen, geben Sie dem Skript das Wort
+      <userinput>uninstall</userinput> mit (die Zeile, die installiert,
+      mit <userinput>| sh -s -- uninstall</userinput> am Ende); unter
+      Windows setzen Sie vor der Zeile, die installiert,
+      <code>DAZY_UNINSTALL</code> auf <literal>1</literal>; oder Sie
+      entfernen das Verzeichnis <filename>.dazy</filename> Ihres
+      Benutzerverzeichnisses von Hand. Hier wird der installierte Befehl
+      mit einem neuen Verzeichnis gestartet und beendet; danach wird das
+      Programm entfernt:</para>
+    <screen>$ mkdir mybook &amp;&amp; home/.dazy/bin/dazy mybook
+dazy: http://127.0.0.1:PORT/
+-- the page at that address: dazy | the page of the application
+-- what the program kept for its user:
+    home/.config/dazy/directories
+    home/.config/dazy/instance
+$ sh install.sh uninstall
+dazy-install: removed from home/.dazy
+dazy-install: what the program kept for you is still there: home/.config/dazy
+    (rm -r it, if you want it gone)
+dazy-install: a line that put home/.dazy/bin on your PATH is yours to take out
+-- left in home:
+    home/.config
+    home/.config/dazy</screen>
+    <para>Das Skript meldet, was es zurücklässt, weil es Ihnen
+      gehört:</para>
+    <itemizedlist>
+      <listitem>
+        <para>das Konfigurationsverzeichnis, mit den zuletzt geöffneten
+          Verzeichnissen und Ihren Einstellungen;</para>
+      </listitem>
+      <listitem>
+        <para>eine Zeile im Profil Ihrer Shell, die den Befehl in den
+          <code>PATH</code> aufgenommen hat.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Über Ihre Verzeichnisse sagt das Skript nichts, und es tastet
+      keines an: Die Dokumente, die Kopie der Ausstattung in
+      <filename>docbook/</filename> eines Buchs, die eigene
+      <filename>.dazy/settings.json</filename> eines Verzeichnisses und
+      <filename>dazy.words</filename> bleiben. Ein Buch mit seiner Kopie
+      der Ausstattung lässt sich auch ohne die Anwendung noch setzen, und
+      zwar von der Satzmaschine als eigenem Programm; es gehört zu dazzle
+      (die Zeile dazu
+      steht in <xref linkend="outfit-copy-script"/>). Was sich der
+      Browser von der Seite gemerkt hat, verschwindet mit den Daten, die
+      er für die Adresse aufbewahrt, die das Programm hatte.</para>
+  </section>
+</chapter>

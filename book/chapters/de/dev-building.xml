@@ -1,0 +1,747 @@
+<chapter xml:id="dev-building">
+  <title>dazy bauen</title>
+  <para><indexterm><primary>Bauen</primary><secondary>aus den Quellen</secondary></indexterm>Vier Shell-Skripte bauen dazy: den Kern für eine Seite, die
+    Beispielseite, die Anwendung, ein Release. Jedes ruft das
+    darunterliegende auf. Keines von ihnen hat eine Konfiguration; was
+    sie brauchen, finden sie an festen Stellen oder erfahren es aus der
+    Umgebung. Dieses Kapitel sagt, was auf dem Rechner vorhanden sein
+    muss, was jedes Skript tut und schreibt und was ein Build, der
+    scheinbar gelungen ist, ausgelassen haben kann.</para>
+
+  <section xml:id="dev-building-needs">
+    <title>Was ein Build braucht</title>
+    <variablelist>
+      <varlistentry>
+        <term>Scaly, installiert</term>
+        <listitem>
+          <para><indexterm><primary>Scaly</primary><secondary>die Version, die ein Build braucht</secondary></indexterm>Das Werkzeug <command>scaly</command>, Version 0.2.38 oder
+            neuer, von <literal>https://scaly.io</literal>. Jedes Skript
+            nimmt es aus dem <envar>PATH</envar>, aus der Variablen
+            <envar>SCALY</envar> oder als sein letztes Argument. Das
+            Programm der Anwendung hat ein paar Zeilen C
+            (<filename>packages/dazyhost/</filename>); der C-Compiler,
+            den das Werkzeug verwendet, muss deshalb vorhanden
+            sein.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Eine Arbeitskopie von dazzle und der Link zu dessen Parser</term>
+        <listitem>
+          <para><indexterm significance="preferred"><primary><filename role="made">packages/opensp</filename> (der Link zum Parser von dazzle)</primary></indexterm>Das Paket von dazy deklariert, dass es das Paket
+            <literal>opensp</literal> braucht; dieses gehört zu dazzle.
+            Nach dem Klonen wird
+            <filename role="made">packages/opensp</filename> als
+            symbolischer Link auf das gleichnamige Verzeichnis in einer
+            Arbeitskopie von dazzle angelegt:</para>
+          <programlisting language="sh">git clone https://github.com/rschleitzer/dazzle.git
+git clone https://github.com/rschleitzer/dazy.git
+ln -s ../../dazzle/packages/opensp dazy/packages/opensp</programlisting>
+          <para>Ohne den Link lässt sich nichts bauen. Über ihn finden
+            die Skripte auch dazzle – das Verzeichnis zwei Ebenen über
+            dem Ziel des Links –, wenn sie die Satzmaschine bauen.
+            Die Arbeitskopie steht auf dem Commit, den die Datei
+            <filename>tools/pins</filename> nennt, oder auf einem
+            neueren.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Ein wasi-sdk</term>
+        <listitem>
+          <para><indexterm><primary>wasi-sdk</primary></indexterm>Der C-Compiler für WebAssembly, für den Kern und für die
+            Satzmaschine: sein Verzeichnis in <envar>WASI_SDK</envar>,
+            oder installiert als
+            <filename role="made">~/opt/wasi-sdk-<replaceable>Version</replaceable></filename>
+            (von mehreren wird das dem Namen nach letzte genommen). Das
+            native Programm braucht kein wasi-sdk.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>python3</term>
+        <listitem>
+          <para>Für <filename>docbook/outfit.py</filename>, das die
+            Ausstattung für DocBook in die Seite der Anwendung legt, für
+            <filename>book/tools/set.sh</filename>, das die Handbücher
+            dieser Seite setzt, und für die Tests der Ausstattung und
+            der Stylesheets.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>node, für die Tests</term>
+        <listitem>
+          <para>Version 22 oder neuer; dort gibt es den
+            <classname>WebSocket</classname>, mit dem ein Test einen
+            Browser steuert. Ein Build braucht node nur für die
+            Handbücher der Seite der Anwendung; ist kein node da, baut
+            er ohne sie
+            (<xref linkend="dev-building-help"/>).</para>
+          <para><indexterm><primary><envar>NODE</envar></primary></indexterm>Einem Skript genügt es nicht, dass ein node gefunden
+            wird. Es startet das node einmal mit einem Programm, das
+            nichts tut (<command>node -e 0</command>), und ein node, das
+            nicht startet, gilt als nicht vorhanden: Ein node, das im
+            <envar>PATH</envar> liegt, aber gegen eine Bibliothek gelinkt
+            wurde, von der der Rechner inzwischen eine andere Version
+            hat, wird zwar gefunden, endet aber mit einer Meldung des
+            Laders.
+            Die Suiten geben dann
+            <computeroutput>SKIP (no node that starts)</computeroutput>
+            aus (übersprungen: kein node, das startet) und enden mit
+            Status 0, und ein Build meldet in einer Zeile, dass die
+            Handbücher in ihm fehlen
+            (<xref linkend="dev-building-help-quiet"/>); nirgends
+            steht, dass der Rechner ein defektes node hat. Wird eine Suite
+            übersprungen und ist ein node installiert, ist dies das
+            Erste, wonach zu sehen ist. <envar>NODE</envar> nennt das
+            node, das genommen wird, gleichermaßen für
+            <filename>tests/web.sh</filename>,
+            <filename>tests/app.sh</filename>,
+            <filename>app/build.sh</filename> und
+            <filename>book/examples/run.sh</filename>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Chrome oder Chromium, <command>xmllint</command>, <command>curl</command>, <command>tar</command></term>
+        <listitem>
+          <para>Nur für Teile der Suiten; jeder Teil, dem eines davon
+            fehlt, wird namentlich übersprungen
+            (<xref linkend="dev-testing"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Ein Release wird mit genau dem dazzle und dem Paket für PDF
+      gebaut, die <filename>tools/pins</filename> nennt
+      (<xref linkend="dev-release"/>). Für die Arbeit an einer Änderung
+      genügt jedes dazzle, das auf diesem Commit oder einem späteren
+      steht.</para>
+  </section>
+
+  <section xml:id="dev-building-scripts">
+    <title>Die vier Skripte</title>
+    <informaltable>
+      <tgroup cols="3">
+        <colspec colwidth="28*"/>
+        <colspec colwidth="42*"/>
+        <colspec colwidth="30*"/>
+        <thead>
+          <row>
+            <entry>Skript</entry>
+            <entry>Was es in sein Verzeichnis schreibt</entry>
+            <entry>Ruft auf</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><filename>web/build.sh</filename> <replaceable>Verzeichnis</replaceable></entry>
+            <entry>der Kern und was ihn hält, der Editor ohne Bildschirm und die Module, die keinen Bildschirm brauchen</entry>
+            <entry>das Scaly-Werkzeug</entry>
+          </row>
+          <row>
+            <entry><filename>web/app/build.sh</filename> <replaceable>Verzeichnis</replaceable></entry>
+            <entry>die Bausteine: das Obige, die Satzmaschine, die Ansicht und die Bedienfelder eines Hosts, dazu die Beispielseite mit ihrem Brief</entry>
+            <entry><filename>web/build.sh</filename>; das <command>web/build.sh</command> von dazzle, sofern <envar>DAZZLE_WEB</envar> nicht gesetzt ist</entry>
+          </row>
+          <row>
+            <entry><filename>app/build.sh</filename> <replaceable>Verzeichnis</replaceable></entry>
+            <entry>die Anwendung: das Programm, sein Startskript und unter <filename role="made">page/</filename> die Seite mit jedem Modul, der Satzmaschine, dem Sprachserver, der Ausstattung und den Handbüchern</entry>
+            <entry><filename>web/build.sh</filename>; das von dazzle; <filename>docbook/outfit.py</filename>; <filename>book/tools/set.sh</filename></entry>
+          </row>
+          <row>
+            <entry><filename>tools/release.sh</filename></entry>
+            <entry>was ein Release enthält, aus den festgelegten Commits gebaut, gepackt und im ausgepackten Zustand getestet</entry>
+            <entry>alle obigen und die Suiten (<xref linkend="dev-release"/>)</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Jedes Skript wechselt zuerst in die Wurzel des Quellbaums: Das
+      Scaly-Werkzeug sucht die Pakete, die eine Datei deklariert, im
+      Verzeichnis <filename>packages/</filename> unter dem Verzeichnis,
+      in dem es gestartet wird, und dort liegen
+      <literal>dazy</literal>, <literal>dazyhost</literal> und das
+      verlinkte <literal>opensp</literal>.</para>
+  </section>
+
+  <section xml:id="dev-building-package">
+    <title>Das Paket</title>
+    <para><indexterm><primary>Bauen</primary><secondary>das Paket</secondary></indexterm>Das Paket wird nicht für sich gebaut. Es wird kompiliert, wenn
+      etwas gebaut wird, das es deklariert – in
+      <filename>web/core.scaly</filename> steht
+      <literal>package dazy 0.1.0</literal> –, und wenn seine Tests
+      laufen:</para>
+    <programlisting language="sh">scaly test packages/dazy/0.1.0/dazy.scaly</programlisting>
+    <para>Das Werkzeug bewahrt, was es von einem Paket kompiliert hat, in
+      einem eigenen Cache auf (<command>scaly clean</command> leert
+      ihn). Ein Build nach einer Änderung an einem Modul des Pakets
+      kompiliert das Paket neu; ein Build, bei dem sich nichts geändert
+      hat, nimmt es aus dem Cache und ist in einer Sekunde fertig. Auf
+      dem Rechner, auf dem dieses Kapitel durchgespielt wurde, war der
+      Kern für eine Seite nach einer Änderung an
+      <filename>packages/dazy/0.1.0/dazy/Session.scaly</filename> in
+      neun Sekunden gebaut, und die fünfundfünfzig Tests des Pakets
+      liefen in fünf.</para>
+    <para><indexterm><primary>Version des Pakets</primary></indexterm>Die Version im Pfad ist die des Pakets. Es ist die Version,
+      die andere Dateien verlangen, und die Skripte nehmen die höchste,
+      die unter <filename>packages/dazy/</filename> liegt
+      (<filename>tests/run.sh</filename> sortiert die Namen).</para>
+  </section>
+
+  <section xml:id="dev-building-core">
+    <title>Der Kern für eine Seite</title>
+    <para><indexterm><primary><filename>web/build.sh</filename></primary></indexterm><indexterm><primary>Bauen</primary><secondary>der Kern</secondary></indexterm><filename>web/build.sh</filename> baut
+      <filename>web/core.scaly</filename> als Bibliothek für
+      <literal>wasm32-wasip1</literal>:</para>
+    <programlisting language="sh">SCALY_CC=<replaceable>cc</replaceable> scaly build --target wasm32-wasip1 --library --release web/core.scaly -o <replaceable>dir</replaceable>/core.wasm</programlisting>
+    <para>Dabei ist <replaceable>cc</replaceable> ein Skript aus zwei
+      Zeilen, das der Build in ein temporäres Verzeichnis schreibt: das
+      <command>clang</command> des wasi-sdk mit dessen Sysroot. (Unter
+      Windows ist es <command>clang.exe</command> selbst, weil das
+      Werkzeug seinen C-Compiler über eine Shell startet, die kein
+      Skript ausführt.) Eine Bibliothek hat kein Programm: Das Ergebnis
+      ist ein Modul, dessen Exporte die Routinen der Datei sind, die als
+      <literal>extern</literal> gekennzeichnet sind und einen Rumpf
+      haben.</para>
+    <para>Neben <filename role="made">core.wasm</filename> legt das
+      Skript die Dateien, mit denen eine Seite den Kern hält. Zwei davon
+      gehören nicht zu dazy: <filename role="made">library.mjs</filename> und
+      <filename role="made">wasi.mjs</filename> stammen aus der
+      Standardbibliothek der Scaly-Installation
+      (<filename role="made">packages/scaly/<replaceable>Version</replaceable>/web/</filename>
+      unter der Installation, die das Skript von dort aus findet, wo
+      das Werkzeug liegt, oder in <envar>SCALY_HOME</envar>). Der Rest
+      wird aus <filename>web/</filename> kopiert:
+      <filename>web/core.mjs</filename>, der Editor ohne Bildschirm und
+      die Module, die die Tests unter node steuern. Das Skript endet
+      mit einer Zeile:</para>
+    <screen>core (wasm): built <replaceable>dir</replaceable>/core.wasm (1933353 bytes), host from <replaceable>installation</replaceable>/packages/scaly/0.2.1/web</screen>
+    <para>Sein Exit-Status ist 2 ohne Scaly, 3 ohne wasi-sdk – was die
+      Suiten als „überspringen“ werten, nicht als Fehlschlag – und 1
+      bei einem gescheiterten Build; dann gibt das Skript die letzten
+      Zeilen der Ausgabe des Compilers aus.</para>
+  </section>
+
+  <section xml:id="dev-building-engine">
+    <title>Die Satzmaschine: hier gebaut oder genannt</title>
+    <para><indexterm significance="preferred"><primary><envar>DAZZLE_WEB</envar></primary></indexterm><indexterm><primary>Satzmaschine</primary><secondary>für eine Seite gebaut</secondary></indexterm>Jedes Skript, das die Satzmaschine braucht, bekommt sie auf
+      einem von zwei Wegen.</para>
+    <itemizedlist>
+      <listitem>
+        <para>Ist <envar>DAZZLE_WEB</envar> gesetzt, dann nennt die
+          Variable das Verzeichnis, in das
+          <command>web/build.sh dazzle <replaceable>Verzeichnis</replaceable></command>
+          von dazzle geschrieben hat. Darin liegen die Satzmaschine als
+          Bibliothek, von der eine Seite eine Instanz hält:
+          <filename role="made">engine.wasm</filename> mit
+          <filename role="made">engine.mjs</filename>,
+          <filename role="made">library.mjs</filename> und
+          <filename role="made">wasi.mjs</filename>; das ganze Programm
+          als Modul: <filename role="made">dazzle.wasm</filename> mit
+          <filename role="made">run.mjs</filename>, dem Skript, mit dem
+          node ein solches Modul mit den Dateien des Rechners ausführt
+          (wozu dazy die beiden verwendet, steht in
+          <xref linkend="dev-building-help"/>); und, wenn dort auch
+          <command>web/build.sh dssslls <replaceable>Verzeichnis</replaceable></command>
+          gelaufen ist, der Sprachserver
+          (<filename role="made">dssslls.wasm</filename>,
+          <filename role="made">dssslls.mjs</filename>). Von der
+          Satzmaschine wird nichts gebaut; die Dateien werden
+          kopiert.</para>
+      </listitem>
+      <listitem>
+        <para>Ohne die Variable wird die Satzmaschine aus dem dazzle
+          gebaut, zu dem
+          <filename role="made">packages/opensp</filename> gehört, und
+          zwar mit dem Compiler <command>scalyc</command>, der neben dem
+          verwendeten <command>scaly</command> liegt; dazu kommt der
+          Sprachserver, wenn dieses dazzle einen baut. Das dauert
+          Minuten, und es gelten die Anmerkungen von dazzle selbst:
+          Dessen README verlangt zuerst einen größeren Stack in der
+          Shell (<command>ulimit -s 65520</command>).</para>
+      </listitem>
+    </itemizedlist>
+    <para>Wer nur an dazy arbeitet, baut die Satzmaschine einmal in ein
+      Verzeichnis und nennt es von da an:</para>
+    <programlisting language="sh">(cd ../dazzle &amp;&amp; web/build.sh dazzle ~/engine &amp;&amp; web/build.sh dssslls ~/engine)
+export DAZZLE_WEB=~/engine</programlisting>
+    <para><filename role="made">pages.mjs</filename>, das eine
+      beschriebene Seite auf ein Canvas zeichnet, wird aus dem
+      Verzeichnis der Satzmaschine genommen, wenn die Datei dort liegt,
+      und sonst aus der Arbeitskopie
+      (<filename role="made">web/dazzle/pages.mjs</filename> von
+      dazzle): Ein Build mit <envar>DAZZLE_WEB</envar> braucht für diese
+      Datei trotzdem den Link.</para>
+  </section>
+
+  <section xml:id="dev-building-sample">
+    <title>Die Bausteine und die Beispielseite</title>
+    <para><indexterm><primary><filename>web/app/build.sh</filename></primary></indexterm><indexterm><primary>Beispielseite</primary></indexterm><filename>web/app/build.sh</filename> schreibt ein einziges flaches
+      Verzeichnis. Darin liegt alles, was die Seite eines Hosts
+      importiert (<xref linkend="pieces-build"/>), die Beispielseite
+      (<filename>web/app/index.html</filename>,
+      <filename>web/app/app.mjs</filename>) und unter
+      <filename role="made">sample/</filename> der Brief der Tests
+      samt seinem Dokumenttyp, seinem Stylesheet, seinen Griffen und
+      seinem kleinen Wörterbuch. Das Skript endet mit</para>
+    <screen>app: ready in <replaceable>dir</replaceable> (python3 -m http.server -d <replaceable>dir</replaceable>)</screen>
+    <para>und so wird die Seite angesehen: Ein Modul wird nicht von einer
+      Dateiadresse geladen, deshalb liefert ein Server das Verzeichnis aus.
+      <envar>DAZY_DICTIONARY</envar><indexterm><primary><envar>DAZY_DICTIONARY</envar></primary></indexterm>
+      nennt ein Wörterbuch einer Sprache für die Beispielseite, als Pfad
+      ohne <literal>.aff</literal> und <literal>.dic</literal>; ein
+      solches Wörterbuch liegt nicht im Repository
+      (<xref linkend="dev-spelling-given"/>).</para>
+    <para><indexterm significance="preferred"><primary><envar>DAZY_PIECES</envar></primary></indexterm>Mit demselben Verzeichnis laufen die Beispiele dieser
+      Bücher. <filename>book/examples/run.sh</filename> baut es bei
+      jedem Lauf in ein temporäres Verzeichnis, sofern nicht
+      <envar>DAZY_PIECES</envar> eines nennt, das schon gebaut ist;
+      ist außerdem <envar>DAZY_APP</envar> gesetzt, bauen die Beispiele
+      nichts (<xref linkend="dev-books"/>).</para>
+  </section>
+
+  <section xml:id="dev-building-application">
+    <title>Die Anwendung</title>
+    <para><indexterm><primary><filename>app/build.sh</filename></primary></indexterm><indexterm><primary>Bauen</primary><secondary>die Anwendung</secondary></indexterm><filename>app/build.sh</filename>
+      <replaceable>Verzeichnis</replaceable> schreibt drei Dinge.</para>
+    <variablelist>
+      <varlistentry>
+        <term><filename role="made">dazy-serve</filename></term>
+        <listitem>
+          <para>Das Programm:
+            <command>scaly build app/serve.scaly -o <replaceable>Verzeichnis</replaceable>/dazy-serve --release</command>.
+            Es ist der einzige Teil, der sich von System zu System
+            unterscheidet, und es wird aus einem einzigen Quelltext
+            ohne Schalter gebaut
+            (<xref linkend="dev-server-systems"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename role="made">dazy</filename></term>
+        <listitem>
+          <para>Das Startskript, ein Skript aus zwei Zeilen, das das
+            Programm mit <option>--page</option> und dem Verzeichnis
+            daneben startet; unter Windows
+            <filename role="made">dazy.cmd</filename>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename role="made">page/</filename></term>
+        <listitem>
+          <para>Die Seite, flach: der Kern, wie
+            <filename>web/build.sh</filename> ihn schreibt; die
+            Satzmaschine und der Sprachserver;
+            <filename role="made">pages.mjs</filename>; jedes Modul aus
+            <filename>web/</filename>; die Dateien aus
+            <filename>app/page/</filename>; die Griffe und Hinweise für
+            DocBook unter <filename role="made">handles/</filename>;
+            <filename>docbook/xml.dcl</filename> als die Deklaration,
+            mit der ein Dokument gelesen wird, das keine nennt; unter
+            <filename role="made">outfit/docbook/</filename> die
+            Ausstattung für DocBook, wie
+            <filename>docbook/outfit.py</filename> sie schreibt; und
+            unter <filename role="made">help/</filename> diese Bücher
+            als Seiten
+            (<xref linkend="dev-building-help"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><option>--program</option> baut nur die ersten beiden,
+      <option>--page</option> das dritte: Die Seite ist WebAssembly und
+      JavaScript und für jedes System dieselbe; ein Release baut sie
+      deshalb einmal und das Programm sechsmal. Der Build des Ganzen
+      endet mit</para>
+    <screen>app: ready -- <replaceable>dir</replaceable>/dazy [&lt;directory&gt; [document [stylesheet]]]</screen>
+    <para>und die Anwendung, mit einem Verzeichnis gestartet, meldet die
+      Adresse, die zu öffnen ist
+      (<xref linkend="program-address"/>):</para>
+    <screen>dazy: http://127.0.0.1:61318/</screen>
+    <para><indexterm significance="preferred"><primary><envar>DAZY_APP</envar></primary></indexterm><envar>DAZY_APP</envar> nennt den Suiten ein so gebautes
+      Verzeichnis oder ein ausgepacktes Archiv eines Release: Ist die
+      Variable gesetzt, baut <filename>tests/app.sh</filename> nichts
+      und testet, was dort liegt.</para>
+  </section>
+
+  <section xml:id="dev-building-help">
+    <title>Die Handbücher in der Seite</title>
+    <para><indexterm significance="preferred"><primary>Handbücher in der Anwendung</primary><secondary>gebaut</secondary></indexterm><indexterm><primary>Bauen</primary><secondary>die Handbücher der Seite</secondary></indexterm>Die Seite der Anwendung öffnet diese Bücher als ihre Hilfe
+      (<xref linkend="dev-app-page-help"/>), deshalb setzt der Build
+      der Seite sie: <filename>app/build.sh</filename> ruft
+      <filename>book/tools/set.sh</filename> mit
+      <literal>html</literal> und dem Verzeichnis
+      <filename role="made">page/help/</filename> auf, einmal für die
+      englische Reihe und einmal für jede Reihe in einer anderen
+      Sprache, die neben ihr liegt
+      (<xref linkend="dev-books-languages"/>); deren Seiten kommen in
+      ein Verzeichnis darunter, das wie die Sprache heißt. Dann schreibt
+      der Build <filename role="made">page/help/help.json</filename> mit
+      den Sprachen, die er gesetzt hat, und meldet für jede, wie viele
+      Seiten wo liegen – hier für einen Quellbaum, der die Bücher auch
+      auf Deutsch hat:</para>
+    <screen>app: the handbooks -- <replaceable>n</replaceable> pages under page/help (en), <replaceable>n</replaceable> pages under page/help/de (de)</screen>
+    <para>Das Skript, das die Bücher setzt, verlangt die Satzmaschine als
+      Programm. Der Build hat die Satzmaschine als Modul für WebAssembly
+      und geht einen von zwei Wegen:</para>
+    <variablelist>
+      <varlistentry>
+        <term><envar>DAZZLE</envar> nennt ein Programm</term>
+        <listitem>
+          <para>Dieses Programm setzt die Bücher. Ein Release nennt das
+            <command>dazzle</command>, das es für die PDFs gebaut hat
+            (<xref linkend="dev-release"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Sonst: die Satzmaschine der Seite, unter node</term>
+        <listitem>
+          <para>Das Verzeichnis der Satzmaschine enthält neben
+            <filename role="made">engine.wasm</filename> das ganze
+            Programm als Modul,
+            <filename role="made">dazzle.wasm</filename>, und
+            <filename role="made">run.mjs</filename>, womit node ein
+            solches Modul mit den Dateien des Rechners ausführt. Der
+            Build schreibt ein Skript aus zwei Zeilen, das node mit
+            diesen beiden Dateien startet, und übergibt es
+            <filename>book/tools/set.sh</filename> als Satzmaschine.
+            Genommen wird das node, das <envar>NODE</envar> nennt, sonst
+            das <command>node</command> im <envar>PATH</envar>, und es
+            muss starten.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Die Seiten sind auf beiden Wegen dieselben, Byte für Byte:
+      Programm und Modul sind aus denselben Quellen von dazzle gebaut,
+      und die HTML-Seiten enthalten nichts, was vom Rechner stammt.
+      Auf dem Rechner, auf
+      dem dieses Kapitel durchgespielt wurde, setzte das Programm die
+      77 Seiten der drei Bücher in dreieinhalb Sekunden und das Modul
+      unter node in fünf; der Rest eines Builds, dessen Teile das
+      Werkzeug in seinem Cache hat, dauert eine Sekunde. Mit den Büchern in zwei
+      Sprachen läuft die Satzmaschine viermal statt einmal: Jede Reihe
+      wird ein weiteres Mal gelesen, um die Namen ihrer Seiten zu
+      erfahren; denn zu diesen führen die Seiten der anderen Reihe
+      (<xref linkend="dev-books-languages-switch"/>). Wer immer wieder
+      baut und die Hilfe nicht ansieht, lässt sie mit
+      <envar>DAZY_HELP</envar> weg:</para>
+    <programlisting language="sh">DAZY_HELP=no app/build.sh ~/dazy</programlisting>
+    <para><filename>tests/app.sh</filename> baut mit den Handbüchern,
+      weil es sie prüft
+      (<filename>tests/help.mjs</filename>), und nimmt dieselbe
+      Variable an.</para>
+
+    <section xml:id="dev-building-help-pdfs">
+      <title>Wo die PDFs liegen, wird einem Build gesagt</title>
+      <para><indexterm><primary><envar>DAZY_HELP_PDFS</envar></primary></indexterm>In einem Build ist kein PDF: Die drei haben zwanzig Megabyte,
+        und ein Archiv der Anwendung hat vier. Einem Build kann gesagt
+        werden, wo sie zu haben sind, und die erste Seite der
+        Handbücher und die erste Seite jedes Buchs führen dann dorthin.
+        <envar>DAZY_HELP_PDFS</envar> ist die Adresse bis zum Namen
+        eines Buchs; dahinter werden <literal>-install.pdf</literal>,
+        <literal>-user.pdf</literal> und
+        <literal>-developer.pdf</literal> gehängt, und für die Seiten
+        einer anderen Sprache dasselbe mit dieser Sprache vor der
+        Endung, <literal>-user.de.pdf</literal>:</para>
+      <programlisting language="sh">DAZY_HELP_PDFS=https://example.org/books/dazy app/build.sh ~/dazy</programlisting>
+      <para><filename>tools/release.sh</filename> setzt die Variable auf die
+        Adresse, die die Bücher seines eigenen Release haben werden; so
+        führen die Handbücher einer installierten Anwendung zu den
+        Büchern genau dieser Anwendung. Für einen Probelauf, dessen
+        Dateien nirgends zu haben sind, setzt es sie nicht. Ohne die
+        Variable nennt keine Seite ein PDF.</para>
+      <para>Der Build zerlegt die Adresse und gibt beide Hälften an
+        <filename>book/tools/set.sh</filename> weiter: das Verzeichnis
+        als <envar>SET_PDFS</envar> und das, was hinter dem letzten
+        Schrägstrich steht, um einen Bindestrich ergänzt, als
+        <envar>SET_PDF_PREFIX</envar>; damit beginnt der Name jeder
+        Datei. Das Stylesheet der Bücher bildet aus den beiden und dem
+        Namen eines Buchs eine Adresse (<code>%book-pdfs%</code> und
+        <code>%book-pdf-prefix%</code> in
+        <filename>book/style/dazy-book-html.dsl</filename>; <xref
+        linkend="dev-books-html"/>); ein Release, dessen Dateien nach
+        ihm benannt sind, definiert deshalb nichts im Stylesheet neu.
+        Von Haus aus heißt eine Datei
+        <filename role="made">dazy-user.pdf</filename>.
+        <filename>tools/release.sh</filename> sucht die Adressen
+        trotzdem in der ersten Seite, die es gebaut hat, und bricht
+        ab, wenn sie dort fehlen: Ein Parameter, der im Stylesheet umbenannt wurde
+        und im Skript nicht, würde die Seiten zu Dateien führen, die es
+        nicht gibt.</para>
+      <para>Die Seiten einer Reihe in einer anderen Sprache führen zu
+        den Büchern in dieser Sprache. Deren Dateien liegen dort, wo
+        die englischen liegen, und nennen die Sprache vor ihrer Endung,
+        <filename role="made">dazy-user.de.pdf</filename> neben
+        <filename role="made">dazy-user.pdf</filename>: Für eine solche
+        Reihe übergibt der Build dem Skript dieselben zwei Variablen
+        und als dritte <envar>SET_PDF_SUFFIX</envar>, die aus einem Punkt
+        und der Sprache besteht (<code>%book-pdf-suffix%</code> im Stylesheet).
+        <filename>tests/app.sh</filename> nennt seinem Build eine
+        Adresse, die nirgendwohin führt, damit
+        <filename>tests/help.mjs</filename> prüft, was in die Seiten
+        geschrieben wird: Die erste Seite jeder Sprache führt zu einer
+        Datei für jedes ihrer Bücher, die erste Seite eines Buchs zu
+        dessen eigener, und die Adressen zweier Sprachen unterscheiden
+        sich in nichts als der Sprache vor der Endung.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-building-variables">
+    <title>Die Variablen der Skripte</title>
+    <para><indexterm><primary>Umgebungsvariablen</primary></indexterm>Hier stehen alle an einer Stelle; die eigenen Variablen der
+      Suiten stehen in
+      <xref linkend="dev-testing"/>.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <colspec colwidth="26*"/>
+        <colspec colwidth="74*"/>
+        <tbody>
+          <row>
+            <entry><envar>SCALY</envar></entry>
+            <entry>das Werkzeug, mit dem gebaut wird, anstelle des <command>scaly</command> im <envar>PATH</envar></entry>
+          </row>
+          <row>
+            <entry><envar>SCALY_HOME</envar></entry>
+            <entry>die Scaly-Installation, wenn <filename>web/build.sh</filename> sie vom Werkzeug aus nicht findet</entry>
+          </row>
+          <row>
+            <entry><envar>WASI_SDK</envar></entry>
+            <entry>das Verzeichnis des wasi-sdk</entry>
+          </row>
+          <row>
+            <entry><envar>DAZZLE_WEB</envar></entry>
+            <entry>ein Verzeichnis mit der gebauten Satzmaschine und dem Sprachserver</entry>
+          </row>
+          <row>
+            <entry><envar>DAZY_DICTIONARY</envar></entry>
+            <entry>ein Wörterbuch für die Beispielseite</entry>
+          </row>
+          <row>
+            <entry><envar>DAZY_PIECES</envar></entry>
+            <entry>die gebauten Bausteine, für die Beispiele der Bücher</entry>
+          </row>
+          <row>
+            <entry><envar>DAZY_APP</envar></entry>
+            <entry>die gebaute oder ausgepackte Anwendung, für <filename>tests/app.sh</filename> und die Beispiele</entry>
+          </row>
+          <row>
+            <entry><envar>DAZZLE</envar></entry>
+            <entry>das Programm <command>dazzle</command>: für <filename>app/build.sh</filename> die Satzmaschine, die die Handbücher setzt, für <filename>book/tools/set.sh</filename> und <filename>tools/release.sh</filename> diejenige, die die Bücher setzt</entry>
+          </row>
+          <row>
+            <entry><envar>DAZY_HELP</envar></entry>
+            <entry><literal>no</literal>: Die Anwendung wird ohne die Handbücher gebaut</entry>
+          </row>
+          <row>
+            <entry><envar>DAZY_HELP_PDFS</envar></entry>
+            <entry>die Adresse der PDFs der Bücher bis zum Namen eines Buchs, zu der die Handbücher führen sollen</entry>
+          </row>
+          <row>
+            <entry><envar>NODE</envar>, <envar>CHROME</envar></entry>
+            <entry>das node und der Browser der Suiten; das node führt auch die Satzmaschine aus, die die Handbücher setzt, wenn kein <envar>DAZZLE</envar> genannt ist</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+  </section>
+
+  <section xml:id="dev-building-must">
+    <title>Was gelten muss</title>
+    <section xml:id="dev-building-installed-scaly">
+      <title>dazy wird mit einem installierten Scaly gebaut, nicht mit dem Compiler einer Arbeitskopie</title>
+      <para><indexterm><primary>Scaly</primary><secondary>installiert, nicht aus einer Arbeitskopie</secondary></indexterm>dazzle lässt sich mit dem Compiler einer Arbeitskopie von
+        Scaly bauen; dazy nicht, und seine Skripte versuchen es nicht.
+        Sie brauchen von einer Installation drei Dinge, die ein bloßer
+        Compiler nicht hat: die Verben des Werkzeugs
+        (<command>scaly build</command>,
+        <command>scaly test</command>),
+        <filename role="made">library.mjs</filename> und
+        <filename role="made">wasi.mjs</filename> der Standardbibliothek,
+        die in jede Seite kommen, und das neben dem Werkzeug liegende
+        <command>scalyc</command>, das sie dem Build von dazzle
+        übergeben. Ein
+        Skript, das einen Compiler bekommt, der allein liegt, bricht
+        mit „no web/library.mjs in the standard library“ ab. Die
+        Version, die der Quelltext braucht, steht mit der Begründung in
+        <filename>README.md</filename> und wird dort angehoben, sobald
+        der Quelltext etwas Neueres zu verwenden beginnt.</para>
+    </section>
+    <section xml:id="dev-building-opensp-link">
+      <title>Der Link zum Parser wird von Hand angelegt und steht nie im Quellbaum</title>
+      <para><indexterm><primary><filename role="made">packages/opensp</filename> (der Link zum Parser von dazzle)</primary></indexterm>Die Datei <filename>.gitignore</filename> nennt
+        <filename role="made">packages/opensp</filename> und mit ihm
+        <filename role="made">packages/dazzle</filename> und
+        <filename role="made">packages/pdf</filename>, die jemand, der
+        zugleich an dazy und dazzle arbeitet, auf dieselbe Weise
+        verlinken kann. Keiner dieser Links kommt in einen Commit: Ein
+        Link in das Verzeichnis eines Nachbarn stimmt nur auf einem
+        einzigen Rechner. Die Workflows, die ein Release und die Seiten zum
+        Ausprobieren des Editors bauen, klonen dazzle neben dazy und
+        legen den Link selbst an. Wird der Link mit
+        <command>ln -s</command> ein zweites Mal angelegt, obwohl es
+        ihn schon gibt, dann wird der neue Link IN das Verzeichnis
+        geschrieben, zu dem der vorhandene führt – in die Arbeitskopie von
+        dazzle –; sehen Sie nach, bevor Sie ihn anlegen.</para>
+    </section>
+    <section xml:id="dev-building-one-dazzle">
+      <title>Der Parser im Kern und die Satzmaschine stammen aus demselben dazzle</title>
+      <para><indexterm><primary>Parser und Satzmaschine aus demselben dazzle</primary></indexterm>Der Kern wird mit dem Parser gelinkt, zu dem der Link führt;
+        die Satzmaschine in <envar>DAZZLE_WEB</envar> wurde
+        irgendwann gebaut. Kein Skript vergleicht die beiden. Darin,
+        wie ein Dokument gezählt wird, stimmen sie
+        überein, solange beide vom selben Parser stammen
+        (<xref linkend="dev-overview-counted-alike"/>), und der Editor
+        verlangt von einer Satzmaschine, was es in dazzle erst seit
+        einem bestimmten Datum gibt
+        (<xref linkend="dev-engine"/>). Das Verzeichnis einer
+        Satzmaschine wird deshalb neu gebaut, wenn die Arbeitskopie
+        auf einen anderen Commit wechselt. Tritt ein Fehler mit einer
+        neuen Arbeitskopie und einem alten Verzeichnis auf, ist dieser
+        Unterschied die erste Ursache, an die zu denken ist, vor jeder
+        anderen. Nur
+        <filename>tools/release.sh</filename> prüft die Commits und
+        lehnt andere als die festgelegten ab.</para>
+    </section>
+    <section xml:id="dev-building-lists">
+      <title>Ein neues Modul wird in jeder Liste genannt, nach der Module kopiert werden</title>
+      <para><indexterm><primary>Module des Editors</primary></indexterm>Nichts bündelt die Module, und nichts folgt ihren Importen.
+        Jeder Build kopiert die Dateien, die er nennt:
+        <filename>web/build.sh</filename> (was ohne Bildschirm läuft),
+        <filename>web/app/build.sh</filename> (die Bausteine eines
+        Hosts und die Beispielseite), <filename>app/build.sh</filename>
+        (die Seite der Anwendung). Eine neue Datei unter
+        <filename>web/</filename> oder <filename>app/page/</filename>
+        kommt in die Listen der Builds, die sie haben sollen; sonst
+        bleibt die Seite, die sie importiert, bei „loading“ (lädt)
+        stehen, weil ein Modul nicht gefunden wird. Das Verzeichnis
+        bleibt flach, und die Namen bleiben, wie sie sind: Seiten von
+        Hosts holen die Module eines Release unter ihrem Namen
+        (<xref linkend="dev-release"/> hat dieselbe Regel für das
+        Archiv).</para>
+    </section>
+    <section xml:id="dev-building-outfit-quiet">
+      <title>Ein Build ohne die Ausstattung gibt eine Zeile aus und läuft weiter</title>
+      <para><indexterm><primary>Ausstattung für DocBook</primary><secondary>fehlt in einem Build</secondary></indexterm>Wenn sich eine Datei der Ausstattung geändert hat und ihr
+        Stempel nicht, weigert sich
+        <filename>docbook/outfit.py</filename>, die Ausstattung zu
+        schreiben, und <filename>app/build.sh</filename> baut dann eine
+        Anwendung ohne Ausstattung. Das Skript meldet das in einer Zeile
+        seiner Ausgabe –</para>
+      <screen>app: the outfit for DocBook is NOT in this build -- NOT written: the outfit here is not what its stamp says (dsssl/param.dsl) -- python3 docbook/outfit.py --stamp</screen>
+      <para>– und endet mit Status 0. Die Seite eines solchen Builds
+        sagt nichts von einer Ausstattung und bietet nicht an, ein Buch
+        zu beginnen, und <filename>tests/outfit.mjs</filename> wird
+        namentlich übersprungen. All das ist mit Absicht still, damit
+        die Arbeit an den Stylesheets nicht jeden Build anhält; es
+        heißt aber auch, dass die Zeile leicht zu übersehen ist. Nach
+        einer Änderung an irgendeiner Datei der Ausstattung ist vor dem
+        Commit der Stempel fällig
+        (<xref linkend="dev-outfit"/>).</para>
+    </section>
+
+    <section xml:id="dev-building-help-quiet">
+      <title>Ein Build ohne die Handbücher gibt eine Zeile aus und läuft weiter</title>
+      <para><indexterm><primary>Handbücher in der Anwendung</primary><secondary>fehlen in einem Build</secondary></indexterm>Die Handbücher brauchen mehr als der Rest eines Builds: eine
+        Satzmaschine, die als Programm läuft, python3 für die
+        Ausstattung, mit der sie gesetzt werden, und Bücher, die die
+        Satzmaschine ohne Fehler setzt. Fehlt eines davon, baut
+        <filename>app/build.sh</filename> die Anwendung ohne Hilfe und
+        meldet in einer Zeile, warum –</para>
+      <screen>app: the handbooks are NOT in this build -- no engine to set them with: DAZZLE names the program dazzle, or a node that starts runs dazzle.wasm with run.mjs of <replaceable>the engine's directory</replaceable></screen>
+      <para>– und endet mit Status 0, wie ohne die Ausstattung und aus
+        demselben Grund: Ein Kapitel, an dem gerade geschrieben wird
+        und das sich nicht parsen lässt, darf nicht jeden Build der
+        Anwendung anhalten. Ein solcher Build schreibt
+        <filename role="made">page/help/help.json</filename> ohne eine
+        Sprache darin, seine Seite zeigt keinen Eintrag für die Hilfe
+        (<xref linkend="dev-app-page-help-there"/>), und
+        <filename>tests/help.mjs</filename> überspringt namentlich, was
+        die Seiten braucht. Ein Verzeichnis
+        <filename role="made">page/help/</filename> eines früheren
+        Builds wird zuerst entfernt, damit eine Anwendung nie
+        Handbücher hat, die aus den Büchern eines anderen Tages gesetzt
+        sind.</para>
+      <para>Zwei Fälle verlaufen nicht still. Ein Release wird nicht ohne die
+        Handbücher gebaut: <filename>tools/release.sh</filename> liest
+        die Zeile und bricht ab, und es sucht die erste Seite in jedem
+        Archiv, das es auspackt. Und ein
+        <envar>DAZY_HELP_PDFS</envar>, das keine Adresse ist, lässt den
+        Build mit Status 1 scheitern: Das ist ein Fehler dessen, der
+        ihn aufgerufen hat, kein Zustand des Quellbaums.</para>
+    </section>
+
+    <section xml:id="dev-building-help-whole">
+      <title>Ein Build hat die Handbücher in jeder Sprache des Quellbaums oder gar keine</title>
+      <para><indexterm><primary>Handbücher in der Anwendung</primary><secondary>in zwei Sprachen</secondary></indexterm>Hat der Quellbaum die Bücher in zwei Sprachen, setzt der
+        Build beide; wird eine der beiden nicht gesetzt, enthält der
+        Build keine von beiden: Das Verzeichnis
+        <filename role="made">page/help/</filename> wird entfernt,
+        <filename role="made">page/help/help.json</filename> nennt
+        keine Sprache, und die eine Zeile enthält, was das Skript
+        gemeldet hat, und dahinter die erste Fehlermeldung der
+        Satzmaschine, die die Datei nennt – hier bei einem
+        deutschen Kapitel mit einem
+        Absatz, der nicht endet:</para>
+      <screen>app: the handbooks are NOT in this build -- the books are not set (en): <replaceable>what the script said</replaceable> -- chapters/de/intro.xml:160:5:E: document type does not allow element "para" here; ...</screen>
+      <para>Der Grund liegt in den Seiten selbst. Liegen in
+        <filename>book/</filename> zwei Reihen, bekommt jede Seite
+        einen Weg zur selben Seite in der anderen Sprache
+        (<xref linkend="dev-books-languages-switch"/>), und das Skript,
+        das eine Reihe setzt, liest die andere, um zu wissen, welche
+        Seiten sie hat – deshalb meldet die Zeile oben wegen eines
+        Fehlers in einem deutschen Kapitel, die englischen Bücher seien
+        nicht gesetzt. Eine Anwendung mit den englischen Seiten und
+        ohne die deutschen würde einen Leser vom Kopf jeder Seite ins
+        Leere führen. Und würden die englischen Seiten gesetzt, als gäbe
+        es keine zweite Sprache, dann sagte die Anwendung weniger als ihr
+        Quellbaum, und das sähe niemand, bis ein Leser nach den
+        deutschen Büchern fragt. Halbes gibt es also nicht: Ein
+        deutsches Kapitel, das sich nicht parsen lässt, kostet einen
+        Build auch seine englischen Handbücher, und die Zeile sagt, wo
+        zu suchen ist. Ein Release bricht an dieser Zeile ab wie bei
+        jedem Build ohne Handbücher
+        (<xref linkend="dev-building-help-quiet"/>).</para>
+      <para>Die Schleife über die Reihen in
+        <filename>app/build.sh</filename> endet bei der ersten, die
+        misslingt, und <filename role="made">help.json</filename> wird
+        erst hinter der Schleife geschrieben. Als Reihe gilt das
+        englische Dokument oder
+        <filename role="made">book/dazy-book.<replaceable>Sprache</replaceable>.xml</filename>
+        für eine Sprache, deren Kürzel aus Kleinbuchstaben besteht, so
+        wie <filename>book/tools/languages.py</filename> die Reihen
+        liest: Eine anders benannte Datei daneben ist keine Reihe und
+        wird übergangen. <filename>tests/help.mjs</filename> prüft, dass ein
+        Build, den die Suite selbst gebaut hat, die Handbücher in
+        genau den Sprachen hat, in denen der Quellbaum eine Reihe hat,
+        und dass jede Sprache, die
+        <filename role="made">help.json</filename> nennt, ihre erste
+        Seite, ihre Stilvorlage und ihre Suche hat.</para>
+    </section>
+    <section xml:id="dev-building-root">
+      <title>Das Werkzeug wird in der Wurzel des Quellbaums gestartet</title>
+      <para><indexterm><primary>Wurzel des Quellbaums (wo das Werkzeug gestartet wird)</primary></indexterm>Die Pakete <literal>dazy</literal>,
+        <literal>dazyhost</literal> und <literal>opensp</literal>
+        werden unter <filename>packages/</filename> in dem Verzeichnis
+        gefunden, in dem das Werkzeug läuft. Die Skripte wechseln
+        selbst dorthin; ein von Hand eingegebener Befehl – ein einzelner
+        Test des Pakets, ein Versuchsprogramm, gebaut aus einer Datei
+        in einem temporären Verzeichnis – wird in der Wurzel
+        eingegeben, mit dem Pfad der Datei, sonst meldet das Werkzeug,
+        das Paket sei nicht da.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-building-tests">
+    <title>Die Tests, die es sichern</title>
+    <para>Die Builds sind dadurch gesichert, dass sie benutzt werden:
+      Jede Suite beginnt mit einem.
+      <filename>tests/web.sh</filename> führt
+      <filename>web/build.sh</filename> aus und verlangt, dass das
+      Verzeichnis der Satzmaschine seine vier Dateien hat;
+      <filename>tests/app.sh</filename> führt
+      <filename>app/build.sh</filename> aus, startet, was es gebaut
+      hat, und öffnet dessen Seite;
+      <filename>tests/outfit.mjs</filename> prüft jede Datei der
+      Ausstattung in der gebauten Seite an ihrem Stempel, und
+      <filename>tests/help.mjs</filename> die Handbücher: eine erste
+      Seite und eine Seite für jede Stelle, zu der die Seite der
+      Anwendung führt. Was ein Archiv eines Release enthält, prüft
+      <filename>tests/fresh.mjs</filename> auf einem Rechner, der
+      nichts gebaut hat (<xref linkend="dev-testing"/>,
+      <xref linkend="dev-release"/>).</para>
+  </section>
+</chapter>

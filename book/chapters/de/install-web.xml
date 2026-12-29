@@ -1,0 +1,139 @@
+<chapter xml:id="install-web">
+  <title>Der Editor für eine eigene Seite</title>
+  <para><indexterm significance="preferred"><primary>Web-Archiv</primary></indexterm><indexterm><primary>eigene Seite</primary></indexterm>Die Anwendung ist eine Seite, die den Editor verwendet. Wer eine
+    andere baut, eine eigene Anwendung, in der ein Dokument auf seinen
+    Seiten bearbeitet wird, nimmt den Editor als Dateien: Jedes Release
+    hat sie in einem einzigen Archiv, gebaut und zum Ausliefern bereit.
+    Dieses Kapitel sagt, was das Archiv enthält, wie es geholt,
+    ausgepackt und ausgeliefert wird, und wo es im
+    <citetitle>Benutzerhandbuch</citetitle> von dort aus
+    weitergeht.</para>
+
+  <section xml:id="install-web-holds">
+    <title>Was das Archiv enthält</title>
+    <para>Das Archiv ist
+      <filename>dazy-<replaceable>Datum</replaceable>-<replaceable>Commit</replaceable>-web.zip</filename>,
+      mit seiner Prüfsumme daneben. Es ist für jedes System dieselbe
+      Datei: Sie enthält WebAssembly und JavaScript, und beides läuft im
+      Browser dessen, der Ihre Seite öffnet. Aus den Quellen, mit denen
+      dieses Buch entstanden ist, packt das Skript des Repositorys
+      Folgendes hinein:</para>
+    <screen>the libraries (4):
+    core.wasm dazzle.wasm engine.wasm dssslls.wasm
+what holds the engine and the language server for a page, from dazzle (6):
+    wasi.mjs library.mjs engine.mjs run.mjs pages.mjs dssslls.mjs
+the modules of dazy (23):
+    bar.mjs blocks.mjs clipboard.mjs code.mjs core.mjs editor.mjs
+    elements.mjs filing.mjs find.mjs geometry.mjs hints.mjs icons.mjs
+    index.mjs path.mjs plain.mjs sheet-server.mjs sheet-worker.mjs sheet.mjs
+    sheets.mjs terms.mjs tree.mjs view.mjs words.mjs
+the licences (4):
+    LICENSE-dazy.txt LICENSE-dazzle.txt LICENSE-pdf.txt LICENSE-scaly.txt
+and VERSION
+in all 38 files, none in a directory</screen>
+    <variablelist>
+      <varlistentry>
+        <term>Die Bibliotheken</term>
+        <listitem>
+          <para><filename>core.wasm</filename> hält ein Dokument;
+            <filename>engine.wasm</filename> setzt dessen Seiten und ist
+            dazzle, als Bibliothek gebaut;
+            <filename>dssslls.wasm</filename> ist der Sprachserver für
+            DSSSL, für eine Seite, die ein Stylesheet neben seinen
+            Seiten zeigt; <filename>dazzle.wasm</filename> ist die
+            Satzmaschine als ganzes Programm, und
+            <filename>run.mjs</filename> startet es von einer
+            Kommandozeile aus, unter node.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Module</term>
+        <listitem>
+          <para>JavaScript-Module, die von nichts abhängen als
+            voneinander. Eine Seite importiert die, die sie verwendet;
+            <xref linkend="pieces-overview"/> sagt, was jedes bietet und
+            was es braucht.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>VERSION</filename></term>
+        <listitem>
+          <para>Woraus die Dateien gebaut wurden: die Commits von dazy,
+            von dazzle und vom Paket, das das PDF schreibt, die
+            Versionen der Werkzeuge und die Version der Ausstattung für
+            DocBook vom Tag des Release.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Zwei Dinge sind nicht darin. Die Seite der Anwendung gehört zur
+      Anwendung und kommt mit ihr (<xref
+      linkend="install-application"/>). Und die Ausstattung für DocBook
+      ist nicht im Archiv: Eine Seite, die DocBook bearbeitet, übergibt
+      dem Editor den Dokumenttyp und die Stylesheets als Teil der Dateien
+      ihrer Dokumente, und das Skript der Quellen legt beides in ein
+      Verzeichnis (<xref linkend="outfit-copy-script"/>).</para>
+  </section>
+
+  <section xml:id="install-web-unpack">
+    <title>Holen, Prüfen, Auspacken</title>
+    <para><indexterm><primary>Prüfsumme</primary></indexterm>Holen Sie das Archiv und die Datei, die auf
+      <filename>.sha256</filename> endet, vom Release
+      (<uri>https://github.com/rschleitzer/dazy/releases</uri>) und
+      vergleichen Sie beide. Unter macOS und Linux, wenn beide Dateien in einem
+      Verzeichnis liegen:</para>
+    <programlisting language="sh">shasum -a 256 -c dazy-2026-12-26-4c1131c-web.zip.sha256</programlisting>
+    <para>(<command>sha256sum -c</command>, wenn das System diesen Befehl
+      hat; in der PowerShell gibt <command>Get-FileHash</command> die
+      Prüfsumme aus, die mit der aus der Datei zu vergleichen ist.) Das
+      Archiv enthält seine Dateien ohne ein Verzeichnis um sie herum;
+      packen Sie es also in ein eigenes Verzeichnis aus:</para>
+    <programlisting language="sh">unzip dazy-2026-12-26-4c1131c-web.zip -d editor</programlisting>
+    <para>Lassen Sie die Dateien beisammen und unter ihren Namen. Die
+      Module importieren einander mit ihren Namen aus dem Verzeichnis, in
+      dem sie liegen, und eine Seite holt die Bibliotheken unter ihren
+      Namen.</para>
+  </section>
+
+  <section xml:id="install-web-serve">
+    <title>Die Dateien ausliefern</title>
+    <para><indexterm><primary>Server für statische Dateien</primary></indexterm>Eine Seite muss über HTTP kommen: Aus einer Datei lädt ein
+      Browser kein Modul. Jeder Server für statische Dateien genügt,
+      solange er <filename>.wasm</filename>-Dateien als
+      <literal>application/wasm</literal> sendet. Keine der Dateien
+      fragt bei einem anderen Rechner etwas an; was eine Seite liest und
+      wohin sie speichert, ist Sache der Seite.</para>
+    <para>Um die Dateien bei der Arbeit zu sehen, bevor es eine eigene
+      Anwendung gibt, legen Sie eine Seite daneben. <xref
+      linkend="pieces-page"/> enthält die kleinste Seite, auf der
+      bearbeitet wird: eine HTML-Seite, ein Modul von etwa vierzig Zeilen
+      und ein kleines Dokument mit seinem Dokumenttyp und seinem
+      Stylesheet.</para>
+  </section>
+
+  <section xml:id="install-web-newer">
+    <title>Ein neueres Release</title>
+    <para>Der Kern, die Module und die Satzmaschine eines Archivs wurden
+      füreinander gebaut, und <filename>VERSION</filename> sagt,
+      woraus. Nehmen Sie ein neueres Release als Ganzes: Legen Sie alle
+      seine Dateien an die Stelle aller alten und mischen Sie keine
+      Module zweier Releases. Die Module haben keine eigene Version, und
+      eine Zusage der Kompatibilität ist nirgends niedergeschrieben;
+      worauf sich eine Seite von einem Release zum nächsten verlassen
+      kann, steht in <xref linkend="pieces-stable"/>.</para>
+  </section>
+
+  <section xml:id="install-web-on">
+    <title>Wie es weitergeht</title>
+    <para>Der vierte Teil des <citetitle>Benutzerhandbuchs</citetitle>
+      ist für alle, die eine solche Seite bauen. <xref linkend="pieces"/>
+      führt von den Dateien dieses Archivs zu einer Seite, auf der
+      bearbeitet wird; <xref linkend="editor-api"/> führt die Befehle des
+      Editors ohne Bildschirm auf und <xref linkend="view-api"/> die
+      Ansicht und das, worauf eine Seite lauscht; in <xref
+      linkend="host"/>
+      geht es um Regeln, Felder und Dateien einer Anwendung um den Editor
+      herum. Dieselben Dateien baut ein einziges Skript aus den Quellen
+      (<xref linkend="pieces-build"/>), mit den Werkzeugen, die <xref
+      linkend="dev-building"/> nennt.</para>
+  </section>
+</chapter>

@@ -1,0 +1,385 @@
+<chapter xml:id="structure">
+  <title>Die Struktur: zwischen den Elementen, und der Baum</title>
+  <para>Text wird in den Zeilen der Seite bearbeitet. Die Struktur
+    wird im Weißraum zwischen den Zeilen bearbeitet: an den Stellen, an
+    denen ein Tag stünde, wenn die Seite Tags zeigte. Dieses Kapitel
+    zeigt, wie die Schreibmarke an eine solche Stelle gelangt, was sich
+    dort tun lässt, wie ganze Elemente ausgewählt, umschlossen
+    und entfernt werden und wie
+    der Baum neben den Seiten all das auf einmal zeigt.</para>
+
+  <section xml:id="structure-places">
+    <title>Stellen zwischen Elementen</title>
+    <para>Sehen Sie sich ein Stück eines Dokuments als XML an:</para>
+    <programlisting language="xml">&lt;section&gt;
+  &lt;title&gt;Installing&lt;/title&gt;
+  &lt;para&gt;Unpack the archive.&lt;/para&gt;
+  &lt;itemizedlist&gt;
+    &lt;listitem&gt;
+      &lt;para&gt;An item.&lt;/para&gt;
+    &lt;/listitem&gt;
+  &lt;/itemizedlist&gt;
+&lt;/section&gt;</programlisting>
+    <para><indexterm significance="preferred"><primary>Stellen zwischen Elementen</primary></indexterm><indexterm><primary>zwischen Elementen</primary><see>Stellen zwischen Elementen</see></indexterm>Ein <code>section</code> nimmt keinen eigenen Text auf. Es
+      enthält Elemente: einen Titel, einen Absatz, eine Liste. Zwischen
+      diesen Elementen liegen Stellen, an denen nichts getippt werden
+      kann, an denen aber ein weiteres Element stehen könnte: zwischen dem
+      Titel und dem Absatz, zwischen dem Absatz und der Liste, hinter der
+      Liste. Auch die Liste hat solche Stellen, vor ihrem Listenpunkt und
+      hinter ihm, und der Listenpunkt ebenso.</para>
+    <para>Kein Zeichen auf der Seite zeigt eine solche Stelle, und in
+      einem gewöhnlichen Editor könnten Sie nicht dorthin gehen. In dazy
+      kann die Schreibmarke dort stehen, und so sagen Sie genau, wo etwas
+      Neues hereinkommen soll: Hinter der Liste, aber noch im Abschnitt,
+      und hinter dem Abschnitt – das sind für einen Absatz zwei
+      verschiedene Stellen, obwohl sie im selben Weißraum der Seite
+      liegen.</para>
+  </section>
+
+  <section xml:id="structure-there">
+    <title>Dorthin gelangen</title>
+    <variablelist>
+      <varlistentry>
+        <term>Schritt für Schritt</term>
+        <listitem>
+          <para><indexterm><primary>Stellen zwischen Elementen</primary><secondary>dorthin gelangen</secondary></indexterm>Mit den Pfeiltasten allein ruht die Schreibmarke auf dem Weg
+            aus einem Absatz hinaus zwischen Elementen.
+            <keycap>Pfeil rechts</keycap> am Ende eines Absatzes,
+            <keycap>Pfeil links</keycap> an seinem
+            Anfang, <keycap>Pfeil unten</keycap> in seiner letzten Zeile
+            und <keycap>Pfeil oben</keycap> in seiner ersten führen
+            sie nicht sofort in den benachbarten Absatz, sondern an die
+            Stelle hinter dem Absatz, in dem sie steht, oder vor
+            ihm.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Durch Hinausgehen</term>
+        <listitem>
+          <para><keycap>Alt</keycap>+<keycap>Pfeil unten</keycap> führt
+            die Schreibmarke aus dem heraus, worin sie steht, an die
+            Stelle dahinter; <keycap>Alt</keycap>+<keycap>Pfeil
+            oben</keycap> an die Stelle davor. Steht sie in Text, führt
+            das aus dem Absatz heraus, beim nächsten Tastendruck aus dem
+            Element um den Absatz, und so weiter nach außen. Auf einem Mac
+            sind es die Tasten
+            <keycap>Wahl</keycap>+<keycap>Befehl</keycap> mit
+            <keycap>Pfeil unten</keycap> oder <keycap>Pfeil
+            oben</keycap>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Über den Baum</term>
+        <listitem>
+          <para>Klicken Sie zwischen zwei Zeilen des Baums (<xref
+            linkend="structure-tree"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Ein Klick auf die Seite stellt die Schreibmarke immer in Text,
+      nie zwischen Elemente.</para>
+  </section>
+
+  <section xml:id="structure-shown">
+    <title>Was die Seite dort zeigt</title>
+    <para><indexterm><primary>Stellen zwischen Elementen</primary><secondary>auf der Seite</secondary></indexterm><indexterm><primary>Tags</primary></indexterm><indexterm><primary>Schreibmarke</primary><secondary>zwischen Elementen</secondary><see>Stellen zwischen Elementen</see></indexterm>Zwischen Elementen ist die Schreibmarke eine rote Linie quer
+      über die Seite, im Weißraum zwischen dem, was vor ihr steht, und
+      dem, was hinter ihr steht, so breit wie das Element, in dem sie
+      steht. Vor die Linie schreibt die Seite die beiden Tags, zwischen
+      denen die Schreibmarke steht. Es sind die einzigen Tags, die die
+      Seite je zeigt, und sie nehmen keinen Raum ein.</para>
+    <para>Der Pfad unter der Leiste endet mit denselben beiden Tags, und
+      der Baum markiert die Stelle zwischen seinen Zeilen.</para>
+    <para>Oft teilen sich mehrere Stellen einen Weißraum. Hinter dem
+      letzten Listenpunkt einer Liste, die einen Abschnitt beendet, liegen
+      das Ende des Absatzes des Listenpunkts, das Ende des Listenpunkts,
+      das Ende der Liste und das Ende des Abschnitts. Die Seite zeigt jede
+      dieser Stellen auf ihrer eigenen Höhe in diesem Weißraum, in der
+      Reihenfolge des Dokuments, und die Breite der Linie sagt Ihnen, wie
+      weit außen Sie sind: Die Linie einer Stelle im Listenpunkt ist so
+      breit wie der Listenpunkt, die Linie einer Stelle im Abschnitt so
+      breit wie der Abschnitt.</para>
+  </section>
+
+  <section xml:id="structure-steps">
+    <title>Sich zwischen Elementen bewegen</title>
+    <para><indexterm><primary>Stellen zwischen Elementen</primary><secondary>sich bewegen</secondary></indexterm>Zwischen Elementen führt eine Pfeiltaste mit jedem Schritt über
+      <emphasis>ein Tag</emphasis>: in das Element hinein, das dort
+      beginnt, oder aus dem Element heraus, das dort endet. Beginnen Sie
+      im Beispiel oben am Ende von <quote>Unpack the archive.</quote> und
+      drücken Sie viermal <keycap>Pfeil rechts</keycap>. Der Pfad endet
+      nacheinander mit:</para>
+    <screen>&lt;/para&gt;‸&lt;itemizedlist&gt;      between the paragraph and the list
+&lt;itemizedlist&gt;‸&lt;listitem&gt;   in the list, before its item
+&lt;listitem&gt;‸&lt;para&gt;          in the item, before its paragraph
+para                         in the text, before "An item."</screen>
+    <para><keycap>Pfeil oben</keycap> und <keycap>Pfeil unten</keycap>
+      gehen auf dieselbe Weise über ein Tag. Führen sie in einen Absatz
+      hinein, so kommt die Schreibmarke in seine erste oder seine letzte
+      Zeile, in dem Abstand von der linken Kante, den eine Folge solcher
+      Schritte beibehält.</para>
+    <para>Zusammen mit der Taste des größeren Schritts
+      (<keycap>Strg</keycap>; auf einem Mac <keycap>Wahl</keycap>) gehen
+      <keycap>Pfeil oben</keycap> und <keycap>Pfeil unten</keycap> über
+      ein ganzes Element: von der Stelle vor der Liste an die
+      Stelle hinter der Liste, ohne hineinzugehen.</para>
+  </section>
+
+  <section xml:id="structure-insert">
+    <title>Ein Element hereinholen</title>
+    <para><indexterm><primary>Elemente</primary><secondary>hereinholen</secondary></indexterm><indexterm><primary>Katalog</primary><secondary>zwischen Elementen</secondary></indexterm>Solange die Schreibmarke zwischen Elementen steht, zeigt eine
+      Karte unter ihr den Katalog dieser Stelle: was das Dokument genau
+      dort zulässt. Sie erscheint von selbst und verschwindet, wenn die
+      Schreibmarke die Stelle verlässt. Ihre Überschrift sagt, wo
+      Sie sind, zum Beispiel
+      <guilabel>between para and itemizedlist</guilabel> (zwischen para
+      und itemizedlist) oder <guilabel>behind para, in listitem</guilabel>
+      (hinter para, in listitem).</para>
+    <para>Die Karte zieht die Tastatur nicht schon dadurch an sich, dass
+      sie erscheint. Die Pfeiltasten bewegen weiter die Schreibmarke, und die
+      Karte folgt. Es gibt drei Wege, aus ihr zu wählen:</para>
+    <itemizedlist>
+      <listitem>
+        <para><emphasis>Tippen Sie den Namen.</emphasis> Text, der
+          zwischen Elementen getippt wird, wird nie Text des Dokuments; er
+          geht in das Feld der Karte und engt die Liste ein. Tippen Sie
+          <userinput>para</userinput> und drücken Sie
+          <keycap>Eingabe</keycap>: Ein Absatz kommt herein, und die
+          Schreibmarke steht in ihm.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Drücken Sie zuerst
+          <keycap>Eingabe</keycap>.</emphasis> Die Tastatur gehört nun dem
+          Feld der Karte. Engen Sie die Liste durch Tippen ein, markieren
+          Sie mit <keycap>Pfeil unten</keycap> und <keycap>Pfeil
+          oben</keycap> einen anderen Namen und drücken Sie noch einmal
+          <keycap>Eingabe</keycap>, um den markierten zu
+          übernehmen.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Klicken Sie auf einen Namen.</emphasis></para>
+      </listitem>
+    </itemizedlist>
+    <para><keycap>Esc</keycap> schickt die Karte weg, bis die Schreibmarke
+      an einer anderen Stelle steht.</para>
+    <para>Alles, was hier gewählt wird, kommt als Ganzes herein (<xref
+      linkend="elements-catalogue-whole"/>), auch ein Element, das Text
+      aufnimmt: Zwischen Elementen gibt es keinen Text, über den es gelegt
+      werden könnte.</para>
+  </section>
+
+  <section xml:id="structure-erase">
+    <title>Ein Element entfernen</title>
+    <para><indexterm><primary>Elemente</primary><secondary>entfernen</secondary></indexterm><indexterm><primary>Elemente</primary><secondary>die als Ganzes kommen und gehen</secondary><see>ganze Elemente</see></indexterm>Zwischen Elementen wirkt die <keycap>Rücktaste</keycap> auf das
+      Element vor der Schreibmarke und <keycap>Entf</keycap> auf das
+      dahinter, in zwei Schritten. Der erste Tastendruck wählt das Element
+      aus, sodass Sie sehen, was verschwinden wird. Der zweite entfernt es
+      mit allem, was darin ist. An einem Element, in dem kein Zeichen
+      steht, lässt sich keine Auswahl zeigen; es verschwindet beim ersten
+      Tastendruck.</para>
+    <para>Auch hier entscheidet der Dokumenttyp. Ein Element, das im
+      Dokument nicht fehlen darf, bleibt, und die Seite sagt, warum. So
+      bleiben der einzige Absatz einer Anmerkung, die etwas enthalten
+      muss, und ein Abschnitt, auf den etwas verweist.</para>
+    <para>Wird ein Element auf diese Weise entfernt, so wird das als
+      eines rückgängig gemacht.</para>
+  </section>
+
+  <section xml:id="structure-select">
+    <title>Ganze Elemente auswählen</title>
+    <para><indexterm><primary>Auswahl</primary><secondary>ganzer Elemente</secondary></indexterm>Text auszuwählen und Elemente auszuwählen sind verschiedene
+      Dinge. Eine Auswahl vom ersten bis zum letzten Zeichen eines
+      Absatzes ist sein Text; das Absatzelement gehört nicht dazu. Um
+      Elemente als Ganzes auszuwählen:</para>
+    <itemizedlist>
+      <listitem>
+        <para>halten Sie zwischen Elementen <keycap>Umschalt</keycap>
+          gedrückt und drücken Sie <keycap>Pfeil unten</keycap> oder
+          <keycap>Pfeil oben</keycap>: Jeder Tastendruck nimmt ein weiteres
+          Element hinzu, eines nach dem anderen;</para>
+      </listitem>
+      <listitem>
+        <para>oder doppelklicken Sie im Baum auf die Zeile eines
+          Elements.</para>
+      </listitem>
+    </itemizedlist>
+    <para>So ausgewählte Elemente können entfernt werden, und sie können
+      in ein neues Element gelegt werden.</para>
+  </section>
+
+  <section xml:id="structure-wrap">
+    <title>Umschließen und Auflösen</title>
+    <para><indexterm significance="preferred"><primary>Umschließen und Auflösen</primary></indexterm><indexterm><primary>Auflösen</primary><see>Umschließen und Auflösen</see></indexterm><firstterm>Umschließen</firstterm> heißt, ein neues Element um
+      Elemente zu legen, die schon da sind: ein <code>note</code> um
+      einen Absatz, einen Abschnitt um einen Absatz und die Liste
+      dahinter.</para>
+    <para>Wählen Sie die Elemente als Ganzes aus. Die Karte unter der
+      Schreibmarke zeigt nun anstelle des Katalogs, was um die Auswahl
+      gelegt werden kann. Ihre Überschrift lautet <guilabel>around
+      para</guilabel> (um para) oder <guilabel>around 2 elements, para to
+      itemizedlist</guilabel> (um 2 Elemente, para bis itemizedlist). Auch
+      diese Liste kommt aus dem Dokumenttyp: Sie enthält jedes Element,
+      das das Dokument an dieser Stelle zulässt und dessen eigener Inhalt
+      zulässt, was Sie ausgewählt haben. Muss das neue Element vor Ihren
+      Elementen etwas enthalten, ist das am Namen zu sehen:
+      <guilabel>sect2 + title</guilabel> ist ein Abschnitt, der mit einem
+      Titel hereinkommt.</para>
+    <para>Wählen Sie einen Namen wie in jedem Katalog. Das Umschließen
+      wird als eines rückgängig gemacht. Nach dem Umschließen steht die
+      Schreibmarke an der ersten Stelle für Text in dem, was mit dem
+      umschließenden Element hereinkam (im Beispiel im neuen Titel); kam
+      nichts mit ihm herein, ist das neue Element ausgewählt.</para>
+    <para><firstterm>Auflösen</firstterm> ist das Umgekehrte: Die Tags
+      eines Elements verschwinden, und was es enthielt, steht nun
+      ausgewählt an seiner Stelle. Das Dokument muss diesen
+      Inhalt an dieser Stelle zulassen. Die Tags eines
+      <code>note</code> können verschwinden und
+      seine Absätze zurücklassen; die Tags eines Abschnitts mit einem
+      Titel können es nicht, weil der Titel dann zwischen Absätzen
+      stünde.</para>
+    <para>Beide Befehle stehen auch in der Karte eines Elements –
+      <guibutton>wrap in …</guibutton> (umschließen mit …) und
+      <guibutton>unwrap</guibutton> (auflösen), siehe
+      <xref linkend="elements-card"/> – und im Menü einer Zeile des
+      Baums, wo sie auf dieses eine Element wirken.</para>
+    <para>Das Umschließen bietet jeweils ein Element an. Was zwei braucht
+      (eine Liste um Absätze besteht aus der Liste und einem Listenpunkt
+      für jeden Absatz), steht nicht in dieser Karte; für Listen
+      nehmen Sie die Listenschaltfläche der Leiste (<xref
+      linkend="blocks-lists"/>).</para>
+  </section>
+
+  <section xml:id="structure-tree">
+    <title>Der Baum</title>
+    <para><indexterm significance="preferred"><primary>Baum</primary></indexterm><indexterm><primary>Struktur</primary><see>Baum</see></indexterm>Die Schaltfläche <guibutton>structure</guibutton> (Struktur)
+      zeigt und verbirgt ein Bedienfeld links von den Seiten: das Dokument
+      als Baum. (Ein Buch mit Stichwörtern kann an dieser Stelle
+      stattdessen sein Stichwortverzeichnis haben; eines der beiden ist zu
+      sehen: <xref linkend="indexing-panel"/>.)</para>
+    <section xml:id="structure-tree-rows">
+      <title>Zeilen</title>
+      <para>Eine Zeile steht für ein Element: Sie zeigt seinen Namen und,
+        in Grau, wie es beginnt. Bei einem Abschnitt ist das seine
+        Überschrift, bei einer Liste ihr erster Listenpunkt, sodass
+        sich der Baum eines Buchs wie
+        sein Inhaltsverzeichnis liest. Das kleine Dreieck vor einem Namen
+        öffnet die Zeile und zeigt die Elemente, die das Element enthält,
+        jeweils eine Ebene. Ein Buch von einem Megabyte besteht im Baum
+        aus einem Dutzend Zeilen, bis Sie eine öffnen.</para>
+      <para>Ein Element, das eine eigene Datei ist, etwa ein Kapitel, das
+        in seiner eigenen Datei liegt, zeigt den Namen der Datei am Ende
+        seiner Zeile (<xref linkend="files-modules"/>).</para>
+      <itemizedlist>
+        <listitem>
+          <para><emphasis>Zeiger über einer Zeile:</emphasis> Der Rahmen
+            des Elements erscheint auf den Seiten, wie bei einem Namen im
+            Pfad.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>Klick:</emphasis> Die Schreibmarke geht in das
+            Element.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>Doppelklick:</emphasis> Das Element wird als
+            Ganzes ausgewählt.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>Die andere Taste:</emphasis> ein Menü für das
+            Element.</para>
+        </listitem>
+      </itemizedlist>
+    </section>
+    <section xml:id="structure-tree-gaps">
+      <title>Zwischen den Zeilen</title>
+      <para><indexterm><primary>Baum</primary><secondary>zwischen den Zeilen</secondary></indexterm><indexterm><primary>Stellen zwischen Elementen</primary><secondary>im Baum</secondary></indexterm>Zwischen den Zeilen eines Elements, das keinen Text aufnimmt,
+        liegen die Stellen zwischen Elementen: vor seinem ersten Element,
+        zwischen zweien, hinter seinem letzten. Bewegen Sie den Zeiger
+        zwischen zwei Zeilen, und eine Linie erscheint; klicken Sie, und
+        die Schreibmarke steht an dieser Stelle. Das ist der direkteste
+        Weg zu sagen: <quote>hier, zwischen diesen beiden</quote>, und die
+        Seite zeigt dann die Stelle und ihren Katalog wie oben
+        beschrieben.</para>
+    </section>
+    <section xml:id="structure-tree-menu">
+      <title>Das Menü einer Zeile</title>
+      <variablelist>
+        <varlistentry>
+          <term><guimenuitem>select</guimenuitem> (auswählen)</term>
+          <listitem>
+            <para><indexterm><primary>Baum</primary><secondary>Menü einer Zeile</secondary></indexterm>Wählt das Element als Ganzes aus.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><guimenuitem>wrap in …</guimenuitem></term>
+          <listitem>
+            <para>Wählt das Element aus und zeigt unter der Schreibmarke
+              auf der Seite, was darum gelegt werden kann.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><guimenuitem>unwrap</guimenuitem></term>
+          <listitem>
+            <para>Nimmt seine Tags weg; was es enthält, bleibt.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><guimenuitem>delete</guimenuitem> (löschen)</term>
+          <listitem>
+            <para>Nimmt das Element mit allem, was darin ist, aus dem
+              Dokument. Das wird als eines rückgängig gemacht. Was im
+              Dokument nicht fehlen darf, bleibt, und die Seite sagt,
+              warum.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+      <para>Darunter hat das Menü die Befehle für Dateien: ein Element
+        wird zu einer eigenen Datei, eine Datei wird in die Datei um sie
+        herum zurückgenommen, eine Datei wird umbenannt, und eine Datei
+        des Verzeichnisses wird in das Dokument geholt. <xref
+        linkend="files-modules"/> erklärt sie.</para>
+    </section>
+    <section xml:id="structure-tree-follows">
+      <title>Der Baum folgt der Schreibmarke</title>
+      <para>Wohin die Schreibmarke auch geht, der Baum öffnet die
+        Elemente, in denen sie liegt, und markiert das, in dem sie steht,
+        oder die Stelle zwischen zwei Zeilen, wenn sie zwischen Elementen
+        steht. Was der Baum geöffnet hat, um der Schreibmarke zu folgen,
+        schließt er wieder, wenn die Schreibmarke es verlassen hat; was
+        Sie selbst geöffnet haben, bleibt offen.</para>
+      <para>Der Baum nimmt keine Tasten an. Die Tastatur bleibt im Text,
+        und Sie müssen nie in die Seite zurückklicken, nachdem Sie den
+        Baum benutzt haben.</para>
+    </section>
+  </section>
+
+  <section xml:id="structure-not">
+    <title>Was es nicht gibt</title>
+    <itemizedlist>
+      <listitem>
+        <para>Ein Klick auf die Seite stellt die Schreibmarke nicht
+          zwischen Elemente. Nehmen Sie die Tasten oder den Baum.</para>
+      </listitem>
+      <listitem>
+        <para>Die Karte unter der Schreibmarke liegt über dem, was die
+          Seite dort zeigt (über den Zeilen oberhalb der Schreibmarke, wenn
+          unter ihr im Fenster kein Platz ist). <keycap>Esc</keycap>
+          schickt sie weg.</para>
+      </listitem>
+      <listitem>
+        <para>Absätze ohne Inhalt nehmen auf der Seite keinen Raum ein,
+          sodass mehrere von ihnen und die Stellen zwischen ihnen auf
+          einer Höhe erscheinen. Der Pfad und der Baum unterscheiden
+          sie.</para>
+      </listitem>
+      <listitem>
+        <para>Von Elementen, die als Ganzes ausgewählt sind, wird der Text
+          kopiert, und kein Befehl fügt ein Element mit seinen Tags ein.
+          Um einen Abschnitt zu verschieben, gibt es noch kein
+          Ausschneiden und Einfügen von Elementen.</para>
+      </listitem>
+      <listitem>
+        <para>Der Baum zeigt nicht, was ausgewählt ist.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+</chapter>

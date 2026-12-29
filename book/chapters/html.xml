@@ -383,6 +383,11 @@ $ dazzle -t sgml-html -V '(define %html-dir% "site")' -V '(define %html-ext%
           next one;</para>
       </listitem>
       <listitem>
+        <para>the switch to the same page in another language, where
+          the document is there in one
+          (<code>%html-alternates%</code>);</para>
+      </listitem>
+      <listitem>
         <para>under its heading, the contents of its own sections
           (<code>%html-page-toc-depth%</code>), which stand beside the
           text where the window is wide.</para>
@@ -419,6 +424,17 @@ tables-index-1.html: "Index – Tide Tables"
   it stands in: Tide Tables &gt; Index
   before it tables-chapter-2.html | above it index.html | behind it - | the
       first index.html | the index -</screen>
+    <para><indexterm><primary>languages</primary></indexterm>A book that is there in two languages has the same IDs in
+      both, so a page has the same name in both, and every page can
+      lead to itself in the other language. You say where the other
+      language lies: for each one what stands before the name of a page
+      there, and which pages are there, <code>(list (list "de" "de/"
+      #t))</code> where all of them are. The switch stands behind the
+      way to the pages around the page and says the name the language
+      has in itself, <quote>Deutsch</quote> on an English page; a page
+      the other language has not has none. Which pages a document has
+      it says itself, in a run that writes nothing else
+      (<code>%html-pages-list%</code>).</para>
   </section>
 
   <section xml:id="html-elements">
@@ -935,7 +951,8 @@ at the foot of every page: &lt;p class="foot-text"&gt;Printed by the harbour
       own, which no element of the document gets: the head of a page is
       <code>header.page-top</code>, the way to the pages around it
       <code>nav.page-steps</code>, the line of the pages it stands in
-      <code>nav.trail</code>. The list of a procedure's steps is
+      <code>nav.trail</code>, the switch between languages
+      <code>nav.languages</code>. The list of a procedure's steps is
       <code>ol.steps</code>. A style sheet written for version 9 of the
       outfit, where the way to the pages around was
       <code>nav.steps</code>, says the new name.</para>
@@ -1051,7 +1068,7 @@ at the head of every page: true</screen>
       is <filename>param.dsl</filename>: the name of a parameter, what
       the file says of it, and the line that defines it, with its
       default. An example holds the list against the file:</para>
-    <screen>html-param.dsl defines 35 parameters in 6 groups; the chapter lists 35 in 6
+    <screen>html-param.dsl defines 37 parameters in 7 groups; the chapter lists 37 in 7
     sections
 defined and not in the chapter: none
 in the chapter and not defined: none
@@ -1276,6 +1293,64 @@ definitions the chapter does not print as the file has them: none</screen>
           <para>A line at the foot of every page, as text;
             <code>#f</code> for none.</para>
           <programlisting language="dsssl">(define %html-foot-text% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="html-param-the-same-pages-in-other-languages">
+    <title>The Same Pages in Other Languages</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%html-alternates%</code><indexterm><primary><code>%html-alternates%</code></primary></indexterm></term>
+        <listitem>
+          <para>The same document in other languages, for the switch
+            from every page to the same page in each of them: a
+            list with an entry for each such language, which
+            says three things --</para>
+          <para>(define <code>%html-alternates%</code> (list (list
+            "de" "de/" <code>#t</code>)))</para>
+          <para>-- the language, as a page says one ("de", "pt-BR");
+            what stands before the file of a page there, said
+            from the directory of THESE pages and ending in a
+            slash ("de/", "../", an address on a server); and
+            the pages that are there: <code>#t</code> where
+            every page of this document is there too, else a
+            list of the files of those that are, each as it is
+            named from the directory of the pages ("index.html",
+            "moon.html", "tides/moon.html" for a page in the
+            directory of a book). The two documents have the
+            same IDs, so a page has the same name in both; a
+            page the other language has not has no switch to it,
+            and a document says which pages it has with
+            <code>%html-pages-list%</code>. A fourth thing where
+            the pages there have another
+            <code>%html-name-suffix%</code> than these – the
+            same book in two languages in ONE directory: (list
+            "de" "" <code>#t</code> ".de"). The switch stands at
+            the head of the page, behind the way to the pages
+            around it, and says the name the language has in
+            itself ("Deutsch": the word "language-name" of its
+            words, the language as it is written here where the
+            stylesheets have none); the head of the page names
+            the same address as a link of the kind alternate.
+            '(): no page has a switch, and no page says anything
+            of another language.</para>
+          <programlisting language="dsssl">(define %html-alternates% '())</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%html-pages-list%</code><indexterm><primary><code>%html-pages-list%</code></primary></indexterm></term>
+        <listitem>
+          <para>Is nothing written but the list of the pages the
+            document has – the name of the file it is written
+            into, in <code>%html-dir%</code>: the file of every
+            page as it is named from the directory of the pages,
+            a line each, in the order a reader goes through
+            them? It is what <code>%html-alternates%</code> of
+            the same document in another language names, made by
+            a run before that of the pages. <code>#f</code>: the
+            pages are written.</para>
+          <programlisting language="dsssl">(define %html-pages-list% #f)</programlisting>
         </listitem>
       </varlistentry>
     </variablelist>

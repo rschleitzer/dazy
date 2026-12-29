@@ -14,6 +14,14 @@
 // there were any has no such file), and the page then shows no entry for
 // them.
 //
+// The handbooks are opened in the language of the BROWSER, where the
+// build has them in it, and in English else. A set in another language
+// may be laid with fewer books than the English one; so the pages the
+// table names are asked for in that language once, when the page begins,
+// and a place whose page is not there leads to the English page. From
+// there on a reader changes the language on the pages themselves: each
+// leads to the same page of the other language.
+//
 // WHERE ONE IS -> WHICH PAGE is said in ONE table, PLACES: the page asks
 // for help where it is -- with the keys in the stylesheet, the pointer on
 // the structure -- and is led to the chapter about that. A value is the ID of an element
@@ -79,6 +87,8 @@ export class Help {
     this.at = base ? `${base}/help/` : 'help/';
     this.languages = [];
     this.language = 'en';
+    // the pages of the table that the language read in has not
+    this.lacking = new Set();
   }
 
   // Whether the build has the handbooks; and the language they are read
@@ -91,14 +101,30 @@ export class Help {
       if (Array.isArray(said?.languages)) this.languages = said.languages.filter(one => typeof one === 'string' && /^[a-z]+$/.test(one));
     } catch { /* no handbooks */ }
     if (!this.languages.includes('en')) this.languages = [];
-    this.language = language_of(wanted, this.languages);
+    const language = language_of(wanted, this.languages), lacking = new Set();
+    // (in another language than English: which pages of the table are
+    // there in it. English has them all -- tests/help.mjs holds that --,
+    // so a browser that reads English asks nothing here.)
+    if (language !== 'en') {
+      const pages = [...new Set(Object.values(PLACES).map(value => value.split('#')[0]))];
+      await Promise.all(pages.map(async page => {
+        try {
+          if ((await fetch(`${this.at}${language}/${page}.html`, { method: 'HEAD', cache: 'no-store' })).ok) return;
+        } catch { /* not there */ }
+        lacking.add(page);
+      }));
+    }
+    this.language = language;
+    this.lacking = lacking;
     return this.languages.length > 0;
   }
 
   // the address of the page for a place of PLACES (the first page for
-  // one that is none)
+  // one that is none): in the language read in, and in English where
+  // that language has no such page
   address(place = 'document') {
     const [page, section] = (PLACES[place] ?? PLACES.document).split('#');
-    return `${this.at}${this.language === 'en' ? '' : `${this.language}/`}${page}.html${section ? `#${section}` : ''}`;
+    const directory = this.language === 'en' || this.lacking.has(page) ? '' : `${this.language}/`;
+    return `${this.at}${directory}${page}.html${section ? `#${section}` : ''}`;
   }
 }

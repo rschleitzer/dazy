@@ -133,6 +133,9 @@ try {
     // link leads where they are when it is followed)
     entry.addEventListener('mousedown', event => event.preventDefault());
     entry.addEventListener('click', () => { entry.href = help_here(); });
+    // (and until it is followed, to the first page in the language read
+    // in: what the browser's own means open, which ask for no click)
+    entry.href = help.address();
     entry.hidden = false;
     help_at_start();
     window.addEventListener('keydown', event => {

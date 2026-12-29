@@ -1,0 +1,646 @@
+<chapter xml:id="parameters">
+  <title>Die Parameter der Stylesheets</title>
+  <para><indexterm significance="preferred"><primary>Parameter</primary></indexterm>Das meiste, was ein Verlag am Aussehen eines DocBook-Buchs
+    ändern will, ist ein Parameter der Stylesheets: das Papierformat und
+    die Ränder, die Schriften und ihre Größen, ob Abschnitte nummeriert
+    sind, was das Inhaltsverzeichnis aufführt. Die dazy-Stylesheets für
+    DocBook führen all das in einer einzigen Datei,
+    <filename>param.dsl</filename>, jeweils als Name mit einem Wert. Dieses
+    Kapitel zeigt, wo ein Parameter geändert wird, führt jeden einzelnen
+    so auf, wie diese Datei ihn hat, und geht dann durch, was von einem
+    Buch am häufigsten verlangt wird: was gezeigt wird, während es
+    geschrieben wird, wie seine Seiten nummeriert sind, was auf einer
+    Seite zusammenbleibt, Unterlegungen und Rahmen, Text in Spalten, das
+    Stichwortverzeichnis, die Fußnoten und Wörter, die am Ende einer
+    Zeile getrennt werden.</para>
+  <para>Die Liste in diesem Kapitel und die Zeilen der Ausgaben sind
+    nicht in das Buch getippt. Die Liste wird
+    <filename>param.dsl</filename> entnommen, wenn das Kapitel erzeugt
+    wird, und jede Ausgabe zeigt, was ein Beispiel bei seinem letzten Lauf
+    geliefert hat (<filename>book/examples/14-parameters</filename> im
+    Repository); die Beispiele laufen mit den Tests des Editors erneut
+    und melden es, wenn sich eine Vorgabe geändert hat. Eine Zeile
+    einer Ausgabe, die länger ist, als die Seite breit ist, wird in der
+    nächsten Zeile fortgesetzt, weiter eingerückt. Eine Seite wird in diesen
+    Ausgaben nach der Zahl benannt, die in ihrer Fußzeile steht, nicht
+    nach ihrer Stelle im Buch.</para>
+
+  <section xml:id="parameters-guide">
+    <title>Ein Hafenführer zum Ausprobieren</title>
+    <para><indexterm><primary>Beispiele dieses Buchs</primary><secondary>Hafenführer</secondary></indexterm>Die Beispiele dieses und des nächsten Kapitels setzen ein
+      kleines Buch, einen Hafenführer mit einem einzigen Kapitel. Er hat
+      ein wenig von allem, woran man einen Parameter sieht: eine Fußnote,
+      eine Bemerkung, ein Stichwort, eine Annotation, einen Verweis, einen
+      Link, eine Abbildung, einen Abschnitt, ein Listing, eine Anmerkung
+      und zwei Kastentexte.</para>
+    <programlisting language="xml">@@file 14-parameters/guide/guide.xml@@</programlisting>
+    <para>Sein Verzeichnis enthält neben <filename>guide.xml</filename>
+      und dem Bild eine Kopie der Ausstattung für DocBook in
+      <filename>docbook/</filename> (<xref linkend="outfit"/>): den
+      Dokumenttyp, den der Hafenführer in seiner zweiten Zeile nennt, und
+      die Stylesheets in <filename>docbook/dsssl/</filename>, mit
+      <filename>dazy.dsl</filename> als Hauptdatei. Werden die Seiten
+      mit dieser Datei gesetzt, wie sie ist, sagen sie dies über
+      sich:</para>
+    <screen>@@wexp 14-parameters/defaults.out@@</screen>
+    <para><indexterm><primary>Papierformat und Ränder</primary></indexterm>Das sind die Vorgaben in Kürze: A4 mit Rändern von 25
+      Millimetern, ein Text von 10,5 Punkt, dessen Zeilen 1,3
+      Schriftgrößen auseinanderstehen, Kapitel, die
+      <quote>Chapter</quote> heißen und nummeriert sind, Abschnitte, die
+      innerhalb ihres Kapitels nummeriert sind, Abbildungen ebenso,
+      Verweise in einem dunklen Blau. Die Seiten vor dem ersten Kapitel
+      sind mit i, ii nummeriert; das Kapitel beginnt auf der dritten
+      Seite des Buchs, und diese trägt die Zahl 1 (<xref
+      linkend="parameters-numbers"/>).</para>
+    <note>
+      <para>Die Schriftschnitte, die diese Ausgaben nennen –
+        Times-Roman, Helvetica-Bold und Courier –, sind Standardschriften
+        eines PDF. Mit ihnen werden die Beispiele gesetzt, damit sie auf
+        jedem Rechner dieselben Zahlen liefern. Die Anwendung setzt mit
+        den Schriften Ihres Rechners, die die Parameter nennen (<xref
+        linkend="files-fonts"/>).</para>
+    </note>
+  </section>
+
+  <section xml:id="parameters-where">
+    <title>Wo ein Parameter festgelegt wird</title>
+    <para><indexterm><primary>Parameter</primary><secondary>wo einer festgelegt wird</secondary></indexterm>Ein Parameter wird nie in <filename>param.dsl</filename>
+      geändert. Diese Datei gehört der Ausstattung, und eine geänderte
+      Kopie der Ausstattung wird durch keine neuere ersetzt (<xref
+      linkend="outfit-changed"/>). Geändert wird ein Parameter in einem
+      eigenen Stylesheet, das die dazy-Stylesheets verwendet und neu bestimmt,
+      was es anders haben will. Ein solches Stylesheet kann sehr
+      klein sein. Dies ist <filename>house.dsl</filename>, neben dem
+      Hafenführer:</para>
+    <programlisting language="dsssl">@@file 14-parameters/guide/house.dsl@@</programlisting>
+    <para>Die ersten sechs Zeilen und die letzten vier sind immer
+      dieselben. Sie nennen die Hauptdatei der dazy-Stylesheets, sagen,
+      dass dieses Stylesheet deren Spezifikation verwendet, und sagen, wo
+      diese Spezifikation liegt. Dazwischen steht das Ihre: hier neun
+      Parameter, jeder mit
+      <code>(define <replaceable>Name</replaceable> <replaceable>Wert</replaceable>)</code>
+      neu definiert. Eine Zeile, die mit einem Semikolon beginnt, ist ein
+      Kommentar.</para>
+    <para>Das Verzeichnis wird dann mit <filename>house.dsl</filename>
+      gesetzt und nicht mehr mit
+      <filename>docbook/dsssl/dazy.dsl</filename>: Das Verzeichnis nennt
+      Ihr Stylesheet in seinen Einstellungen (<xref
+      linkend="start-settings"/>), oder Sie wählen es, wenn die
+      Anwendung fragt. Derselbe Hafenführer sagt nun:</para>
+    <screen>@@wexp 14-parameters/house.out@@</screen>
+    <para>Drei Dinge in dieser Ausgabe lohnen einen Blick.</para>
+    <itemizedlist>
+      <listitem>
+        <para>Ein Parameter, der aus einem anderen berechnet wird, folgt
+          ihm. <filename>house.dsl</filename> nennt das Papier und zwei
+          Ränder; die Breite des Textes, die
+          <filename>param.dsl</filename> aus dem Papier und den Rändern
+          berechnet, beträgt 112 Millimeter, ohne dass sie erwähnt worden
+          wäre. Dasselbe gilt für die Größe des Textes: Die
+          Überschriften, das Listing und der Abstand der Zeilen sind alle
+          in Schriftgrößen des Textes angegeben und sind mit ihr kleiner
+          geworden.</para>
+      </listitem>
+      <listitem>
+        <para>Eine Länge wird mit ihrer Einheit und ohne Leerzeichen
+          geschrieben: <code>18mm</code>, <code>9.5pt</code>,
+          <code>2em</code>, <code>8.5in</code>. Der Name einer Schrift
+          oder eines Papiers ist eine Zeichenkette zwischen doppelten
+          Anführungszeichen. <code>#t</code> heißt ja und <code>#f</code>
+          heißt nein. Ein Wort mit einem Hochkomma davor, wie
+          <code>'start</code>, ist einer von wenigen festen Werten.</para>
+      </listitem>
+      <listitem>
+        <para><indexterm><primary>Parameter</primary><secondary>falsch geschrieben</secondary></indexterm>Die Satzmaschine meldet nichts zu einem Parameter, den sie
+          nicht kennt. Ein falsch geschriebener Name,
+          <code>%bf-sise%</code>, ist schlicht ein eigener Name, den
+          nichts verwendet, und die Seiten bleiben, wie sie waren. Das
+          Stylesheet neben seinen Seiten sagt es dort, wo es die Datei
+          zeigt (<xref linkend="adapting-pages"/>).</para>
+      </listitem>
+    </itemizedlist>
+    <section xml:id="parameters-once">
+      <title>Für einen Lauf</title>
+      <para><indexterm><primary>Parameter</primary><secondary>für einen Lauf</secondary></indexterm><indexterm><primary>PDF</primary></indexterm>Wird die Satzmaschine von einer Kommandozeile aus gestartet,
+        um in einem Skript ein PDF zu schreiben, kann ein Parameter für
+        diesen einen Lauf mit <option>-V</option> und der Definition
+        angegeben werden. Das Beispiel startet sie für den Hafenführer
+        ohne Angabe, mit einem anderen Papier, für beidseitigen Druck
+        und mit zwei Definitionen:</para>
+      <screen>@@wexp 14-parameters/one-run.out@@</screen>
+      <para>Die Seitenzahl wandert an die Außenkante einer rechten
+        Seite, wenn das Buch beidseitig gedruckt wird. Die Anwendung hat
+        einen einzigen solchen Schalter für eine einzelne Arbeitssitzung,
+        nämlich den, der die Stichwörter dort zeigt, wo sie stehen (<xref
+        linkend="indexing-shown"/>). Für alles andere werden ihre Seiten
+        mit dem Stylesheet des Verzeichnisses gesetzt und mit nichts
+        sonst.</para>
+    </section>
+  </section>
+
+  <section xml:id="parameters-list">
+    <title>Die Parameter</title>
+    <para><indexterm class="startofrange" xml:id="ix.paramlist"><primary>Parameter</primary><secondary>Liste</secondary></indexterm><indexterm zone="param-pages"><primary>Papierformat und Ränder</primary></indexterm><indexterm zone="param-pages"><primary>Kopf- und Fußzeilen</primary></indexterm><indexterm><primary>Ränder</primary><see>Papierformat und Ränder</see></indexterm><indexterm zone="param-type"><primary>Schriften</primary><secondary>Parameter</secondary></indexterm><indexterm zone="param-spacing-and-indents"><primary>Einzüge und Abstände</primary></indexterm><indexterm zone="param-headings-and-titles"><primary>Überschriften</primary><secondary>Parameter</secondary></indexterm><indexterm zone="param-labels-and-numbers"><primary>Nummerierung von Abschnitten und Abbildungen</primary></indexterm><indexterm zone="param-title-pages"><primary>Titelseite</primary></indexterm><indexterm zone="param-contents-and-lists-of-titles"><primary>Inhaltsverzeichnis</primary><secondary>Parameter</secondary></indexterm><indexterm zone="param-formal-objects"><primary>Abbildungen</primary></indexterm><indexterm zone="param-lists"><primary>Listen</primary><secondary>Parameter</secondary></indexterm><indexterm zone="param-listings"><primary>Listings</primary><secondary>Parameter</secondary></indexterm><indexterm zone="param-synopses-and-reference-pages"><primary>Referenzseiten</primary></indexterm><indexterm zone="param-bibliographies-and-glossaries"><primary>Literaturverzeichnisse und Glossare</primary></indexterm><indexterm zone="param-links"><primary>Links</primary><secondary>Parameter</secondary></indexterm><indexterm zone="param-language"><primary>Sprachen</primary></indexterm><indexterm zone="param-pictures"><primary>Bilder</primary></indexterm><indexterm zone="param-what-stays-together"><primary>Seitenumbrüche</primary></indexterm><indexterm zone="param-frames-and-shades"><primary>Rahmen</primary><secondary>und Unterlegungen um Blöcke</secondary></indexterm><indexterm zone="param-formal-objects param-tables"><primary>Tabellen</primary><secondary>Parameter</secondary></indexterm><indexterm zone="param-admonitions"><primary>Anmerkungen und Warnungen</primary></indexterm><indexterm zone="param-what-is-in-a-document-for-whoever-writes-it"><primary>Bemerkungen und Annotationen</primary></indexterm>Was folgt, ist <filename>param.dsl</filename> selbst, Gruppe für
+      Gruppe: der Name eines Parameters, was die Datei über ihn sagt, und
+      die Zeile, die ihn definiert, mit seiner Vorgabe. Um einen zu
+      ändern, kopieren Sie seine Zeile in Ihr eigenes Stylesheet und
+      geben ihm einen anderen Wert.</para>
+    <para>Die Liste ist vollständig. Ein Beispiel liest
+      <filename>param.dsl</filename> dort, wo die Stylesheets liegen, und
+      dieses Kapitel, wie es erzeugt wurde, und meldet, wie viele
+      Parameter die Datei definiert und ob jeder hier seinen Eintrag
+      hat:</para>
+    <screen>@@wexp 14-parameters/every.out@@</screen>
+@@parameters param@@
+  </section>
+
+  <section xml:id="parameters-shown">
+    <title>Was gezeigt wird, während Sie schreiben</title>
+    <para><indexterm class="endofrange" startref="ix.paramlist"/><indexterm><primary>Bemerkungen und Annotationen</primary></indexterm><indexterm><primary>Stichwörter</primary><secondary>gezeigt, wo sie stehen</secondary></indexterm>In einem Dokument steht manches, was für die bestimmt ist, die
+      es schreiben, und nicht für die, die das Buch lesen: eine Bemerkung an
+      sich selbst, eine Annotation zu einem Absatz, die Stichwörter,
+      unter denen eine Textstelle in ein Stichwortverzeichnis eingeordnet
+      werden soll. Für jedes davon gibt es einen Schalter, und ein
+      weiterer entscheidet, ob eine Abbildung ihren Titel unter sich oder
+      über sich hat. Das Beispiel setzt den Hafenführer zuerst mit jedem
+      Schalter, wie <filename>param.dsl</filename> ihn hat, und dann mit
+      jedem umgekehrt definiert:</para>
+    <screen>@@wlines 14-parameters/shown.out 1 10@@</screen>
+    <para>Eine Bemerkung und eine Annotation stehen von Haus aus auf der
+      Seite, kursiv; ein Stichwort nicht, und wenn es eingeschaltet ist,
+      steht es in seiner Zeile, klein und zwischen Winkelzeichen, an
+      der Stelle, auf die das Stichwortverzeichnis zeigt (<xref
+      linkend="parameters-index"/>). Für die Stichwörter hat die
+      Anwendung einen eigenen Schalter, der die Seiten auf dem Bildschirm
+      ändert und kein Stylesheet (<xref linkend="indexing-shown"/>). Der
+      Text eines Links ist im PDF so oder so ein Link;
+      <code>%show-ulinks%</code> druckt die Adresse dahinter, für alle,
+      die auf Papier lesen.</para>
+    <para><indexterm><primary>Abbildungen</primary></indexterm>Der Titel einer Abbildung steht unter dem Bild, wie eine
+      Bildunterschrift, obwohl er im Dokument zuerst steht. Für den
+      Editor folgt daraus eines, was man wissen muss: Bei einer Abbildung
+      ist die Reihenfolge auf der Seite nicht die des Dokuments, und die Stelle
+      <emphasis>vor</emphasis> dem Titel (<xref
+      linkend="structure-places"/>) findet sich hinter dem Bild. Eine
+      Tabelle und ein Beispiel haben ihre Titel über sich.</para>
+    <section xml:id="parameters-hidden">
+      <title>Was ein Schalter verbirgt, steht weiterhin im Dokument</title>
+      <para><indexterm><primary>verborgene Elemente</primary></indexterm>Was ausgeschaltet wird, verschwindet von der Seite, nicht aus
+        der Datei. Der Editor kann die Schreibmarke weiterhin hineinstellen,
+        vom Baum aus, mit den Pfeiltasten oder durch eine Suche, und was
+        dort getippt wird, steht im Dokument; nur ist nichts davon zu
+        sehen:</para>
+      <screen>@@wlines 14-parameters/shown.out 11 16@@</screen>
+      <para><indexterm><primary>Stichwörter</primary><secondary>ganz, solange nicht gezeigt</secondary></indexterm><indexterm><primary>ganze Elemente</primary></indexterm>So verhält sich der Editor, wie ihn eine eigene Seite bekommt.
+        Die Anwendung tut für Stichwörter noch etwas mehr, weil es viele
+        sind und niemand
+        versehentlich in eines tippen will: Sie fragt die Seiten nach
+        jedem Setzen, und ein Stichwort, von dem die Seiten an seiner
+        Stelle nichts zeigen, kommt und geht als Ganzes. Die Pfeiltasten
+        überqueren es in einem Schritt, und was immer die Schreibmarke
+        in das Stichwort schickt, stellt sie dahinter: Nichts auf der Seite würde
+        zeigen, dass es ausgewählt ist, und der nächste Tastendruck würde
+        es entfernen. Ist das Stichwort eingeschaltet, hat jeder seiner
+        Teile eine Stelle auf der Seite und ist Text wie jeder
+        andere:</para>
+      <screen>@@wlines 14-parameters/shown.out 17 18@@</screen>
+      <para>Die Griffe sagen, welche Elemente so behandelt werden (<xref
+        linkend="handles-whole"/>).</para>
+      <para>Lassen Sie diese Schalter also eingeschaltet, solange das Buch
+        geschrieben wird, und stellen Sie sie in dem Stylesheet, mit dem
+        ein Buch hinausgeht, auf <code>#f</code>. Zwei Stylesheets über
+        den dazy-Stylesheets, eines zum Schreiben und eines für den
+        Druck, unterscheiden sich in drei Zeilen.</para>
+    </section>
+  </section>
+
+  <section xml:id="parameters-numbers">
+    <title>Wie die Seiten nummeriert werden</title>
+    <para><indexterm significance="preferred"><primary>Seitenzahlen</primary></indexterm>Eine Seite hat ihre Seitenzahl in ihrer Fußzeile. Die Seiten vor dem
+      Text – die Titelseite, das Inhaltsverzeichnis und ein Vorwort –
+      sind mit i, ii, iii nummeriert. Das erste Kapitel beginnt bei 1,
+      und von dort wird durch die Kapitel und die Anhänge bis zum Ende
+      des Buchs weitergezählt. In einem Buch, das Teile hat, ist es die
+      Seite des ersten Teils, die bei 1 beginnt. Das Beispiel gibt dem
+      Hafenführer ein Vorwort, macht sein Kapitel länger als eine Seite
+      und stellt ein zweites Kapitel und einen Anhang dahinter:</para>
+    <screen>@@wexp 14-parameters/numbers.out@@</screen>
+    <para><indexterm significance="preferred"><primary><code>%page-numbers-begin-with-text%</code></primary></indexterm>Das Inhaltsverzeichnis nennt eine Seite so, wie sie nummeriert
+      ist; ein Leser findet sie also anhand der Zahl in ihrer Fußzeile.
+      Ist <code>%page-numbers-begin-with-text%</code> mit <code>#f</code>
+      definiert, nennt eine Seite stattdessen ihre Stelle im Buch, und
+      das erste Kapitel beginnt bei 4 hinter iii. Das ist die
+      Nummerierung für ein Buch, dessen Seiten von seinem ersten Blatt
+      an gezählt werden, und sie ist die richtige Wahl für eine
+      Satzmaschine, die hinter einem Kapitel nicht weiterzählt (<xref
+      linkend="pages-older"/>).</para>
+    <para><indexterm significance="preferred"><primary><code>%page-number-restart%</code></primary></indexterm>Mit <code>%page-number-restart%</code> beginnen jedes Kapitel
+      und jeder Anhang wieder bei 1. Bei einem Vorwort beginnt die
+      Zählung nicht neu: Es führt die der Seiten vor ihm fort, sodass keine
+      zwei Seiten vor dem Text dieselbe Zahl haben. Das
+      Inhaltsverzeichnis nennt dann mehrere Seiten 1, wie die letzten
+      Zeilen der Ausgabe zeigen: Mit solchen Zahlen findet man eine
+      Seite nur zusammen mit dem Namen ihres Kapitels, der von der
+      zweiten Seite eines Kapitels an in der Kopfzeile einer Seite
+      steht. Die Zahl selbst steht in der Mitte der Fußzeile, und an der
+      Außenkante, wenn ein Buch beidseitig gedruckt wird (<xref
+      linkend="parameters-once"/>).</para>
+  </section>
+
+  <section xml:id="parameters-together">
+    <title>Was auf einer Seite zusammenbleibt</title>
+    <para><indexterm significance="preferred" class="startofrange" xml:id="ix.together"><primary>Seitenumbrüche</primary></indexterm><indexterm><primary>Überschriften</primary><secondary>mit dem zusammengehalten, was folgt</secondary></indexterm><indexterm significance="preferred"><primary><code>%verbatim-min-lines%</code></primary></indexterm>Die Satzmaschine beendet eine Seite, wenn sie voll ist, und die
+      Stylesheets sagen, was dort nicht auseinandergerissen werden darf.
+      Eine Überschrift ist nie die letzte Zeile ihrer Seite: Sie geht mit dem,
+      was ihr folgt, auf die nächste, und ebenso der Titel über einer
+      Tabelle oder einem Beispiel. Eine Abbildung wird nicht geteilt und
+      hat ihren Titel auf ihrer Seite. Ein Absatz, der mit einem
+      Doppelpunkt endet, bleibt bei dem, was er ankündigt. Und ein
+      Listing wird nicht an jeder beliebigen Zeile geteilt: Am Fuß einer
+      Seite und am Kopf der nächsten stehen nicht weniger Zeilen, als
+      <code>%verbatim-min-lines%</code> angibt. Das Beispiel legt
+      einzeilige Absätze vor ein Listing, vor einen Absatz mit
+      Doppelpunkt, vor den Abschnitt des Hafenführers und vor dessen
+      Abbildung, jedes Mal einen mehr, sodass jedes von ihnen dreißigmal
+      am Fuß der ersten Seite des Kapitels zu stehen kommt, jedes Mal
+      eine Zeile tiefer:</para>
+    <screen>@@wexp 14-parameters/together.out@@</screen>
+    <para><indexterm><primary>Listings</primary><secondary>am Fuß einer Seite geteilt</secondary></indexterm>Die ersten Zeilen handeln von einem Listing. Mit mindestens
+      drei Zeilen vor und hinter dem Seitenumbruch kann ein Listing von
+      fünf Zeilen nicht geteilt werden: Fasst der Rest einer Seite es
+      nicht, steht es am Anfang der nächsten. Eines von sechs Zeilen wird nur auf
+      eine Weise geteilt, drei und drei. Ein längeres wird geteilt, wo
+      die Seite endet, es sei denn, dabei blieben eine oder zwei Zeilen
+      allein. Blieben sie am Fuß allein, steht das Listing am Anfang der
+      nächsten Seite, und blieben sie am Kopf allein, gehen eine oder zwei Zeilen
+      mehr mit ihnen hinüber. Ist der Parameter mit <code>#f</code>
+      definiert, wird ein Listing an jeder beliebigen Zeile geteilt, und
+      die Ausgabe hat eine einzelne Zeile am Kopf einer Seite.</para>
+    <para><indexterm significance="preferred"><primary><code>%verbatim-keep-lines%</code></primary></indexterm><code>%verbatim-keep-lines%</code> ist der zweite Parameter
+      eines Listings, und er ist von Haus aus ausgeschaltet. Mit einer
+      Zahl steht ein Listing mit höchstens so vielen Zeilen ganz auf
+      einer Seite, wie lang der Rest seiner Seite auch ist.
+      Zusammenhalten kostet Raum: Die Zeilen, die ein zusammengehaltenes
+      Listing auf der ersten Seite gehabt hätte, bleiben dort leer. Je
+      größer die Zahl, desto mehr Raum bleibt am Fuß der Seiten frei,
+      und in einem Buch mit vielen Listings kostet eine große Zahl
+      Seiten. Gezählt werden dafür die Zeilen des Dokuments: Eine Zeile,
+      die länger ist, als der Text breit ist, und in der nächsten
+      weitergeht (<xref linkend="parameters-wrapped"/>), wird einmal
+      gezählt.</para>
+    <para><indexterm><primary>Absätze</primary><secondary>mit dem zusammengehalten, was sie ankündigen</secondary></indexterm><indexterm significance="preferred"><primary><code>%lead-in-colon%</code></primary></indexterm>Die Zeilen in der Mitte handeln von dem Absatz, der etwas
+      ankündigt. Einer, der mit einem Doppelpunkt endet, bleibt auf der
+      Seite mit dem Listing, der Liste, der Abbildung, der Tabelle oder
+      dem Beispiel hinter ihm (<code>%lead-in-colon%</code>), und ein
+      Absatz vor einer Formel tut das, womit auch immer er endet. An
+      keiner der dreißig Stellen ist der Absatz des Beispiels die letzte
+      Zeile seiner Seite, während sein Listing am Kopf der nächsten steht,
+      und die Ausgabe nennt die Stelle, die man sich ansehen sollte: Die Seite
+      hatte Raum für den Absatz, und er ging mit dem Listing auf die
+      nächste Seite. Ist der Parameter mit <code>#f</code> definiert,
+      bleibt er dreimal zurück.</para>
+    <para><indexterm significance="preferred"><primary><code>%lead-in-max-length%</code></primary></indexterm>Die Satzmaschine nimmt einen zusammengehaltenen Absatz ganz
+      mit, nicht nur seine letzten Zeilen. Deshalb richtet sich die Regel
+      nach dem Doppelpunkt und gilt nicht für jeden Absatz vor einem
+      Listing: Ein langer Absatz, der auf die nächste Seite mitgenommen wird,
+      lässt am Fuß seiner eigenen ebenso viel Raum frei. Ein Absatz, der
+      etwas ohne Doppelpunkt ankündigt, kann anhand seiner Länge hinzugenommen
+      werden: <code>%lead-in-max-length%</code>, von Haus aus
+      ausgeschaltet, ist eine Zahl von Zeichen, und ein Absatz mit
+      höchstens so vielen bleibt bei dem, was ihm folgt, wie die letzten
+      beiden Zeilen über Absätze zeigen. In einem Fall gilt das nicht.
+      Ein Listing mit Nummern oder Marken daneben ist eine Tabellenzeile
+      (<xref linkend="parameters-numbered"/>), und wenn es länger
+      ist als der Rest der Seite, kann der Absatz davor
+      zurückbleiben.</para>
+    <para>Die Überschrift und die Abbildung haben keinen Parameter: Sie
+      werden immer zusammengehalten. Einen Parameter gibt es noch für
+      etwas anderes: Eine Referenzseite, die kürzer als eine Seite ist,
+      bleibt auf einer einzigen (<code>%refentry-keep%</code>).</para>
+    <para>Für das Bearbeiten heißt das, dass ein Tastendruck mehr als
+      eine Zeile bewegen kann. Eine Zeile, die über einem kurzen Listing
+      am Fuß einer Seite getippt wird, bringt das ganze Listing auf die
+      nächste Seite und mit ihm den Absatz, der es ankündigt; eine
+      Zeile, die entfernt wird, bringt beide zurück<indexterm class="endofrange" startref="ix.together"/> (<xref
+      linkend="pages-breaks"/>).</para>
+    <section xml:id="parameters-numbered">
+      <title>Ein Listing, das länger ist als eine Seite</title>
+      <para><indexterm><primary>Listings</primary><secondary>länger als eine Seite, mit nummerierten Zeilen</secondary></indexterm>Ein Listing mit mehr Zeilen, als eine Seite fasst, wird
+        geteilt, was auch immer die Parameter sagen. Sind seine Zeilen
+        nummeriert – durch <code>linenumbering="numbered"</code> am
+        Listing oder durch einen der Parameter, die alle Listings einer
+        Art nummerieren –, bilden die Nummern eine eigene Spalte neben
+        dem Listing, und die Satzmaschine teilt beide zusammen. Jede
+        Seite hat die Nummern ihrer eigenen Zeilen:</para>
+      <screen>@@wexp 14-parameters/numbered.out@@</screen>
+      <para><indexterm significance="preferred"><primary><code>%linenumber-max-lines%</code></primary></indexterm>Die Marken der Callouts eines Listings stehen auf dieselbe
+        Weise in einer Spalte rechts von ihm und werden mit ihm geteilt.
+        <code>%linenumber-max-lines%</code> ist für eine Satzmaschine
+        gedacht, die ein solches Listing nicht teilt: Eines mit mehr
+        Zeilen, als der Parameter angibt, wird ohne seine Nummern und
+        Marken gesetzt, wie die Mitte der Ausgabe zeigt.</para>
+    </section>
+    <section xml:id="parameters-wrapped">
+      <title>Eine Zeile, die länger ist, als der Text breit ist</title>
+      <para><indexterm><primary>Listings</primary><secondary>Zeile, die länger ist, als der Text breit ist</secondary></indexterm><indexterm significance="preferred"><primary><code>%verbatim-wrap%</code></primary></indexterm>Ein Listing behält seine Zeilen, und eine seiner Zeilen kann
+        länger sein als eine Zeile der Seite. Von Haus aus wird eine
+        solche Zeile umbrochen, wo der Text endet
+        (<code>%verbatim-wrap%</code>), und zweierlei zeigt an, dass sie
+        umbrochen wurde: ein Zeichen am Ende dessen, was umbrochen wurde
+        (<code>%verbatim-wrap-char%</code>), und der Rest der Zeile, der
+        um zwei Zeichen eingezogen ist
+        (<code>%verbatim-wrap-indent%</code>). Eine Zeile, die endet, wo
+        das Dokument sie beendet, hat keines von beiden; so lassen sich
+        die beiden unterscheiden. Das Beispiel gibt dem Hafenführer ein
+        Listing von drei Zeilen, deren zweite viel zu lang ist, und fragt
+        die Seite, was daraus geworden ist:</para>
+      <screen>@@wexp 14-parameters/wrapped.out@@</screen>
+      <para>Das Zeichen ist ein Nicht-Zeichen, ¬. Jede Schrift hat es,
+        auch die Standardschriften eines PDF, und keine Sprache, in der
+        ein Listing geschrieben ist, verwendet es; niemand hält es also
+        für einen Teil der Zeile. Andere Zeichen wurden erwogen. Ein
+        umgekehrter Schrägstrich, den der dritte Fall des Beispiels
+        definiert, ist für eine Shell das Zeichen, dass eine Zeile
+        weitergeht, und überall außer in einer Shell würde er als Teil
+        des Textes gelesen. Einen Pfeil, der umkehrt
+        (<code>#\U-21A9</code>), haben nur wenige
+        Schreibmaschinenschriften, und die Satzmaschine nimmt ihn aus
+        irgendeiner anderen Schrift des Rechners, die ihn hat.
+        Mit <code>#f</code> wird kein Zeichen gesetzt. Der Einzug wird in Zeichen
+        des Listings gezählt, und mit <code>#f</code> beginnt der Rest
+        dort, wo die Zeilen beginnen. Das Zeichen und der Einzug gehören
+        der Seite: Keines von beiden steht im Dokument, und keines wird
+        mit der Zeile kopiert.</para>
+      <para>So werden ein <code>screen</code>, ein
+        <code>programlisting</code>, ein <code>synopsis</code> und ein
+        <code>literallayout</code> gesetzt. Ist
+        <code>%verbatim-wrap%</code> mit <code>#f</code> definiert, läuft
+        eine lange Zeile über den Rand und aus der Seite hinaus. Und ein
+        Listing mit Nummern oder den Marken von Callouts daneben wird nie
+        umbrochen: Diese stehen an den Zeilen des Dokuments, und ein
+        Stylesheet weiß nicht, mit welcher Zeile der Seite eine Zeile
+        des Dokuments beginnt. Auch seine lange Zeile läuft über den Rand, wie das
+        Ende der Ausgabe zeigt; ein nummeriertes Listing braucht also
+        Zeilen, die passen. Eine ältere Satzmaschine nimmt beide
+        Parameter an und tut nichts mit ihnen: Die Zeile wird umbrochen,
+        hat kein Zeichen und geht am Rand weiter (<xref
+        linkend="pages-older"/>).</para>
+      <para>Dieses Buch ist so gesetzt. Die erste solche Zeile darin ist
+        die, mit der das Programm installiert wird (<xref
+        linkend="start-program"/>).</para>
+    </section>
+  </section>
+
+  <section xml:id="parameters-frames">
+    <title>Eine Unterlegung und Rahmen</title>
+    <para><indexterm><primary>Rahmen</primary><secondary>und Unterlegungen um Blöcke</secondary></indexterm><indexterm><primary>Listings</primary><secondary>Unterlegung</secondary></indexterm><indexterm><primary>Kastentexte</primary></indexterm><indexterm><primary>Anmerkungen und Warnungen</primary></indexterm>Drei Schalter zeichnen etwas hinter einen Block oder um ihn
+      herum, und alle drei sind von Haus aus ausgeschaltet.
+      <code>%shade-verbatim%</code> legt eine Unterlegung hinter ein
+      Listing. <code>%sidebar-frame%</code> legt einen Rahmen um einen
+      Kastentext, der sonst zwischen zwei feinen Linien steht.
+      <code>%admon-frame%</code> legt einen um eine Anmerkung, einen Tipp
+      und eine wichtige Bemerkung; eine Mahnung zur Vorsicht, eine
+      Warnung und eine Gefahrenwarnung, die sonst zwischen zwei
+      kräftigeren Linien stehen, bekommen einen doppelt so dicken
+      Rahmen. Das Beispiel gibt dem Hafenführer hinter seiner Anmerkung
+      eine Warnung und fragt die Seiten, was jeweils um die Zeilen
+      gezeichnet ist:</para>
+    <screen>@@wexp 14-parameters/frames.out@@</screen>
+    <para>Die Farbe der Unterlegung wird wie die eines Links mit drei
+      Zahlen von 0 bis 1 angegeben, für Rot, Grün und Blau.
+      <code>%frame-thickness%</code> ist die Dicke der Rahmen, und
+      <code>%frame-margin%</code> der Abstand zwischen einem Rahmen oder
+      der Kante einer Unterlegung und dem, was darin steht. Der Text in
+      einem Rahmen behält die Einzüge, die er ohne Rahmen hat; deshalb
+      steht der Text des Kastentexts weiter innen, als dieser Abstand
+      angibt, und zwischen dem Text der Anmerkung und dem Rahmen steht
+      das Wort <quote>Note</quote>. Ein Rahmen und eine Unterlegung gehen
+      mit dem, was in ihnen steht, von Seite zu Seite weiter.</para>
+    <para>Auch ein Listing, dessen Zeilen nummeriert sind oder das die
+      Marken von Callouts neben sich hat, hat seine Unterlegung, wie die
+      dritte Zeile über das Listing zeigt. Die Unterlegung ist so breit
+      wie der Text der Seite, die Nummern stehen auf ihr, und die Zeilen
+      des Listings beginnen weiter innen.</para>
+  </section>
+
+  <section xml:id="parameters-columns">
+    <title>Text in Spalten</title>
+    <para><indexterm><primary>Spalten</primary><secondary>des Textes einer Seite</secondary></indexterm><indexterm significance="preferred"><primary><code>%page-n-columns%</code></primary></indexterm><code>%page-n-columns%</code> gibt an, wie viele Spalten der
+      Text einer Seite hat, und <code>%page-column-sep%</code> den
+      Abstand zwischen zweien. Die Satzmaschine füllt die Spalten einer
+      Seite eine nach der anderen. Die Kopfzeile der Seite, ihre
+      Fußzeile und ihre Fußnoten gehen über die Spalten hinweg, und das
+      Inhaltsverzeichnis und die Verzeichnisse der Titel bleiben
+      einspaltig. Das Beispiel setzt den Hafenführer, dessen Kapitel dazu
+      länger als eine Seite gemacht wurde:</para>
+    <screen>@@wexp 14-parameters/in-columns.out@@</screen>
+    <para>Die letzte Seite eines Kapitels endet, wo sein Text endet, in
+      welcher Spalte auch immer. Mit
+      <code>%page-balance-columns?%</code> sind die Spalten einer solchen
+      Seite gleich hoch. <code>%titlepage-n-columns%</code> ist dieselbe
+      Zahl für eine Titelseite, auf der sie selten erwünscht ist: Der Titel
+      des Hafenführers passt nicht mehr in seine Zeile.</para>
+    <para><indexterm><primary>Bilder</primary></indexterm>Ein Bild ist so breit, wie es angibt, und nicht breiter als
+      seine Spalte. Das Bild der Abbildung des Hafenführers gibt keine
+      Breite an: Über eine ganze Seite hinweg nimmt es die Breite des
+      Textes ein und bei zwei Spalten die seiner Spalte, wie die Zeile
+      über das Bild zeigt. Eine Grenze: Eine Tabelle, die geteilt wird,
+      geht auf der nächsten Seite weiter, nicht in der nächsten
+      Spalte.</para>
+  </section>
+
+  <section xml:id="parameters-index">
+    <title>Ein Stichwortverzeichnis</title>
+    <para><indexterm><primary>Stichwortverzeichnis</primary><secondary>aus den Stichwörtern erzeugt</secondary></indexterm>Kein Parameter erzeugt ein Stichwortverzeichnis. Das tut das
+      Dokument: Hat es ein <code>index</code>, das keine Einträge
+      enthält, füllen die Stylesheets es aus den Stichwörtern des Buchs.
+      Jedes Stichwort ist eine Zeile unter dem, worunter es eingeordnet
+      ist, mit der Zahl der Seite, auf der das Stichwort steht; über
+      jeder Gruppe steht ein Buchstabe. Das Beispiel gibt dem Hafenführer ein
+      zweites Stichwort, mit einem Untereintrag, und an seinem Ende ein
+      leeres <code>index</code>:</para>
+    <screen>@@wexp 14-parameters/indexed.out@@</screen>
+    <para><indexterm><primary>Stichwörter</primary><secondary>Bereiche, siehe und siehe auch</secondary></indexterm>Die Seitenzahl ist im PDF ein Link, und in der Anwendung
+      bringt ein Klick darauf die Schreibmarke dorthin, wo das Stichwort
+      steht, vor das Wort, für das es gedacht ist (<xref
+      linkend="indexing-printed-click"/>). Die Wörter des
+      Stichwortverzeichnisses sind die des Dokuments, noch einmal
+      gezeigt: Ein Klick auf eines stellt die Schreibmarke in das
+      Stichwort, aus dem es stammt, und ein Stichwort, das dort
+      berichtigt wird, ist im Stichwortverzeichnis berichtigt. So wird
+      ein Stichwortverzeichnis auf seiner eigenen Seite Korrektur
+      gelesen, während die Stichwörter im Text ausgeschaltet sind. Ein
+      Stichwort mit <code>class="startofrange"</code> und das, das es
+      beendet, ergeben einen Bereich von Seiten, und <code>see</code> und
+      <code>seealso</code> werden als solche wiedergegeben. Ein
+      Stichwortverzeichnis, dessen Einträge im Dokument ausgeschrieben
+      sind, wird gesetzt, wie es geschrieben ist. Wie ein
+      Stichwortverzeichnis angelegt wird und was die Anwendung für alle
+      tut, die eines anlegen, ist Gegenstand von <xref
+      linkend="indexing"/>.</para>
+    <section xml:id="parameters-index-columns">
+      <title>Seine Spalten, und eine Seite nur einmal genannt</title>
+      <para><indexterm><primary>Stichwortverzeichnis</primary><secondary>Spalten, und eine Seite nur einmal genannt</secondary></indexterm><indexterm><primary>Spalten</primary><secondary>eines Stichwortverzeichnisses</secondary></indexterm>Ein Stichwortverzeichnis beginnt auf einer neuen Seite und
+        steht in zwei Spalten unter seiner Überschrift, die über die
+        ganze Seite geht.
+        Beide Spalten beginnen auf gleicher Höhe darunter. Das
+        Stichwortverzeichnis des Hafenführers oben hat fünf Zeilen, drei
+        in seiner ersten Spalte und zwei in seiner zweiten; das nächste
+        Beispiel ordnet hundert Stichwörter mehr ein:</para>
+      <screen>@@wexp 14-parameters/index-columns.out@@</screen>
+      <para><code>%index-columns%</code> ist die Zahl der Spalten und
+        <code>%index-column-sep%</code> der Abstand zwischen zweien. Ein
+        Stichwortverzeichnis, das im Dokument ausgeschrieben ist, steht
+        in denselben Spalten wie eines, das aus den Stichwörtern erzeugt
+        wird. Steht der Text der Seiten selbst in Spalten, steht das
+        Stichwortverzeichnis in diesen.</para>
+      <para>Eine Seitenzahl wird in einer Zeile nur einmal genannt. Bei
+        einem Stichwort, das auf einer Seite zweimal eingeordnet ist, steht
+        diese Seite einmal, und bei einem Bereich, der auf einer Seite
+        beginnt und endet, steht diese eine Seite, wie die Zeile über
+        <quote>tides</quote> und <quote>low water</quote> zeigt. Kein Parameter entscheidet
+        das: Die Stylesheets schreiben die Zahl jedes Stichworts, und die
+        Satzmaschine lässt diejenige weg, die dieselbe Seite nennt wie
+        die Zahl vor ihr.</para>
+      <para>Auf der letzten Seite eines Stichwortverzeichnisses sind die
+        Spalten gleich hoch: Was von den Einträgen übrig ist, wird auf
+        sie verteilt (<code>%index-balance-columns%</code>). Mit
+        <code>#f</code> wird die erste Spalte gefüllt, und die zweite ist
+        so lang wie der Rest. Der Parameter gehört dem
+        Stichwortverzeichnis allein. Der für die Spalten des Textes einer
+        Seite, <code>%page-balance-columns?%</code>, ist von Haus aus
+        ausgeschaltet und wirkt nicht auf ein
+        Stichwortverzeichnis.</para>
+      <para>Das Ende der Ausgabe handelt von einem Eintrag, unter dem
+        mehr Zeilen stehen, als eine Spalte fasst. In Spalten geht er in
+        der nächsten Spalte oder auf der nächsten Seite weiter, und sein
+        Wort wird dort nicht wiederholt. In einem einspaltigen
+        Stichwortverzeichnis wiederholt
+        <code>%index-repeat-primary%</code> es am Kopf der nächsten
+        Seite. Das geschieht nur bei einer Spalte, weil der Eintrag dafür
+        als Tabelle gesetzt wird, und eine Tabelle, die geteilt wird,
+        geht auf der nächsten Seite weiter und nicht in der nächsten
+        Spalte.</para>
+    </section>
+  </section>
+
+  <section xml:id="parameters-footnotes">
+    <title>Fußnoten</title>
+    <para><indexterm><primary>Fußnoten</primary><secondary>wo sie stehen</secondary></indexterm><indexterm significance="preferred"><primary><code>bop-footnotes</code></primary></indexterm>Eine Fußnote hat ihre Nummer dort, wo sie im Text steht, und
+      <code>%footnote-number-restarts%</code> lässt die Nummern mit
+      jedem Kapitel neu beginnen. Wo der Text der Fußnote steht,
+      entscheidet ein Schalter, <code>bop-footnotes</code> (der Name ist der, den er in den DocBook
+      DSSSL Stylesheets hatte, und hat keine Prozentzeichen). Das
+      Beispiel macht das Kapitel des Hafenführers um sechzig Absätze
+      länger, sodass es über mehrere Seiten läuft, mit seiner Fußnote auf
+      der ersten, und fragt nach, einmal mit dem Schalter, wie er ist,
+      und einmal mit dem umgekehrten:</para>
+    <screen>@@wlines 14-parameters/footnote.out 1 2@@</screen>
+    <para>Von Haus aus steht der Text einer Fußnote am Fuß der Seite, auf
+      der sie aufgerufen wird, unter einer kurzen Linie, und dort wird er
+      bearbeitet (<xref linkend="blocks-footnotes"/>). Mit
+      <code>#f</code> stehen die Fußnoten eines Kapitels zusammen hinter
+      ihm. Das ist auch die Einstellung für eine Satzmaschine, die eine
+      Fußnote nicht an den Fuß einer Seite stellen kann (<xref
+      linkend="pages-older"/>).</para>
+    <para>Stehen die Fußnoten am Fuß der Seite, kann ein dritter
+      Parameter die Adresse jedes Links dort drucken, für alle, die auf
+      Papier lesen – anstelle von <code>%show-ulinks%</code>, das sie in
+      der Zeile druckt:</para>
+    <screen>@@wlines 14-parameters/footnote.out 3 4@@</screen>
+  </section>
+
+  <section xml:id="parameters-hyphenation">
+    <title>Wörter, die am Ende einer Zeile getrennt werden</title>
+    <para><indexterm significance="preferred"><primary>Silbentrennung</primary></indexterm><indexterm><primary>Trennmusterdateien</primary><see>Silbentrennung</see></indexterm><indexterm><primary>Sprachen</primary></indexterm><indexterm significance="preferred"><primary><code>%hyphenation%</code></primary></indexterm>Von Haus aus geht ein Wort, das nicht in seine Zeile passt, ganz
+      in die nächste. <code>%hyphenation%</code> erlaubt der
+      Satzmaschine, es zu trennen, und die Satzmaschine trennt ein Wort
+      nur, wo die Trennmuster seiner Sprache es erlauben. Die Sprache ist
+      die, die das Dokument in <code>xml:lang</code> nennt, und in jedem
+      Element, das eine andere nennt, diese andere: in einem Absatz, einem
+      Abschnitt, einer Liste, einem Zitat, einer Anmerkung oder einer
+      Wortgruppe in einer Zeile. <code>en</code>, <code>en-US</code> und
+      <code>de_AT</code> werden alle verstanden, die ersten beiden
+      Buchstaben als Sprache und die beiden hinter dem Sonderzeichen als
+      Land.</para>
+    <para><indexterm><primary><envar>DAZZLE_HYPHENATION</envar></primary></indexterm><indexterm><primary>Umgebungsvariablen</primary></indexterm>Weder die Stylesheets noch die Satzmaschine bringen Trennmuster
+      mit: Die Trennmuster einer Sprache sind jemandes Arbeit unter einer
+      eigenen Lizenz. Wer ein Buch setzt, legt sie in ein Verzeichnis und
+      nennt es in der Umgebungsvariablen
+      <envar>DAZZLE_HYPHENATION</envar>. Die Satzmaschine sucht dort nach
+      <filename>hyph-<replaceable>Sprache</replaceable>-<replaceable>Land</replaceable>.pat.txt</filename>,
+      wenn der Text ein Land nennt, sonst nach
+      <filename>hyph-<replaceable>Sprache</replaceable>.pat.txt</filename>,
+      die Namen in Kleinbuchstaben: <filename>hyph-en-us.pat.txt</filename>,
+      <filename>hyph-de.pat.txt</filename>. Das sind die Namen und die
+      Form der Textdateien der TeX-Sammlung hyph-utf8: ein Muster je
+      Zeile, Buchstaben mit einer Zahl, wo ein Wort getrennt werden darf.
+      Eine Datei
+      <filename>hyph-<replaceable>Sprache</replaceable>.hyp.txt</filename>
+      daneben enthält Wörter, die anders getrennt werden, geschrieben mit
+      ihren Trennstrichen.</para>
+    <para>Das Beispiel schreibt zwei solche Dateien selbst, jede mit ein
+      paar Mustern, die dafür erfunden sind, und gibt dem Hafenführer
+      Absätze mit langen Wörtern in drei Sprachen:</para>
+    <screen>@@wexp 14-parameters/parted.out@@</screen>
+    <para>Jeder Absatz wird nach den Trennmustern seiner eigenen Sprache
+      getrennt, und die Wortgruppe nach denen der Sprache, die sie
+      nennt. Der Absatz in einer Sprache ohne Datei wird ungetrennt
+      gesetzt, und ebenso alles, wenn kein Verzeichnis genannt ist. In
+      keinem der beiden Fälle wird etwas gemeldet: Einem Buch, dessen
+      Wörter nicht getrennt werden, obwohl der Schalter eingeschaltet ist, fehlt
+      seine Trennmusterdatei oder die Variable. Ein Listing wird nie
+      getrennt.</para>
+    <para>Von einer Kommandozeile aus werden die beiden zusammen
+      angegeben:</para>
+    <programlisting language="sh">SP_ENCODING=utf-8 DAZZLE_HYPHENATION=$HOME/hyphenation \
+    dazzle -t pdf -o book.pdf -V '(define %hyphenation% #t)' \
+    -d docbook/dsssl/dazy.dsl docbook/xml.dcl book.xml</programlisting>
+    <para><indexterm><primary><option>--hyphenation</option> (Option)</primary></indexterm>Das ist die Satzmaschine, als Programm gestartet. Die Anwendung
+      trennt Wörter nach denselben Dateien, wenn man sie ihr nennt.
+      Starten Sie sie mit dem Verzeichnis, in dem sie liegen:</para>
+    <screen><userinput>dazy --hyphenation ~/hyphenation mybook</userinput></screen>
+    <para>Oder nennen Sie die Verzeichnisse in Ihren eigenen
+      Einstellungen, unter <literal>"hyphenation"</literal> (<xref
+      linkend="program-files"/>). Das Programm liefert der Seite die
+      Dateien aus, die Seite legt sie ihrer Satzmaschine vor, und die
+      Seiten und das PDF, das sie schreibt, sind so, wie die
+      Kommandozeile oben sie mit demselben Verzeichnis setzt. Das Stylesheet
+      muss <code>%hyphenation%</code> nach wie vor einschalten. Das
+      Beispiel startet das Programm mit einem Verzeichnis, in dem ein
+      Buch, die Ausstattung und ein Stylesheet liegen, dessen eine Zeile
+      dies tut, und mit den beiden Trennmusterdateien von
+      oben:</para>
+    <screen>@@wexp 14-parameters/parted-here.out@@</screen>
+    <para>Die Zeile unter der Leiste nennt die Sprachen, für die es
+      Trennmuster gibt. <literal>?hyphenation=none</literal> hinter der
+      Adresse setzt die Seiten ohne sie, damit man sieht, was sie ändern.
+      Von sehr vielen Trennmusterdateien nimmt die Seite zuerst die für
+      Sprachen, die in den Dokumenten des Verzeichnisses genannt sind, und von den
+      übrigen so viele, wie in zwölf Megabyte passen. Trennmuster, die in
+      das Verzeichnis gelegt werden, während eine Seite offen ist, sieht
+      diese Seite nicht, und die Wörterbücher der Rechtschreibung und die
+      Trennmuster wissen nichts voneinander.</para>
+    <para>Ohne Trennmuster bleibt jedes Wort ganz, was auch immer der
+      Schalter sagt. Ein Buch, das auf einem Rechner ohne sie bearbeitet
+      und auf einem, der sie hat, für den Druck gesetzt wird, bekommt
+      dort also andere Zeilen und hin und wieder andere Seiten: Geben Sie
+      dem Editor die Trennmuster, mit denen für den Druck gesetzt
+      wird.</para>
+  </section>
+
+  <section xml:id="parameters-179">
+    <title>Für alle, die die DocBook DSSSL Stylesheets kennen</title>
+    <para><indexterm><primary>Parameter</primary><secondary>der DocBook DSSSL Stylesheets 1.79</secondary></indexterm><indexterm><primary>DocBook DSSSL Stylesheets 1.79</primary></indexterm>Die Parameter haben die Namen, die sie in den DocBook DSSSL
+      Stylesheets 1.79 hatten, wo immer sie dasselbe bedeuten, sodass
+      eine Anpassung, die für jene geschrieben wurde, weitgehend so
+      gelesen wird, wie sie war. Der Rest dieses Abschnitts ist, was die
+      dazy-Stylesheets in ihrer eigenen <filename>README.md</filename>
+      dazu sagen, von dort entnommen, wie die Liste oben
+      <filename>param.dsl</filename> entnommen ist: welche Namen es hier
+      unverändert gibt, welche Vorgaben abweichen, was neu ist oder einen
+      anderen Namen hat und welche Parameter von 1.79 nicht enthalten
+      sind, mit dem Grund.</para>
+@@readme Parameters@@
+  </section>
+</chapter>

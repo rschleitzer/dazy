@@ -1,0 +1,390 @@
+<chapter xml:id="pieces">
+  <title>Die Bausteine</title>
+  <para>Der Editor, den die Anwendung zeigt, besteht aus Modulen, die jede
+    Webseite anders zusammensetzen kann. Dieses Kapitel stellt sie vor und
+    baut die kleinste Seite, die ein Dokument bearbeitet, danach eine
+    zweite mit einer Leiste und dem Pfad, damit die folgenden Kapitel
+    etwas haben, das sie erweitern können. Beide Seiten liefen in einem
+    Browser, so wie sie hier abgedruckt sind.</para>
+
+  <section xml:id="pieces-overview">
+    <title>Zwei Bibliotheken und einige Module</title>
+    <para><indexterm><primary>Module des Editors</primary></indexterm>Zwei Bausteine sind WebAssembly, aus anderen Sprachen gebaut; der
+      Rest sind JavaScript-Module ohne Abhängigkeiten.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Der Kern, <filename>core.wasm</filename></term>
+        <listitem>
+          <para><indexterm significance="preferred"><primary>Kern (die Bibliothek, die das Dokument hält)</primary></indexterm>Hält das Dokument. Er parst die Datei mit ihrer DTD, hält den
+            Baum und nimmt jede Änderung als einen Schritt entgegen, den
+            die DTD annimmt oder ablehnt. Er merkt sich den Verlauf für
+            das Rückgängigmachen, die Schreibmarke und die Auswahl als
+            Stellen, die mit dem Text wandern, die falsch geschriebenen
+            Wörter und die Dateien, aus denen das Dokument gelesen wurde,
+            damit er sie zurückschreiben kann.
+            <filename>core.mjs</filename> stellt ihn einer Seite als
+            Klasse <code>Core</code> bereit.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Satzmaschine, <filename>engine.wasm</filename></term>
+        <listitem>
+          <para><indexterm><primary>Satzmaschine</primary><secondary>in einer eigenen Seite</secondary></indexterm>Setzt die Seiten: dazzle, dasselbe Programm, das das PDF
+            schreibt, als Bibliothek gebaut.
+            <filename>engine.mjs</filename> stellt sie bereit: als
+            <code>Engine</code>, die jedes Mal das ganze Dokument setzt,
+            oder als <code>Session</code>, die aufbewahrt, was sie erzeugt
+            hat (<xref linkend="pieces-engines"/>).
+            <filename>pages.mjs</filename> zeichnet eine Seite, die die
+            Satzmaschine beschrieben hat, auf ein Canvas.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Die beiden kennen einander nicht. Zwischen ihnen steht der
+      Editor: Er holt das Dokument als XML aus dem Kern, übergibt es der
+      Satzmaschine und liest deren Beschreibung der Seiten.</para>
+    <informaltable>
+      <tgroup cols="3">
+        <thead>
+          <row>
+            <entry>Modul</entry>
+            <entry>Was es bietet</entry>
+            <entry>Was es braucht</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><filename>editor.mjs</filename>, mit <filename>geometry.mjs</filename> und <filename>clipboard.mjs</filename></entry>
+            <entry><code>Editor</code>: jeder Befehl unter seinem Namen, kein Bildschirm. Läuft auch unter node.</entry>
+            <entry>ein Kern, eine Satzmaschine</entry>
+          </row>
+          <row>
+            <entry><filename>view.mjs</filename>, mit <filename>blocks.mjs</filename> und <filename>pages.mjs</filename></entry>
+            <entry><code>View</code>: die Seiten auf Canvas-Elementen, die Schreibmarke, Tasten und Zeiger</entry>
+            <entry>ein Editor, ein Element der Seite</entry>
+          </row>
+          <row>
+            <entry><filename>hints.mjs</filename>, <filename>icons.mjs</filename></entry>
+            <entry>die gelesenen Hinweise eines Dokumenttyps und die Griffe, Tipps und Symbole, die daraus entstehen</entry>
+            <entry>ein Kern, in dem das Dokument geöffnet ist</entry>
+          </row>
+          <row>
+            <entry><filename>bar.mjs</filename></entry>
+            <entry><code>bar</code>: Schaltflächen, aus den Griffen erzeugt</entry>
+            <entry>Editor, Ansicht</entry>
+          </row>
+          <row>
+            <entry><filename>elements.mjs</filename></entry>
+            <entry><code>element_bar</code>: Schaltflächen, aus dem Dokumenttyp erzeugt</entry>
+            <entry>Editor, Ansicht</entry>
+          </row>
+          <row>
+            <entry><filename>path.mjs</filename></entry>
+            <entry><code>path_bar</code>: die Reihe der Elemente, in denen die Schreibmarke steht, ihre Karten, der Katalog</entry>
+            <entry>Editor, Ansicht</entry>
+          </row>
+          <row>
+            <entry><filename>tree.mjs</filename></entry>
+            <entry><code>tree_panel</code>: die Struktur, Ebene für Ebene</entry>
+            <entry>Editor, Ansicht</entry>
+          </row>
+          <row>
+            <entry><filename>words.mjs</filename>, <filename>find.mjs</filename></entry>
+            <entry><code>words</code>: das Menü eines falsch geschriebenen Wortes; <code>finder</code>: die Leiste zum Suchen und Ersetzen</entry>
+            <entry>Editor, Ansicht</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Eine Seite nimmt den Editor und die Ansicht und von den
+      Bedienfeldern die, die sie haben will. Jedes Bedienfeld ist eine
+      Funktion, die ein Element Ihrer Seite bekommt und es füllt; keines
+      braucht ein anderes, nur verwendet der Pfad die Ansicht, um Rahmen
+      zu zeichnen, und die Leiste aus dem Dokumenttyp kann für ihre Karten
+      einen Pfad verwenden.</para>
+  </section>
+
+  <section xml:id="pieces-build">
+    <title>Die Bausteine beschaffen</title>
+    <para><indexterm><primary>Bauen</primary><secondary>die Bausteine</secondary></indexterm>Jedes Release hat die Bausteine fertig gebaut, in einem einzigen
+      Archiv, das ausgepackt und so ausgeliefert wird, wie es ist (<xref
+      linkend="install-web"/>). Aus den Quellen von dazy werden sie mit
+      den Werkzeugen gebaut, die <xref linkend="dev-building"/>
+      nennt:</para>
+    <screen><userinput>web/build.sh <replaceable>directory</replaceable></userinput></screen>
+    <para>schreibt <filename>core.wasm</filename> und daneben
+      <filename>core.mjs</filename>, <filename>library.mjs</filename>,
+      <filename>wasi.mjs</filename>, <filename>editor.mjs</filename>,
+      <filename>geometry.mjs</filename>,
+      <filename>clipboard.mjs</filename>,
+      <filename>blocks.mjs</filename>, <filename>hints.mjs</filename> und
+      <filename>icons.mjs</filename>: alles, was ein Editor ohne
+      Bildschirm braucht, außer der Satzmaschine. Die Satzmaschine kommt
+      aus den Quellen von dazzle:</para>
+    <screen><userinput>web/build.sh dazzle <replaceable>directory</replaceable></userinput></screen>
+    <para>schreibt <filename>engine.wasm</filename> und
+      <filename>engine.mjs</filename>; <filename>pages.mjs</filename>
+      liegt bei dazzle in <filename>web/dazzle</filename>. Die Ansicht und
+      die Bedienfelder sind einfache Dateien in <filename>web</filename>
+      von dazy und werden kopiert, wie sie sind.</para>
+    <para>Ein Skript erledigt das alles und legt eine Beispielseite
+      dazu:</para>
+    <screen><userinput>web/app/build.sh <replaceable>directory</replaceable></userinput>
+<userinput>python3 -m http.server -d <replaceable>directory</replaceable></userinput></screen>
+    <para>Eine Seite muss über HTTP kommen; aus einer Datei lädt ein
+      Browser kein Modul. Jeder Server für statische Dateien genügt,
+      solange er <filename>.wasm</filename>-Dateien als
+      <literal>application/wasm</literal> sendet.</para>
+  </section>
+
+  <section xml:id="pieces-files">
+    <title>Die Dateien eines Dokuments</title>
+    <para><indexterm><primary>Dateien</primary><secondary>in einer eigenen Seite</secondary></indexterm>Keine der beiden Bibliotheken liest von einem Server oder von
+      einer Platte. Jede bekommt ein Dateisystem im Speicher, ein
+      <code>MemoryFiles</code> aus <filename>wasi.mjs</filename>, das aus
+      einem Objekt mit Pfaden und Bytes entsteht, und liest, was dort
+      liegt. Die Seite holt die Dateien oder nimmt sie von dort, wo sie
+      Dokumente aufbewahrt, und legt sie in beide Dateisysteme. Ein
+      Dokument braucht:</para>
+    <itemizedlist>
+      <listitem>
+        <para>das Dokument selbst und jede Datei, auf die es als externe
+          Entität verweist;</para>
+      </listitem>
+      <listitem>
+        <para>seine DTD mit jeder Datei, auf die die DTD verweist;</para>
+      </listitem>
+      <listitem>
+        <para><indexterm><primary>SGML-Deklaration</primary></indexterm>für XML die SGML-Deklaration für XML,
+          <filename>xml.dcl</filename>: Der Parser beider Bibliotheken ist
+          ein SGML-Parser, und diese Datei sagt ihm, wie XML geschrieben
+          wird;</para>
+      </listitem>
+      <listitem>
+        <para>für die Satzmaschine das Stylesheet und das, worauf es
+          verweist, und die Dateien der Schriften und Bilder, die es
+          nennt.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Die Beispiele legen alles in ein einziges Verzeichnis
+      <filename>/work</filename> und machen es zum Arbeitsverzeichnis
+      beider Bibliotheken, damit Namen aufgelöst werden wie auf einer
+      Platte. Der Editor schreibt das Dokument, das er gesetzt haben will,
+      unter dem Namen <filename>dazy-document.xml</filename> in dieses
+      Verzeichnis, und die Satzmaschine schreibt ihre Antwort daneben;
+      wählen Sie mit der Option <code>work</code> ein anderes Verzeichnis,
+      wenn Ihnen das im Weg ist.</para>
+  </section>
+
+  <section xml:id="pieces-page">
+    <title>Die kleinste Seite</title>
+    <para><indexterm><primary>eigene Seite</primary><secondary>die kleinste</secondary></indexterm>Eine Seite für das Memo aus <xref linkend="setup-example"/>. Das
+      HTML gibt der Ansicht ein Element zum Füllen, und die Stilvorlage
+      sagt, wie das Wenige aussieht, das die Ansicht erzeugt:</para>
+    <programlisting language="html">@@file 20-pieces/index.html@@</programlisting>
+    <para>Das Modul:</para>
+    <programlisting language="javascript">@@file 20-pieces/page.mjs@@</programlisting>
+    <para>Das ist ein vollständiger Editor für Memos. Wird die Seite
+      ausgeliefert und geöffnet, zeigt sie das Memo so, wie sein
+      Stylesheet es setzt.
+      Ein Klick stellt die Schreibmarke in den Text, und die Zeile ganz
+      oben sagt <computeroutput>memo &gt; p</computeroutput>. Tippen
+      ändert das Dokument und die Seite. Ein Doppelklick wählt ein Wort
+      aus, und <keycap>Strg</keycap>+<keycap>B</keycap> (auf einem Mac die
+      Befehlstaste) macht daraus
+      <literal>&lt;em kind="strong"&gt;</literal>;
+      <keycap>Strg</keycap>+<keycap>Z</keycap> nimmt das zurück.
+      <keycap>Eingabe</keycap> teilt einen Absatz. Kopieren, Einfügen, die
+      Pfeiltasten, Tottasten und Eingabemethoden funktionieren, weil die
+      Ansicht alle Tasten über ein Textfeld entgegennimmt, das niemand
+      sieht.</para>
+    <para>Wozu die einzelnen Teile des Moduls da sind:</para>
+    <variablelist>
+      <varlistentry>
+        <term>Die Umgebung der Satzmaschine</term>
+        <listitem>
+          <para><indexterm><primary>Umgebungsvariablen</primary></indexterm><indexterm><primary>Schriften</primary><secondary>in einer eigenen Seite</secondary></indexterm><literal>SP_ENCODING: 'XML'</literal> und
+            <literal>SP_CHARSET_FIXED: 'YES'</literal> sagen dem Parser
+            in der Satzmaschine, dass die Zeichen eines Dokuments Unicode
+            sind und dass eine Datei so kodiert ist, wie XML es vorgibt.
+            <literal>DAZZLE_FONTS: ''</literal> sagt, dass es keine
+            Verzeichnisse mit Schriftdateien gibt; die Satzmaschine setzt
+            also mit den Standardschriften (Helvetica, Times, Courier),
+            die keine Datei haben, und das Canvas zeichnet mit dem, was
+            der Browser unter diesen Namen hat. Eine Seite, die eigene
+            Schriften will, legt deren Dateien in ein Verzeichnis im
+            Dateisystem der Satzmaschine und nennt dieses Verzeichnis
+            hier.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>prolog_of</code></term>
+        <listitem>
+          <para><indexterm><primary><code>prolog</code></primary></indexterm><indexterm><primary><code>prolog_of()</code></primary></indexterm>Der Kern hält das Dokumentelement. Was in der Datei davor
+            steht (die XML-Deklaration, die Dokumenttypdeklaration,
+            Kommentare), muss der Editor bei jedem Setzen an die
+            Satzmaschine übergeben, und <code>prolog_of</code> schneidet
+            es aus dem Text der Datei.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Stilvorlage der Seite</term>
+        <listitem>
+          <para>Die Ansicht erzeugt Elemente mit Klassen und überlässt
+            Ihnen deren Aussehen. <literal>dazy-page</literal> ist der
+            Rahmen einer Seite, der positioniert sein muss, weil
+            Schreibmarke und Auswahl darin platziert werden;
+            <literal>dazy-caret</literal> die Schreibmarke, die im
+            Beispiel nur zu sehen ist, solange der Container die Klasse
+            <literal>dazy-focused</literal> hat;
+            <literal>dazy-selection</literal> ein Rechteck der Auswahl;
+            <literal>dazy-input</literal> das Textfeld, das in der Seite
+            und außer Sicht bleiben muss. Weitere Klassen erscheinen
+            mit dem, wofür sie gebraucht werden: <literal>dazy-gap</literal>,
+            <literal>dazy-gap-line</literal> und
+            <literal>dazy-gap-tags</literal> für die Schreibmarke zwischen
+            Elementen, <literal>dazy-misspelled</literal> unter einem
+            Wort, <literal>dazy-extent</literal> um ein Element, auf das
+            gezeigt wird.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>on_change</code></term>
+        <listitem>
+          <para>Wird nach jedem Befehl aufgerufen, wenn der Bildschirm
+            auf dem neuesten Stand ist. Hier zeigt diese Funktion den
+            Pfad; eine Leiste zeigt dabei, was die Auswahl hat.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="pieces-engines">
+    <title>Eine Satzmaschine, die ihre Seiten aufbewahrt</title>
+    <para><indexterm><primary>Satzmaschine</primary><secondary>die ihre Seiten aufbewahrt</secondary></indexterm><indexterm><primary><code>Session</code> (Klasse)</primary></indexterm><code>Engine</code> setzt bei jedem Tastendruck das ganze Dokument.
+      Für ein Memo ist das das Einfachste und schnell genug: ein paar
+      Millisekunden je Tastendruck bei einigen Seiten. Für ein Buch gilt
+      das nicht, und <filename>engine.mjs</filename> hat eine zweite
+      Klasse mit demselben Konstruktor, <code>Session</code>, die
+      aufbewahrt, was sie erzeugt hat. Der Editor merkt es von selbst:
+      Bekommt er eine Satzmaschine, die <code>set</code> und
+      <code>type</code> hat, liest er nur die Seiten, die sich
+      unterscheiden. Einen Tastendruck lässt er aus den aufbewahrten
+      Seiten setzen, eine Änderung, die mehr als Text betrifft, mit dem,
+      was die Satzmaschine aufbewahrt hat (<xref
+      linkend="stylesheet-keys"/>).</para>
+    <para><indexterm><primary>Setzen der Seiten</primary><secondary>in einer eigenen Seite</secondary></indexterm><indexterm><primary><code>settle()</code></primary></indexterm>Der Preis ist eine Pflicht. Nach Tastendrücken, die aus den
+      aufbewahrten Seiten gesetzt wurden, ist auf den Seiten womöglich
+      noch nicht auf dem neuesten Stand, was das Stylesheet anderswo aus
+      dem neuen Text erzeugt, und der Editor sagt das in
+      <code>editor.loose</code>. Die Seite entscheidet, wann die Hand ruht, und ruft dann
+      <code>editor.settle()</code> auf, das das ganze Dokument setzt, wenn
+      die Seiten vorläufig sind. Die zweite Seite weiter unten wartet sieben
+      Zehntelsekunden; die Anwendung wartet bei einem langen Buch länger,
+      je nachdem, was es kostet, das Buch zu setzen.</para>
+    <para>Ein langes Buch zu setzen dauert den größten Teil einer Sekunde,
+      und eine Seite, die die Satzmaschine selbst laufen lässt, antwortet
+      in dieser Zeit nicht. Die Anwendung lässt ihre Satzmaschine deshalb
+      in einem Worker laufen, hinter einem eigenen Objekt, das die
+      Methoden einer <code>Session</code> hat (<filename>beside.mjs</filename>
+      und <filename>engine-worker.mjs</filename> in ihrer Seite). Sie
+      gehören zur Anwendung, nicht zu den Modulen in
+      <filename>web</filename>, zeigen aber vollständig, was der Editor
+      von einer Satzmaschine verlangt: <code>files</code> mit
+      <code>write</code>, <code>read</code> und <code>text</code>,
+      <code>run</code>, <code>set</code>, <code>type</code> und wahlweise
+      <code>change</code> und <code>renew</code>.</para>
+  </section>
+
+  <section xml:id="pieces-second">
+    <title>Eine zweite Seite: Hinweise, eine Leiste, der Pfad</title>
+    <para><indexterm><primary>eigene Seite</primary><secondary>die zweite, mit einer Leiste und dem Pfad</secondary></indexterm>Der Dokumenttyp des Memos hat Hinweise (<xref linkend="hints"/>).
+      Eine Seite kann aus ihnen die Griffe entstehen lassen und eine
+      Leiste und den Pfad hinzunehmen. Das HTML bekommt vor den Seiten
+      zwei weitere Elemente, <literal>bar</literal> und
+      <literal>path</literal>; aus dem Modul wird:</para>
+    <programlisting language="javascript">@@file 20-pieces/page2.mjs@@</programlisting>
+    <para>Die Leiste hat jetzt die Schaltflächen
+      <guibutton>undo</guibutton> (rückgängig),
+      <guibutton>redo</guibutton> (wiederherstellen),
+      <guibutton>bold</guibutton> (fett), <guibutton>italic</guibutton>
+      (kursiv), <guibutton>code</guibutton> (Code), eine Liste
+      <guilabel>see →</guilabel> (siehe) der IDs, auf die sich verweisen
+      lässt, <guibutton>section</guibutton> (Abschnitt) mit den zwei
+      zugehörigen Pfeilen, <guibutton>bullets</guibutton> (Aufzählung),
+      <guibutton>numbers</guibutton> (nummerierte Liste) und die zwei
+      Pfeile eines Listenpunkts: für jeden Griff eine Schaltfläche.
+      Darunter nennt
+      der Pfad die Elemente, in denen die Schreibmarke steht, mit
+      <guibutton>insert …</guibutton> (einfügen …) für den Katalog. Eine
+      Schaltfläche ist als gedrückt markiert
+      (<literal>aria-pressed</literal>, für Ihre Stilvorlage), wenn die
+      Auswahl ihre Auszeichnung hat, und gibt die Tasten an den Text
+      zurück.</para>
+    <para>Einige Punkte dieses Moduls kehren in den nächsten Kapiteln
+      wieder:</para>
+    <itemizedlist>
+      <listitem>
+        <para>Die Hinweise sind erst nach dem Parsen bekannt, und ein
+          Editor übernimmt seine Griffe, wenn er erzeugt wird. Deshalb
+          wird das Dokument im Kern einmal für die Hinweise geöffnet, und
+          der Editor öffnet es noch einmal.</para>
+      </listitem>
+      <listitem>
+        <para>Die Bedienfelder werden nach jedem Befehl über eine einzige
+          Liste benachrichtigt, <code>told</code>: Jedes hängt eine
+          Funktion an sie an, und das <code>on_change</code> der Seite
+          ruft diese Funktionen auf.</para>
+      </listitem>
+      <listitem>
+        <para>Bei einer Ablehnung ruft die Ansicht
+          <code>on_refused</code> auf, <emphasis>bevor</emphasis>
+          <code>on_change</code> läuft; eine Seite, die beides an einem
+          Ort zeigt, merkt sich deshalb für diesen einen Zug den Grund
+          der Ablehnung, wie hier.</para>
+      </listitem>
+      <listitem>
+        <para><code>view.links = true</code> bewirkt, dass ein Klick mit
+          der Befehlstaste auf den Verweis des Memos die Schreibmarke zu
+          dem Abschnitt bringt, den er nennt.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="pieces-larger">
+    <title>Zwei größere Beispiele</title>
+    <para>In den Quellen stehen zwei Seiten, die Sie nach diesen lesen
+      können.</para>
+    <para>Die Beispielseite, <filename>web/app</filename>, ist die, die
+      <command>web/app/build.sh</command> bereitstellt: ein Brief mit
+      einem kleinen eigenen Dokumenttyp, die Leiste aus den Griffen, der Pfad,
+      der Baum, ein Bedienfeld für Attribute, der Quelltext, in dem das
+      Element der Schreibmarke markiert ist, das Suchen, das Menü eines
+      Wortes und Felder, die über eine Eingabezeile gefüllt werden. Sie
+      hat etwa zweihundert Zeilen und verwendet nur, was auch eine eigene
+      Seite verwenden würde.</para>
+    <para><indexterm><primary>Anwendung</primary></indexterm>Die Seite der Anwendung, <filename>app/page/local.mjs</filename>,
+      ist der Editor aus dem ersten Teil dieses Buchs: dieselben Module,
+      mit der Satzmaschine in einem Worker, den Schriften des Rechners,
+      den Dateien eines Verzeichnisses, die über das lokale Programm der
+      Anwendung gelesen und geschrieben werden, und allem, was in diesem
+      Teil als Ergänzung für die Anwendung gekennzeichnet ist.</para>
+  </section>
+
+  <section xml:id="pieces-stable">
+    <title>Worauf Sie sich verlassen können</title>
+    <para><indexterm><primary>eigene Seite</primary><secondary>worauf sie sich verlassen kann</secondary></indexterm>Die Module haben keine eigene Version, und Kompatibilität ist
+      nirgends schriftlich zugesagt; sie sind auf dem Stand des Programms.
+      Die Quellen zeigen aber, wie hinzukam, was die Anwendung brauchte:
+      als Optionen, die ohne Angabe ausgeschaltet sind, als Listener, die
+      niemand belegen muss, und als neue Module neben den alten, sodass
+      eine Seite, die für den einfachen Editor und die einfache
+      Ansicht geschrieben war, sich weiter verhielt wie zuvor.
+      <xref linkend="host-stable"/> führt auf, was wozu gehört. Kurz: Die
+      Befehle des Editors, eine Ansicht mit <code>on_change</code> und
+      die Leiste aus den Griffen sind das Fundament; die exakte
+      Schreibmarke, das Ruhen zwischen Elementen, die Leiste aus dem
+      Dokumenttyp, Links, Hinweise und Symbole sind die Ergänzungen
+      der Anwendung.</para>
+  </section>
+</chapter>

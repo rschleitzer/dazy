@@ -1,0 +1,257 @@
+<chapter xml:id="find-spell">
+  <title>Suchen, Ersetzen und Rechtschreibung</title>
+  <para>Zwei Werkzeuge arbeiten an den Wörtern des ganzen Dokuments: die
+    Leiste, die Text sucht und ersetzt, und die Rechtschreibprüfung mit
+    den Wörterbüchern Ihres Rechners. Beide wissen, dass der Text
+    strukturiert ist, und dieses Kapitel sagt, wo sich das zeigt.</para>
+
+  <section xml:id="find">
+    <title>Suchen</title>
+    <para><indexterm significance="preferred"><primary>Suchen und Ersetzen</primary></indexterm><indexterm><primary>Ersetzen</primary><see>Suchen und Ersetzen</see></indexterm><indexterm><primary>Suchen</primary><see>Suchen und Ersetzen</see></indexterm><keycap>Strg</keycap>+<keycap>F</keycap>
+      (auf einem Mac <keycap>Befehl</keycap>+<keycap>F</keycap>) öffnet
+      eine Leiste unter den Schaltflächen. Ist ein Stück einer einzelnen
+      Zeile ausgewählt, steht es schon im Feld <guilabel>find</guilabel>
+      (suchen).</para>
+    <para>Tippen Sie, was Sie suchen, und drücken Sie
+      <keycap>Eingabe</keycap>. Die nächste Stelle, an der der Text steht,
+      wird ausgewählt und ins Fenster geholt. Noch einmal
+      <keycap>Eingabe</keycap> findet die nächste,
+      <keycap>Umschalt</keycap>+<keycap>Eingabe</keycap> die davor; die
+      Schaltflächen <guibutton>›</guibutton> und <guibutton>‹</guibutton>
+      tun dasselbe. Am Ende des Dokuments geht die Suche am Anfang weiter,
+      und die Leiste meldet <computeroutput>from the other
+      end</computeroutput> (vom anderen Ende). Steht der Text nirgends,
+      meldet sie <computeroutput>not found</computeroutput> (nicht
+      gefunden).</para>
+    <para>Groß- und Kleinbuchstaben werden nicht unterschieden, solange
+      Sie <guilabel>Aa</guilabel> nicht ankreuzen.</para>
+    <para><keycap>Esc</keycap> oder <guibutton>×</guibutton> schließt die
+      Leiste und gibt die Tastatur an den Text zurück. Was gefunden wurde,
+      bleibt ausgewählt.</para>
+    <section xml:id="find-how">
+      <title>Was gefunden wird</title>
+      <para><indexterm><primary>Suchen und Ersetzen</primary></indexterm>Text wird so gefunden, wie die Schreibmarke ihn Schritt für
+        Schritt durchliefe:</para>
+      <itemizedlist>
+        <listitem>
+          <para>Elemente, die innerhalb des Textes beginnen und enden,
+            stehen nicht im Weg. Eine Suche nach <userinput>H2O</userinput>
+            findet H<subscript>2</subscript>O, obwohl die 2 in einem
+            <code>subscript</code> steht, und eine Suche nach einer
+            Wortfolge findet sie auch dann, wenn eines ihrer Wörter
+            hervorgehoben ist.</para>
+        </listitem>
+        <listitem>
+          <para><indexterm><primary>Leerraum</primary></indexterm>Auch die Zeilen der Datei stehen nicht im Weg. Ein Absatz,
+            der in der Datei über mehrere Zeilen geschrieben ist, wird so
+            gefunden, wie die Seite ihn zeigt: Ein Leerzeichen in dem, was
+            Sie suchen, steht für jede Leerraumfolge im Dokument, darunter
+            das Ende einer Zeile der Datei und die Einrückung der
+            nächsten. Nur in Text, der seine Zeilen behält, ist ein
+            Leerzeichen genau ein Leerzeichen.</para>
+        </listitem>
+        <listitem>
+          <para>Eine Fundstelle reicht nicht von einem Absatz in den
+            nächsten.</para>
+        </listitem>
+        <listitem>
+          <para>Text, den das Stylesheet erzeugt, wird nicht durchsucht:
+            der Text eines Verweises, die Nummern der Abschnitte, die
+            Zeilen des Inhaltsverzeichnisses. Ein Titel wird einmal
+            gefunden, in seiner Überschrift, wie oft die Seite ihn auch
+            zeigt.</para>
+        </listitem>
+      </itemizedlist>
+    </section>
+  </section>
+
+  <section xml:id="replace">
+    <title>Ersetzen</title>
+    <para><indexterm><primary>Suchen und Ersetzen</primary></indexterm>Tippen Sie den neuen Text in das Feld <guilabel>replace
+      with</guilabel> (ersetzen durch). <guibutton>replace</guibutton>
+      (ersetzen) oder <keycap>Eingabe</keycap> in diesem Feld bringt ihn
+      an die Stelle des Gefundenen und geht zur nächsten Stelle
+      weiter.</para>
+    <para>Der neue Text kommt in das Element, in dem das erste Zeichen des
+      alten Textes stand. Was in einem <code>emphasis</code> gefunden
+      wurde, wird im <code>emphasis</code> ersetzt; was ein
+      <code>filename</code> war, bleibt eines. Reichte der ersetzte
+      Text über das Ende einer Zeile der Datei hinaus, verschwindet dieses
+      Zeilenende mit ihm; jede andere Zeile der Datei bleibt, wie sie geschrieben
+      wurde.</para>
+    <para><guibutton>all</guibutton> (alle) ersetzt jedes Vorkommen im
+      Dokument auf einmal und meldet, wie viele es waren. Das ganze
+      Ersetzen wird als eines rückgängig gemacht: Ein einziges
+      <keycap>Strg</keycap>+<keycap>Z</keycap> bringt jede Stelle
+      zurück.</para>
+  </section>
+
+  <section xml:id="spell">
+    <title>Rechtschreibung</title>
+    <para><indexterm significance="preferred"><primary>Rechtschreibung</primary></indexterm>Der Editor prüft die Rechtschreibung an Wörterbüchern im Format
+      der freien Rechtschreibwörterbücher, dem Format, das Hunspell liest.
+      Für eine Sprache sind das zwei Dateien: Die eine endet auf
+      <filename>.aff</filename> und enthält die Regeln, die andere endet
+      auf <filename>.dic</filename> und enthält die Wörter.</para>
+    <section xml:id="spell-dictionaries">
+      <title>Wörterbücher</title>
+      <para><indexterm significance="preferred"><primary>Wörterbücher</primary></indexterm>dazy bringt kein Wörterbuch mit. Die freien Wörterbücher haben
+        eigene Lizenzen, und Sie verwenden die, die Sie haben oder für
+        Ihren Rechner holen. Es gibt zwei Wege, dem Programm zu sagen, wo
+        sie liegen.</para>
+      <para>Für einen einzelnen Start nennen Sie sie auf der
+        Kommandozeile, jedes mit seiner Sprache und seinem Pfad ohne die
+        beiden Endungen:</para>
+      <screen><userinput>dazy --dictionary en=/usr/share/hunspell/en_US --dictionary de=/usr/share/hunspell/de_DE manual</userinput></screen>
+      <para><indexterm><primary>Einstellungen</primary><secondary>eigene</secondary></indexterm><indexterm><primary>Konfigurationsverzeichnis</primary></indexterm>Sollen sie bei jedem Start gelten, schreiben Sie sie in Ihre eigenen
+        Einstellungen, die Datei <filename>settings.json</filename> im Verzeichnis
+        <filename>~/.config/dazy</filename> (oder in
+        <filename>dazy</filename> unter
+        <code>XDG_CONFIG_HOME</code>, wenn diese Variable gesetzt
+        ist):</para>
+      <programlisting language="json">{
+  "dictionaries": {
+    "en": "/usr/share/hunspell/en_US",
+    "de": "/usr/share/hunspell/de_DE"
+  }
+}</programlisting>
+      <para>Wörterbücher, die beim Start genannt werden, gehen denen der
+        Einstellungen vor. Die Wörterbücher werden dort gelesen, wo sie
+        liegen, und nie geschrieben. Sie gehören zum Rechner, nicht zu
+        einem Verzeichnis, das Sie öffnen.</para>
+      <para>Die Zeile unter der Leiste sagt, welche gelesen wurden und wie
+        viele Wörter jedes hat. Verwendet ein Wörterbuch etwas, das der
+        Editor nicht versteht, nennt die Zeile es, damit Sie es wissen; es
+        wird nicht stillschweigend übergangen.</para>
+    </section>
+    <section xml:id="spell-marks">
+      <title>Was markiert wird</title>
+      <para><indexterm><primary>Rechtschreibung</primary><secondary>was markiert wird und was nicht</secondary></indexterm>Ein Wort, das das Wörterbuch seiner Sprache nicht annimmt, wird
+        auf der Seite mit einer roten Wellenlinie unterstrichen. Das Wort,
+        das Sie gerade tippen, bleibt unbehelligt, bis Sie es verlassen
+        haben.</para>
+      <para>Ein technischer Text ist voll von Dingen, die in keiner
+        Sprache Wörter sind. Der Editor lässt außer Acht:</para>
+      <itemizedlist>
+        <listitem>
+          <para>den Text von Elementen, die keine Prosa enthalten: bei
+            DocBook etwa fünfzig, darunter <code>code</code>,
+            <code>literal</code>, <code>filename</code>,
+            <code>command</code>, <code>option</code>,
+            <code>programlisting</code> und <code>screen</code>. Wer
+            einen Dateinamen als <code>filename</code> auszeichnet, sorgt
+            damit auch dafür, dass die Rechtschreibprüfung ihn nicht
+            beanstandet;</para>
+        </listitem>
+        <listitem>
+          <para>alles, worin eine Ziffer oder ein Unterstrich
+            vorkommt;</para>
+        </listitem>
+        <listitem>
+          <para>eine im Text ausgeschriebene Adresse: das Wort vor
+            <literal>://</literal> und was darauf folgt, bis zum nächsten
+            Leerraum;</para>
+        </listitem>
+        <listitem>
+          <para>Wörter ganz in Großbuchstaben und Wörter mit einem
+            Großbuchstaben hinter einem Kleinbuchstaben: DTD, DTDs,
+            DocBook. Hat ein Wort mit Bindestrichen einen solchen Teil,
+            ist es richtig, wenn seine übrigen Teile es sind, wie in
+            LLVM-based.</para>
+        </listitem>
+      </itemizedlist>
+      <para>Ein Apostroph vor oder hinter einem Wort gilt als
+        Anführungszeichen und nicht als Teil des Wortes, und eine
+        Besitzform ist richtig, wenn der Name es ist.</para>
+    </section>
+    <section xml:id="spell-languages">
+      <title>Sprachen</title>
+      <para><indexterm><primary>Rechtschreibung</primary><secondary>Sprachen</secondary></indexterm><indexterm><primary>Sprachen</primary></indexterm>Jedes Wörterbuch gilt für eine Sprache, und jeder Teil des
+        Dokuments wird am Wörterbuch <emphasis>seiner</emphasis> Sprache
+        geprüft. Ein Teil nennt seine Sprache mit dem Attribut
+        <code>xml:lang</code>; für ein Wort gilt das Attribut, das es am
+        nächsten umgibt:</para>
+      <programlisting language="xml">&lt;para&gt;The German word &lt;foreignphrase xml:lang="de"&gt;Schriftsatz&lt;/foreignphrase&gt;
+means typesetting.&lt;/para&gt;</programlisting>
+      <itemizedlist>
+        <listitem>
+          <para><literal>de</literal> und <literal>de-DE</literal> sind
+            dieselbe Sprache, solange kein Wörterbuch genauer benannt
+            ist.</para>
+        </listitem>
+        <listitem>
+          <para>Ein Teil, der keine Sprache nennt, wird am ersten
+            Wörterbuch geprüft.</para>
+        </listitem>
+        <listitem>
+          <para>Ein Teil in einer Sprache, für die es kein Wörterbuch
+            gibt, wird überhaupt nicht geprüft. So schalten Sie die
+            Prüfung für ein Zitat in einer anderen Sprache aus.</para>
+        </listitem>
+      </itemizedlist>
+    </section>
+    <section xml:id="spell-menu">
+      <title>Das Menü eines Wortes</title>
+      <para><indexterm><primary>Rechtschreibung</primary><secondary>Menü eines Wortes</secondary></indexterm>Klicken Sie ein markiertes Wort mit der anderen Taste des
+        Zeigers an. Ein Menü öffnet sich und enthält:</para>
+      <itemizedlist>
+        <listitem>
+          <para>das, was gemeint sein könnte: Vorschläge aus dem
+            Wörterbuch oder <guimenuitem>no suggestion</guimenuitem> (kein
+            Vorschlag). Wählen Sie einen, und er tritt an die Stelle des
+            Wortes; das wird als eines rückgängig gemacht;</para>
+        </listitem>
+        <listitem>
+          <para><guimenuitem>"…" is right</guimenuitem> („…“ ist
+            richtig), mit dem Wort zwischen den Anführungszeichen; damit
+            nehmen Sie es in Ihre eigenen Wörter auf;</para>
+        </listitem>
+        <listitem>
+          <para>eine Zeile mit dem Namen des Elements, in dem das Wort
+            steht; sie öffnet die Karte dieses Elements (<xref
+            linkend="elements-pointer"/>);</para>
+        </listitem>
+        <listitem>
+          <para>wenn die Anwendung Stylesheets neben den Seiten zeigt, eine
+            letzte Zeile <guimenuitem>rules for …</guimenuitem> (Regeln
+            für …) mit dem Namen dieses Elements; sie zeigt das Stylesheet
+            und die Regel, die das Element gesetzt hat (<xref
+            linkend="adapting-pages-rules"/>).</para>
+        </listitem>
+      </itemizedlist>
+      <para>Mit der Tastatur: Steht die Schreibmarke in einem markierten
+        Wort, öffnet die Menütaste oder
+        <keycap>Umschalt</keycap>+<keycap>F10</keycap> das Menü. Die
+        Pfeiltasten gehen durch das Menü, <keycap>Eingabe</keycap>
+        übernimmt eine Zeile, <keycap>Esc</keycap> schließt es. Ein Menü,
+        das mit dem Zeiger geöffnet wurde, wird mit dem Zeiger bedient;
+        <keycap>Esc</keycap> schließt auch dieses, und die Tasten gehören
+        wieder dem Text.</para>
+    </section>
+    <section xml:id="spell-own">
+      <title>Ihre eigenen Wörter</title>
+      <para><indexterm><primary>Rechtschreibung</primary><secondary>eigene Wörter</secondary></indexterm>Jedes Fachgebiet hat Fachwörter, die kein Wörterbuch kennt. Ein
+        Wort, das Sie für richtig erklären, ist von da an richtig, in
+        jeder Sprache, solange die Seite geöffnet ist.</para>
+      <para><indexterm significance="preferred"><primary><filename>dazy.words</filename></primary></indexterm>Um solche Wörter aufzubewahren, legen Sie eine Datei namens
+        <filename>dazy.words</filename> auf die oberste Ebene des
+        Verzeichnisses, das Sie öffnen, auch wenn die Dokumente in dessen
+        Unterverzeichnissen liegen: Die Wörter gehören zum Verzeichnis.
+        Eine leere Datei genügt. Sobald sie da ist, wird jedes Wort, das
+        Sie für richtig erklären, in sie geschrieben, ein Wort je Zeile,
+        und die Datei wird mit jedem Dokument des Verzeichnisses gelesen.
+        Sie ist eine gewöhnliche Textdatei. Sie können sie von Hand
+        bearbeiten und zusammen mit den Dokumenten unter
+        Versionsverwaltung stellen, sodass alle, die an ihnen arbeiten,
+        dieselben Fachwörter haben.</para>
+    </section>
+    <section xml:id="spell-not">
+      <title>Was die Prüfung nicht leistet</title>
+      <para><indexterm><primary>Rechtschreibung</primary><secondary>was markiert wird und was nicht</secondary></indexterm>Sie prüft die Rechtschreibung, nicht die Grammatik, und sie
+        kann nicht wissen, dass ein richtig geschriebenes Wort das falsche
+        Wort ist. Sie unterscheidet die Schreibung eines Landes von der
+        eines anderen nur durch das Wörterbuch, das Sie ihr gegeben haben.
+        Und ihre Vorschläge sind genau das: Vorschläge.</para>
+    </section>
+  </section>
+</chapter>

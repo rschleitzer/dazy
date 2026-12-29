@@ -19,7 +19,9 @@
 // its modules, the outfit for DocBook with its stamp, the handbooks --
 // their first page, a page for every place the page's "help" leads to,
 // the search's script, and, where the first page names PDFs, those of
-// this very release --, the fonts of the machine (how many it has is
+// this very release; and the same of the handbooks in every other
+// language the application has them in, their first page leading to the
+// PDFs of that language --, the fonts of the machine (how many it has is
 // said, not asked for), what there is to open
 // -- the directory, by the path the system names it with --; a request
 // whose path this system would read otherwise than it is written is not
@@ -70,6 +72,8 @@ const version_file = existsSync(join(app_dir, 'VERSION')) ? readFileSync(join(ap
 }
 
 // ---- started as a user starts it
+// (the languages the handbooks are in, for the last line)
+let help_said = '';
 let child = null, said = '';
 const started = () => new Promise((done, fail) => {
   // (a .cmd is started by the system's shell)
@@ -127,11 +131,37 @@ try {
     // application is of: the three books, where VERSION says a release --
     // a day and a commit, built from the pinned commits --, and none where
     // it is a trial's or there is no VERSION)
-    const named = [...first_text.matchAll(/href="([^"]*\.pdf)"/g)].map(found => found[1]);
+    const pdfs_of = page_text => [...page_text.matchAll(/href="([^"]*\.pdf)"/g)].map(found => found[1]);
+    const named = pdfs_of(first_text);
     const of_release = /^dazy (\d{4}-\d\d-\d\d) ([0-9a-f]+)( |$)/.exec(version_file ?? '');
     const released = of_release !== null && !/NOT the pinned/.test(readFileSync(join(app_dir, 'VERSION'), 'utf8'));
-    check(named.length === (released ? 3 : 0) && named.every(one => one.startsWith(`https://github.com/rschleitzer/dazy/releases/download/${of_release[1]}-${of_release[2]}/dazy-${of_release[1]}-${of_release[2]}-`)),
+    const hangs = released ? `https://github.com/rschleitzer/dazy/releases/download/${of_release[1]}-${of_release[2]}/dazy-${of_release[1]}-${of_release[2]}-` : '';
+    check(named.length === (released ? 3 : 0) && named.every(one => one.startsWith(hangs)),
       `the PDFs the handbooks lead to are those of this release -- the three books --, and none where this is no release: ${named.length === 0 ? 'none' : named.join(' ')}`);
+    // The handbooks in another language, where the application has them
+    // (help.json says which): the same pages in a directory of the
+    // language's name, opened for a browser that asks for it. Their first
+    // page says the language and leads to the books that set holds; and
+    // the PDFs it names are those books' in that language, as they hang on
+    // this release -- dazy-<release>-user.de.pdf.
+    help_said = help.languages.length > 0 ? ` (${help.languages.join(' ')})` : '';
+    for (const language of help.languages.filter(one => one !== 'en')) {
+      const other = new Help(address);
+      await other.begin([language]);
+      const at = other.address('document');
+      const answer = await fetch(at);
+      const page_said = await answer.text();
+      const books = ['install', 'user', 'developer'].filter(name => page_said.includes(`href="book-${name}.html"`));
+      check(other.language === language && at.startsWith(`${address}/help/${language}/`) && answer.status === 200 && new RegExp(`<html[^>]* lang="${language}"`).test(page_said) && books.length > 0,
+        `the handbooks in "${language}" are handed out, their first page saying the language and leading to its books: ${at} (${answer.status}), ${books.join(' ') || 'no book'}`);
+      let all = true;
+      for (const place of Object.keys(PLACES)) all &&= (await fetch(other.address(place), { method: 'HEAD' })).status === 200;
+      for (const name of ['dazy.css', 'dazy-search.js', 'dazy-index.js']) all &&= (await fetch(`${address}/help/${language}/${name}`, { method: 'HEAD' })).status === 200;
+      check(all, `with a page for every place the page leads to, their style sheet and their search, in "${language}"`);
+      const theirs = pdfs_of(page_said), wanted = released ? books.map(name => `${hangs}${name}.${language}.pdf`) : [];
+      check(theirs.length === wanted.length && wanted.every(one => theirs.includes(one)),
+        `the PDFs the handbooks in "${language}" lead to are those of this release in that language, and none where this is no release: ${theirs.length === 0 ? 'none' : theirs.join(' ')}`);
+    }
   }
   const fonts = JSON.parse((await text('/fonts')).text);
   check(Array.isArray(fonts) && fonts.every(f => typeof f[0] === 'string' && f[1] >= 0), `the font files of this machine are said: ${fonts.length}`);
@@ -217,4 +247,4 @@ if (failed > 0) {
   for (const text of failures) console.log(text);
   process.exit(1);
 }
-console.log(`dazy-fresh: PASS (${checks} checks on ${process.platform}-${process.arch}: ${version_file ?? 'an application without VERSION'} -- started at an empty directory; the page, its modules, the outfit, the handbooks and the fonts handed out; a book begun, opened, set, a sentence typed, saved and in its file, its PDF beside it; what is kept for the user where this system keeps it)`);
+console.log(`dazy-fresh: PASS (${checks} checks on ${process.platform}-${process.arch}: ${version_file ?? 'an application without VERSION'} -- started at an empty directory; the page, its modules, the outfit, the handbooks${help_said} and the fonts handed out; a book begun, opened, set, a sentence typed, saved and in its file, its PDF beside it; what is kept for the user where this system keeps it)`);

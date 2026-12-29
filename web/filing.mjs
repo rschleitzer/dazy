@@ -26,7 +26,8 @@
 // stylesheet's %index-file-by-letters%), by what it says it is sorted as
 // where it says so; the plain letter before the one with a mark, small
 // before capital, and the signs tell apart only what is the same but for
-// them. Terms are ONE line only where their text is the same. A test
+// them; the German sharp s is two s (`DOUBLED`), as a German dictionary
+// files it. Terms are ONE line only where their text is the same. A test
 // holds the two against each other on a document with every case
 // (tests/web/filing.mjs): a rule of filing changed there is changed here.
 //
@@ -126,6 +127,10 @@ ALPHABET.forEach((group, place) => {
     for (const c of new Set([small, capital])) CHARACTERS.set(c, { place, among, small, capital, base });
   });
 });
+// the letters that are filed as their plain letter TWICE: the German
+// sharp s is 'ss', as a German dictionary files it (the stylesheet's
+// %index-doubled%)
+const DOUBLED = '\u00DF';
 const SIGNS = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
 
 // a text with every run of white space one space, and none at its ends
@@ -144,6 +149,10 @@ export function filing_key(text, by_letters = true) {
       // (a space before the first letter is no place)
       if (by_letters && places.length === 0) continue;
       places.push(known.place); among.push(0); cases.push(0);
+    } else if (known && DOUBLED.includes(c)) {
+      // (two places of its plain letter, and a letter's head)
+      places.push(known.place, known.place); among.push(known.among, 0); cases.push(0, 0);
+      head ??= CHARACTERS.get(known.base).capital;
     } else if (known) {
       places.push(known.place); among.push(known.among);
       cases.push(c === known.capital && c !== known.small ? 1 : 0);

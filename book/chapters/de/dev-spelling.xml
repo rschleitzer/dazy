@@ -1,0 +1,864 @@
+<chapter xml:id="dev-spelling">
+  <title>Rechtschreibung</title>
+  <para><indexterm significance="preferred"><primary><classname>Spell</classname> (ein gelesenes Wörterbuch)</primary></indexterm><indexterm><primary><filename>packages/dazy/0.1.0/dazy/Spell.scaly</filename></primary></indexterm>Die Rechtschreibung besteht aus zwei Dingen, die wenig voneinander
+    wissen. Ein Wörterbuch – der Typ <classname>Spell</classname> in
+    <filename>packages/dazy/0.1.0/dazy/Spell.scaly</filename> – liest
+    die beiden Dateien, als die ein freies Rechtschreibwörterbuch
+    geschrieben ist, und sagt von einem Wort, ob es richtig ist und was
+    gemeint gewesen sein könnte; von Dokumenten weiß es nichts. Die
+    Sitzung
+    (<filename>packages/dazy/0.1.0/dazy/Session.scaly</filename>, das
+    Stück unter der Überschrift „spelling“) geht durch das Dokument,
+    entscheidet, was darin ein Wort ist und welcher Sprache es angehört,
+    fragt ein Wörterbuch und bewahrt die Wörter auf, die nicht richtig
+    sind, damit nicht bei jedem Tastendruck alle Wörter eines Buchs
+    erneut nachgeschlagen werden. Was ein Autor davon sieht, steht in
+    <xref linkend="spell"/>; was ein Editor gefragt wird, in
+    <xref linkend="editor-api-find"/>.</para>
+
+  <section xml:id="dev-spelling-dictionary">
+    <title>Ein gelesenes Wörterbuch</title>
+    <para><indexterm><primary><methodname>Spell.load</methodname></primary></indexterm>Das Format ist das von Hunspell: eine Liste von Wörtern, jedes
+      mit den Flags der Regeln, die es zulässt (die Datei
+      <filename role="made">.dic</filename>), und die Regeln (die Datei
+      <filename role="made">.aff</filename>) – die Endungen und
+      Vorsilben, für die ein Flag steht, welche Wörter sich zu einem
+      zusammenfügen, wie Großbuchstaben gelesen werden.
+      <methodname>Spell.load</methodname> bekommt die Bytes beider
+      Dateien und eine Speicherseite und antwortet mit einem Wörterbuch
+      oder mit null und dem Grund in <literal>status</literal>:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Status</entry>
+            <entry>Warum es nicht geladen wird</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><constant>L_ENCODING</constant></entry>
+            <entry><literal>SET</literal> nennt eine andere Kodierung als UTF-8, ISO8859-1 und ISO8859-15</entry>
+          </row>
+          <row>
+            <entry><constant>L_FLAGS</constant></entry>
+            <entry><literal>FLAG</literal> nennt eine andere Schreibweise der Flags als <literal>long</literal>, <literal>num</literal> und <literal>UTF-8</literal></entry>
+          </row>
+          <row>
+            <entry><constant>L_ALIAS</constant></entry>
+            <entry>die Flags sind nummerierte Mengen (<literal>AF</literal>): jedes Wort würde mit den falschen Regeln gelesen</entry>
+          </row>
+          <row>
+            <entry><constant>L_EMPTY</constant></entry>
+            <entry>kein Wort darin</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><methodname>Spell.read_rules</methodname> geht zweimal durch
+      die Regeln. Wie die Bytes zu lesen sind und wie Flags geschrieben
+      werden, steht irgendwo in der Datei und gilt für die ganze Datei.
+      Deshalb liest der erste Durchgang jede Zeile Byte für Byte und
+      sucht nur nach <literal>SET</literal>, <literal>FLAG</literal> und
+      <literal>AF</literal>; der zweite liest mit der gefundenen
+      Kodierung und übergibt jede Zeile, die kein Kommentar ist, an
+      <methodname>Spell.rule</methodname>.</para>
+    <para>Ein Wörterbuch mit einer Viertelmillion Wörtern besteht nicht
+      aus einer Viertelmillion Objekten. Alle Zeichen – die der Wörter
+      und die dessen, was die Regeln wegnehmen, anfügen und verlangen –
+      liegen in einem Array, <property>chars</property>, alle Flags in
+      einem anderen, <property>flags</property>. Ein Wort besteht aus
+      vier Zahlen (<property>word_at</property>,
+      <property>word_length</property>,
+      <property>word_flags</property>,
+      <property>word_flag_count</property>). Gefunden wird es über
+      <property>table</property>, eine Hashtabelle mit offener
+      Adressierung: <methodname>Spell.read_words</methodname> legt sie
+      doppelt so groß an, wie die Datei Zeilen hat, und dazu noch rund
+      achttausend Fächer für die Wörter, die ein Benutzer hinzufügt.
+      Ein Flag ist eine einzige Zahl, gleich in welcher Schreibweise es
+      in der Datei steht: das Zeichen, zwei Zeichen in einer Zahl oder
+      die Zahl selbst.</para>
+    <para>Eine Regel ist eine Endung oder eine Vorsilbe: das Flag, zu
+      dem sie gehört (<property>affix_flag</property>), was sie dem
+      Wort nimmt (<property>affix_strip</property>), was sie anfügt
+      (<property>affix_add</property>), wie das Wort für sie beschaffen
+      sein muss (<property>affix_condition</property>, mit
+      <property>affix_places</property> als der Zahl der Zeichen, nach
+      denen diese Bedingung fragt), ob sie mit Regeln der anderen Art
+      zusammengeht (<property>affix_cross</property>), und eigene Flags
+      (<property>affix_flags</property>). Die Regeln sind zu Ketten
+      verbunden, eine Endung nach dem letzten Zeichen dessen, was sie
+      anfügt, eine Vorsilbe nach dem ersten
+      (<property>suffix_head</property>,
+      <property>prefix_head</property>: je 256 Ketten und eine 257. für
+      die Regeln, die nichts anfügen), sodass für ein Wort nur nach den
+      Regeln gefragt wird, die es gebildet haben können.</para>
+    <para><indexterm><primary>Wörterbücher (Leser der)</primary><secondary>was nicht verstanden wird, wird genannt</secondary></indexterm>Was <methodname>Spell.rule</methodname> mit einer Zeile tut:</para>
+    <variablelist>
+      <varlistentry>
+        <term>Verstanden</term>
+        <listitem>
+          <para><literal>SFX</literal> und <literal>PFX</literal> mit
+            Bedingungen und mit eigenen Flags; eine Vorsilbe und eine
+            Endung an einem Wort, und bei einem Wort, das allein steht,
+            eine Endung an einer Endung. <literal>NEEDAFFIX</literal>
+            (auch <literal>PSEUDOROOT</literal> geschrieben),
+            <literal>CIRCUMFIX</literal>,
+            <literal>FORBIDDENWORD</literal>,
+            <literal>KEEPCASE</literal>, <literal>FULLSTRIP</literal>.
+            <literal>COMPOUNDFLAG</literal>,
+            <literal>COMPOUNDBEGIN</literal>,
+            <literal>COMPOUNDMIDDLE</literal>,
+            <literal>COMPOUNDEND</literal> (oder
+            <literal>COMPOUNDLAST</literal>),
+            <literal>COMPOUNDPERMITFLAG</literal>,
+            <literal>COMPOUNDFORBIDFLAG</literal>,
+            <literal>ONLYINCOMPOUND</literal>,
+            <literal>COMPOUNDMIN</literal>,
+            <literal>COMPOUNDWORDMAX</literal>,
+            <literal>CHECKCOMPOUNDCASE</literal>.
+            <literal>CHECKSHARPS</literal>. <literal>BREAK</literal>.
+            Für Vorschläge: <literal>TRY</literal>,
+            <literal>REP</literal>, <literal>MAP</literal>,
+            <literal>NOSUGGEST</literal>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Überlesen</term>
+        <listitem>
+          <para>Zeilen, die die Datei benennen oder ein anderes Programm
+            als dieses einstellen: <literal>LANG</literal>,
+            <literal>NAME</literal>, <literal>VERSION</literal>,
+            <literal>HOME</literal>, <literal>KEY</literal>,
+            <literal>WORDCHARS</literal>,
+            <literal>MAXNGRAMSUGS</literal>,
+            <literal>MAXCPDSUGS</literal>, <literal>MAXDIFF</literal>,
+            <literal>ONLYMAXDIFF</literal>,
+            <literal>NOSPLITSUGS</literal>,
+            <literal>SUGSWITHDOTS</literal>. Keine davon entscheidet,
+            ob ein Wort richtig ist.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Nicht verstanden, und genannt</term>
+        <listitem>
+          <para>alles andere
+            (<methodname>Spell.not_understood</methodname>): Sein Name
+            wird in <property>unknown</property> aufbewahrt, einmal, und
+            <methodname>Spell.not_understood_names</methodname> nennt
+            die Namen. Bei den freien Wörterbüchern sind das vor allem
+            <literal>COMPOUNDRULE</literal> (Regeln für ganze
+            Zusammensetzungen), die Muster an den Fugen von
+            Zusammensetzungen und <literal>ICONV</literal>, das
+            umwandelt, was getippt wird, bevor es nachgeschlagen
+            wird.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Eines geschieht schon, während die Wörter gelesen werden. Ein
+      Wort mit einem Großbuchstaben im Innern („iPod“) ist auch ganz in
+      Großbuchstaben geschrieben richtig, und den Weg von „IPOD“
+      zurück zu ihm gibt es nicht: klein geschrieben ist es „ipod“, mit
+      einem Großbuchstaben „Ipod“, und keines von beiden steht in der
+      Liste. Deshalb trägt <methodname>Spell.read_words</methodname> ein
+      solches Wort ein zweites Mal ein, in der Form mit einem
+      Großbuchstaben und mit dem Flag
+      <constant>ONLY_CAPITALS</constant>, das
+      <methodname>Spell.accepts</methodname> nur gelten lässt, solange
+      nach einem Wort ganz in Großbuchstaben gefragt wird. Diese
+      verborgenen Wörter zählt <methodname>Spell.words</methodname>
+      nicht mit.</para>
+  </section>
+
+  <section xml:id="dev-spelling-word">
+    <title>Ob ein Wort richtig ist</title>
+    <para><indexterm><primary><methodname>Spell.check</methodname></primary></indexterm>Ein Wort ist ein Array von Zeichen und zwei Indizes darin. Die
+      Frage geht durch die folgenden Prozeduren hinab, und jede räumt
+      einen der Unterschiede aus, die zwischen einem richtigen Wort und
+      einer Zeile der Liste bestehen können:</para>
+    <variablelist>
+      <varlistentry>
+        <term><methodname>Spell.check</methodname></term>
+        <listitem>
+          <para>eine Zahl (Ziffern mit einzelnen Punkten, Kommas oder
+            Bindestrichen dazwischen) ist richtig; nach einem Wort mit
+            Punkten am Ende wird noch einmal ohne die Punkte gefragt:
+            Dort endet ein Satz.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Spell.parted</methodname></term>
+        <listitem>
+          <para>was als Ganzes kein Wort ist, kann in Teilen richtig
+            sein, geteilt an einer Bruchstelle. Bruchstellen sind die
+            Texte, die die Datei mit <literal>BREAK</literal> nennt;
+            jeder gilt überall, nur am Anfang
+            (<literal>^</literal>) oder nur am Ende
+            (<literal>$</literal>). Nennt eine Datei keinen, so gilt der
+            Bindestrich auf alle drei Arten. Geteilt wird höchstens acht
+            Ebenen tief.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Spell.cased</methodname></term>
+        <listitem>
+          <para>das Wort, wie es geschrieben ist; steht es ganz in
+            Großbuchstaben, dann so, wie es klein oder mit einem
+            Großbuchstaben geschrieben würde
+            (<methodname>Spell.either_case</methodname>), mit einem
+            scharfen s für „SS“, wenn die Datei
+            <literal>CHECKSHARPS</literal> sagt
+            (<methodname>Spell.sharps</methodname>), und mit einem
+            Großbuchstaben hinter einem Apostroph; beginnt es mit einem
+            Großbuchstaben, dann mit einem Kleinbuchstaben an dieser
+            Stelle – der Anfang eines Satzes.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Spell.plain</methodname></term>
+        <listitem>
+          <para>ein Wort, wie es dasteht: in der Liste, oder eine Form
+            (<methodname>Spell.form</methodname>), oder eine
+            Zusammensetzung (<methodname>Spell.compound</methodname>),
+            wenn die Datei Flags für Zusammensetzungen hat.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Spell.form</methodname></term>
+        <listitem>
+          <para>ein Wort der Liste mit einer Endung, mit einer Endung
+            und einer Vorsilbe
+            (<methodname>Spell.with_beginning</methodname>), mit einer
+            Vorsilbe oder mit einer Endung an einer Endung
+            (<methodname>Spell.inner</methodname>; nur wenn irgendeine
+            Endung der Datei das Flag einer anderen unter ihren eigenen
+            hat, <property>two_fold</property>, und nur bei einem Wort,
+            das allein steht).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Spell.listed</methodname>, <methodname>Spell.accepts</methodname></term>
+        <listitem>
+          <para>ob ein Wort der Liste mit dem in
+            <property>stem</property> übereinstimmt und ob es mit diesen
+            Regeln und in dieser Rolle ein Wort ist: Hier werden alle
+            Flags abgefragt – die des Wortes und die der Regeln, die
+            dieselben Flags tragen können wie ein Wort.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Eine Regel wird rückwärts versucht.
+      <methodname>Spell.fits</methodname> fragt, ob das Wort mit dem
+      endet (oder beginnt), was die Regel anfügt;
+      <methodname>Spell.strip</methodname> nimmt das weg und fügt wieder
+      an, was die Regel genommen hat, und schreibt das Ergebnis in
+      <property>stem</property>; <methodname>Spell.holds</methodname>
+      prüft die Bedingung der Regel an diesem Stamm; und der Stamm wird
+      nachgeschlagen. Eine Zusammensetzung wird Fuge für Fuge versucht:
+      <methodname>Spell.compound</methodname> teilt das Wort an
+      jeder Stelle, die auf beiden Seiten
+      <property>compound_min</property> Zeichen lässt, und fragt nach
+      dem ersten Teil als Form in der Rolle <constant>W_BEGIN</constant>
+      oder <constant>W_MIDDLE</constant> und nach dem Rest als
+      <constant>W_END</constant> oder wiederum als
+      Zusammensetzung.</para>
+    <para>Ein Wort, das die Datei verbietet, ist falsch, auf welchem Weg
+      es sonst auch zustande käme:
+      <methodname>Spell.accepts</methodname> schaltet
+      <property>struck</property> ein, wenn es auf das Flag trifft, und
+      <methodname>Spell.plain</methodname> gibt das Wort auf, bevor es
+      Formen und Zusammensetzungen versucht;
+      <methodname>Spell.cased</methodname> macht daraus
+      <property>banned</property>, sodass weder eine andere Groß- und
+      Kleinschreibung noch die Teile an einer Bruchstelle das Wort
+      wieder richtig machen.</para>
+    <para><indexterm><primary><methodname>Spell.known</methodname></primary></indexterm>Die Sitzung fragt über <methodname>Spell.known</methodname>, das
+      sich merkt, was geantwortet wurde
+      (<property>asked_table</property> und ihre Arrays): Nach einem
+      Text wird mit jeder Änderung an ihm erneut gefragt, und fast alle
+      seine Wörter sind die Wörter von eben. Sobald halb so viele
+      Antworten aufbewahrt sind, wie <constant>ASKED</constant> angibt,
+      werden alle vergessen (<methodname>Spell.forget</methodname>).
+      Ein Wort des Benutzers (<methodname>Spell.add_word</methodname>)
+      wird als Wort ohne Flags eingetragen – richtig, wie es geschrieben
+      ist, und mit einem Großbuchstaben, wo ein Satz beginnt –, und auch
+      dabei werden die Antworten vergessen, denn eine von ihnen ist
+      jetzt falsch.</para>
+  </section>
+
+  <section xml:id="dev-spelling-suggest">
+    <title>Was gemeint sein könnte</title>
+    <para><indexterm><primary><methodname>Spell.suggest</methodname></primary></indexterm><methodname>Spell.suggest</methodname> antwortet mit höchstens
+      <constant>OFFERED</constant> Wörtern, das wahrscheinlichste
+      zuerst, je eines in einer Zeile. Die Prozedur bringt ihre Funde
+      nicht in eine Rangfolge: Sie versucht die Arten von
+      Schreibfehlern in der Reihenfolge ihrer Wahrscheinlichkeit und
+      nimmt jeden Kandidaten, der richtig ist
+      (<methodname>Spell.offer</methodname> fragt danach
+      <methodname>Spell.check</methodname>, auch mit einem
+      Großbuchstaben am Anfang).
+      <methodname>Spell.candidates</methodname> versucht: das Wort klein
+      geschrieben; was nach Angabe der Datei oft wofür geschrieben wird
+      (<literal>REP</literal>); ein Zeichen oder eine Folge von Zeichen
+      anstelle eines verwandten (<literal>MAP</literal>); zwei
+      vertauschte Zeichen; eines zu viel; eines, das fehlt, und eines,
+      das falsch ist, beides mit den Zeichen von <literal>TRY</literal>
+      oder, wenn die Datei es nicht hat, mit a bis z. Danach versucht
+      <methodname>Spell.two_words</methodname> das Wort als zwei
+      Wörter.</para>
+    <para>In einer Sprache, die Zusammensetzungen frei bildet, ergibt
+      fast jeder Schreibfehler irgendeine Zusammensetzung. Deshalb wird
+      nach den Kandidaten zuerst mit
+      <property>simple_only</property> gefragt, das
+      <methodname>Spell.plain</methodname> davon abhält,
+      Zusammensetzungen zu versuchen, und erst wenn das nichts ergeben
+      hat, ein zweites Mal ohne diesen Schalter. Während Vorschläge
+      gebildet werden, ist
+      <property>suggesting</property> eingeschaltet, und ein Wort mit
+      dem Flag von <literal>NOSUGGEST</literal> ist richtig, wird aber
+      nie angeboten.</para>
+  </section>
+
+  <section xml:id="dev-spelling-words">
+    <title>Die Wörter eines Dokuments</title>
+    <para><indexterm significance="preferred"><primary><methodname>Session.misspelled</methodname></primary></indexterm><indexterm><primary><methodname>Session.spell_walk</methodname></primary></indexterm><methodname>Session.misspelled</methodname> bekommt die
+      Wörterbücher und die Sprache, für die jedes gilt, und nennt die
+      Wörter, die nicht richtig sind, je eines in einer Zeile. Die
+      Arbeit macht <methodname>Session.spell_walk</methodname>. Diese
+      Prozedur geht mit <methodname>Session.advance</methodname>, dem
+      Schritt einer Schreibmarke (<xref linkend="dev-session"/>), durch
+      das Dokument. Der Schritt überquert jeweils eine Sache – ein
+      Zeichen, ein Element, das als Ganzes geht, ein Element ohne
+      Inhalt, die Grenze zwischen zwei Absätzen –, und so geht die
+      Prozedur durch die Elemente, die in einem Wort beginnen und enden,
+      ohne von ihnen zu wissen.
+      „Schrift<emphasis>satz</emphasis>“ ist ein Wort aus elf
+      Buchstaben.</para>
+    <para>Was ein Wort ist, wird dort entschieden, nicht im
+      Wörterbuch:</para>
+    <itemizedlist>
+      <listitem>
+        <para>Buchstaben und Ziffern (<function>sort_of</function>
+          antwortet mit 1); ein Bindestrich zwischen zwei Buchstaben; ein
+          Apostroph zwischen zwei Buchstaben, wobei der typografische
+          als der einfache gelesen wird. Ein Apostroph vor einem Wort
+          oder dahinter ist ein Anführungszeichen.</para>
+      </listitem>
+      <listitem>
+        <para>kein Wort ist, worin eine Ziffer oder ein Unterstrich
+          vorkommt, und auch ein einzelner Buchstabe ist keines.</para>
+      </listitem>
+      <listitem>
+        <para>auch nicht, was in etwas steht, das der Benutzer nicht ändern
+          darf (<methodname>Session.locked_at</methodname>).</para>
+      </listitem>
+      <listitem>
+        <para>auch nicht, was in einem Element beginnt oder endet, dessen
+          Text nicht geprüft wird
+          (<methodname>Session.unspelled_at</methodname>, gefragt für
+          die Stelle des ersten Zeichens und für die des letzten; ein
+          Wort, das in Prosa beginnt und endet und ein solches Element
+          in seiner Mitte hat, wird als Ganzes geprüft).</para>
+      </listitem>
+      <listitem>
+        <para>auch nicht, was geschrieben ist, wie kein Wort geschrieben
+          wird, wenn der Host es so bestimmt hat
+          (<methodname>Session.written_so</methodname>: ganz in
+          Großbuchstaben, auch mit einem Plural-s; ein Großbuchstabe
+          hinter einem Kleinbuchstaben). Ein Wort mit Bindestrichen ist
+          dann richtig, wenn seine übrigen Teile es sind
+          (<methodname>Session.right_in_parts</methodname>).</para>
+      </listitem>
+      <listitem>
+        <para>auch nicht eine ausgeschriebene Adresse, wenn der Host es so
+          bestimmt hat: ein Wort, hinter dem <literal>://</literal>
+          steht, und alles, was darauf folgt, bis zum nächsten
+          Leerraum.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Das Wörterbuch eines Wortes ist das der Sprache, in der sein
+      erstes Zeichen steht: <methodname>Session.language_at</methodname>
+      sucht von dort aufwärts das nächste Element mit einem der
+      Attribute, die eine Sprache nennen, und nimmt sonst die Sprache
+      des Rests; <function>dictionary_for</function> wählt das
+      Wörterbuch mit derselben Sprache, sonst eines, dessen Sprache bis
+      zum ersten Bindestrich dieselbe ist
+      (<function>language_fit</function>: Großbuchstaben und ein
+      Unterstrich statt des Bindestrichs machen keinen Unterschied),
+      sonst eines, das für jede Sprache gilt. Ein Text, der gar keine
+      Sprache nennt, wird am ersten Wörterbuch geprüft; einer in einer
+      Sprache, für die es kein Wörterbuch gibt, wird nicht
+      geprüft.</para>
+    <para><methodname>Session.spelled</methodname> fragt dann das
+      Wörterbuch, und noch einige Male mehr, wenn der Text um das Wort
+      herum sagt, dass es kein einfaches Wort ist: mit dem Punkt
+      dahinter (eine Abkürzung, die die Liste mit ihrem Punkt führt),
+      mit dem Bindestrich dahinter oder davor (eine Hälfte, die auf die
+      andere wartet), ohne das <literal>'s</literal> des Genitivs,
+      ohne die Apostrophe darum.</para>
+    <para>Zu jeder Regel, die ein Host angibt, gehören eine Prozedur
+      der Sitzung und ein Aufruf der Bibliothek
+      (<xref linkend="dev-core"/>):</para>
+    <informaltable>
+      <tgroup cols="3">
+        <thead>
+          <row>
+            <entry>Prozedur</entry>
+            <entry>Methode von <classname>Core</classname></entry>
+            <entry>Was sie sagt</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><methodname>Session.language_attribute</methodname></entry>
+            <entry><methodname>Core.spell_language_attribute</methodname></entry>
+            <entry>ein Attribut dieses Namens nennt die Sprache eines Teils</entry>
+          </row>
+          <row>
+            <entry><methodname>Session.language</methodname></entry>
+            <entry><methodname>Core.spell_language</methodname></entry>
+            <entry>die Sprache dessen, was keine nennt</entry>
+          </row>
+          <row>
+            <entry><methodname>Session.unspelled</methodname></entry>
+            <entry><methodname>Core.spell_skip</methodname></entry>
+            <entry>der Text von Elementen dieses Namens wird nicht geprüft</entry>
+          </row>
+          <row>
+            <entry><methodname>Session.unspelled_written</methodname></entry>
+            <entry><methodname>Core.spell_ignore</methodname></entry>
+            <entry>1 Wörter ganz in Großbuchstaben, 2 Wörter mit einem Großbuchstaben hinter einem Kleinbuchstaben, 3 ausgeschriebene Adressen werden nicht geprüft</entry>
+          </row>
+          <row>
+            <entry><methodname>Session.spelled_apart</methodname></entry>
+            <entry><methodname>Core.spell_apart</methodname></entry>
+            <entry>ein Wort reicht nicht über die Tags von Elementen dieses Namens hinweg</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary>Wörterbücher (Leser der)</primary><secondary>überdauern ein Dokument</secondary></indexterm>Die Regeln gehören der Sitzung und vergehen mit ihr: Ein Editor
+      gibt sie erneut an, wann immer er das Dokument öffnet
+      (<xref linkend="dev-editor"/>). Die Wörterbücher gehören nicht der
+      Sitzung. <filename>web/core.scaly</filename> bewahrt sie in einem
+      eigenen Regal auf (<classname>Dictionaries</classname>: die
+      Wörterbücher, die Speicherseite, auf der jedes liegt, die Sprache,
+      für die jedes gilt) und übergibt das Regal bei jedem Aufruf an
+      <methodname>Session.misspelled</methodname>. So wird ein
+      Wörterbuch mit einer Viertelmillion Wörtern für eine Seite einmal
+      gelesen, wie oft ihr Dokument auch neu geöffnet wird. Ein
+      Wörterbuch, das für eine Sprache noch einmal gelesen wird, tritt
+      an die Stelle des vorigen, dessen Speicherseite zurückgegeben
+      wird.</para>
+    <para><indexterm><primary>falsch geschriebene Wörter</primary><secondary>die neun Zahlen eines Wortes</secondary></indexterm>Ein Wort, das nicht richtig ist, wird als neun Zahlen angegeben:
+      die Stelle vor seinem ersten Zeichen und die Stelle hinter seinem
+      letzten (je ein Behälter und ein Offset), der Index seines
+      Wörterbuchs und für sein erstes und sein letztes Zeichen der Index
+      des Elements, in dem es steht, und das wievielte der eigenen
+      Zeichen dieses Elements es ist
+      (<methodname>Session.edge</methodname>). Die letzten vier sind für
+      die Seite da: Die Satzmaschine sagt von jedem Textlauf, welche
+      Zeichen welches Elements er zeigt, und so findet der Editor die
+      Rechtecke von fünfhundert Wörtern, ohne die Bibliothek nach jedem
+      einzelnen zu fragen (<xref linkend="dev-editor"/>).</para>
+  </section>
+
+  <section xml:id="dev-spelling-kept">
+    <title>Die aufbewahrten Wörter</title>
+    <para><indexterm significance="preferred"><primary>falsch geschriebene Wörter</primary><secondary>von einem Tastendruck zum nächsten aufbewahrt</secondary></indexterm><indexterm><primary><methodname>Session.spell_look</methodname></primary></indexterm>Eine Seite fragt nach jedem Befehl nach den falsch geschriebenen
+      Wörtern. Durch ein Buch von einem Megabyte zu gehen dauert rund
+      dreißig Millisekunden, und das ist mehr, als ein Tastendruck
+      kosten darf. Deshalb werden die neun Zahlen jedes gefundenen
+      Wortes aufbewahrt (<property>spell_words</property>, auf
+      <property>spell_page</property>, einer Speicherseite, die mit
+      ihnen neu angelegt wird), und
+      <methodname>Session.spell_look</methodname> entscheidet, wie viel
+      vom Dokument durchlaufen wird:</para>
+    <variablelist>
+      <varlistentry>
+        <term>Nichts</term>
+        <listitem>
+          <para>wenn sich nichts geändert hat, seit die Wörter
+            aufbewahrt wurden: <property>spell_changed</property> ist 0,
+            und auch was außer dem Dokument entscheidet, ist
+            unverändert.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Um ein Element herum</term>
+        <listitem>
+          <para>wenn sich nichts geändert hat als der Text EINES
+            Elements (<property>spell_changed</property> 1,
+            <property>spell_holder</property>): vom Ende eines Absatzes
+            vor dem Absatz, in dem dieses Element steht, bis zum ersten
+            Absatzende, das am Ende dieses Absatzes oder dahinter liegt. Die
+            Wörter, die vor dieser Strecke und hinter ihr aufbewahrt
+            sind, werden übernommen, wie sie sind; gefunden werden sie von
+            <methodname>Session.spell_first</methodname>, einer Suche
+            durch Halbieren über Stellen, die in Dokumentreihenfolge
+            liegen.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Alles</term>
+        <listitem>
+          <para>nach allem anderen: einem Schritt, der mehr ändert als
+            Text, einem weiteren Wörterbuch oder einem weiteren Wort des
+            Benutzers, einer anderen Regel, einem weiteren Namen, der Absätze
+            bildet.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><property>spell_changed</property> wird dort belegt, wo jeder
+      Schritt gesehen wird, bevor er ausgeführt, zurückgenommen oder
+      wiederhergestellt wird: in
+      <methodname>Session.changed_by</methodname>, neben dem Zustand,
+      nach dem sich das Aufbewahren der Satzmaschine richtet
+      (<property>typed_state</property>,
+      <xref linkend="dev-session"/>). Ein Schritt, der den Text eines
+      zusammenhängenden Stücks ändert, macht aus 0 eine 1 und merkt sich
+      den Behälter; ein zweiter solcher Schritt in einem anderen
+      Behälter oder irgendein Schritt, der mehr ändert, macht daraus 2.
+      Auch ein zurückgenommenes Zeichen ändert nur den Text eines
+      zusammenhängenden Stücks, und so kostet die Taste, die
+      zurücknimmt, so viel wie jeder andere Tastendruck. Was außer dem
+      Dokument entscheidet, wird in Zahlen
+      ausgedrückt (<methodname>Session.spell_marks_now</methodname>) und
+      mit den Wörtern aufbewahrt (<property>spell_marks</property>): wie
+      viele Namen Absätze bilden, <property>spell_rules</property>, wie
+      viele Wörterbücher es gibt, und von jedem, welches es ist und wie
+      viele Wörter es hat. <methodname>Session.spell_looked</methodname>
+      sagt, welcher der drei Wege gegangen wurde, als zuletzt nach den
+      Wörtern gefragt wurde; diese Funktion ist für den Test da.</para>
+  </section>
+
+  <section xml:id="dev-spelling-given">
+    <title>Wie ein Wörterbuch dorthin kommt</title>
+    <para><indexterm><primary>Wörterbücher (Leser der)</primary><secondary>keines im Repository</secondary></indexterm>Die Bibliothek liest ein Wörterbuch aus zwei Dateien ihres
+      eigenen Dateisystems (<methodname>Core.spell_load</methodname> mit
+      den beiden Pfaden und einer Sprache); woher die Bytes kommen, ist
+      Sache der Seite. Die Anwendung wird mit den Wörterbüchern des
+      Rechners gestartet oder findet sie in den Einstellungen des
+      Benutzers (<xref linkend="spell-dictionaries"/>). Das Programm
+      liefert die beiden Dateien jedes Wörterbuchs an die Seite aus
+      (<xref linkend="dev-server"/>). Die Seite legt sie zu den Dateien
+      der Bibliothek und lädt, wenn das Dokument gezeigt wird, die
+      Wörterbücher und danach die eigenen Wörter des Benutzers aus
+      <filename role="made">dazy.words</filename>
+      (<xref linkend="dev-app-page"/>). Die Beispielseite wird mit
+      <filename>tests/data/letter.aff</filename> und
+      <filename>tests/data/letter.dic</filename> gebaut oder mit einem
+      Wörterbuch, das in <envar>DAZY_DICTIONARY</envar> genannt ist
+      (<xref linkend="dev-building"/>).</para>
+    <para>Kein Wörterbuch einer Sprache ist im Repository, und keines
+      darf hineinkommen. Die freien Wörterbücher haben eigene Lizenzen –
+      manche dürfen weitergegeben werden, wenn ihre Vermerke erhalten
+      bleiben, andere stehen unter der GNU General Public License –, und
+      dazy liefert keines aus. Die beiden Dateien unter
+      <filename>tests/data/</filename> enthalten siebenundvierzig
+      Wörter, die für die Tests und die Beispielseite geschrieben sind,
+      und das Wörterbuch der eigenen Tests des Pakets besteht aus zwei
+      Zeichenketten in
+      <filename>packages/dazy/0.1.0/dazy/Check.scaly</filename>.</para>
+  </section>
+
+  <section xml:id="dev-spelling-must">
+    <title>Was gelten muss</title>
+
+    <section xml:id="dev-spelling-marks">
+      <title>Was außer dem Baum über ein Wort entscheidet, steht in den Merkzahlen oder zählt spell_rules hoch</title>
+      <para><indexterm><primary>falsch geschriebene Wörter</primary><secondary>was außer dem Dokument entscheidet</secondary></indexterm><indexterm><primary><property>spell_rules</property></primary></indexterm>Die aufbewahrten Wörter sind nur für die Fragen richtig, mit
+        denen sie gefunden wurden.
+        <methodname>Session.spell_look</methodname> erkennt am Vergleich
+        von <property>spell_marks</property>, und an nichts sonst, dass
+        sich die Frage geändert hat. Deshalb zählt jede Prozedur, die
+        ändert, was <methodname>Session.spell_walk</methodname> über ein
+        unverändertes Dokument sagen würde,
+        <property>spell_rules</property> hoch: die fünf der Tabelle oben
+        sowie <methodname>Session.protect</methodname> und
+        <methodname>Session.protect_as</methodname>, weil Gesperrtes
+        nicht geprüft wird und weil das, was als Ganzes geht, Wörter
+        teilt. Ein
+        Name, der Absätze bildet, geht über die Anzahl solcher Namen in
+        die Merkzahlen ein, und die wächst nur. Ein Wörterbuch steht dort
+        mit seiner Adresse und der Zahl seiner Wörter.</para>
+      <para>Eine neue Regel der Rechtschreibung, die das vergisst, ist
+        in jedem Test richtig, der einmal fragt, und nach dem nächsten
+        Tastendruck falsch: Die Seite zeigt die Markierungen aus der
+        Zeit vor der Regel, bis etwas anderes die Sitzung durch das
+        Dokument gehen lässt. Darum ist
+        <xref linkend="dev-spelling-round"/> eine eigene Regel.</para>
+    </section>
+
+    <section xml:id="dev-spelling-changed">
+      <title>Was den Baum anders als durch einen Schritt ändert, sagt, dass sich mehr als ein Text geändert hat</title>
+      <para><indexterm><primary><property>spell_changed</property></primary></indexterm>Schritte werden von
+        <methodname>Session.changed_by</methodname> gesehen. Was den Baum ändert
+        und kein Schritt ist, der dort gesehen wird, muss
+        <property>spell_changed</property> selbst mit 2 belegen. Heute
+        gibt es zwei solche Stellen, und an beiden steht die Zeile neben
+        der, die dasselbe für das Aufbewahren der Satzmaschine sagt
+        (<property>typed_state</property> mit 2 belegt), und neben
+        <methodname>Session.touch_any</methodname>:
+        <methodname>Session.give_up</methodname>, wo die Schritte eines
+        Befehls, der nicht zu Ende geführt werden konnte, verworfen
+        werden, und <methodname>Session.compact</methodname>, wo das
+        Dokument auf eine frische Speicherseite umzieht. Die drei
+        gehören zusammen: Wer einen vierten Weg hinzufügt, den Baum an
+        den Schritten vorbei zu ändern, schreibt alle drei Zeilen, sonst
+        behält die Seite Markierungen, Seiten oder den Zustand einer
+        Datei, die zu einem anderen Dokument gehören.</para>
+    </section>
+
+    <section xml:id="dev-spelling-paragraph">
+      <title>Kein Wort reicht über das Ende eines Absatzes hinaus, und nichts, womit nach einem Wort gefragt wird, tut es</title>
+      <para>Es ist zulässig, nur um ein Element herum neu
+        nachzuschlagen, weil es eine Grenze gibt, über die nichts
+        hinausreicht.
+        <methodname>Session.advance</methodname> antwortet zwischen zwei
+        Absätzen mit 0x0A, und das beendet ein Wort; und was über die
+        Zeichen neben einem Wort gefragt wird – der Punkt oder der
+        Bindestrich dahinter, der Bindestrich davor, die beiden
+        Schrägstriche einer Adresse –, wird mit demselben Schritt
+        gefragt und hält an derselben Grenze an. Eine Änderung in einem
+        Absatz kann also kein Wort eines anderen Absatzes richtig oder
+        falsch machen. Die Wörter, die außerhalb der Strecke aufbewahrt
+        sind, behalten auch ihre Zahlen: Ihre Stellen liegen in anderen
+        Elementen, und ein Schritt, der nur den Text eines
+        zusammenhängenden Stücks ändert, erzeugt kein Element und nimmt
+        keines weg, sodass die Indizes der Elemente dieselben
+        bleiben.</para>
+      <para>Eine Regel, die weiter blickt – etwa auf das vorige Wort im
+        Satz davor –, verletzt diese Grenze, ohne dass ein Test
+        fehlschlägt, der nur einmal fragt. Sie müsste die Strecke in
+        <methodname>Session.spell_look</methodname> erweitern oder
+        <property>spell_changed</property> bei jedem Schritt auf 2
+        hochzählen.</para>
+    </section>
+
+    <section xml:id="dev-spelling-round">
+      <title>Eine neue Regel bekommt eine Runde in dem Test, der die aufbewahrten Wörter an allen nachgeschlagenen Wörtern prüft</title>
+      <para><indexterm significance="preferred"><primary><function>test_spell_kept</function></primary></indexterm><function>test_spell_kept</function> gibt einem Dokument in der
+        Gestalt von DocBook 900 zufällig gezogene Befehle –
+        Tastendrücke verschiedener Art, Löschen, die Eingabetaste,
+        Auszeichnungen gelegt und weggenommen, Schritte zurückgenommen
+        und wiederhergestellt, zwei Tastendrücke an zwei Stellen, bevor
+        nach den Wörtern gefragt wird – und fragt nach jedem Befehl
+        zweimal nach den falsch geschriebenen Wörtern: einmal so, dass
+        aus dem Aufbewahrten geantwortet wird, einmal nach
+        <methodname>Session.spell_forget</methodname>, das die Sitzung
+        durch alles gehen lässt. Beide Male muss derselbe Text
+        herauskommen. In vier Runden kommt etwas hinzu, das außer dem
+        Dokument entscheidet: ein Name, dessen Text nicht geprüft wird,
+        ein Wort, das dem Wörterbuch hinzugefügt wird, ein Name, der
+        Absätze bildet, eine Schutzregel. Der Test sichert außerdem,
+        dass jeder der drei Wege oft genug gegangen wurde, um etwas zu
+        bedeuten (die Strecke um ein Element herum mindestens 150-mal).
+        Eine neue Regel der Rechtschreibung wird dort als fünfte solche
+        Runde hinzugefügt; ohne sie fiele nirgends auf, dass ihre
+        Prozedur <property>spell_rules</property> nicht
+        hochzählt.</para>
+    </section>
+
+    <section xml:id="dev-spelling-forget">
+      <title>Mit einem Wörterbuch oder einem Wort mehr werden die gemerkten Antworten und die aufbewahrten Wörter vergessen</title>
+      <para>Zwischen einer Frage und der Liste der Wörter liegen zwei
+        Gedächtnisse: die Antworten eines Wörterbuchs
+        (<methodname>Spell.known</methodname>) und die Wörter der
+        Sitzung. <methodname>Spell.add_word</methodname> ruft
+        <methodname>Spell.forget</methodname> selbst auf. Die Wörter der
+        Sitzung würden wegen der Merkzahlen ohnehin aufgegeben, aber die
+        Bibliothek verlässt sich nicht darauf, dass sich eine Adresse
+        geändert hat: Wo ein Wörterbuch geladen oder ein Wort hinzugefügt
+        wird (<filename>web/core.scaly</filename>), ruft die Bibliothek zuerst
+        <methodname>Session.spell_forget</methodname> auf. Alles Neue,
+        das ein Wörterbuch anders antworten lässt – ein Wort, das wieder
+        weggenommen wird, eine umgeschaltete Regel –, tut beides.
+        <function>test_spell_text</function> fügt ein Wort hinzu und
+        sichert, dass es sofort richtig ist, auch wenn zuvor geantwortet
+        wurde, es sei falsch. Außerdem fragt der Test zweimal nach
+        fünftausend Wörtern, und das sind mehr, als gemerkt werden: Die
+        Antworten werden unterwegs vergessen und dann wieder so gegeben,
+        wie sie waren.</para>
+    </section>
+
+    <section xml:id="dev-spelling-stem">
+      <title>Eine Frage an ein Wörterbuch hinterlässt dessen Schalter, wie sie waren, und zwischen strip und listed steht nichts</title>
+      <para><indexterm><primary><property>stem</property></primary></indexterm>Ein Wörterbuch wird mit einem Zustand gefragt, der nicht in den
+        Argumenten steht. <property>stem</property> ist ein einziges
+        Array, das <methodname>Spell.strip</methodname> füllt und das
+        <methodname>Spell.listed</methodname>,
+        <methodname>Spell.holds</methodname> und
+        <methodname>Spell.same</methodname> lesen: Ein Aufruf, der
+        zwischen Füllen und Lesen nach einem anderen Wort fragt – und
+        <methodname>Spell.listed_with</methodname> ruft strip
+        tatsächlich auf –, hinterlässt dort den falschen Stamm. Für
+        <property>mid</property> gilt dasselbe bei einer Endung an einer
+        Endung. Und fünf Felder sind Schalter, die für die Dauer eines
+        Aufrufs belegt werden: <property>all_caps</property> und
+        <property>sharp_written</property> in
+        <methodname>Spell.cased</methodname>, <property>outer</property>
+        in <methodname>Spell.form</methodname>,
+        <property>suggesting</property> und
+        <property>simple_only</property> in
+        <methodname>Spell.suggest</methodname>. Jeder wird auf jedem Weg
+        aus der Prozedur, die ihn belegt hat, zurückgestellt; ein
+        Rücksprung, der mitten in einer dieser Prozeduren hinzukommt,
+        hinterlässt ein Wörterbuch, das verborgene Wörter für richtig
+        hält oder nie wieder eine Zusammensetzung versucht.
+        <function>test_spell</function> fragt genau deshalb nach
+        denselben Wörtern einmal, bevor Vorschläge gebildet werden, und
+        einmal danach.</para>
+    </section>
+
+    <section xml:id="dev-spelling-unknown">
+      <title>Was eine Datei verlangt und der Leser nicht tut, wird genannt, nie übergangen</title>
+      <para>Ein Wörterbuch, das etwas verlangt, was der Leser nicht
+        versteht, wird trotzdem geladen und beurteilt manche Wörter
+        anders als das Programm, für das es geschrieben wurde. Das ist
+        nur hinnehmbar, weil es gesagt wird:
+        <methodname>Spell.rule</methodname> endet für jeden Namen, für
+        den es keinen Zweig hat, in
+        <methodname>Spell.not_understood</methodname>, und die Anwendung
+        zeigt die Namen in der Zeile unter der Leiste. Ein Name kommt
+        nur dann auf die Liste dessen, was stillschweigend überlesen
+        wird, wenn er nichts daran ändern kann, ob ein Wort richtig ist.
+        Und nummerierte Mengen von Flags werden rundweg abgelehnt
+        (<constant>L_ALIAS</constant>): Mit ihnen würde jedes Flag jedes
+        Wortes als ein anderes gelesen, und keine Liste von Namen sagt,
+        wie falsch das ist. <function>test_spell</function> sichert,
+        dass zwei erfundene Namen genannt werden, jeder einmal.</para>
+    </section>
+
+    <section xml:id="dev-spelling-apart">
+      <title>Die Namen, die ein Ganzes sind, solange die Seiten sie auslassen, teilen Wörter</title>
+      <para><indexterm><primary><methodname>Session.spelled_apart</methodname></primary></indexterm><indexterm><primary>Stichwörter</primary><secondary>teilen Wörter für die Rechtschreibung</secondary></indexterm>Ein Stichwort steht mitten in einem Satz, direkt hinter dem
+        Wort, zu dem es gehört, ohne Leerraum dazwischen: „term“ und das
+        <tag>indexterm</tag>, dessen <tag>primary</tag> mit „term“
+        beginnt. Solange die Seiten das Stichwort auslassen, geht es als
+        Ganzes, und <methodname>Session.advance</methodname> überquert
+        es als eine Sache. Sobald ein Stylesheet es zeigt, ist es Text
+        wie jeder andere, und für einen Gang, der durch Tags
+        hindurchgeht, sind die beiden ein Wort, „termterm“, das als
+        falsch geschrieben markiert wird. Deshalb werden die Namen, von
+        denen einem Editor gesagt wird, er solle sie als Ganzes
+        behandeln, solange sie nicht gezeigt werden, auch der
+        Rechtschreibung mitgeteilt
+        (<methodname>Core.spell_apart</methodname>,
+        <methodname>Session.spelled_apart</methodname>):
+        <methodname>Session.parted</methodname> beendet ein Wort, wo ein
+        Tag eines solchen Elements zwischen seinem letzten Zeichen und
+        dem nächsten liegt. Der Editor gibt diese Namen zusammen mit den
+        anderen Regeln bei jedem Öffnen an, und ebenso, wenn ein Name
+        hinzukommt
+        (<xref linkend="dev-editor"/>); ein Host, der eine eigene Liste
+        solcher Namen führt, gibt sie auf dieselbe Weise an.
+        <function>test_spell_addresses</function> sichert das zusammen
+        mit den Adressen: Ohne die beiden Regeln werden sechs Wörter
+        markiert, mit ihnen eines.</para>
+    </section>
+
+    <section xml:id="dev-spelling-held">
+      <title>Der Leser wird an Wörtern geprüft, deren Antwort bekannt ist, und nach einer Änderung an den Listen eines wirklichen Wörterbuchs</title>
+      <para><indexterm><primary><filename>tests/web/spell.mjs</filename></primary></indexterm>Die Tests des Pakets prüfen den Leser an einem Wörterbuch von
+        rund dreißig Wörtern, das so angelegt ist, dass jede Regel
+        einmal vorkommt. Das zeigt, dass jede Regel funktioniert, nicht
+        aber, dass der Leser mit dem Programm übereinstimmt, für das die
+        freien Wörterbücher geschrieben sind. An die Stelle dieses
+        Programms tritt <filename>tests/web/spell.mjs</filename>, ein
+        Werkzeug und kein Teil einer Suite, weil es Dateien braucht, die
+        das Repository nicht haben darf:</para>
+      <programlisting language="sh">node tests/web/spell.mjs &lt;core-dir&gt; words &lt;aff&gt; &lt;dic&gt; &lt;file&gt;
+node tests/web/spell.mjs &lt;core-dir&gt; suggest &lt;aff&gt; &lt;dic&gt; &lt;word&gt; ...
+node tests/web/spell.mjs &lt;core-dir&gt; sets &lt;dir&gt; [name ...]</programlisting>
+      <para>Der erste Aufruf sagt von jeder Zeile einer Datei, ob das
+        Wörterbuch sie hat; dazu nennt er, was dessen Regeln verlangen,
+        ohne dass es verstanden wird, und was ein Wort kostet. Der
+        zweite sagt, was vorgeschlagen wird und wie lange das gedauert
+        hat. Der dritte nimmt ein Verzeichnis, das so aufgebaut ist wie
+        die Tests des Dateiformats – für jeden Namen die beiden Dateien eines
+        Wörterbuchs, eine Liste von Wörtern, die es haben muss, und eine
+        von Wörtern, die es nicht haben darf –, und sagt für jede Gruppe
+        von Dateien, ob die Wörter so beurteilt werden, wie die Listen
+        es sagen, getrennt nach den Gruppen, deren Regeln alle verstanden
+        werden, und denen, die mehr verlangen. Vor und nach einer
+        Änderung an <methodname>Spell.accepts</methodname> oder am Lesen
+        der Regeln werden alle drei Aufrufe mit den Wörterbüchern des
+        eigenen Rechners ausgeführt; ein Wort, das danach anders
+        beurteilt wird als vorher, ist der Befund.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-spelling-tests">
+    <title>Die Tests, die es sichern</title>
+    <para>Im Paket
+      (<filename>packages/dazy/0.1.0/dazy/Check.scaly</filename>,
+      ausgeführt von <filename>tests/run.sh</filename>):</para>
+    <variablelist>
+      <varlistentry>
+        <term><function>test_spell</function><indexterm><primary><function>test_spell</function></primary></indexterm></term>
+        <listitem>
+          <para>das Wörterbuch allein: Wörter der Liste und ihre
+            Großschreibung; Endungen und Vorsilben mit ihren
+            Bedingungen; Zusammensetzungen mit ihren Rollen, Fugen und
+            dem, was in ihnen verboten ist; das scharfe s;
+            Bruchstellen; Zahlen; ein Punkt am Ende; ein Wort des
+            Benutzers; Vorschläge jeder Art; eine Endung an einer
+            Endung; ein Wort mit einem Großbuchstaben im Innern; Dateien
+            in einer anderen Kodierung und mit Flags in den beiden
+            anderen Schreibweisen; und was nicht geladen wird, mit
+            seinem Grund.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_spell_text</function><indexterm><primary><function>test_spell_text</function></primary></indexterm></term>
+        <listitem>
+          <para>was in einem Text ein Wort ist: durch Elemente hindurch,
+            mit Bindestrichen, mit einer Ziffer, mit dem Punkt oder dem
+            Bindestrich daneben, in Apostrophen; was gesperrt ist, wird
+            nicht geprüft; ein hinzugefügtes Wort; die gemerkten
+            Antworten.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_spell_languages</function><indexterm><primary><function>test_spell_languages</function></primary></indexterm></term>
+        <listitem>
+          <para>zwei Wörterbücher und ein Text in drei Sprachen: wie
+            eine Sprache zu der eines Wörterbuchs passt, die Sprache
+            eines Teils und die des Rests, Elemente, deren Text nicht
+            geprüft wird, Wörter, die geschrieben sind, wie kein Wort
+            geschrieben wird.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_spell_addresses</function><indexterm><primary><function>test_spell_addresses</function></primary></indexterm></term>
+        <listitem>
+          <para>eine ausgeschriebene Adresse und ein Element, das Wörter
+            teilt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_spell_kept</function></term>
+        <listitem>
+          <para>die aufbewahrten Wörter, an allen nachgeschlagenen
+            Wörtern geprüft, nach jedem von 900 Befehlen
+            (<xref linkend="dev-spelling-round"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Durch einen Editor, unter node: Das Wörterbuch des
+      Beispielbriefs wird in <filename>tests/web/probe.mjs</filename>
+      geladen (die falsch geschriebenen Wörter mit ihren Rechtecken auf
+      der Seite), in <filename>tests/web/reading.mjs</filename> (das
+      Menü eines Wortes ohne Zeiger, und was einem Screenreader angesagt
+      wird) und in <filename>tests/web/docbook.mjs</filename> (zwei
+      Wörterbücher, für zwei Sprachen, an einem Dokument in der
+      Gestalt von DocBook); diese Tests gehören zu
+      <xref linkend="dev-editor"/> und <xref linkend="dev-view"/>.
+      <filename>tests/app.mjs</filename> sichert, dass das Programm die
+      Dateien eines Wörterbuchs ausliefert, mit dem es gestartet wurde,
+      und über diese Route keine andere Datei
+      (<xref linkend="dev-server"/>).</para>
+  </section>
+</chapter>

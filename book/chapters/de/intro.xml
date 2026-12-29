@@ -1,0 +1,172 @@
+<chapter xml:id="intro">
+  <title>Die Seite ist das Dokument</title>
+  <para>dazy ist ein Editor für XML-Dokumente, in dem Sie auf der Seite
+    arbeiten, so wie sie gedruckt wird. Dieses Kapitel sagt, was das heißt,
+    was der Editor Ihnen zeigt und was nicht, wie er läuft und wie dieses
+    Buch aufgebaut ist.</para>
+
+  <section xml:id="intro-page">
+    <title>Bearbeiten, was gedruckt wird</title>
+    <para>Ein technischer Text in DocBook wird gewöhnlich in Form
+      von Tags bearbeitet und in anderer Gestalt angesehen: als Vorschau,
+      als Webseite, als PDF, das über Nacht entstanden ist. dazy schließt
+      diese Lücke vom anderen Ende her. Was Sie sehen, ist die
+      gedruckte Seite mit ihren Zeilenumbrüchen, ihren Seitenumbrüchen,
+      ihren Kolumnentiteln und ihrem Inhaltsverzeichnis, und was Sie
+      tippen, tippen Sie in diese Seite.</para>
+    <para>Die Seiten sind keine Nachahmung. Sie werden von einer
+      Satzmaschine<footnote><para>Die Satzmaschine ist dazzle, eine
+      Implementierung von DSSSL, der Document Style Semantics and
+      Specification Language nach ISO/IEC 10179. Sie hat ein eigenes
+      Buch.</para></footnote> anhand des Dokuments und eines Stylesheets
+      umbrochen, und dieselbe Satzmaschine schreibt mit demselben
+      Stylesheet das PDF. Die Seite im Editor und die Seite im PDF können
+      sich deshalb nicht unterscheiden: Eine Zeile, die auf dem Bildschirm
+      nach einem bestimmten Wort umbrochen wird, wird auf dem Papier an
+      derselben Stelle umbrochen.</para>
+    <para>Der Name wird wie <quote>daisy</quote> gesprochen.</para>
+  </section>
+
+  <section xml:id="intro-structure">
+    <title>Trotzdem ein strukturiertes Dokument</title>
+    <para>Die Seite zeigt keine Tags, aber das Dokument darunter ist das
+      XML, das es immer war, und der Editor vergisst das nie. Daraus
+      folgen drei Dinge, und der Rest dieses Teils kommt auf jedes von
+      ihnen zurück.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Der Dokumenttyp entscheidet</term>
+        <listitem>
+          <para><indexterm><primary>Dokumenttyp</primary><secondary>jeder Befehl wird an ihm geprüft</secondary></indexterm><indexterm><primary>DTD</primary><see>Dokumenttyp</see></indexterm><indexterm><primary>Gültigkeit</primary><see>Dokumenttyp</see></indexterm>Jeder Befehl wird am Dokumenttyp (der DTD) geprüft, bevor er
+            ausgeführt wird. Ein Befehl, der ein Dokument hinterließe, das
+            die DTD nicht annimmt, wird nicht ausgeführt, und der Editor
+            sagt, warum: welches Element was nicht zulässt und was es
+            stattdessen zuließe. Ein Dokument, das gültig war, als Sie es
+            geöffnet haben, ist nach jedem Tastendruck gültig.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Elemente sieht man ohne Tags</term>
+        <listitem>
+          <para>In welchen Elementen die Schreibmarke steht, sehen Sie als
+            Reihe von Namen unter den Schaltflächen; wo ein Element auf
+            der Seite liegt, sehen Sie als Rahmen, der darüber gezeichnet
+            ist; und die ganze Struktur sehen Sie als Baum neben den
+            Seiten. Elemente werden aus einer Liste dessen gewählt, was
+            das Dokument an der betreffenden Stelle zulässt, und nie als
+            Markup getippt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Dateien bleiben Ihre Dateien</term>
+        <listitem>
+          <para>Ein Dokument wird in den Dateien gespeichert, aus denen
+            es gelesen wurde: dieselben Zeilen, dieselbe Einrückung,
+            dieselben Kommentare und Entitätsreferenzen, dieselbe
+            Aufteilung in Kapiteldateien. Nur was Sie geändert haben, ist
+            anders; ein Vergleich zweier Fassungen zeigt deshalb Ihre
+            Änderungen und sonst nichts.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="intro-forms">
+    <title>Wo dazy läuft</title>
+    <para>Der Editor läuft in einem Webbrowser. Es gibt ihn in zwei
+      Formen.</para>
+    <para><indexterm><primary>Anwendung</primary></indexterm><firstterm>Die Anwendung</firstterm> ist ein kleines Programm, das
+      Sie auf Ihrem Rechner starten. Es liefert die Seite des Editors an
+      einen Browser desselben Rechners aus und liest und schreibt die
+      Dateien der Verzeichnisse, die Sie damit öffnen. Nichts wird
+      hochgeladen und nichts heruntergeladen; das Programm antwortet
+      keinem anderen Rechner. Das ist die Form, die ein Autor benutzt und
+      die der erste Teil dieses Buchs beschreibt.</para>
+    <para><indexterm significance="preferred"><primary>eigene Seite</primary></indexterm><firstterm>Das Steuerelement</firstterm> ist derselbe Editor,
+      eingebaut in eine Seite eines anderen Programms, das ihm ein
+      Dokument gibt, entscheidet, was es um ihn herum zeigt, und das
+      Dokument wieder entgegennimmt. Der letzte Teil dieses Buchs ist für
+      alle, die eine solche Seite bauen.</para>
+  </section>
+
+  <section xml:id="intro-book">
+    <title>Wie dieses Buch aufgebaut ist</title>
+    <para>Dies ist das zweite der drei Bücher des
+      <citetitle>dazy-Buchs</citetitle>. Wie dazy auf einen Rechner kommt
+      und wonach es dort sucht, ist Thema des ersten (<xref
+      linkend="book-install"/>); das dritte (<xref
+      linkend="book-developer"/>) sagt allen, die dazy ändern, wie es
+      gemacht ist. Das vorliegende Buch hat vier Teile.</para>
+    <itemizedlist>
+      <listitem>
+        <para><xref linkend="part-editing" xrefstyle="template: %t (Teil %n, Seite %p)"/> ist für den Autor. Dieser Teil führt
+          durch die Anwendung, vom Starten bis zum Schreiben des PDF, in
+          der Reihenfolge, in der Sie die Dinge voraussichtlich brauchen.
+          Die Beispiele sind DocBook, aber nichts im Editor ist für
+          DocBook allein gebaut.</para>
+      </listitem>
+      <listitem>
+        <para><xref linkend="part-docbook" xrefstyle="template: %t (Teil %n, Seite %p)"/> erklärt, wie die Seiten eines
+          DocBook-Dokuments entstehen: den Dokumenttyp, die Stylesheets
+          und ihre Parameter, wie man sie anpasst und wie aus demselben
+          Buch eine Website in HTML wird.</para>
+      </listitem>
+      <listitem>
+        <para><xref linkend="part-setup" xrefstyle="template: %t (Teil %n, Seite %p)"/> ist für alle, die einen eigenen
+          Dokumenttyp für den Editor vorbereiten: die Hinweise, die eine
+          DTD zu ihren Elementen geben kann, die Griffe, die dem Editor
+          sagen, was eine Taste bedeutet, das Stylesheet, das die
+          Anwendung aus einem Dokumenttyp erzeugt, der keines hat, und
+          was ein Stylesheet leisten muss, damit seine Seiten bearbeitet
+          werden können.</para>
+      </listitem>
+      <listitem>
+        <para><xref linkend="part-embedding" xrefstyle="template: %t (Teil %n, Seite %p)"/>
+          beschreibt den Editor als Steuerelement in einer anderen
+          Seite.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Die Anhänge sind zum Nachschlagen: die Tasten (<xref
+      linkend="keys" xrefstyle="select: label page"/>), das Vokabular
+      der Hinweise (<xref linkend="hints-reference" xrefstyle="select:
+      label page"/>), das lokale Programm und seine Optionen (<xref
+      linkend="program" xrefstyle="select: label page"/>) und eine Liste
+      dessen, was der Editor nicht tut (<xref linkend="not-here"
+      xrefstyle="select: label page"/>). Das Stichwortverzeichnis (<xref
+      linkend="index" xrefstyle="select: page"/>) nennt jede Taste,
+      jeden Parameter der Stylesheets, jede Rolle und jeden Hinweis,
+      jeden Griff und jeden Befehl, den eine einbettende Seite geben
+      kann, jeweils mit der Stelle, an der die Erklärung steht. Namen
+      stehen dort so, wie der Text sie setzt, die meisten in
+      Schreibmaschinenschrift; was nicht so gesetzt ist, ist ein Begriff,
+      und bei ihm sind die Stellen genannt, die ihn erklären. Das
+      Stichwortverzeichnis ist nach der Regel angelegt, die dieses
+      Buch für ein solches gibt (<xref linkend="indexing-rule"/>).</para>
+  </section>
+
+  <section xml:id="intro-conventions">
+    <title>Konventionen</title>
+    <para><indexterm><primary>Konventionen dieses Buchs</primary></indexterm><indexterm><primary>Mac, Tasten eines</primary></indexterm>Tasten heißen so wie auf einer PC-Tastatur:
+      <keycap>Strg</keycap>+<keycap>S</keycap>. Verwendet ein Mac eine
+      andere Taste, sagt der Text das beim ersten Mal, und <xref
+      linkend="keys"/> führt beide auf. Als Faustregel gilt: Was
+      <keycap>Strg</keycap> mit einem Buchstaben ist, ist auf einem Mac
+      <keycap>Befehl</keycap> mit diesem Buchstaben; die Tasten, mit denen
+      eine Pfeiltaste einen größeren Schritt macht, unterscheiden sich
+      stärker und werden in <xref linkend="caret-moving"/> erklärt.</para>
+    <para><indexterm><primary>Zeiger</primary></indexterm><quote>Die andere Taste</quote> des Zeigers ist die, die ein
+      Kontextmenü öffnet: bei den meisten Mäusen die rechte Taste.</para>
+    <para>Namen von Elementen und Attributen sind so gesetzt:
+      <code>para</code>, <code>xml:id</code>. Was auf einer Schaltfläche
+      oder in einer Liste des Editors steht, ist so gesetzt:
+      <guibutton>save</guibutton> (speichern).</para>
+    <para>Der Editor hat für einige Dinge eigene Wörter, und dieses Buch
+      verwendet sie. Eine <firstterm>Auszeichnung</firstterm> ist ein
+      Element, das in einer Zeile über Text gelegt ist, wie
+      <code>emphasis</code>. Der <firstterm>Katalog</firstterm> einer
+      Stelle ist die Liste der Elemente, die das Dokument dort zulässt.
+      Eine <firstterm>Karte</firstterm> ist das kleine Bedienfeld, das
+      sich für ein einzelnes Element öffnet und dessen Attribute
+      zeigt.</para>
+  </section>
+</chapter>

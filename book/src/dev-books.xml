@@ -188,7 +188,9 @@ python3 book/tools/build.py --check    # nothing written: what would be another?
       this chapter shows above that way. The function
       <function>directive</function> of the script is the whole of it;
       <function>parameters</function> and <function>readme</function>
-      read the stylesheets' files.</para>
+      read the stylesheets' files. What those two give is English
+      prose, and a chapter of another language gets it in its language
+      (<xref linkend="dev-books-languages-units"/>).</para>
 
     <section xml:id="dev-books-templates-src">
       <title>A Chapter With a Template Is Changed in Its Template</title>
@@ -205,7 +207,9 @@ python3 book/tools/build.py --check    # nothing written: what would be another?
         more: one that takes from the stylesheets is another when a
         parameter came in or a comment changed. It is made again, and
         the change is part of the commit that changed the
-        stylesheets.</para>
+        stylesheets. Where the books are in another language too, that
+        commit owes the translation of what changed
+        (<xref linkend="dev-books-languages-units"/>).</para>
     </section>
   </section>
 
@@ -420,9 +424,11 @@ python3 tools/index.py --wrong --book book-developer book/dazy-book.xml   # what
         <term><userinput>python3 book/tools/build.py --check</userinput></term>
         <listitem>
           <para>Every chapter that has a template is what the template
-            gives; and, asked of all chapters, the two checks below.
-            One line a chapter, and the status 1 if anything
-            failed.</para>
+            gives; and, asked of all chapters, the texts of every other
+            language for what the stylesheets say
+            (<xref linkend="dev-books-languages-units"/>) and the two
+            checks below. One line a chapter, and the status 1 if
+            anything failed.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -451,7 +457,11 @@ python3 tools/index.py --wrong --book book-developer book/dazy-book.xml   # what
             and asks the pages for the title page, a footnote at the
             foot of its page and an index behind each book. A chapter
             added, merged or split changes its counts, and the expected
-            output is recorded anew with the chapter.</para>
+            output is recorded anew with the chapter. Given a language
+            (<filename>book/examples/00-book/book-de.cmd</filename>) it
+            opens, sets, holds and counts the set in that language the
+            same way, and what it asks about the text it leaves to the
+            English set.</para>
         </listitem>
       </varlistentry>
     </variablelist>
@@ -634,7 +644,9 @@ set: OK -&gt; /somewhere/out/html (77 pages of 3 books)</screen>
         stands for one, never a file. The names of the files are fixed:
         what <envar>SET_PDF_PREFIX</envar> says, <literal>dazy-</literal>
         as it comes, then the ID of the book without its
-        <literal>book-</literal>, then <literal>.pdf</literal>. So a
+        <literal>book-</literal>, then what
+        <envar>SET_PDF_SUFFIX</envar> says, nothing as it comes, then
+        <literal>.pdf</literal>. So a
         page leads to <filename role="made">dazy-user.pdf</filename> in
         that directory, and <userinput>book/tools/set.sh pdf</userinput>
         writes the files under those names:</para>
@@ -644,9 +656,12 @@ SET_PDFS=https://example.org/books SET_PDF_PREFIX=dazy-2027-01-01-abc1234- \
       <para><indexterm><primary><envar>SET_PDF_PREFIX</envar></primary></indexterm>The second is what a release needs, whose files are named
         after it; the build of the application takes the address of a
         release apart into the two (<xref
-        linkend="dev-building-help-pdfs"/>). In the stylesheet they are
-        two parameters, <code>%book-pdfs%</code> and
-        <code>%book-pdf-prefix%</code>, and one procedure puts an
+        linkend="dev-building-help-pdfs"/>). The suffix tells the books
+        of two languages apart where they hang side by side
+        (<filename role="made">dazy-user.de.pdf</filename>). In the
+        stylesheet they are three parameters, <code>%book-pdfs%</code>,
+        <code>%book-pdf-prefix%</code> and
+        <code>%book-pdf-suffix%</code>, and one procedure puts an
         address together from them; a run that wants other names
         defines the parameter, never the procedure.
         Whoever sets the pages for a site hands the engine what the
@@ -774,15 +789,20 @@ SET_PDFS=https://example.org/books SET_PDF_PREFIX=dazy-2027-01-01-abc1234- \
       try dazy on; the two tests that look for the first page of each
       book among the handbooks of the application,
       <filename>tests/help.mjs</filename> and
-      <filename>tests/fresh.mjs</filename>; and the README.</para>
+      <filename>tests/fresh.mjs</filename>; and the README. The
+      languages of the books are named in none of them: a release, the
+      build of the application and the pages to try dazy on find the
+      sets the tree has (<xref linkend="dev-release-languages"/>).</para>
   </section>
 
   <section xml:id="dev-books-languages">
     <title>A Set in Another Language</title>
-    <para><indexterm significance="preferred"><primary>languages of the books</primary></indexterm><indexterm><primary><filename>book/tools/languages.py</filename></primary></indexterm>The books are in English. They are meant to be read in
-      German too, and the tools are made for the day the chapters come.
-      What is built is the form, the check and the argument; no chapter
-      in another language is written.</para>
+    <para><indexterm significance="preferred"><primary>languages of the books</primary></indexterm><indexterm><primary><filename>book/tools/languages.py</filename></primary></indexterm>The books are in English and in German. The English set is
+      the one a change is made in first, and the German set follows it
+      chapter by chapter (<xref linkend="dev-books-languages-step"/>).
+      Nothing here is made for German alone: the form, the check and
+      the argument are those of any language, and a third one is a
+      third document.</para>
     <para>A set in a language is a second document beside the first,
       at the top of <filename>book/</filename>:</para>
     <informaltable>
@@ -837,7 +857,7 @@ SET_PDFS=https://example.org/books SET_PDF_PREFIX=dazy-2027-01-01-abc1234- \
 book/tools/set.sh pdf <replaceable>out-dir</replaceable> de      # <replaceable>out-dir</replaceable>/de/dazy-install.pdf ...</programlisting>
     <para>Asked for a language there is no set in, the script says so
       and fails:</para>
-    <screen>set: FAIL -- there is no set in "de": book/dazy-book.de.xml is not there</screen>
+    <screen>set: FAIL -- there is no set in "fr": book/dazy-book.fr.xml is not there</screen>
 
     <section xml:id="dev-books-languages-step">
       <title>The Two Sets Stay in Step by Their IDs</title>
@@ -883,9 +903,10 @@ book/tools/set.sh pdf <replaceable>out-dir</replaceable> de      # <replaceable>
       </variablelist>
       <para>With no second set the script says that there is nothing
         to hold, and <userinput>python3 book/tools/build.py
-        --check</userinput> runs it every time, so the day a German
-        set is laid into the tree it is held without anything being
-        switched on. Tried on a copy of the English set made into a
+        --check</userinput> runs it every time, so the German set is
+        held with every check, and a set in a third language from the
+        day it is laid into the tree, without anything being switched
+        on. Tried on a copy of the English set made into a
         second one and then changed in eight places, it said (shown are
         four of its lines):</para>
       <screen>dazy-book.de.xml: the set is not made as the English one: at 29: &lt;part xml:id="part-setup"&gt; in
@@ -896,15 +917,128 @@ chapters/de/caret.xml: is not there, and chapters/caret.xml is
 src/de/install-working.xml: does not take what src/install-working.xml takes, in its order: at 3:
     &#64;&#64;wexp 27-working/3-fonts.out&#64;&#64; in English, &#64;&#64;wexp 27-working/1-kept.out&#64;&#64; here</screen>
       <para>What the check cannot hold is the prose: that a paragraph
-        added in English was added in German. A translation is begun
-        from a commit, and what changed in the English chapters since
-        that commit is what there is to translate; the name of that
-        commit belongs in the German set's own
-        <tag>releaseinfo</tag>.</para>
+        added in English was added in German. The German set was
+        written from the English chapters of the commit that brought
+        it into the tree, and at that commit the two say the same.
+        From there on the rule is that of a chapter and its template:
+        a change to an English chapter is made in the German chapter
+        of the same name in the same commit. Where that was not done,
+        the history says what there is to translate, chapter by
+        chapter: what changed in the English file since the commit
+        that last wrote the German one. <userinput>git log -1
+        --format=%h -- book/chapters/de/start.xml</userinput> names
+        that commit, and <userinput>git diff</userinput> from it,
+        asked about <filename>book/chapters/start.xml</filename>,
+        shows the changes; for a chapter with a template the two
+        files are those under <filename>book/src/</filename>. The
+        question is good only as long as a German chapter is
+        committed when it is in step, and not for a comma in between:
+        such a commit moves the mark past changes nobody
+        translated.</para>
+    </section>
+
+    <section xml:id="dev-books-languages-switch">
+      <title>Every Page Leads to the Same Page in the Other Language</title>
+      <para><indexterm><primary><envar>SET_ALTERNATES</envar></primary></indexterm>The pages of two sets have the same names, because the IDs
+        are the same, and <userinput>book/tools/set.sh html</userinput>
+        gives every page a switch to the same page in each other
+        language whose set lies in <filename>book/</filename>: at the
+        head of the page, a link by the name the language has in
+        itself. An English page leads to
+        <filename role="made">de/start.html</filename> and the German
+        one back to <filename role="made">../start.html</filename>, as
+        the script lays the languages: English in the directory given,
+        every other language in a directory of its name under it.</para>
+      <para>The link is the outfit's (<code>%html-alternates%</code>,
+        <xref linkend="dev-html-alternates-there"/>); the script hands
+        it the parameter. For that it first asks the engine which pages
+        the other set has: one run for each other language, which reads
+        that set with the stylesheet of the pages and writes nothing
+        but the names of its pages. So a German set that lacks a book
+        gives the English pages of that book no switch, and nothing in
+        the script knows what a page is.</para>
+      <para><userinput>SET_ALTERNATES=no</userinput> sets pages without
+        a switch, byte for byte those of a tree with one language: for
+        whoever hands out one language alone, and for whoever lays the
+        languages out otherwise than the script does and defines the
+        parameter behind <option>-V</option>. With languages named
+        (<userinput>SET_ALTERNATES=de</userinput>) only those are
+        switched to. A set that cannot be read fails the run of the
+        other language too, so a broken translation is seen where the
+        pages are made.</para>
+    </section>
+
+    <section xml:id="dev-books-languages-units">
+      <title>A Comment Changed in the Stylesheets Owes Its Translation</title>
+      <para><indexterm><primary>languages of the books</primary><secondary>what a chapter takes from the stylesheets</secondary></indexterm>Two directives give prose and no listing:
+        <literal>parameters</literal> what the comments of
+        <filename>docbook/dsssl/param.dsl</filename> and
+        <filename>docbook/dsssl/html-param.dsl</filename> say, and
+        <literal>readme</literal> a section of
+        <filename>docbook/dsssl/README.md</filename>. Those files are
+        English and stay English: they are the outfit's, laid into
+        other people's books. A chapter of another language gets what
+        they say in its language, from two files that lie with its
+        templates: <filename>book/src/de/parameters.txt</filename> for
+        the two files of parameters and
+        <filename>book/src/de/readme.txt</filename> for the
+        README.</para>
+      <para>Such a file is units. A unit is one element of prose, that
+        is a paragraph of a comment, the title of a group, an item of a
+        list or a cell of a table, and it stands there twice: the
+        English text as the stylesheets have it, and under it the
+        translation. Both are in the notation of the source, so that
+        the name of a parameter becomes code in the translation the
+        way it does in English:</para>
+      <screen>----- en ----- text param.dsl: %left-margin%
+The margin at the left of a page.
+----- de -----
+Der linke Rand einer Seite.</screen>
+      <para>The rule: a unit is found by its English text, white space
+        aside, and by nothing else. So a comment that changed in the
+        stylesheets has no translation any more, and the change owes
+        one. <userinput>python3 book/tools/build.py --units
+        de</userinput> writes the two files anew
+        (<function>units_write</function>): the units the English
+        chapters need, in the order of the books, each with the
+        translation it had. A unit that is new is marked
+        <literal>???</literal>, and where a comment changed only a
+        little the translation of the text it was stands under that
+        mark, to be made right; the units whose English is gone are
+        listed at the end of the file. Somebody translates what is
+        marked, and the chapters of the language are made again. Only
+        the translations are written by hand: the English half of a
+        file, its order and its head are the script's.</para>
+      <para>What would go wrong otherwise is a German chapter with a
+        paragraph in English, or with the translation of what a comment
+        said a year ago. Neither happens unseen. A chapter that needs a
+        unit without a translation is not made, and the script names
+        the unit (<function>spoken</function>): no English text comes
+        into a chapter of another language by itself. And
+        <userinput>python3 book/tools/build.py --check</userinput>
+        holds the files of every language
+        (<function>units_held</function>): they are what
+        <option>--units</option> writes, every unit has its
+        translation, and a translation names the code its English
+        names, so that a parameter mistyped in German is said. A text
+        without a word of its own, such as a cell that holds a name
+        alone, is no unit; a text that is the same in the other
+        language is translated by an equal sign alone.</para>
+      <para>Tried on a copy in which one comment of
+        <filename>docbook/dsssl/param.dsl</filename> got a word more,
+        the check said that the English chapter is no more what its
+        template gives, and of the German one (shown are three of its
+        lines):</para>
+      <screen>de/parameters LACKS a text of its language -- book/src/de/parameters.txt: no unit for what the
+    stylesheets say now (--units de lays it in): text "The margin at the left edge of a page."
+    (param.dsl: %left-margin%)
+book/src/de/parameters.txt: a unit translates what the stylesheets say no more (--units de takes it
+    out): text "The margin at the left of a page."
+units: FAIL -- 2 in "de"</screen>
     </section>
 
     <section xml:id="dev-books-languages-open">
-      <title>What a Second Language Still Needs</title>
+      <title>What a Third Language Needs, and What Is Open</title>
       <itemizedlist>
         <listitem>
           <para>A third language needs its words twice: its file of
@@ -914,30 +1048,48 @@ src/de/install-working.xml: does not take what src/install-working.xml takes, in
             takes its words from that table by the language of the
             element it stands under, as the outfit's own words are
             taken; English and German are there, and a language that
-            is not reads the English words.</para>
+            is not reads the English words. The file of words begins
+            with the name the language has in itself
+            (<literal>language-name</literal>), which the switch of a
+            page says; a language without one is switched to by its
+            code.</para>
         </listitem>
         <listitem>
-          <para>A way from a page to the same page in the other
-            language. The pages of two sets have the same names,
-            because the IDs are the same, so the address is known;
-            nothing writes the link yet.</para>
+          <para>Open: patterns for parting words. The German books of
+            a release are set with every word whole, as the English
+            ones are, because the machine of a release has no
+            patterns and none is in the repository. The script of a
+            release takes a directory of them where a machine has one
+            (<xref linkend="dev-release-patterns"/>).</para>
         </listitem>
         <listitem>
-          <para>Patterns for parting words, if the German books are to
-            be set with them, on the machine of a release; none is in
-            the repository.</para>
+          <para>The files of a release need nothing for a third
+            language: the script finds the sets of the tree, and a
+            book in another language hangs beside the English one
+            with the language before its ending,
+            <filename role="made">-user.de.pdf</filename>. Two places
+            are written by hand, the words for the books on the start
+            page of the pages to try dazy on and the sentence in the
+            text of a release
+            (<xref linkend="dev-release-languages"/>).</para>
         </listitem>
         <listitem>
-          <para>The files a release hangs on itself and the pages a
-            site shows: the names are the English ones in a directory
-            of the language, and whoever lays them out decides where
-            that directory goes.</para>
-        </listitem>
-        <listitem>
-          <para>The examples that hold the books themselves
-            (<filename>book/examples/00-book/book.mjs</filename>, the
-            measure of the index) ask about the English set
-            alone.</para>
+          <para>The example that holds the set itself takes a
+            language: <filename>book/examples/00-book/book.mjs</filename>
+            opens the German set with the core, sets it with the
+            engine, holds its files and counts its books, parts,
+            chapters, appendices and indexes
+            (<filename>book/examples/00-book/book-de.cmd</filename>).
+            A third language is a command more beside that one, and
+            in the script the word its stylesheets write over an
+            index. What the example asks about the text, the title
+            page, a footnote, entries of an index, it asks of the
+            English set alone; and the measure of the index that the
+            examples hold is the English <citetitle>User's
+            Guide</citetitle>'s. The index of a German book is
+            measured by hand, with the same command and the German
+            document
+            (<xref linkend="dev-books-index"/>).</para>
         </listitem>
       </itemizedlist>
     </section>
@@ -957,13 +1109,15 @@ src/de/install-working.xml: does not take what src/install-working.xml takes, in
           <row>
             <entry><filename>book/tools/build.py</filename>
               <option>--check</option></entry>
-            <entry>chapters against their templates; the names of this
-              book; a set in another language</entry>
+            <entry>chapters against their templates; the texts of
+              another language for what the stylesheets say; the names
+              of this book; a set in another language</entry>
           </row>
           <row>
             <entry><filename>book/examples/run.sh</filename></entry>
             <entry>every example against what it gave; the set opened
-              by the core and set by the engine; the measure of the
+              by the core and set by the engine, the English one and
+              the German one; the measure of the
               index of the <citetitle>User's Guide</citetitle>; the
               check of names on a sample chapter</entry>
           </row>
@@ -982,7 +1136,8 @@ src/de/install-working.xml: does not take what src/install-working.xml takes, in
             <entry><filename>tools/release.sh</filename></entry>
             <entry>before a release: the check of the chapters, the
               books set in the fonts asked for, a book for every name
-              the release lays out</entry>
+              the release lays out, in every language the tree has a
+              set in</entry>
           </row>
         </tbody>
       </tgroup>

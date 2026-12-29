@@ -1,0 +1,468 @@
+<chapter xml:id="host">
+  <title>Dokumente, Regeln und Dateien eines Hosts</title>
+  <para><indexterm><primary>Host</primary><see>eigene Seite</see></indexterm><indexterm><primary>Einbetten des Editors</primary><see>eigene Seite</see></indexterm>Ein <firstterm>Host</firstterm> ist in diesem Buch jede Seite, die
+    den Editor einbettet. Einer solchen Seite gehört meist das Dokument:
+    Sie entscheidet, welche Teile der Benutzer ändern darf, füllt Felder
+    mit eigenen Werten und legt das Ergebnis ab, wo sie es für richtig
+    hält. Dieses Kapitel beschreibt, was der Editor einem Host dafür
+    bietet, mit einer kleinen Mitteilung als Beispiel, und endet mit dem,
+    worauf sich ein Host verlassen kann.</para>
+
+  <section xml:id="host-example">
+    <title>Eine Mitteilung mit Feldern</title>
+    <para>Der Dokumenttyp des Beispiels:</para>
+    <programlisting language="dtd">&lt;!ELEMENT notice (head, body, foot)&gt;
+&lt;!ELEMENT head (#PCDATA|field)*&gt;
+&lt;!ELEMENT body (p+)&gt;
+&lt;!ELEMENT foot (#PCDATA|field)*&gt;
+&lt;!ELEMENT p (#PCDATA|field|br)*&gt;
+&lt;!ATTLIST p fixed (yes) #IMPLIED&gt;
+&lt;!ELEMENT field (#PCDATA|br)*&gt;
+&lt;!ATTLIST field name CDATA #REQUIRED
+                state (open|filled) #IMPLIED&gt;
+&lt;!ELEMENT br EMPTY&gt;</programlisting>
+    <para>und eine Mitteilung in zwei Dateien:</para>
+    <programlisting language="xml">&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;!-- written by the tenancy desk --&gt;
+&lt;!DOCTYPE notice SYSTEM "notice.dtd" [
+  &lt;!ENTITY terms SYSTEM "terms.xml"&gt;
+]&gt;
+&lt;notice&gt;
+  &lt;head&gt;Notice to &lt;field name="tenant"&gt;the tenant&lt;/field&gt;&lt;/head&gt;
+  &lt;body&gt;
+    &amp;terms;
+    &lt;p&gt;The heating is off on &lt;field name="day"&gt;a day to be named&lt;/field&gt;. We are sorry.&lt;/p&gt;
+  &lt;/body&gt;
+  &lt;foot&gt;Sent by &lt;field name="sender"&gt;the office&lt;/field&gt;&lt;/foot&gt;
+&lt;/notice&gt;</programlisting>
+    <para>wobei <filename>terms.xml</filename> den einen Absatz
+      enthält</para>
+    <programlisting language="xml">&lt;p fixed="yes"&gt;This notice is given under section 4 of the agreement.&lt;/p&gt;</programlisting>
+    <para><indexterm><primary>Beispiele dieses Buchs</primary><secondary>Mitteilung</secondary></indexterm>Der Host will Folgendes: Kopf und Fuß darf der Benutzer nicht
+      ändern, ebenso wenig einen Absatz, der als <literal>fixed</literal>
+      gekennzeichnet ist; ein <code>field</code> ist ein Ganzes und wird
+      nie Buchstabe für Buchstabe bearbeitet; der Host füllt Felder, auch
+      im Kopf; und der Benutzer schreibt den Rumpf als eigenen Text. Der
+      Host erzeugt seinen Editor mit</para>
+    <programlisting language="javascript">new Editor({ core, engine, prolog, stylesheet: 'notice.dsl', declaration: 'xml.dcl',
+  paragraph: 'p', line_break: 'br', islands: ['body'], dissolving: ['field'] })</programlisting>
+  </section>
+
+  <section xml:id="host-rules">
+    <title>Regeln: gesperrt und als Ganzes</title>
+    <para><indexterm><primary>eigene Seite</primary><secondary>Regeln</secondary></indexterm><indexterm><primary>Kern (die Bibliothek, die das Dokument hält)</primary></indexterm>Der Kern bekommt die Regeln, nachdem das Dokument geöffnet ist,
+      und erneut, sooft es neu geöffnet wird:</para>
+    <programlisting language="javascript">import { LOCKED, ATOMIC } from './core.mjs';
+
+await core.protect(LOCKED, 'head');
+await core.protect(LOCKED, 'foot');
+await core.protect(LOCKED, 'p', 'fixed', 'yes');
+await core.protect(ATOMIC, 'field');</programlisting>
+    <para><indexterm><primary><code>protect()</code></primary></indexterm><code>protect(kind, name, attribute, value)</code> erzeugt eine
+      Regel für die Elemente eines Namens oder, bei leerem Namen, für
+      beliebige Elemente. Sie gilt für diejenigen von ihnen, bei denen das
+      Attribut den Wert hat, oder, wenn kein Attribut genannt ist, für
+      alle.</para>
+    <variablelist>
+      <varlistentry>
+        <term><code>LOCKED</code></term>
+        <listitem>
+          <para><indexterm><primary>gesperrte Elemente</primary></indexterm>Nichts in einem solchen Element ändert sich durch einen
+            Befehl des Benutzers. Tippen im Kopf der Mitteilung wird
+            mit false beantwortet, und der Grund ist
+            <literal>REFUSED.PROTECTED</literal>. Die Schreibmarke geht
+            dorthin, Text wird dort ausgewählt und kopiert; der Inhalt
+            ist zum Lesen da.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>ATOMIC</code></term>
+        <listitem>
+          <para><indexterm><primary>ganze Elemente</primary></indexterm>Ein solches Element kommt und geht als Ganzes. Ein Schritt
+            der Schreibmarke überquert es, ein Klick auf seinen Text
+            wählt es aus, und für einen Doppelklick ist es ein eigenes
+            Wort. Was darüber getippt wird, tritt an seine Stelle; die
+            <keycap>Rücktaste</keycap> hinter ihm nimmt es weg; wird über
+            das Element hinweg kopiert, enthält die Kopie seinen Text.
+            Weder seinen Inhalt noch seine Attribute darf der Benutzer ändern.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><code>core.locked(node)</code> und <code>core.atom(node)</code>
+      antworten für einen Knoten, ob er in etwas Gesperrtem liegt und
+      welches Element um ihn herum als Ganzes geht (−1 für keines). Die
+      Griffdatei der Anwendung hat zwei Einträge, die nichts anderes tun,
+      als solche Regeln nach Namen zu erzeugen (<xref
+      linkend="handles-whole"/>).</para>
+    <para><indexterm><primary>Stichwörter</primary><secondary>ganz, solange nicht gezeigt</secondary></indexterm>Eine Regel kann von den Seiten abhängen. Ein Element, das ein
+      Stylesheet dort auslässt, wo es steht – ein Stichwort –, ist am
+      besten ein Ganzes; zeigt ein Schalter des Stylesheets dasselbe
+      Element dort, ist es Text, in den getippt wird.
+      <code>editor.shows(name)</code><indexterm><primary><code>shows()</code></primary></indexterm>
+      antwortet, ob die Seiten ein Element dieses Namens dort zeigen, wo
+      es steht, und
+      <code>editor.whole_unless_shown(names)</code><indexterm><primary><code>whole_unless_shown()</code></primary></indexterm>
+      macht jeden der Namen zu einem Ganzen oder nimmt diese Regel weg,
+      je nachdem, was die Seiten jetzt sagen, und antwortet mit den
+      Namen, die ein Ganzes sind. Rufen Sie diese Methode nach einem Setzen
+      auf; die Anwendung tut das (<xref linkend="parameters-hidden"/>).</para>
+    <para>Regeln binden den Benutzer, nicht den Host. Jeder Schritt des
+      Kerns hat ein letztes Argument, das sagt, wer fragt, und der
+      Editor hat Befehle, die als Host fragen:</para>
+    <programlisting language="javascript">await core.replace_text(head, 0, 6, 'Word');         // false: the user may not
+await core.replace_text(head, 0, 6, 'Word', true);   // true: the host may
+await editor.set();                                  // a step given to the core directly is set by hand</programlisting>
+    <para>Der Dokumenttyp bindet beide. Ein Schritt des Hosts, nach dem
+      das Dokument ungültig wäre, wird abgelehnt wie jeder
+      andere.</para>
+  </section>
+
+  <section xml:id="host-fields">
+    <title>Felder</title>
+    <para><indexterm significance="preferred"><primary>Felder (von einem Host gefüllt)</primary></indexterm>Ein Feld ist ein Element, das als Ganzes kommt und geht und über
+      dessen Inhalt der Host entscheidet.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Ein Klick auf eines</term>
+        <listitem>
+          <para><indexterm><primary><code>atom_at()</code></primary></indexterm>Die Ansicht benachrichtigt eine Seite, die darauf lauscht:
+            <code>on_atom({ node, x, y, keyboard })</code>, bei einem
+            einfachen Klick auf das Feld und bei <keycap>F2</keycap> oder
+            <keycap>Alt</keycap>+<keycap>Eingabe</keycap>, wenn die
+            Schreibmarke an ihm steht. Das Feld ist dann ausgewählt, und
+            <code>editor.copy()</code> liefert seinen Text. Hier öffnet
+            ein Host, was zu dem Feld gehört: eine Zeile zum Tippen, eine
+            Datumsauswahl, eine Liste, aus der gewählt wird.
+            <code>editor.atom_at(page, x, y)</code> fragt dasselbe für
+            einen Punkt, und <code>editor.standing()</code> liefert das
+            Feld an der Schreibmarke mit seinen Attributen:</para>
+          <programlisting language="javascript">{ node: 11, name: "field", text: "a day to be named", attributes: { name: "day" }, selected: true }</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>editor.fill(node, text, attributes)</code><indexterm><primary><code>fill()</code></primary></indexterm></term>
+        <listitem>
+          <para>Der Inhalt eines Elements wird zu einem Text, mit einem
+            Zeilenumbruch, wo der Text einen Zeilenvorschub hat, und
+            zugleich werden Attribute gesetzt (ein Wert) oder entfernt
+            (null). Das Ganze wird als eines zurückgenommen und ist ein
+            Schritt des Hosts: Er wird auch dort angenommen, wo der
+            Benutzer nichts ändern darf. In der Mitteilung ergeben</para>
+          <programlisting language="javascript">await editor.fill(day, 'Monday,\n3 March', { state: 'filled' });
+await editor.fill(tenant, 'Ada Lovelace');           // in the locked head</programlisting>
+          <para><literal>&lt;field name="day" state="filled"&gt;Monday,&lt;br/&gt;3 March&lt;/field&gt;</literal>
+            und <literal>&lt;field name="tenant"&gt;Ada Lovelace&lt;/field&gt;</literal>.
+            Der Befehl antwortet mit false, wenn das Dokument den Text
+            oder ein Attribut nicht zulässt, und wenn sich nichts ändern
+            würde; wird das Feld mit dem leeren Text gefüllt, bleibt es
+            ohne Inhalt stehen. Weil der Befehl als Host fragt, entscheidet
+            der Host, was gefüllt werden darf.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>editor.place(name, text, attributes)</code><indexterm><primary><code>place()</code></primary></indexterm></term>
+        <listitem>
+          <para>Ein Element kommt unter seinem Namen an der Schreibmarke
+            herein, anstelle dessen, was ausgewählt ist, mit einem Text
+            und mit Attributen; die Schreibmarke steht dahinter. Das ist
+            ein Befehl des <emphasis>Benutzers</emphasis>: Er antwortet mit
+            false, wenn das Dokument kein solches Element zulässt, wie in
+            einem gesperrten Teil.</para>
+          <programlisting language="javascript">await editor.place('field', 'the office', { name: 'contact' });</programlisting>
+          <para>Das Element kommt leer herein und bekommt seine Attribute
+            erst danach; ein Element, das ohne ein Attribut nicht gültig
+            ist, lässt sich deshalb auf diese Weise nicht
+            hereinholen.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>editor.dissolve(node)</code><indexterm><primary><code>dissolve()</code></primary></indexterm></term>
+        <listitem>
+          <para>Ein Feld weicht dem, was es sagt: Sein Text tritt an
+            seine Stelle, mit seinen Zeilenumbrüchen, und die
+            Schreibmarke steht dahinter. Auch das ist ein Befehl des
+            Benutzers: In einem gesperrten Teil antwortet er mit false.
+            Steht der Name des Feldes in der Option
+            <code>dissolving</code>, löst die <keycap>Rücktaste</keycap>
+            hinter einem solchen Feld das Feld auf, statt es zu entfernen,
+            und nimmt beim nächsten Tastendruck ein Zeichen weg.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Die Beispielseite zeigt den ganzen Kreislauf in dreißig Zeilen:
+      einen Listener für <code>on_atom</code>, der an dem Punkt eine
+      Eingabezeile öffnet, und <code>editor.fill</code> bei
+      <keycap>Eingabe</keycap>.</para>
+  </section>
+
+  <section xml:id="host-islands">
+    <title>Inseln</title>
+    <para><indexterm significance="preferred"><primary>Inseln</primary></indexterm>Eine Insel ist ein Teil des Dokuments, der als eigener Text
+      geschrieben wird. Steht die Schreibmarke in einer Insel, beziehen
+      sich <quote>der Anfang des Dokuments</quote>, <quote>das
+      Ende</quote> und <quote>alles auswählen</quote> auf die Insel. Die
+      Option <code>islands</code> nennt die Elemente. In der Mitteilung ist
+      der Rumpf eine Insel: Wählen Sie alles aus, während die Schreibmarke
+      darin steht, werden seine zwei Absätze ohne Kopf und Fuß kopiert.
+      Außerhalb einer Insel beziehen sich die drei auf das
+      Dokument.</para>
+  </section>
+
+  <section xml:id="host-prolog">
+    <title>Was vor dem Dokumentelement steht</title>
+    <para><indexterm significance="preferred"><primary><code>prolog</code></primary></indexterm>Der Kern hält das Dokumentelement und was darin ist. Die
+      XML-Deklaration, die Dokumenttypdeklaration mit ihrer internen
+      Teilmenge und Kommentare vor dem Dokumentelement werden auf zwei
+      Arten aufbewahrt. Zum Setzen bekommt der Editor sie als Text
+      (<code>prolog</code>) und übergibt sie der Satzmaschine bei jedem
+      Setzen. Zum Schreiben sind sie Teil der ersten Datei, wie sie
+      gelesen wurde, und werden mit ihr unangetastet zurückgeschrieben
+      (nächster Abschnitt). Ein Host, der Dokumente aus eigenen Teilen
+      zusammensetzt und deshalb keine Datei hat, die erhalten bleiben
+      soll, schreibt seinen Prolog selbst vor <code>core.xml()</code>.</para>
+  </section>
+
+  <section xml:id="host-files">
+    <title>Die Dateien</title>
+    <para><indexterm><primary>Dateien</primary><secondary>geschrieben, wie sie gelesen wurden</secondary></indexterm><indexterm><primary>Dateien</primary><secondary>in einer eigenen Seite</secondary></indexterm>Ein Dokument wird als die Dateien geschrieben, aus denen es
+      gelesen wurde. Der Kern merkt sich für jeden Knoten, was in dessen
+      Datei stand. Ein Dokument, das nicht geändert wurde, wird deshalb
+      mit jeder seiner Dateien Byte für Byte so geschrieben, wie es
+      gelesen wurde, und eines, das geändert wurde, unterscheidet sich
+      dort, wo es geändert wurde: Zeilen, Einrückung, Kommentare,
+      Entitätsreferenzen und die Dokumenttypdeklaration bleiben. Das
+      Schreiben ist Sache des Hosts; der Kern sagt, was zu schreiben
+      ist.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Methode des Kerns</entry>
+            <entry>Was sie antwortet</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>source()</code><indexterm><primary><code>source()</code></primary></indexterm></entry>
+            <entry><literal>{ held: true, why: 0 }</literal>, wenn die Dateien erhalten werden; sonst <literal>{ held: false, why, file, at }</literal>: warum nicht, und wo eine Datei und das Dokument auseinandergingen.</entry>
+          </row>
+          <row>
+            <entry><code>file_count()</code><indexterm><primary><code>file_count()</code></primary></indexterm></entry>
+            <entry>Aus wie vielen Dateien das Dokument gelesen wurde: aus seiner eigenen, der Datei 0, und aus denen seiner externen Entitäten. 0, wenn sie nicht erhalten werden.</entry>
+          </row>
+          <row>
+            <entry><code>file_path(file)</code><indexterm><primary><code>file_path()</code></primary></indexterm>, <code>file_name(file)</code><indexterm><primary><code>file_name()</code></primary></indexterm></entry>
+            <entry>Der Pfad, von dem eine Datei gelesen wurde, wie der Parser ihn aufgelöst hat; und ihr Name von dort aus, wo das Dokument liegt. Vergleichen Sie Namen, nicht Pfade.</entry>
+          </row>
+          <row>
+            <entry><code>file_changed(file)</code><indexterm><primary><code>file_changed()</code></primary></indexterm></entry>
+            <entry>Ob eine Datei zu schreiben ist, das heißt, ob sie sich von dem unterscheidet, was gelesen wurde.</entry>
+          </row>
+          <row>
+            <entry><code>touched(file)</code><indexterm><primary><code>touched()</code></primary></indexterm></entry>
+            <entry>Eine Zahl, die sich geändert hat, wenn die Datei womöglich anders geschrieben wird als bei der letzten Frage; wird keine Datei angegeben, wenn das für irgendeine Datei gilt. Die Zahl meldet eher zu viele Änderungen, nie zu wenige: Eine Seite, die sich die Zahl jeder Datei merkt, fragt <code>file_changed</code> und <code>file_bytes</code> nur für eine Datei, in die ein Schritt geschrieben wurde.</entry>
+          </row>
+          <row>
+            <entry><code>file_written(file)</code><indexterm><primary><code>file_written()</code></primary></indexterm></entry>
+            <entry>Die Datei, wie sie zu schreiben ist, und die Angabe, ob sie zum Dokument gehört, wie es dasteht, beides aus einem einzigen Schreibvorgang: <code>{ bytes, live }</code>.</entry>
+          </row>
+          <row>
+            <entry><code>file_bytes(file)</code><indexterm><primary><code>file_bytes()</code></primary></indexterm>, <code>file(file)</code><indexterm><primary><code>file()</code></primary></indexterm></entry>
+            <entry>Eine Datei, wie sie für das Dokument, wie es dasteht, zu schreiben ist: als Bytes und als Text. Schreiben Sie die Bytes; in einem Text, der aus ihnen erzeugt wurde, ist eine Bytereihenfolge-Markierung verloren gegangen.</entry>
+          </row>
+          <row>
+            <entry><code>file_live(file)</code><indexterm><primary><code>file_live()</code></primary></indexterm></entry>
+            <entry>Ob eine Datei noch zum Dokument gehört: Eine Datei, deren Element samt der Referenz auf sie herausgenommen wurde, gehört nicht mehr dazu und ist nicht zu schreiben.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary>Speichern</primary><secondary>in einer eigenen Seite</secondary></indexterm>Gespeichert wird dann so:</para>
+    <programlisting language="javascript">await editor.rest();
+if ((await core.source()).held) {
+  for (let file = 0, count = await core.file_count(); file &lt; count; file++)
+    if (await core.file_live(file) &amp;&amp; await core.file_changed(file))
+      await store(await core.file_name(file), await core.file_bytes(file));
+} else await store(name, prolog + await core.xml() + '\n');</programlisting>
+    <para>Dabei steht <code>store</code> für das, womit der Host ablegt.
+      Nach den Änderungen der letzten Abschnitte hat die Mitteilung zwei
+      Dateien, von denen sich nur die erste geändert hat; diese wird
+      geschrieben als</para>
+    <programlisting language="xml">&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;!-- written by the tenancy desk --&gt;
+&lt;!DOCTYPE notice SYSTEM "notice.dtd" [
+  &lt;!ENTITY terms SYSTEM "terms.xml"&gt;
+]&gt;
+&lt;notice&gt;
+  &lt;head&gt;Word to &lt;field name="tenant"&gt;Ada Lovelace&lt;/field&gt;&lt;/head&gt;
+  &lt;body&gt;
+    &amp;terms;
+    &lt;p&gt;The heating is off on Monday,&lt;br/&gt;3 March. We are sorrythe office.&lt;/p&gt;
+  &lt;/body&gt;
+  &lt;foot&gt;Sent by &lt;field name="sender"&gt;the office&lt;/field&gt;&lt;/foot&gt;
+&lt;/notice&gt;</programlisting>
+    <para>mit dem Kommentar, der Teilmenge, der Referenz auf die andere
+      Datei und der Einrückung, wie sie waren.</para>
+    <section xml:id="host-files-not">
+      <title>Dateien, die sich nicht erhalten lassen</title>
+      <para><indexterm><primary>Dateien</primary><secondary>die sich nicht erhalten lassen</secondary></indexterm>Die Dateien werden erhalten, wenn sie XML in UTF-8 sind, dessen
+        Entitäten kein Markup enthalten (eine Entität, die Text oder eine
+        Datei ist, wird erhalten), und wenn keine Datei zweimal gelesen
+        wird. Für jedes andere Dokument nennt <code>source()</code> den
+        Grund und die Stelle, und geschrieben wird allein der Baum:
+        <code>core.xml()</code>, in einer Zeile, hinter dem Prolog,
+        den der Host aufbewahrt hat. Die Gründe, wie die Anwendung sie
+        formuliert: 1 eine Datei wird nicht gelesen, 2 Markup endet
+        nicht, 3 ein Tag, wo das Dokument kein solches Element hat, 4
+        Zeichen, die das Dokument nicht hat, 5 eine Entität, die nicht
+        bekannt ist oder Markup enthält, 6 die Dateien enden und das
+        Dokument nicht, 7 eine Datei wird zweimal gelesen.</para>
+    </section>
+    <section xml:id="host-files-parts">
+      <title>Teile als eigene Dateien</title>
+      <para><indexterm><primary>Kapiteldateien</primary><secondary>in einer eigenen Seite</secondary></indexterm><indexterm><primary><code>file_split()</code></primary></indexterm><indexterm><primary><code>file_join()</code></primary></indexterm><indexterm><primary><code>file_rename()</code></primary></indexterm><code>editor.file_split(node, name)</code> macht ein Element zu
+        einer eigenen Datei, deren Name von dort aus angegeben wird, wo
+        das Dokument liegt;
+        <code>editor.file_join(node)</code> hebt das wieder auf;
+        <code>editor.file_rename(node, name)</code> benennt die Datei
+        um; <code>editor.file_proposed(node)</code> schlägt einen Namen
+        vor. Jeder dieser Befehle antwortet mit 0 oder mit einem Grund,
+        den <code>FILE_WHY</code> in Worte fasst. Keiner von ihnen ist
+        ein Schritt des Dokuments: Das Rückgängigmachen nimmt sie nicht
+        zurück, das tut nur der entgegengesetzte Befehl. Nach jedem
+        werden die Dateien neu gezählt, und <code>editor.on_files</code>
+        wird aufgerufen, wenn der Host diese Eigenschaft belegt hat;
+        alles, was der Host unter der Nummer einer Datei aufbewahrt, zählt
+        er dort neu. Was unter einem alten Namen liegt, zu verschieben
+        oder zu entfernen, ist Sache des Hosts.</para>
+      <para><indexterm><primary><code>file_include()</code></primary></indexterm><code>core.file_include(holder, at, name)</code> bereitet das
+        Gegenteil einer Aufteilung vor: Eine Datei, die schon daliegt,
+        wird zu einem Teil des Dokuments. Der Kern hat diese Datei nicht
+        gelesen; er nennt deshalb nur die Dateien, wie sie wären,
+        <literal>{ why: 0, files }</literal>, damit der Host sie den
+        Bibliotheken vorlegt und das Dokument neu öffnet; dann sagt der
+        Parser, ob das Dokument zulässt, was die Datei enthält.</para>
+    </section>
+    <section xml:id="host-files-changed">
+      <title>Eine Datei, die von außen geändert wurde</title>
+      <para><indexterm><primary>Dateien</primary><secondary>unter dem Editor geändert</secondary></indexterm>Der Editor überwacht nichts. Ein Host, der erfährt, dass sich
+        eine Datei geändert hat, schreibt die neuen Bytes in die Dateien
+        beider Bibliotheken (<code>core.files.write(path, bytes)</code>,
+        <code>engine.files.write(path, bytes)</code>) und ruft dann
+        entweder <code>editor.restyle()</code> auf, wenn es eine Datei
+        des Stylesheets war, oder belegt <code>editor.prolog</code> neu
+        und öffnet das Dokument mit <code>editor.open(name)</code> noch
+        einmal; danach übergibt er seine Regeln erneut. Beim erneuten
+        Öffnen gehen der Verlauf und die Schreibmarke verloren. Was zu
+        tun ist, wenn der Benutzer eigene Änderungen in einer Datei hat, die von außen
+        geändert wurde, entscheidet der Host; die Anwendung führt die
+        beiden Texte mit einem eigenen Modul Zeile für Zeile zusammen
+        und übernimmt, was nicht kollidiert.</para>
+    </section>
+  </section>
+
+  <section xml:id="host-long">
+    <title>Lange Sitzungen</title>
+    <para><indexterm><primary>Speicher, in langen Sitzungen</primary></indexterm><indexterm><primary><code>compact()</code></primary></indexterm>Der Kern bewahrt jeden Schritt für das Rückgängigmachen auf, und
+      was ein Schritt ersetzt hat, bleibt in seinem Speicher.
+      <code>core.compact(keep)</code> zieht das Dokument auf frischen
+      Speicher um, mit den letzten <code>keep</code> Gruppen, die sich
+      zurücknehmen lassen (100 ohne Angabe), und
+      verwirft den Rest; <code>core.memory_bytes()</code> sagt, wie viel
+      Speicher die Bibliothek belegt. Ein Host, dessen Benutzer ein
+      Dokument einen Tag lang offen halten, stößt den Umzug hin und wieder
+      an, in einem Augenblick, in dem vom Editor nichts verlangt
+      wird.</para>
+    <para>Ein Aufruf, der eine Bibliothek beendet – ein Trap im
+      WebAssembly –, wirft einen Fehler. Die Instanz ist dann weg und
+      mit ihr das Dokument des Kerns; die Satzmaschine erzeugt für ihren
+      nächsten Lauf eine neue Instanz. Ein Host, der es sich nicht
+      leisten kann, Getipptes zu verlieren, legt die Dateien oft
+      ab.</para>
+  </section>
+
+  <section xml:id="host-stable">
+    <title>Worauf sich ein Host verlassen kann</title>
+    <para><indexterm><primary>eigene Seite</primary><secondary>worauf sie sich verlassen kann</secondary></indexterm>Nichts in den Quellen verspricht Kompatibilität, und dieser
+      Abschnitt kann es auch nicht. Er sagt, was die Quellen und ihre
+      Tests heute darüber zeigen, auf welche Teile eine Seite bauen kann,
+      die den Editor einbettet, und welche für die Anwendung entstanden
+      sind und sich mit ihr noch ändern können.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Was eine Änderung nicht beschädigen darf</term>
+        <listitem>
+          <para>Die Beispielseite ist der Maßstab für eine Seite, die den
+            Editor einbettet: <code>Core</code> mit seinen Schritten, Regeln und
+            Dateien, die einfache <code>Engine</code>,
+            <code>Editor</code> mit den Griffen eines kleinen
+            Dokumenttyps, <code>View</code> mit <code>on_change</code>
+            und <code>on_atom</code>, <code>bar</code>,
+            <code>path_bar</code> mit <code>asked</code>,
+            <code>tree_panel</code>, <code>finder</code> und
+            <code>words</code>. Die Tests steuern Kern, Editor und
+            Ansicht unter node, mit und ohne die Schalter der Anwendung,
+            und die öffentliche Aufstellung sagt von der Leiste aus den
+            Griffen, dass sich an ihr nichts änderte, als die Anwendung
+            eine andere bekam. Die Bedienfelder selbst werden ohne
+            Browser nicht getestet.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Ausgeschaltet, solange Sie es nicht verlangen</term>
+        <listitem>
+          <para>Was für die Anwendung hinzukam, ist eine Option, die
+            ohne Angabe ausgeschaltet ist, ein Listener, den niemand
+            belegen muss, eine neue Methode oder
+            ein neues Modul: <code>stops</code>, <code>exact</code> und
+            <code>written</code> des Editors; <code>links</code>,
+            <code>on_unset</code>, <code>on_context</code> und
+            <code>on_address</code> der Ansicht; <code>used</code>,
+            <code>selected</code>, <code>over</code> und
+            <code>tips</code> des Pfads; <code>mark_element</code>,
+            <code>marks_named</code>, <code>used</code>,
+            <code>values_used</code>, <code>revoke</code>;
+            <filename>elements.mjs</filename>,
+            <filename>hints.mjs</filename>,
+            <filename>icons.mjs</filename>. Eine Seite, die nichts davon
+            verwendet, hat eine Schreibmarke, die so tippt, wie das Zeichen
+            vor ihr ist, und deren Schritte von Absatz zu Absatz führen;
+            ein Klick ist dort einfach ein Klick.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Jünger und noch in Bewegung</term>
+        <listitem>
+          <para>Dieselbe Liste, andersherum gelesen. Die exakte
+            Schreibmarke mit den Plätzen, die sie für das anlegt, was als
+            Nächstes getippt wird, die Karten des Pfads, das Vokabular
+            der Hinweise (Version 1) und die Symbole wurden noch
+            geändert, als dies geschrieben wurde. Nehmen Sie sie, wenn
+            Sie wollen, was die Anwendung hat, und rechnen Sie damit, ihr
+            folgen zu müssen.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Überhaupt keine Schnittstelle</term>
+        <listitem>
+          <para>Alles, worauf eine Seite zugreift, indem sie die Methoden
+            umgeht: die Felder eines Editors, die in <xref
+            linkend="editor-api"/> nicht genannt sind, die Objekte einer
+            <code>Geometry</code>, die Elemente, die die Ansicht im
+            Rahmen einer Seite erzeugt, abgesehen von ihren Klassennamen,
+            die Nummern der Knoten über ein erneutes Öffnen des Dokuments
+            hinweg. All das sind einfache Eigenschaften in JavaScript und
+            lassen sich lesen; nichts sichert, dass sie bleiben, wo sie
+            sind.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary>Befehle des Editors</primary><secondary>einer nach dem anderen</secondary></indexterm>Zwei Regeln für den Gebrauch gehören hierher, weil es wie ein
+      Fehler des Editors aussieht, wenn sie verletzt werden. Geben Sie
+      jeden Befehl über <code>view.run</code> (<xref
+      linkend="editor-api-order"/>). Und rufen Sie
+      <code>editor.rest()</code> auf, bevor Sie das Dokument irgendwohin
+      schreiben, damit ein Platz, der für das angelegt wurde, was als
+      Nächstes getippt wird, nicht mitgeschrieben wird.</para>
+  </section>
+</chapter>

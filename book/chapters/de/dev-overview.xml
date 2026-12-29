@@ -1,0 +1,701 @@
+<chapter xml:id="dev-overview">
+  <title>Woraus dazy besteht</title>
+  <para><indexterm><primary>Quelltext von dazy</primary><secondary>seine Bausteine</secondary></indexterm>Dieses Handbuch ist für alle, die dazy ändern: einen Befehl des
+    Editors, eine Regel eines Stylesheets, eine Route des Programms, einen
+    Test. Es sagt, wie jeder Baustein gebaut ist, warum er so gebaut ist
+    und was gelten muss, wenn er geändert wird – die Regeln, die in
+    keiner einzelnen Zeile des Codes stehen und gegen die die
+    naheliegende Änderung verstößt. Dieses Kapitel ist der Einstieg. Es
+    nennt die Bausteine und wo sie liegen, folgt einem Tastendruck von der
+    Tastatur durch alle hindurch bis zum Bildschirm und sagt, welches
+    Kapitel ein Leser mit einer bestimmten Aufgabe aufschlägt.</para>
+  <para>Das Handbuch beschreibt den Quelltext, wie er im Repository
+    <literal>github.com/rschleitzer/dazy</literal> steht. Was der Editor
+    tut, von außen gesehen, ist Gegenstand des Benutzerhandbuchs und der
+    Datei <filename>README.md</filename>, die jede Fähigkeit festhält und
+    auch, was es nicht gibt; die Kapitel hier verweisen auf beide und
+    wiederholen sie nicht.</para>
+
+  <section xml:id="dev-overview-pieces">
+    <title>Die Bausteine</title>
+    <para><indexterm><primary>Bausteine des Quelltexts</primary></indexterm>dazy besteht aus einem einzigen Repository mit sechs Bausteinen,
+      geschrieben in drei Sprachen, und aus einem Baustein, der nicht
+      darin liegt.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Das Paket, in Scaly</term>
+        <listitem>
+          <para><indexterm significance="preferred"><primary>Paket (das Dokument in Scaly)</primary></indexterm>Das Dokument, an dem ein Editor arbeitet:
+            <filename>packages/dazy/0.1.0/dazy/</filename>. Es ist ein
+            Baum, der sich nur durch Schritte ändert, die sich zurücknehmen
+            lassen. Er wird an seiner DTD geprüft, und zu ihm gehören die
+            Stellen von Schreibmarke und Auswahl, der Verlauf, die Dateien,
+            aus denen er gelesen wurde, und die falsch geschriebenen
+            Wörter. Von Seiten, von einem
+            Browser oder von einem Stylesheet weiß das Paket nichts.
+            <xref linkend="part-dev-document"/> beschreibt es Modul für
+            Modul.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Der Kern, eine Bibliothek für WebAssembly</term>
+        <listitem>
+          <para><filename>web/core.scaly</filename> macht aus der Sitzung
+            des Pakets eine Bibliothek mit etwa zweihundert Routinen, die
+            Zahlen entgegennehmen und mit Zahlen antworten, gebaut für
+            <literal>wasm32-wasip1</literal>;
+            <filename>web/core.mjs</filename> hält diese Bibliothek für
+            eine Seite als Klasse <classname>Core</classname>
+            (<xref linkend="dev-core"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Module einer Seite, in JavaScript</term>
+        <listitem>
+          <para>Alles Übrige unter <filename>web/</filename>: der Editor
+            ohne Bildschirm (<filename>web/editor.mjs</filename>,
+            <filename>web/geometry.mjs</filename>), die Ansicht, die
+            zeichnet und lauscht (<filename>web/view.mjs</filename>), und
+            die Bedienfelder, die eine Seite um beide legen kann. Die
+            Module haben keine Abhängigkeiten und werden nicht gebündelt:
+            Eine Seite importiert die Dateien, wie sie daliegen.
+            <xref linkend="part-dev-page"/> hat für jedes ein
+            Kapitel.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Anwendung</term>
+        <listitem>
+          <para><indexterm><primary>Quelltext von dazy</primary><secondary>der Anwendung</secondary></indexterm>Der Editor für die Texte eines Rechners, unter
+            <filename>app/</filename>: ein kleines Programm in Scaly, das
+            eine Seite ausliefert und die Dateien der geöffneten
+            Verzeichnisse liest und schreibt
+            (<filename>app/serve.scaly</filename>, mit den wenigen Zeilen
+            C in <filename>packages/dazyhost/</filename>), und diese Seite
+            (<filename>app/page/</filename>), die die Module für jemanden
+            zusammenstellt, der Bücher schreibt
+            (<xref linkend="part-dev-app"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Ausstattung für DocBook</term>
+        <listitem>
+          <para><filename>docbook/</filename>: DocBook 5.2 als DTD, die
+            Stylesheets, die es für den Druck und als HTML setzen,
+            geschrieben in DSSSL, und das Skript, das all das in das
+            Verzeichnis eines Buchs legt
+            (<xref linkend="part-dev-docbook"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Werkzeuge, Tests und die Bücher</term>
+        <listitem>
+          <para><filename>tools/</filename> (ein Release, die Seiten zum
+            Ausprobieren des Editors, das Vermessen des
+            Stichwortverzeichnisses eines Buchs in einem Terminal),
+            <filename>tests/</filename> und
+            <filename>docbook/tests/</filename>
+            (<xref linkend="dev-testing"/>) sowie
+            <filename>book/</filename>, die Buchreihe, zu der dieses
+            Handbuch gehört, mit jedem Beispiel, das sie abdruckt
+            (<xref linkend="part-dev-release"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Satzmaschine, die zu dazzle gehört</term>
+        <listitem>
+          <para><indexterm><primary>Satzmaschine</primary><secondary>was dazy von dazzle übernimmt</secondary></indexterm>Was die Seiten umbricht, liegt nicht in diesem Repository.
+            dazzle, das Programm, das das PDF schreibt, wird ein zweites
+            Mal als Bibliothek gebaut, und eine Seite von dazy verlangt
+            von ihr statt eines PDF eine Beschreibung der Seiten. dazy
+            übernimmt vier Dinge aus einer Arbeitskopie von dazzle, die
+            neben ihm liegt: den Parser als das Scaly-Paket
+            <literal>opensp</literal>, mit dem das Paket von dazy
+            Dokumente und Dokumenttypen liest; die Satzmaschine für eine
+            Seite (<filename role="made">engine.wasm</filename>,
+            <filename role="made">engine.mjs</filename>); das Modul, das
+            eine beschriebene Seite auf ein Canvas zeichnet
+            (<filename role="made">pages.mjs</filename>); und den
+            Sprachserver für DSSSL
+            (<filename role="made">dssslls.wasm</filename>), mit dem die
+            Anwendung ein Stylesheet neben seinen Seiten zeigt. Was der
+            Editor von der Satzmaschine braucht – die Seitenbeschreibung,
+            die Herkunftsangaben, die sie darin nennt –, wird in dazzle
+            geändert, dort in einem Release veröffentlicht und dann hier
+            genannt (<xref linkend="dev-engine"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="dev-overview-layout">
+    <title>Wo jeder Baustein liegt</title>
+    <para><indexterm><primary>Quelltext von dazy</primary><secondary>seine Verzeichnisse</secondary></indexterm>Die Verzeichnisse des Repositorys, jeweils mit dem Kapitel,
+      das beschreibt, was darin liegt.</para>
+    <informaltable>
+      <tgroup cols="3">
+        <colspec colwidth="30*"/>
+        <colspec colwidth="46*"/>
+        <colspec colwidth="24*"/>
+        <thead>
+          <row>
+            <entry>Verzeichnis oder Datei</entry>
+            <entry>Was darin liegt</entry>
+            <entry>Kapitel</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><filename>packages/dazy/0.1.0/dazy.scaly</filename></entry>
+            <entry>die Wurzel des Pakets: die Module, die es hat, und die zwei Pakete, die es braucht</entry>
+            <entry><xref linkend="dev-tree"/></entry>
+          </row>
+          <row>
+            <entry><filename>packages/dazy/0.1.0/dazy/</filename></entry>
+            <entry><classname>Tree</classname>, <classname>Load</classname>, <classname>Document</classname>, <classname>Source</classname>, <classname>Session</classname>, <classname>Spell</classname> und <classname>Check</classname>, die Tests</entry>
+            <entry><xref linkend="dev-tree"/> bis <xref linkend="dev-spelling"/></entry>
+          </row>
+          <row>
+            <entry><filename>packages/dazyhost/</filename></entry>
+            <entry>was das Programm von dem System verlangt, auf dem es läuft, in C</entry>
+            <entry><xref linkend="dev-server"/></entry>
+          </row>
+          <row>
+            <entry><filename role="made">packages/opensp</filename></entry>
+            <entry>ein Link in die Arbeitskopie von dazzle, von Hand angelegt: der Parser</entry>
+            <entry><xref linkend="dev-building"/></entry>
+          </row>
+          <row>
+            <entry><filename>web/core.scaly</filename>, <filename>web/core.mjs</filename></entry>
+            <entry>die Sitzung als Bibliothek und die Klasse, die sie hält</entry>
+            <entry><xref linkend="dev-core"/></entry>
+          </row>
+          <row>
+            <entry><filename>web/geometry.mjs</filename>, <filename>web/editor.mjs</filename>, <filename>web/blocks.mjs</filename>, <filename>web/clipboard.mjs</filename></entry>
+            <entry>der Editor ohne Bildschirm</entry>
+            <entry><xref linkend="dev-geometry"/>, <xref linkend="dev-editor"/></entry>
+          </row>
+          <row>
+            <entry><filename>web/view.mjs</filename></entry>
+            <entry>die Seiten auf Canvas-Elementen, die Schreibmarke, Tasten und Zeiger</entry>
+            <entry><xref linkend="dev-view"/></entry>
+          </row>
+          <row>
+            <entry><filename>web/bar.mjs</filename>, <filename>web/elements.mjs</filename>, <filename>web/path.mjs</filename>, <filename>web/tree.mjs</filename>, <filename>web/words.mjs</filename>, <filename>web/find.mjs</filename>, <filename>web/icons.mjs</filename></entry>
+            <entry>die Bedienfelder</entry>
+            <entry><xref linkend="dev-panels"/></entry>
+          </row>
+          <row>
+            <entry><filename>web/hints.mjs</filename>, <filename>web/plain.mjs</filename></entry>
+            <entry>die Hinweise eines Dokumenttyps und ein aus einem Dokumenttyp erzeugtes Stylesheet</entry>
+            <entry><xref linkend="dev-hints"/></entry>
+          </row>
+          <row>
+            <entry><filename>web/filing.mjs</filename>, <filename>web/terms.mjs</filename>, <filename>web/index.mjs</filename></entry>
+            <entry>das Stichwortverzeichnis eines Buchs</entry>
+            <entry><xref linkend="dev-index"/></entry>
+          </row>
+          <row>
+            <entry><filename>web/code.mjs</filename>, <filename>web/sheets.mjs</filename>, <filename>web/sheet.mjs</filename>, <filename>web/sheet-server.mjs</filename>, <filename>web/sheet-worker.mjs</filename></entry>
+            <entry>das Stylesheet neben seinen Seiten</entry>
+            <entry><xref linkend="dev-sheet"/></entry>
+          </row>
+          <row>
+            <entry><filename>web/build.sh</filename>, <filename>web/app/</filename></entry>
+            <entry>der Build der Bausteine und die Beispielseite</entry>
+            <entry><xref linkend="dev-building"/></entry>
+          </row>
+          <row>
+            <entry><filename>app/serve.scaly</filename></entry>
+            <entry>das Programm der Anwendung</entry>
+            <entry><xref linkend="dev-server"/></entry>
+          </row>
+          <row>
+            <entry><filename>app/page/</filename>, <filename>app/handles/</filename></entry>
+            <entry>die Seite der Anwendung; wie eine Hand die Elemente von DocBook nennt, und die Hinweise von DocBook</entry>
+            <entry><xref linkend="dev-app-page"/>, <xref linkend="dev-dtd"/></entry>
+          </row>
+          <row>
+            <entry><filename>docbook/dazy.dtd</filename>, <filename>docbook/dsssl/</filename>, <filename>docbook/outfit.py</filename></entry>
+            <entry>die Ausstattung für DocBook</entry>
+            <entry><xref linkend="dev-dtd"/> bis <xref linkend="dev-outfit"/></entry>
+          </row>
+          <row>
+            <entry><filename>tests/</filename>, <filename>docbook/tests/</filename>, <filename>book/examples/</filename></entry>
+            <entry>die Suiten</entry>
+            <entry><xref linkend="dev-testing"/></entry>
+          </row>
+          <row>
+            <entry><filename>tools/</filename>, <filename>install.sh</filename>, <filename>install.ps1</filename>, <filename>site/</filename></entry>
+            <entry>ein Release, die Installationsskripte, die Seiten zum Ausprobieren des Editors</entry>
+            <entry><xref linkend="dev-release"/></entry>
+          </row>
+          <row>
+            <entry><filename>book/</filename></entry>
+            <entry>diese Bücher</entry>
+            <entry><xref linkend="dev-books"/></entry>
+          </row>
+          <row>
+            <entry><filename>README.md</filename></entry>
+            <entry>die Aufstellung dessen, was der Editor tut und was nicht</entry>
+            <entry><xref linkend="dev-change"/></entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Das Verzeichnis des Pakets ist nach seiner Version benannt,
+      <filename>packages/dazy/0.1.0/</filename>: Das Scaly-Werkzeug findet
+      ein Paket nach Name und Version, und die Skripte nehmen die höchste
+      Version, die dort liegt.</para>
+  </section>
+
+  <section xml:id="dev-overview-layers">
+    <title>Das Paket in Schichten</title>
+    <para><indexterm><primary>Paket (das Dokument in Scaly)</primary><secondary>in Schichten</secondary></indexterm>Jedes Modul des Pakets steht auf dem vorigen und fügt eine Art
+      von Wissen hinzu.</para>
+    <variablelist>
+      <varlistentry>
+        <term><classname>Tree</classname></term>
+        <listitem>
+          <para>Elemente und Text als nummerierte Knoten und sechs
+            Schritte, die sie ändern; jeder antwortet mit dem Schritt, der
+            ihn zurücknimmt. Einen Dokumenttyp kennt der Baum nicht: Jeder
+            Schritt, der Knoten nennt, die es gibt, wird angenommen.
+            <classname>Load</classname> füllt einen Baum aus dem, was der
+            Parser von dazzle über ein Dokument meldet
+            (<xref linkend="dev-tree"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><classname>Document</classname></term>
+        <listitem>
+          <para>Ein Baum mit der DTD, die der Parser gelesen hat. Ein
+            Schritt, der das Dokument ungültig hinterließe, wird
+            abgelehnt; dazu wird der Automat befragt, den der Parser
+            selbst für den Inhalt des Elements hat. Das Dokument führt den
+            Verlauf als Gruppen von Schritten, weiß, welche Elemente
+            geschützt sind, und beantwortet die Frage, was an einer Stelle
+            hereinkommen darf (<xref linkend="dev-document"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><classname>Source</classname></term>
+        <listitem>
+          <para>Die Bytes der Dateien, aus denen das Dokument gelesen
+            wurde, und für jeden Knoten, wo er darin stand. So wird das
+            Dokument in Gestalt dieser Dateien geschrieben, und sie ändern
+            sich nur dort, wo sich das Dokument geändert hat
+            (<xref linkend="dev-source"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><classname>Session</classname></term>
+        <listitem>
+          <para>Ein Dokument, das für eine Seite offen gehalten wird:
+            Befehle, wie eine Hand sie gibt (tippen, löschen, einen Absatz
+            teilen, eine Auszeichnung legen), aus Schritten
+            zusammengesetzt; Stellen, die durch jeden Schritt mitgeführt
+            werden; die Angabe, was ein Schritt geändert hat, in einer
+            Form, mit der eine Satzmaschine das Geänderte setzen kann,
+            ohne das ganze Dokument zu setzen; was ausgewählt, gefunden
+            und kopiert ist (<xref linkend="dev-session"/>). Auch die
+            Rechtschreibung ist hier zu Hause, gestützt auf die Wörterbücher, die
+            <classname>Spell</classname> liest
+            (<xref linkend="dev-spelling"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Die Schichtung gilt streng nach unten: Ein
+      <classname>Tree</classname> fragt nie sein Dokument, ein
+      <classname>Document</classname> nie seine Sitzung. Was eine untere
+      Schicht nicht wissen kann, wird ihr gesagt. Die Satzmaschine meldet,
+      für welche Elemente ein Stylesheet Absätze erzeugt hat, der Editor
+      sagt es der Sitzung, und die Sitzung weiß dann, was „der Absatz der
+      Schreibmarke“ ist, obwohl sie nie eine Seite gesehen hat.</para>
+  </section>
+
+  <section xml:id="dev-overview-two-libraries">
+    <title>Zwei Bibliotheken, die einander nicht kennen</title>
+    <para><indexterm><primary>zwei Bibliotheken (der Kern und die Satzmaschine)</primary></indexterm>In einer Seite liegen das Dokument und sein Umbruch in zwei
+      WebAssembly-Bibliotheken, jede mit eigenem Speicher: im Kern –
+      das ist das Paket – und in der Satzmaschine – das ist dazzle
+      (<xref linkend="pieces-overview"/>). Keine ruft die andere auf. Der
+      Editor, in JavaScript, steht zwischen ihnen, und was die Grenze
+      überquert, ist in der einen Richtung Text und in der anderen eine
+      Beschreibung.</para>
+    <itemizedlist>
+      <listitem>
+        <para>Vom Kern zur Satzmaschine geht das Dokument als XML
+          (<methodname>Core.xml</methodname>), geschrieben in die Dateien
+          der Satzmaschine, oder – bei einem Tastendruck – nur das
+          Getippte: ein Element, ein Offset, eine Anzahl und ein
+          Text.</para>
+      </listitem>
+      <listitem>
+        <para>Von der Satzmaschine kommt die Seitenbeschreibung: für jede
+          Seite ihre Zeilen und für jeden Textlauf einer Zeile, welche
+          Zeichen welches Elements er zeigt. Diese
+          <firstterm>Herkunftsangaben</firstterm><indexterm significance="preferred"><primary>Herkunftsangaben (welches Element und welche Zeichen ein Textlauf zeigt)</primary></indexterm> sind Zahlen, die die Satzmaschine
+          gezählt hat, während sie das XML las; der Kern zählt seinen Baum
+          auf dieselbe Weise (<methodname>Core.element_node</methodname>
+          macht aus dem Index eines Elements einen Knoten). Diese eine
+          Übereinkunft – Elemente in Dokumentreihenfolge gezählt, Zeichen
+          so, wie der Parser sie zählt – ist alles, was die beiden
+          gemeinsam haben.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Was daraus folgt, prägt den ganzen Editor. Ein Klick ist ein
+      Punkt auf einer Seite; <filename>web/geometry.mjs</filename> macht
+      daraus anhand der Herkunftsangaben ein Element und einen
+      Offset, und der Kern macht aus diesen eine Stelle. Eine Schreibmarke ist eine Stelle
+      im Kern; die Geometrie macht daraus einen Punkt. Nichts im Editor
+      misst Text oder umbricht eine Zeile, und deshalb kann sich die
+      Seite, die bearbeitet wird, nicht von der Seite unterscheiden, die
+      gedruckt wird.</para>
+  </section>
+
+  <section xml:id="dev-overview-key">
+    <title>Der Weg eines Tastendrucks</title>
+    <para><indexterm significance="preferred"><primary>Weg eines Tastendrucks durch den Quelltext</primary></indexterm>Ein Autor tippt einen Buchstaben in einen Absatz eines Buchs.
+      Was geschieht, Baustein für Baustein, mit den Namen, nach denen zu
+      suchen ist:</para>
+    <orderedlist>
+      <listitem>
+        <para><emphasis>Die Ansicht hört ihn.</emphasis> Die
+          Tastendrücke gehen an ein Textfeld, das die Ansicht unter den
+          Seiten hält; es enthält den Text des Absatzes der Schreibmarke
+          für alles, was den Bildschirm vorliest. Der Buchstabe ändert
+          dieses Textfeld;
+          <methodname>View.#heard</methodname> ermittelt den Unterschied
+          zwischen dem, was dem Textfeld gegeben wurde, und dem, was es
+          enthält, und verlangt vom Editor dieselbe Änderung
+          (<xref linkend="dev-view"/>).</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Er wartet, bis er am Zug ist.</emphasis> Der
+          Befehl geht in <methodname>View.run</methodname>, eine Kette von
+          Promises: ein Befehl nach dem anderen, nie zwei zugleich. Ein
+          Befehl besteht aus mehreren Fragen an den Kern, und ein zweiter
+          Befehl dazwischen fände die Schreibmarke noch nicht dort vor,
+          wohin der erste sie bringt.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Der Editor macht daraus einen
+          Befehl.</emphasis>
+          <methodname>Editor.retype</methodname> und
+          <methodname>Editor.insert</methodname> öffnen eine Gruppe des
+          Verlaufs, wenn eine Folge getippter Zeichen beginnt, und lassen
+          den Kern tippen (<xref linkend="dev-editor"/>).</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Er wechselt in den Kern.</emphasis>
+          <methodname>Core.type</methodname> schreibt den Text in den
+          Speicher der Bibliothek und ruft die Routine
+          <function>dazy_type</function> aus
+          <filename>web/core.scaly</filename> auf, die ihn an die Sitzung
+          weiterreicht (<xref linkend="dev-core"/>).</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Die Sitzung macht daraus einen
+          Schritt.</emphasis>
+          <methodname>Session.type</methodname> legt fest, wohin der Text
+          kommt, baut ein Fragment mit dem Buchstaben und führt über
+          <methodname>Session.take</methodname> an der Schreibmarke einen
+          Schritt „Ersetzen“ aus. Bevor der Schritt ausgeführt wird, merkt
+          sich die Sitzung, was er ändern wird – welches Element, welche
+          Datei –, und fragt dann das Dokument
+          (<xref linkend="dev-session-steps"/>,
+          <xref linkend="dev-session-changed"/>).</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Das Dokument entscheidet.</emphasis>
+          <methodname>Document.edit</methodname> lehnt den Schritt ab,
+          wenn eine Regel die Stelle schützt oder der Inhalt des Elements
+          danach nicht gültig wäre; sonst nimmt der Baum ihn an und
+          antwortet mit seiner Umkehrung, die in die offene Gruppe des
+          Verlaufs geht (<xref linkend="dev-document-step"/>,
+          <xref linkend="dev-tree-steps"/>). Die Sitzung führt jede
+          aufbewahrte Stelle durch den Schritt mit: Die Schreibmarke steht
+          nun hinter dem Buchstaben.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Der Editor lässt die Seiten setzen.</emphasis>
+          <methodname>Editor.set</methodname> fragt den Kern, was sich
+          geändert hat, seit die Seiten zuletzt gesetzt wurden
+          (<methodname>Core.typed</methodname>). Bei einem
+          zusammenhängenden Stück Text in einem einzigen Element gibt der
+          Editor der Satzmaschine nur dieses Stück – die Satzmaschine
+          bewahrt auf, was sie erzeugt hat, und umbricht das Kapitel
+          neu, nicht das Buch –, und die Satzmaschine antwortet mit den Seiten, die anders sind
+          als zuvor. Eine Änderung, die mehr als Text betrifft, nimmt einen
+          anderen Weg, und was die Satzmaschine nicht aus dem
+          Aufbewahrten setzen kann, wird in einem Gesamtsatz gesetzt
+          (<xref linkend="dev-engine"/>).</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Die Geometrie liest die Seiten.</emphasis>
+          <methodname>Editor.#take</methodname> legt die Seiten der
+          Antwort an die Stelle der alten;
+          <filename>web/geometry.mjs</filename> liest ihre Zeilen und
+          Textläufe und behält, was es von jeder Seite wusste, die
+          geblieben ist (<xref linkend="dev-geometry"/>).</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Die Ansicht zeichnet.</emphasis>
+          <methodname>View.refresh</methodname> zeichnet die Seiten, die
+          sich geändert haben, bewegt die Schreibmarke an den Punkt, den
+          die Geometrie für ihre Stelle angibt, schreibt den Absatz erneut
+          in das Textfeld und benachrichtigt die Seite
+          (<property>on_change</property>).</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Die Seite ringsum zieht nach.</emphasis> In der
+          Anwendung läuft die Satzmaschine in einem Worker
+          (<filename>app/page/beside.mjs</filename>); die Leiste fragt für
+          die eine Datei, in die der Schritt geschrieben wurde, ob sie
+          sich von dem unterscheidet, was im Verzeichnis liegt; und wenn
+          die Hand ruht, wird das ganze Dokument einmal gesetzt, damit
+          wieder stimmt, was ein Tastendruck nur vorläufig hinterlassen
+          hat – die
+          Seitenzahl in einer Zeile des Inhaltsverzeichnisses, ein Verweis
+          auf eine Überschrift
+          (<xref linkend="dev-app-page-change"/>).</para>
+      </listitem>
+    </orderedlist>
+    <para>In einem Buch von etwa fünfhundert Seiten steht der Buchstabe
+      nach etwa zwanzig Millisekunden auf dem Bildschirm, gemessen in
+      einem Browser auf einem Laptop. Jeder Baustein auf diesem Weg hat
+      Regeln, die dafür sorgen, dass es so bleibt, und Tests, die die
+      Arbeit zählen, die ein Tastendruck auslöst
+      (<xref linkend="dev-testing-counted"/>).</para>
+  </section>
+
+  <section xml:id="dev-overview-two-pages">
+    <title>Ein Host und die Anwendung</title>
+    <para><indexterm><primary>eigene Seite</primary><secondary>und die Anwendung, im Quelltext</secondary></indexterm>Die Module unter <filename>web/</filename> haben zwei Arten von
+      Benutzern. Ein <firstterm>Host</firstterm> ist eine fremde
+      Anwendung, die den Editor in eine eigene Seite einbettet
+      (<xref linkend="host"/>); der Host holt die Module eines Release
+      unter ihren Namen und ruft sie in der Form auf, die sie hatten, als
+      er geschrieben wurde. Die Anwendung ist die eigene Seite von dazy,
+      die mit fast jeder Änderung mehr von denselben Modulen verlangt.</para>
+    <para>Beide führen denselben Code aus, und die Regel, die sie
+      auseinanderhält, lautet: Was für die Anwendung hinzukommt, ist eine
+      neue Option, eine neue Methode oder ein neues Modul, ausgeschaltet,
+      solange es nicht verlangt wird, und ein Editor oder eine Ansicht,
+      die ohne diese Neuerung erzeugt werden, verhalten sich wie zuvor.
+      Die Kapitel nennen die Optionen (<literal>exact</literal>,
+      <literal>flowed</literal>, <literal>carries</literal>,
+      <literal>near</literal> und die übrigen), Tests prüfen jede an einem
+      Editor ohne sie, und <xref linkend="dev-change"/> sagt, wie
+      geprüft wird, ob eine Änderung die Regel einhält.</para>
+  </section>
+
+  <section xml:id="dev-overview-scaly">
+    <title>Das Scaly hier lesen</title>
+    <para><indexterm><primary>Scaly</primary><secondary>in diesem Quelltext lesen</secondary></indexterm>Das Paket, der Kern und das Programm sind in Scaly geschrieben
+      (unter <literal>https://scaly.io</literal> finden sich die Sprache
+      und ihr Werkzeug). Wer C oder Rust liest, liest Scaly vom
+      Blatt; es folgt, was anders ist und worauf sich der Code hier
+      stützt.</para>
+    <itemizedlist>
+      <listitem>
+        <para>Ein Kommentar beginnt mit einem Semikolon. Die Module
+          erklären sich selbst, an ihrem Kopf und bei jeder Routine: Lesen
+          Sie den Kopf einer Datei vor ihrem Code.</para>
+      </listitem>
+      <listitem>
+        <para><literal>define</literal> erzeugt einen Typ, mit seinen
+          Feldern in runden und seinen Routinen in geschweiften Klammern.
+          Ein Feld ist unveränderlich, wenn bei ihm nicht
+          <literal>var</literal> steht. Ein Wert wird erzeugt, indem die
+          Felder in ihrer Reihenfolge angegeben werden, ohne Namen – ein
+          Feld, das mitten in einem Typ hinzukommt, verschiebt also jedes
+          spätere Argument an jeder Stelle, die einen solchen Wert erzeugt
+          (<xref linkend="dev-session-constructor"/> ist die Regel, zu der
+          das führt).</para>
+      </listitem>
+      <listitem>
+        <para>Eine <literal>function</literal> liest und antwortet; eine
+          <literal>procedure</literal> darf schreiben und gibt an, was
+          sie schreibt: durch <literal>mutable</literal> vor einem
+          Parameter, auch vor dem Empfänger <literal>this</literal>, und
+          durch die eigenen Variablen des Moduls hinter der Signatur.
+          Der Compiler sichert beides; von einer Frage, die eine
+          <literal>function</literal> ist, steht also fest, dass sie nichts ändert.</para>
+      </listitem>
+      <listitem>
+        <para>Der letzte Ausdruck eines Rumpfs ist seine Antwort.
+          <literal>=</literal> vergleicht, <literal>&lt;&gt;</literal>
+          heißt „ungleich“, <literal>:=</literal> weist zu. Eine Zahl
+          unter null wird als Differenz geschrieben
+          (<literal>0 - 1</literal>).</para>
+      </listitem>
+      <listitem>
+        <para>Speicher liegt in Regionen, die die Sprache Seiten nennt
+          (mit den Seiten eines Dokuments haben sie nichts zu tun). Ein
+          Wert lebt auf der Speicherseite, auf der er erzeugt wurde, und
+          verschwindet, wenn diese Seite zurückgegeben wird; nichts wird
+          einzeln freigegeben. Der Baum eines Dokuments wächst
+          deshalb nur und gibt Speicher zurück, indem er auf eine neue
+          Speicherseite kopiert wird (<xref linkend="dev-tree-memory"/>).</para>
+      </listitem>
+      <listitem>
+        <para>Eine mit <literal>extern</literal> gekennzeichnete Routine
+          wird von außen aufgerufen oder von außen beantwortet: die
+          Routinen von <filename>web/core.scaly</filename>, die eine
+          Seite aufruft, und die Prozeduren von
+          <filename>packages/dazyhost/</filename>, mit denen das Programm
+          das System fragt.</para>
+      </listitem>
+      <listitem>
+        <para>Ein Test ist eine Prozedur des Moduls
+          <classname>Check</classname>, deren Name mit
+          <literal>test_</literal> beginnt und die mit 0 antwortet;
+          <command>scaly test</command> führt sie alle aus
+          (<xref linkend="dev-testing-package"/>).</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="dev-overview-where">
+    <title>Wohin mit einer Aufgabe</title>
+    <para><indexterm><primary>Quelltext von dazy</primary><secondary>wo man mit einer Aufgabe beginnt</secondary></indexterm>Beginnen Sie mit <xref linkend="dev-building"/> und
+      <xref linkend="dev-testing"/>: Eine Änderung wird, während sie
+      entsteht, an Suiten geprüft, die in Minuten durchlaufen. Dann:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <colspec colwidth="45*"/>
+        <colspec colwidth="55*"/>
+        <thead>
+          <row>
+            <entry>Die Aufgabe</entry>
+            <entry>Lesen Sie</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>Ein Befehl ändert das Dokument falsch oder wird zu Unrecht abgelehnt</entry>
+            <entry><xref linkend="dev-session"/> für den Befehl, <xref linkend="dev-document"/> für die Ablehnung</entry>
+          </row>
+          <row>
+            <entry>Ein neuer Befehl, wie eine Hand ihn gibt</entry>
+            <entry><xref linkend="dev-session"/>, <xref linkend="dev-core"/> (die Routine und ihre Methode), <xref linkend="dev-editor"/></entry>
+          </row>
+          <row>
+            <entry>Die Schreibmarke steht oder erscheint am falschen Punkt; ein Klick landet anderswo</entry>
+            <entry><xref linkend="dev-geometry"/>, dann <xref linkend="dev-editor"/></entry>
+          </row>
+          <row>
+            <entry>Die Seiten nach einem Tastendruck sind nicht die des Dokuments</entry>
+            <entry><xref linkend="dev-engine"/> und, für das, was der Kern als geändert meldet, <xref linkend="dev-session"/></entry>
+          </row>
+          <row>
+            <entry>Eine Datei wird anders geschrieben, als sie gelesen wurde</entry>
+            <entry><xref linkend="dev-source"/></entry>
+          </row>
+          <row>
+            <entry>Ein Wort wird entgegen dem Wörterbuch markiert oder nicht markiert</entry>
+            <entry><xref linkend="dev-spelling"/></entry>
+          </row>
+          <row>
+            <entry>Eine Taste, der Zeiger, der Fokus, ein Screenreader</entry>
+            <entry><xref linkend="dev-view"/></entry>
+          </row>
+          <row>
+            <entry>Eine Leiste, eine Karte, der Katalog, der Baum neben den Seiten</entry>
+            <entry><xref linkend="dev-panels"/></entry>
+          </row>
+          <row>
+            <entry>Ein Hinweis eines Dokumenttyps oder das aus einem Dokumenttyp erzeugte Stylesheet</entry>
+            <entry><xref linkend="dev-hints"/></entry>
+          </row>
+          <row>
+            <entry>Das Bedienfeld des Stichwortverzeichnisses, ein Stichwort, die Ordnung eines Stichwortverzeichnisses</entry>
+            <entry><xref linkend="dev-index"/></entry>
+          </row>
+          <row>
+            <entry>Das Bedienfeld des Stylesheets</entry>
+            <entry><xref linkend="dev-sheet"/></entry>
+          </row>
+          <row>
+            <entry>Verzeichnisse öffnen, speichern, was das Programm antwortet</entry>
+            <entry><xref linkend="dev-server"/>, <xref linkend="dev-app-page"/></entry>
+          </row>
+          <row>
+            <entry>Ein Element von DocBook wird im Druck oder in HTML falsch gesetzt</entry>
+            <entry><xref linkend="dev-print"/>, <xref linkend="dev-html"/></entry>
+          </row>
+          <row>
+            <entry>Der Dokumenttyp von DocBook, seine Hinweise und Griffe</entry>
+            <entry><xref linkend="dev-dtd"/></entry>
+          </row>
+          <row>
+            <entry>Eine Datei der Ausstattung hat sich geändert</entry>
+            <entry><xref linkend="dev-outfit"/> (vor dem Commit ist der Stempel fällig)</entry>
+          </row>
+          <row>
+            <entry>Ein Release, ein Installationsskript, ein weiteres System</entry>
+            <entry><xref linkend="dev-release"/></entry>
+          </row>
+          <row>
+            <entry>Ein Kapitel dieser Bücher, ein Beispiel darin</entry>
+            <entry><xref linkend="dev-books"/></entry>
+          </row>
+          <row>
+            <entry>Gleich welche Änderung: was nach ihr fällig ist</entry>
+            <entry><xref linkend="dev-change"/></entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+  </section>
+
+  <section xml:id="dev-overview-must">
+    <title>Was gelten muss</title>
+    <para>Drei Regeln gehören zu keinem einzelnen Baustein und gelten für
+      alle.</para>
+    <section xml:id="dev-overview-no-layout">
+      <title>Nichts im Editor umbricht Text</title>
+      <para><indexterm><primary>Umbruch (allein Sache der Satzmaschine)</primary></indexterm>Wo eine Zeile umbrochen wird, wie breit ein Wort ist, auf welcher
+        Seite ein Absatz steht: Die Satzmaschine sagt es, und der Editor
+        liest es aus der Seitenbeschreibung. Kein Modul von dazy misst
+        einen Text oder rät eine Position, auch nicht für eine
+        Schreibmarke in einem leeren Absatz und auch nicht für den
+        Augenblick zwischen einem Tastendruck und seinen Seiten. Braucht
+        der Editor etwas, das die Beschreibung nicht sagt, wird die
+        Beschreibung erweitert, in dazzle (<xref linkend="dev-engine"/>). Ein geratener Wert wäre
+        für ein Stylesheet richtig und für das nächste falsch, und er wäre
+        das Ende dessen, wofür der Editor da ist: Die Seite, die bearbeitet
+        wird, ist die Seite, die gedruckt wird, weil ein und dasselbe
+        Programm beide erzeugt hat.</para>
+    </section>
+    <section xml:id="dev-overview-counted-alike">
+      <title>Kern und Satzmaschine zählen ein Dokument gleich</title>
+      <para><indexterm><primary>Herkunftsangaben (welches Element und welche Zeichen ein Textlauf zeigt)</primary></indexterm>Der Index eines Elements ist seine Nummer in
+        Dokumentreihenfolge, so wie der Parser Elemente meldet; ein
+        Offset im Text eines Elements wird in den Zeichen gezählt, die
+        der Parser liefert, und darin zählt ein Zeilenende als zwei (das
+        Ende eines Datensatzes und der Anfang des nächsten), was auch
+        immer in der Datei dort steht. Der Kern liest Dokumente mit
+        demselben Parser, den die Satzmaschine hat; die Zählungen stimmen
+        also schon der Bauart nach überein – und sie stimmen nicht mehr
+        überein, sobald eine der beiden Bibliotheken etwas Eigenes zählt:
+        ein normalisiertes Zeilenende, ein Zeichen jenseits der sechzehn Bits
+        einer JavaScript-Zeichenkette, das als zwei gezählt wird, ein
+        Element, das die andere nicht sieht. <filename>tests/web/probe.mjs</filename>
+        prüft jeden Textlauf jeder Seite am Dokument im Kern, und
+        <filename>tests/web/keys.mjs</filename> tut es nach jedem von
+        einigen hundert zufällig gezogenen Befehlen.</para>
+    </section>
+    <section xml:id="dev-overview-readme">
+      <title>Eine Fähigkeit, die hinzukommt oder wegfällt, steht im README, im selben Commit</title>
+      <para><indexterm><primary><filename>README.md</filename></primary></indexterm><filename>README.md</filename> ist die öffentliche Aufstellung
+        dessen, was der Editor tut, Fähigkeit für Fähigkeit, mit dem, was
+        es nicht gibt. Fügt eine Änderung eine Fähigkeit hinzu oder
+        nimmt sie eine weg, so steht das dort; das Benutzerhandbuch zieht
+        nach, wo ein Leser der Änderung begegnet. <xref linkend="dev-change"/>
+        enthält vollständig, was nach einer Änderung fällig ist.</para>
+    </section>
+  </section>
+</chapter>

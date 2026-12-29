@@ -1,0 +1,738 @@
+<chapter xml:id="dev-engine">
+  <title>Die Satzmaschine</title>
+  <para><indexterm><primary>Satzmaschine</primary><secondary>der Vertrag, an den dazy sie bindet</secondary></indexterm>dazy setzt selbst keine Seite. Die Seiten kommen von dazzle, dem
+    Programm, das das PDF schreibt; dieses Programm ist als zweite
+    WebAssembly-Bibliothek gebaut und wird von dazzles eigenem Modul
+    <filename role="made">engine.mjs</filename> verwaltet. Von der
+    Satzmaschine selbst liegt nichts in diesem Repository, nur ihre
+    Verwendung, und diese Verwendung ist ein Vertrag: die Argumente, mit
+    denen der Editor sie laufen lässt, die Seitenbeschreibung, die er
+    Feld für Feld liest, und was eine Satzmaschine, die ihre Seiten
+    aufbewahrt, auf einen Tastendruck und auf eine Änderung antwortet.
+    Dieses Kapitel schreibt den Vertrag so nieder, wie
+    <filename>web/editor.mjs</filename> und
+    <filename>web/geometry.mjs</filename> sich auf ihn verlassen. Wie die
+    Satzmaschine arbeitet, ist Gegenstand von dazzles eigenem Buch; was
+    ein Stylesheet leisten muss, damit seine Seiten bearbeitet werden
+    können, steht in <xref linkend="stylesheet"/>.</para>
+
+  <section xml:id="dev-engine-pieces">
+    <title>Was dazy von dazzle nimmt</title>
+    <para><indexterm><primary><envar>DAZZLE_WEB</envar></primary></indexterm>dazzles <command>web/build.sh dazzle
+      <replaceable>Verzeichnis</replaceable></command> schreibt
+      <filename role="made">engine.wasm</filename>,
+      <filename role="made">engine.mjs</filename>,
+      <filename role="made">library.mjs</filename> und
+      <filename role="made">wasi.mjs</filename>;
+      <command>web/build.sh dssslls
+      <replaceable>Verzeichnis</replaceable></command> fügt den
+      Sprachserver für Stylesheets hinzu (<xref linkend="dev-sheet"/>).
+      Die Tests bekommen ein solches Verzeichnis über
+      <envar>DAZZLE_WEB</envar> und bauen, wenn die Variable nicht gesetzt
+      ist, eines aus dem dazzle, in das der Link
+      <filename role="made">packages/opensp</filename> führt
+      (<xref linkend="dev-building"/>). Eine Ansicht braucht außerdem
+      dazzles <filename role="made">pages.mjs</filename>, das eine Seite
+      der Beschreibung auf ein Canvas zeichnet
+      (<function>load_fonts</function>, <function>load_images</function>,
+      <function>draw_page</function>).</para>
+    <para><filename role="made">engine.mjs</filename> exportiert zwei
+      Klassen mit ein und demselben Konstruktor.
+      <classname>Engine</classname> lässt das Programm bei jedem Aufruf
+      von <methodname>Engine.run</methodname> einmal laufen, in einer
+      einzigen Instanz, die bestehen bleibt.
+      <classname>Session</classname> bewahrt auf, was ein Lauf
+      erzeugt hat, und hat neben <methodname>Session.run</methodname> noch
+      <methodname>Session.set</methodname>,
+      <methodname>Session.type</methodname>,
+      <methodname>Session.change</methodname> und
+      <methodname>Session.renew</methodname>. (Diese
+      <classname>Session</classname> ist die der Satzmaschine; die
+      gleichnamige Klasse des Pakets ist die des Dokuments,
+      <xref linkend="dev-session"/>. Die beiden begegnen sich nie in einer
+      Datei.)</para>
+    <para>Beide bekommen ein <classname>MemoryFiles</classname>: Die
+      Satzmaschine liest daraus das Stylesheet, den Dokumenttyp und die
+      Schriften und schreibt ihre Ausgabe hinein. Der Editor schreibt
+      dort bei jedem Setzen eine Datei und liest eine zurück:</para>
+    <programlisting language="javascript">files.write(`${work}/dazy-document.xml`, prolog + await core.xml() + '\n');
+// -t canvas --origins [--apart] -o dazy-document.json -d STYLESHEET MORE... [DECLARATION] dazy-document.xml
+JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
+    <para><option>-t canvas</option> verlangt die Seitenbeschreibung,
+      <option>--origins</option> die Angabe, woher ihr Text kommt, und
+      <option>--apart</option> (das nur eine
+      <classname>Session</classname> bekommt) eine Zeile JSON je Seite,
+      damit eine Seite ohne die anderen gelesen werden kann.
+      <property>more</property> ist die Option
+      <literal>arguments</literal> des Editors: alles, womit die
+      Satzmaschine sonst noch laufen soll, etwa eine Definition
+      (<option>-V</option>).</para>
+  </section>
+
+  <section xml:id="dev-engine-description">
+    <title>Die Seitenbeschreibung, Feld für Feld</title>
+    <para><indexterm><primary>Seitenbeschreibung</primary></indexterm><xref linkend="stylesheet-report"/> führt die Beschreibung an einem
+      Beispiel ein. Hier steht jedes Feld, das Code in
+      <filename>web/</filename> liest, nach seiner Position, denn die
+      Felder sind Arrays, und ein Feld ist allein durch seine Position
+      benannt. Längen sind Tausendstel eines Punkts von der linken
+      oberen Ecke der Seite aus, y nach unten. Ein
+      <emphasis>Element</emphasis> ist immer ein Index in der
+      Dokumentreihenfolge (<xref linkend="dev-core-class"/>), -1 für
+      keines.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Die Beschreibung</term>
+        <listitem>
+          <para><literal>{ fonts, images, pages }</literal>.
+            Aus <property>fonts</property> werden die
+            <property>units</property> jeder Schrift gelesen (in diesen
+            Einheiten sind die Vorschübe einer Textoperation angegeben)
+            und, für die Form der Schreibmarke, ob ein Name die Schrift
+            als kursiv oder fett ausweist. Mit <option>--apart</option>
+            besteht die Ausgabe aus Zeilen. Die erste enthält, was die
+            Seiten gemeinsam haben
+            (<property>head</property> einer Antwort):
+            <property>format</property>, <property>version</property>,
+            <property>fonts</property>, <property>images</property> und
+            an ihrem Ende <property>pages</property>, das dort die
+            <emphasis>Anzahl</emphasis> der Seiten ist und kein Array.
+            Jede weitere Zeile ist eine Seite und beginnt mit deren
+            Nummer, <property>page</property>, gezählt ab 0.
+            <property>version</property> nennt die Form der Datei, 1 für
+            eine Beschreibung in einem Stück und 2 für getrennte Seiten;
+            die Felder einer Seite zählt sie nicht.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Eine Seite</term>
+        <listitem>
+          <para><literal>{ width, height, ops, lines, marks, notes, calls,
+            by, rules, taken }</literal>. Mit <option>--origins</option>
+            hat jede Seite <property>lines</property>,
+            <property>marks</property>, <property>by</property> (immer
+            drei Arrays), <property>rules</property> und
+            <property>taken</property>, jedes leer, wenn die Seite dazu
+            nichts zu sagen hat. Nur zwei Mitglieder stehen auf manchen
+            Seiten und auf anderen nicht: <property>notes</property> auf
+            einer Seite mit einem Teil einer Fußnote an ihrem Fuß und
+            <property>calls</property> auf einer Seite, auf der eine
+            Fußnote aufgerufen wird. (Eine Satzmaschine, die älter ist
+            als ein Mitglied, hat es auf keiner Seite:
+            <xref linkend="dev-engine-ages"/>.)</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Eine Operation, <property>ops</property></term>
+        <listitem>
+          <para>Was <filename role="made">pages.mjs</filename> zeichnet.
+            Der Editor liest zwei Arten. Die eine ist die Textoperation;
+            er liest sie über die Textläufe, die in sie zeigen: Position
+            2 ist ihre Grundlinie, 3 die Nummer ihrer Schrift, 4 ihre
+            Größe, 6 ihr Text, 7 der Vorschub jedes Zeichens in den
+            Einheiten der Schrift, 8 der Abstand, der zu jedem Vorschub
+            hinzukommt und nur geschrieben wird, wenn er nicht 0 ist.
+            Die andere ist
+            <literal>["link", x, top, width, height, to]</literal>;
+            <property>to</property> besteht aus <literal>#e:</literal>
+            und dem Index eines Elements oder aus <literal>#</literal>
+            und einer ID, oder es ist eine Adresse, die aus dem Dokument
+            hinausführt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Eine Zeile, <property>lines</property></term>
+        <listitem>
+          <para><literal>[x, top, width, height, baseline, runs,
+            paragraph, again, moded]</literal>. Position 6 ist das
+            Element, für das der Absatz der Zeile erzeugt wurde; 7 ist 1
+            bei einer Zeile, die noch einmal gesetzt ist (eine Kopfzeile,
+            eine Fußzeile, der Tabellenkopf auf einer späteren
+            Seite); 8, falls vorhanden, ist das Element, für das der
+            Absatz in einem Modus erzeugt wurde, und Position 6 ist dann
+            -1. Eine Zeile hat sieben, acht oder neun Mitglieder:
+            Position 7 wird nur geschrieben, wenn sie 1 ist oder
+            Position 8 folgt. Eine Zeile, die noch einmal gesetzt ist,
+            kann trotzdem ein Element nennen: Der Tabellenkopf auf der
+            Seite, auf der die Tabelle fortgesetzt wird, ist der Absatz
+            seiner Zelle.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Ein Textlauf, Position 5 einer Zeile</term>
+        <listitem>
+          <para><literal>[x, width, op, char, count, element, offset,
+            mode]</literal>: <property>count</property> eigene Zeichen
+            von <property>element</property> ab
+            <property>offset</property>; in der Operation
+            <property>op</property> stehen sie ab deren Zeichen
+            <property>char</property>. Ein <property>op</property> von -1
+            bezeichnet einen Textlauf, den keine Textoperation zeichnet,
+            und davon gibt es zwei Arten. Die eine ist Leerraum: Sein
+            <property>count</property> ist die Zahl der Leerraumzeichen
+            des Dokuments, für die das eine Leerzeichen steht, und das
+            können mehr als eines sein. Die andere, mit einem
+            <property>count</property> von 0 und dem Element -1, ist ein
+            Kasten, der als ein Stück in der Zeile steht, eine Formel
+            oder eine Grafik; der Text in einem solchen Kasten steht in
+            keinem Textlauf. Ein <property>element</property> von -1
+            bezeichnet Text, den das Dokument nicht hat;
+            <property>mode</property>, das nur geschrieben wird,
+            wenn es 1 ist, besagt, dass der Textlauf gesetzt wurde,
+            während sein Element in einem Modus verarbeitet wurde.
+            <classname>Geometry</classname> behandelt einen Textlauf
+            ohne Element oder ohne Zeichen als etwas, das die Zeile außer
+            dem Text des Dokuments hat (<property>others</property> einer Zeile), und einen Kasten
+            als Leerzeichen, das so breit ist wie der Kasten.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Eine Marke, <property>marks</property></term>
+        <listitem>
+          <para><literal>[element, x, y, paragraph, line, within, size,
+            baseline, how, high, over]</literal>: wo ein Element beginnt;
+            <property>paragraph</property> ist 1, wenn für das Element
+            ein Absatz erzeugt wurde; <property>line</property> und
+            <property>within</property> sagen, wo sein Beginn zwischen
+            den Zeilen liegt. Die Zahlen hinter der sechsten gibt
+            es für eine Marke in einer Textzeile (drei: wie ihr Text
+            gesetzt ist) und für einen Absatz, der nichts gesetzt hat
+            (vier oder fünf:
+            <xref linkend="dev-geometry-made"/>). Die fünfte, eine
+            1, besagt, dass an der Stelle der Marke kein Raum für die
+            Zeile ist, die der Absatz hätte. Das kommt am Ende einer
+            Seitenfolge auf einer Seite vor, die voll ist, und vor etwas,
+            das niedriger ist als eine Zeile.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Fußnoten, <property>notes</property> und <property>calls</property></term>
+        <listitem>
+          <para><literal>[element, x, top, width, height, line, lines,
+            mark, marks]</literal> für jeden Teil einer Fußnote am Fuß
+            der Seite: das Element, unter dem er erzeugt wurde, und
+            welche Zeilen und Marken der Seite seine eigenen sind (von
+            <property>line</property> bis
+            <property>lines</property>). Und <literal>[element, line,
+            x]</literal> für jede Stelle, an der eine Fußnote aufgerufen
+            wird.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Regeln, <property>by</property>, <property>rules</property>, <property>taken</property></term>
+        <listitem>
+          <para>Welche Konstruktionsregel des Stylesheets jede Zeile,
+            jede Marke und jeden Textlauf erzeugt hat, in Nummern, die
+            der Seite eigen sind
+            (<xref linkend="dev-geometry-rules"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Vollständig beschrieben ist das Format, samt dem, was die
+      Satzmaschine für jedes Feld zusichert, in dazzles Quelltext bei der
+      Prozedur, die es schreibt, und in dazzles Buch.</para>
+  </section>
+
+  <section xml:id="dev-engine-keeps">
+    <title>Eine Satzmaschine, die aufbewahrt</title>
+    <para><indexterm><primary>Satzmaschine</primary><secondary>die ihre Seiten aufbewahrt</secondary></indexterm>Eine einfache <classname>Engine</classname> liest bei jedem Lauf
+      das Stylesheet und setzt das ganze Dokument. Eine
+      <classname>Session</classname> beherrscht drei billigere Wege, und
+      der Editor nutzt jeden davon, wenn es möglich ist
+      (<xref linkend="dev-editor-paths"/>).</para>
+    <variablelist>
+      <varlistentry>
+        <term><methodname>Session.set</methodname>, das ganze Dokument</term>
+        <listitem>
+          <para>Das Stylesheet wird je Argumentliste einmal gelesen: Das
+            erste Setzen lässt die Satzmaschine laufen, bis das
+            Stylesheet geladen ist, und bewahrt die Bytes ihres Speichers
+            auf, wie sie dann sind; jedes spätere Setzen mit denselben
+            Argumenten legt diese Bytes zurück und macht von dort aus
+            weiter. Ein zweites Mal, in einer neuen Instanz, wird das
+            Stylesheet gelesen, wenn das Setzen eines Dokuments mehr
+            Speicher braucht, als die Sitzung dafür reserviert hat.
+            Reserviert sind 64 Megabyte, wenn dem Konstruktor nichts
+            anderes angegeben wird
+            (<literal>new Session(module, { reserve, room })</literal>),
+            und von da an ein Viertel mehr, als dieses Setzen gebraucht
+            hat. Die Antwort ist <literal>{ status, stdout, stderr, head, count,
+            changed, laid }</literal>: <property>changed</property> sind
+            die Seiten, die anders sind, als die Sitzung sie zuletzt
+            gemeldet hat, jede als <literal>[number, bytes]</literal>,
+            beim ersten Mal alle.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Session.type</methodname>, ein Tastendruck</term>
+        <listitem>
+          <para><literal>type(element, from, count, text)</literal>: In
+            den eigenen Zeichen eines Elements steht ab
+            <property>from</property> anstelle von
+            <property>count</property> Zeichen jetzt
+            <property>text</property>. Die Satzmaschine legt den neuen
+            Text dorthin, wo der alte gezeigt wurde, umbricht die Zeilen
+            neu und meldet die Seiten, die anders geworden sind. Keine
+            Regel des Stylesheets wird ausgewertet. Ist das aus dem
+            Aufbewahrten nicht zu haben, antwortet sie
+            <literal>{ status: 'whole' }</literal> und hat nichts
+            geändert; hat der Lauf des Tastendrucks die Instanz beendet,
+            steht das neben diesem Status in der Antwort: in
+            <property>failed</property>, womit der Lauf geendet hat, und
+            in <property>said</property>, was er geschrieben hat. Und in
+            einem Fall ist die Antwort eine Zahl: Für ein Dokument, das
+            die Satzmaschine zweimal durchläuft, weil auf einer Seite
+            steht, was sich erst aus den Seiten ergibt (in einer Fußzeile,
+            wie viele Seiten es gibt), bewahrt sie nichts auf, woraus ein
+            Tastendruck zu setzen wäre, und der Status eines Tastendrucks
+            ist -1 (<xref linkend="dev-engine-not-zero"/>). Die Antwort
+            auf einen Tastendruck hat kein
+            <property>stdout</property>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Session.change</methodname>, mehr als Text</term>
+        <listitem>
+          <para><literal>change(args, { parent, at, was, now })</literal>,
+            nachdem die Datei des Dokuments geschrieben wurde: Im Element
+            <property>parent</property> stehen ab dem Element
+            <property>at</property> jetzt <property>now</property>
+            Elemente, wo vorher <property>was</property> Elemente
+            standen. Die Satzmaschine verarbeitet dieses eine Element neu
+            und verwendet dabei, was sie von allem anderen aufbewahrt
+            hat. Die Antwort hat neben den Feldern eines Gesamtsatzes
+            <property>shift</property> (dasselbe
+            <literal>{ at, was, now }</literal>, wenn Elemente
+            hinzugekommen oder weggefallen sind, sonst
+            <literal>null</literal>),
+            <property>resumed</property> (ob das eine Element für sich
+            allein verarbeitet wurde), <property>declared</property>
+            (wahr, wenn die Dokumenttypdeklaration gelesen wurde, falsch,
+            wenn die Satzmaschine die übernommen hat, die der Lauf davor
+            gelesen hatte) und, wenn die Satzmaschine anstelle der
+            Änderung das ganze Dokument gesetzt hat,
+            <property>whole</property>. Hat der Lauf der Änderung die
+            Instanz beendet und die Sitzung das Dokument in einer neuen
+            gesetzt, kommt <property>failed</property> hinzu und sagt,
+            womit dieser Lauf geendet hat.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>In jeder Antwort sagt <property>laid</property>, wie viele Seiten
+      der Umbruch für sie gesetzt hat: die einer einzigen Seitenfolge,
+      wenn ein Tastendruck oder eine Änderung dort für sich umbrochen
+      werden konnte, ein Vielfaches der Seiten des Dokuments, wenn das
+      Dokument umbrochen wurde. Es ist eine Messgröße für Tests und
+      Profile; der Editor liest es nicht.</para>
+    <para>Zwischen einem Tastendruck und dem nächsten Gesamtsatz sind die
+      Seiten <emphasis>vorläufig</emphasis>: Sie sind so, wie die
+      Seiten wären, wenn jede Regel anderswo aus dem geänderten Text
+      dasselbe erzeugte wie zuvor
+      (<xref linkend="stylesheet-keys"/>). Der Editor sagt das in
+      <property>loose</property>, und wer weiß, dass die Hand ruht, ruft
+      <methodname>Editor.settle</methodname> auf.</para>
+  </section>
+
+  <section xml:id="dev-engine-hold">
+    <title>Was gelten muss</title>
+
+    <section xml:id="dev-engine-duck">
+      <title>Eine Satzmaschine wird an ihren Methoden erkannt, und was eine vertritt, reicht jedes Feld weiter</title>
+      <para>Der Editor importiert nichts von der Satzmaschine. Er fragt
+        <literal>typeof engine.set === 'function'</literal>, um eine zu
+        erkennen, die aufbewahrt, <literal>typeof engine.change</literal>
+        und <literal>typeof engine.renew</literal> für das, was optional
+        ist, und ruft sonst <methodname>Engine.run</methodname> auf und
+        liest <property>files</property>. Also ist alles, was diese
+        Methoden hat, eine Satzmaschine, und die Anwendung nutzt das:
+        Ihre Satzmaschine läuft in einem Worker hinter einem eigenen
+        Objekt (<xref linkend="dev-app-page"/>).</para>
+      <para>Der Preis dafür: Ein solches Objekt ist eine zweite Stelle,
+        an der die Antwort ausgeschrieben wird, Feld für Feld, und ein
+        Feld, das es auslässt, ist für den Editor
+        <literal>undefined</literal>, was für die meisten Felder ein
+        gültiger Wert ist. Als <property>whole</property> nicht
+        weitergereicht wurde, galt jede Änderung, bei der die
+        Satzmaschine zur Antwort das Dokument gesetzt hatte, als
+        einfache Änderung: Die Seiten blieben
+        <property>loose</property> und wurden umsonst noch einmal ganz
+        gesetzt. Ein neues Feld einer Antwort, das der Editor liest,
+        kommt im selben Commit in jedes solche Objekt;
+        <filename>tests/web/work.mjs</filename> hält ein Buch auf
+        dieselbe Weise wie die Anwendung und zählt, wie oft gesetzt
+        wird.</para>
+    </section>
+
+    <section xml:id="dev-engine-change">
+      <title>Was eine Änderung meldet, liegt IN dem Element, das sie nennt, und alles andere wird übernommen, wie es war</title>
+      <para><indexterm><primary><methodname>Session.change</methodname></primary></indexterm>Für eine Änderung wendet die Satzmaschine das Stylesheet auf das
+        eine genannte Element an, für sich allein, und übernimmt jedes
+        Element, von dem ihr nichts gesagt wird, so, wie sie es zuvor
+        erzeugt hat, mit allem darin. Daraus folgt zweierlei, woran jeder
+        gebunden ist, der eine Änderung meldet.</para>
+      <para>Was sich geändert hat, muss in dem genannten Element liegen,
+        nie daneben. Ein Absatz, der mit seinem Nachbarn verbunden wurde,
+        ist keine Änderung „des verbundenen Absatzes“: Der Absatz, der
+        weggefallen ist, ist ein Geschwisterelement, der Satzmaschine
+        wird nichts von ihm gesagt, und er bleibt auf der Seite stehen.
+        Teilen und Verbinden werden für das gemeldet, worin die beiden
+        stehen. Und der Bereich <property>at</property>,
+        <property>was</property>, <property>now</property> muss jedes
+        Element unter dem Elternelement abdecken, das hinzugekommen oder
+        weggefallen ist oder in einem anderen Element steht: Ein
+        ausgelassenes wird gezeigt, wie es war.</para>
+      <para>Das zu melden ist Sache des Kerns
+        (<methodname>Core.changed</methodname>,
+        <xref linkend="dev-core-typed"/>, und dahinter die Aufzeichnung
+        der Sitzung über ihre Schritte, <xref linkend="dev-session"/>),
+        und dort gilt die Regel, dass eine neue Art von Schritt ihre
+        Änderung entweder genau meldet oder „mehr“ meldet. Der Editor
+        fügt einen eigenen Fall hinzu
+        (<xref linkend="dev-editor-emptied"/>).
+        <filename>tests/web/keys.mjs</filename> gibt dieselben Befehle
+        einem Editor, dessen Satzmaschine aufbewahrt, und einem, dessen
+        Satzmaschine alles setzt, und prüft ihre Seiten aneinander,
+        sobald das Dokument gesetzt ist; dass auf einer Seite ein Text
+        verloren gegangen war, zeigte sich dort.</para>
+    </section>
+
+    <section xml:id="dev-engine-shift">
+      <title>Die Seiten, die nach einer Änderung nicht gemeldet werden, haben die Indizes von vorher</title>
+      <para><indexterm><primary><function>shift_page</function></primary></indexterm>Wenn Elemente hinzugekommen oder weggefallen sind, meldet die Satzmaschine nur die
+        Seiten, die sich in dem unterscheiden, was sie zeigen. Jede
+        andere Seite ist geblieben, wie sie war, nur dass jedes Element
+        hinter der Änderung jetzt einen anderen Index hat. Die
+        Satzmaschine meldet diese Seiten nicht noch einmal;
+        <property>shift</property> der Antwort sagt jedem, der Seiten
+        hält, dass er die Indizes selbst verschieben muss. Das Modul der
+        Satzmaschine hat dafür zwei Funktionen.
+        <function>shift_page</function>, das es exportiert, verschiebt
+        eine Seite, die gelesen wurde (das Objekt, das
+        <literal>JSON.parse</literal> aus ihrer Zeile erzeugt hat).
+        <code>shift_line</code> verschiebt eine Seite in der Form, in der
+        die Sitzung sie hält, als Textzeile, und zwar dann, wenn diese
+        Zeile das nächste Mal verlangt wird: Die Funktion liest die
+        Listen der Zeile, verschiebt sie mit
+        <function>shift_page</function> und berichtigt die Links in den
+        Operationen, ohne die Operationen selbst zu lesen.
+        Der Editor verschiebt die Seiten, die er geparst hat, und alles
+        andere, was er nach dem Index eines Elements aufbewahrt, mit
+        einer eigenen Funktion, die so heißt wie die der Satzmaschine:
+        <function>shift_page</function> in
+        <filename>web/geometry.mjs</filename>
+        (<xref linkend="dev-geometry-shift"/>).</para>
+      <para>Die Funktionen der Satzmaschine und die des Editors müssen
+        darin übereinstimmen, welche Positionen einer Seite Elemente
+        sind, und das tun sie genau: Es sind Position 0 einer Marke,
+        einer Fußnote und eines Aufrufs, die Positionen 6 und 8 einer
+        Zeile, Position 5 eines Textlaufs und die Zahl in einem Link, der mit
+        <literal>#e:</literal> beginnt. Fügt die Satzmaschine ein Feld
+        hinzu, das ein Element nennt, kommt es in ihren Funktionen wie in
+        denen des Editors hinzu, sonst unterscheiden sich nach dem ersten
+        Druck auf die Eingabetaste die Seiten, die ein Editor
+        verschoben hat, von den Seiten, die ein zweiter Leser von der
+        Sitzung bekommt.</para>
+    </section>
+
+    <section xml:id="dev-engine-whole">
+      <title>Eine Antwort mit <property>whole</property> ist ein Gesamtsatz</title>
+      <para><indexterm><primary>Speicher der Satzmaschine</primary></indexterm>Jede Änderung lässt im Speicher der Satzmaschine zurück, was sie
+        von dem geänderten Dokument gelesen hat, und ein Setzen des
+        ganzen Dokuments gibt diesen Speicher wieder frei. Die Sitzung
+        reserviert dafür Raum (ein halbes Gigabyte, wenn nichts anderes
+        angegeben wird, weniger, wenn der Speicher nicht zu haben ist).
+        Sie setzt das Dokument anstelle der Änderung von sich aus ganz,
+        wenn dieser Raum aufgebraucht ist, wenn der Rest nicht das
+        Anderthalbfache der bisher größten Änderung fassen würde oder
+        wenn der Lauf einer Änderung die Instanz beendet hat. Die
+        Antwort ist die einer Änderung, und
+        <property>whole</property> ist wahr: Gemeldet werden die
+        Seiten, die sich von den gehaltenen, zuvor verschobenen Seiten
+        unterscheiden.</para>
+      <para>So bekommt der Editor auf jede Änderung eine Antwort und
+        sieht im gewöhnlichen Gebrauch nie „no memory“ (kein Speicher),
+        wobei eine von soundso vielen Änderungen langsamer ist als die
+        übrigen. Was er tun muss: die Antwort als das nehmen, was sie
+        ist. Nach einer mit <property>whole</property> sind die Seiten
+        die des Dokuments, und es bleibt nichts nachzuholen
+        (<literal>this.loose = set.whole !== true</literal>). Eine
+        Satzmaschine aus der Zeit vor diesem Verhalten antwortete mit
+        echten Stylesheets nach wenigen Änderungen mit dem Status
+        <literal>'whole'</literal> und scheiterte in einer Seite mit
+        knappem Speicher von da an immer; der Editor behandelt diesen
+        Status weiterhin, indem er das Dokument setzt.</para>
+      <para>Ein Versuchsprogramm oder ein Test, der Hunderte von
+        Elementen nacheinander erzeugt, gibt seinem Editor eine einfache
+        <classname>Engine</classname>: Mit einer Sitzung bleibt, was
+        jede Änderung liest, bis zum nächsten Gesamtsatz liegen, und der
+        kommt dann alle paar Änderungen.
+        <filename>tests/web/changes.mjs</filename> sichert den
+        umgekehrten Fall: 120 Änderungen hintereinander bei einem
+        Dokumenttyp mit vierhundert Elementen, auf keine wird gewartet,
+        jede wird mit dem gesetzt, was die Satzmaschine aufbewahrt
+        hat.</para>
+    </section>
+
+    <section xml:id="dev-engine-provisional">
+      <title>Wie oft vorläufige Seiten stimmen, wird gezählt, und der Zählwert allein sagt wenig</title>
+      <para><filename>tests/web/keys.mjs</filename> zählt vor jedem
+        Gesamtsatz, ob die vorläufigen Seiten schon die Seiten des
+        ganzen Dokuments waren, und gibt die beiden Zahlen aus („the
+        pages of keys were those of the whole document ... times of
+        ... before it was set“: wie oft von wie vielen Malen die Seiten
+        der Tastendrücke die des ganzen Dokuments waren, bevor es
+        gesetzt wurde). Diese Zahlen sind die der Satzmaschine und ändern
+        sich mit ihr; im Test steht keine Zahl. Was nicht stimmt,
+        ist mit Absicht vorläufig: die Zeile eines Kapitels im
+        Inhaltsverzeichnis und die Seite, die sie nennt, die Nummer eines
+        Listenpunkts hinter einem, der hereingekommen ist, ein Verweis
+        auf eine Überschrift, die sich geändert hat. Jedes davon wird bei
+        jedem Tastendruck gezählt, bis das Dokument gesetzt ist.</para>
+      <para>Eine Zahl, die kleiner ist als zuvor, ist zu untersuchen, denn
+        genau so zeigte sich einmal ein verlorener Text. Eine größere ist
+        für sich noch keine gute Nachricht: Eine Satzmaschine, die für
+        jeden solchen Tastendruck das ganze Buch verarbeitete, schnitt
+        besser ab und war dreimal so langsam. Zu vergleichen ist, bei
+        welchen Befehlen sich eine Satzmaschine von der davor
+        unterscheidet;
+        <filename>tests/web/far.mjs</filename> zählt aus diesem Grund,
+        wie viele Seiten die Satzmaschine für einen Tastendruck mitten
+        in einem langen Buch meldet, und das ist auf jedem Rechner
+        dieselbe Zahl.</para>
+    </section>
+
+    <section xml:id="dev-engine-document">
+      <title>Die Satzmaschine bekommt das Dokument auf der obersten Ebene des Arbeitsverzeichnisses</title>
+      <para>Aus welcher Datei das Dokument auch geöffnet wurde, die
+        Satzmaschine liest es als
+        <filename role="made">dazy-document.xml</filename> in
+        <property>work</property>, dem Verzeichnis, unter dem die
+        Dateien des Dokuments liegen. Ein Dokument, das in einem
+        Verzeichnis darunter liegt und seine DTD oder eine Entität mit
+        einem Pfad von dort aus nennt, wo es liegt, wird deshalb nicht
+        gesetzt: Die Satzmaschine löst den Pfad von der obersten Ebene
+        aus auf. Der Kern ist nicht betroffen (er öffnet den wirklichen
+        Pfad): Das Dokument lässt sich also öffnen und ist gültig, zeigt
+        aber keine Seite. Die Anwendung beginnt ein neues Buch aus diesem
+        Grund nur auf der obersten Ebene seines Verzeichnisses; ein Host
+        legt seine Dateien so, dass die eigene Datei des Dokuments auf
+        der obersten Ebene von <property>work</property> liegt.</para>
+      <para>Dieselbe Datei enthält nach Tastendrücken, die aus den
+        aufbewahrten Seiten gesetzt wurden, das Dokument „von vorher“,
+        weil ein Tastendruck sie nicht schreibt.
+        <methodname>Editor.pdf</methodname> schreibt sie neu, bevor es
+        die Satzmaschine laufen lässt; wer sonst die Satzmaschine mit
+        dieser Datei laufen lässt, tut dasselbe.</para>
+    </section>
+
+    <section xml:id="dev-engine-made">
+      <title>Die Umgebung und das Arbeitsverzeichnis werden gelesen, wenn die Satzmaschine erzeugt wird</title>
+      <para>Die C-Bibliothek liest die Umgebung einmal, wenn eine Instanz
+        erzeugt wird; deshalb sind <envar>DAZZLE_FONTS</envar>,
+        <envar>DAZZLE_HYPHENATION</envar>, <envar>SP_ENCODING</envar>
+        und <envar>SP_CHARSET_FIXED</envar> Optionen des Konstruktors
+        (<property>env</property>) und lassen sich für einen späteren
+        Lauf nicht ändern. Die Dateien schon: Ein Lauf liest sie, wie
+        sie dann sind, also findet der nächste Lauf eine Schrift oder
+        eine Trennmusterdatei, die später in das
+        <classname>MemoryFiles</classname> gelegt wurde – sofern das
+        Verzeichnis, in dem sie liegt, genannt wurde, als die
+        Satzmaschine erzeugt wurde. Ist die Variable leer oder nicht
+        vorhanden, wird nichts angesehen, was später hineingelegt wurde.
+        Die Anwendung nutzt das nicht. Sie fragt die Stylesheets, welche
+        Schriften und Trennmuster sie wollen, legt diese zu den Dateien
+        und erzeugt erst dann ihre Satzmaschine, wobei sie ein
+        Verzeichnis nur nennt, wenn etwas geholt wurde
+        (<xref linkend="dev-app-page-environment"/>): Was sie am Anfang
+        nicht geholt hat, ist für sie nicht da.</para>
+    </section>
+
+    <section xml:id="dev-engine-restyle">
+      <title>Ein geändertes Stylesheet wird beim nächsten Gesamtsatz gelesen, und nur auf Anweisung</title>
+      <para><indexterm><primary><methodname>Editor.restyle</methodname></primary></indexterm>Eine Sitzung liest das Stylesheet je Argumentliste einmal. Eine
+        Datei des Stylesheets, die in die Dateien der Satzmaschine
+        geschrieben wird, ändert nichts, bis
+        <methodname>Session.renew</methodname> verwirft, was aufbewahrt
+        wurde; <methodname>Editor.restyle</methodname> ruft diese Methode
+        auf, wenn die Satzmaschine sie hat, und setzt das Dokument
+        ganz. Wer die Datei eines Stylesheets schreibt und
+        <methodname>Editor.restyle</methodname> vergisst, sieht bei einem
+        einfachen Setzen die alten Seiten und die neuen erst, nachdem
+        irgendetwas die Sitzung neu beginnen ließ, und das sieht aus wie
+        eine Änderung, die zufällig wirksam wird.</para>
+      <para>Die Argumente gehören zu dem, wofür das Stylesheet geladen
+        wurde: Ändert sich <property>more</property> eines Editors (eine
+        Definition wurde eingeschaltet), liest das nächste Setzen das
+        Stylesheet neu, ohne <methodname>Session.renew</methodname>. Das
+        Stylesheet, das neben seinen Seiten bearbeitet wird, lebt von
+        beidem (<xref linkend="dev-sheet"/>).</para>
+    </section>
+
+    <section xml:id="dev-engine-refuses">
+      <title>Ein Fehler der Satzmaschine ist ein geworfener Fehler des Setzens</title>
+      <para>Ist der Status nicht 0 oder steht irgendetwas auf der
+        Standardfehlerausgabe, so gilt das nicht als Seite:
+        <methodname>Editor.set</methodname> wirft einen
+        <classname>Error</classname>, dessen Meldung mit „the engine did
+        not set“ (die Satzmaschine hat nicht gesetzt) beginnt und hinter
+        ihrer ersten Zeile die Meldungen der Satzmaschine enthält. Ein
+        Stylesheet kann ein Dokument ablehnen, das die DTD annimmt, also
+        ist das ein gewöhnliches Ereignis und kein Mangel; was aus dem
+        Befehl wird, der dazu geführt hat, steht in
+        <xref linkend="dev-editor-unset"/>. Tests, die ein Dokument mit
+        einem eigenen Stylesheet setzen, vergleichen aus demselben Grund
+        die Standardfehlerausgabe mit der leeren Zeichenkette: Eine
+        Warnung ist hier ein Fehlschlag.</para>
+      <para>Den Fehler wirft das <emphasis>Setzen</emphasis> und nichts
+        davor. Was die Satzmaschine auf einen Tastendruck oder
+        auf eine Änderung antwortet, ist für sich nie ein Fehler
+        (<xref linkend="dev-engine-not-zero"/>).</para>
+    </section>
+
+    <section xml:id="dev-engine-not-zero">
+      <title>Jede Antwort auf einen Tastendruck oder eine Änderung, die nicht 0 ist, bedeutet: das Dokument setzen</title>
+      <para><indexterm><primary>Status einer Antwort</primary></indexterm><methodname>Session.type</methodname> und
+        <methodname>Session.change</methodname> antworten 0, wenn Seiten
+        gesetzt und gelesen wurden. Alles andere, was sie antworten –
+        <literal>'whole'</literal>, eine Zahl, mit der der Lauf der
+        Satzmaschine geendet hat, der Text eines Traps, <literal>'no page
+        description'</literal> (keine Seitenbeschreibung) –, sagt dem
+        Aufrufer eines: Das ist aus dem Aufbewahrten nicht zu haben,
+        setze das Dokument.
+        <methodname>Editor.set</methodname> fragt deshalb nur, ob der
+        Status 0 ist, und geht, wenn er es nicht ist, zum nächstgrößeren
+        Weg über: von einem Tastendruck zu einer Änderung, von einer
+        Änderung zum ganzen Dokument. Lässt sich auch das Dokument nicht
+        setzen, meldet das Setzen es, mit den eigenen Meldungen der
+        Satzmaschine (<xref linkend="dev-engine-refuses"/>).</para>
+      <para>Die Regel ist die der Satzmaschine, und wer den Status als
+        Liste bekannter Werte liest, scheitert am ersten, der nicht in
+        der Liste steht. Einem solchen Wert begegnet man leicht. Ein
+        Stylesheet, das in einer Fußzeile sagt, wie viele Seiten das
+        Dokument hat, verlangt von der Satzmaschine etwas, das sich erst
+        aus den Seiten ergibt; die Satzmaschine durchläuft ein
+        solches Dokument zweimal und bewahrt vom zweiten Lauf keinen
+        Baum auf, hat also nichts, woraus sie einen Tastendruck
+        setzen könnte, und beantwortet jeden Tastendruck mit -1. In
+        einen Editor, der bei einem Status, den er nicht kannte, einen Fehler warf, ließ sich
+        in keinem solchen Dokument tippen: Jeder Tastendruck war ein
+        Fehler, und eine Seite, die einen Befehl zurücknimmt, wenn das
+        Stylesheet ihn nicht gesetzt hat, nahm jedes Zeichen
+        zurück.</para>
+      <para><filename>tests/web/keys.mjs</filename> hat dafür eine Runde:
+        das Buch mit der Zahl seiner Seiten am Fuß jeder Seite. Ein
+        Editor, dessen Satzmaschine aufbewahrt, und einer, dessen
+        Satzmaschine alles setzt, bekommen dieselben Befehle, und ihre
+        Seiten werden aneinander geprüft. Kein Tastendruck dieser Runde
+        wird aus aufbewahrten Seiten gesetzt, und jeder ist auf den
+        Seiten zu sehen.
+        Eine Satzmaschine, die eine solche Fußzeile gar nicht setzt,
+        wird an ihrer Meldung erkannt, und die Runde wird namentlich
+        übersprungen.</para>
+    </section>
+
+    <section xml:id="dev-engine-ages">
+      <title>Satzmaschinen verschiedenen Alters: Was eine ältere nicht kann, wird namentlich übersprungen</title>
+      <para><indexterm><primary>Satzmaschine</primary><secondary>eines älteren dazzle</secondary></indexterm>Das <envar>DAZZLE_WEB</envar> eines Entwicklers kann aus einem
+        älteren dazzle gebaut sein, als das Release nennt
+        (<filename>tools/pins</filename>,
+        <xref linkend="dev-release"/>), und die Beschreibung ist Feld
+        für Feld gewachsen. Die Module lesen jedes jüngere Feld als
+        optional, und zu jedem gibt es einen Test, der das Alter einer
+        Satzmaschine an dem erkennt, was sie meldet, nie an einer
+        Version:</para>
+      <informaltable>
+        <tgroup cols="3">
+          <thead>
+            <row>
+              <entry>Was</entry>
+              <entry>Woran es erkannt wird</entry>
+              <entry>Test</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>Fußnoten am Fuß einer Seite</entry>
+              <entry>keine Seite des Buchs mit Fußnoten nennt <property>notes</property> (<function>at_the_foot</function>)</entry>
+              <entry><filename>tests/web/notes.mjs</filename>; von der zweiten Runde von <filename>tests/web/keys.mjs</filename> nur ihre letzte Prüfung, dass in einer Fußnote am Fuß getippt wurde (die Runde wird trotzdem getippt und geprüft)</entry>
+            </row>
+            <row>
+              <entry>die Zeile, die ein Absatz ohne Inhalt hätte</entry>
+              <entry>seine Marke hat sechs, zehn oder elf Zahlen</entry>
+              <entry><filename>tests/web/exact.mjs</filename>, das alle drei sichert</entry>
+            </row>
+            <row>
+              <entry>welche Regel was gesetzt hat</entry>
+              <entry>keine Seite hat <property>by</property> (<property>says_rules</property>)</entry>
+              <entry><filename>tests/web/rules.mjs</filename></entry>
+            </row>
+            <row>
+              <entry>der Sprachserver</entry>
+              <entry>kein <filename role="made">dssslls.wasm</filename> neben der Satzmaschine</entry>
+              <entry><filename>tests/web/sheets.mjs</filename>, <filename>tests/web/rules.mjs</filename></entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </informaltable>
+      <para>Was übersprungen wird, wird mit seinem Grund ausgegeben
+        („SKIPPED: the engine does not set footnotes at the foot of the
+        page“: die Satzmaschine setzt keine Fußnoten am Fuß der Seite),
+        und die Suite besteht trotzdem. Die Gefahr dabei ist ein
+        übersprungener Test, der einen Mangel verbirgt: Eine
+        Satzmaschine, die Fußnoten am Fuß setzen sollte und sie verloren
+        hat, sähe aus wie eine alte Satzmaschine.
+        <function>at_the_foot</function> sieht deshalb auch das eigene
+        Modul der Satzmaschine an: Eine Satzmaschine, deren
+        <filename role="made">engine.mjs</filename> die Fußnoten einer
+        Seite verschiebt, muss auch welche erzeugen, und Seiten ohne
+        Fußnoten sind bei ihr ein Fehler, kein Grund zu überspringen. Ein
+        neuer Test eines jüngeren Feldes wird genauso geschrieben: Er
+        erkennt das Alter an den Seiten, wird namentlich übersprungen und
+        meldet einen Fehler, wenn die Satzmaschine bekanntermaßen jung
+        genug ist.</para>
+      <para>Dieselbe Reihenfolge gilt für eine Änderung, die etwas Neues
+        von der Satzmaschine braucht. Das Feld oder die Option wird in
+        dazzle hinzugefügt und dort in einem Release veröffentlicht;
+        dann liest das Modul hier es als optional, ein Test unterscheidet
+        eine Satzmaschine, die es hat, von einer, die es nicht hat, und
+        das README nennt das dazzle, das gebraucht wird. Ein Modul, das
+        ein Feld verlangt, das keine veröffentlichte Satzmaschine
+        meldet, kann niemand sonst bauen.</para>
+      <para>Seiten unterscheiden sich zwischen Satzmaschinen auch in
+        dem, was die Stylesheets schon immer verlangt haben und eine
+        ältere Satzmaschine nicht getan hat (Zusammenhalt, ein Rahmen
+        um einen abgesetzten Kasten, Spalten, Wörter, die nach
+        Trennmustern getrennt werden). Ein Test, der eine Seitenzahl
+        oder eine Stelle an einer Konstante prüft, prüft sie für eine
+        einzige Satzmaschine; die Tests hier vergleichen, wo immer sie
+        können, einen Editor mit einem anderen Editor, der dieselbe
+        Satzmaschine hat.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-engine-tests">
+    <title>Die Tests</title>
+    <para><indexterm><primary><filename>tests/web/keys.mjs</filename></primary></indexterm><indexterm><primary><filename>tests/web/far.mjs</filename></primary></indexterm><indexterm><primary><filename>tests/web/changes.mjs</filename></primary></indexterm>Drei Tests betreffen allein diesen Vertrag und werden nach jeder
+      Änderung an <methodname>Editor.set</methodname> oder an dem, was
+      der Kern zu einer Änderung meldet, für sich allein ausgeführt.
+      Jeder nimmt das Verzeichnis des Kerns, das Verzeichnis der
+      Satzmaschine, die Testvorlagen und die Griffe von DocBook:</para>
+    <programlisting language="sh">node --no-warnings tests/web/keys.mjs ~/core "$DAZZLE_WEB" tests/data app/handles/docbook.json
+node --no-warnings tests/web/far.mjs ~/core "$DAZZLE_WEB" tests/data app/handles/docbook.json
+node --no-warnings tests/web/changes.mjs ~/core "$DAZZLE_WEB" tests/data app/handles/docbook.json docbook/dazy.dtd</programlisting>
+    <para><filename>tests/web/keys.mjs</filename> nimmt als letztes
+      Argument eine Anzahl von Befehlen; ein Fehlschlag, den es mit 400
+      gefunden hat, wird mit derselben Zahl wieder gesucht, da die
+      Befehle aus einem Startwert gezogen werden.
+      <filename>tests/web/far.mjs</filename> gibt für jede Art von
+      Befehl mitten in einem Buch von 168 Seiten aus, wie viele Seiten
+      die Satzmaschine gemeldet hat:</para>
+    <screen>dazy-far: PASS (41 checks; a book of 168 pages, opened and set in 178 ms, set whole in 61 ms; the pages the engine says for a key in its middle: a character 1 (14 ms), the Enter key 2 (33 ms), taken back 2 (25 ms), the Enter key at the end of the paragraph 2 (24 ms), the first character of the new paragraph 1 (9 ms), that character erased 1 (10 ms), ...)</screen>
+    <para><filename>tests/web/docbook.mjs</filename> führt jeden Befehl
+      der Griffe von DocBook mit einer einfachen Satzmaschine aus und,
+      wenn <literal>kept</literal> als weiteres Argument angegeben ist,
+      mit einer, die aufbewahrt;
+      <filename>docbook/tests/editor.mjs</filename> tut dasselbe mit
+      den Stylesheets der Ausstattung.</para>
+  </section>
+</chapter>

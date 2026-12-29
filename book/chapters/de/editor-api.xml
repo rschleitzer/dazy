@@ -1,0 +1,841 @@
+<chapter xml:id="editor-api">
+  <title>Der Editor ohne Bildschirm</title>
+  <para><indexterm><primary>Befehle des Editors</primary><secondary>mit Namen, aus einem Programm</secondary></indexterm>Alles, was ein Autor mit einem Text tut, ist ein Befehl des
+    <code>Editor</code> mit eigenem Namen, und jeder Befehl lässt sich
+    aus einem Programm ebenso geben wie mit einer Taste. Der Editor
+    braucht keinen Browser: Er läuft unter node; so wird er getestet, und
+    so wurden die Beispiele dieses Buchs geprüft. Dieses Kapitel beginnt
+    mit einem solchen Programm. Dann führt es auf, welche Optionen der
+    Editor hat, was er bereithält und welche Befehle er kennt; geordnet
+    sind die Befehle so, wie der erste Teil dieses Buchs ordnet, was sie
+    tun.</para>
+
+  <section xml:id="editor-api-node">
+    <title>Ein Editor unter node</title>
+    <para><indexterm><primary><code>Editor</code> (Klasse)</primary><secondary>unter node</secondary></indexterm>Noch einmal das Memo aus <xref linkend="setup-example"/>, in
+      einem Verzeichnis <filename>memo</filename> neben den gebauten
+      Bausteinen:</para>
+    <programlisting language="javascript">import { readFileSync, writeFileSync } from 'node:fs';
+import { MemoryFiles } from './wasi.mjs';
+import { Core, REFUSED } from './core.mjs';
+import { Engine } from './engine.mjs';
+import { Editor, prolog_of } from './editor.mjs';
+
+const read = name =&gt; readFileSync(new URL(name, import.meta.url));
+const files = {};
+for (const name of ['xml.dcl', 'memo.dtd', 'memo.xml', 'memo.dsl']) files['/work/' + name] = read('memo/' + name);
+
+const core = new Core(await WebAssembly.compile(read('core.wasm')),
+  { cwd: '/work', files: new MemoryFiles(files) });
+const engine = new Engine(await WebAssembly.compile(read('engine.wasm')),
+  { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: new MemoryFiles(files) });
+const editor = new Editor({
+  core, engine, prolog: prolog_of(read('memo/memo.xml').toString()), stylesheet: 'memo.dsl', declaration: 'xml.dcl',
+  paragraph: 'p',
+  marks: { italic: 'em', bold: { element: 'em', attribute: 'kind', values: ['strong'] } },
+});
+
+const { status, messages } = await editor.open('memo.xml');
+if (status !== 0) throw new Error(messages);
+console.log('pages:', editor.description.pages.length);
+
+// a click on the subject: the second line of the first page (the first is the page number)
+const [x, top, , height] = editor.description.pages[0].lines[1];
+await editor.click(0, x, top + height / 2);
+console.log('the caret is in:', (await editor.path()).map(step =&gt; step.name).join(' &gt; '));
+
+// typing, a step with the Shift key, a mark
+await editor.insert('Re: ');
+await editor.step(1, { word: true, extend: true });
+console.log('selected:', JSON.stringify(await editor.copy()));
+console.log('italic:', await editor.toggle('italic'));
+
+// the document type decides: a subject takes no emphasis
+const { reason, missed } = await core.refusal();
+console.log('refused:', reason === REFUSED.INVALID, JSON.stringify(missed));
+console.log((await core.xml()).slice(0, 44));
+
+// taken back, and the page as a PDF
+await editor.undo();
+console.log((await core.xml()).slice(0, 40));
+writeFileSync(new URL('memo.pdf', import.meta.url), await editor.pdf());</programlisting>
+    <para>Mit node 22 ausgeführt, gibt das Programm Folgendes aus:</para>
+    <screen>pages: 1
+the caret is in: memo &gt; subject
+selected: "Moving "
+italic: false
+refused: true {"how":"element","name":"em","takes":["text"]}
+&lt;memo&gt;&lt;subject&gt;Re: Moving the archive&lt;/subje
+&lt;memo&gt;&lt;subject&gt;Moving the archive&lt;/subje</screen>
+    <para>Außerdem schreibt es die Seite als PDF. Drei Dinge in diesem
+      Programm sind einen zweiten Blick wert. Die Längen, die
+      <code>click</code> bekommt, sind die der Seitenbeschreibung:
+      Tausendstel eines Punkts, gemessen von der linken oberen Ecke einer
+      Seite. Ein Befehl antwortet mit
+      <literal>true</literal>, wenn er ausgeführt wurde, und mit
+      <literal>false</literal>, wenn nicht; dann sagt der Kern, warum.
+      Und ein einziges Rückgängig hat das ganze <quote>Re: </quote>
+      zurückgenommen: Eine Folge getippter Zeichen wird als eines
+      zurückgenommen.</para>
+  </section>
+
+  <section xml:id="editor-api-make">
+    <title>Einen Editor erzeugen</title>
+    <programlisting language="javascript">new Editor({ core, engine, prolog, stylesheet, declaration, work, arguments, …handles })</programlisting>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Option</entry>
+            <entry>Was sie ist</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>core</code>, <code>engine</code></entry>
+            <entry>Die beiden Bibliotheken, jede mit ihren Dateien erzeugt (<xref linkend="pieces-files"/>).</entry>
+          </row>
+          <row>
+            <entry><code>prolog</code><indexterm><primary><code>prolog</code></primary></indexterm></entry>
+            <entry>Was vor dem Dokumentelement steht; die Satzmaschine bekommt es bei jedem Setzen. <code>prolog_of(text)</code> schneidet es aus dem Text einer Datei. Der Prolog ist zugleich eine Eigenschaft: Belegen Sie sie neu, wenn die Datei noch einmal gelesen wurde.</entry>
+          </row>
+          <row>
+            <entry><code>stylesheet</code></entry>
+            <entry>Der Pfad des Stylesheets unter den Dateien der Satzmaschine.</entry>
+          </row>
+          <row>
+            <entry><code>declaration</code></entry>
+            <entry>Die SGML-Deklaration, die vor dem Dokument gelesen wird, für XML <filename>xml.dcl</filename>; leer, wenn es keine gibt.</entry>
+          </row>
+          <row>
+            <entry><code>work</code></entry>
+            <entry>Das Verzeichnis der Satzmaschine, in das der Editor das Dokument schreibt; <filename>/work</filename>, wenn nichts anderes angegeben ist.</entry>
+          </row>
+          <row>
+            <entry><code>arguments</code></entry>
+            <entry>Weitere Argumente für jeden Lauf der Satzmaschine, wie das Programm dazzle sie annimmt.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary><code>Editor</code> (Klasse)</primary><secondary>Optionen</secondary></indexterm>Jede weitere Option ist ein Griff, mit dem Namen und der Form,
+      die er in einer Griffdatei hat (<xref linkend="handles"/>):
+      <code>paragraph</code>, <code>enter</code>, <code>verbatim</code>,
+      <code>line_break</code>, <code>blocks</code>, <code>marks</code>,
+      <code>inline</code>, <code>values</code>, <code>attributes</code>,
+      <code>lists</code>, <code>sections</code>, <code>entries</code>,
+      <code>table</code>, <code>references</code>,
+      <code>spelling</code>, <code>islands</code>,
+      <code>dissolving</code> und die drei Schalter <code>stops</code>,
+      <code>exact</code> und <code>written</code>. Ein Editor, der ohne
+      einen einzigen von ihnen erzeugt wird, ist der aus
+      <xref linkend="setup-alone"/>.</para>
+    <para>Die Einträge <literal>locked</literal>, <literal>atomic</literal>,
+      <literal>roles</literal>, <literal>asked</literal> und
+      <literal>bar</literal> einer Griffdatei sind <emphasis>keine</emphasis>
+      Optionen des Editors. Die ersten beiden sind Regeln, die eine Seite
+      dem Kern gibt (<xref linkend="host-rules"/>),
+      <literal>roles</literal> ist eine Option der Ansicht,
+      <literal>asked</literal> eine des Pfads, und <literal>bar</literal>
+      gehört allein der Anwendung.</para>
+    <section xml:id="editor-api-modes">
+      <title>Drei Schalter: <code>stops</code>, <code>exact</code> und <code>written</code></title>
+      <para><indexterm><primary><code>Editor</code> (Klasse)</primary><secondary>Schalter</secondary></indexterm>Alle drei sind ohne Angabe ausgeschaltet, und alle
+        kamen für die Anwendung hinzu, die sie einschaltet. Die ersten
+        beiden ändern, was ein Schritt der Schreibmarke ist; entscheiden
+        Sie sich also früh.</para>
+      <variablelist>
+        <varlistentry>
+          <term><code>stops</code><indexterm significance="preferred"><primary><code>stops</code> (Schalter des Editors)</primary></indexterm></term>
+          <listitem>
+            <para>Ist der Schalter ausgeschaltet, führt ein Schritt aus
+              einem Absatz hinaus in den nächsten, wie in einer
+              Textverarbeitung. Ist der Schalter eingeschaltet, ruht ein
+              solcher Schritt zuerst an der Stelle zwischen den Elementen
+              und geht von dort über jeweils ein Tag weiter.
+              Ein Schritt, der die Auswahl erweitert, ein Schritt über
+              ein Wort und die Tasten, die löschen, ruhen dort nie.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>exact</code><indexterm significance="preferred"><primary><code>exact</code> (Schalter des Editors)</primary></indexterm></term>
+          <listitem>
+            <para>Wo ein Element in der Zeile beginnt oder endet,
+              entspricht ein Punkt der Seite mehreren Stellen des
+              Dokuments. Ist der Schalter ausgeschaltet, steht die
+              Schreibmarke an einer dieser Stellen, nämlich an der, die
+              ein Schritt gerade erreicht, und was getippt wird, wird so
+              getippt, wie das Zeichen vor der Schreibmarke ist. Ist der
+              Schalter eingeschaltet, zählt jede Stelle für sich: Ein
+              Schritt ruht an jedem der Tags; was getippt wird, steht
+              dort, wo die Schreibmarke ist; eine Auszeichnung, die ohne Auswahl
+              umgeschaltet wird, entsteht im Dokument als Platz für das,
+              was als Nächstes getippt wird; und <code>caret()</code>
+              nennt in <code>ink</code> die Form, die der Text dort
+              hat.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>written</code><indexterm><primary><code>written</code> (Schalter des Editors)</primary></indexterm></term>
+          <listitem>
+            <para>Ein Element, das als Ganzes kommt und geht und kein
+              eigenes Zeichen hat, zum Beispiel ein Verweis, zeigt Text,
+              den das Stylesheet geschrieben hat. Ist der Schalter
+              ausgeschaltet, führt ein Klick auf diesen Text an eine
+              Stelle neben dem Element, und <code>atom_at</code> findet
+              dort nichts. Ist der Schalter eingeschaltet, wählt der
+              Klick das Element aus, wie es ein Klick auf den Text eines
+              Elements tut, das Text hat, und <code>atom_at</code>
+              antwortet mit dem Element.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+    </section>
+  </section>
+
+  <section xml:id="editor-api-set">
+    <title>Öffnen und Setzen</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>open(path)</code><indexterm><primary><code>open()</code></primary></indexterm></term>
+        <listitem>
+          <para>Öffnet das Dokument, setzt es und stellt die Schreibmarke
+            vor sein erstes Zeichen. Antwortet mit
+            <literal>{ status, messages }</literal>: 0 geöffnet, 1 der
+            Parser hatte etwas zu melden (in <literal>messages</literal>),
+            2 keine DTD, 3 kein Dokumentelement, 4 nicht gültig. Nur mit
+            Status 0 gibt es ein Dokument zu bearbeiten. Ein erneutes
+            Öffnen schließt das Dokument, das geöffnet war.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>description</code>, <code>geometry</code></term>
+        <listitem>
+          <para>Die Seiten, wie die Satzmaschine sie zuletzt beschrieben
+            hat (<literal>description.pages</literal>;
+            <filename>pages.mjs</filename> zeichnet sie, und <xref
+            linkend="stylesheet-report"/> erklärt sie), und das Objekt,
+            das Fragen nach Stellen auf ihnen beantwortet. Beide werden
+            bei jedem Setzen neu erzeugt oder erneuert; behalten Sie eine
+            Geometrie nicht über ein Setzen hinweg.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>set({ whole })</code><indexterm><primary><code>set()</code></primary></indexterm>, <code>fresh()</code><indexterm><primary><code>fresh()</code></primary></indexterm></term>
+        <listitem>
+          <para>Jeder Befehl, der das Dokument geändert hat, setzt es;
+            eine Seite ruft <code>set</code> selten selbst auf.
+            <code>fresh()</code> setzt die Seite jetzt, wenn ein Befehl
+            das auf später verschoben hat (siehe <code>hurry</code>
+            weiter unten).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>settle()</code><indexterm significance="preferred"><primary><code>settle()</code></primary></indexterm>, <code>loose</code></term>
+        <listitem>
+          <para>Mit einer Satzmaschine, die ihre Seiten aufbewahrt:
+            <code>loose</code> ist wahr, solange die Seiten nach
+            Tastendrücken aus dem gesetzt sind, was die Satzmaschine
+            aufbewahrt hat; <code>settle()</code> setzt dann das ganze
+            Dokument (<xref
+            linkend="pieces-engines"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>restyle()</code><indexterm><primary><code>restyle()</code></primary></indexterm></term>
+        <listitem>
+          <para>Das Stylesheet wurde unter den Dateien der Satzmaschine
+            neu geschrieben: Es wird noch einmal gelesen und das Dokument
+            damit gesetzt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>pdf()</code><indexterm><primary><code>pdf()</code></primary></indexterm></term>
+        <listitem>
+          <para>Das Dokument, wie es dasteht, als Bytes eines PDF,
+            geschrieben von derselben Satzmaschine mit demselben
+            Stylesheet.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>rest()</code><indexterm><primary><code>rest()</code></primary></indexterm></term>
+        <listitem>
+          <para>Verwirft einen Platz, der im Dokument für das angelegt
+            wurde, was als Nächstes getippt wird, und in den nichts
+            getippt wurde (ein Element, das leer hereinkam, eine geteilte
+            Auszeichnung). Rufen Sie es auf, bevor Sie das Dokument
+            irgendwohin schreiben; es antwortet, ob etwas verworfen
+            wurde.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>on_set</code>, <code>hurry</code>, <code>stale</code>, <code>changed</code></term>
+        <listitem>
+          <para>Was eine Ansicht an den Editor hängt; eine
+            <code>View</code> belegt die ersten beiden selbst.
+            <code>on_set(editor)</code> wird nach jedem Setzen aufgerufen.
+            <code>hurry()</code> antwortet, wenn es belegt ist, ob schon
+            ein weiterer Befehl wartet; ein Befehl, der das Dokument
+            geändert hat, lässt die Seite dann, wie sie ist, und sagt das
+            in <code>stale</code>. <code>changed</code> ist die Menge der
+            Nummern aller Seiten, die sich geändert haben, seit diese
+            Menge zuletzt geleert wurde, oder null für alle
+            Seiten.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>settings</code>, <code>keys</code>, <code>changes</code></term>
+        <listitem>
+          <para>Zähler: wie oft das ganze Dokument gesetzt wurde, wie oft
+            ein Tastendruck aus den aufbewahrten Seiten und wie oft eine
+            Änderung mit dem gesetzt wurde, was die Satzmaschine
+            aufbewahrt hat.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary><code>revoke()</code></primary></indexterm>Lehnt die Satzmaschine ein Setzen ab, wird ein Fehler geworfen,
+      dessen Meldung mit <quote>the engine did not set</quote> (die
+      Satzmaschine hat nicht gesetzt) beginnt und mit den eigenen
+      Meldungen der Satzmaschine weitergeht (<xref
+      linkend="stylesheet-refuses"/>). Das Dokument hat sich dann
+      geändert, die Seiten nicht. <code>revoke(was, bound)</code> nimmt
+      einen solchen Befehl zurück, als wäre er nie gegeben worden: Von
+      ihm bleibt nichts, was wiederhergestellt werden könnte, und die
+      Auswahl wird auf <code>was</code> zurückgestellt, also auf die
+      Antwort, die <code>selection()</code> vor dem Befehl gegeben hat.
+      Eine Ansicht
+      tut das für eine Seite, die auf <code>on_unset</code> lauscht.</para>
+  </section>
+
+  <section xml:id="editor-api-caret">
+    <title>Die Schreibmarke und die Auswahl</title>
+    <para><indexterm><primary>Auswahl</primary><secondary>in einer eigenen Seite</secondary></indexterm>Die Auswahl besteht aus zwei Stellen, dem Anker und der Schreibmarke.
+      Eine Stelle ist <literal>{ holder, at }</literal>: ein Knoten des
+      Kerns und ein Offset in den Einheiten seines Inhalts, wobei jedes
+      Zeichen seines eigenen Textes und jedes Kindelement als eins
+      zählt. Jede Bewegung nimmt <code>extend</code> entgegen: Fehlt
+      es, geht der Anker dorthin, wohin die Schreibmarke geht; ist es
+      angegeben (die Taste <keycap>Umschalt</keycap>), bleibt der Anker
+      stehen.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Befehl</entry>
+            <entry>Was er tut</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>click(page, x, y, extend)</code><indexterm><primary><code>click()</code></primary></indexterm></entry>
+            <entry>Die Schreibmarke an die Kante eines Zeichens, die einem Punkt einer Seite am nächsten liegt. Auf einem Element, das als Ganzes kommt und geht: dieses Element ausgewählt.</entry>
+          </row>
+          <row>
+            <entry><code>select_word(page, x, y)</code><indexterm><primary><code>select_word()</code></primary></indexterm>, <code>select_paragraph(page, x, y)</code><indexterm><primary><code>select_paragraph()</code></primary></indexterm></entry>
+            <entry>Das Wort, der Absatz an einem Punkt: der zweite und der dritte Klick.</entry>
+          </row>
+          <row>
+            <entry><code>step(direction, { word, extend })</code><indexterm><primary><code>step()</code></primary></indexterm></entry>
+            <entry>Ein Zeichen vor (1) oder zurück (−1), oder an den Anfang des nächsten Wortes oder des Wortes davor. Bei einer Auswahl geht die Schreibmarke ohne <code>extend</code> an das Ende der Auswahl, das in dieser Richtung liegt.</entry>
+          </row>
+          <row>
+            <entry><code>line(direction, { extend, lines })</code><indexterm><primary><code>line()</code></primary></indexterm></entry>
+            <entry>Eine Zeile nach oben (−1) oder nach unten (1), wobei das x bleibt, bei dem die Folge solcher Schritte begann; <code>lines</code> Zeilen auf einmal, für den Schritt um eine Seite.</entry>
+          </row>
+          <row>
+            <entry><code>paragraph(direction, { extend })</code><indexterm><primary><code>paragraph()</code></primary></indexterm></entry>
+            <entry>An den Anfang des Absatzes, von dort an den des Absatzes davor; oder an den des nächsten. Zwischen Elementen: über ein ganzes Element hinweg.</entry>
+          </row>
+          <row>
+            <entry><code>line_edge(end, { extend })</code><indexterm><primary><code>line_edge()</code></primary></indexterm>, <code>document_edge(end, { extend })</code><indexterm><primary><code>document_edge()</code></primary></indexterm></entry>
+            <entry>An den Anfang (false) oder das Ende (true) der Zeile; des Dokuments oder, in einer Insel, der Insel.</entry>
+          </row>
+          <row>
+            <entry><code>select_all()</code><indexterm><primary><code>select_all()</code></primary></indexterm></entry>
+            <entry>Alles; in einer Insel alles in der Insel.</entry>
+          </row>
+          <row>
+            <entry><code>go_to(node)</code><indexterm><primary><code>go_to()</code></primary></indexterm>, <code>go_into(node)</code><indexterm><primary><code>go_into()</code></primary></indexterm></entry>
+            <entry>Die Schreibmarke an den Anfang eines Elements; an die erste Stelle darin, die Text aufnimmt. Ein Element, das als Ganzes kommt und geht, wird ausgewählt.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Was der Editor darüber sagt, wo er steht:</para>
+    <variablelist>
+      <varlistentry>
+        <term><code>caret()</code><indexterm><primary><code>caret()</code></primary></indexterm></term>
+        <listitem>
+          <para>Wo die Schreibmarke zu zeichnen ist:
+            <literal>{ page, x, top, height }</literal>, mit
+            <literal>ink: { top, height, slant, bold }</literal>, wenn
+            der Editor exakt ist; null, wenn die Seite keine Stelle für
+            sie zeigt. Zwischen Elementen ist sie eine Linie quer über
+            die Seite,
+            <literal>{ page, x, top, width, height: 0, between: { within, before, behind } }</literal>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>selection()</code><indexterm><primary><code>selection()</code></primary></indexterm>, <code>selected()</code><indexterm><primary><code>selected()</code></primary></indexterm>, <code>selection_boxes()</code><indexterm><primary><code>selection_boxes()</code></primary></indexterm></term>
+        <listitem>
+          <para>Die beiden Stellen; ob sie sich unterscheiden; und ein
+            Rechteck <literal>{ page, x, top, width, height }</literal> für
+            jede Zeile, auf die sich die Auswahl erstreckt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>path()</code><indexterm><primary><code>path()</code></primary></indexterm>, <code>element_selected()</code><indexterm><primary><code>element_selected()</code></primary></indexterm>, <code>block_here()</code><indexterm><primary><code>block_here()</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Elemente, in denen die Schreibmarke steht, vom
+            Dokumentelement abwärts, <literal>[{ node, name }]</literal>;
+            das eine Element, aus dem die ganze Auswahl besteht, oder
+            null; der Knoten des Absatzes der Schreibmarke, −1, wenn es
+            keinen gibt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>reading()</code><indexterm><primary><code>reading()</code></primary></indexterm>, <code>standing()</code><indexterm><primary><code>standing()</code></primary></indexterm></term>
+        <listitem>
+          <para>Der Absatz der Schreibmarke als reiner Text mit der
+            Auswahl als Offsets darin; und das, was nur das Aussehen der
+            Seite darüber verrät, wo die Schreibmarke steht (gesperrt, an einem
+            Element, das als Ganzes geht, in einem falsch geschriebenen
+            Wort, die Seite). Eine Ansicht gibt beides an Programme, die
+            den Bildschirm vorlesen; <code>select(start, end)</code> und
+            <code>retype(before, after, text)</code> sind der Weg zurück
+            aus einem Textfeld, in dem die Antwort von
+            <code>reading</code> gezeigt wurde.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="editor-api-text">
+    <title>Tippen, Löschen, die Eingabetaste</title>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Befehl</entry>
+            <entry>Was er tut</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>insert(text)</code><indexterm><primary><code>insert()</code></primary></indexterm></entry>
+            <entry>Text, an der Schreibmarke getippt, anstelle dessen, was ausgewählt ist. Zwischen Elementen wird der Befehl abgelehnt.</entry>
+          </row>
+          <row>
+            <entry><code>erase(direction, { word })</code><indexterm><primary><code>erase()</code></primary></indexterm></entry>
+            <entry>Was ausgewählt ist, verschwindet; ist nichts ausgewählt, verschwindet das, was ein Schritt zurück (−1) oder vor (1) überquert: ein Zeichen, ein Wort, ein Zeilenumbruch, die Grenze zwischen zwei Absätzen.</entry>
+          </row>
+          <row>
+            <entry><code>enter()</code><indexterm><primary><code>enter()</code></primary></indexterm></entry>
+            <entry>Die Taste <keycap>Eingabe</keycap>: Aus dem Absatz werden an der Schreibmarke zwei, oder es geschieht, was die Griffe für das Element sagen, in dem die Schreibmarke steht.</entry>
+          </row>
+          <row>
+            <entry><code>break_line()</code><indexterm><primary><code>break_line()</code></primary></indexterm></entry>
+            <entry>Ein Zeilenumbruch innerhalb des Absatzes, wenn der Editor ein Element dafür bekommen hat.</entry>
+          </row>
+          <row>
+            <entry><code>copy()</code><indexterm><primary><code>copy()</code></primary></indexterm>, <code>copy_html()</code><indexterm><primary><code>copy_html()</code></primary></indexterm>, <code>copy_rich()</code><indexterm><primary><code>copy_rich()</code></primary></indexterm></entry>
+            <entry>Was ausgewählt ist: als Text mit einer Zeile für jeden Absatz, als HTML und als Absätze aus Stücken Text mit ihren Auszeichnungen.</entry>
+          </row>
+          <row>
+            <entry><code>cut()</code><indexterm><primary><code>cut()</code></primary></indexterm></entry>
+            <entry>Was ausgewählt ist, verschwindet und kommt als Antwort zurück; null, wenn es nicht verschwinden darf.</entry>
+          </row>
+          <row>
+            <entry><code>paste(text)</code><indexterm><primary><code>paste()</code></primary></indexterm>, <code>paste_html(html)</code><indexterm><primary><code>paste_html()</code></primary></indexterm>, <code>paste_rich(paragraphs)</code><indexterm><primary><code>paste_rich()</code></primary></indexterm></entry>
+            <entry>Text, an der Schreibmarke eingefügt, jede seiner Zeilen ein Absatz; HTML, von dem das hereinkommt, wofür der Editor Elemente hat.</entry>
+          </row>
+          <row>
+            <entry><code>undo()</code><indexterm><primary><code>undo()</code></primary></indexterm>, <code>redo()</code><indexterm><primary><code>redo()</code></primary></indexterm></entry>
+            <entry>Der letzte Befehl, zurückgenommen oder wiederhergestellt; false, wenn es keinen gibt.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Als HTML kopiert, lautet das <quote>nothing can be saved</quote>
+      des Memos <literal>&lt;p&gt;&lt;b&gt;nothing can be saved&lt;/b&gt;&lt;/p&gt;</literal>:
+      Die Zwischenablage transportiert, was die Griffe fett, kursiv und
+      unterstrichen nennen, Aufzählungszeichen und Nummern; vom
+      Dokumenttyp weiß sie nichts.</para>
+    <para><indexterm><primary>Zwischenablage</primary><secondary>Schalter einer eigenen Seite</secondary></indexterm>Zwei Schalter des Editors ändern, was die Zwischenablage
+      enthält, und die Anwendung schaltet beide ein. Mit <code>flowed</code><indexterm><primary><code>flowed</code> (Schalter des Editors)</primary></indexterm>
+      sieht das, was als Text kopiert wird, so aus, wie die Seite es
+      setzt: Eine Leerraumfolge der Datei wird zu einem Leerzeichen, an
+      den Enden eines Absatzes steht keines, und für ein Element, das als
+      Ganzes kommt und geht und keinen Text enthält (einen Verweis),
+      steht der Text, den die Seite dafür zeigt. Mit
+      <code>carries</code><indexterm><primary><code>carries</code> (Schalter des Editors)</primary></indexterm>
+      kommen Code, tiefgestellter und hochgestellter Text als die
+      Auszeichnungen <literal>code</literal>, <literal>sub</literal> und
+      <literal>sup</literal> der Griffe herein und gehen als solche
+      hinaus, und der Text eines Links kommt als das Element herein, das
+      in <code>address: { element,
+      attribute }</code> genannt ist, mit der Adresse in diesem Attribut,
+      und geht wieder als Link hinaus. Als Element kommt ein Link nur in
+      einem Editor herein, in dem auch <code>exact</code> eingeschaltet
+      ist; in jedem anderen ist der Text des Links einfach Text. Ohne die
+      beiden Schalter wird so kopiert, wie es in der Datei steht, und all
+      das ist einfach Text.</para>
+  </section>
+
+  <section xml:id="editor-api-marks">
+    <title>Auszeichnungen und Attribute von Absätzen</title>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Befehl</entry>
+            <entry>Was er tut</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>toggle(handle)</code><indexterm><primary><code>toggle()</code></primary></indexterm></entry>
+            <entry>Eine Auszeichnung aus <code>marks</code> oder <code>inline</code>, umgeschaltet: über das gelegt, was ausgewählt ist, oder davon genommen, wenn alles Ausgewählte sie hat; ist nichts ausgewählt, wird sie für das umgeschaltet, was als Nächstes getippt wird.</entry>
+          </row>
+          <row>
+            <entry><code>marks_now()</code><indexterm><primary><code>marks_now()</code></primary></indexterm></entry>
+            <entry>Welche Auszeichnungen die Auswahl hat, oder welche das haben wird, was als Nächstes getippt wird: <literal>{ bold: true, italic: false }</literal>.</entry>
+          </row>
+          <row>
+            <entry><code>mark_named(name)</code><indexterm><primary><code>mark_named()</code></primary></indexterm></entry>
+            <entry>Dasselbe mit dem Namen eines Elements, das die Griffe nicht nennen; es richtet sich nach den Griffen, wenn sie zwei Auszeichnungen eines Elements unterscheiden.</entry>
+          </row>
+          <row>
+            <entry><code>mark_element(name, attributes)</code><indexterm><primary><code>mark_element()</code></primary></indexterm>, <code>marks_named(names)</code><indexterm><primary><code>marks_named()</code></primary></indexterm></entry>
+            <entry>Ein Element, allein nach seinem Namen bestimmt, gleich welche Attribute es hat, und in einem Schritt mit Attributen gelegt; und, für mehrere Namen, welche dieser Elemente alles enthalten, was ausgewählt ist. Hinzugekommen für die Leiste, die aus dem Dokumenttyp erzeugt wird.</entry>
+          </row>
+          <row>
+            <entry><code>set_value(handle, values)</code><indexterm><primary><code>set_value()</code></primary></indexterm>, <code>value_now(handle)</code><indexterm><primary><code>value_now()</code></primary></indexterm></entry>
+            <entry>Eine Auszeichnung aus <code>values</code>, mit einem Wert für jedes ihrer Attribute gelegt oder mit null weggenommen; und der Wert für das, was ausgewählt ist: null ohne die Auszeichnung, undefined, wenn er nicht überall derselbe ist.</entry>
+          </row>
+          <row>
+            <entry><code>set_attribute(handle, value)</code><indexterm><primary><code>set_attribute()</code></primary></indexterm>, <code>step_attribute(handle, direction)</code><indexterm><primary><code>step_attribute()</code></primary></indexterm>, <code>attribute_now(handle)</code><indexterm><primary><code>attribute_now()</code></primary></indexterm></entry>
+            <entry>Ein Attribut aus <code>attributes</code> an jedem Absatz, den die Auswahl berührt: gesetzt, mit null weggenommen, einen Schritt weiter oder zurück; und der Wert, den der Absatz der Schreibmarke hat.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+  </section>
+
+  <section xml:id="editor-api-blocks">
+    <title>Listen, Abschnitte, Begriffe, Tabellen</title>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Befehl</entry>
+            <entry>Was er tut</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>toggle_list(handle)</code><indexterm><primary><code>toggle_list()</code></primary></indexterm>, <code>lists_now()</code><indexterm><primary><code>lists_now()</code></primary></indexterm></entry>
+            <entry>Jeder Absatz, den die Auswahl berührt, wird ein Listenpunkt dieser Liste oder wieder ein einfacher Absatz; von welcher Liste die Absätze Listenpunkte sind.</entry>
+          </row>
+          <row>
+            <entry><code>item_level(direction)</code><indexterm><primary><code>item_level()</code></primary></indexterm>, <code>in_item()</code><indexterm><primary><code>in_item()</code></primary></indexterm></entry>
+            <entry>Der Listenpunkt der Schreibmarke eine Ebene tiefer (1) oder eine Ebene weniger tief (−1), für Listenpunkte, die Absätze enthalten; ob die Schreibmarke in einem solchen Listenpunkt steht.</entry>
+          </row>
+          <row>
+            <entry><code>section()</code><indexterm><primary><code>section()</code></primary></indexterm>, <code>section_level(direction)</code><indexterm><primary><code>section_level()</code></primary></indexterm>, <code>in_section()</code><indexterm><primary><code>in_section()</code></primary></indexterm>, <code>section_names()</code><indexterm><primary><code>section_names()</code></primary></indexterm></entry>
+            <entry>Der Absatz der Schreibmarke wird die Überschrift eines neuen Abschnitts; der Abschnitt eine Ebene tiefer oder weniger tief; ob die Schreibmarke in einem Abschnitt steht; die Namen, die ein hier erzeugter Abschnitt haben könnte.</entry>
+          </row>
+          <row>
+            <entry><code>entry()</code><indexterm><primary><code>entry()</code></primary></indexterm>, <code>leave_entry()</code><indexterm><primary><code>leave_entry()</code></primary></indexterm>, <code>in_entry()</code><indexterm><primary><code>in_entry()</code></primary></indexterm></entry>
+            <entry>Der Absatz der Schreibmarke wird ein Begriff mit einem leeren Absatz darunter, oder in einem Eintrag folgt ein neuer Eintrag; der Eintrag, in Absätze aufgelöst.</entry>
+          </row>
+          <row>
+            <entry><code>insert_table(rows, columns)</code><indexterm><primary><code>insert_table()</code></primary></indexterm></entry>
+            <entry>Eine Tabelle aus leeren Zellen hinter dem Absatz der Schreibmarke, die Schreibmarke in ihrer ersten Zelle.</entry>
+          </row>
+          <row>
+            <entry><code>insert_row(direction)</code><indexterm><primary><code>insert_row()</code></primary></indexterm>, <code>insert_column(direction)</code><indexterm><primary><code>insert_column()</code></primary></indexterm>, <code>delete_row()</code><indexterm><primary><code>delete_row()</code></primary></indexterm>, <code>delete_column()</code><indexterm><primary><code>delete_column()</code></primary></indexterm></entry>
+            <entry>Eine Tabellenzeile darunter (1) oder darüber (−1), eine Spalte rechts oder links; die Tabellenzeile oder die Spalte der Schreibmarke verschwindet, die letzte mitsamt der Tabelle.</entry>
+          </row>
+          <row>
+            <entry><code>tab(direction)</code><indexterm><primary><code>tab()</code></primary></indexterm>, <code>in_table()</code><indexterm><primary><code>in_table()</code></primary></indexterm></entry>
+            <entry>In die nächste Zelle oder die davor, ihr Inhalt ausgewählt; hinter der letzten Zelle kommt eine Tabellenzeile herein.</entry>
+          </row>
+          <row>
+            <entry><code>toggle_border()</code><indexterm><primary><code>toggle_border()</code></primary></indexterm>, <code>border_now()</code><indexterm><primary><code>border_now()</code></primary></indexterm></entry>
+            <entry>Die Linien der Tabelle der Schreibmarke, umgeschaltet; ob sie welche hat.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Jeder dieser Befehle antwortet mit false und ändert nichts,
+      wenn der Editor den Griff nicht bekommen hat, wenn die Schreibmarke
+      in nichts dergleichen steht oder wenn das Dokument das Ergebnis
+      nicht zulässt.</para>
+  </section>
+
+  <section xml:id="editor-api-structure">
+    <title>Die Struktur</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>outline()</code><indexterm><primary><code>outline()</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Elemente des Dokuments in seiner Reihenfolge,
+            <literal>[{ node, name, depth }]</literal>. Bei einem langen
+            Dokument fragen Sie stattdessen den Kern Ebene für Ebene
+            (<code>core.children(node)</code>), wie es das Bedienfeld mit
+            dem Baum tut.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>extent(node)</code><indexterm><primary><code>extent()</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Rechtecke, die ein Element auf den Seiten einnimmt:
+            Mit ihnen lässt sich zeigen, wo es beginnt und endet, ohne
+            etwas in den Text zu stellen.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>between()</code><indexterm><primary><code>between()</code></primary></indexterm>, <code>leave(direction, { extend })</code><indexterm><primary><code>leave()</code></primary></indexterm>, <code>go_between(node, at)</code><indexterm><primary><code>go_between()</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Stelle der Schreibmarke, wenn sie zwischen Elementen
+            steht, <literal>{ holder, at, within, before, behind }</literal>,
+            null im Text; die Schreibmarke aus dem heraus, worin sie
+            steht, dahinter (1) oder davor (−1); und die Schreibmarke vor
+            die Einheit <code>at</code> eines Elements gestellt, das
+            keinen Text aufnimmt. Steht die Schreibmarke im Memo im Absatz
+            des ersten Listenpunkts, antwortet <code>leave(1)</code>
+            mit</para>
+          <programlisting language="javascript">{ holder: 21, at: 1, within: "item", before: "p", behind: "" }</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>catalogue(where)</code><indexterm><primary><code>catalogue()</code></primary></indexterm>, <code>make(name, { where, attributes })</code><indexterm><primary><code>make()</code></primary></indexterm></term>
+        <listitem>
+          <para>Was das Dokument an einer Stelle zulässt, in der
+            Reihenfolge des Inhaltsmodells:
+            <literal>[{ name, text, made, required }]</literal>.
+            <code>text</code> sagt, dass das Element Text aufnimmt (an
+            der Schreibmarke in einer Zeile ist es dann eine
+            Auszeichnung); <code>made</code>, dass <code>make</code> es
+            dort mit dem Wenigsten erzeugen kann, was es enthalten muss;
+            <code>required</code> nennt die Attribute, mit denen es
+            erzeugt werden muss. <code>where</code> ist
+            <literal>'caret'</literal> oder
+            <literal>{ node, side }</literal> mit der Seite
+            <literal>'before'</literal> oder <literal>'behind'</literal>
+            eines Elements.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>select_element(node)</code><indexterm><primary><code>select_element()</code></primary></indexterm>, <code>elements_selected()</code><indexterm><primary><code>elements_selected()</code></primary></indexterm>, <code>erase_element(node)</code><indexterm><primary><code>erase_element()</code></primary></indexterm></term>
+        <listitem>
+          <para>Ein Element, als Ganzes ausgewählt; die so ausgewählten
+            Elemente, <literal>{ holder, from, to, first, last }</literal>;
+            ein Element, mit allem entfernt, was darin ist.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>wrappers(around)</code><indexterm><primary><code>wrappers()</code></primary></indexterm>, <code>wrap_in(name, { around, attributes })</code><indexterm><primary><code>wrap_in()</code></primary></indexterm>, <code>unwrap_element(node)</code><indexterm><primary><code>unwrap_element()</code></primary></indexterm></term>
+        <listitem>
+          <para>Was um die ausgewählten Elemente gelegt werden kann,
+            jeweils mit dem, was dabei mit hereinkommen muss; dies
+            ausgeführt; und die Tags eines Elements entfernt,
+            wobei an seiner Stelle bleibt, was es enthält. Für den Absatz
+            <quote>Close what …</quote> des Memos antwortet der erste
+            Befehl mit einem <code>note</code> und mit einem
+            <code>section</code>, das vor dem Absatz ein
+            <code>title</code> mitbringt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>attributes_of(node)</code><indexterm><primary><code>attributes_of()</code></primary></indexterm>, <code>set_attribute_of(node, name, value)</code><indexterm><primary><code>set_attribute_of()</code></primary></indexterm>, <code>declared_named(name)</code><indexterm><primary><code>declared_named()</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Attribute, die für ein Element deklariert sind, jedes
+            mit seinem Wert oder null,
+            <literal>[{ name, value, required, fixed, id, refers, tokens }]</literal>;
+            eines von ihnen gesetzt oder mit null weggenommen; und die
+            Deklaration allein, nach dem Namen eines Elements.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>used()</code><indexterm><primary><code>used()</code></primary></indexterm>, <code>values_used(element, attribute)</code><indexterm><primary><code>values_used()</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Elemente, die das Dokument im Text verwendet, und wie
+            oft; die Werte, die ein Attribut im Dokument hat.
+            Hinzugekommen für die Leiste und die Karten der
+            Anwendung.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>source()</code><indexterm><primary><code>source()</code></primary></indexterm></term>
+        <listitem>
+          <para>Das Dokument, wie es geschrieben ist, und wo darin das
+            Element der Schreibmarke steht:
+            <literal>{ xml, from, to }</literal>.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="editor-api-links">
+    <title>Verweise und Links</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>targets()</code><indexterm><primary><code>targets()</code></primary></indexterm>, <code>refer(id)</code><indexterm><primary><code>refer()</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Elemente, die eine ID haben,
+            <literal>[{ id, element }]</literal>, und ein Verweis auf
+            eines von ihnen, an der Schreibmarke hereingeholt, wenn der
+            Editor <code>references</code> bekommen hat.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>link_at(page, x, y)</code><indexterm><primary><code>link_at()</code></primary></indexterm>, <code>follow(page, x, y)</code><indexterm><primary><code>follow()</code></primary></indexterm></term>
+        <listitem>
+          <para>Der Link, den das Stylesheet an einem Punkt erzeugt hat,
+            <literal>{ node, name, plain }</literal> oder
+            <literal>{ address, plain }</literal>, und die Schreibmarke
+            dorthin geschickt, wohin er führt. <code>plain</code> sagt,
+            dass der Punkt in keiner Zeile mit Text des Dokuments
+            liegt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>leads_at(page, x, y)</code><indexterm><primary><code>leads_at()</code></primary></indexterm></term>
+        <listitem>
+          <para>Wohin ein Punkt führt, laut der Seite <emphasis>oder</emphasis>
+            laut dem Dokument: ein Attribut, das als Verweis auf
+            eine ID deklariert ist, ein <literal>href</literal> aus dem
+            Namensraum von XLink, eine Adresse, die im Text geschrieben
+            steht. <code>by</code> in der Antwort sagt, welches davon es
+            ist.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="editor-api-find">
+    <title>Suchen und Rechtschreibung</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>find(text, { backward, exact })</code><indexterm><primary><code>find()</code></primary></indexterm></term>
+        <listitem>
+          <para>Die nächste Stelle, an der der Text steht, ausgewählt: 1
+            gefunden, 2 gefunden, nachdem die Suche über das Ende des
+            Dokuments hinweg weiterging, 0 nicht gefunden. Mit
+            <code>exact</code> unterscheidet die Suche Groß- und
+            Kleinbuchstaben.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>replace(text, replacement, { exact })</code><indexterm><primary><code>replace()</code></primary></indexterm>, <code>replace_all(text, replacement, { exact })</code><indexterm><primary><code>replace_all()</code></primary></indexterm></term>
+        <listitem>
+          <para>Die ausgewählte Stelle ersetzt und die nächste gefunden,
+            <literal>{ replaced, found }</literal>; jede Stelle ersetzt,
+            außer wo der Benutzer das Dokument nicht ändern darf, und wie
+            viele es waren; all das wird als eines
+            zurückgenommen.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>dictionary(rules, words, language)</code><indexterm><primary><code>dictionary()</code></primary></indexterm></term>
+        <listitem>
+          <para>Ein Wörterbuch, gelesen aus zwei Dateien des
+            <emphasis>Kerns</emphasis>, die so geschrieben sind wie die
+            freien Wörterbücher für die Rechtschreibung
+            (<filename>.aff</filename>, <filename>.dic</filename>); 0,
+            wenn es gelesen ist. Es darf mehrere geben, jedes für eine
+            Sprache.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>misspellings()</code><indexterm><primary><code>misspellings()</code></primary></indexterm>, <code>misspelled_at(page, x, y)</code><indexterm><primary><code>misspelled_at()</code></primary></indexterm>, <code>correct(word)</code><indexterm><primary><code>correct()</code></primary></indexterm>, <code>learn(word)</code><indexterm><primary><code>learn()</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Wörter, die nicht so geschrieben sind, wie das
+            Wörterbuch sie hat, mit den Rechtecken, die sie zeigen;
+            dasjenige dieser Wörter, das an einem Punkt steht, ausgewählt
+            und mit Vorschlägen; was ausgewählt
+            ist, durch ein anderes Wort ersetzt; ein Wort, für richtig
+            erklärt, solange die Wörterbücher geladen sind. Eine Seite,
+            die die Wörter des Benutzers behalten will, bewahrt sie
+            selbst auf und übergibt sie erneut.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="editor-api-refusals">
+    <title>Ablehnungen</title>
+    <para><indexterm><primary>abgelehnte Befehle</primary></indexterm>Ein Befehl, den das Dokument nicht zulässt, antwortet mit false
+      und ändert nichts. Den Grund kennt der Kern:</para>
+    <programlisting language="javascript">const before = await core.refusals();
+if (!await editor.enter() &amp;&amp; await core.refusals() !== before) {
+  const { reason, detail, node, missed } = await core.refusal();
+  …
+}</programlisting>
+    <para><indexterm><primary><code>refusal()</code></primary></indexterm><code>refusals()</code> zählt. Fragt man es vor und nach einem
+      Befehl, zeigt es also, ob <code>refusal()</code> zu diesem Befehl
+      gehört; denn mit false antwortet auch ein Befehl, der nichts zu tun
+      hatte.
+      <code>reason</code> ist einer der Werte von <code>REFUSED</code>;
+      die beiden, auf die es für einen Benutzer ankommt, sind
+      <literal>PROTECTED</literal> (eine Regel der Seite verschließt dies
+      dem Benutzer) und <literal>INVALID</literal>. Bei Letzterem ist
+      <code>detail</code> einer der Werte von <code>INVALID</code>
+      (<literal>CONTENT</literal>, <literal>ATTRIBUTE</literal>,
+      <literal>VALUE</literal>, <literal>REQUIRED</literal>,
+      <literal>ID</literal>, <literal>IDREF</literal> …), und wenn es
+      um Inhalt geht, sagt <code>missed</code>, was die Deklaration
+      verlangt hat: <code>how</code> ist <literal>'element'</literal> (das Element
+      <code>name</code> wird dort nicht zugelassen),
+      <literal>'text'</literal>, <literal>'more'</literal> (etwas muss
+      folgen) oder <literal>'nothing'</literal>, und <code>takes</code>
+      führt auf, was an dieser Stelle zugelassen wird. Für den
+      abgelehnten Abschnitt in einer Anmerkung des Memos lautet
+      das</para>
+    <programlisting language="javascript">{ how: "element", name: "section", takes: ["p"] }</programlisting>
+    <para>Eine Ansicht übernimmt das Zählen für eine Seite, die auf
+      <code>on_refused</code> lauscht.</para>
+  </section>
+
+  <section xml:id="editor-api-order">
+    <title>Ein Befehl nach dem anderen</title>
+    <para><indexterm><primary>Befehle des Editors</primary><secondary>einer nach dem anderen</secondary></indexterm><indexterm significance="preferred"><primary><code>run()</code></primary></indexterm>Jede Methode, die die Bibliotheken fragt, ist asynchron, und ein
+      Befehl besteht aus mehreren Fragen. Laufen zwei Befehle ineinander,
+      finden sie die Schreibmarke dort vor, wo sie stand, bevor der erste
+      Befehl sie an ihre neue Stelle gestellt hat. Unter node
+      bekommt ein Programm, das jeden Aufruf abwartet, das nie zu sehen.
+      In einer Seite wollen Tasten, Klicks,
+      Schaltflächen und Timer alle etwas vom Editor; übergeben Sie
+      deshalb jeden Befehl an die Ansicht:</para>
+    <programlisting language="javascript">view.run(() => editor.toggle('bold'));
+
+let path = [];
+await view.run(async () => { path = await editor.path(); });</programlisting>
+    <para><code>view.run</code> führt die Befehle nacheinander aus,
+      bringt nach dem letzten den Bildschirm auf den neuesten Stand und
+      ruft <code>on_change</code> auf. Was es zurückgibt, ist ein
+      Promise für das Ende dieses Zugs, nicht die Antwort des Befehls;
+      eine Frage legt ihre Antwort in einer Variablen ab, wie in der
+      zweiten Zeile. Die einzige Ausnahme sind die Aufrufe, die
+      <code>on_change</code> selbst macht: Sie laufen innerhalb des Zugs
+      der Ansicht, fragen den Editor direkt und dürfen nicht auf
+      <code>view.run</code> warten; sonst würden sie auf das Ende des Zugs
+      warten, in dem sie selbst laufen.</para>
+  </section>
+
+  <section xml:id="editor-api-files">
+    <title>Dateien</title>
+    <para><indexterm><primary>Kapiteldateien</primary><secondary>in einer eigenen Seite</secondary></indexterm><code>file_split(node, name)</code>,
+      <code>file_join(node)</code>, <code>file_rename(node, name)</code>
+      und <code>file_proposed(node)</code> machen ein Element zu einer
+      eigenen Datei, heben das wieder auf, benennen die Datei um und
+      schlagen einen Namen vor. Sie antworten mit 0 oder mit einer Zahl,
+      die <code>FILE_WHY</code> aus <filename>editor.mjs</filename> in
+      Worte fasst, und rufen <code>on_files</code> auf, wenn eine Seite es
+      belegt hat; so erfährt die Seite, dass das Dokument nun aus anderen
+      Dateien besteht. Von den
+      Dateien selbst handelt <xref linkend="host-files"/>.</para>
+  </section>
+</chapter>

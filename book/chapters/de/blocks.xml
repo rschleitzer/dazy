@@ -1,0 +1,563 @@
+<chapter xml:id="blocks">
+  <title>Absätze, Listen, Abschnitte, Begriffe und Tabellen</title>
+  <para>Manche Dinge, die ein Autor den ganzen Tag tut, betreffen mehr als
+    ein Element auf einmal: Absätze zu einer Liste machen, einen Abschnitt
+    beginnen, eine Tabelle um eine Zeile erweitern. Der Katalog könnte
+    sie Stück für Stück erledigen; die zweite Reihe der Leiste und ein
+    paar Tasten tun sie in einem Schritt. Dieses Kapitel geht sie durch und
+    endet mit Text, der seine Zeilen behält.</para>
+
+  <section xml:id="blocks-row">
+    <title>Die zweite Reihe der Leiste</title>
+    <para><indexterm><primary>Leiste</primary><secondary>zweite Reihe</secondary></indexterm>In der zweiten Reihe stehen die Befehle für Absätze und für das,
+      was um sie herum liegt. Jede Schaltfläche trägt den Namen des
+      Elements, das hereinkommt; bei DocBook lesen Sie also von links nach
+      rechts:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Schaltfläche</entry>
+            <entry>Was sie tut</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><guibutton>section</guibutton> oder <guibutton>sect1 …</guibutton></entry>
+            <entry>beginnt einen Abschnitt beim Absatz der Schreibmarke</entry>
+          </row>
+          <row>
+            <entry><guibutton>→</guibutton>, <guibutton>←</guibutton></entry>
+            <entry>legen den Abschnitt der Schreibmarke eine Ebene tiefer, eine Ebene nach außen (werden in einem Abschnitt gezeigt)</entry>
+          </row>
+          <row>
+            <entry><guibutton>varlistentry</guibutton></entry>
+            <entry>macht den Absatz zu einem Begriff mit seiner Erklärung</entry>
+          </row>
+          <row>
+            <entry><guibutton>×</guibutton></entry>
+            <entry>macht den Eintrag der Schreibmarke wieder zu einem Absatz (wird in einem Eintrag gezeigt)</entry>
+          </row>
+          <row>
+            <entry>die beiden Listensymbole</entry>
+            <entry><code>itemizedlist</code> und <code>orderedlist</code>: die ausgewählten Absätze werden Listenpunkte oder wieder Absätze</entry>
+          </row>
+          <row>
+            <entry><guibutton>listitem →</guibutton>, <guibutton>listitem ←</guibutton></entry>
+            <entry>rücken den Listenpunkt der Schreibmarke in eine eigene Liste im Listenpunkt davor ein und wieder aus (werden in einem Listenpunkt gezeigt)</entry>
+          </row>
+          <row>
+            <entry><guibutton>informaltable 2×3</guibutton></entry>
+            <entry>eine Tabelle mit zwei Zeilen und drei Spalten</entry>
+          </row>
+          <row>
+            <entry><guibutton>row ↑</guibutton>, <guibutton>row ↓</guibutton>, <guibutton>column ←</guibutton> (Spalte), <guibutton>column →</guibutton>, <guibutton>row ×</guibutton>, <guibutton>column ×</guibutton></entry>
+            <entry>fügen Tabellenzeilen und Spalten hinzu und entfernen sie (werden in einer Tabelle gezeigt)</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Die Schaltflächen, die nur an bestimmten Stellen sinnvoll sind,
+      erscheinen nur dort. Die Listensymbole und
+      <guibutton>varlistentry</guibutton> werden gedrückt gezeigt, wenn die
+      Schreibmarke in dem steht, was sie erzeugen.</para>
+    <para>Welche Elemente hinter diesen Befehlen stehen, weiß der Editor
+      nicht von selbst. Ihm wird für einen Dokumenttyp gesagt, welches
+      Element der Absatz ist, welche Elemente die Listen und ihre
+      Listenpunkte sind und wie die Abschnitte heißen; für DocBook bringt
+      die Anwendung diese Angaben mit.
+      Über jedes Ergebnis entscheidet nach wie vor der Dokumenttyp.</para>
+  </section>
+
+  <section xml:id="blocks-para">
+    <title>Absätze und die Eingabetaste</title>
+    <para><indexterm significance="preferred"><primary>Absätze</primary></indexterm><indexterm significance="preferred"><primary><keycap>Eingabe</keycap></primary></indexterm><keycap>Eingabe</keycap> teilt einen Absatz an der Schreibmarke in
+      zwei Absätze. Die Schreibmarke steht dann am Anfang des zweiten. Die
+      <keycap>Rücktaste</keycap> dort verbindet die beiden
+      wieder.</para>
+    <para>Was <keycap>Eingabe</keycap> anderswo tut, ergibt sich daraus,
+      was das Dokument zulässt:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Die Schreibmarke steht</entry>
+            <entry><keycap>Eingabe</keycap></entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>in einem Absatz</entry>
+            <entry>macht zwei Absätze daraus</entry>
+          </row>
+          <row>
+            <entry>in einer Überschrift (<code>title</code>)</entry>
+            <entry>macht das, was hinter der Schreibmarke steht, zum ersten Absatz unter der Überschrift; ein Abschnitt hat keinen zweiten Titel</entry>
+          </row>
+          <row>
+            <entry>in einem Listenpunkt</entry>
+            <entry>macht zwei Listenpunkte daraus; beendet in einem leeren Listenpunkt die Liste</entry>
+          </row>
+          <row>
+            <entry>in einem Begriff eines <code>variablelist</code></entry>
+            <entry>geht weiter zu dem, was über den Begriff gesagt wird</entry>
+          </row>
+          <row>
+            <entry>in einer Tabellenzelle</entry>
+            <entry>macht zwei Absätze in der Zelle; die Zelle bleibt eine Zelle</entry>
+          </row>
+          <row>
+            <entry>in einem <code>programlisting</code> oder anderem Text, der seine Zeilen behält</entry>
+            <entry>beendet die Zeile</entry>
+          </row>
+          <row>
+            <entry>zwischen Elementen</entry>
+            <entry>gibt die Tastatur an den Katalog der Stelle (<xref linkend="structure-insert"/>)</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary>Absätze</primary><secondary>leere</secondary></indexterm>Ein Absatz, der noch keinen Inhalt hat, nimmt auf einer Seite, die
+      die DocBook-Stylesheets setzen, keinen eigenen Raum ein. Die
+      Schreibmarke steht trotzdem darin, und der Pfad zeigt ihn.</para>
+    <para><indexterm><primary>Zeilenumbrüche</primary><secondary>innerhalb eines Absatzes</secondary></indexterm>DocBook hat kein Element, das innerhalb eines Absatzes eine Zeile
+      umbricht. <keycap>Umschalt</keycap>+<keycap>Eingabe</keycap>
+      erzeugt einen solchen Umbruch in Dokumenttypen, die ein Element
+      dafür haben; in einem DocBook-Dokument bewirken diese Tasten deshalb
+      nichts.</para>
+  </section>
+
+  <section xml:id="blocks-lists">
+    <title>Listen</title>
+    <para><indexterm significance="preferred"><primary>Listen</primary></indexterm>Stellen Sie die Schreibmarke in einen Absatz oder wählen Sie
+      mehrere Absätze aus, und drücken Sie das Symbol mit den drei Punkten
+      und Strichen. Jeder Absatz, den die Auswahl berührt, wird ein
+      Listenpunkt eines <code>itemizedlist</code>:</para>
+    <programlisting language="xml">&lt;para&gt;Unpack the archive.&lt;/para&gt;
+&lt;para&gt;Run the installer.&lt;/para&gt;</programlisting>
+    <para>wird zu</para>
+    <programlisting language="xml">&lt;itemizedlist&gt;
+  &lt;listitem&gt;
+    &lt;para&gt;Unpack the archive.&lt;/para&gt;
+  &lt;/listitem&gt;
+  &lt;listitem&gt;
+    &lt;para&gt;Run the installer.&lt;/para&gt;
+  &lt;/listitem&gt;
+&lt;/itemizedlist&gt;</programlisting>
+    <para>Die Absätze behalten ihren Namen; um jeden kommt ein Listenpunkt
+      und um alle die Liste. Sie werden <emphasis>eine</emphasis> Liste,
+      auch zusammen mit einer Liste derselben Art, die unmittelbar vor
+      oder hinter ihnen steht. Das Symbol mit 1 2 3 tut dasselbe für ein
+      <code>orderedlist</code>. Drücken Sie ein Listensymbol in einer
+      Liste der anderen Art, macht es die Listenpunkte zu Listenpunkten
+      seiner Art.</para>
+    <para>Drücken Sie das Symbol noch einmal, und die Listenpunkte werden
+      einfache Absätze. Standen sie mitten in einer Liste, wird die Liste
+      um sie herum geteilt: eine Liste davor, die Absätze, eine Liste
+      dahinter.</para>
+    <section xml:id="blocks-lists-keys">
+      <title>Die Tasten in einer Liste</title>
+      <variablelist>
+        <varlistentry>
+          <term><keycap>Eingabe</keycap></term>
+          <listitem>
+            <para><indexterm><primary>Listen</primary><secondary>Tasten</secondary></indexterm>Erzeugt einen neuen Listenpunkt: Aus dem Absatz werden
+              zwei Absätze und mit ihnen aus dem Listenpunkt zwei
+              Listenpunkte. In einem
+              Listenpunkt, dessen einziger Absatz leer ist, beendet
+              <keycap>Eingabe</keycap> die Liste: Der leere Listenpunkt
+              wird ein einfacher Absatz. So tippen Sie eine Liste wie
+              überall sonst: Listenpunkt, <keycap>Eingabe</keycap>,
+              Listenpunkt, <keycap>Eingabe</keycap>,
+              <keycap>Eingabe</keycap>.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><keycap>Rücktaste</keycap> am Anfang eines
+            Listenpunkts</term>
+          <listitem>
+            <para>Macht den Listenpunkt wieder zu einem einfachen Absatz,
+              an der Stelle seiner Liste.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><keycap>Tab</keycap></term>
+          <listitem>
+            <para>Rückt den Listenpunkt eine Ebene ein: Er wird
+              Listenpunkt einer Liste im Listenpunkt davor. Endet der
+              Listenpunkt davor schon mit einer Liste, kommt der
+              eingerückte zu dieser Liste hinzu. Die
+              Schaltfläche <guibutton>listitem →</guibutton> tut
+              dasselbe.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><keycap>Umschalt</keycap>+<keycap>Tab</keycap></term>
+          <listitem>
+            <para>Rückt den Listenpunkt eine Ebene aus: Er wird ein
+              Listenpunkt der umgebenden Liste, hinter dem Listenpunkt, in
+              dem seine Liste stand. Was in der inneren Liste hinter ihm
+              stand (die Listenpunkte nach ihm und alles, was im äußeren
+              Listenpunkt auf diese Liste folgte), geht als sein eigener
+              Inhalt mit, sodass nichts seine Stelle im Text wechselt. Die
+              Schaltfläche <guibutton>listitem ←</guibutton> tut
+              dasselbe.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+    </section>
+    <section xml:id="blocks-lists-more">
+      <title>Mehr als ein Absatz in einem Listenpunkt</title>
+      <para><indexterm><primary>Listen</primary><secondary>mehrere Absätze in einem Listenpunkt</secondary></indexterm>Da <keycap>Eingabe</keycap> in einem Listenpunkt einen neuen
+        Listenpunkt erzeugt, wird ein zweiter Absatz innerhalb eines
+        Listenpunkts über die Stelle hereingeholt, an der er stehen soll.
+        Verlassen Sie den
+        Absatz mit <keycap>Alt</keycap>+<keycap>Pfeil unten</keycap>; die
+        Schreibmarke steht hinter dem Absatz, noch im Listenpunkt. Tippen
+        Sie <userinput>para</userinput> und drücken Sie
+        <keycap>Eingabe</keycap>. Ein <code>programlisting</code> oder
+        ein <code>note</code> in einem Listenpunkt kommt auf dieselbe
+        Weise herein.</para>
+    </section>
+  </section>
+
+  <section xml:id="blocks-sections">
+    <title>Abschnitte</title>
+    <para><indexterm significance="preferred"><primary>Abschnitte</primary></indexterm>Ein Abschnitt ist ein Titel und das, was ihm folgt. Sie machen
+      einen aus dem Absatz, der seine Überschrift werden soll.</para>
+    <para>Tippen Sie die Überschrift als eigenen Absatz, lassen Sie die
+      Schreibmarke darin, und drücken Sie die Schaltfläche für den
+      Abschnitt. Drei Dinge geschehen als ein einziger Befehl:</para>
+    <itemizedlist>
+      <listitem>
+        <para>der Abschnitt, in dem die Schreibmarke stand, endet vor
+          diesem Absatz;</para>
+      </listitem>
+      <listitem>
+        <para>der Absatz wird zum <code>title</code> eines neuen
+          Abschnitts auf derselben Ebene;</para>
+      </listitem>
+      <listitem>
+        <para>alles, was im alten Abschnitt auf den Absatz folgte, gehört
+          nun zum neuen. Folgte nichts, bekommt der neue Abschnitt einen
+          leeren Absatz unter seiner Überschrift.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Es gibt eine Ausnahme. Bliebe dem Abschnitt, in dem die
+      Schreibmarke steht, nichts als seine Überschrift, entsteht der neue
+      Abschnitt <emphasis>in</emphasis> ihm, eine Ebene tiefer. Dasselbe
+      geschieht, wenn die Schreibmarke in gar keinem Abschnitt steht, zum
+      Beispiel in den Absätzen am Anfang eines Kapitels.</para>
+    <section xml:id="blocks-sections-levels">
+      <title>Tiefer und weniger tief</title>
+      <para><indexterm><primary>Abschnitte</primary><secondary>tiefer und weniger tief</secondary></indexterm>In einem Abschnitt zeigt die Leiste zwei Pfeile neben der
+        Schaltfläche für den Abschnitt.</para>
+      <para><guibutton>→</guibutton> legt den Abschnitt der Schreibmarke
+        eine Ebene tiefer: Er wird der letzte Abschnitt im Abschnitt
+        davor, und die Abschnitte, die er enthält, gehen mit ihm
+        tiefer.</para>
+      <para><guibutton>←</guibutton> legt ihn eine Ebene nach außen: Er
+        kommt hinter den Abschnitt zu stehen, in dem er war, und die
+        Abschnitte, die dort hinter ihm standen, werden seine eigenen. Wie
+        bei Listenpunkten wechselt dadurch kein Text seine Stelle auf der
+        Seite; nur die Ebenen der Überschriften ändern sich.</para>
+      <para>Ein Abschnitt behält bei alledem seine Attribute, vor allem
+        seine <code>xml:id</code>.</para>
+    </section>
+    <section xml:id="blocks-sections-undo">
+      <title>Eine Überschrift wird wieder ein Absatz</title>
+      <para><indexterm><primary>Überschriften</primary><secondary>wieder ein Absatz werden</secondary></indexterm>Die <keycap>Rücktaste</keycap> am Anfang einer Überschrift macht
+        die Überschrift zu einem Absatz und löst ihren Abschnitt auf: Was
+        der Abschnitt enthielt, folgt nun auf das, was vor ihm stand.
+        Verweist etwas auf den Abschnitt, wird er nicht aufgelöst, und die
+        Seite meldet, dass etwas auf das verweist, was verschwände.</para>
+    </section>
+    <section xml:id="blocks-sections-names">
+      <title><code>section</code> oder <code>sect1</code></title>
+      <para><indexterm><primary>Abschnitte</primary><secondary><code>section</code> oder <code>sect1</code></secondary></indexterm>DocBook hat zwei Familien von Abschnitten: <code>section</code>,
+        das sich beliebig tief in sich selbst schachteln lässt, und
+        <code>sect1</code> bis <code>sect5</code>, die ihre Ebene im Namen
+        tragen. Der Editor arbeitet mit der Familie, in der die
+        Schreibmarke steht, und die Schaltfläche zeigt sie:
+        <guibutton>section</guibutton> im ersten Fall,
+        <guibutton>sect1 …</guibutton> im zweiten. In einem Kapitel, das
+        noch keinen Abschnitt hat, nimmt er die Familie, die das Dokument
+        anderswo verwendet. Bei der nummerierten Familie werden ein
+        Abschnitt, der tiefer gelegt wird, und die Abschnitte darin
+        umbenannt, <code>sect2</code> in <code>sect3</code> und so
+        weiter.</para>
+    </section>
+  </section>
+
+  <section xml:id="blocks-terms">
+    <title>Begriffe und ihre Erklärungen</title>
+    <para><indexterm significance="preferred"><primary>Begriffe und ihre Erklärungen</primary></indexterm>Ein <code>variablelist</code> ist eine Liste von Begriffen
+      mit dem, was über jeden von ihnen gesagt wird. Dieses Buch verwendet
+      viele solcher Listen.</para>
+    <para>Tippen Sie den Begriff als Absatz und drücken Sie
+      <guibutton>varlistentry</guibutton>. Der Absatz wird zum
+      <code>term</code> eines Eintrags, und darunter kommt ein leerer
+      Absatz für die Erklärung herein:</para>
+    <programlisting language="xml">&lt;variablelist&gt;
+  &lt;varlistentry&gt;
+    &lt;term&gt;port&lt;/term&gt;
+    &lt;listitem&gt;
+      &lt;para&gt;&lt;/para&gt;
+    &lt;/listitem&gt;
+  &lt;/varlistentry&gt;
+&lt;/variablelist&gt;</programlisting>
+    <para>Drücken Sie im Begriff <keycap>Eingabe</keycap>, um zur
+      Erklärung weiterzugehen, und tippen Sie sie. Für den nächsten
+      Begriff drücken Sie wieder <guibutton>varlistentry</guibutton>:
+      Steht die Schreibmarke in einem Eintrag, erzeugt die Schaltfläche
+      einen neuen Eintrag dahinter und stellt die Schreibmarke in dessen
+      Begriff.</para>
+    <para>Die <keycap>Rücktaste</keycap> am Anfang eines Begriffs oder
+      die Schaltfläche <guibutton>×</guibutton> macht den Begriff wieder
+      zu einem Absatz; was über ihn gesagt war, folgt als Absätze.</para>
+  </section>
+
+  <section xml:id="blocks-tables">
+    <title>Tabellen</title>
+    <para><indexterm significance="preferred"><primary>Tabellen</primary></indexterm><guibutton>informaltable 2×3</guibutton> holt hinter dem Absatz
+      der Schreibmarke eine Tabelle mit zwei Zeilen und drei Spalten
+      herein, mit leeren Zellen und der Schreibmarke in der ersten. Es ist
+      eine CALS-Tabelle,<footnote><para>Das Tabellenmodell, das DocBook
+      von der CALS-Initiative der 1980er Jahre übernommen hat: Eine
+      Tabelle enthält ein <code>tgroup</code>, das die Zahl ihrer
+      Spalten angibt und die Tabellenzeilen
+      enthält.</para></footnote> wie DocBook sie hat, mit allem, was eine solche Tabelle braucht:</para>
+    <programlisting language="xml">&lt;informaltable&gt;
+  &lt;tgroup cols="3"&gt;
+    &lt;tbody&gt;
+      &lt;row&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;/row&gt;
+      &lt;row&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;entry/&gt;&lt;/row&gt;
+    &lt;/tbody&gt;
+  &lt;/tgroup&gt;
+&lt;/informaltable&gt;</programlisting>
+    <para>Lässt das Dokument dort, wo der Absatz steht, keine Tabelle zu
+      (der Absatz steht an einer Stelle, die nur Absätze zulässt), kommt
+      die Tabelle hinter dem herein, was den Absatz enthält. Folgt nichts
+      auf die Tabelle, wird hinter ihr ein einfacher Absatz angefügt,
+      damit Sie weiterschreiben können.</para>
+    <section xml:id="blocks-tables-keys">
+      <title>Bewegen und Tippen in einer Tabelle</title>
+      <itemizedlist>
+        <listitem>
+          <para><indexterm><primary>Tabellen</primary><secondary>Tasten</secondary></indexterm><keycap>Tab</keycap> geht zur nächsten Zelle und wählt aus,
+            was darin steht, sodass Sie es durch Tippen ersetzen.
+            <keycap>Umschalt</keycap>+<keycap>Tab</keycap> geht zurück.
+            Hinter der letzten Zelle der Tabelle erzeugt
+            <keycap>Tab</keycap> eine neue Tabellenzeile und geht hinein.
+            Um eine Tabelle zu füllen, tippen Sie und drücken
+            <keycap>Tab</keycap>.</para>
+        </listitem>
+        <listitem>
+          <para>Ein Klick trifft die Zelle, in deren Spalte er liegt, und
+            <keycap>Pfeil oben</keycap> und <keycap>Pfeil unten</keycap>
+            bleiben in der Spalte.</para>
+        </listitem>
+        <listitem>
+          <para><keycap>Eingabe</keycap> in einer Zelle erzeugt einen
+            zweiten Absatz in dieser Zelle.</para>
+        </listitem>
+        <listitem>
+          <para><indexterm><primary>Auswahl</primary><secondary>über Tabellenzellen hinweg</secondary></indexterm>Mit einer Auswahl lässt sich nicht über Zellen hinweg löschen: Was
+            von einer Zelle bis in eine andere ausgewählt ist, wird weder
+            entfernt noch überschrieben.</para>
+        </listitem>
+      </itemizedlist>
+    </section>
+    <section xml:id="blocks-tables-shape">
+      <title>Zeilen und Spalten</title>
+      <para><indexterm><primary>Tabellen</primary><secondary>Zeilen und Spalten</secondary></indexterm>Steht die Schreibmarke in einer Tabelle, zeigt die Leiste sechs
+        weitere Schaltflächen. <guibutton>row ↑</guibutton> und
+        <guibutton>row ↓</guibutton> fügen eine Tabellenzeile über oder
+        unter der Tabellenzeile der Schreibmarke hinzu.
+        <guibutton>column ←</guibutton> und <guibutton>column
+        →</guibutton> fügen links oder rechts von ihrer Spalte eine Spalte
+        hinzu, in jeder Tabellenzeile, im Tabellenkopf wie im
+        Tabellenkörper. <guibutton>row ×</guibutton> und
+        <guibutton>column ×</guibutton> entfernen die Tabellenzeile oder
+        die Spalte der Schreibmarke; mit der letzten Tabellenzeile oder
+        Spalte verschwindet die Tabelle.</para>
+      <para>Der Editor hält dabei die Buchführung einer CALS-Tabelle in
+        Ordnung: Die Zahl in <code>cols</code> folgt den Spalten, und wenn
+        die Tabelle ihre Spalten mit <code>colspec</code>-Elementen
+        beschreibt, kommt und geht mit jeder Spalte eines davon. Die einzige
+        Tabellenzeile eines Tabellenkopfs verschwindet zusammen mit dem
+        Kopf.</para>
+    </section>
+    <section xml:id="blocks-tables-not">
+      <title>Was Tabellen noch nicht haben</title>
+      <itemizedlist>
+        <listitem>
+          <para><indexterm><primary>Tabellen</primary><secondary>was sie nicht haben</secondary></indexterm>Zellen, die über mehrere Tabellenzeilen oder Spalten
+            reichen;</para>
+        </listitem>
+        <listitem>
+          <para>Spaltenbreiten;</para>
+        </listitem>
+        <listitem>
+          <para>einen Befehl für eine Tabelle mit Titel oder für eine
+            Zeile im Tabellenkopf;</para>
+        </listitem>
+        <listitem>
+          <para>eine Auswahl über Zellen hinweg, die in jeder dieser Zellen
+            entfernt wird.</para>
+        </listitem>
+      </itemizedlist>
+      <para>Noch etwas ist gut zu wissen, wenn ein Buch mit den DocBook
+        DSSSL Stylesheets 1.79 gesetzt wird und nicht mit den
+        dazy-Stylesheets: Dort hat eine leere Zelle hinter der ersten
+        Zelle einer Tabellenzeile keine Stelle auf der Seite, bis etwas
+        hineingetippt wird. Sie können nicht hineinklicken, aber
+        <keycap>Tab</keycap> geht trotzdem dorthin (<xref
+        linkend="pages-others"/>).</para>
+      <para>Für eine Zeile im Tabellenkopf gibt es keinen Befehl, aber der
+        Katalog hat sie. Führen Sie die Schreibmarke aus der Zelle heraus,
+        bis sie vor dem <code>tbody</code> steht (dreimal
+        <keycap>Alt</keycap>+<keycap>Pfeil oben</keycap> oder ein Klick
+        auf diese Stelle im Baum), und wählen Sie <code>thead</code>. Der
+        Kopf kommt so herein, wie der Dokumenttyp ihn mindestens verlangt:
+        eine Tabellenzeile mit einer Zelle. Die Schreibmarke steht in
+        dieser Zelle; über den Katalog der Stelle hinter der Zelle kommen
+        die weiteren Zellen der Tabellenzeile herein.</para>
+    </section>
+  </section>
+
+  <section xml:id="blocks-verbatim">
+    <title>Text, der seine Zeilen behält</title>
+    <para><indexterm significance="preferred"><primary>Listings</primary></indexterm><indexterm><primary>Text, der seine Zeilen behält</primary><see>Listings</see></indexterm>In einem <code>programlisting</code>, einem <code>screen</code>,
+      einem <code>literallayout</code> und einem <code>synopsis</code>
+      gehören die Zeilen dem Autor, nicht dem Stylesheet. Dort beendet
+      <keycap>Eingabe</keycap> eine Zeile wie in einer Datei und beginnt
+      kein neues Element. Jedes Leerzeichen zählt und ist ein Schritt der
+      Schreibmarke.</para>
+    <para>Ein solches Element wird über den Katalog hereingeholt. Steht
+      die Schreibmarke in einem Absatz, klicken Sie auf
+      <guibutton>insert …</guibutton> (einfügen …), tippen Sie
+      <userinput>prog</userinput> und wählen Sie
+      <code>programlisting</code> unter <guilabel>behind
+      para</guilabel> (hinter para); oder gehen Sie an die Stelle zwischen
+      zwei Elementen und tippen Sie den Namen dort. Die Schreibmarke steht
+      dann im leeren Listing.</para>
+    <para>Um ein Listing zu verlassen, gehen Sie mit
+      <keycap>Alt</keycap>+<keycap>Pfeil unten</keycap> hinaus und holen
+      den nächsten Absatz herein, indem Sie <userinput>para</userinput>
+      tippen und <keycap>Eingabe</keycap> drücken.</para>
+    <para>Die Wörter eines <code>programlisting</code>, eines
+      <code>screen</code> und eines <code>synopsis</code> werden nicht auf
+      Rechtschreibung geprüft.</para>
+  </section>
+
+  <section xml:id="blocks-footnotes">
+    <title>Fußnoten</title>
+    <para><indexterm significance="preferred"><primary>Fußnoten</primary></indexterm>Eine Fußnote ist etwas Merkwürdiges in einem Dokument: ein
+      Element mitten in einer Zeile, das ganze Absätze enthält. Auf der
+      Seite besteht sie aus zwei Dingen an zwei Stellen: einer kleinen
+      Zahl in der Zeile, dem <firstterm>Aufruf</firstterm>, und ihrem Text
+      am Fuß derselben Seite, unter einer kurzen Linie.<footnote><para>Wie
+      diese hier. Klicken Sie hinein, und Sie bearbeiten sie dort, wo sie
+      steht.</para></footnote> Sie bearbeiten eine Fußnote dort, wo Sie
+      sie lesen.</para>
+    <variablelist>
+      <varlistentry>
+        <term>In einer Fußnote tippen</term>
+        <listitem>
+          <para>Klicken Sie in den Text am Fuß der Seite. Die Schreibmarke
+            steht im Absatz der Fußnote, der Pfad endet mit
+            <computeroutput>footnote › para</computeroutput>, und alles
+            geht wie in jedem Absatz: <keycap>Eingabe</keycap> erzeugt
+            einen zweiten Absatz in der Fußnote, und Auszeichnungen und
+            Elemente in der Zeile legen Sie an wie anderswo.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Pfeiltasten</term>
+        <listitem>
+          <para>Die Pfeiltasten richten sich nach dem Dokument, nicht
+            nach der Seite.
+            <keycap>Pfeil rechts</keycap> am Aufruf verlässt die Zeile,
+            geht hinunter in die Fußnote, durch ihren Text und von ihrem
+            Ende wieder hinauf in die Zeile hinter dem Aufruf.
+            <keycap>Pfeil links</keycap> tut dasselbe in der anderen
+            Richtung. So springt die Schreibmarke auf der Seite, während
+            sie im Text einen Schritt geht. Unterwegs ruht sie einmal vor
+            dem Absatz der Fußnote und einmal dahinter, wie zwischen zwei
+            beliebigen Elementen. <keycap>Pfeil oben</keycap> und
+            <keycap>Pfeil unten</keycap> gehen nicht aus dem Text in die
+            Fußnoten darunter: Von der letzten Zeile des Texts einer Seite
+            geht es eine Zeile abwärts in die erste Zeile des Texts der
+            nächsten Seite. Aus einer Fußnote heraus gehen sie, wie das
+            Dokument weitergeht: von der ersten Zeile der Fußnote hinauf
+            zu der Zeile, die sie aufruft, von ihrer letzten Zeile
+            hinunter zu der Zeile unter der aufrufenden.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Hinter dem Aufruf</term>
+        <listitem>
+          <para>Was Sie unmittelbar hinter der kleinen Zahl tippen, ist
+            Text der Zeile, nicht der Fußnote. Um eine Fußnote zu
+            ergänzen, gehen Sie in sie hinein.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Eine neue Fußnote</term>
+        <listitem>
+          <para>Stellen Sie die Schreibmarke dorthin, wo der Aufruf stehen
+            soll, klicken Sie auf <guibutton>insert …</guibutton> und
+            wählen Sie <code>footnote</code>. Die Fußnote kommt mit ihrem
+            Absatz herein, die Zahl erscheint in der Zeile, und die
+            Schreibmarke steht am Fuß der Seite, bereit für den Text. Die
+            Zahlen der Fußnoten dahinter ziehen nach, wenn Ihre Hand ruht
+            (<xref linkend="pages-pause"/>). Wird die Fußnote
+            zurückgenommen und dann wiederhergestellt, ist sie mit ihrem
+            Text wieder da, und die Schreibmarke bleibt in der Zeile, die
+            die Fußnote aufruft.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Auswählen, kopieren, entfernen</term>
+        <listitem>
+          <para>Eine Auswahl, die über einen Aufruf läuft, nimmt die
+            Fußnote mit, und die Fußnote wird dann am Fuß ihrer Seite als
+            ausgewählt gezeigt; beim Kopieren oder Ausschneiden geht sie
+            mit. Um eine Fußnote allein zu entfernen, wählen Sie sie als
+            Element aus und drücken die <keycap>Rücktaste</keycap>: Öffnen
+            Sie im Baum die Zeile des Absatzes, der sie aufruft, und
+            doppelklicken Sie auf die Zeile der Fußnote, oder wählen Sie
+            <guimenuitem>delete</guimenuitem> (löschen) aus dem Menü
+            dieser Zeile.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Eine Fußnote, die für den Fuß ihrer Seite zu lang ist, geht am
+      Fuß der nächsten weiter, und ihr Rahmen wird auf beiden gezeichnet.
+      Eine Zeile, die auf die nächste Seite rückt, nimmt ihre Fußnote
+      mit.</para>
+    <para>All das gilt, wenn das Stylesheet Fußnoten an den Fuß der Seite
+      setzt, wie es die dazy-Stylesheets für DocBook tun. Ein Stylesheet
+      kann sie anderswo setzen, zum Beispiel hinter dem Kapitel
+      (<xref linkend="parameters-footnotes"/>); dann werden sie
+      bearbeitet, wo sie stehen. Setzt ein Stylesheet für eine Fußnote gar
+      keinen Text, steht der Text im Dokument und nicht auf der
+      Seite; der Baum zeigt ihn, und die Pfeiltasten gehen durch ihn
+      hindurch, ohne dass es zu sehen ist (<xref linkend="pages-others"/>).</para>
+  </section>
+
+  <section xml:id="blocks-other">
+    <title>Alles andere</title>
+    <para><indexterm><primary>Anmerkungen und Warnungen</primary></indexterm><indexterm><primary>Merkkästen</primary><see>Anmerkungen und Warnungen</see></indexterm>Anmerkungen und Warnungen, Beispiele, Blockzitate,
+      Schrittfolgen: DocBook hat viele weitere Elemente, die zwischen
+      Absätzen stehen, und die Leiste hat keine Schaltfläche für sie. Sie
+      kommen über den Katalog herein (<xref
+      linkend="elements-catalogue"/> und <xref
+      linkend="structure-insert"/>), oder sie werden um Absätze gelegt,
+      die schon da sind (<xref linkend="structure-wrap"/>). Soll ein
+      Absatz, den Sie geschrieben haben, nun ein <code>note</code> sein,
+      wählen Sie ihn als Element aus und wählen Sie dann
+      <code>note</code> in der Karte unter der Schreibmarke.</para>
+  </section>
+</chapter>

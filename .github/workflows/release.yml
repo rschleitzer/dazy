@@ -1,5 +1,6 @@
 # dazy, ready to use with nothing built: the application for six systems,
-# the editor for a web page, and the three books. Dispatch by hand:
+# the editor for a web page, and the three books, in English and in every
+# other language the tree has them in. Dispatch by hand:
 #
 #   gh workflow run release                      # build and check
 #   gh workflow run release -f publish=true      # ... and lay it all out as a GitHub release
@@ -19,6 +20,9 @@
 #   dazy-<day>-<commit>-install.pdf              The dazy Book, its three
 #   dazy-<day>-<commit>-user.pdf                 books: Installation, the
 #   dazy-<day>-<commit>-developer.pdf            User's Guide, the Developer's Guide
+#   dazy-<day>-<commit>-install.de.pdf           the same books in German, where
+#   dazy-<day>-<commit>-user.de.pdf              the tree has book/dazy-book.de.xml
+#   dazy-<day>-<commit>-developer.de.pdf         (and so for any other language)
 # each with its checksum beside it. install.sh and install.ps1 of this
 # repository take the application from the release GitHub calls the latest.
 #
@@ -31,19 +35,25 @@
 #            tools/pins names (and the package pdf at its), runs the
 #            package's tests and the editor's under node against it, packs
 #            the web archive, and sets the three books with the dazzle of
-#            that commit. On Linux: such a machine is soonest to be had, and
-#            the books are then set in fonts anyone may hand on (Liberation,
-#            with DejaVu for a character those have not).
+#            that commit -- once for each language the tree has them in. On
+#            Linux: such a machine is soonest to be had, and the books are
+#            then set in fonts anyone may hand on (Liberation, with DejaVu
+#            for a character those have not). This machine has no patterns
+#            to part words by: the books of another language than English
+#            are set without (tools/release.sh says so in a line, and
+#            RELEASE_BOOK_PATTERNS is what would name some).
 #   program  six machines build the program for their system, lay that page
 #            beside it, pack the archive, unpack it and run tests/app.sh
 #            against what was unpacked. Linux builds in a container of the
 #            oldest system promised.
 #   fresh    six machines that have built nothing: the installer of this
 #            repository takes the archive, and tests/fresh.mjs goes from
-#            the installed command to a sentence saved in a book -- under
-#            node, which every runner has; then the installer removes it
-#            again. On Linux the installer runs once more in a container
-#            of the oldest system promised: the program starts there.
+#            the installed command to a sentence saved in a book, with the
+#            handbooks asked for in every language the archive has them in
+#            -- under node, which every runner has; then the installer
+#            removes it again. On Linux the installer runs once more in a
+#            container of the oldest system promised: the program starts
+#            there.
 #   publish  with `publish`: the release <day>-<commit>, a prerelease until
 #            every file hangs on it; then the workflow `pages` is started,
 #            which lays the books of this release beside the pages to try
@@ -623,6 +633,17 @@ jobs:
             for one in "dazy-$tag-web.zip" "dazy-$tag-install.pdf" "dazy-$tag-user.pdf" "dazy-$tag-developer.pdf"; do
               taken "$one" || { echo "$one or its checksum is missing"; exit 1; }
             done
+            # the same books in another language, where the page's machine
+            # set them (tools/release.sh: for every set the tree has): the
+            # BOOKS are named here one by one, the languages are found --
+            # dazy-<release>-user.de.pdf
+            for book in install user developer; do
+              for file in "dist/dazy-$tag-$book".*.pdf; do
+                [ -f "$file" ] || continue
+                taken "$(basename "$file")" || { echo "$(basename "$file") or its checksum is missing"; exit 1; }
+                echo "$(basename "$file"): a book in another language"
+              done
+            done
             ls up | grep -q -E "^dazy-$tag-(darwin|linux|windows)-" || { echo "no application was built and proved: nothing is laid out"; exit 1; }
           fi
           [ -n "$(ls up)" ] || { echo "nothing to lay out"; exit 1; }
@@ -663,6 +684,16 @@ jobs:
             echo "**\`dazy-$tag-web.zip\`** -- the editor for a web page, ready to be served: the core (\`core.wasm\`, \`core.mjs\`), the editor's modules, and beside them the engine they were built against (\`engine.wasm\`, \`engine.mjs\`, \`pages.mjs\`, \`wasi.mjs\`, \`library.mjs\`, \`dazzle.wasm\` with \`run.mjs\`) and the language server for DSSSL (\`dssslls.wasm\`, \`dssslls.mjs\`). The files lie where they lay in the releases before."
             echo
             echo "**The dazy Book**, its three books, each set by the engine of this release on Linux, in the Liberation fonts: \`dazy-$tag-install.pdf\` -- Installation: getting dazy onto a machine and keeping it working; \`dazy-$tag-user.pdf\` -- the User's Guide: the manual; \`dazy-$tag-developer.pdf\` -- the Developer's Guide: how dazy is made, for whoever changes it."
+            # (the books in another language, from what hangs on the release)
+            for language in $(sed -E -n "s/^dazy-$tag-(install|user|developer)\.([a-z]+)\.pdf$/\2/p" hanging | sort -u); do
+              files=""
+              for book in install user developer; do
+                ! grep -q -x "dazy-$tag-$book.$language.pdf" hanging || files="$files${files:+, }\`dazy-$tag-$book.$language.pdf\`"
+              done
+              case "$language" in de) said="in German (Das dazy-Buch)" ;; *) said="in the language \`$language\`" ;; esac
+              echo
+              echo "**The same books $said**: $files. Set as the English ones are, and without a word parted at the end of a line: the machine they are set on has no patterns for the language."
+            done
             echo
             echo "Built by the release workflow from:"
             echo

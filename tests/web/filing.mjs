@@ -10,7 +10,8 @@
 // filed alike, three levels, references, a range -- is set by the engine
 // with dazy.dsl, once filed by letters and once with the signs first, and
 // the lines of its index, read from the pages, are the lines said here in
-// their order. Then a book with every case of what is wrong with an
+// their order. A book that says it is German the same: its letters with
+// two dots under their plain letters, the sharp s as two s. Then a book with every case of what is wrong with an
 // index: the measures said here are those expected, and tools/index.py
 // says the same of the file, line for line (SKIPPED by name without a
 // python3). And what answers to something typed. And where the words of
@@ -49,7 +50,10 @@ const encoder = new TextEncoder();
   const k = (text, by_letters = true) => filing_key(text, by_letters);
   check(k('-a').head === 'A' && k('-a').signs.join() === '13' && k('-a').places.join() === String(k('a').places[0]), `"-a" is filed under A, its sign kept apart: ${JSON.stringify(k('-a'))}`);
   check(k('-a', false).head === '' && k('-a', false).places[0] < 0, 'with the signs first it is headed as a sign');
-  check(k('42 fathoms').head === '0' && k('+').head === '' && k('\u00E9t\u00E9').head === 'E' && k('\u00DFa').head === '0', 'a digit, a sign alone, a letter with a mark: their heads');
+  check(k('42 fathoms').head === '0' && k('+').head === '' && k('\u00E9t\u00E9').head === 'E' && k('\u00DFa').head === 'S' && k('\u00C4nderung').head === 'A' && k('\u00D6l').head === 'O' && k('\u00DCberschrift').head === 'U', 'a digit, a sign alone, a letter with a mark, the sharp s: their heads');
+  // (as a German dictionary files: a letter with two dots as its plain letter, the sharp s as two s)
+  check(k('Fu\u00DF').places.join() === k('Fuss').places.join() && keys_compared(k('Fusion'), k('Fu\u00DF')) < 0 && keys_compared(k('Masse'), k('Ma\u00DFe')) < 0 && keys_compared(k('Ma\u00DFe'), k('Mast')) < 0 && keys_compared(k('\u00C4nderung'), k('Anhang')) < 0 && keys_compared(k('Ofen'), k('\u00D6l')) < 0 && keys_compared(k('\u00DCberschrift'), k('Ufer')) < 0,
+    `the sharp s is filed as two s, and behind them where nothing else tells apart: ${JSON.stringify(k('Fu\u00DF'))}`);
   check(keys_compared(k('a'), k('\u00E4')) < 0 && keys_compared(k('\u00E4'), k('b')) < 0 && keys_compared(k('a'), k('A')) < 0 && keys_compared(k('A'), k('ab')) < 0, 'the plain letter before the one with a mark, small before capital, both before the next letter');
   check(keys_compared(k('color'), k('color:')) < 0 && keys_compared(k('enter()'), k('Enter')) < 0, 'the signs tell apart what is the same but for them, after the capitals');
   check(k('  a b').places.length === 3 && k('\u03C9').head === '\u03C9' && k('\u03C9').places[0] === 9999, 'a space before the first letter is no place; a letter of no alphabet written here is behind them all');
@@ -77,8 +81,15 @@ const filed = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE book SYSTEM "da
   + '<indexterm><primary>  spaced   out </primary></indexterm>'
   + term('<function>element</function>\n  (flow object class)') + term('<function>element</function>') + term('<keycap>Tab</keycap>') + two('keys', '<keycap>Tab</keycap> in a <tag class="element">table</tag>')
   + '</para></chapter>\n<index/>\n</book>\n';
+// a book that says it is German: its index is headed by the word of that
+// language, and filed as a German dictionary files
+const GERMAN_TERMS = ['Ufer', 'Ma\u00DFe', 'Fu\u00DFnote', '\u00C4pfel', 'Mast', '\u00D6l', 'Anhang', 'Fu\u00DF', 'Z\u00E4hler', 'Masse', '\u00C4nderung', 'Fusion', 'Apfel', 'Ofen', '\u00DCberschrift', 'Stra\u00DFe', '\u00E4rgern'];
+const GERMAN_INDEX = ['A', '\u00C4nderung', 'Anhang', 'Apfel', '\u00C4pfel', '\u00E4rgern', 'F', 'Fusion', 'Fu\u00DF', 'Fu\u00DFnote', 'M', 'Masse', 'Ma\u00DFe', 'Mast', 'O', 'Ofen', '\u00D6l', 'S', 'Stra\u00DFe', 'U', '\u00DCberschrift', 'Ufer', 'Z', 'Z\u00E4hler'];
+const german = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE book SYSTEM "dazy.dtd">\n'
+  + '<book xmlns="http://docbook.org/ns/docbook" version="5.2" xml:lang="de"><title>Abgelegt</title>\n'
+  + '<chapter><title>Eins</title><para>Text' + GERMAN_TERMS.map(text => term(text)).join('') + '</para></chapter>\n<index/>\n</book>\n';
 
-const files = { '/work/dazy.dtd': readFileSync(join(docbook, 'dazy.dtd')), '/work/xml.dcl': readFileSync(join(docbook, 'xml.dcl')), '/work/filed.xml': encoder.encode(filed) };
+const files = { '/work/dazy.dtd': readFileSync(join(docbook, 'dazy.dtd')), '/work/xml.dcl': readFileSync(join(docbook, 'xml.dcl')), '/work/filed.xml': encoder.encode(filed), '/work/german.xml': encoder.encode(german) };
 for (const name of readdirSync(join(docbook, 'dsssl'))) if (name.endsWith('.dsl')) files['/work/dsssl/' + name] = readFileSync(join(docbook, 'dsssl', name));
 const core = new Core(await WebAssembly.compile(readFileSync(join(core_dir, 'core.wasm'))), { cwd: '/work', files: new core_wasi.MemoryFiles(files) });
 const engine_files = new engine_wasi.MemoryFiles(files);
@@ -108,12 +119,13 @@ check(read[7].primary.sortas === 'tide' && read[18].see === 'tides' && read[21].
 check(term_of('<indexterm id="x" class="startofrange" zone="a  b"><primary>p</primary></indexterm>', 'id').id === 'x' && term_of('<indexterm zone="a  b"/>').zone.join() === 'a,b', 'a term of an older DocBook is named by id; a zone is its names');
 
 // the lines of the index as the pages have them, column by column, without their blanks
-async function set(...defined) {
-  const { status, stderr } = await engine.run(['-t', 'canvas', '--origins', '-o', 'filed.json', ...(defined.length ? ['-V', defined.map(d => `(define ${d})`).join(' ')] : []), '-d', 'dsssl/dazy.dsl', 'xml.dcl', 'filed.xml']);
+const set = (...defined) => set_of('filed.xml', 'Index', defined);
+async function set_of(document, heading, defined) {
+  const { status, stderr } = await engine.run(['-t', 'canvas', '--origins', '-o', 'filed.json', ...(defined.length ? ['-V', defined.map(d => `(define ${d})`).join(' ')] : []), '-d', 'dsssl/dazy.dsl', 'xml.dcl', document]);
   if (status !== 0 || stderr) { console.log(`dazy-filing: FAIL -- the engine did not set the book: status ${status}\n${stderr.split('\n').slice(0, 6).join('\n')}`); process.exit(1); }
   const pages = JSON.parse(engine_files.text('/work/filed.json')).pages, bare = text => text.replace(/[ \u00a0]/g, '');
   const texts = page => page.ops.filter(op => op[0] === 'text');
-  const from = pages.findIndex(page => texts(page).some(op => op[6] === 'Index' && op[4] > 15000));
+  const from = pages.findIndex(page => texts(page).some(op => op[6] === heading && op[4] > 15000));
   if (from < 0) return [];
   const out = [], middle = 210 / 25.4 * 72000 / 2;
   for (const page of pages.slice(from)) {
@@ -123,7 +135,7 @@ async function set(...defined) {
       for (const top of [...by_top.keys()].sort((a, b) => a - b)) out.push(bare(by_top.get(top).sort((a, b) => a[1] - b[1]).map(op => op[6]).join('')));
     }
   }
-  return out.filter(line => line !== 'Index');
+  return out.filter(line => line !== heading);
 }
 // ... and as they are said here: a heading where a letter begins, and of
 // every line its text; what stands behind it on the page is numbers of
@@ -136,10 +148,7 @@ function said(index) {
   }
   return out;
 }
-for (const by_letters of [true, false]) {
-  const on_pages = await set(...(by_letters ? [] : ['%index-file-by-letters% #f']));
-  const here = said(index_of(read, { by_letters }));
-  const how = by_letters ? 'by letters' : 'with the signs first';
+function held(on_pages, here, how) {
   check(on_pages.length === here.length, `filed ${how}: ${on_pages.length} lines on the pages, ${here.length} said here\n  pages: ${on_pages.join(' | ')}\n  here:  ${here.map(l => l.text).join(' | ')}`);
   let same = on_pages.length === here.length;
   for (let i = 0; same && i < here.length; i++) {
@@ -149,6 +158,22 @@ for (const by_letters of [true, false]) {
     if (rest === null || !new RegExp(`^${tail}$`).test(rest)) { same = false; check(false, `filed ${how}, line ${i + 1}: the pages say "${line}", here it is "${want.text}" with ${want.places} places${want.refers.length ? ' and ' + want.refers.join(';') : ''}`); }
   }
   check(same, `filed ${how}: the lines of the index on the pages are those said here, in their order`);
+}
+for (const by_letters of [true, false]) {
+  const on_pages = await set(...(by_letters ? [] : ['%index-file-by-letters% #f']));
+  held(on_pages, said(index_of(read, { by_letters })), by_letters ? 'by letters' : 'with the signs first');
+}
+// the German book: the order written out here, said here, and on the pages
+const german_core = new Core(await WebAssembly.compile(readFileSync(join(core_dir, 'core.wasm'))), { cwd: '/work', files: new core_wasi.MemoryFiles(files) });
+{
+  const german_opened = await german_core.open('german.xml', { declaration: 'xml.dcl' });
+  if (german_opened.status !== 0) { console.log(`dazy-filing: FAIL -- the German book is not opened: status ${german_opened.status}\n${german_opened.messages}`); process.exit(1); }
+}
+const german_read = await new Terms({ core: german_core, verbatim: new Set() }).read();
+{
+  const here = said(index_of(german_read));
+  check(JSON.stringify(here.map(l => l.text)) === JSON.stringify(GERMAN_INDEX), `a German index: a letter with two dots under its plain letter, the sharp s as two s\n  here:   ${here.map(l => l.text).join(' | ')}\n  wanted: ${GERMAN_INDEX.join(' | ')}`);
+  held(await set_of('german.xml', 'Stichwortverzeichnis', []), here, 'as German');
 }
 {
   const lines = index_lines(index_of(read));
@@ -226,11 +251,16 @@ const WANT = [
       writeFileSync(join(work, 'measured.xml'), measured);
       writeFileSync(join(work, 'measured-part.xml'), measured_part);
       writeFileSync(join(work, 'filed.xml'), filed);
+      writeFileSync(join(work, 'german.xml'), german);
       const run = (...args) => { const done = spawnSync(python, ['-I', tool, ...args], { encoding: 'utf8' }); return done.status === 0 ? done.stdout.replace(/\n$/, '').split('\n') : [`status ${done.status}: ${done.stderr}`]; };
       const by_tool = run('--wrong', join(work, 'measured.xml'));
       check(JSON.stringify(by_tool) === JSON.stringify(wrong), `tools/index.py says what is wrong as it is said here:\n  tool: ${by_tool.join(' | ')}\n  here: ${wrong.join(' | ')}`);
       // (a directory: the part is read where the book names it, once)
       check(JSON.stringify(run('--index', work).slice(0, index.lines.length)) !== '' && JSON.stringify(run('--wrong', join(work, 'measured.xml'), join(work, 'measured-part.xml'))) === JSON.stringify(wrong), 'a file a document names as its entity is read there, once');
+      {
+        const here = index_lines(index_of(german_read)), there = run('--index', join(work, 'german.xml'));
+        check(JSON.stringify(here) === JSON.stringify(there) && there.length === GERMAN_TERMS.length, `tools/index.py files a German index as it is filed here:\n  tool: ${there.join(' | ')}\n  here: ${here.join(' | ')}`);
+      }
       for (const by_letters of [true, false]) {
         const here = index_lines(index_of(read, { by_letters })), there = run('--index', ...(by_letters ? [] : ['--by-signs']), join(work, 'filed.xml'));
         check(JSON.stringify(here) === JSON.stringify(there), `tools/index.py files as it is filed here (${by_letters ? 'by letters' : 'with the signs first'}):\n  tool: ${there.join(' | ')}\n  here: ${here.join(' | ')}`);
@@ -342,4 +372,4 @@ const WANT = [
 }
 
 if (failed) { console.log(`dazy-filing: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-filing: PASS (${checks} checks: the index said without a page is the index the stylesheets set, line for line, filed by letters and with the signs first; nine kinds of what is wrong with an index, the markup of a line that its terms do not write alike among them, the same from tools/index.py; what answers to something typed; the forms of a word, a notion, a name and a line under a primary found in a text, and the places of an entry without a term of it in a book with every case -- ranges, a zone, a footnote, a listing, what is said about the book --, the same from tools/index.py --where)`);
+console.log(`dazy-filing: PASS (${checks} checks: the index said without a page is the index the stylesheets set, line for line, filed by letters and with the signs first, and a German book's as a German dictionary files; nine kinds of what is wrong with an index, the markup of a line that its terms do not write alike among them, the same from tools/index.py; what answers to something typed; the forms of a word, a notion, a name and a line under a primary found in a text, and the places of an entry without a term of it in a book with every case -- ranges, a zone, a footnote, a listing, what is said about the book --, the same from tools/index.py --where)`);

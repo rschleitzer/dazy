@@ -27,6 +27,16 @@
         listings, tables, the parameters that divide a document
         otherwise, and the index filed as print files it.
 
+    htmlpages.py alternates <engine> <html.dsl> <xml.dcl> <work>
+        The switch from a page to the same page in another language
+        (%html-alternates%): a book in two languages, the second without
+        one chapter of the first, each set with the other named -- every
+        page leads to the same page of the other language and to none
+        that is not there, the list of the pages a document says of
+        itself (%html-pages-list%) is the pages it has, and without the
+        parameter a page is byte for byte the page with it less the two
+        lines of the switch.
+
 Needs python3 and nothing else."""
 import os
 import re
@@ -1609,6 +1619,130 @@ def do_core(engine, sheet, dcl, core, more, work):
     return 0
 
 
+# A book for the switch between languages: three chapters and index terms
+# (an index page is made for it), {lang} its language; {third} is the
+# third chapter, which the second language has not.
+ALTERNATE = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE book SYSTEM "dazy.dtd">
+<book xmlns="http://docbook.org/ns/docbook" version="5.2" xml:id="harbour" xml:lang="{lang}"><title>{title}</title>
+<chapter xml:id="one"><title>{one}</title><para>Text<indexterm><primary>tide</primary></indexterm>.</para></chapter>
+<chapter xml:id="two"><title>{two}</title><para>Text<indexterm><primary>mole</primary></indexterm>.</para></chapter>
+{third}</book>
+"""
+THIRD = '<chapter xml:id="three"><title>Three</title><para>Text.</para></chapter>\n'
+
+
+def do_alternates(engine, sheet, dcl, work):
+    failed = []
+    checks = 0
+
+    def check(held, text):
+        nonlocal checks
+        checks += 1
+        if not held:
+            failed.append(text)
+
+    os.makedirs(work, exist_ok=True)
+    with open(os.path.join(os.path.dirname(dcl), "dazy.dtd"), "rb") as f, open(os.path.join(work, "dazy.dtd"), "wb") as g:
+        g.write(f.read())
+    documents = {"en": ALTERNATE.format(lang="en", title="The Harbour", one="One", two="Two", third=THIRD),
+                 "de": ALTERNATE.format(lang="de", title="Der Hafen", one="Eins", two="Zwei", third="")}
+    paths = {}
+    for language, text in documents.items():
+        paths[language] = os.path.join(work, f"alternate-{language}.xml")
+        with open(paths[language], "w", encoding="utf-8") as out:
+            out.write(text)
+    made = '(define %html-generated-index% "genindex")'
+
+    def switch(page):
+        """What leads from a page to other languages: in its text, and in its head."""
+        nav = page.first("nav", "languages")
+        return ([(a.get("hreflang"), a.get("lang"), a.get("href"), a.said(), a.get("rel")) for a in nav.all("a")] if nav else [],
+                [(n.get("hreflang"), n.get("href"), n.get("title")) for n in page.all("link") if n.get("rel") == "alternate"])
+
+    # the pages each document says it has: the list, against the pages written
+    lists = {}
+    for language in documents:
+        plain = os.path.join(work, f"plain-{language}")
+        said = [set_html(engine, sheet, dcl, paths[language], plain, (made,)),
+                set_html(engine, sheet, dcl, paths[language], os.path.join(work, "lists"), (made, f'(define %html-pages-list% "{language}")'))]
+        check(not any(said), f"the book in {language}, and the list of its pages: {said}")
+        if any(said):
+            continue
+        with open(os.path.join(work, "lists", language), encoding="utf-8") as f:
+            lists[language] = f.read().split("\n")
+        check(lists[language][-1] == "" and sorted(lists[language][:-1]) == sorted(name for name in os.listdir(plain) if name.endswith(".html")),
+              f"%html-pages-list%: the list of the pages of the book in {language} is the pages it has, a line each: {lists[language]}")
+        lists[language] = lists[language][:-1]
+        check(os.listdir(os.path.join(work, "lists")).count(language) == 1 and not any(name.endswith((".html", ".css", ".js")) for name in os.listdir(os.path.join(work, "lists"))),
+              "%html-pages-list%: nothing is written but the list")
+    if len(lists) == 2:
+        check(lists["en"] == ["index.html", "one.html", "two.html", "three.html", "genindex.html"] and lists["de"] == ["index.html", "one.html", "two.html", "genindex.html"],
+              f"the pages are listed in the order a reader goes through them, the index page that is made last: {lists}")
+        both = os.path.join(work, "both")
+        there = lambda language: "'(" + " ".join(f'"{name}"' for name in lists[language]) + ")"
+        said = [set_html(engine, sheet, dcl, paths["en"], both, (made, f'(define %html-alternates% (list (list "de" "de/" {there("de")})))')),
+                set_html(engine, sheet, dcl, paths["de"], os.path.join(both, "de"), (made, f'(define %html-alternates% (list (list "en" "../" {there("en")})))'))]
+        check(not any(said), f"the two books, each with the other named: {said}")
+        if not any(said):
+            pages, faults = read_directory(both)
+            check(not faults and len(pages) == 9, f"both languages in their directories, every link to a file that is there: {sorted(pages)} {faults[:2]}")
+            for name in ("index.html", "one.html", "two.html", "genindex.html"):
+                check(switch(pages[name]) == ([("de", "de", "de/" + name, "Deutsch", "alternate")], [("de", "de/" + name, "Deutsch")]),
+                      f"{name}: the switch leads to the same page in German, by the name the language has in itself, in the text and in the head: {switch(pages[name])}")
+                check(switch(pages["de/" + name]) == ([("en", "en", "../" + name, "English", "alternate")], [("en", "../" + name, "English")]),
+                      f"de/{name}: the switch leads back to the same page in English: {switch(pages['de/' + name])}")
+            check(switch(pages["three.html"]) == ([], []) and b"alternate" not in open(os.path.join(both, "three.html"), "rb").read(),
+                  f"a page the other language has not has no switch: {switch(pages['three.html'])}")
+            top = pages["one.html"].first("header", "page-top")
+            order = [e.tag if e.tag != "nav" else "nav." + (e.get("class") or "") for e in top.elements()]
+            check(order[-2:] == ["nav.page-steps", "nav.languages"] and pages["one.html"].first("nav", "languages").get("aria-label") == "Languages"
+                  and pages["de/one.html"].first("nav", "languages").get("aria-label") == "Sprachen",
+                  f"the switch stands at the head of the page behind the way to the pages around it, named in the language of the page: {order}")
+            # without the parameter: the same bytes less the two lines of the switch
+            for language, directory in (("en", both), ("de", os.path.join(both, "de"))):
+                differ = []
+                for name in lists[language]:
+                    with open(os.path.join(directory, name), "rb") as f:
+                        lines = f.read().split(b"\n")
+                    with open(os.path.join(work, f"plain-{language}", name), "rb") as f:
+                        plain = f.read().split(b"\n")
+                    less = [line for line in lines if not (line.startswith(b'<link rel="alternate" ') or line.startswith(b'<nav class="languages" '))]
+                    has = name != "three.html"
+                    if less != plain or len(lines) - len(less) != (2 if has else 0):
+                        differ.append(name)
+                check(not differ, f"without %html-alternates% a page of the book in {language} is byte for byte the page with it less the two lines of the switch: {differ}")
+        # every page there (#t); a language the stylesheets have no words of; pages with another suffix in the same directory
+        out = os.path.join(work, "all")
+        said = set_html(engine, sheet, dcl, paths["en"], out, (made, '(define %html-alternates% (list (list "de-AT" "https://example.org/de/" #t) (list "xx" "" #t ".xx")))'))
+        check(not said, f"two other languages: {said}")
+        if not said:
+            page = read_page(os.path.join(out, "three.html"))
+            check(switch(page)[0] == [("de-AT", "de-AT", "https://example.org/de/three.html", "Deutsch", "alternate"), ("xx", "xx", "three.xx.html", "xx", "alternate")],
+                  f"#t: every page is there; an address is taken as it is; a language without words is said as it is written; a fourth thing is the suffix of the pages there: {switch(page)[0]}")
+    # a set whose books have directories: the address goes the way up first
+    with open(os.path.join(work, "alternate-set.xml"), "w", encoding="utf-8") as out:
+        out.write(SET.replace('<mediaobject><imageobject><imagedata fileref="fig/berg.svg"/></imageobject></mediaobject>\n', ""))
+    out = os.path.join(work, "set")
+    said = [set_html(engine, sheet, dcl, os.path.join(work, "alternate-set.xml"), out, ('(define %html-alternates% (list (list "de" "de/" (quote ("index.html" "north/index.html")))))',)),
+            set_html(engine, sheet, dcl, os.path.join(work, "alternate-set.xml"), os.path.join(work, "lists"), ('(define %html-pages-list% "set")',))]
+    check(not any(said), f"a set with the switch: {said}")
+    if not any(said):
+        pages = {name: read_page(os.path.join(out, name)) for name in ("index.html", "north/index.html", "south/index.html")}
+        check([switch(pages[name])[0] for name in pages] == [[("de", "de", "de/index.html", "Deutsch", "alternate")], [("de", "de", "../de/north/index.html", "Deutsch", "alternate")], []],
+              f"a set: the page of a book in its directory leads up and then to the same directory there, and a book the other language has not has no switch: {[switch(pages[name])[0] for name in pages]}")
+        with open(os.path.join(work, "lists", "set"), encoding="utf-8") as f:
+            listed = f.read().split("\n")[:-1]
+        written_pages = sorted(os.path.relpath(os.path.join(at, name), out).replace(os.sep, "/") for at, _, names in os.walk(out) for name in names if name.endswith(".html"))
+        check(sorted(listed) == written_pages and "north/index.html" in listed, f"the list of the pages of a set names each with the directory of its book: {listed}")
+    if failed:
+        for line in failed:
+            print(line)
+        return 1
+    print(f"{checks} things asked of the switch between languages and held: a book in two languages, the second without a chapter of the first -- every page leads to the same page of the other language, in its text and in its head, by the name the language has in itself; a page the other has not leads nowhere; the list of its pages a document says is the pages it has; without the parameter a page is the same bytes less the two lines of the switch; a set whose books have directories")
+    return 0
+
+
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "read":
         sys.exit(do_read(sys.argv[2], "--pictures" in sys.argv[3:]))
@@ -1620,5 +1754,7 @@ if __name__ == "__main__":
         sys.exit(do_documents(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6:]))
     if len(sys.argv) == 8 and sys.argv[1] == "core":
         sys.exit(do_core(*sys.argv[2:]))
+    if len(sys.argv) == 6 and sys.argv[1] == "alternates":
+        sys.exit(do_alternates(*sys.argv[2:]))
     sys.stderr.write(__doc__)
     sys.exit(2)

@@ -133,6 +133,10 @@ for _place, _group in enumerate(ALPHABET):
     for _among, _pair in enumerate(_group):
         for _c in {_pair[0], _pair[-1]}:
             CHARACTERS[_c] = (_place, _among, _pair[0], _pair[-1], _group[0][0])
+# the letters that are filed as their plain letter TWICE: the German sharp
+# s is 'ss', as a German dictionary files it (the stylesheet's
+# %index-doubled%)
+DOUBLED = '\u00DF'
 SIGNS = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~'
 
 
@@ -151,6 +155,10 @@ def filing_key(text, by_letters=True):
             if by_letters and not places:
                 continue
             places.append(known[0]); among.append(0); cases.append(0)
+        elif known and c in DOUBLED:
+            places += [known[0], known[0]]; among += [known[1], 0]; cases += [0, 0]
+            if head is None:
+                head = CHARACTERS[known[4]][3]
         elif known:
             places.append(known[0]); among.append(known[1])
             cases.append(1 if c == known[3] and c != known[2] else 0)

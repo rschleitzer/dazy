@@ -1,0 +1,575 @@
+<chapter xml:id="dev-dtd">
+  <title>Der Dokumenttyp von DocBook</title>
+  <para><indexterm significance="preferred"><primary><filename>docbook/dazy.dtd</filename></primary></indexterm>Der Editor fragt einen Dokumenttyp, was an einer Stelle
+    hereinkommen darf, und die Satzmaschine liest ein Dokument mit seinem
+    Dokumenttyp, bevor sie eine Seite setzt. Beide lesen eine DTD, und
+    DocBook 5.2 ist durch ein RELAX-NG-Schema definiert: Eine DTD ist
+    dafür nicht veröffentlicht. <filename>docbook/dazy.dtd</filename>
+    ist DocBook 5.2.1, als DTD geschrieben, mit 390 Elementen von DocBook
+    und 22 von MathML. Dieses Kapitel beschreibt, wie die Datei geschrieben
+    ist, wie sie an dem Schema geprüft wird, dem sie folgt, was aus ihr
+    erzeugt wird und was zu ihr gehört: die Liste der Namen, die die
+    Stylesheets lesen, die Hinweise, die sagen, wofür die Elemente von
+    DocBook da sind, und die Griffe, über die die Befehle der Anwendung
+    diese Elemente finden.</para>
+  <para>Was der Dokumenttyp zulässt und was er nicht zulassen kann, steht
+    für seine Benutzer in <filename>docbook/README.md</filename>, und wie
+    ein Buch zu ihm kommt, in <xref linkend="outfit-what"/>. Dieses
+    Kapitel ist für alle, die ihn ändern.</para>
+
+  <section xml:id="dev-dtd-made">
+    <title>Wie die Datei geschrieben ist</title>
+    <para><indexterm><primary>Dokumenttyp von DocBook</primary><secondary>wie er geschrieben ist</secondary></indexterm>Die Datei ist von Hand geschrieben. Sie ging aus der DTD hervor,
+      die für DocBook 5.0 veröffentlicht wurde, und behält deren
+      Eigenheiten bei, damit sich in der einen zurechtfindet, wer die
+      andere kennt:</para>
+    <itemizedlist>
+      <listitem>
+        <para>Der Namensraum von DocBook ist ein mit
+          <literal>#FIXED</literal> deklariertes Attribut
+          <tag class="attribute">xmlns</tag> jedes Elements, XLink kommt
+          durch <tag class="attribute">xmlns:xlink</tag> hinzu, und die
+          Präfixe <literal>trans</literal> und <literal>mml</literal>
+          sind auf dieselbe Weise gebunden. Ein Parser, der die DTD
+          liest, kennt die Namensräume auch dann, wenn das Dokument sie
+          nicht nennt, und ein anderes Präfix als diese gilt als ein
+          Attribut, das die DTD nicht kennt.</para>
+      </listitem>
+      <listitem>
+        <para>Die Attribute, die viele Elemente gemeinsam haben, sind
+          Parameterentitäten:
+          <literal>db.common.attributes</literal>, in der
+          <tag class="attribute">xml:id</tag> fehlen darf,
+          <literal>db.common.idreq.attributes</literal>, in der es
+          erforderlich ist,
+          <literal>db.common.linking.attributes</literal> für
+          <tag class="attribute">linkend</tag> und die Attribute von
+          XLink.</para>
+      </listitem>
+      <listitem>
+        <para>Neu gegenüber der DTD von 5.0 sind Entitäten für die Titel
+          eines Elements, die das Schema für die meisten Elemente mit
+          einem Titel gleich festlegt: <literal>db.titles</literal> (ein
+          Titel, ein Kurztitel und ein Untertitel, jeder höchstens einmal
+          und in beliebiger Reihenfolge, und dahinter ein
+          <tag>info</tag>), <literal>db.titlereq</literal> (der Titel,
+          oder sonst ein Info-Element, wird verlangt),
+          <literal>db.titleonly</literal> und
+          <literal>db.titleonlyreq</literal> (dasselbe ohne Untertitel).
+          Und <literal>db.info.elements</literal> nennt, was ein
+          Info-Element außer seinen Titeln enthält.</para>
+      </listitem>
+    </itemizedlist>
+    <para>„Jeder höchstens einmal und in beliebiger Reihenfolge“ ist in
+      Form der Alternativen ausgeschrieben, die damit gemeint sind, denn
+      eine DTD hat dafür kein Wort. Deshalb ist ein Modell wie
+      <literal>db.titles</literal> lang:</para>
+    <programlisting language="dtd">&lt;!ENTITY % db.titleonly
+  "(((title, (titleabbrev)?)|(titleabbrev, (title)?))?, (info)?)"&gt;</programlisting>
+    <para>Das Modell muss außerdem deterministisch bleiben: Bei jedem
+      Kind muss der Parser wissen, in welchem Zweig er ist, ohne
+      vorauszuschauen. Die Alternativen oben beginnen mit verschiedenen
+      Elementen, also bleibt es deterministisch. Ein Modell in der
+      kurzen Schreibweise, <literal>(title?, titleabbrev?,
+      info?)|(titleabbrev?, title?, info?)</literal>, nimmt dieselben
+      Dokumente an, und der Parser der Satzmaschine meldet dazu „content
+      model is ambiguous“ (das Inhaltsmodell ist mehrdeutig), wenn er die
+      DTD liest.</para>
+    <para>Ein Element, das das Schema mehrfach definiert, je nachdem, wo
+      es steht, hat hier eine einzige Deklaration, die zulässt, was
+      irgendeine der Definitionen zulässt; das README führt die neunzehn
+      Namen auf. Lassen sich die Definitionen daran unterscheiden, was
+      das Element enthält, schreibt die Deklaration sie als
+      Alternativen: Ein <tag>table</tag> ist eine CALS-Tabelle mit ihrem
+      Titel oder eine HTML-Tabelle mit ihrer Beschriftung, nicht von
+      jeder die Hälfte.</para>
+    <para><indexterm><primary>Dokumenttyp von DocBook</primary><secondary>Vorgaben einer nummerierten Liste</secondary></indexterm>Eines ist hier festgelegt, was das Schema offenlässt. Ein
+      <tag>orderedlist</tag> hat <tag class="attribute">continuation</tag>
+      <literal>restarts</literal> und <tag class="attribute">inheritnum</tag>
+      <literal>ignore</literal> als Vorgaben. Das Schema gibt diesen
+      Attributen keine Vorgaben, und eine Liste ohne sie bedeutet nichts
+      anderes; aber ein Stylesheet, das nach dem Wert fragt, bekommt dann keinen,
+      und die DocBook DSSSL Stylesheets 1.79 halten bei einer solchen
+      Liste an. Mit der Vorgabe reicht der Parser dem Stylesheet einen
+      Wert, das Dokument wird geschrieben, wie es war, und was gültig
+      ist, bleibt dasselbe.</para>
+    <para>Der Urheberrechts- und Erlaubnisvermerk des Schemas steht am
+      Kopf der Datei, und die Datei nennt sich eine Variante, wie
+      DocBook es von einem geänderten Schema verlangt: Ihr öffentlicher
+      Bezeichner ist
+      <literal>-//dazy//DTD DocBook V5.2.1-Based Variant dazy V1.0//EN</literal>,
+      und <filename>docbook/catalog</filename> ordnet diesem Bezeichner
+      die Datei zu.</para>
+  </section>
+
+  <section xml:id="dev-dtd-against">
+    <title>Am Schema geprüft</title>
+    <para><indexterm significance="preferred"><primary><filename>docbook/against-schema.py</filename></primary></indexterm><indexterm><primary>Dokumenttyp von DocBook</primary><secondary>am Schema geprüft</secondary></indexterm>Eine DTD, die von Hand nach einem Schema von achtzehntausend
+      Zeilen geschrieben ist, ist irgendwo falsch, solange nicht ein
+      Programm beide liest.
+      <filename>docbook/against-schema.py</filename> tut das: Es kommt mit
+      python3 und dessen Standardbibliothek aus und liest das Schema als
+      Daten. Für jedes Element vergleicht es vier Dinge und meldet
+      jeweils, ob die DTD dasselbe zulässt wie das Schema, mehr oder
+      weniger:</para>
+    <variablelist>
+      <varlistentry>
+        <term>Kinder (children)</term>
+        <listitem>
+          <para>die Namen der Elemente, die darin erlaubt sind, und ob
+            Text erlaubt ist;</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Modell (model)</term>
+        <listitem>
+          <para>das Inhaltsmodell als Sprache. Jede Definition, die das
+            Schema von dem Element hat, wird zusammen mit der Deklaration
+            der DTD durchlaufen, Kind für Kind, bis eine der beiden ein
+            Kind annimmt, das die andere nicht annimmt, oder enden darf,
+            wo die andere es nicht darf;</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Attribute (attributes)</term>
+        <listitem>
+          <para>die Namen seiner Attribute;</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Werte (values)</term>
+        <listitem>
+          <para>der Typ jedes Attributs und die Werte eines Attributs
+            vom Aufzählungstyp. Ein Datentyp des Schemas, dem kein
+            Token-Typ einer DTD entspricht, eine Zahl oder ein Datum, ist
+            <literal>CDATA</literal> und wird nicht verglichen.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Weniger ist ein Fehler, und der Exit-Status zeigt ihn an;
+      Fehler sind ebenso ein Element des Schemas, das der DTD fehlt, ein
+      Inhaltsmodell, das nicht deterministisch ist, und ein Präfix, das
+      die DTD verwendet, ohne es an den Namensraum zu binden, den das
+      Schema meint. Mehr ist erlaubt und wird aufgelistet: Mit
+      <option>--models</option> meldet das Programm für jedes solche
+      Modell, nach welchen Kindern das Modell zum ersten Mal über das
+      Schema hinausgeht, sodass sich bei jedem Fall nachsehen lässt, dass
+      eine DTD ihn nicht ausdrücken kann. Gesondert berichtet das
+      Programm, was eine DTD auf keine Weise deklarieren kann: die
+      Platzhalter des Schemas, die Namensraumdeklarationen durch feste Attribute, die
+      mehrfach definierten Elemente, die Attribute, die eine Vorgabe
+      bekommen haben, und die Attribute, von denen das Schema die eine
+      oder die andere Gruppe zulässt. Die Schematron-Regeln des Schemas
+      werden gar nicht verglichen.</para>
+    <programlisting language="sh">python3 -I docbook/against-schema.py --models docbook/dazy.dtd docbook.rng</programlisting>
+    <para>Das Schema ist <filename role="made">docbook.rng</filename> aus
+      der Distribution von DocBook 5.2.1. Es liegt nicht im Repository;
+      ein Rechner, der den Vergleich ausführt, hat es als Daten. Das
+      Testskript gibt die Zusammenfassung des Programms aus:</para>
+    <screen>== dazy.dtd against the schema
+elements compared: 390
+              equal   more   LESS
+children        390      0      0
+model           370     20      0
+attributes      390      0      0
+values          390      0      0
+in all          370     20      0
+defined once in the schema: 371, of them equal in everything: 354; defined several times: 19
+in the schema only: 0; in the DTD only: 0; not deterministic: 0; prefixes not bound: 0
+
+The DTD takes everything the schema takes: the elements and text in every order
+the schema has them in, the attributes, the values of the enumerated ones.</screen>
+  </section>
+
+  <section xml:id="dev-dtd-documents">
+    <title>Die Dokumente, an denen er erprobt wird</title>
+    <para><indexterm><primary><filename>docbook/tests/looser/</filename></primary></indexterm><indexterm><primary><filename>docbook/tests/refused/</filename></primary></indexterm><indexterm significance="preferred"><primary><filename>docbook/tests/run.sh</filename></primary></indexterm>Ein Vergleich zweier Grammatiken sagt nichts über die Parser,
+      die die Datei lesen werden. <filename>docbook/tests/run.sh</filename>
+      erhält das Schema und einen Parser als seine zwei Argumente, führt
+      den Vergleich aus und parst dann Dokumente gegen die DTD, jedes mit
+      <command>xmllint</command> und, wenn einer genannt ist, mit dem
+      Parser der Satzmaschine (dem Programm <command>dazzle</command>
+      oder <command>onsgmls</command> von dazzle):</para>
+    <programlisting language="sh">SP_ENCODING=utf-8 docbook/tests/run.sh docbook.rng dazzle</programlisting>
+    <variablelist>
+      <varlistentry>
+        <term><filename>docbook/tests/</filename></term>
+        <listitem>
+          <para>Neun Dokumente, jedes nach dem Schema gültiges DocBook
+            5.2.1, die zusammen die 28 Elemente verwenden, die seit 5.0
+            neu sind, die neuen Attribute und was sich sonst am Inhalt
+            der alten geändert hat. Jedes muss angenommen werden.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>docbook/tests/looser/</filename></term>
+        <listitem>
+          <para>Zehn Dokumente, die das Schema ablehnt und die DTD
+            annimmt, eines für jede Art von Dingen, die eine DTD nicht
+            ausdrücken kann: ein Titel zweimal, Text und Blöcke zusammen
+            in einer Zelle, eine Zahl, die keine ist. Nimmt das Schema
+            eines dieser Dokumente künftig an oder lehnt die DTD eines
+            ab, schlägt der Test fehl.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>docbook/tests/refused/</filename></term>
+        <listitem>
+          <para>Zehn Dokumente, die beide ablehnen. Sie stehen für
+            das, was eine DTD ausdrücken kann und diese weiterhin
+            ausdrücken muss: eine Liste ohne Listenpunkt, ein erforderliches
+            Attribut, das fehlt, Abschnitte der beiden Arten
+            gemischt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>docbook/tests/every-element.py</filename></term>
+        <listitem>
+          <para><indexterm><primary><filename>docbook/tests/every-element.py</filename></primary></indexterm>Schreibt ein kleines Dokument für jedes Element, das die DTD
+            deklariert, 412 an der Zahl: das Element in den Elementen, in
+            denen es stehen muss, hinauf bis zu einem, das das
+            Dokumentelement sein darf, jedes mit dem kürzesten Inhalt,
+            den seine Deklaration zulässt, und den Attributen, die sie
+            verlangt. Der Parser von libxml2 sieht sich ein Inhaltsmodell
+            erst an, wenn ein Dokument das Element verwendet; mit diesen
+            Dokumenten hat er alle Modelle gesehen. Der Parser der
+            Satzmaschine prüft jedes Modell, wenn er die DTD liest. An denselben Dokumenten werden
+            die Stylesheets erprobt
+            (<xref linkend="dev-print-tests"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Ohne Schema oder ohne Parser meldet das Skript namentlich, was
+      es übersprungen hat, und führt den Rest aus. Der Exit-Status von
+      <command>xmllint</command> genügt ihm nicht: Dieses Programm meldet
+      ein Modell, das nicht deterministisch ist, und endet dabei mit
+      Status 0; also liest das Skript, was gemeldet wurde.</para>
+  </section>
+
+  <section xml:id="dev-dtd-names">
+    <title>Die Namen, die die Stylesheets lesen</title>
+    <para><indexterm><primary><code>%text-elements%</code></primary></indexterm><indexterm significance="preferred"><primary><filename>docbook/dsssl/names.py</filename></primary></indexterm><indexterm><primary><filename>docbook/dsssl/names.dsl</filename></primary></indexterm>Ein Stylesheet kann einen Dokumenttyp nichts fragen; es sieht
+      das Dokument. Was die Stylesheets von den Deklarationen von DocBook
+      wissen müssen, schreibt ihnen deshalb
+      <filename>docbook/dsssl/names.py</filename> heraus: Es liest die
+      DTD mit aufgelösten Parameterentitäten und schreibt
+      <filename>docbook/dsssl/names.dsl</filename>, drei Listen:</para>
+    <variablelist>
+      <varlistentry>
+        <term><code>%text-elements%</code></term>
+        <listitem>
+          <para>die Elemente, deren Modell <literal>#PCDATA</literal>
+            enthält: was Text aufnimmt;</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%empty-elements%</code></term>
+        <listitem>
+          <para>die Elemente, die als <literal>EMPTY</literal> deklariert
+            sind;</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%inline-elements%</code></term>
+        <listitem>
+          <para>was in einer Textzeile stehen darf: die Namen im Modell
+            von <tag>emphasis</tag>.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Die Stylesheets für den Druck und die für HTML lesen beide die
+      Datei. In beiden entscheidet die letzte Regel – die für ein
+      Element, für das keine Regel geschrieben wurde – nach diesen
+      Listen, was das Element auf einer Seite ist: nichts, wenn es als
+      leer deklariert ist, ein Stück seiner Zeile, wenn es im Text
+      steht, ein Absatz, wenn es Text aufnimmt, sonst eine Gruppe dessen,
+      was es enthält
+      (<filename>docbook/dsssl/others.dsl</filename>). Der Test, der
+      fragt, ob jedes Element, das Text aufnimmt, eine Stelle auf den
+      Seiten hat, entnimmt seine Liste der Elemente derselben Datei.
+      Kommt ein Element zur DTD hinzu, wird es also gesetzt und getestet,
+      bevor irgendjemand eine Regel dafür schreibt.</para>
+    <programlisting language="sh">python3 -I docbook/dsssl/names.py docbook/dazy.dtd</programlisting>
+  </section>
+
+  <section xml:id="dev-dtd-hints">
+    <title>Hinweise und Griffe</title>
+    <para><indexterm significance="preferred"><primary><filename>app/handles/docbook.ed</filename></primary></indexterm><indexterm significance="preferred"><primary><filename>app/handles/docbook.json</filename></primary></indexterm>Zwei Dateien sagen, was die Elemente von DocBook für jemanden
+      sind, der ein Dokument bearbeitet. Keine von beiden ist Teil der
+      DTD, und in der DTD steht kein Wort von einem Editor.</para>
+    <variablelist>
+      <varlistentry>
+        <term><filename>app/handles/docbook.json</filename></term>
+        <listitem>
+          <para>Die Griffe: welches Element der Absatz ist, welche die
+            Listen und ihre Listenpunkte sind, die Tabelle und ihre
+            Teile, die Auszeichnungen (<literal>bold</literal> ist ein
+            <tag>emphasis</tag> mit einer Rolle), was ein Ganzes ist
+            (<literal>atomic</literal>), was erfragt werden muss, bevor
+            ein Element hereinkommt (<literal>asked</literal>), welche
+            Elemente nur so lange Ganze sind, wie die Seiten sie nicht
+            zeigen (<literal>unless_shown</literal>). Die Anwendung gibt
+            die Datei ihrem Editor für ein DocBook-Dokument mit. <xref
+            linkend="handles"/> beschreibt die Einträge.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>app/handles/docbook.ed</filename></term>
+        <listitem>
+          <para>Die Hinweise: 176 Verarbeitungsanweisungen
+            <literal>ed</literal> und sonst nichts, jede mit einem Tipp,
+            der sagt, wann man ein Element wählt und nicht das daneben,
+            und viele mit einer Rolle (<xref linkend="hints"/>). Keine
+            Deklaration von DocBook steht darin, und keine wird geändert.
+            Die Anwendung legt die Datei unter jedes DocBook-Dokument,
+            dessen Dokumenttyp keine eigenen Hinweise enthält; ein
+            Dokumenttyp, der sie zwischen seinen Deklarationen haben
+            will, holt die Datei als Parameterentität herein. Sie ist
+            eine Datei der Ausstattung
+            (<xref linkend="dev-outfit-list"/>), und eine Kopie der
+            Ausstattung hat sie als
+            <filename role="made">docbook.ed</filename> neben der
+            DTD.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Auch die Hinweise erzeugen Griffe
+      (<function>handles_of</function> in
+      <filename>web/hints.mjs</filename>): Eine Rolle
+      <literal>list-unordered</literal> steht für die Aufzählung. Für DocBook
+      steht deshalb vieles zweimal da, einmal in jeder Datei. Die
+      Anwendung legt die aus den Hinweisen erzeugten Griffe unter die von
+      Hand geschriebenen, sodass die geschriebenen entscheiden.</para>
+    <para>Die Hinweise werden auf zwei Arten gelesen. Einem Dokument
+      untergelegt, werden sie nachsichtig gelesen
+      (<function>hints_of</function> mit <literal>under</literal>): Ein
+      Hinweis zu einem Element, das dieser Dokumenttyp nicht hat, wird
+      übergangen, denn dieselbe Datei liegt unter einem Dokument jeder
+      Version von DocBook und unter den kleineren Dokumenttypen der
+      Tests. Prüft der Test sie an
+      <filename>docbook/dazy.dtd</filename>, werden sie streng gelesen:
+      Kein Hinweis darf von etwas handeln, das DocBook nicht hat.</para>
+  </section>
+
+  <section xml:id="dev-dtd-rules">
+    <title>Was gelten muss</title>
+
+    <section xml:id="dev-dtd-never-less">
+      <title>Die DTD lässt nie weniger zu als das Schema</title>
+      <para><indexterm><primary>Dokumenttyp von DocBook</primary><secondary>nie weniger als das Schema</secondary></indexterm>Jedes Dokument, das gültiges DocBook 5.2.1 ist und sich an das
+        hält, was eine DTD überhaupt deklarieren kann, lässt sich gegen
+        die Datei parsen. Kann eine DTD nicht ausdrücken, was das Schema
+        sagt, lässt die Deklaration mehr zu, nie weniger, und jeder
+        solche Fall hat sein Dokument in
+        <filename>docbook/tests/looser/</filename>.</para>
+      <para>Der Grund liegt darin, wer die Datei benutzt. Ein Autor
+        bringt ein Buch mit, das anderswo gültig war; ein Editor, der es
+        an der Tür abweist oder darin einen Schritt ablehnt, den DocBook
+        erlaubt, liegt auf eine Weise falsch, die der Autor nicht
+        umgehen kann. Ein Editor, der ein wenig mehr erlaubt als
+        DocBook, liegt nur dort falsch, wo der Autor etwas tut, was
+        DocBook verbietet, und das Schema ist immer noch da, um das zu
+        melden.</para>
+      <para>Gesichert wird das durch
+        <filename>docbook/against-schema.py</filename>, dessen Spalte
+        <literal>LESS</literal> in jeder Zeile null sein muss, und durch
+        die neun gültigen Dokumente. Nach einer Änderung an einem
+        Inhaltsmodell wird <filename>docbook/tests/run.sh</filename> mit
+        Angabe des Schemas ausgeführt; ohne das Schema überspringt das
+        Skript genau diese Prüfung und meldet das.</para>
+    </section>
+
+    <section xml:id="dev-dtd-deterministic">
+      <title>Jedes Inhaltsmodell ist deterministisch</title>
+      <para><indexterm><primary>deterministische Inhaltsmodelle</primary></indexterm>Ein Modell ist deterministisch, wenn der Parser bei jedem Kind
+        weiß, zu welchem Token des Modells es passt. XML verlangt das;
+        libxml2 meldet einen Verstoß und macht weiter, und der Parser der
+        Satzmaschine meldet einen Fehler der DTD. Davon hängt hier mehr
+        ab als die Gültigkeit: Der Katalog des Editors, die Liste dessen,
+        was an einer Stelle hereinkommen kann, entsteht, indem der
+        Automat dieses Parsers Token für Token befragt wird
+        (<xref linkend="dev-document"/>), und ein mehrdeutiges Modell hat
+        keinen solchen Automaten.</para>
+      <para>Was sonst schiefgeht: Der Parser, den der Editor und die
+        Satzmaschine gemeinsam haben, meldet bei jedem Dokument, das mit
+        der DTD gelesen wird, einen Fehler, noch vor dem ersten Element
+        des Dokuments, und jeder Test schlägt fehl, der ein Dokument ohne
+        Meldung gesetzt haben will. Gesichert wird es dreifach: Der
+        Vergleich zählt solche Modelle
+        (<literal>not deterministic: 0</literal>), bei jedem der 412
+        erzeugten Dokumente wird gelesen, was <command>xmllint</command>
+        meldet, und der Parser der Satzmaschine liest für jedes von ihnen
+        die ganze DTD.</para>
+    </section>
+
+    <section xml:id="dev-dtd-names-made">
+      <title>Die Listen der Namen werden erzeugt, nie geschrieben</title>
+      <para>Nach jeder Änderung an einer
+        <literal>ELEMENT</literal>-Deklaration wird
+        <filename>docbook/dsssl/names.py</filename> ausgeführt, und was
+        es schreibt, kommt mit der DTD in denselben Commit. Eine von Hand
+        bearbeitete Liste oder eine, die blieb, wie sie war, macht die
+        Stylesheets stillschweigend falsch: Ein neues Element, das Text
+        aufnimmt und nicht in <code>%text-elements%</code> steht, wird
+        als Gruppe gesetzt, hat keinen eigenen Absatz, und die
+        Schreibmarke hat darin keine Stelle, solange es leer ist.</para>
+      <para>Gesichert wird das durch
+        <filename>docbook/tests/run.sh</filename>, das die Datei Byte für
+        Byte mit dem vergleicht, was das Skript ausgibt
+        (<option>--print</option>). Und da
+        <filename>docbook/dsssl/names.dsl</filename> eine Datei der
+        Ausstattung ist, ist nach der Änderung der Stempel der
+        Ausstattung fällig (<xref linkend="dev-outfit-stamp-owed"/>);
+        nach der Änderung an der DTD selbst ebenso.</para>
+    </section>
+
+    <section xml:id="dev-dtd-two-files">
+      <title>Eine Änderung an den Hinweisen wird auch an den Griffen vorgenommen, und umgekehrt</title>
+      <para><filename>app/handles/docbook.json</filename> bleibt
+        vollständig, obwohl <filename>app/handles/docbook.ed</filename>
+        vieles davon noch einmal sagt. Die Tests unter node geben das
+        JSON ihren Editoren unmittelbar mit, ohne dass Hinweise gelesen
+        werden; ein Griff, den es nur als Rolle in den Hinweisen gäbe,
+        würde also in fast jedem Test des Editors fehlen. Und die
+        Anwendung liest beide; zwei Dateien, die einander widersprechen,
+        geben also einem Befehl zwei Bedeutungen, je nachdem, wo er
+        verlangt wird.</para>
+      <para>Gesichert wird das durch
+        <filename>tests/web/hints.mjs</filename>: Es erzeugt Griffe aus
+        den Hinweisen und vergleicht sie mit dem JSON, dann prüft es die
+        Hinweise streng an <filename>docbook/dazy.dtd</filename>. Ein
+        neues Pseudoattribut oder eine neue Rolle im Vokabular der
+        Hinweise beginnt mit einer Änderung an
+        <filename>web/hints.mjs</filename>
+        (<xref linkend="dev-hints"/>).</para>
+    </section>
+
+    <section xml:id="dev-dtd-looser">
+      <title>Eine Regel des Editors prüft der Editor</title>
+      <para><indexterm><primary>Dokumenttyp von DocBook</primary><secondary>lässt mehr zu als ein kleinerer</secondary></indexterm>Die Befehle des Editors wurden zuerst für den Dokumenttyp der
+        Tests geschrieben, der aus drei Dutzend Elementen mit engen
+        Modellen besteht. Ein Befehl kann sich auf ein solches Modell
+        stützen, ohne es zu sagen: Er versucht einen Schritt, und der Dokumenttyp lehnt ab,
+        was nicht sein darf. Ein weniger strenger Dokumenttyp lässt es
+        dann zu. DocBook 5.2 lässt einen Abschnitt zu, der seinen Titel
+        und sonst nichts enthält, und der Befehl, der einen Abschnitt
+        erzeugt (<methodname>Editor.section</methodname>), hatte sich
+        darauf verlassen, dass ein solcher Abschnitt abgelehnt
+        wird.</para>
+      <para>Darf ein Befehl also eine bestimmte Gestalt nicht
+        hinterlassen, fragt der Befehl selbst nach dieser Gestalt und
+        wartet nicht darauf, dass der Dokumenttyp Einspruch erhebt. Es
+        gibt auch die umgekehrte Richtung: Die Stylesheets 1.79 halten
+        bei Dokumenten an, die diese DTD annimmt, bei einem
+        <tag>formalpara</tag> mit leerem Titel, bei einem
+        <tag>mediaobject</tag>, das der Katalog ohne Inhalt erzeugt. Ein
+        Stylesheet darf ablehnen, was ein Dokumenttyp zulässt
+        (<xref linkend="dev-print-nothing-stops"/>), und die Stylesheets
+        der Ausstattung sind so geschrieben, dass sie bei diesen
+        Dokumenten nicht anhalten.</para>
+      <para>Gesichert wird das, indem dieselben Befehle zweimal laufen:
+        <filename>tests/web/docbook.mjs</filename> ohne und mit
+        <filename>docbook/dazy.dtd</filename> als letztem Argument, und
+        beides noch einmal mit einer Satzmaschine, die ihre Seiten
+        aufbewahrt.</para>
+    </section>
+
+    <section xml:id="dev-dtd-order">
+      <title>Die Reihenfolge der Attribute ist die des Dokumenttyps</title>
+      <para><indexterm><primary><function>shaped</function></primary></indexterm><indexterm><primary><function>ordered</function></primary></indexterm>Der Kern schreibt die Attribute eines Elements in der
+        Reihenfolge, in der sie deklariert sind
+        (<methodname>Core.xml</methodname>). Dasselbe Element mit zwei
+        Attributen wird deshalb unter zwei Dokumenttypen auf zwei Arten
+        geschrieben, und ein Test, der eine Zeichenkette mit zwei
+        Attributen darin erwartet, gilt nur für einen von ihnen. Der Test
+        der Befehle begegnet dem mit zwei kleinen Funktionen:
+        <function>shaped</function> ändert im Text der Testvorlage, was
+        DocBook anders schreibt
+        (<tag class="attribute">xml:id</tag> statt
+        <tag class="attribute">id</tag>), und
+        <function>ordered</function> sortiert die Attribute jedes Tags
+        nach dem Namen, bevor zwei Texte verglichen werden. Eine neue
+        erwartete Zeichenkette in diesem Test geht durch beide
+        Funktionen.</para>
+    </section>
+
+    <section xml:id="dev-dtd-later">
+      <title>Gegenüber einem späteren DocBook: deklarieren, bis die DTD nirgends weniger zulässt</title>
+      <para>Wenn DocBook ein neues Schema veröffentlicht, wird der
+        Vergleich damit ausgeführt. Er listet die Elemente auf, die der
+        DTD fehlen, und für jedes andere Element, was sie dort weniger
+        zulässt: ein Kind, eine Folge mit der Definition, die diese
+        Folge annimmt, ein Attribut, einen Wert. Was fehlt, wird von
+        Hand deklariert, bis die DTD nirgends weniger zulässt. Dann wird
+        mit <option>--models</option> gelesen, wo sie
+        <emphasis>mehr</emphasis> zulässt, und jeder Fall muss einer sein,
+        den eine DTD nicht ausdrücken kann; lässt er sich ausdrücken,
+        wird er ausgedrückt. Die Parser melden, ob die Modelle noch
+        deterministisch sind,
+        <filename>docbook/dsssl/names.py</filename> wird ausgeführt, der
+        öffentliche Bezeichner bekommt die neue Version in der DTD, in
+        <filename>docbook/catalog</filename> und in den Dokumenten der
+        Tests, die Hinweise bekommen Tipps für die neuen Elemente, und
+        die Ausstattung wird gestempelt.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-dtd-tests">
+    <title>Die Tests, die es sichern</title>
+    <informaltable>
+      <tgroup cols="2">
+        <colspec colname="c1" colwidth="2*"/>
+        <colspec colname="c2" colwidth="3*"/>
+        <thead>
+          <row>
+            <entry>Test</entry>
+            <entry>was er am Dokumenttyp sichert</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><filename>docbook/tests/run.sh</filename>, Teile 1 bis
+              4</entry>
+            <entry>nirgends weniger als das Schema; die angenommenen und die
+              abgelehnten Dokumente, von zwei Parsern; ein Dokument für
+              jedes Element</entry>
+          </row>
+          <row>
+            <entry>dasselbe, Teil 5</entry>
+            <entry><filename>docbook/dsssl/names.dsl</filename> ist
+              genau das, was das Skript erzeugt; jedes Dokument, das die
+              DTD annimmt, wird ohne Meldung gesetzt</entry>
+          </row>
+          <row>
+            <entry><filename>tests/web/docbook.mjs</filename> mit Angabe
+              der DTD</entry>
+            <entry>die Befehle der Griffe von DocBook unter DocBook, wie
+              es deklariert ist, mit einer Satzmaschine, die neu setzt,
+              und einer, die aufbewahrt</entry>
+          </row>
+          <row>
+            <entry><filename>tests/web/hints.mjs</filename> mit Angabe
+              der DTD</entry>
+            <entry>die Hinweise streng an der DTD; die Griffe, die sie
+              erzeugen, am JSON</entry>
+          </row>
+          <row>
+            <entry><filename>docbook/tests/editor.mjs</filename></entry>
+            <entry>der Editor mit der DTD und den Stylesheets der
+              Ausstattung zusammen: Jedes Element, das der Katalog
+              anbietet, kommt herein, bekommt getippten Text, wird
+              geleert und wieder entfernt, alles auf der Seite</entry>
+          </row>
+          <row>
+            <entry><filename>tests/web/plain.mjs</filename></entry>
+            <entry>ein aus diesem Dokumenttyp und seinen Hinweisen
+              erzeugtes Stylesheet setzt ein Dokument für jedes
+              Element</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Der erste wird für sich ausgeführt; die anderen sind Teile von
+      <filename>tests/web.sh</filename> (<xref linkend="dev-testing"/>).</para>
+  </section>
+</chapter>

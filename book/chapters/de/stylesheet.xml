@@ -1,0 +1,1218 @@
+<chapter xml:id="stylesheet">
+  <title>Was ein Stylesheet leisten muss</title>
+  <para><indexterm><primary>Stylesheet</primary><secondary>was der Editor von ihm verlangt</secondary></indexterm>Der Editor bearbeitet die Seite, die ein Stylesheet erzeugt, und er
+    verlangt von diesem Stylesheet nichts Besonderes: keine Markierung,
+    keine Erweiterung, kein zweites Regelwerk für den Bildschirm.
+    Er liest die Seitenbeschreibung der Satzmaschine, in der steht, woher
+    der Text jeder Zeile kommt. Ein Stylesheet, das allein für den Druck
+    geschrieben wurde, gibt dem Editor das meiste von dem, was er
+    braucht, ohne es zu wissen. Dieses Kapitel beginnt mit dem
+    Stylesheet, das niemand schreiben muss, sondern das die Anwendung
+    aus dem Dokumenttyp erzeugt: wie man es behält und daran weiterschreibt,
+    was es aus einem ganzen Dokument macht, seine Parameter und was mit
+    ihm geschieht, wenn der Dokumenttyp sich weiterentwickelt. Danach
+    sagt es genau, worauf der Editor sich verlässt, damit Sie erkennen
+    können, warum man in eine Stelle auf einer Seite Ihres eigenen
+    Stylesheets klicken kann oder nicht; als Beispiel dient ein von
+    Hand geschriebenes Stylesheet für das Memo aus <xref
+    linkend="setup-example"/>.</para>
+
+  <section xml:id="stylesheet-kept">
+    <title>Mit dem erzeugten beginnen</title>
+    <para><indexterm><primary>Stylesheet, aus dem Dokumenttyp erzeugtes</primary><secondary>behalten und weiterschreiben</secondary></indexterm>Hat ein Verzeichnis kein Stylesheet, wird mit einem gesetzt, das die
+      Anwendung aus dem Dokumenttyp und seinen Hinweisen erzeugt (<xref
+      linkend="setup-plain"/>, <xref linkend="hints-plain"/>). Solange
+      es bei jedem Öffnen neu erzeugt wird, folgt es dem Dokumenttyp,
+      und nichts, was Sie daran ändern könnten, hätte Bestand. Die
+      Schaltfläche <guibutton>keep the stylesheet</guibutton> (das
+      Stylesheet behalten) in der Zeile der Leiste, die von diesem
+      Stylesheet spricht, beendet diesen Zustand: Sie schreibt das
+      Stylesheet unter dem Namen des Dokumenttyps in das Verzeichnis,
+      für ein Memo als <filename>memo.dsl</filename>, und nennt es in den Einstellungen
+      des Verzeichnisses (<xref linkend="start-settings"/>). Sie
+      überschreibt nie eine Datei. Von da an ist die Datei das
+      Stylesheet des Verzeichnisses; sie gehört Ihnen, Sie können sie
+      ändern, und sie wird nicht wieder erzeugt: Wer dem Dokumenttyp
+      danach ein Element hinzufügt, schreibt dessen Regel, und die
+      Anwendung sagt, welche Elemente keine haben (<xref
+      linkend="stylesheet-type"/>).</para>
+    <para>Das Stylesheet ist so geschrieben, dass man daran
+      weiterschreiben kann. Das Beispiel erzeugt es für das Memo mit
+      seinen Hinweisen und gibt aus, wie es beginnt, welche Teile es hat
+      und welche Namen bei ihm einen einfachen Wert bekommen:</para>
+    <screen>it begins:
+  &lt;!--
+      A stylesheet for documents of the type memo, made by dazy from the
+      document type: every element it declares has a rule here, by what the
+      document type says the element is for, and where it says nothing by
+      what it lets the element hold.
+  
+      It is written to be written on. The sizes and fonts stand first, then
+      what the rules share, then the rules: change a rule where an element
+      is to look otherwise. Two things keep the pages such that they can be
+      edited: an element that holds text makes its own paragraph or its
+      own sequence in its own rule, and every element is processed where
+      it stands, with (process-children).
+  
+      DSSSL, for dazzle. The file is read as SGML: no less-than sign and no
+      ampersand in a string or a comment of it (a character by its number:
+      backslash, U, a dash, four digits of sixteen, a semicolon).
+  --&gt;
+its parts:
+  the page
+  the pages
+  where an element stands
+  titles as text
+  the document and its parts
+  what hangs before a first line
+  lists
+  headings
+  paragraphs
+  text that keeps its lines
+  in a line
+  what the document type says nothing about
+what it defines first:
+  (define %page-width% 210mm)
+  (define %page-height% 297mm)
+  (define %margin-left% 25mm)
+  (define %margin-right% 25mm)
+  (define %margin-top% 25mm)
+  (define %margin-bottom% 25mm)
+  (define %text-size% 10.5pt)
+  (define %line-spacing% 1.3)
+  (define %paragraph-space% 6pt)
+  (define %text-font% "Times New Roman")
+  (define %heading-font% "Helvetica")
+  (define %code-font% "Courier New")
+  (define %heading-numbers% #t)
+  (define %contents-depth% 2)
+  (define %contents-from% 3)
+  (define %contents-title% "Contents")
+  (define %chapters% '())
+  (define %headings% '("subject" "title"))
+  (define %numbered% '("memo" "section"))
+  (define %contents-indent% 6mm)
+  (define %item-indent% 6mm)
+  (define %items% '("item"))</screen>
+    <para>Zuerst stehen Größen und Schriften, jede ein Name mit einem
+      Wert, und dahinter die Parameter des Dokuments als Ganzes (<xref
+      linkend="stylesheet-parameters"/>). Dann kommt, was die Regeln
+      gemeinsam haben: je eine Prozedur für eine Überschrift, einen
+      Listenpunkt, eine Tabelle, mit einem Kommentar, der sagt, was sie
+      tut und warum, und daneben die Listen und Längen, die sie braucht.
+      Dann folgen die Regeln, jede ein paar Zeilen lang, mit dem Tipp des
+      Dokumenttyps neben einer Rolle. Die Elemente, von denen kein
+      Hinweis spricht, stehen zusammen am Ende, jedes in einer Zeile,
+      unter einem Kommentar, der zeigt, wie eines von ihnen eine eigene
+      Regel bekommt. In der Datei steht nichts, was keine Regel braucht:
+      Ein Dokumenttyp ohne Tabelle hat nichts über Tabellen.</para>
+    <para>Zwei Änderungen zeigen die beiden Arten, daran
+      weiterzuschreiben. Eine Zeile am Anfang macht den Text größer, und
+      alles, was im Verhältnis zur Textgröße angegeben ist, folgt. Und
+      das <code>note</code>, das keine Rolle hatte und nach dem gesetzt
+      wurde, was es enthält, bekommt eine ausgeschriebene Regel, wie der
+      Kommentar im Stylesheet es sagt:</para>
+    <programlisting language="dsssl">(define %text-size% 12pt)
+
+(element note
+  (make display-group
+    start-indent: (+ (inherited-start-indent) 8mm)
+    font-posture: 'italic
+    (process-children)))</programlisting>
+    <screen>as it was made: "Moving the archive" 15.75 pt, 25 mm from the left; "Before
+    the move" 13.125 pt, 25 mm from the left; "The archive moves" 10.5 pt, 25
+    mm from the left; "Do not open it" 10.5 pt, 25 mm from the left
+with the text 12pt and a rule for the note: "Moving the archive" 18 pt, 25 mm
+    from the left; "Before the move" 15 pt, 25 mm from the left; "The archive
+    moves" 12 pt, 25 mm from the left; "Do not open it" 12 pt, 33 mm from the
+    left
+Enter at the end of the note: memo &gt; section &gt; note &gt; p | a place on the page</screen>
+    <para>Die Überschriften sind mit dem Text gewachsen, der Absatz der
+      Anmerkung ist eingezogen, und für den Editor ist er immer noch ein
+      eigener Absatz: Die Regel erzeugt eine Gruppe und überlässt den
+      Absatz seiner eigenen Regel. Das ist der erste der Punkte, die der
+      Rest dieses Kapitels ausführt, und das erzeugte Stylesheet hält
+      sie alle ein. Der Kommentar am Kopf des Stylesheets nennt die zwei
+      wichtigsten.</para>
+    <para>Der Ort für solche Änderungen ist die Anwendung selbst: Die
+      Schaltfläche <guibutton>stylesheet</guibutton> zeigt die Datei
+      neben den Seiten, auch solange es das Stylesheet noch nicht als
+      Datei gibt, und die Seiten folgen dem, was getippt wird (<xref
+      linkend="adapting-pages"/>). Der Sprachserver, der dort Fehler
+      markiert, hat am Stylesheet nichts auszusetzen, weder so, wie es
+      erzeugt wurde, noch so, wie oben daran weitergeschrieben wurde,
+      und er nennt einen Fehler dort, wo einer getippt wird:</para>
+    <screen>the language server, of the stylesheet as it was made: nothing to look at
+the language server, of the stylesheet written on: nothing to look at
+the language server, of the stylesheet with a name written wrong: "hedding" is
+    not defined: no file of this specification defines it, and the engine has
+    no procedure of this name</screen>
+  </section>
+
+  <section xml:id="stylesheet-whole">
+    <title>Was es aus einem ganzen Dokument macht</title>
+    <para><indexterm><primary>Stylesheet, aus dem Dokumenttyp erzeugtes</primary><secondary>Seiten eines ganzen Dokuments</secondary></indexterm>Das Memo ist eine Seite. Wenn die Hinweise sagen, was die
+      Abschnitte eines Dokuments sind, behandelt das erzeugte Stylesheet
+      das Dokument als Ganzes: Die Überschriften der Abschnitte sind
+      nummeriert, vor dem Text steht ein Inhaltsverzeichnis, der Titel
+      des Dokuments läuft in der Kopfzeile der Seiten mit, Kapitel
+      beginnen auf eigenen Seiten, Fußnoten stehen am Fuß der Seite, die
+      Titelseite ist eine Seite für sich, und was über das Dokument
+      gesagt wird, wird weggelassen. Das Beispiel ist das Handbuch aus
+      <xref linkend="hints-handbook"/>, ein Dokumenttyp mit einem
+      Hinweis für jedes dieser Dinge.</para>
+
+    <section xml:id="stylesheet-divisions">
+      <title>Abschnitte, Kapitel und die Regel <code>(division)</code></title>
+      <para><indexterm><primary>Stylesheet, aus dem Dokumenttyp erzeugtes</primary><secondary>Kapitel und Gliederungselemente</secondary></indexterm><indexterm><primary>Abschnitte</primary><secondary>in einem erzeugten Stylesheet</secondary></indexterm>Das Stylesheet erfährt die Gestalt eines Dokuments aus einer
+        einzigen Art von Hinweis, der Überschrift mit einem
+        <code>context</code>. Das dort genannte Element ist ein
+        <emphasis>Abschnitt</emphasis>. Ein Element, das selbst kein
+        Abschnitt ist und Abschnitte enthält, unmittelbar oder über ein
+        weiteres solches Element, heißt hier <emphasis>was Abschnitte
+        enthält</emphasis>: das Dokument selbst und im Handbuch das
+        <code>chapter</code>. Beide Arten werden nummeriert, und
+        diejenigen unter ihnen, die nur Elemente enthalten und keine
+        eigene Rolle haben, werden von einer einzigen Prozedur gesetzt,
+        <code>(division)</code>:</para>
+      <screen>  (element handbook (division))
+  (element chapter (division))
+  (element section (division))</screen>
+      <para>Ist ein Gliederungselement das Dokument selbst, erzeugt es
+        die Seiten. Überall sonst ergibt es einfach das, was es enthält,
+        mit einer Ausnahme, dem Kapitel.</para>
+      <variablelist>
+        <varlistentry>
+          <term>Was ein Kapitel ist</term>
+          <listitem>
+            <para>Was Abschnitte enthält und in einem Element steht, das
+              ebenfalls Abschnitte enthält. Das <code>chapter</code> des
+              Handbuchs enthält Abschnitte, und das
+              <code>handbook</code> enthält Kapitel; also beginnt ein
+              Kapitel auf einer eigenen Seite, als eine Seitenfolge mit
+              seiner Überschrift in ihrer Kopfzeile. Ein Memo hat nichts
+              dergleichen: Seine Abschnitte stehen im Dokument, und kein
+              Element ist ein Kapitel. Der Titel eines Kapitels braucht
+              keinen Hinweis. Ein Element, das die Überschrift von
+              Abschnitten ist und selbst in einem Element steht, das
+              Abschnitte enthält, wird als Überschrift dieses Elements
+              gesetzt, eine Stufe größer als die Überschrift eines
+              Abschnitts.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Wie ein Abschnitt gezählt wird</term>
+          <listitem>
+            <para><indexterm><primary>Nummerierung von Abschnitten und Abbildungen</primary></indexterm>Danach, das wievielte unter den gleichnamigen Elementen er
+              in dem Element ist, das ihn enthält; davor steht die
+              Nummer dieses Elements: 1, 1.1, 1.1.1. Das
+              Dokument selbst hat keine Nummer.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+      <para>Welche Elemente Kapitel sind, lässt sich nicht immer
+        erkennen. Ein Dokumenttyp kann dem Titel seines Kapitels eine
+        eigene Ebene geben, und ein solches Kapitel sieht genauso aus
+        wie die erste Ebene der Abschnitte eines Artikels. Deshalb ist
+        die Liste der Kapitel ein Parameter, und das Stylesheet sagt
+        darin, was es gefunden hat (<xref
+        linkend="stylesheet-parameters"/>).</para>
+    </section>
+
+    <section xml:id="stylesheet-whole-pages">
+      <title>Die Seiten</title>
+      <para>Das Handbuch des vorigen Kapitels passt auf vier Seiten. Um
+        zu sehen, was über Seiten hinweg geschieht, gibt das Beispiel
+        seiner Tabelle vierzig Zeilen:</para>
+      <screen>the handbook, its table with forty rows: status 0, 5 pages
+  page 1: at its head nothing, at its foot 1; begins "The Archive1";
+      footnotes: "1 Second edition."
+  page 2: at its head "The Archive", at its foot 2; begins "Contents"
+  page 3: at its head nothing, at its foot 3; begins "1 Keeping"; footnotes:
+      "2 On Sundays twice." "The second copy leaves the house."
+  page 4: at its head "The Archive" and "1 Keeping", at its foot 4; begins
+      "Shelf 21"; set again: Shelf | Boxes | For
+  page 5: at its head nothing, at its foot 5; begins "2 Finding"
+its contents:
+  1 Keeping ... 3
+  1.1 The shelves ... 3
+  1.2 The words ... 4
+  2 Finding ... 5
+  2.1 By name ... 5
+  2.2 By day ... 5
+the last row and the foot of the table: Shelf 40 on page 4, Both on page 4
+typed into a cell of the head: "Boxes held" on page 3, "Boxes held" on page 4</screen>
+      <variablelist>
+        <varlistentry>
+          <term>Die Titelseite</term>
+          <listitem>
+            <para><indexterm><primary>Titelseite</primary></indexterm>ist eine Seite für sich. Was ihr folgt, beginnt auf einer
+              neuen Seite: das Inhaltsverzeichnis oder, wenn es keines
+              gibt, das erste Kapitel.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Das Inhaltsverzeichnis</term>
+          <listitem>
+            <para><indexterm><primary>Inhaltsverzeichnis</primary><secondary>in einem erzeugten Stylesheet</secondary></indexterm>steht vor dem ersten Abschnitt des Dokuments: eine Zeile
+              für jedes Kapitel und jeden Abschnitt bis zur zweiten
+              Ebene, mit der Nummer, der Überschrift und der Seite, auf
+              der das Kapitel oder der Abschnitt beginnt. Jede Zeile ist
+              ein Link dorthin.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Die Kopfzeile und die Fußzeile einer Seite</term>
+          <listitem>
+            <para><indexterm><primary>Kopf- und Fußzeilen</primary></indexterm>Die Seitenzahl steht in der Fußzeile der Seite. In der
+              Kopfzeile stehen der Titel des Dokuments und, in einem
+              Kapitel, die Überschrift des Kapitels mit seiner Nummer.
+              Die erste Seite einer Seitenfolge hat keine Kopfzeile: die
+              Titelseite und die Seite, auf der ein Kapitel
+              beginnt.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Fußnoten</term>
+          <listitem>
+            <para><indexterm><primary>Fußnoten</primary><secondary>in einem erzeugten Stylesheet</secondary></indexterm>Was eine Fußnote enthält, steht am Fuß der Seite, auf der
+              sie aufgerufen wird, unter einer kurzen Linie, die Nummer
+              vor ihrem ersten Absatz; was dort keinen Raum hat, geht
+              am Fuß der nächsten Seite weiter. Die Nummern zählen durch
+              das ganze Dokument. Eine Fußnote setzt ihren Text neu,
+              gleich, von wo sie aufgerufen wird: Die Fußnote im Titel
+              des Handbuchs wird nicht als Titel gesetzt.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Eine Tabelle über zwei Seiten</term>
+          <listitem>
+            <para><indexterm><primary>Tabellen</primary><secondary>über Seiten hinweg</secondary></indexterm>Die Zeilen ihres Tabellenkopfs werden dort noch einmal
+              gesetzt, wo die Tabelle weitergeht, und die ihres Fußes
+              stehen an ihrem Ende. Der Tabellenkopf auf der zweiten
+              Seite ist derselbe Text des Dokuments: Was in eine seiner
+              Zellen getippt wird, erscheint in beiden
+              Tabellenköpfen.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+      <para>Eine Überschrift, die ein zweites Mal gezeigt wird, im
+        Inhaltsverzeichnis, in der Kopfzeile einer Seite oder durch
+        einen Verweis, wird als Zeichenkette genommen und nicht noch
+        einmal verarbeitet. Deshalb wird sie dort ohne eine Fußnote
+        gezeigt, die in ihr aufgerufen wird, ohne das, was über das
+        Dokument gesagt wird, und ohne die Auszeichnungen, die sie im
+        Text hat.</para>
+    </section>
+
+    <section xml:id="stylesheet-parameters">
+      <title>Die Parameter</title>
+      <para><indexterm><primary>Stylesheet, aus dem Dokumenttyp erzeugtes</primary><secondary>Parameter</secondary></indexterm><indexterm><primary>Parameter</primary><secondary>eines erzeugten Stylesheets</secondary></indexterm>Jedes dieser Dinge ist ein Parameter am Kopf der Datei, hinter
+        den Größen und Schriften und mit einem Kommentar darüber. Für
+        das Handbuch:</para>
+      <screen>  ;; The headings of sections have their numbers before them: 1, 1.1, 1.1.1
+  ;; (#f: none).
+  (define %heading-numbers% #t)
+  
+  ;; The contents stand before the text: a line for each section down to this
+  ;; depth (0: no contents), in a document that has at least so many of them,
+  ;; under this word.
+  (define %contents-depth% 2)
+  (define %contents-from% 3)
+  (define %contents-title% "Contents")
+  
+  ;; What begins on a page of its own, with its heading at the head of its
+  ;; pages: these elements, where they stand in the document itself or in
+  ;; another of them. (Of those whose rule is (division).)
+  (define %chapters% '("chapter"))
+  
+  ;; What is said about the document and is no part of its text is left out
+  ;; (#t: it is shown where it stands).
+  (define %show-meta% #f)</screen>
+      <para>Weitere Namen stehen weiter unten, jeder bei den Prozeduren,
+        die ihn verwenden:</para>
+      <screen>  (define %headings% '("title" "caption"))
+  (define %numbered% '("handbook" "chapter" "section"))
+  (define %contents-indent% 6mm)
+  (define %item-indent% 6mm)
+  (define %term-indent% 6mm)
+  (define %note-indent% 6mm)
+  (define %footnote-size% (* 0.85 %text-size%))
+  (define %cell-margin% 2pt)</screen>
+      <para>Ein Parameter wird in der Datei geändert, sobald das
+        Stylesheet behalten wurde, oder im Bedienfeld des Stylesheets,
+        solange es noch keine Datei ist (<xref
+        linkend="adapting-pages"/>). Was jeder am Handbuch mit der
+        langen Tabelle bewirkt:</para>
+      <variablelist>
+        <varlistentry>
+          <term><code>%heading-numbers%</code><indexterm><primary><code>%heading-numbers%</code></primary></indexterm></term>
+          <listitem>
+            <para>Ob vor den Überschriften der Abschnitte ihre Nummern
+              stehen. Ohne sie haben auch das Inhaltsverzeichnis und
+              die Verweise keine.</para>
+            <screen>(define %heading-numbers% #f)
+  5 pages; the headings: Keeping | The shelves | The words; the contents
+      begin: Keeping ... 3 | The shelves ... 3</screen>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>%contents-depth%</code>, <code>%contents-from%</code>, <code>%contents-title%</code><indexterm><primary><code>%contents-depth%</code></primary></indexterm><indexterm><primary><code>%contents-from%</code></primary></indexterm><indexterm><primary><code>%contents-title%</code></primary></indexterm></term>
+          <listitem>
+            <para>Wie tief das Inhaltsverzeichnis geht, 0 für keines;
+              wie viele Zeilen es haben muss, um überhaupt erzeugt zu
+              werden; und das Wort darüber. Das Handbuch hat zwei
+              Kapitel und vier Abschnitte. Bei einer Tiefe von 1 hätten
+              nur die Kapitel eine Zeile, und zwei Zeilen sind weniger
+              als die Zahl, ab der das Inhaltsverzeichnis erzeugt
+              wird:</para>
+            <screen>(define %contents-depth% 0)
+  4 pages; lines of contents: 0; the chapters begin: Keeping on page 2,
+      Finding on page 4
+(define %contents-depth% 1)
+  4 pages; lines of contents: 0
+(define %contents-depth% 1) (define %contents-from% 2)
+  5 pages; the contents: 1 Keeping ... 3 | 2 Finding ... 5
+(define %contents-title% "In this handbook")
+  5 pages; page 2 begins "In this handbook"</screen>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>%chapters%</code><indexterm><primary><code>%chapters%</code></primary></indexterm></term>
+          <listitem>
+            <para>Die Elemente, die auf einer eigenen Seite beginnen,
+              mit ihrer Überschrift in der Kopfzeile ihrer Seiten. Ein
+              hier genanntes Element ist ein Kapitel, wenn es im Dokument
+              selbst oder in einem anderen Kapitel steht, und nur ein
+              Element, dessen Regel <code>(division)</code> ist, kann
+              genannt werden. Ist die Liste leer, folgt der Text des
+              Handbuchs seinem Inhaltsverzeichnis auf derselben Seite,
+              und eine Seite hat allein den Titel des Handbuchs in
+              ihrer Kopfzeile:</para>
+            <screen>(define %chapters% '())
+  4 pages; the chapters begin: Keeping on page 2, Finding on page 4; page 3:
+      at its head "The Archive", at its foot 3</screen>
+            <para>In der Liste sagen Sie, was das Stylesheet nicht
+              erkennen konnte. Geben Sie dem Titel des Kapitels im
+              Handbuch einen eigenen Hinweis,
+              <literal>&lt;?ed element="title" context="chapter" role="heading" level="1"?&gt;</literal>,
+              und das Kapitel ist für das Stylesheet ein Abschnitt der
+              ersten Ebene, die Abschnitte darin beginnen eine Ebene
+              tiefer, und die Liste wird leer erzeugt. Nennen Sie das
+              Kapitel in der Liste, und die Kapitel stehen wieder auf eigenen
+              Seiten:</para>
+            <screen>  (define %chapters% '())
+  (element (chapter title) (section-heading 1))
+  (element (section title) (section-heading (+ 1 (nested "section"))))
+  as it is made: 4 pages; the chapters begin: Keeping on page 2, Finding on
+      page 3
+  with the chapter named there: 5 pages; the chapters begin: Keeping on page
+      3, Finding on page 5</screen>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>%show-meta%</code><indexterm><primary><code>%show-meta%</code></primary></indexterm></term>
+          <listitem>
+            <para>Ob gezeigt wird, was über das Dokument gesagt wird.
+              Gewöhnlich wird es weggelassen. Ist der Parameter
+              eingeschaltet, wird jedes solche Element dort gesetzt, wo
+              es steht, nach dem, was es enthält, und hat seine Stelle
+              auf der Seite:</para>
+            <screen>(define %show-meta% #t)
+  5 pages; page 2 begins "archive" "upkeep" "Contents"; in the first chapter:
+      "The archivestore is copied every"</screen>
+            <para>Die Schlagwörter sind jetzt zwei Absätze auf der Seite
+              hinter der Titelseite, vor dem Inhaltsverzeichnis, und
+              das Stichwort steht in seiner Zeile, unmittelbar hinter
+              dem Wort, hinter das es geschrieben wurde.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>%numbered%</code><indexterm><primary><code>%numbered%</code></primary></indexterm></term>
+          <listitem>
+            <para>Die Elemente, die gezählt werden: die Abschnitte und
+              das, was Abschnitte enthält. Ein Element, dessen Name aus
+              der Liste genommen wird, hat keine Nummer und keine Zeile im
+              Inhaltsverzeichnis. Hier werden die Abschnitte
+              herausgenommen, und das Inhaltsverzeichnis soll ab zwei
+              Zeilen erzeugt werden:</para>
+            <screen>(define %numbered% '("handbook" "chapter")) (define %contents-from% 2)
+  5 pages; the headings: 1 Keeping | The shelves | The words; the contents: 1
+      Keeping ... 3 | 2 Finding ... 5</screen>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term><code>%headings%</code><indexterm><primary><code>%headings%</code></primary></indexterm></term>
+          <listitem>
+            <para>Die Elemente, die Überschriften sind oder Titel von
+              etwas, das kein Abschnitt ist. Wie ein Element im
+              Inhaltsverzeichnis, in der Kopfzeile einer Seite und in
+              einem Verweis heißt, sagt der Text des ersten dieser
+              Elemente, das in ihm steht. Beginnt eine Bemerkung mit
+              einem dieser Elemente, wird kein Wort darüber
+              geschrieben.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Die Längen<indexterm><primary><code>%contents-indent%</code></primary></indexterm><indexterm><primary><code>%item-indent%</code></primary></indexterm><indexterm><primary><code>%term-indent%</code></primary></indexterm><indexterm><primary><code>%note-indent%</code></primary></indexterm><indexterm><primary><code>%footnote-size%</code></primary></indexterm><indexterm><primary><code>%cell-margin%</code></primary></indexterm></term>
+          <listitem>
+            <para><code>%contents-indent%</code> sagt, wie weit eine
+              Zeile des Inhaltsverzeichnisses je Ebene eingezogen ist,
+              <code>%item-indent%</code> sagt es für einen Listenpunkt
+              gegenüber seiner Liste und für eine Fußnote gegenüber
+              ihrer Nummer, <code>%term-indent%</code> für die
+              Erklärung eines Begriffs, <code>%note-indent%</code> für
+              eine Bemerkung, die links und rechts eingezogen ist.
+              <code>%footnote-size%</code> ist die Größe des Textes am
+              Fuß der Seite, <code>%cell-margin%</code> der Abstand
+              zwischen dem Text einer Zelle und ihren Linien. Ein
+              Stylesheet hat nur die Längen, die seine Regeln
+              brauchen.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+    </section>
+  </section>
+
+  <section xml:id="stylesheet-type">
+    <title>Wenn der Dokumenttyp sich weiterentwickelt</title>
+    <para><indexterm><primary>Dokumenttyp</primary><secondary>geändert, während ein Dokument geöffnet ist</secondary></indexterm>Ein Dokumenttyp, an dem noch geschrieben wird, ändert sich,
+      während seine Dokumente geöffnet sind. Die Anwendung übernimmt
+      eine geänderte Datei des Dokumenttyps so, wie sie jede Datei
+      übernimmt, die von außen geändert wird (<xref
+      linkend="files-outside"/>): eine Datei mit der Endung
+      <filename>.dtd</filename>, <filename>.ent</filename>,
+      <filename>.mod</filename> oder <filename>.ed</filename>, aus der
+      der Dokumenttyp gelesen wird. Das Dokument wird mit dem
+      Dokumenttyp, wie er jetzt ist, neu gelesen, und was getippt und
+      nicht gespeichert wurde, wird mitgenommen. Was mit dem Stylesheet
+      geschieht, hängt davon ab, ob es eine Datei ist.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Das Stylesheet ist erzeugt und noch keine Datei</term>
+        <listitem>
+          <para>Es wird aus dem Dokumenttyp, wie er jetzt ist, neu
+            erzeugt, und die Zeile, die sagt, was übernommen wurde, sagt
+            auch das. Ein Element, das hinzugekommen ist, hat sofort
+            seine Regel. Ein Stylesheet, an dem in seinem Bedienfeld
+            weitergeschrieben wurde, wird nicht neu erzeugt: Was dort
+            getippt wurde, bleibt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Das Stylesheet wurde erzeugt und behalten</term>
+        <listitem>
+          <para><indexterm><primary>Stylesheet, aus dem Dokumenttyp erzeugtes</primary><secondary>was einem behaltenen fehlt</secondary></indexterm>Es gehört Ihnen und wird nicht angetastet. Die Anwendung
+            sagt, für welche Elemente, die der Dokumenttyp deklariert,
+            das Stylesheet keine Regel hat: in einer Zeile der Leiste,
+            wenn das Verzeichnis geöffnet wird und wenn sich der
+            Dokumenttyp bei geöffnetem Dokument ändert. Niemand
+            schreibt für Sie eine Regel in die Datei.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Das Beispiel geht beides in der Anwendung durch, in einem
+      Browser ohne Fenster. Sein Verzeichnis enthält das Handbuch und
+      kein Stylesheet. Zwei Wörter werden in eine Überschrift getippt
+      und nicht gespeichert; dann schreibt eine andere Hand den
+      Dokumenttyp neu, mit einem Element <code>motto</code>; das
+      Stylesheet wird behalten; und der Dokumenttyp wird noch einmal
+      geschrieben, mit einem Element <code>aside</code>. Am Ende wird
+      das Handbuch gespeichert und die Seite neu geladen:</para>
+    <screen>opened: true
+in the directory: handbook.dtd, handbook.ed, handbook.xml
+under the bar: handbook.xml, set by handbook.dsl, a stylesheet made from the
+    document type (no file yet): 4 pages
+in the bar: these pages are set with a stylesheet made from the document type
+    -- 23 of its elements by what the document type says they are for, the
+    others by what they hold -- and it is no file yet: keep the stylesheet
+    (handbook.dsl)
+typed at the end of a heading: &lt;title&gt;By name and number&lt;/title&gt;
+-- the document type written anew: an element motto
+taken in: true | taken in from the directory: handbook.dtd -- the document
+    type changed: its stylesheet, which is no file yet, was made again from it
+the rule of the element that came: (element motto (text-paragraph))
+what was typed: &lt;title&gt;By name and number&lt;/title&gt; | the catalogue of a chapter
+    has it: true
+-- the stylesheet kept
+said: the stylesheet is the file handbook.dsl now -- the stylesheet this
+    directory is set with
+in the directory: handbook.dsl, handbook.dtd, handbook.ed, handbook.xml | the
+    file is the stylesheet with the rule for motto: true
+in the bar: nothing of the stylesheet
+-- the document type written once more: an element aside
+taken in: true | taken in from the directory: handbook.dtd -- the document
+    type has 1 element now that the stylesheet has no rule for: aside
+the rule of the element that came: none
+in the bar: this stylesheet was made from the document type, which has 1
+    element it has no rule for: aside -- what stands in it is set without a
+    paragraph of its own until a rule is written
+-- saved, and the page loaded again
+saved: true
+opened: true
+under the bar: handbook.xml, set by handbook.dsl: 4 pages
+in the bar: this stylesheet was made from the document type, which has 1
+    element it has no rule for: aside -- what stands in it is set without a
+    paragraph of its own until a rule is written
+the console of the page: nothing</screen>
+    <para>Ein Element ohne Regel geht auf der Seite nicht verloren. Die
+      Satzmaschine setzt seinen Text dort, wo es steht, aber in keinem
+      eigenen Absatz; deshalb wirken die Tasten für Absätze darin nicht.
+      Es gibt zwei Auswege: das Stylesheet neu erzeugen lassen und die
+      Regel daraus übernehmen oder selbst eine schreiben. Das Beispiel gibt
+      einem Handbuch ein Motto unter der Überschrift eines Kapitels und
+      setzt es dreimal:</para>
+    <screen>the document type with one element more, a handbook with a motto: opened 0
+the kept stylesheet says whose it is: true
+elements declared: 34 | without a rule in the kept stylesheet: ["motto"]
+set with the kept stylesheet: "Nothing is lost." [Times-Roman 10.5] in a line
+    that is no paragraph of an element; the caret in handbook &gt; chapter &gt;
+    motto, the Enter key: false
+made again: (element motto (text-paragraph)) | without a rule: []
+set with that: "Nothing is lost." [Times-Roman 10.5] a paragraph of its own;
+    the caret in handbook &gt; chapter &gt; motto, the Enter key: true
+a rule written into the kept stylesheet; without a rule: []
+set with that: "Nothing is lost." [Times-Italic 10.5] a paragraph of its own;
+    the caret in handbook &gt; chapter &gt; motto, the Enter key: true</screen>
+    <para>Nur ein Stylesheet, das an seinem Kopf sagt, dass es aus dem
+      Dokumenttyp erzeugt wurde, wird darauf geprüft, was ihm fehlt; ein
+      Stylesheet von anderer Hand darf ein Element mit Absicht
+      weglassen. Lassen Sie den Kommentar am Kopf der Datei stehen, wenn
+      Sie das erfahren wollen. Eine Regel zählt, in welchem Modus und
+      Kontext sie auch geschrieben ist, eine Regel in einem Kommentar
+      oder in einer Zeichenkette zählt nicht, und einem Stylesheet mit
+      einer Regel <code>default</code> außerhalb jedes Modus fehlt
+      nichts, weil diese Regel jedes Element setzt:</para>
+    <screen>a rule in a comment or in a string is none: ["motto"]
+a rule for the element in a context is one: []
+a stylesheet with a default rule lacks nothing: null</screen>
+    <para><indexterm><primary><code>plain_of()</code></primary></indexterm>Eine eigene Seite bekommt beides aus
+      <filename>plain.mjs</filename>: <code>plain_of(core)</code>
+      erzeugt das Stylesheet für den Dokumenttyp, den ein Kern geöffnet
+      hat, und <code>unruled(text, names)</code> sagt, welche der Namen
+      im Text eines Stylesheets keine Regel haben. Die Zeilen, die die
+      Anwendung dazu zeigt, gehören allein zur Anwendung.</para>
+    <para>Was es nicht gibt: Die Leiste, die Tipps und die Griffe wurden
+      beim Öffnen der Seite aus den Hinweisen erzeugt. Ändert sich der
+      Dokumenttyp bei geöffnetem Dokument, folgen sie ihm erst, wenn die
+      Seite neu geladen wird.</para>
+  </section>
+
+  <section xml:id="stylesheet-made-not">
+    <title>Was das erzeugte Stylesheet nicht leistet</title>
+    <para><indexterm><primary>Stylesheet, aus dem Dokumenttyp erzeugtes</primary><secondary>was es nicht leistet</secondary></indexterm>Was im Stylesheet, wie es erzeugt wird, nicht steht, schreiben
+      Sie hinein, sobald Sie es behalten haben.</para>
+    <itemizedlist>
+      <listitem>
+        <para>Vor einer Nummer steht keine Bezeichnung (<quote>Kapitel
+          1</quote>, <quote>Tabelle 2</quote>), Abbildungen und
+          Tabellen werden nicht gezählt, und es gibt keine Verzeichnisse
+          von ihnen.</para>
+      </listitem>
+      <listitem>
+        <para>Jedes Element wird unter den gleichnamigen gezählt. Ein
+          Anhang wird nicht mit Buchstaben gezählt, und ein Vorwort, das
+          keine Nummer haben soll, hat eine, bis sein Name aus
+          <code>%numbered%</code> genommen wird.</para>
+      </listitem>
+      <listitem>
+        <para>Eine Überschrift für sich, die keinen Abschnitt beginnt,
+          hat keine Zeile im Inhaltsverzeichnis.</para>
+      </listitem>
+      <listitem>
+        <para>Ein Text, der noch einmal gezeigt wird, wird ohne die
+          Auszeichnungen gezeigt, die er im Dokument hat.</para>
+      </listitem>
+      <listitem>
+        <para>Linke und rechte Seiten unterscheiden sich nicht, und die
+          Seiten vor dem Text sind nummeriert wie die anderen.</para>
+      </listitem>
+      <listitem>
+        <para>Zellen werden nicht verbunden. Was zwischen den Zeilen
+          einer Tabelle steht und weder eine Tabellenzeile noch die
+          Beschreibung einer Spalte ist, wird nicht gezeigt.</para>
+      </listitem>
+      <listitem>
+        <para>Fehlt die Datei eines Bildes, wird nichts gezeigt und
+          nichts gemeldet. Ein Bild wird nur an der Rolle
+          <literal>image</literal> mit <code>src</code> erkannt.</para>
+      </listitem>
+      <listitem>
+        <para>Ein Link zu einer Adresse wird nicht erzeugt. Der Editor
+          folgt solchen Links selbst (<xref
+          linkend="links-follow"/>).</para>
+      </listitem>
+      <listitem>
+        <para>Die letzte Zeile einer Bemerkung wird am Ende einer Seite
+          nicht mit der Bemerkung zusammengehalten.</para>
+      </listitem>
+      <listitem>
+        <para>Die Überschrift eines Elements, das Abschnitte enthält, hat
+          immer dieselbe Größe, gleich, welches Element es ist: Ein
+          Buch, ein Teil und ein Kapitel sehen gleich aus.</para>
+      </listitem>
+      <listitem>
+        <para>Wofür es unter den Rollen kein Wort gibt, das wird nach
+          dem gesetzt, was es enthält.</para>
+      </listitem>
+      <listitem>
+        <para>Das Stylesheet wird für das vorliegende Dokument erzeugt.
+          In einem anderen Dokument des Typs, dessen Dokumentelement
+          dort nur in Zeilen steht, einem Dokument, das aus einem
+          einzigen <code>em</code> besteht, wird dieses Element als Stück
+          einer Zeile gesetzt und nicht als Absatz.</para>
+      </listitem>
+      <listitem>
+        <para>Die Namen der Elemente werden geschrieben, wie sie sind.
+          Ein Dokumenttyp mit Namen jenseits von ASCII ergibt eine
+          Datei, die nicht ASCII ist.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Für DocBook kommt das erzeugte Stylesheet den
+      dazy-Stylesheets nahe, soweit die Hinweise reichen, und für
+      DocBook gibt es diese Stylesheets (<xref
+      linkend="outfit"/>).</para>
+  </section>
+
+  <section xml:id="stylesheet-memo">
+    <title>Ein Stylesheet für Memos</title>
+    <para><indexterm><primary>DSSSL</primary></indexterm>Die Sprache der Stylesheets ist DSSSL, die Satzmaschine ist
+      dazzle, und ein Stylesheet ist eine Menge von Regeln, je eine für
+      ein Element, von denen jede sagt, was auf der Seite aus dem
+      Element wird. Dieses hier setzt ein Memo auf einer kleinen
+      Seite:</para>
+    <programlisting language="dsssl">&lt;!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN"&gt;
+&lt;style-sheet&gt;
+&lt;style-specification&gt;
+&lt;style-specification-body&gt;
+;; A page for memos: every element sets its text once.
+(define (title-of nd) (select-elements (children nd) "title"))
+(define (depth nd) (if (equal? (gi (parent nd)) "section") (+ 1 (depth (parent nd))) 1))
+
+(element memo
+  (make simple-page-sequence
+    page-width: 120mm page-height: 150mm
+    left-margin: 14mm right-margin: 14mm top-margin: 14mm bottom-margin: 14mm
+    header-margin: 6mm footer-margin: 6mm
+    font-family-name: "Helvetica" font-size: 10pt line-spacing: 13pt
+    right-footer: (make sequence font-size: 8pt (page-number-sosofo))
+    (process-children)))
+(element subject
+  (make paragraph font-size: 16pt line-spacing: 20pt font-weight: 'bold space-after: 8pt
+    (process-children)))
+(element section (make display-group space-before: 6pt (process-children)))
+(element title
+  (make paragraph font-weight: 'bold keep-with-next?: #t space-after: 3pt
+    font-size: (if (&gt; (depth (parent (current-node))) 1) 10pt 12pt)
+    (process-children)))
+(element p (make paragraph space-after: 4pt (process-children)))
+(element em
+  (if (equal? (attribute-string "kind") "strong")
+      (make sequence font-weight: 'bold (process-children))
+      (make sequence font-posture: 'italic (process-children))))
+(element code (make sequence font-family-name: "Courier" (process-children)))
+(element see
+  (make link destination: (node-list-address (element-with-id (attribute-string "to")))
+    (make sequence font-posture: 'italic
+      (literal (data (title-of (element-with-id (attribute-string "to"))))))))
+(element ul (make display-group space-after: 2pt (process-children)))
+(element ol (make display-group space-after: 2pt (process-children)))
+(element item
+  (make display-group start-indent: (+ (inherited-start-indent) 6mm) (process-children)))
+(element (item p)
+  (make paragraph space-after: 2pt
+    first-line-start-indent: (if (first-sibling? (current-node)) -4mm 0mm)
+    (if (first-sibling? (current-node))
+        (literal (if (equal? (gi (parent (parent (current-node)))) "ol")
+                     (string-append (number-&gt;string (child-number (parent (current-node)))) ". ")
+                     "\U-2022; "))
+        (empty-sosofo))
+    (process-children)))
+(element pre
+  (make paragraph font-family-name: "Courier" font-size: 9pt line-spacing: 11pt
+    lines: 'asis input-whitespace-treatment: 'preserve space-after: 4pt
+    (process-children)))
+(element note
+  (make display-group start-indent: (+ (inherited-start-indent) 6mm) space-after: 4pt
+    (make paragraph font-weight: 'bold font-size: 8pt
+      (literal (if (equal? (attribute-string "type") "warning") "WARNING" "REMARK")))
+    (process-children)))
+&lt;/style-specification-body&gt;
+&lt;/style-specification&gt;
+&lt;/style-sheet&gt;</programlisting>
+    <para>Es wurde von Hand geschrieben, so wie man für den Druck
+      schreibt. Das Beispielmemo ergibt eine Seite mit vierzehn Zeilen,
+      und jedes der Dinge, die unten folgen, ist darauf zu sehen.</para>
+  </section>
+
+  <section xml:id="stylesheet-report">
+    <title>Was die Satzmaschine zu einer Seite meldet</title>
+    <para><indexterm significance="preferred"><primary>Seitenbeschreibung</primary></indexterm><indexterm><primary>Stylesheet</primary><secondary>was der Editor von ihm verlangt</secondary></indexterm>Für den Editor schreibt die Satzmaschine jede Seite als eine
+      Liste von Operationen zum Zeichnen (Text an einer Stelle, Linien,
+      Rechtecke, Bilder) und daneben drei Dinge über den Text.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Zeilen</term>
+        <listitem>
+          <para>Jede Textzeile, die auf der Seite gesetzt ist: wo sie
+            liegt, das Element, für das ihr Absatz erzeugt wurde, und
+            ihre <firstterm>Textläufe</firstterm>. Ein Textlauf ist ein
+            Stück der Zeile, das aus so und so vielen Zeichen eines
+            einzigen Elements des Dokuments besteht, ab einem bestimmten
+            Offset. Der Betreff des Memos ist diese Zeile:</para>
+          <programlisting language="json">[39685, 39685, 144928, 20000, 56373,
+ [[39685, 56000, 1, 0, 6, 1, 0], [95685, 4448, -1, 0, 1, 1, 6], [100133, 24000, 2, 0, 3, 1, 7],
+  [124133, 4448, -1, 0, 1, 1, 10], [128581, 56032, 3, 0, 7, 1, 11]],
+ 1]</programlisting>
+          <para>Längen sind Tausendstel eines Punkts, von der linken
+            oberen Ecke der Seite aus. Die Zeile beginnt 39,685 Punkt
+            von links und von oben, ihr Inhalt ist 144,928 Punkt breit
+            und ihre Fläche 20 Punkt hoch, und ihr Absatz wurde für
+            Element 1 erzeugt, das zweite Element des Dokuments, also
+            das <code>subject</code>. Der erste Textlauf besteht aus
+            sechs Zeichen von Element 1 ab dessen Zeichen 0,
+            <quote>Moving</quote>; der zweite ist das Leerzeichen
+            dahinter; und so weiter bis <quote>archive</quote>, sieben
+            Zeichen ab Zeichen 11.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Marken</term>
+        <listitem>
+          <para>Für jedes Element, das auf der Seite beginnt: wo es
+            beginnt, ob dafür ein Absatz erzeugt wurde und wo dieser
+            Anfang zwischen den Zeilen liegt. Für ein Element in einer
+            Textzeile sagt die Marke außerdem, wie das Element seinen
+            Text setzt. Das erste <code>em</code> des Memos:</para>
+          <programlisting language="json">[3, 230325, 67685, 0, 2, 1, 10000, 78615, 1]</programlisting>
+          <para>Element 3 beginnt an diesem Punkt, ein Absatz wurde
+            dafür nicht erzeugt, es steht in Zeile 2 der Seite, und sein
+            Text ist 10 Punkt hoch auf einer Grundlinie bei 78,615 Punkt
+            und geneigt gesetzt (die letzte Zahl: 1 geneigt, 2 fett, 3
+            beides, 0 keines von beiden).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Links</term>
+        <listitem>
+          <para>Jede Fläche, die das Stylesheet zu einem Link gemacht
+            hat, mit ihrem Ziel:</para>
+          <programlisting language="json">["link", 159195, 182685, 73370, 13000, "#before"]</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Aus den Textläufen kennt der Editor beide Wege: von einem
+      Punkt der Seite zu dem Zeichen dort und von einem Zeichen zu
+      seiner Stelle. Darauf beruhen die Schreibmarke, die Auswahl und
+      jeder Klick. Aus den Zeilen weiß er, was ein Absatz ist. Aus den Marken
+      weiß er, wo ein Element ist, das noch kein Zeichen hat. Sonst wird
+      vom Stylesheet nichts verlangt, und all das ergibt sich aus
+      Regeln, die den Inhalt von Elementen mit
+      <code>(process-children)</code> setzen.</para>
+  </section>
+
+  <section xml:id="stylesheet-paragraphs">
+    <title>Absätze</title>
+    <para><indexterm><primary>Absätze</primary><secondary>was die Seite so nennt</secondary></indexterm>Was ein Absatz ist, sagt das Stylesheet. Ein Element ist für den
+      Editor ein Absatz, wenn eine Regel dafür einen Absatz erzeugt
+      hat: Die Taste <keycap>Eingabe</keycap> teilt ihn,
+      die <keycap>Rücktaste</keycap> an seinem Anfang verbindet ihn mit dem
+      Absatz davor, ein dritter Klick wählt ihn aus, und ein Programm, das
+      den Bildschirm vorliest, liest ihn als einen Absatz. Im
+      Stylesheet des Memos sind das <code>subject</code>,
+      <code>title</code>, <code>p</code> und <code>pre</code>.</para>
+    <para>Der Absatz muss nicht von der eigenen Regel des Elements
+      erzeugt sein. Zwei Arten, Regeln zu schreiben, sind in Stylesheets
+      für Bücher üblich, und die Satzmaschine durchschaut beide.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Ein Absatz, gefüllt mit einem Element, das in einem Modus verarbeitet wird</term>
+        <listitem>
+          <para><indexterm><primary>Modi</primary></indexterm>Die Überschrift eines Abschnitts wird oft von der Regel des
+            Abschnitts erzeugt, die eine Nummer vor den Titel
+            stellt:</para>
+          <programlisting language="dsssl">(element section
+  (make display-group space-before: 6pt
+    (make paragraph font-weight: 'bold keep-with-next?: #t space-after: 3pt
+      font-size: (if (&gt; (depth (current-node)) 1) 10pt 12pt)
+      (literal (number-&gt;string (child-number (current-node))) ". ")
+      (with-mode heading (process-node-list (title-of (current-node)))))
+    (process-children)))
+(mode heading (element title (process-children)))
+(element title (empty-sosofo))</programlisting>
+          <para>Die Regel von <code>section</code> erzeugt den Absatz,
+            und die Regel von <code>title</code> selbst erzeugt
+            nichts. Die Satzmaschine meldet die Zeile als einen Absatz,
+            der in einem Modus für den Titel erzeugt wurde (eine neunte
+            Zahl nennt das Element, wenn die siebte −1 ist), und ihre
+            Textläufe sagen, welcher Teil ihres Textes dem Titel
+            gehört:</para>
+          <programlisting language="json">[39685, 99685, 107364, 13000, 110201,
+ [[39685, 10008, 26, 0, 2, -1, 0], [49693, 3336, -1, 0, 1, -1, 0],
+  [53029, 38004, 27, 0, 6, 6, 0, 1], … ],
+ -1, 0, 6]</programlisting>
+          <para>In die Überschrift lässt sich wie zuvor klicken und
+            tippen, <keycap>Eingabe</keycap> teilt sie, und solange der
+            Titel leer ist, steht die Schreibmarke in der Zeile der
+            Überschrift (<xref linkend="stylesheet-empty"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Ein Absatz, gefüllt mit dem, was ein Nachkomme enthält</term>
+        <listitem>
+          <para>Die Zellen einer Tabelle werden manchmal von der Regel
+            ihrer Tabellenzeile erzeugt, die deren Einträge durchgeht
+            und verarbeitet, was jeder von ihnen enthält. Der Absatz
+            einer solchen Zelle wird als der des Eintrags gemeldet, und
+            eine Marke sagt, dass er dort beginnt.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Wenn die Seiten nicht sagen können, dass ein Element ein Absatz
+      ist (solange eine solche Zelle leer ist, hat die Regel der
+      Tabellenzeile nichts von ihr zu verarbeiten), können es die
+      Griffe: <literal>blocks</literal> nennt Elemente, die Absätze
+      sind, was immer die Seiten sagen (<xref
+      linkend="handles-paragraphs"/>).</para>
+  </section>
+
+  <section xml:id="stylesheet-empty">
+    <title>Elemente ohne Inhalt</title>
+    <para><indexterm><primary>leere Elemente</primary><secondary>Schreibmarke darin</secondary></indexterm>Ein neuer Absatz, ein neuer Listenpunkt, eine Zelle einer neuen
+      Tabelle: Jedes Element beginnt leer, und der Autor muss die
+      Schreibmarke darin sehen können.</para>
+    <itemizedlist>
+      <listitem>
+        <para>Die Satzmaschine setzt einen leeren Absatz, den seine eigene
+          Regel erzeugt, ohne Zeile. Der Editor stellt die Schreibmarke
+          anhand der Marke des Elements dorthin, wo sein Absatz beginnt,
+          und die Seite schafft Raum, wenn das erste Zeichen kommt. Die
+          Regel des Memos für den Absatz eines Listenpunkts ist von
+          dieser Art, und sie erzeugt auch das Aufzählungszeichen: In
+          einem neuen Listenpunkt steht die Schreibmarke von Anfang an
+          hinter dem Aufzählungszeichen.</para>
+      </listitem>
+      <listitem>
+        <para>Ein leeres Element, dessen Absatz eine
+          <emphasis>andere</emphasis> Regel in einem Modus erzeugt, hat
+          keine eigene Marke, wenn es nur in diesem Modus verarbeitet
+          wird, wie der erste Absatz eines Listenpunkts in manchen
+          Stylesheets für Bücher: Der Modus hat nichts von ihm zu
+          verarbeiten. Die Satzmaschine nennt das Element trotzdem bei
+          der Zeile, und der Editor zeigt die Schreibmarke in dem
+          Absatz, den die andere Regel erzeugt hat, hinter dem, was
+          diese Regel dort geschrieben hat: hinter dem
+          Aufzählungszeichen eines neuen Listenpunkts, hinter der Nummer
+          einer Überschrift, deren Titel noch zu schreiben ist. Dazu
+          braucht es eine Zeile. Eine Regel, die vor das leere Element
+          nichts schreibt, wie bei einer Überschrift ohne Nummer,
+          erzeugt keine Zeile; dann erscheint die Schreibmarke dort, wo
+          das Element zwischen den Zeilen beginnt, sofern eine
+          Regel des Elements im Anfangsmodus ihm eine Marke gegeben hat, wie der Titel oben
+          eine hat.</para>
+      </listitem>
+      <listitem>
+        <para>Ein leeres Element in einer Zeile hat seine Marke, und die
+          Marke sagt, wie sein Text gesetzt würde. Deshalb ist die
+          Schreibmarke in einer leer gelegten Hervorhebung geneigt, bevor
+          ein Zeichen getippt ist. Die Satzmaschine entnimmt das
+          <emphasis>der ersten Sequenz, die die Regel des Elements
+          erzeugt</emphasis>; eine Regel, die keine erzeugt, oder gar
+          keine Regel ergibt die Gestalt des umgebenden Textes. Schreiben
+          Sie die Regel eines Elements in der Zeile deshalb als eine
+          einzige <code>sequence</code> mit ihren Merkmalen, so wie
+          <code>em</code> und <code>code</code> des Memos geschrieben
+          sind.</para>
+      </listitem>
+      <listitem>
+        <para>Eine Tabellenzeile, deren Zellen alle leer sind, hat keine
+          Höhe, wenn das Stylesheet ihr keine gibt. Eine Regel kann eine
+          leere Zelle mit einem Leerzeichen setzen, an dem nicht
+          umbrochen wird:</para>
+        <programlisting language="dsssl">(element cell
+  (make table-cell
+    (make paragraph
+      (if (node-list-empty? (children (current-node)))
+          (literal "\U-00A0;")
+          (process-children)))))</programlisting>
+        <para>Denken Sie daran, dass ein Stylesheet, wie hier, aus einem
+          Element ohne Inhalt etwas anderes machen kann als aus einem
+          Element mit Text. Der Editor weiß das: Ein Tastendruck, der ein
+          Element leert oder ein leeres füllt, wird nicht als bloße
+          Textänderung gesetzt, sondern das Stylesheet wird auf das Element neu angewandt.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+
+  <section xml:id="stylesheet-made">
+    <title>Text, den das Stylesheet erzeugt</title>
+    <para><indexterm><primary>Text</primary><secondary>des Stylesheets</secondary></indexterm>Das Aufzählungszeichen vor einem Listenpunkt, die Nummer eines
+      Schritts, <quote>WARNING</quote> über einer Anmerkung, der Titel,
+      den ein Verweis zeigt, die Seitenzahl: Die Seite hat Text, den das
+      Dokument nicht hat. Die Satzmaschine meldet ihn als Textläufe
+      keines Elements (−1 dort, wo sonst das Element steht). Die Zeile des
+      ersten Listenpunkts des Memos beginnt mit</para>
+    <programlisting language="json">[[45354, 3500, 38, 0, 1, -1, 0], [48854, 2780, -1, 0, 1, -1, 0], [51634, 24450, 39, 0, 5, 11, 0], …</programlisting>
+    <para>einem Aufzählungszeichen und einem Leerzeichen, die zu keinem
+      Element gehören; dann folgen fünf Zeichen von Element 11. Die
+      Schreibmarke steht nie in solchem Text, und er lässt sich weder
+      auswählen noch überschreiben. Ein Klick darauf geht zur nächstgelegenen Stelle
+      des Dokuments: vom Aufzählungszeichen zum Anfang des Absatzes
+      des Listenpunkts; von <quote>WARNING</quote> zum Anfang des ersten
+      Absatzes der Anmerkung.</para>
+    <para>Solcher Text ändert sich, wenn sich das ändert, woraus er
+      erzeugt ist. Wird das <code>type</code> der Anmerkung des Memos in
+      ihrer Karte mit <literal>remark</literal> belegt, wird die Zeile
+      sofort zu <quote>REMARK</quote>. Zeigt eine Regel etwas, das ein
+      Autor ändern wollen wird, sollte sie es deshalb aus etwas
+      erzeugen, das er erreichen kann: aus einem Attribut oder aus Text des
+      Dokuments.</para>
+  </section>
+
+  <section xml:id="stylesheet-twice">
+    <title>Text, der mehrfach gezeigt wird</title>
+    <para><indexterm><primary>Text</primary><secondary>mehrfach gezeigt</secondary></indexterm>Ein Stylesheet für längere Dokumente zeigt denselben Text
+      mehrmals. Diese Variante des Stylesheets für das Memo setzt den
+      Betreff in die Kopfzeile jeder Seite und führt die Abschnitte vor
+      dem ersten von ihnen auf:</para>
+    <programlisting language="dsssl">(element memo
+  (make simple-page-sequence
+    page-width: 120mm page-height: 150mm
+    left-margin: 14mm right-margin: 14mm top-margin: 14mm bottom-margin: 14mm
+    header-margin: 6mm footer-margin: 6mm
+    font-family-name: "Helvetica" font-size: 10pt line-spacing: 13pt
+    right-footer: (make sequence font-size: 8pt (page-number-sosofo))
+    left-header: (make sequence font-size: 8pt
+                   (with-mode again (process-node-list (select-elements (children (current-node)) "subject"))))
+    (process-node-list (select-elements (children (current-node)) "subject"))
+    (with-mode contents (process-node-list (select-elements (children (current-node)) "section")))
+    (process-node-list (node-list-rest (children (current-node))))))
+(mode again (element subject (process-children)) (element title (process-children)))
+(mode contents
+  (element section
+    (make paragraph start-indent: 6mm
+      (make link destination: (node-list-address (current-node))
+        (with-mode again (process-node-list (title-of (current-node))))
+        (literal " \U-2026; ")
+        (current-node-page-number-sosofo)))))</programlisting>
+    <para>Die Seite beginnt jetzt mit diesen Zeilen (angegeben ist, was
+      jede sagt, für welches Element ihr Absatz erzeugt wurde und ob die
+      Zeile noch einmal gesetzt ist, „set again“):</para>
+    <screen>"Moving the archive"     -1   set again    the running head
+"1"                      -1   set again    the page number
+"Moving the archive"      1                the subject
+"Before the move … 1"    -1                contents
+"After the move … 1"     -1                contents</screen>
+    <para>Der Betreff hat zwei Textläufe für dieselben Zeichen. Der
+      Editor gibt dem Text eine einzige Stelle, nämlich die, an der er
+      im Dokument steht. Sie liegt nie in einer Zeile, von der die
+      Satzmaschine sagt, sie sei <emphasis>noch einmal gesetzt</emphasis>
+      (eine Kopfzeile, eine Fußzeile, ein Tabellenkopf, der auf der
+      nächsten Seite wiederholt wird). Von den übrigen Vorkommen gilt
+      dasjenige, das zwischen den Marken dessen steht, was im Dokument
+      vor und hinter dem Text kommt. Die Suche nach <quote>Before the
+      move</quote> findet den Text einmal, in der Überschrift. Ein Klick
+      auf den Kolumnentitel stellt die Schreibmarke in den Betreff
+      darunter. Und ein Wort, das in den Betreff getippt wird, erscheint
+      im selben Augenblick in beiden Zeilen, weil die Satzmaschine den
+      Text überall erneuert, wo er gezeigt wird.</para>
+    <para>Vom Stylesheet wird dafür nichts gebraucht, mit einem
+      Vorbehalt. Eine Marke wird nur für ein Element erzeugt, das im
+      Anfangsmodus verarbeitet wird. Text, den ein Stylesheet
+      <emphasis>nur</emphasis> in einem eigenen Modus zeigt, bekommt
+      trotzdem seine Stelle (die Überschrift des Abschnitts weiter oben
+      ist so ein Fall). Setzen Sie einen Text aber, wenn Sie können, im
+      Anfangsmodus dort, wo er im Fluss hingehört.</para>
+  </section>
+
+  <section xml:id="stylesheet-links">
+    <title>Links</title>
+    <para><indexterm><primary>Links</primary><secondary>von einem Stylesheet erzeugt</secondary></indexterm>Eine Regel, die einen <code>link</code> mit einem Ziel im
+      Dokument erzeugt, gibt dem Editor eine Fläche, der er folgen kann.
+      Der Verweis des Memos tut das:</para>
+    <programlisting language="dsssl">(element see
+  (make link destination: (node-list-address (element-with-id (attribute-string "to")))
+    (make sequence font-posture: 'italic
+      (literal (data (title-of (element-with-id (attribute-string "to"))))))))</programlisting>
+    <para>und ebenso die Zeilen der Liste der Abschnitte oben. Die
+      Satzmaschine nennt das Ziel mit der ID des Elements oder, wenn es
+      keine hat, mit dem Index des Elements. In der Anwendung folgt ein
+      Klick mit der Befehlstaste einem Link überall, und ein einfacher
+      Klick folgt ihm, wenn der Punkt in keinem Text des Dokuments
+      liegt, wie in den Zeilen der Liste der Abschnitte, die ganz dem
+      Stylesheet gehören. Die Schreibmarke geht an die erste Stelle am
+      oder im Ziel, die Text aufnimmt: Führt der Link zu einem
+      Abschnitt, steht sie in dessen Titel.</para>
+    <para>Der Editor folgt auch dem, was allein nach dem Dokumenttyp ein
+      Link ist: einem Attribut, das als Verweis auf eine ID deklariert
+      ist und für das das Stylesheet keinen Link zeichnet (<xref
+      linkend="links-follow"/>).</para>
+  </section>
+
+  <section xml:id="stylesheet-lines">
+    <title>Text, der seine Zeilen behält</title>
+    <para>Das <code>pre</code> des Memos wird mit
+      <literal>lines: 'asis</literal> gesetzt, und sein Leerraum bleibt
+      erhalten. Die Griffe sollten dazu passen und das Element in
+      <literal>verbatim</literal> nennen (die Rolle
+      <literal>codeblock</literal> eines Hinweises tut das), damit
+      <keycap>Eingabe</keycap> darin eine Zeile beendet. Ohne diese
+      Angabe zeigt der Editor die Zeilen immer noch so, wie das
+      Stylesheet sie setzt, aber <keycap>Eingabe</keycap> erzeugt ein
+      zweites Element.</para>
+    <para><indexterm><primary>Zeilenumbrüche</primary><secondary>innerhalb eines Absatzes</secondary></indexterm>Für einen Zeilenumbruch innerhalb eines gewöhnlichen Absatzes
+      hat das Stylesheet eine Regel, die für ein Element einen
+      <code>paragraph-break</code> erzeugt; welches Element das ist, sagen
+      die Griffe (<literal>line_break</literal>).</para>
+  </section>
+
+  <section xml:id="stylesheet-refuses">
+    <title>Ein Stylesheet, das ablehnt</title>
+    <para><indexterm><primary>Stylesheet</primary><secondary>lehnt ein Dokument ab</secondary></indexterm>Ein Stylesheet kann bei einem Dokument anhalten, das die DTD
+      annimmt: Eine Regel ruft <code>(error …)</code> auf oder scheitert
+      an einem Attribut, das sie erwartet hat. Die Satzmaschine setzt
+      dann nichts. Hätte das Stylesheet des Memos die Regel</para>
+    <programlisting language="dsssl">(element (item pre) (error "this stylesheet sets no listing in an item"))</programlisting>
+    <para>und holte ein Autor ein <code>pre</code> aus dem Katalog
+      hinter den Absatz eines Listenpunkts herein, was die DTD erlaubt,
+      würde die Satzmaschine antworten</para>
+    <screen>dazzle:memo.dsl:48:20:E: "this stylesheet sets no listing in an item"</screen>
+    <para>Die Anwendung nimmt einen solchen Befehl zurück, als wäre er
+      nicht gegeben worden (von ihm bleibt nichts, was sich
+      wiederherstellen ließe, und die Auswahl ist, was sie war), und
+      zeigt die Meldung der Satzmaschine in ihrer Leiste. Eine eigene
+      Seite bekommt dasselbe, indem sie darauf lauscht (<xref
+      linkend="view-listen"/>).</para>
+    <para>Zweierlei bewahrt einen Autor davor, in diese Lage zu
+      geraten. Lassen Sie das Stylesheet alles setzen, was die
+      DTD erlaubt, und sei es schlicht. Und wenn ein Element nicht ohne
+      ein Attribut gesetzt werden kann, das seine Deklaration nicht
+      verlangt, lassen Sie den Editor nach dem Attribut fragen, bevor
+      das Element hereinkommt: mit dem Eintrag
+      <literal>asked</literal> der Griffe (<xref
+      linkend="handles-whole"/>).</para>
+    <para>Ein Fehler im Stylesheet selbst ist für den Editor dasselbe:
+      Das Dokument wird nicht gesetzt, und die Meldung nennt die Datei,
+      die Zeile und was falsch ist, zum Beispiel</para>
+    <screen>dazzle:memo.dsl:25:12:E: "paragraf" is not the name of any flow object class</screen>
+  </section>
+
+  <section xml:id="stylesheet-keys">
+    <title>Was die Seite zwischen zwei Tastendrücken zeigt</title>
+    <para><indexterm><primary>Setzen der Seiten</primary><secondary>zwischen zwei Tastendrücken</secondary></indexterm><indexterm><primary>Satzmaschine</primary><secondary>die ihre Seiten aufbewahrt</secondary></indexterm>Ein langes Dokument zu setzen dauert länger als die Zeit
+      zwischen zwei Tastendrücken. Deshalb setzt ein Editor, dessen
+      Satzmaschine aufbewahrt, was sie erzeugt hat, das Dokument nicht
+      bei jedem Tastendruck:</para>
+    <itemizedlist>
+      <listitem>
+        <para>Ein Tastendruck, der den Text eines einzigen Elements
+          ändert, wird aus den aufbewahrten Seiten gesetzt. Der neue
+          Text kommt dorthin, wo der alte gezeigt wurde, so oft er
+          gezeigt wurde, die Zeilen werden neu umbrochen, und die
+          Seiten, die nun anders sind, werden gezeichnet. Keine Regel
+          wird ausgewertet.</para>
+      </listitem>
+      <listitem>
+        <para>Bei einer Änderung, die mehr ist als Text (ein Absatz
+          geteilt, eine Auszeichnung gelegt, ein Element hinzugekommen
+          oder weggefallen), wird ein einziges Element neu verarbeitet:
+          das nächste um die Änderung herum, das zwischen Absätzen und
+          Abschnitten steht. Für alles andere nimmt die Satzmaschine, was
+          sie davon aufbewahrt hat.</para>
+      </listitem>
+      <listitem>
+        <para>Wenn die Hand ruht, wird das ganze Dokument gesetzt. Wie
+          lange die Anwendung damit wartet, richtet sich danach, was
+          dieser Gesamtsatz kostet, denn ein Tastendruck, der in ihn
+          fällt, muss auf sein Ende warten. Sie wartet sieben
+          Zehntelsekunden, wenn der Gesamtsatz nicht länger dauert, in
+          einem langen Buch die Zeit von vier Gesamtsätzen, wenn nur Text
+          getippt wurde, und die von zweien, wenn ein Element
+          hinzugekommen oder weggefallen ist, höchstens aber zehn
+          Sekunden.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Zwischen einem Tastendruck und diesem Gesamtsatz ist die Seite
+      in genau einer Hinsicht <emphasis>vorläufig</emphasis>: Was immer
+      eine Regel <emphasis>anderswo</emphasis> aus dem geänderten Text
+      macht, bleibt, wie es war. Der Verweis des Memos ist eine solche
+      Regel. Er verarbeitet den Titel, auf den er verweist, nicht,
+      sondern nimmt dessen Text als Zeichenkette,
+      <code>(literal (data …))</code>. Tippen Sie <quote> big</quote> in
+      die Überschrift <quote>Before the move</quote>: Die Überschrift
+      ändert sich mit jedem Tastendruck, und der Verweis weiter unten
+      sagt immer noch <quote>Before the move</quote>, bis die Hand ruht;
+      dann sagt er <quote>Before the big move</quote>. Nummern verhalten
+      sich genauso: Ein neuer Listenpunkt oder Abschnitt hat seine
+      Nummer sofort, die dahinter bekommen ihre mit dem
+      Gesamtsatz.</para>
+    <para>Das kostet ein Stylesheet nichts, und es ist dabei nichts zu
+      beachten; nur eines ist zu empfehlen: Wenn eine Regel Text zeigen
+      kann, indem sie das Element <emphasis>verarbeitet</emphasis>, in
+      dem er steht (in einem Modus, wenn es sein muss), und nicht, indem
+      sie dessen Zeichenkette kopiert, folgt der Text den Tastendrücken und
+      ist als Text des Dokuments zu erkennen.</para>
+  </section>
+
+  <section xml:id="stylesheet-change">
+    <title>Das Stylesheet ändern</title>
+    <para><indexterm><primary>Stylesheet</primary><secondary>geändert, während ein Dokument geöffnet ist</secondary></indexterm>Die Anwendung bemerkt, wenn ein anderes Programm eine Datei des
+      Stylesheets gespeichert hat, liest das Stylesheet neu und setzt
+      das Dokument damit; die Schreibmarke bleibt, wo sie war. Ein
+      Stylesheet lässt sich deshalb mit einem Texteditor neben dem
+      Fenster schreiben: speichern und die Seite ansehen.</para>
+    <para>Es lässt sich auch im Fenster schreiben. Die Anwendung zeigt
+      das Stylesheet des jeweils geöffneten Dokuments neben dessen
+      Seiten, in seinen Farben und mit dem, was der Sprachserver der
+      Satzmaschine darüber weiß: die Probleme darin, während sie getippt
+      werden, was an einer Stelle stehen kann, wo ein Name definiert
+      ist, die Regeln, die für das Element gelten können, in dem die
+      Schreibmarke steht, und die Elemente, für die eine Regel gelten
+      kann. Das Dokument wird einen Augenblick nach dem letzten
+      Tastendruck neu gesetzt, ohne dass das Stylesheet gespeichert
+      wird, und ein Stylesheet, das die Satzmaschine nicht annimmt,
+      lässt die Seiten, wie sie sind. <xref linkend="adapting-pages"/>
+      zeigt all das an einem Stylesheet für DocBook; nichts davon ist
+      auf DocBook beschränkt.</para>
+    <para>Die Anwendung lädt vom Rechner die Schriften, die ein
+      Stylesheet zwischen Anführungszeichen nennt (<xref
+      linkend="files-fonts"/>).</para>
+  </section>
+
+  <section xml:id="stylesheet-not">
+    <title>Was der Editor für ein Stylesheet nicht tut</title>
+    <itemizedlist>
+      <listitem>
+        <para><indexterm><primary>verborgene Elemente</primary></indexterm>Er verbirgt nicht, was das Stylesheet nicht zeigt. Ein
+          Element, dessen Regel nichts erzeugt, nur ein
+          <code>(empty-sosofo)</code>, steht im Baum und im Pfad, sein
+          Text wird beim Suchen gefunden, und die Pfeiltasten gehen
+          hinein; die Schreibmarke zeigt dann, wo das Element beginnen
+          würde, und was getippt wird, ändert das Dokument ohne eine
+          Spur auf der Seite. Sollen Autoren dort nicht schreiben, sagen
+          Sie das mit einer Regel des Dokuments
+          (<literal>locked</literal>, <xref
+          linkend="handles-whole"/>); sollen sie dort schreiben, zeigen
+          Sie das Element.</para>
+      </listitem>
+      <listitem>
+        <para>In einer Tabelle, deren Zellen nicht die eigenen Elemente
+          der Absätze sind, wird ein Punkt der Zeile zugerechnet, die
+          ihm am nächsten ist, nicht der Zelle, in deren Spalte er
+          liegt. Und wenn die Regel der Tabellenzeile die Zellen erzeugt,
+          hat eine Zelle ohne Inhalt hinter der ersten keine Stelle auf
+          der Seite, bis etwas hineingetippt wird; die Taste
+          <keycap>Tab</keycap> geht trotzdem dorthin.</para>
+      </listitem>
+      <listitem>
+        <para>Wo eine Zeile, die für ihre Zelle zu breit ist, über der
+          Zelle daneben liegt, gehört ein Punkt dort zu beiden.</para>
+      </listitem>
+      <listitem>
+        <para>Kann die Satzmaschine selbst etwas nicht setzen, ist das
+          eine Grenze der Satzmaschine, und ihre eigene Dokumentation führt
+          die Flow-Objekte und Merkmale auf, die sie hat.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+</chapter>

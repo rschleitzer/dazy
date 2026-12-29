@@ -1,0 +1,2093 @@
+<chapter xml:id="dev-app-page">
+  <title>Die Seite der Anwendung</title>
+  <para><indexterm significance="preferred"><primary><filename>app/page/</filename></primary></indexterm><indexterm><primary>Seite der Anwendung</primary><secondary>woraus sie besteht</secondary></indexterm>Die Seite, die das Programm ausliefert, besteht aus acht Dateien
+    unter <filename>app/page/</filename>. Sie fügt die Module des Editors
+    zusammen, die <xref linkend="part-dev-page"/> beschreibt, und ergänzt,
+    was nur die Anwendung hat: ein Verzeichnis des Rechners hinter sich,
+    ein Dokument, das in die Dateien gespeichert wird, aus denen es gelesen
+    wurde, Dateien, die sich unter ihr ändern, die Schriften des Rechners,
+    die Ausstattung für DocBook, ein Stylesheet, das erzeugt wird, wenn ein
+    Verzeichnis keines hat, und diese Bücher als ihre Hilfe. Was ein Autor
+    von all dem sieht, steht in <xref linkend="start"/> und
+    <xref linkend="files"/>; dieses Kapitel sagt, wo jedes dieser Dinge
+    geschieht und was bei einer Änderung erhalten bleiben muss.</para>
+
+  <section xml:id="dev-app-page-files">
+    <title>Acht Dateien</title>
+    <informaltable>
+      <tgroup cols="2">
+        <colspec colwidth="2*"/>
+        <colspec colwidth="5*"/>
+        <thead>
+          <row>
+            <entry>Datei</entry>
+            <entry>Was sie ist</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><filename>app/page/index.html</filename></entry>
+            <entry>die Elemente der Seite, alle ihre Stilangaben und eine
+              Zeile, die ein Modul lädt</entry>
+          </row>
+          <row>
+            <entry><filename>app/page/local.mjs</filename><indexterm significance="preferred"><primary><filename>app/page/local.mjs</filename></primary></indexterm></entry>
+            <entry>die Seite: ein Modul, das von seiner ersten bis zu
+              seiner letzten Zeile läuft, wenn die Seite geladen wird, und
+              nichts exportiert</entry>
+          </row>
+          <row>
+            <entry><filename>app/page/desk.mjs</filename><indexterm significance="preferred"><primary><filename>app/page/desk.mjs</filename></primary></indexterm></entry>
+            <entry>das Verzeichnis hinter der Seite:
+              <classname>Desk</classname> fragt das Programm,
+              <classname>Texts</classname> prüft die Dateien des
+              geöffneten Dokuments an dem, was dort liegt, und speichert
+              sie, <classname>Watch</classname> bemerkt, was inzwischen
+              geschrieben wurde; dazu die Funktionen
+              <function>fonts_wanted</function>,
+              <function>patterns_wanted</function>,
+              <function>rest_of</function>,
+              <function>same_bytes</function> und
+              <function>is_read</function></entry>
+          </row>
+          <row>
+            <entry><filename>app/page/merge.mjs</filename></entry>
+            <entry>zwei Texte, die aus einem entstanden sind, Zeile für
+              Zeile zusammengeführt: <function>merge3</function></entry>
+          </row>
+          <row>
+            <entry><filename>app/page/beside.mjs</filename>,
+              <filename>app/page/engine-worker.mjs</filename></entry>
+            <entry>die Satzmaschine in einem Worker: die Klasse, die der
+              Editor hält, <classname>EngineBeside</classname>, und die
+              Gegenseite im Worker</entry>
+          </row>
+          <row>
+            <entry><filename>app/page/outfit.mjs</filename></entry>
+            <entry>die Ausstattung für DocBook in einem Verzeichnis:
+              <classname>Outfit</classname> und der Leser ihres
+              Stempels</entry>
+          </row>
+          <row>
+            <entry><filename>app/page/help.mjs</filename><indexterm significance="preferred"><primary><filename>app/page/help.mjs</filename></primary></indexterm></entry>
+            <entry>die Handbücher neben der Seite:
+              <classname>Help</classname>, die Tabelle
+              <constant>PLACES</constant> dazu, wo man sich befindet und
+              welche Seite der Handbücher dazu gehört, und die Funktionen
+              <function>place_of</function> und
+              <function>language_of</function></entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Ein Build kopiert sie in ein einziges flaches Verzeichnis,
+      <filename role="made">page/</filename>, zusammen mit den beiden
+      Bibliotheken und ihren Modulen,
+      <filename role="made">pages.mjs</filename> der Satzmaschine, jedem
+      Modul aus <filename>web/</filename>, das die Seite benutzt, den
+      Griffen und Hinweisen für DocBook unter
+      <filename role="made">handles/</filename>, der SGML-Deklaration für
+      XML als <filename role="made">xml.dcl</filename>, der Ausstattung
+      unter <filename role="made">outfit/docbook/</filename> und den
+      Handbüchern unter <filename role="made">help/</filename>
+      (<xref linkend="dev-building"/>). Deshalb besteht jeder Import in
+      diesen Dateien aus <literal>./</literal> und einem Namen: Im
+      Repository liegen die Module in zwei Verzeichnissen, in einer Seite
+      in einem.</para>
+    <para><filename>app/page/desk.mjs</filename>,
+      <filename>app/page/merge.mjs</filename>,
+      <filename>app/page/outfit.mjs</filename> und
+      <filename>app/page/help.mjs</filename> kennen keine Seite – kein
+      <literal>document</literal>, kein <literal>window</literal> – und
+      werden unter node an einem laufenden Programm geprüft. Was einen
+      Bildschirm braucht, steht in
+      <filename>app/page/local.mjs</filename>, und nur dort.</para>
+  </section>
+
+  <section xml:id="dev-app-page-begin">
+    <title>Wie die Seite beginnt</title>
+    <para><indexterm><primary>Seite der Anwendung</primary><secondary>wie sie beginnt</secondary></indexterm><filename>app/page/local.mjs</filename> wird von oben nach
+      unten gelesen; die Datei ist ein einziger
+      <literal>try</literal>-Block, und was immer darin geworfen wird,
+      wird in das Element <literal>#said</literal> geschrieben. Die
+      Schritte, in der Reihenfolge der Datei:</para>
+    <orderedlist>
+      <listitem>
+        <para>Für den Schlüssel, den die Adresse nennt
+          (<literal>?d=</literal>), wird ein <classname>Desk</classname>
+          erzeugt und nach seiner Konfiguration gefragt. Mit
+          <literal>?open</literal>, oder wenn kein Verzeichnis geöffnet
+          ist, zeigt die Seite, was es zu öffnen gibt
+          (<function>fill_directories</function>), und endet dort
+          (<xref linkend="dev-app-page-states"/>).</para>
+      </listitem>
+      <listitem>
+        <para>Ein <classname>Help</classname> wird erzeugt und gefragt, ob
+          der Build die Handbücher hat. Die Seite wartet die Antwort nicht
+          ab: Wenn sie kommt, wird der Eintrag der Leiste gezeigt und auf
+          die Taste gelauscht, gleich, wie weit die Seite bis dahin
+          gekommen ist (<xref linkend="dev-app-page-help"/>).</para>
+      </listitem>
+      <listitem>
+        <para>Das Verzeichnis wird einmal aufgelistet und nach Kopien der
+          Ausstattung durchsucht. Ist kein Stylesheet genannt und hat das
+          Verzeichnis außerhalb einer Kopie keines, ist
+          <filename role="made">dsssl/dazy.dsl</filename> der Kopie das
+          Stylesheet und ihr <filename role="made">xml.dcl</filename> die
+          Deklaration (<xref linkend="dev-app-page-outfit"/>).</para>
+      </listitem>
+      <listitem>
+        <para>Immer noch kein Stylesheet, und keine Datei
+          <filename role="made">.dsl</filename> im Verzeichnis: Es wird
+          eines erzeugt (<varname>making</varname>,
+          <xref linkend="dev-app-page-made"/>). Kein Stylesheet, aber
+          Dateien zur Wahl: Sie werden aufgelistet, und die angeklickte
+          wird in die Einstellungen des Verzeichnisses geschrieben
+          (<methodname>Desk.settle</methodname>). Kein Dokument genannt:
+          Gibt es nur eines, wird es geöffnet, bei mehreren dasjenige, das
+          dieser Browser hier zuletzt geöffnet hatte, sonst werden sie
+          aufgelistet.</para>
+      </listitem>
+      <listitem>
+        <para><methodname>Desk.files</methodname> liest das Verzeichnis in
+          ein einziges Objekt, <varname>files</varname>, unter den Pfaden,
+          unter denen die Bibliotheken die Dateien kennen:
+          <literal>/work/</literal><replaceable>Pfad</replaceable>. Es ist
+          das eigene Bild der Seite vom Verzeichnis, und jede spätere
+          Frage <quote>Was habe ich von dieser Datei?</quote> geht an
+          dieses Objekt.</para>
+      </listitem>
+      <listitem>
+        <para>Die SGML-Deklaration wird festgelegt: die genannte, sonst
+          <filename role="made">xml.dcl</filename> neben dem Dokument oder
+          auf der obersten Ebene, sonst die eigene der Seite, die als
+          <filename role="made">.dazy-xml.dcl</filename> zu den Dateien
+          gelegt wird (<varname>own_declaration</varname>).</para>
+      </listitem>
+      <listitem>
+        <para>Der Kern wird mit diesen Dateien erzeugt. Soll ein Stylesheet
+          erzeugt werden, wird das Dokument im Kern geöffnet, und
+          <function>plain_of</function> erzeugt den Text, der unter einem
+          Namen, den keine Datei hat, zu den Dateien gelegt wird.</para>
+      </listitem>
+      <listitem>
+        <para>Die Schriften und die Trennmuster, die die Satzmaschine
+          brauchen wird, werden geholt und zu den Dateien gelegt, und die
+          Satzmaschine wird erzeugt: in einem Worker
+          (<classname>EngineBeside</classname>) oder, mit
+          <literal>?engine=here</literal>, in der Seite selbst
+          (<xref linkend="dev-app-page-engine"/>).</para>
+      </listitem>
+      <listitem>
+        <para>Die Griffe werden gelesen
+          (<filename role="made">dazy.json</filename> neben dem Dokument,
+          sonst für ein DocBook-Dokument die von DocBook), das Dokument
+          wird für die Hinweise seines Typs noch einmal im Kern geöffnet
+          (<function>hints_of</function>), und beides wird
+          übereinandergelegt. Erst jetzt wird der
+          <classname>Editor</classname> erzeugt, mit den Schaltern der
+          Anwendung, und er öffnet das Dokument selbst.</para>
+      </listitem>
+      <listitem>
+        <para>Die Regeln der Griffe werden dem Kern übergeben
+          (<function>settle</function>), die <classname>View</classname>
+          wird mit den Optionen erzeugt, die ein Buch braucht, dann der
+          Pfad, die Leiste, die Struktur, <classname>Texts</classname>,
+          das, was nach jedem Befehl geschieht
+          (<xref linkend="dev-app-page-change"/>), das Speichern und das
+          Verlassen. Die Leiste wird aus dem Dokumenttyp erzeugt
+          (<function>element_bar</function>); ein Dokument, neben dem
+          eigene Griffe liegen, oder eine Adresse, die es verlangt,
+          bekommt die aus den Griffen erzeugte Leiste
+          (<function>bar</function>): Das ist die, die ein Host hat, und
+          sie bleibt, wie sie ist (<xref linkend="dev-panels"/>).</para>
+      </listitem>
+      <listitem>
+        <para>Der Rest baut darauf auf: die Zeile der Ausstattung,
+          das Suchen, die Links, das, was zu einem abgelehnten Befehl
+          gesagt wird, das Bedienfeld des Stylesheets, das
+          Stichwortverzeichnis, das PDF, die Liste der Dokumente, das
+          Nachsehen, ob sich Dateien geändert haben, und zuletzt, weil
+          ein großes einen Augenblick braucht, die Wörterbücher.</para>
+      </listitem>
+    </orderedlist>
+    <para>Der Editor und die Ansicht werden so erzeugt:</para>
+    <programlisting language="javascript">new Editor({ core, engine, prolog: prolog_of(text), stylesheet, declaration,
+  stops: true, exact: true, written: true,
+  flowed: true, carries: true, onward: true,
+  ...handles, spelling, arguments: terms_on ? [...TERMS_SHOWN] : [] });
+new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
+  patience: 1500, bytes_of });</programlisting>
+    <para>Jeder der sechs Schalter und jede der vier Optionen der Ansicht
+      ist etwas, das ein Host nicht hat; was sie tun, steht in
+      <xref linkend="dev-editor"/> und <xref linkend="dev-view"/>. Für
+      einen Blick aus der Konsole eines Browsers und für einen gesteuerten
+      Browser (<xref linkend="dev-testing"/>) hinterlegt die Seite ihre
+      Objekte in <literal>globalThis.dazy</literal>: editor, view, core,
+      engine, desk, texts, <function>save</function>,
+      <function>look</function>, help und die beiden Bedienfelder, sobald
+      es sie gibt.</para>
+    <para><xref linkend="program-address"/> führt auf, was eine Adresse
+      sagen kann. Vier weitere Angaben werden gelesen:
+      <literal>open</literal> (was es zu öffnen gibt, obwohl ein
+      Verzeichnis geöffnet ist), <literal>made</literal> (ein erzeugtes
+      Stylesheet, obwohl das Verzeichnis welche hat),
+      <literal>documents</literal> (die Liste der Dokumente, nicht das
+      zuletzt geöffnete) und <literal>engine=here</literal>.</para>
+  </section>
+
+  <section xml:id="dev-app-page-states">
+    <title>Vier Zustände, und drei davon enden früh</title>
+    <para><indexterm><primary>Seite der Anwendung</primary><secondary>ihre vier Zustände</secondary></indexterm>Die Schritte oben sind die einer Seite, die bis zu einem
+      Dokument kommt. Nach dem vierten besteht
+      <filename>app/page/local.mjs</filename> aus einer einzigen Kette von
+      <literal>if</literal> und <literal>else if</literal> mit vier
+      Zweigen. Drei davon sind kurz: Die Seite sagt, was zur Wahl steht,
+      und mehr tut sie nicht. Der letzte macht vier Fünftel der Datei
+      aus; er allein liest das Verzeichnis und erzeugt den Kern, die
+      Satzmaschine, den Editor und die Ansicht.</para>
+    <informaltable>
+      <tgroup cols="3">
+        <colspec colname="c1" colwidth="2*"/>
+        <colspec colname="c2" colwidth="3*"/>
+        <colspec colname="c3" colwidth="4*"/>
+        <thead>
+          <row>
+            <entry>Zustand</entry>
+            <entry>Wann</entry>
+            <entry>Was die Seite zeigt</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>kein Verzeichnis</entry>
+            <entry><literal>?open</literal> in der Adresse, oder das
+              Programm hat kein Verzeichnis geöffnet</entry>
+            <entry>das Element <literal>#start</literal>: eine
+              Überschrift, die Schaltfläche für den Dialog des Systems
+              und die zuletzt geöffneten Verzeichnisse
+              (<function>fill_directories</function>). Die Leiste,
+              <literal>#top</literal>, ist verborgen.</entry>
+          </row>
+          <row>
+            <entry>kein Stylesheet bekannt</entry>
+            <entry>keines ist genannt, keine Kopie der Ausstattung hat
+              eines geliefert, und das Verzeichnis hat Stylesheets,
+              sodass keines erzeugt wird</entry>
+            <entry>in <literal>#said</literal> die Stylesheets des
+              Verzeichnisses zur Wahl, ein Link für eines, das aus dem
+              Dokumenttyp erzeugt wird, und das Angebot, die Ausstattung
+              hineinzulegen oder ein Buch zu beginnen</entry>
+          </row>
+          <row>
+            <entry>kein Dokument genannt</entry>
+            <entry>das Verzeichnis hat kein Dokument; oder mehrere, und
+              dieser Browser hatte keines davon zuletzt geöffnet, oder
+              die Adresse sagt <literal>documents</literal></entry>
+            <entry>in <literal>#said</literal> die Dokumente als Links,
+              oder dass es keines gibt, und das Angebot, ein Buch zu
+              beginnen</entry>
+          </row>
+          <row>
+            <entry>ein Dokument</entry>
+            <entry>alles andere</entry>
+            <entry>die Seiten, die Leiste mit dem, was ein Dokument
+              braucht, die Teile neben den Seiten</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Verborgen ist die Leiste nur im ersten Zustand. Im zweiten und
+      im dritten steht sie da, wie
+      <filename>app/page/index.html</filename> sie schreibt: die
+      Schaltfläche mit dem Namen des Verzeichnisses, die gezeigt wird,
+      sobald die Seite ein Verzeichnis kennt; <literal>dazy</literal> an
+      der Stelle, an der der Name eines Dokuments stehen wird; die
+      Schaltflächen eines Dokuments deaktiviert oder verborgen, da erst
+      der letzte Zweig ihnen etwas zu tun gibt; und der Eintrag für die
+      Handbücher, sobald bekannt ist, dass es sie gibt. Die Liste der
+      Dokumente des dritten Zustands wird geschrieben, bevor die Kette
+      beginnt, und zwar von dem Schritt, der nach einem Dokument sucht;
+      der Zweig selbst gibt der Seite nur ihren Namen.</para>
+    <para>Was daraus für eine Änderung folgt, ist eine eigene Regel
+      (<xref linkend="dev-app-page-every-state"/>): Die Namen, denen ein
+      Leser in der Datei am häufigsten begegnet –
+      <function>tell</function>, <varname>view</varname>,
+      <varname>editor</varname>, <varname>core</varname> –, sind
+      Konstanten des letzten Zweigs und existieren in den drei anderen
+      nicht.</para>
+  </section>
+
+  <section xml:id="dev-app-page-desk">
+    <title>Der Schreibtisch</title>
+    <para><indexterm significance="preferred"><primary><classname>Desk</classname> (Klasse der Seite)</primary></indexterm><classname>Desk</classname> hat die Routen des Programms als
+      Methoden (<xref linkend="dev-server-routes"/>), und nichts in der
+      Seite ruft <function>fetch</function> für eine Datei eines
+      Verzeichnisses an dieser Klasse vorbei auf. Die Klasse hat zwei Adressen:
+      <property>base</property>, den Server, und <property>at</property>,
+      den Server mit
+      <literal>/d/</literal><replaceable>Schlüssel</replaceable> dahinter,
+      wenn der Schreibtisch mit einem Schlüssel erzeugt wurde.</para>
+    <informaltable>
+      <tgroup cols="3">
+        <colspec colwidth="4*"/>
+        <colspec colwidth="2*"/>
+        <colspec colwidth="6*"/>
+        <thead>
+          <row>
+            <entry>Methode</entry>
+            <entry>Gefragt unter</entry>
+            <entry>Was sie liefert</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><literal>config</literal>, <literal>tree</literal>,
+              <literal>read</literal></entry>
+            <entry><property>at</property></entry>
+            <entry>womit das Verzeichnis geöffnet ist; seine Dateien mit
+              Größe und Zeit; eine Datei als Bytes, nie eine Kopie, die
+              der Browser aufbewahrt hat</entry>
+          </row>
+          <row>
+            <entry><literal>write</literal>, <literal>make</literal>,
+              <literal>move</literal>, <literal>write_pdf</literal>,
+              <literal>settle</literal></entry>
+            <entry><property>at</property></entry>
+            <entry>wahr, wenn das Programm es getan hat. Jede sendet das
+              Feld <literal>X-Dazy</literal>;
+              <literal>write_pdf</literal> sendet Stücke von acht
+              Megabyte</entry>
+          </row>
+          <row>
+            <entry><literal>files</literal></entry>
+            <entry><property>at</property></entry>
+            <entry>jede Datei des Verzeichnisses, die ein Dokument
+              brauchen kann, bis zu zwölf zugleich gelesen: alle
+              außer denen, die größer als acht Megabyte sind, und denen,
+              deren Endung sagt, dass sie weder Text noch Bild sind
+              (<constant>NOT_READ</constant>); was übergangen wurde,
+              steht in <literal>left</literal></entry>
+          </row>
+          <row>
+            <entry><literal>last</literal>, <literal>open</literal></entry>
+            <entry><property>base</property></entry>
+            <entry>was es zu öffnen gibt; ein Verzeichnis, das der
+              Benutzer im Dialog des Systems gewählt hat</entry>
+          </row>
+          <row>
+            <entry><literal>fonts</literal>, <literal>font</literal>,
+              <literal>patterns</literal>, <literal>pattern</literal>,
+              <literal>dictionary</literal></entry>
+            <entry><property>base</property></entry>
+            <entry>die Listen des Rechners und je eine Datei
+              daraus</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm significance="preferred"><primary><classname>Watch</classname></primary></indexterm><classname>Watch</classname> wird mit der Liste erzeugt, anhand
+      derer die Seite das Verzeichnis gelesen hat, und bewahrt für jeden
+      Pfad Größe und Zeit als einen Text auf.
+      <methodname>Watch.look</methodname> fragt erneut nach der Liste und
+      sagt, welche Pfade neu sind oder jetzt einen anderen Text haben
+      (<literal>changed</literal>) und welche es nicht mehr gibt
+      (<literal>gone</literal>); was die Methode gesehen hat, ist von da
+      an das, womit sie vergleicht.</para>
+  </section>
+
+  <section xml:id="dev-app-page-texts">
+    <title>Die Dateien des Dokuments, wie sie daliegen</title>
+    <para><indexterm significance="preferred"><primary><classname>Texts</classname> (Klasse der Seite)</primary></indexterm><indexterm><primary>Dateien</primary><secondary>geschrieben, wie sie gelesen wurden</secondary></indexterm>Der Kern schreibt ein Dokument als die Dateien, aus denen es
+      gelesen wurde (<xref linkend="dev-source"/>).
+      <classname>Texts</classname> ist die andere Hälfte des Speicherns:
+      Die Klasse weiß, was von jeder dieser Dateien im Verzeichnis liegt,
+      soweit diese Seite das wissen kann, und schreibt eine Datei, wenn
+      der Kern andere Bytes schreiben würde, als dort liegen.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <colspec colwidth="1*"/>
+        <colspec colwidth="4*"/>
+        <thead>
+          <row>
+            <entry>Feld</entry>
+            <entry>Was es enthält</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><property>held</property>, <property>why</property></entry>
+            <entry>ob die Dateien im Kern erhalten sind, und was er
+              meldet, wenn sie es nicht sind; dann wird nichts
+              gespeichert</entry>
+          </row>
+          <row>
+            <entry><property>paths</property></entry>
+            <entry>der Pfad jeder Datei des Dokuments im Verzeichnis,
+              unter der Nummer, die der Kern der Datei gibt</entry>
+          </row>
+          <row>
+            <entry><property>lying</property></entry>
+            <entry>unter derselben Nummer die Bytes, die dort liegen:
+              wie sie gelesen wurden, danach wie sie zuletzt geschrieben
+              wurden; null für eine Datei, die es noch nicht gibt</entry>
+          </row>
+          <row>
+            <entry><property>left</property></entry>
+            <entry>Dateien, die zum Dokument gehörten und nicht mehr
+              dazugehören, mit dem, was von ihnen dort liegt</entry>
+          </row>
+          <row>
+            <entry><property>renamed</property></entry>
+            <entry>umbenannte und seither nicht gespeicherte Dateien:
+              der Name, unter dem jede noch daliegt</entry>
+          </row>
+          <row>
+            <entry><property>kept</property>,
+              <property>written</property></entry>
+            <entry>was sich ergab, als von einer Datei zuletzt gefragt
+              wurde, ob sie geändert ist, und wie oft der Kern für
+              diese Frage eine Datei schreiben sollte</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary><methodname>Texts.save</methodname></primary></indexterm><methodname>Texts.begin</methodname> füllt
+      <property>paths</property> und <property>lying</property> gleich
+      nach dem Öffnen des Dokuments, wenn das, was der Kern schreiben
+      würde, das ist, was er gelesen hat.
+      <methodname>Texts.save</methodname> geht die Dateien durch, die
+      neuen zuerst, denn eine Datei, die auf eine andere verweist, wird
+      erst geschrieben, wenn es diese gibt. Für jede Datei, die nicht
+      mehr so ist, wie sie dort liegt, und noch Teil des Dokuments ist
+      (<methodname>Core.file_live</methodname>), liest die Methode, was
+      jetzt im Verzeichnis liegt. Ist es etwas anderes, als
+      <property>lying</property> enthält, hat eine andere Hand die Datei
+      geschrieben: Sie bleibt unangetastet und wird in
+      <literal>moved</literal> genannt. Sonst wird sie geschrieben,
+      <property>lying</property> bekommt die neuen Bytes, und
+      <function>wrote</function> wird aufgerufen. Eine Datei, die es
+      nicht gibt, wird angelegt, und wenn das Programm das ablehnt, weil
+      dort eine liegt, stammt auch diese von einer anderen Hand. Eine
+      umbenannte Datei wird zuerst unter ihren neuen Namen verschoben,
+      wenn unter dem alten noch liegt, was die Seite hatte.</para>
+    <para><indexterm significance="preferred"><primary><methodname>Texts.changed</methodname></primary></indexterm>Die Leiste sagt nach einem Tastendruck
+      <quote>changed</quote> (geändert), also wird
+      <methodname>Texts.changed</methodname> nach jedem Tastendruck
+      gefragt, und der einfache Weg zur Antwort – jede Datei im Kern
+      schreiben und vergleichen – hieße bei einem Buch aus fünfzig
+      Dateien, für einen Buchstaben fünfzig Dateien zu schreiben.
+      <methodname>Texts.#other</methodname> bewahrt deshalb seine Antwort
+      für eine Datei auf: zusammen mit den Bytes, die zu dieser Zeit dort
+      lagen, und mit der Zahl, die der Kern hochzählt, sooft ein Schritt
+      in diese Datei geschrieben wird
+      (<methodname>Core.touched</methodname>,
+      <xref linkend="dev-session"/>). Solange beide dieselben sind, ist
+      die aufbewahrte Antwort die Antwort. Mit <literal>soon</literal>
+      geht die Methode einen Schritt weiter: Eine Datei, die schon
+      geändert war und in die seither geschrieben wurde, gilt weiter als
+      geändert, ohne dass der Kern sie schreibt; das kann eine Datei zu
+      viel sein –
+      ein Buchstabe, der getippt und wieder gelöscht wurde, lässt die
+      Datei, wie sie war. Eine solche Antwort ist als
+      <literal>unsure</literal> markiert, und
+      <methodname>Texts.unsure</methodname> sagt, ob es eine gibt.</para>
+    <para><methodname>Texts.renew</methodname> wird aufgerufen, wenn das
+      Dokument eine Datei mehr oder eine weniger hat oder eine Datei
+      einen anderen Namen hat; <methodname>Texts.include</methodname>
+      macht eine Datei, die dort liegt, zu einem Teil des Dokuments;
+      <methodname>Texts.gone</methodname> vermerkt Dateien des Dokuments,
+      die aus dem Verzeichnis verschwunden sind, damit das nächste
+      Speichern sie wieder anlegt. Die Befehle dahinter stehen in
+      <xref linkend="files-modules"/>.</para>
+  </section>
+
+  <section xml:id="dev-app-page-watch">
+    <title>Eine Datei, die sich unter der Seite geändert hat</title>
+    <para><indexterm><primary>Dateien</primary><secondary>unter dem Editor geändert</secondary></indexterm><indexterm significance="preferred"><primary><methodname>Texts.take_in</methodname></primary></indexterm><function>look</function> läuft, wenn das Fenster die Tasten
+      bekommt, wenn es wieder zu sehen ist, und alle zwei Sekunden,
+      solange es zu sehen ist; nie, während gerade gespeichert wird, und
+      nie zweimal zugleich. Die Funktion fragt
+      <classname>Watch</classname>, verwirft Pfade, die die Seite nicht
+      gelesen hätte, und übergibt den Rest innerhalb des Zugs der
+      Ansicht an <methodname>Texts.take_in</methodname>, damit kein
+      Tastendruck dazwischenkommt.
+      <methodname>Texts.take_in</methodname> entscheidet Datei für
+      Datei:</para>
+    <itemizedlist>
+      <listitem>
+        <para>Eine Datei, die nicht zum Dokument gehört – ein Stylesheet,
+          ein Bild –, wird übernommen, wie sie dort liegt. Hat die Seite
+          dieselben Bytes schon, ist nichts geschehen.</para>
+      </listitem>
+      <listitem>
+        <para>Eine Datei des Dokuments, die hier nicht geändert wurde,
+          wird übernommen, wie sie dort liegt.</para>
+      </listitem>
+      <listitem>
+        <para>Eine, die auch hier geändert wurde, führt
+          <function>merge3</function> mit dem zusammen, was dort liegt,
+          ausgehend von dem, womit beide begonnen haben, und das ist
+          <property>lying</property>. Haben beide Hände dieselben Zeilen
+          geändert, werden diese Zeilen übernommen, wie sie dort liegen:
+          Die Datei wird in <literal>overruled</literal> genannt.</para>
+      </listitem>
+    </itemizedlist>
+    <para><indexterm significance="preferred"><primary><function>lay</function> (der Seite)</primary></indexterm>Dann ruft die Methode <function>lay</function> auf, eine
+      Funktion der Seite. <function>lay</function> schreibt die Bytes in
+      <varname>files</varname> und legt sie beiden Bibliotheken vor,
+      benachrichtigt das Bedienfeld des Stylesheets und öffnet entweder
+      das Dokument neu (<literal>whole</literal>: eine Datei des
+      Dokuments ist darunter, oder eine, aus der sein Typ gelesen wird)
+      oder lässt nur die Seiten mit dem Stylesheet, wie es jetzt ist, neu
+      setzen (<methodname>Editor.restyle</methodname>). Die Funktion gibt
+      zurück, ob das Dokument geöffnet und gesetzt ist. Ist es das nicht,
+      versucht <methodname>Texts.take_in</methodname> es noch einmal mit
+      jeder zusammengeführten Datei, wie sie dort liegt, als Ganzes
+      (<literal>dropped</literal>), und wenn auch das misslingt, legt die
+      Methode alles zurück, wie es war, und nennt die Dateien in
+      <literal>failed</literal>. Die Seite meldet jeden dieser Ausgänge
+      in ihrer Leiste, mit den Namen der Dateien; die Schreibmarke wird
+      in ihr Element zurückgestellt, wenn es dieses noch gibt.</para>
+    <para><indexterm significance="preferred"><primary><function>merge3</function></primary></indexterm><indexterm><primary>Zusammenführen dessen, was zwei Hände geändert haben</primary></indexterm><function>merge3</function> arbeitet mit Zeilen, jede mit ihrem
+      Ende. <function>common</function> findet eine längste Folge von
+      Zeilen, die zwei Texte gemeinsam haben, so wie der Algorithmus von
+      Myers es tut, nachdem ihr gemeinsamer Anfang und ihr gemeinsames
+      Ende weggenommen wurden; Texte, die sich in mehr als sechstausend
+      Zeilen unterscheiden, werden allein durch Anfang und Ende
+      zusammengehalten. Eine Zeile, die alle drei Texte haben, hält die
+      anderen an ihrer Stelle. Zwischen zwei solchen Zeilen gilt: Was eine
+      Hand gelassen hat, wie es war, wird übernommen, wie die andere es
+      hat; was beide gleich geändert haben, gilt so; und was jede auf
+      ihre Weise geändert hat, ist ein Konflikt: Er wird gezählt, und
+      übernommen wird die Fassung derjenigen Hand, die verlangt wurde. Die
+      Seite verlangt immer <literal>'theirs'</literal>: Was im
+      Verzeichnis liegt, geht dem vor, was getippt wurde. Der Grund: Die
+      andere Hand ist fertig – ihre Datei ist gespeichert –, während
+      diese ihre Zeilen noch einmal tippen kann und erfährt, welche Datei
+      sie sich ansehen soll.</para>
+  </section>
+
+  <section xml:id="dev-app-page-engine">
+    <title>Die Satzmaschine in einem Worker, mit den Schriften des Rechners</title>
+    <para><indexterm significance="preferred"><primary><classname>EngineBeside</classname></primary></indexterm><indexterm><primary>Worker (die Satzmaschine neben der Seite)</primary></indexterm>Der Gesamtsatz eines Buchs dauert den größten Teil einer
+      Sekunde, und eine Seite, die ihn selbst ausführt, nimmt
+      währenddessen keine Taste entgegen. Deshalb läuft die Satzmaschine
+      in einem Worker. <classname>EngineBeside</classname> hat die
+      Methoden, die der Editor von einer Satzmaschine verlangt, die
+      aufbewahrt, was sie erzeugt hat – <literal>set</literal>,
+      <literal>type</literal>, <literal>change</literal>,
+      <literal>renew</literal>, <literal>run</literal> und
+      <literal>files</literal> mit <literal>write</literal>,
+      <literal>read</literal> und <literal>text</literal> –, sodass der
+      Editor die Klasse nicht von der eigenen
+      <classname>Session</classname> der Satzmaschine unterscheiden kann
+      (<xref linkend="dev-engine"/>). Eine Datei, die durch sie
+      geschrieben wird, wird nicht sofort gesendet: Sie wartet in
+      <property>writes</property> und geht mit dem nächsten Aufruf mit.
+      Die Aufrufe laufen einer nach dem anderen
+      (<property>busy</property>), jeder mit einer Nummer, unter der die
+      Antwort zurückkommt. Was ein Lauf geschrieben hat – das PDF –,
+      kommt als Bytes mit der Antwort zurück, ohne Kopie übergeben, und
+      ist das, was <literal>files.read</literal> danach liefert.</para>
+    <para><filename>app/page/engine-worker.mjs</filename> ist die
+      Gegenseite: eine <classname>Session</classname> mit eigenen
+      <classname>MemoryFiles</classname>, erzeugt von der ersten
+      Nachricht, und für jede spätere Nachricht die geschriebenen
+      Dateien, dann der Aufruf, dann eine Antwort.</para>
+    <para><indexterm><primary>Schriften</primary><secondary>von der Seite gebraucht</secondary></indexterm><indexterm significance="preferred"><primary><function>fonts_wanted</function></primary></indexterm><indexterm><primary><function>patterns_wanted</function></primary></indexterm><indexterm><primary>Silbentrennung</primary></indexterm>Die Satzmaschine hat kein Dateisystem außer den Dateien, die
+      sie bekommt, also gibt die Seite ihr Schriften. Ein Rechner hat
+      Hunderte; <function>fonts_wanted</function> trifft seine Wahl aus der
+      Liste des Programms allein nach dem Namen, ohne eine Datei zu lesen:
+      Der Name ohne seine Endung und seinen Stil
+      (<constant>STYLE</constant>) gilt als Name der Schriftfamilie,
+      und eine Datei wird gebraucht, wenn ein Stylesheet des
+      Verzeichnisses diese Familie zwischen Anführungszeichen nennt oder
+      wenn sie einer der Schriftschnitte ist, auf die die Satzmaschine
+      ausweicht (<constant>USUAL</constant>, und
+      <constant>USUAL_FILES</constant> für Systeme, deren Schriftdateien
+      nicht wie ihre Familien heißen); eine Datei, die größer als zwölf
+      Megabyte ist, wird ausgelassen. Die Dateien werden unter
+      <literal>/fonts/</literal> gelegt, und die Satzmaschine erfährt das
+      durch <envar>DAZZLE_FONTS</envar>. Mit den Trennmustern geht es
+      ebenso: <function>patterns_wanted</function> nimmt zuerst die der
+      Sprachen, die die Dokumente nennen, dann die anderen, die kleinen
+      zuerst, solange alle zusammen unter zwölf Megabyte bleiben; sie
+      werden unter <literal>/hyphenation/</literal> gelegt, das
+      <envar>DAZZLE_HYPHENATION</envar> nennt. Misslingt das Holen in
+      einem der beiden Fälle, wird wieder weggenommen, was bis dahin
+      dort liegt, und die Seiten werden ohne sie gesetzt.</para>
+  </section>
+
+  <section xml:id="dev-app-page-change">
+    <title>Nach jedem Befehl</title>
+    <para><indexterm><primary>Seite der Anwendung</primary><secondary>was sie nach einem Befehl tut</secondary></indexterm>Die Ansicht ruft ihr <property>on_change</property> nach jedem
+      Befehl auf, innerhalb ihres eigenen Zugs
+      (<xref linkend="dev-view"/>). Der Listener der Seite tut sechs
+      Dinge, in dieser Reihenfolge.</para>
+    <orderedlist>
+      <listitem>
+        <para>Er fragt, ob sich das Dokument von seinen Dateien
+          unterscheidet – <methodname>Texts.changed</methodname> mit
+          <literal>soon</literal> –, es sei denn, im Dokument besteht ein
+          Platz für das, was als Nächstes getippt wird
+          (<methodname>Core.placed</methodname>): Er allein ist keine
+          Änderung. Ist die Antwort unsicher, fragt ein Timer von vier
+          Zehntelsekunden noch einmal ohne <literal>soon</literal>,
+          hinter den Befehlen.</para>
+      </listitem>
+      <listitem>
+        <para>Er schreibt <quote>changed</quote> oder nichts in die
+          Leiste (<function>tell</function>), es sei denn, dort wurde
+          gerade etwas gesagt.</para>
+      </listitem>
+      <listitem>
+        <para><function>as_shown</function>: Haben sich die Seiten
+          geändert, werden sie erneut nach den Elementen gefragt, die nur so
+          lange ein Ganzes sind, wie die Seiten nichts von ihnen zeigen
+          (<methodname>Editor.whole_unless_shown</methodname>). Es sind
+          die Namen unter <literal>unless_shown</literal> der Griffe,
+          die auch <literal>atomic</literal> nennt; ein Name, der nur in
+          der ersten Liste steht, wird übergangen und ist nirgends ein
+          Ganzes (<xref linkend="dev-hints-unless-shown"/>).</para>
+      </listitem>
+      <listitem>
+        <para><function>history_told</function>: Folgte das letzte
+          Setzen auf eine Taste, die zurücknimmt oder wiederherstellt,
+          sagt die Leiste das, mit der Seite, auf der die Änderung
+          liegt.</para>
+      </listitem>
+      <listitem>
+        <para><function>show</function> bringt die Schaltflächen auf den
+          neuesten Stand, und jede Funktion in <varname>told</varname>
+          wird aufgerufen: Der Pfad, die Leiste, die Struktur, das
+          Stichwortverzeichnis und <function>rules_told</function> haben
+          je eine dort angehängt.</para>
+      </listitem>
+      <listitem>
+        <para>Sind die Seiten vorläufig (<property>loose</property>),
+          wird ein Timer gestellt, der das ganze Dokument setzen lässt,
+          sobald die Hand ruht
+          (<methodname>Editor.settle</methodname>).</para>
+      </listitem>
+    </orderedlist>
+    <para><function>settle</function> – die eigene Funktion der Seite mit
+      diesem Namen – wird einmal am Anfang aufgerufen und erneut, sooft
+      das Dokument neu geöffnet wurde, denn dann sind die Regeln des
+      Kerns verloren: Sie übergibt
+      <methodname>Core.protect</methodname> die gesperrten und die ganzen
+      Elemente der Griffe und ruft <function>as_shown</function>
+      auf.</para>
+  </section>
+
+  <section xml:id="dev-app-page-refused">
+    <title>Was zu einem Befehl gesagt wird, der nicht ausgeführt wurde</title>
+    <para><indexterm><primary>Seite der Anwendung</primary><secondary>was sie zu einer Ablehnung sagt</secondary></indexterm>Für Befehle, die nicht ausgeführt wurden, ruft die Ansicht
+      zwei Listener der Seite auf, und beide enden in
+      <function>tell</function>.</para>
+    <para><property>on_refused</property> bekommt den Grund des Kerns
+      (<constant>REFUSED</constant>, <constant>INVALID</constant>) und
+      bildet daraus einen Satz. Bei Inhalt, den der Dokumenttyp nicht
+      zulässt, sagt der Kern außerdem, was die Deklaration an dieser
+      Stelle zulassen würde, bis zu sechsundneunzig Namen. Das sind zu
+      viele für eine Zeile der Leiste, und ihre Reihenfolge hilft nicht;
+      deshalb ordnet <function>likely</function> sie nach Rang: zuerst
+      Text; dann, was die Griffe einen Absatz, einen Block, einen
+      Abschnitt, eine Liste nennen; dann, was einen Absatz enthält; dann,
+      was selbst Text aufnimmt; und innerhalb jeder Gruppe das, was das
+      Dokument schon verwendet, vor dem, was es nicht verwendet. Die
+      Zeile nennt acht davon und sagt, wie viele weitere es gibt, und die
+      ganze Liste ist ihr Tooltip. Die Ansicht wartet diesen Listener ab,
+      weil er den Kern nach den deklarierten Elementen fragt.</para>
+    <para><property>on_unset</property> wird aufgerufen, wenn ein Befehl
+      ein Dokument hinterlassen hat, das das Stylesheet nicht setzt – ein
+      Element ist ohne das hereingekommen, was seine Regel braucht. Die
+      Ansicht hat den Befehl schon zurückgenommen; die Seite gibt die
+      erste Meldung der Satzmaschine aus. Ein Listener an dieser Stelle
+      ändert, was ein Fehler bedeutet, der innerhalb eines Zugs der
+      Ansicht geworfen wird (<xref linkend="dev-app-page-terms"/>).</para>
+  </section>
+
+  <section xml:id="dev-app-page-made">
+    <title>Ein Stylesheet, das erzeugt wird</title>
+    <para><indexterm><primary>Stylesheet, aus dem Dokumenttyp erzeugtes</primary><secondary>behalten und weiterschreiben</secondary></indexterm>Wie aus einem Dokumenttyp ein Stylesheet wird, ist Gegenstand
+      von <xref linkend="dev-hints"/>; hier steht, was die Seite mit
+      einem solchen tut. Der Text wird in <varname>files</varname> gelegt
+      und dem Kern und der Satzmaschine vorgelegt, unter dem Namen des
+      Dokumenttyps, neben dem Dokument, mit einer Zahl dahinter, wenn es
+      eine solche Datei gibt. Von da an behandeln Satzmaschine und
+      Bedienfeld ihn als Datei. Der Datensatz <varname>made</varname>
+      sagt, dass er keine ist: <literal>made.kept</literal> ist falsch,
+      bis <function>keep_made</function> ihn mit
+      <methodname>Desk.make</methodname> geschrieben und in den
+      Einstellungen des Verzeichnisses genannt hat. Eine Zeile der
+      Leiste, <literal>#made</literal>, sagt, womit die Seiten gesetzt
+      werden, und hat die Schaltfläche; auch wenn das Bedienfeld selbst
+      speichert und dabei diesen Pfad schreiben soll, geschieht das über
+      <function>keep_made</function>.</para>
+    <para>Ein Stylesheet, das erzeugt und behalten wurde, ist an einem
+      Satz in seinem Kopf zu erkennen. Für ein solches fragt
+      <function>lacking</function> bei <function>unruled</function> nach,
+      welche Elemente der Dokumenttyp jetzt deklariert, für die das
+      Stylesheet keine Regel hat, und <function>lacks_shown</function>
+      nennt sie in derselben Zeile. Und wenn sich der Dokumenttyp unter
+      der Seite ändert, während das erzeugte Stylesheet noch keine Datei
+      ist und im Bedienfeld nicht daran weitergeschrieben wurde, erzeugt
+      <function>lay</function> es neu.</para>
+  </section>
+
+  <section xml:id="dev-app-page-outfit">
+    <title>Die Ausstattung in der Seite</title>
+    <para><indexterm significance="preferred"><primary><classname>Outfit</classname></primary></indexterm><indexterm><primary>Ausstattung für DocBook</primary><secondary>Kopie in einem Verzeichnis</secondary></indexterm>Ein Buch bewahrt eine Kopie der Ausstattung in seinem Verzeichnis
+      auf und wird mit dieser Kopie gesetzt, womit auch immer die Seite
+      gebaut wurde (<xref linkend="outfit-copy"/>,
+      <xref linkend="dev-outfit"/>). <classname>Outfit</classname> ist,
+      was die Seite davon weiß.</para>
+    <variablelist>
+      <varlistentry>
+        <term><methodname>Outfit.own</methodname></term>
+        <listitem>
+          <para>Der Stempel der Ausstattung, die die Seite unter
+            <filename role="made">outfit/docbook/</filename> hat; null,
+            wenn der Build keine hat, und dann sagt und schreibt die
+            Seite nichts von einer Ausstattung.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Outfit.copies</methodname>,
+          <methodname>Outfit.nearest</methodname></term>
+        <listitem>
+          <para>Jeder Stempel unter den Dateien des Verzeichnisses, und
+            davon die Kopie, mit der ein Dokument gesetzt wird: die neben
+            dem Dokument oder neben einem Verzeichnis, in dem das
+            Dokument liegt, von mehreren die nächste, von zweien, die
+            gleich nah sind, keine.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Outfit.parts</methodname></term>
+        <listitem>
+          <para>Die Dateien der Kopien, die nicht als Stylesheet zur Wahl
+            stehen: was die beiden Haupt-Stylesheets der Kopie als
+            Entitäten hereinholen, und das für HTML, das keine Seite
+            setzt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Outfit.state</methodname></term>
+        <listitem>
+          <para>Eine Kopie, an ihrem Stempel und an dem eigenen der Seite
+            geprüft: ihre Version, die Dateien, die nicht so daliegen,
+            wie der Stempel sagt, und ob die Seite eine neuere oder eine
+            ältere hat.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Outfit.lay</methodname><indexterm><primary><methodname>Outfit.lay</methodname></primary></indexterm></term>
+        <listitem>
+          <para>Die Ausstattung der Seite, in das Verzeichnis
+            geschrieben, nur auf eine Schaltfläche hin: wenn es keine
+            Kopie gibt, und über eine ältere Kopie, die unverändert ist. Nie
+            über eine Kopie, die geändert wurde, nie über eine neuere,
+            nie über Dateien dieser Namen, die keine Kopie sind. Jede
+            Datei wird zuerst am eigenen Stempel der Seite geprüft; der
+            Stempel wird zuletzt geschrieben, sodass eine halb
+            geschriebene Kopie an ihrem alten Stempel zu erkennen
+            ist.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Outfit.begin</methodname><indexterm significance="preferred"><primary><methodname>Outfit.begin</methodname></primary></indexterm></term>
+        <listitem>
+          <para>Ein leeres Buch: die Ausstattung hineingelegt, und ein
+            Dokument aus einem Kapitel mit einem Absatz, das seinen
+            Dokumenttyp mit dem öffentlichen Bezeichner nennt, den der
+            Katalog der Kopie hat, und mit dem Pfad, der von dort, wo das
+            Dokument liegt, zur Kopie führt.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm significance="preferred"><primary><function>stamp_of</function></primary></indexterm><indexterm><primary>Ausstattung für DocBook</primary><secondary>Stempel</secondary></indexterm><function>stamp_of</function> liest einen Stempel: eine erste
+      Zeile, die die Ausstattung nennt, eine Version, ein Datum und eine
+      Zeile für jede Datei mit dem SHA-256 ihres Textes.
+      <function>digest_of</function> bildet diese Zahl aus den Bytes
+      einer Datei, wobei ein Zeilenende aus zwei Zeichen als eines zählt,
+      damit eine Datei nicht als geändert gilt, wenn eine Arbeitskopie
+      ihre Zeilenenden umwandelt.</para>
+  </section>
+
+  <section xml:id="dev-app-page-panels">
+    <title>Das Bedienfeld des Stylesheets, das Stichwortverzeichnis, das PDF</title>
+    <para>Die drei sind Module aus <filename>web/</filename>
+      (<xref linkend="dev-sheet"/>, <xref linkend="dev-index"/>); die
+      Seite gibt jedem, was es vom Verzeichnis und von der Leiste
+      braucht.</para>
+    <para><indexterm><primary>Sprachserver für DSSSL</primary></indexterm>Die Schaltfläche des Stylesheets wird nur gezeigt, wenn die
+      Seite <filename role="made">dssslls.wasm</filename> hat; das klärt
+      eine Anfrage, die nur den Kopf der Antwort verlangt. Der
+      Sprachserver wird gestartet, wenn das Bedienfeld zum ersten Mal gezeigt wird
+      (<function>start_sheet</function>), mit den Dateien des
+      Verzeichnisses, die Text sein können. Das
+      <classname>Coupled</classname>, mit dem das Bedienfeld arbeitet,
+      bekommt die Hände der Seite: <literal>lying</literal> und
+      <literal>read</literal> für das, was die Seite hat, und das, was
+      jetzt dort liegt; <literal>write</literal>, das
+      <methodname>Desk.write</methodname> ist oder, für ein erzeugtes
+      Stylesheet, das noch keine Datei ist,
+      <function>keep_made</function>; <literal>wrote</literal>, das eine
+      geschriebene Datei in <varname>files</varname> legt und dem Server
+      vorlegt; und <literal>run</literal>, das der Zug der Ansicht ist.
+      <function>apply_sheet</function> lässt das Dokument mit dem
+      Stylesheet, wie es dasteht, setzen, sieben Zehntelsekunden nach dem
+      letzten Tastendruck darin; <function>save_sheet</function> schreibt
+      die Texte. Neben dem Bedienfeld wird der Maßstab der Seiten dem
+      Raum angepasst, den sie haben (<function>fit</function>).</para>
+    <para><indexterm><primary>Stichwörter</primary><secondary>gezeigt, wo sie stehen</secondary></indexterm>Das Bedienfeld des Stichwortverzeichnisses wird erzeugt, wenn
+      der Dokumenttyp Stichwörter hat. Die Seite fügt zwei Schaltflächen
+      hinzu und den Schalter, der die Stichwörter dort zeigt, wo sie
+      stehen (<function>show_terms</function>,
+      <xref linkend="dev-app-page-terms"/>).</para>
+    <para>Das PDF schreibt die Satzmaschine, die die Seiten setzt: zuerst
+      <methodname>Editor.fresh</methodname>, damit das Dokument gesetzt
+      ist, wie es dasteht, dann <methodname>Editor.pdf</methodname>, und
+      die Bytes gehen in Stücken an das Programm
+      (<methodname>Desk.write_pdf</methodname>).</para>
+  </section>
+
+  <section xml:id="dev-app-page-window-keys">
+    <title>Die Tasten, die die Seite selbst entgegennimmt</title>
+    <para><indexterm><primary>Tasten, die die Seite der Anwendung selbst entgegennimmt</primary></indexterm>Die Tasten eines Dokuments gehören der Ansicht
+      (<xref linkend="dev-view"/>), die des Stylesheets seiner
+      Textfläche (<xref linkend="dev-sheet"/>). Einige wenige gehören
+      der Seite selbst, wer von beiden die Tasten auch hat, und die
+      Seite nimmt sie vor beiden entgegen: mit einem Listener für
+      <literal>keydown</literal> an <literal>window</literal> in der
+      Capture-Phase, der von einer Taste erfährt, bevor irgendein
+      Element von ihr erfährt. In
+      <filename>app/page/local.mjs</filename> gibt es vier solche
+      Listener:</para>
+    <informaltable>
+      <tgroup cols="3">
+        <colspec colname="c1" colwidth="3*"/>
+        <colspec colname="c2" colwidth="5*"/>
+        <colspec colname="c3" colwidth="3*"/>
+        <thead>
+          <row>
+            <entry>Taste</entry>
+            <entry>Was die Seite tut</entry>
+            <entry>Gelauscht wird</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><keycap>F1</keycap>, ohne dass eine andere Taste
+              gedrückt gehalten wird</entry>
+            <entry>öffnet die Handbücher an der Stelle, die
+              <function>help_here</function> nennt; das
+              Standardverhalten der Taste wird unterbunden, und sie
+              wird angehalten</entry>
+            <entry>in jedem Zustand, sobald bekannt ist, dass es die
+              Handbücher gibt
+              (<xref linkend="dev-app-page-help-there"/>)</entry>
+          </row>
+          <row>
+            <entry><keycap>Strg</keycap>+<keycap>S</keycap>, auf einem
+              Mac <keycap>Befehl</keycap>+<keycap>S</keycap></entry>
+            <entry><function>save_sheet</function>, wenn die Tasten dem
+              Bedienfeld des Stylesheets gehören, sonst
+              <function>save</function>; unterbunden und
+              angehalten</entry>
+            <entry>mit einem Dokument</entry>
+          </row>
+          <row>
+            <entry><keycap>Strg</keycap>+<keycap>Z</keycap> und
+              <keycap>Strg</keycap>+<keycap>Y</keycap>, auf einem Mac
+              <keycap>Befehl</keycap>+<keycap>Z</keycap>; mit
+              <keycap>Umschalt</keycap> wird wiederhergestellt</entry>
+            <entry>nur vermerkt, in <varname>history_asked</varname>,
+              und nicht, wenn die Tasten dem Bedienfeld des Stylesheets
+              gehören; jede andere Taste löscht den Vermerk. Die Taste
+              geht weiter an die Ansicht, die den Schritt zurücknimmt
+              (<xref linkend="dev-app-page-keys"/>).</entry>
+            <entry>mit einem Dokument</entry>
+          </row>
+          <row>
+            <entry><keycap>Alt</keycap>+<keycap>Umschalt</keycap>+<keycap>X</keycap>,
+              <keycap>Alt</keycap>+<keycap>Umschalt</keycap>+<keycap>I</keycap></entry>
+            <entry>ein Stichwort für das, was ausgewählt ist; der
+              Schalter, der die Stichwörter dort zeigt, wo sie stehen.
+              Nicht, wenn die Tasten dem Bedienfeld des Stylesheets
+              gehören. Unterbunden und angehalten.</entry>
+            <entry>mit einem Dokument, dessen Typ Stichwörter hat</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Die beiden Tasten des Stichwortverzeichnisses werden über
+      <literal>event.code</literal> erfragt (<literal>KeyX</literal>,
+      <literal>KeyI</literal>), nicht über <literal>event.key</literal>:
+      Wird die Wahltaste eines Mac gedrückt gehalten, liefert die Taste
+      ein anderes Zeichen. Eine Taste, die etwas öffnet oder tut, wird dort
+      angehalten, wo sie entgegengenommen wird, damit sie nicht auch
+      eine Taste für das Bedienfeld oder die Ansicht darunter ist; die
+      Taste, die nur vermerkt wird, wird es nicht.</para>
+    <para>Drei weitere Listener hängen an <literal>document</literal>.
+      Zwei in der Capture-Phase, für <literal>keydown</literal> und
+      <literal>mousedown</literal>, tun nichts, als
+      <varname>said_now</varname> zu löschen
+      (<xref linkend="dev-app-page-said"/>). Einer schließt bei der
+      <keycap>Esc</keycap>-Taste die Liste der Verzeichnisse, in jedem
+      Zustand, der ein Verzeichnis hat. Und einer, nicht in der
+      Capture-Phase, nimmt <keycap>Strg</keycap>+<keycap>F</keycap>
+      entgegen, wenn niemand die Taste unterbunden hat, und ruft
+      <literal>view.on_find</literal> auf: Im Text nimmt die Ansicht
+      diese Taste selbst entgegen und übergibt, was ausgewählt ist, die
+      Textfläche des Stylesheets unterbindet sie für ihre eigene Leiste,
+      und dieser Listener ist für die Tasten an jeder anderen Stelle der
+      Seite da.</para>
+    <para>Eine neue Taste der Seite ist eine Zeile dieser Tabelle: an
+      <literal>window</literal>, in der Capture-Phase; sie fragt
+      <function>in_sheet</function>, wenn das Stylesheet eine eigene
+      Verwendung für sie hat, und wird angehalten, wenn sie etwas tut.
+      Sie ist auch eine Zeile im Tastenanhang des Benutzerhandbuchs
+      (<xref linkend="keys"/>) und im Tooltip ihrer Schaltfläche. Keine
+      Suite drückt diese Tasten; sie werden in einem gesteuerten Browser
+      ausprobiert (<xref linkend="dev-testing-browser"/>).</para>
+  </section>
+
+  <section xml:id="dev-app-page-parts">
+    <title>Die Teile neben den Seiten, und woran zu erkennen ist, was gezeigt wird</title>
+    <para><indexterm><primary>Bedienfelder der Seite der Anwendung</primary></indexterm>Vier Elemente von
+      <filename>app/page/index.html</filename> sind die Teile der Seite,
+      die weder die Leiste noch die Seiten sind. Der Rest der Seite
+      kennt sie unter ihren IDs, die Handbücher eingeschlossen
+      (<xref linkend="dev-app-page-help"/>):</para>
+    <informaltable>
+      <tgroup cols="4">
+        <colspec colname="c1" colwidth="2*"/>
+        <colspec colname="c2" colwidth="4*"/>
+        <colspec colname="c3" colwidth="3*"/>
+        <colspec colname="c4" colwidth="3*"/>
+        <thead>
+          <row>
+            <entry>Element</entry>
+            <entry>Was es ist</entry>
+            <entry>Gezeigt und verborgen von</entry>
+            <entry>Am Anfang</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><literal>#structure</literal></entry>
+            <entry>die Struktur, die
+              <function>tree_panel</function> in
+              <literal>#tree</literal> aufbaut</entry>
+            <entry><function>structured</function>, die Schaltfläche
+              <literal>#structure-button</literal></entry>
+            <entry>wie gemerkt; ist nichts gemerkt, gezeigt in einem
+              Fenster, das mindestens 1100 Pixel breit ist</entry>
+          </row>
+          <row>
+            <entry><literal>#index</literal></entry>
+            <entry>das Bedienfeld des Stichwortverzeichnisses, wenn der
+              Dokumenttyp Stichwörter hat</entry>
+            <entry><function>index_shown</function>, die Schaltfläche
+              <literal>#index-button</literal></entry>
+            <entry>gezeigt, wenn es das war, als die Seite verlassen
+              wurde, in einem Fenster dieser Breite</entry>
+          </row>
+          <row>
+            <entry><literal>#sheet</literal></entry>
+            <entry>das Bedienfeld des Stylesheets, wenn die Seite den
+              Sprachserver hat</entry>
+            <entry><function>sheet_shown</function>, die Schaltfläche
+              <literal>#sheet-button</literal></entry>
+            <entry>ebenso</entry>
+          </row>
+          <row>
+            <entry><literal>#find</literal></entry>
+            <entry>die Leiste, mit der ein Text gesucht und ersetzt
+              wird</entry>
+            <entry><function>finder</function> aus
+              <filename>web/find.mjs</filename>: von der Taste gezeigt,
+              von ihrer eigenen Schaltfläche oder der
+              <keycap>Esc</keycap>-Taste verborgen</entry>
+            <entry>verborgen</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Ob ein Teil gezeigt wird, sagt das Attribut
+      <literal>hidden</literal> seines Elements und nichts sonst. Die
+      Funktion eines Teils schreibt es, und wer fragt, liest es dort:
+      die Schaltflächen (<literal>structure.hidden</literal>,
+      <literal>index_root.hidden</literal>,
+      <literal>sheet_root.hidden</literal>) und
+      <function>help_here</function>, das die drei Elemente über ihre
+      IDs fragt. Keine Variable sagt es ein zweites Mal, also kann keine
+      etwas anderes sagen, als die Seite zeigt.</para>
+    <para>Die drei Funktionen tun mehr, als das Attribut zu schreiben.
+      Jede setzt eine Klasse von <literal>body</literal>
+      (<literal>with-structure</literal>,
+      <literal>with-index</literal>, <literal>with-sheet</literal>),
+      nach der die Stilangaben der Seite den Seiten ihren Rand geben;
+      <literal>aria-pressed</literal> ihrer Schaltfläche; und das, was
+      sich der Browser merkt (<xref linkend="dev-app-page-memory"/>).
+      <function>index_shown</function> verbirgt zuerst die Struktur, und
+      die Schaltfläche der Struktur verbirgt das Stichwortverzeichnis:
+      Die beiden stehen an derselben Stelle.
+      <function>sheet_shown</function> startet den Sprachserver und
+      passt den Maßstab der Seiten dem Raum an, der übrig bleibt
+      (<function>fit</function>). Deshalb wird ein Teil durch seine
+      Funktion gezeigt, nie dadurch, dass <literal>hidden</literal>
+      geschrieben wird: Die Seiten lägen in ihrer alten Breite
+      darunter.</para>
+    <para>Welcher Teil die Tasten hat, wird am Fokus abgelesen, und zwar
+      erst dann, wenn danach gefragt wird: <function>help_here</function>
+      nimmt das Element, das ihn hat, und sucht das nächste der vier um
+      es herum, <function>in_sheet</function> fragt das Bedienfeld
+      (<literal>sheet.focused</literal>). Die Struktur hat sie nie, da
+      ein Klick auf eine ihrer Zeilen die Tasten im Text lässt; bei ihr
+      wird gefragt, ob der Zeiger auf ihr ruht.</para>
+  </section>
+
+  <section xml:id="dev-app-page-help">
+    <title>Die Handbücher neben der Seite</title>
+    <para><indexterm significance="preferred"><primary>Handbücher in der Anwendung</primary></indexterm>Ein Build legt die drei Bücher dieser Reihe als HTML-Seiten
+      neben die Seite, unter <filename role="made">help/</filename>
+      (<xref linkend="dev-building-application"/>): Die erste Seite ist
+      <filename role="made">help/index.html</filename>, jedes Kapitel
+      ist eine Seite, die nach seiner ID heißt, und die Seiten einer
+      Reihe in einer anderen Sprache liegen unter denselben Namen in
+      einem Verzeichnis, das wie diese Sprache heißt
+      (<filename role="made">help/de/start.html</filename>).
+      Eine kleine Datei sagt der Seite, was es gibt,
+      <filename role="made">help/help.json</filename><indexterm><primary><filename role="made">help.json</filename></primary></indexterm>:</para>
+    <programlisting language="json">{"languages": ["en", "de"]}</programlisting>
+    <para>Ein Build ohne die Handbücher schreibt die Datei mit einer
+      leeren Liste. So fragt die Seite nach einer Datei, die es gibt,
+      und in ihrer Konsole steht keine Zeile für eine, die es nicht
+      gibt.</para>
+    <para>In <filename>app/page/help.mjs</filename> steht, was die
+      Seite von ihnen weiß, und das Modul selbst kennt keine
+      Seite:</para>
+    <variablelist>
+      <varlistentry>
+        <term><methodname>Help.begin</methodname><indexterm><primary><classname>Help</classname></primary></indexterm></term>
+        <listitem>
+          <para>Liest <filename role="made">help.json</filename> und
+            gibt zurück, ob es Handbücher gibt. Die Methode merkt sich
+            die Sprachen und wählt mit
+            <function>language_of</function><indexterm><primary><function>language_of</function></primary></indexterm> die Sprache, in der gelesen wird: die erste,
+            nach der der Browser fragt und die der Build hat. Englisch
+            wird gewählt, wenn der Browser es vor einer anderen
+            verlangt, und ebenso, wenn es keine der verlangten gibt. Für
+            eine andere Sprache als Englisch fragt sie dann einmal nach
+            jeder Seite, die die Tabelle nennt, und merkt sich die
+            Seiten, die diese Sprache nicht hat
+            (<varname>lacking</varname>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><constant>PLACES</constant><indexterm significance="preferred"><primary><constant>PLACES</constant></primary></indexterm></term>
+        <listitem>
+          <para>Die Tabelle dazu, wo man sich befindet und welche Seite
+            der Handbücher dazu gehört. Ein Wert ist die ID eines
+            Elements, für das die Bücher eine Seite haben, und hinter
+            einem <literal>#</literal> die ID eines Abschnitts auf dieser Seite;
+            <literal>index</literal> ist die erste Seite.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>place_of</function><indexterm><primary><function>place_of</function></primary></indexterm></term>
+        <listitem>
+          <para>Nennt die Stelle, einen Schlüssel der Tabelle, aus vier
+            Dingen, die eine Seite von sich sagen kann: ob ein Dokument
+            geöffnet ist (<literal>open</literal>), welcher Teil der
+            Seite die Tasten hat (<literal>keys</literal>), auf welchem
+            Teil der Zeiger ruht (<literal>over</literal>) und welche
+            Bedienfelder gezeigt werden
+            (<literal>shown</literal>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Help.address</methodname></term>
+        <listitem>
+          <para>Die Adresse der Seite für eine Stelle in der gewählten
+            Sprache, und auf Englisch, wenn diese Sprache keine solche
+            Seite hat; die erste Seite für eine Stelle, die die Tabelle
+            nicht hat.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <programlisting language="javascript">export const PLACES = {
+  start: 'start',
+  document: 'index',
+  structure: 'structure#structure-tree',
+  index: 'indexing',
+  sheet: 'adapting#adapting-pages',
+  find: 'find-spell',
+};</programlisting>
+    <para>Die Reihenfolge, in der <function>place_of</function> fragt,
+      ist der eigentliche Entwurf. Zuerst zählt, wo die Tasten sind: Sind
+      sie im Stylesheet, handelt die Hilfe vom Stylesheet, was immer
+      sonst gezeigt wird. Sind die Tasten im Text des Dokuments, wird der
+      Teil genommen, auf dem der Zeiger ruht; nur so ist die Struktur
+      überhaupt zu erreichen, denn ein Klick auf eine ihrer Zeilen
+      lässt die Tasten im Text. Dann kommt ein Bedienfeld, das gezeigt
+      wird, weil jemand es verlangt hat, das Stichwortverzeichnis vor
+      dem Stylesheet. Dass die Struktur gezeigt wird, sagt nichts: Ein
+      breites Fenster beginnt mit ihr. Übrig bleiben das Dokument und
+      die erste Seite.</para>
+    <para>Auf die Seite selbst entfällt ein Dutzend Zeilen in
+      <filename>app/page/local.mjs</filename>.
+      <function>help_here</function> liest die vier Dinge von den
+      Elementen ab, wie sie sind – das Element, das den Fokus hat, das
+      unter <literal>:hover</literal>, welche Bedienfelder nicht
+      <literal>hidden</literal> sind –, und es sind die Elemente
+      <literal>#sheet</literal>, <literal>#index</literal>,
+      <literal>#structure</literal> und <literal>#find</literal>, deren
+      Namen die Schlüssel der Tabelle sind. Der Eintrag der Leiste,
+      <literal>#help</literal>, ist ein Link und keine Schaltfläche: Er
+      öffnet einen Tab wie jeder Link mit einem Ziel, auch mit den
+      eigenen Mitteln des Browsers, und kein Browser hält ihn zurück,
+      wie er ein Fenster zurückhalten kann, das ein Skript öffnet.
+      Seine Adresse wird beim Klick in den Eintrag geschrieben, nach
+      der Stelle, an der man dann ist. Die Taste <keycap>F1</keycap> öffnet
+      dieselbe Adresse mit <literal>window.open</literal>, und wenn der
+      Browser nichts öffnet, sagt die Leiste, man möge den Eintrag
+      benutzen. Auf der Seite, die zeigt, was es zu öffnen gibt, ist
+      die Leiste verborgen, und <function>help_at_start</function>
+      schreibt eine Zeile unter die Liste.</para>
+    <para>Wo die PDFs der Bücher zu haben sind, muss die Seite nicht
+      wissen. Der Build sagt es dem Stylesheet der Bücher, und die
+      erste Seite der Handbücher nennt es
+      (<xref linkend="dev-building-help-pdfs"/>).</para>
+  </section>
+
+  <section xml:id="dev-app-page-memory">
+    <title>Was sich der Browser merkt</title>
+    <para><indexterm significance="preferred"><primary>Browser, was er sich von einem Verzeichnis merkt</primary></indexterm>Die Seite bewahrt einiges von einem Besuch zum nächsten im
+      <literal>localStorage</literal> des Browsers auf. Jedes davon
+      wird in einem <literal>try</literal> gelesen und geschrieben,
+      denn es kann sein, dass ein Browser nichts aufbewahrt.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <colspec colwidth="2*"/>
+        <colspec colwidth="5*"/>
+        <thead>
+          <row>
+            <entry>Name</entry>
+            <entry>Was aufbewahrt wird</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><literal>dazy.document.</literal><replaceable>Schlüssel</replaceable></entry>
+            <entry>das Dokument dieses Verzeichnisses, das dieser
+              Browser zuletzt geöffnet hatte</entry>
+          </row>
+          <row>
+            <entry><literal>dazy.terms.</literal><replaceable>Schlüssel</replaceable></entry>
+            <entry>ob Stichwörter gezeigt werden, wo sie stehen</entry>
+          </row>
+          <row>
+            <entry><literal>dazy.outfit.</literal><replaceable>Schlüssel</replaceable></entry>
+            <entry>die Kopie und die Version, für die zu einer neueren
+              Ausstattung <quote>not now</quote> (nicht jetzt) gesagt
+              wurde</entry>
+          </row>
+          <row>
+            <entry><literal>dazy-structure</literal>,
+              <literal>dazy-sheet</literal>,
+              <literal>dazy-index</literal></entry>
+            <entry>ob das jeweilige Bedienfeld gezeigt wurde, für alle
+              Verzeichnisse</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Wegen der Namen, in denen ein Schlüssel steht, darf sich der
+      Schlüssel eines Verzeichnisses nicht ändern
+      (<xref linkend="dev-server-key"/>).</para>
+  </section>
+
+  <section xml:id="dev-app-page-must">
+    <title>Was gelten muss</title>
+
+    <section xml:id="dev-app-page-at-base">
+      <title>Was einem Verzeichnis gehört, wird unter dessen Schlüssel angefragt, was dem Rechner gehört, nicht</title>
+      <para><indexterm><primary><classname>Desk</classname> (Klasse der Seite)</primary><secondary>ihre zwei Adressen</secondary></indexterm><indexterm><primary><classname>Desk</classname> (Klasse der Seite)</primary><secondary>was über sie angefragt wird</secondary></indexterm>Eine neue Methode von <classname>Desk</classname> für etwas
+        aus dem geöffneten Verzeichnis baut ihre Adresse aus
+        <property>at</property>; eine für etwas, das dem Rechner gehört
+        – Schriften, Trennmuster, Wörterbücher, was es zu öffnen gibt –,
+        aus <property>base</property>. Mit der falschen Adresse
+        funktioniert alles, solange das Programm mit dem Verzeichnis gestartet wurde,
+        das die Seite zeigt – und das ist jeder Test, der es so startet
+        –, und das zweite Fenster eines Browsers liest oder schreibt das
+        Verzeichnis des ersten. Die Seite selbst stellt jede solche
+        Anfrage über den Schreibtisch; ein <function>fetch</function>,
+        das mit einem Pfad des Verzeichnisses in
+        <filename>app/page/local.mjs</filename> geschrieben wird, hat
+        denselben Fehler. Was die Seite unmittelbar holt, gehört
+        ihr selbst: ein Modul, <filename role="made">xml.dcl</filename>,
+        die Griffe. <filename>tests/open.mjs</filename> hat für jeden
+        von zwei Schlüsseln einen Schreibtisch und prüft ihn an den
+        Dateien des Verzeichnisses, zu dem der Schlüssel
+        gehört.</para>
+    </section>
+
+    <section xml:id="dev-app-page-hints-first">
+      <title>Das Dokument wird einmal für seine Hinweise geöffnet, bevor der Editor erzeugt wird</title>
+      <para>Die Hinweise eines Dokumenttyps sind
+        Verarbeitungsanweisungen darin und erst bekannt, wenn der
+        Parser ihn gelesen hat; und ein Editor nimmt seine Griffe in
+        seinem Konstruktor entgegen. Also öffnet die Seite das Dokument
+        im Kern, liest die Hinweise, bildet die Griffe und erzeugt dann
+        den Editor, der das Dokument noch einmal öffnet. Die Griffe,
+        die aus den Hinweisen entstehen, liegen unter den von Hand
+        geschriebenen: bei den Zuordnungen der Griffe Name für Name,
+        bei allem anderen Eintrag für Eintrag. Den Editor zuerst zu
+        erzeugen und ihm die Griffe später zu geben, ist nicht möglich,
+        und den Dokumenttyp mit einem anderen Leser als dem Parser zu
+        lesen, wäre eine zweite Meinung darüber, was er deklariert. Die
+        Folge, die leicht vergessen wird: Ändert sich der Dokumenttyp
+        unter der geöffneten Seite, wird das Dokument mit ihm neu
+        gelesen (<xref linkend="dev-app-page-typed"/>), aber die Griffe
+        des Editors, die Leiste und die Tipps sind noch die vom Beginn
+        der Seite, bis die Seite neu geladen wird.</para>
+    </section>
+
+    <section xml:id="dev-app-page-said">
+      <title>Was die Seite in ihrer Leiste sagt, bleibt bis zum nächsten Tastendruck oder Klick stehen</title>
+      <para><indexterm significance="preferred"><primary><function>tell</function></primary></indexterm>Jeder Befehl endet in <property>on_change</property>, und
+        das schreibt <quote>changed</quote> oder nichts in die Leiste.
+        Sagt ein Befehl dort etwas – warum er abgelehnt wurde, was
+        übernommen wurde –, wäre sein Satz ersetzt, bevor ihn jemand
+        lesen könnte. <function>tell</function> macht deshalb
+        <varname>said_now</varname> wahr, der Listener schreibt nur,
+        wenn das falsch ist, und zwei Listener in der Capture-Phase
+        löschen es beim nächsten <literal>keydown</literal> oder
+        <literal>mousedown</literal>. Was immer in
+        <literal>#state</literal> schreibt, geht über
+        <function>tell</function>; eine Zeile, die dort unmittelbar
+        zugewiesen wird, ist mit dem Befehl verschwunden, der sie
+        geschrieben hat.</para>
+    </section>
+
+    <section xml:id="dev-app-page-usual">
+      <title>Jeder Schriftschnitt, auf den die Satzmaschine ausweicht, gehört zu den Schriften, die die Seite ihr vorlegt</title>
+      <para><indexterm significance="preferred"><primary><constant>USUAL</constant></primary></indexterm><indexterm><primary>Schriften</primary><secondary>dieselben Seiten wie das Programm auf dem Rechner</secondary></indexterm>Die Seiten der Anwendung sollen die Seiten sein, die
+        <command>dazzle</command> auf demselben Rechner setzt, und ihr
+        PDF dieselben Bytes. Das sind sie, aber nur, wenn die
+        Satzmaschine in der Seite jede Schriftdatei findet, die die
+        Satzmaschine auf dem Rechner finden und verwenden würde. Die
+        Schriftfamilien, die ein Stylesheet nennt, werden an ihren
+        Namen gefunden; die Schriftschnitte, die die Satzmaschine
+        nimmt, wenn eine Familie fehlt oder ihr ein Zeichen fehlt, sind
+        im Verzeichnis nirgends genannt. <constant>USUAL</constant> ist
+        diese Liste, ein zweites Mal aufgeschrieben. Fehlt einer dieser
+        Schriftschnitte, setzt die Seite trotzdem, mit denselben
+        Seitenumbrüchen, und ein einzelnes Zeichen kommt aus einer
+        anderen Schrift: ein PDF, das gleich aussieht und doch eine
+        andere Datei ist. Ein
+        Schriftschnitt, der in die Liste der Ausweichschriften der
+        Satzmaschine aufgenommen wird, kommt deshalb auch in
+        <constant>USUAL</constant>, und wenn seine Dateien nicht wie
+        die Familie heißen, kommen ihre Namen in
+        <constant>USUAL_FILES</constant>. <filename>tests/app.mjs</filename>
+        setzt eine Seite mit einer Schriftdatei und sucht die Schrift
+        im PDF; dass ein Schriftschnitt fehlt, auf den ausgewichen
+        wird, sieht kein Test.</para>
+    </section>
+
+    <section xml:id="dev-app-page-environment">
+      <title>Die Satzmaschine liest ihre Umgebung, wenn sie erzeugt wird</title>
+      <para><envar>DAZZLE_FONTS</envar> und
+        <envar>DAZZLE_HYPHENATION</envar> werden dem Konstruktor der
+        Satzmaschine übergeben und dort gelesen. Schriften und
+        Trennmuster müssen deshalb unter den Dateien sein, bevor die
+        Satzmaschine erzeugt wird, und ob eines von beiden genannt
+        wird, entscheidet sich daran, was geholt wurde: Ohne eine
+        Schrift ist die Variable leer, und die Seiten werden mit den
+        Standardschriften gesetzt; ohne ein Trennmuster gibt es die
+        zweite Variable gar nicht. Die Seite legt einer laufenden Satzmaschine
+        später nichts mehr vor, und für die Variable, die sie leer
+        gelassen hat, könnte sie es auch nicht: Eine Datei, die
+        nachträglich hingelegt wird, findet das nächste Setzen nur in
+        einem Verzeichnis, das genannt war, als die Satzmaschine
+        erzeugt wurde (<xref linkend="dev-engine-made"/>). Die Tests
+        unter node setzen mit den Standardschriften oder mit zwei
+        kleinen eigenen Schriften, und
+        <filename>tests/app.sh</filename> schreibt fünf Zeilen
+        Trennmuster für eine Sprache, die keine ist, damit keine Datei
+        einer wirklichen Sprache gebraucht wird.</para>
+    </section>
+
+    <section xml:id="dev-app-page-renew">
+      <title>Was unter der Nummer einer Datei aufbewahrt wird, wird neu gezählt, wenn sich die Dateien des Dokuments ändern</title>
+      <para><indexterm significance="preferred"><primary><methodname>Texts.renew</methodname></primary></indexterm><indexterm><primary><property>on_files</property></primary></indexterm>Der Kern nummeriert die Dateien eines Dokuments in der
+        Reihenfolge, in der das Dokument sie betritt. Wird ein Element
+        zu einer eigenen Datei, wird eine Datei in eine andere
+        zurückgenommen oder wird eine umbenannt, verschieben sich die
+        Nummern dahinter. Der Editor meldet das über
+        <property>on_files</property>, und die Seite antwortet mit
+        <methodname>Texts.renew</methodname>: Pfade und Bytes werden
+        über den Pfad neu zugeordnet; für eine neue Datei ist null als
+        das eingetragen, was dort liegt; eine Datei, die das Dokument
+        verlassen hat, kommt mit dem, was dort liegt, nach
+        <property>left</property>; und
+        <property>kept</property> wird geleert. Ein neues Feld von
+        <classname>Texts</classname> oder der Seite, das über die Nummer
+        einer Datei angesprochen wird, wird dort neu aufgebaut, oder es
+        gehört nach dem nächsten solchen Befehl zur falschen Datei.
+        <literal>null</literal> in <property>lying</property> ist ein
+        Wert, keine Lücke: <function>same_bytes</function> nimmt ihn an,
+        und jeder Vergleich mit dem, was dort liegt, geht über diese
+        Funktion. <filename>tests/app.mjs</filename> macht ein Kapitel
+        zu einer Datei, benennt sie um, nimmt sie heraus, bindet sie
+        wieder ein und speichert nach jedem Schritt.</para>
+    </section>
+
+    <section xml:id="dev-app-page-lying">
+      <title>Wer schreibt, was dort liegt, legt neue Bytes an dessen Stelle und ändert sie nie</title>
+      <para><indexterm><primary><property>lying</property></primary></indexterm><methodname>Texts.#other</methodname> vertraut einer
+        aufbewahrten Antwort, solange die Nummer des Kerns für die
+        Datei dieselbe ist <emphasis>und</emphasis>
+        <literal>lying[i]</literal> genau das Array ist, das es war –
+        verglichen wird die Identität, was nichts kostet, nicht Byte für
+        Byte. Jede Stelle, die weiß, dass eine Datei dort anders liegt,
+        weist ein anderes Array zu: nach einem Speichern, nach einer
+        Übernahme, wenn eine Datei verschwunden ist. Code, der an Ort
+        und Stelle in das Array schriebe, ließe die aufbewahrte Antwort
+        für Bytes stehen, die es nicht mehr gibt, und die Leiste sagte
+        nichts, obwohl es etwas zu speichern gibt. Aus demselben Grund
+        vergessen <methodname>Texts.renew</methodname> und
+        <methodname>Texts.begin</methodname> alles Aufbewahrte: Die
+        Nummern stehen dann für andere Dateien.
+        <filename>tests/web/work.mjs</filename> prüft das Aufbewahrte
+        an dem, was sich ergibt, wenn jede Datei geschrieben wird, nach
+        einem Tastendruck in jedem Absatz eines Briefs aus drei
+        Dateien.</para>
+    </section>
+
+    <section xml:id="dev-app-page-soon">
+      <title>Nur die Leiste nach einem Tastendruck fragt mit soon</title>
+      <para><indexterm><primary><methodname>Texts.changed</methodname></primary></indexterm>Mit <literal>soon</literal> darf
+        <methodname>Texts.changed</methodname> auch eine Datei nennen,
+        die noch so ist, wie sie dort liegt. Das ist richtig für ein Wort in der
+        Leiste, das berichtigt wird, wenn die Hand ruht, und falsch für
+        alles, was nach der Antwort handelt: <function>save</function>,
+        die Frage vor dem Verlassen und ein Test fragen ohne diese
+        Angabe. <filename>tests/web/work.mjs</filename> zählt die
+        Dateien, die der Kern für einen Tastendruck in einem Buch aus
+        fünfzig Dateien schreiben soll: keine für einen Tastendruck in
+        einem Kapitel, das schon geändert ist, eine, wenn eine sichere
+        Antwort verlangt wird, und nie werden weniger Dateien genannt,
+        als es sind.</para>
+    </section>
+
+    <section xml:id="dev-app-page-own-writing">
+      <title>Was die Seite selbst schreibt, legt sie auch ihren Bibliotheken vor</title>
+      <para><indexterm significance="preferred"><primary><function>wrote</function></primary></indexterm>Dass sich eine Datei geändert hat, erkennt die Seite an
+        ihrer Größe und ihrer Zeit, und eine Datei, die die Seite
+        geschrieben hat, hat sich in beidem geändert. Dass die Seite ihr
+        eigenes Schreiben nicht als das einer anderen Hand übernimmt,
+        liegt daran, dass sie diese Bytes schon hat:
+        <methodname>Texts.take_in</methodname> übergeht eine Datei,
+        deren Bytes dieselben sind wie in <property>lying</property>
+        oder, bei einer Datei, die nicht zum Dokument gehört, wie in
+        <varname>files</varname>. Auf jedes Schreiben folgt deshalb die
+        Zuweisung: <function>wrote</function>, das
+        <classname>Texts</classname> für jede gespeicherte Datei
+        aufruft, legt die Bytes in <varname>files</varname> und legt sie
+        dem Kern und der Satzmaschine vor – sie lesen das Dokument aus
+        dem, was sie haben, wenn es neu geöffnet wird –, und die
+        Stellen, die andere Dateien schreiben
+        (<function>keep_made</function>, das <literal>wrote</literal>
+        des Stylesheets, die Wortliste
+        <filename role="made">dazy.words</filename>), tun dasselbe von
+        Hand. Etwas Neues, das die Seite ohne diese Zuweisung in das
+        Verzeichnis schreibt, wird zwei Sekunden später zurückgelesen
+        und öffnet, wenn es eine Datei des Dokuments ist, das Dokument
+        unter den Händen dessen, der schreibt, neu. Während mehrere
+        Dateien nacheinander geschrieben werden, etwa wenn die
+        Ausstattung hineingelegt wird, macht die Seite
+        <varname>saving</varname> wahr, und <function>look</function>
+        tut nichts.</para>
+    </section>
+
+    <section xml:id="dev-app-page-moved">
+      <title>Eine Datei, die eine andere Hand geschrieben hat, wird nie überschrieben</title>
+      <para><indexterm><primary><methodname>Texts.save</methodname></primary></indexterm>Bevor <methodname>Texts.save</methodname> eine Datei
+        schreibt, liest die Methode sie und vergleicht sie mit
+        <property>lying</property>; eine Datei, die es nicht gibt,
+        wird mit <methodname>Desk.make</methodname> angelegt, was das
+        Programm ablehnt, wenn dort eine liegt; eine Datei wird nur
+        verschoben, wenn unter ihrem alten Namen liegt, was die Seite
+        hatte. Das Bedienfeld des Stylesheets speichert auf dieselbe
+        Weise. Eine Abkürzung, die schreibt, ohne vorher zu lesen,
+        verliert die Arbeit der anderen Hand ohne ein Wort, zwischen
+        zwei Blicken ins Verzeichnis. Und wenn eine neue Datei nicht
+        angelegt werden konnte, werden auch die Dateien dahinter nicht
+        geschrieben: Eine von ihnen könnte auf sie verweisen.
+        <filename>tests/app.mjs</filename> schreibt vor einem Speichern
+        hinter dem Rücken der Seite eine Datei und erwartet, dass sie
+        in <literal>moved</literal> genannt wird und auf der Platte
+        unverändert ist.</para>
+    </section>
+
+    <section xml:id="dev-app-page-rest">
+      <title>Wer das Dokument schreibt, lässt den Editor zuerst ruhen</title>
+      <para><indexterm><primary><methodname>Editor.rest</methodname></primary></indexterm>Mit dem Schalter <literal>exact</literal> der Anwendung
+        darf ein Element leer oder an der Schreibmarke geteilt im
+        Dokument liegen, für das, was als Nächstes getippt wird
+        (<xref linkend="dev-session"/>). Es verschwindet wieder, wenn
+        nichts hineingetippt wird, also ist es nichts, was zu speichern
+        wäre: <function>save</function> ruft
+        <methodname>Editor.rest</methodname> vor
+        <methodname>Texts.save</methodname> auf, beide in einem Zug der
+        Ansicht, und der Listener von <property>on_change</property>
+        fragt nicht, ob sich das Dokument geändert hat, solange
+        <methodname>Core.placed</methodname> sagt, dass ein solcher
+        Platz besteht. Ein neuer Befehl der Seite, der die Bytes des
+        Dokuments an irgendetwas außerhalb weitergibt – eine andere Art
+        zu speichern, ein Export –, tut beides, oder in der Datei steht
+        ein leeres Element, das niemand verlangt hat.</para>
+    </section>
+
+    <section xml:id="dev-app-page-lay">
+      <title>Ein neuer Weg, auf dem sich eine Datei unter der Seite ändert, führt über lay</title>
+      <para><indexterm><primary><function>lay</function> (der Seite)</primary></indexterm>Vier Dinge halten eine Kopie einer Datei:
+        <varname>files</varname>, der Kern, die Satzmaschine und, sobald
+        sein Bedienfeld einmal gezeigt wurde, der Sprachserver mit den
+        Texten des Bedienfelds. <function>lay</function> ist die eine
+        Stelle, die es allen vieren sagt: Die Funktion schreibt in die
+        ersten drei, schreibt zum Server und sagt ihm, welche Dateien
+        sich geändert haben, und fragt das Bedienfeld, was es übernimmt
+        (<literal>coupled.lies</literal>): Ein Text, der dort nicht
+        geändert wurde, wird übernommen, ein geänderter bleibt und wird
+        gemeldet. Dann öffnet sie das Dokument neu oder lässt es mit dem
+        Stylesheet neu setzen. Eine Änderung, die nur einige der vier
+        erreicht, ergibt Seiten, die mit dem einen Text gesetzt sind,
+        und ein Bedienfeld, das einen anderen zeigt, oder ein Dokument,
+        das aus einer Datei neu geöffnet wird, die der Kern nie
+        bekommen hat.</para>
+    </section>
+
+    <section xml:id="dev-app-page-typed">
+      <title>Eine Datei, aus der der Dokumenttyp gelesen wird, öffnet das Dokument neu</title>
+      <para><indexterm><primary><methodname>Texts.take_in</methodname></primary></indexterm>Eine Datei, die nicht zum Dokument gehört, lässt das Dokument
+        gewöhnlich geöffnet, und die Seiten werden neu gesetzt. Eine Datei mit
+        der Endung eines Dokumenttyps, von Entitäten oder von Hinweisen
+        (<function>of_type</function>:
+        <filename role="made">.dtd</filename>,
+        <filename role="made">.ent</filename>,
+        <filename role="made">.mod</filename>,
+        <filename role="made">.ed</filename>) gehört aber dem Parser:
+        Der Kern hält die Deklarationen, die er gelesen hat, und wer
+        die neue Datei allein der Satzmaschine vorlegt, bekommt Seiten
+        nach dem einen Dokumenttyp zu einem Dokument, für das im Kern
+        ein anderer gilt. <methodname>Texts.take_in</methodname> fragt sein viertes
+        Argument, <literal>typed</literal>, für jede Datei, die nicht
+        zum Dokument gehört, und öffnet das Dokument neu, wenn es Ja
+        sagt. <function>lay</function> erzeugt dann ein erzeugtes
+        Stylesheet neu oder sagt, was einem behaltenen fehlt
+        (<xref linkend="dev-app-page-made"/>).</para>
+    </section>
+
+    <section xml:id="dev-app-page-made-kept">
+      <title>Ein erzeugtes Stylesheet ist keine Datei, bis es behalten wird, und wer seinen Namen weitergibt, fragt zuerst</title>
+      <para><indexterm significance="preferred"><primary><function>keep_made</function></primary></indexterm>Das erzeugte Stylesheet hat einen Pfad und Bytes und liegt
+        in keinem Verzeichnis. Drei Stellen würden es sonst wie eine
+        Datei behandeln. Die Liste der Dokumente schreibt den Namen des
+        Stylesheets nur dann in die Adresse des nächsten Dokuments, wenn
+        <literal>made.kept</literal> wahr ist; sonst bekommt das nächste
+        Dokument sein eigenes. Das Speichern des Bedienfelds schreibt es
+        über <function>keep_made</function>, nicht über
+        <methodname>Desk.write</methodname>, was das Programm für eine
+        Datei ablehnt, die es nicht gibt. Und ein eigenes Stylesheet,
+        das auf ihm aufbaut, wird nicht angeboten. Die eigene
+        Deklaration der Seite ist von derselben Art, eine Datei unter
+        <varname>files</varname>, die in keinem Verzeichnis liegt, und
+        <varname>own_declaration</varname> hält sie aus einer Adresse
+        heraus. Eine neue Stelle, die den Namen des Stylesheets oder der
+        Deklaration an eine andere Seite, an die Einstellungen oder an
+        das Programm weitergibt, fragt zuerst diese beiden.
+        <filename>tests/app.mjs</filename> setzt den Brief mit einem
+        erzeugten Stylesheet, solange es keine Datei ist, behält es und
+        prüft, dass es nie über eine Datei geschrieben wird.</para>
+    </section>
+
+    <section xml:id="dev-app-page-atomic">
+      <title>Ohne Griffe sind die leeren Elemente ganze Elemente, und sie kommen zu dem hinzu, was die Hinweise sagen</title>
+      <para>Ein Dokument, das weder eine
+        <filename role="made">dazy.json</filename> noch die Griffe von
+        DocBook hat, würde ein Element, das als
+        <literal>EMPTY</literal> deklariert ist, als einen Namen auf
+        der Seite zeigen, den ein Klick nicht auswählen kann. Die Seite
+        nennt diese Elemente deshalb <literal>atomic</literal>, bis auf
+        dasjenige, das eine Zeile beendet. Auch die Hinweise bilden
+        eine Liste dieses Namens – ein Verweis, was in einer Zeile über
+        das Dokument gesagt wird –, also fügt die Seite der Liste etwas
+        hinzu und achtet darauf, sie nicht zu ersetzen. Das geschieht
+        allein in <filename>app/page/local.mjs</filename>: Ein Editor,
+        den ein Test unter node erzeugt, hat weder die leeren Elemente
+        noch die eigene Deklaration der Seite, und ein Test, der sie
+        braucht, gibt sie selbst an.</para>
+    </section>
+
+    <section xml:id="dev-app-page-told">
+      <title>Was von einer Änderung erfährt, fragt den Editor direkt und nie über den Zug der Ansicht</title>
+      <para><indexterm significance="preferred"><primary><function>behind</function></primary></indexterm><indexterm><primary><methodname>View.run</methodname></primary></indexterm><property>on_change</property> und alles in
+        <varname>told</varname> laufen in dem Zug des Befehls, der
+        gerade geendet hat. <methodname>View.run</methodname> reiht
+        sich hinter diesem Zug ein; eine Funktion, die dort darauf
+        wartet, wartet also auf den Zug, in dem sie selbst läuft, und
+        die Seite steht still. Und <methodname>View.run</methodname>
+        ruft selbst <property>on_change</property> auf, wenn sie fertig
+        ist: Was von einer Änderung erfährt und darüber fragt, erfährt
+        wieder davon, ohne Ende. Eine Funktion, die von dort
+        aufgerufen wird, fragt den Kern und den Editor direkt. Was
+        später gefragt werden muss, wird von Hand an
+        <property>busy</property> angehängt, wie <function>behind</function> es
+        tut: hinter den Befehlen, nicht als Befehl, und ohne jemanden
+        aufzurufen. Die Seite nutzt das für die Antwort, die unsicher
+        war, für die Regeln und dafür, zu markieren, was eine Regel
+        gesetzt hat.</para>
+    </section>
+
+    <section xml:id="dev-app-page-rules-told">
+      <title>Was die Seiten über Regeln sagen, wird über einen Timer erfragt, nur wenn sich die Seiten geändert haben, und nur, solange es zu sehen ist</title>
+      <para><indexterm significance="preferred"><primary><function>rules_told</function></primary></indexterm><function>rules_told</function> ist eine der Funktionen in
+        <varname>told</varname>. Sie tut nichts, solange
+        <literal>editor.geometry</literal> dasselbe Objekt und der
+        Maßstab dieselbe Zahl ist wie beim letzten Mal; sonst
+        startet sie einen Timer, und was der Timer fragt, geht über
+        <function>behind</function>. Die Liste der Regeln, die ein
+        Element gesetzt haben, wird nur dann neu erfragt, wenn das
+        Bedienfeld gezeigt wird und eine solche Liste hat: Bei
+        verborgenem Bedienfeld fragte jeder Tastendruck im Dokument die
+        Seiten und den Sprachserver nach einer Liste, die niemand
+        liest. Sie wird wieder erfragt, wenn das Bedienfeld gezeigt
+        wird (in <function>sheet_shown</function>). Der eigene Zug des
+        Bedienfelds darf nichts festhalten, während der Editor gefragt
+        wird, denn <function>lay</function> wartet im Zug der Ansicht
+        auf das Bedienfeld (<xref linkend="dev-sheet"/>). Wenn eine
+        Seite keine Tasten mehr annimmt, sieht man zuerst nach zwei
+        Dingen: nach <literal>view.waiting</literal>, das die Befehle
+        zählt, die noch nicht geendet haben, und danach, ob die
+        Satzmaschine geantwortet hat, sie habe keinen Speicher: Dann
+        führt jeder Tastendruck zu einem Gesamtsatz, der scheitert,
+        und wird zurückgenommen.</para>
+    </section>
+
+    <section xml:id="dev-app-page-keys">
+      <title>Die Schaltflächen für Rückgängig und Wiederherstellen gehören dem, der die Tasten hat</title>
+      <para><indexterm><primary>Schaltflächen für Rückgängig und Wiederherstellen</primary></indexterm>Das Dokument hat seinen Verlauf und jede Datei des
+        Stylesheets ihren eigenen. Die Tasten nehmen dort zurück, wo
+        sie sind, und die beiden Schaltflächen folgen ihnen:
+        <function>in_sheet</function> fragt das Bedienfeld, ob es den
+        Fokus hat, <function>show</function> richtet Schaltflächen und
+        Tooltips danach aus und wird bei jedem
+        <literal>focusin</literal> aufgerufen. Ein Tastendruck im
+        Dokument darf nie eine Änderung des Stylesheets zurücknehmen;
+        es geschähe dort, wo niemand hinsieht.</para>
+      <para>Für das Dokument gehören die Tasten selbst der Ansicht. Die
+        Seite vermerkt sie nur, mit einem Listener in der
+        Capture-Phase, der <varname>history_asked</varname> füllt, und
+        <function>history_told</function> sagt in
+        <property>on_change</property>, was zurückgenommen wurde,
+        sobald <literal>editor.settings</literal> weitergerückt ist. Die
+        Funktion sucht die erste Seite, die ein anderes Objekt ist als
+        in <varname>pages_seen</varname>, und holt sie in Sicht, denn
+        der Editor lässt die Schreibmarke, wo sie war, und die Änderung
+        kann Seiten entfernt sein. Während die Seiten für das
+        Stylesheet oder für den Schalter der Stichwörter neu gesetzt
+        werden, ist <varname>sheet_setting</varname> wahr: Auch dieses
+        Setzen rückt <literal>editor.settings</literal> weiter und ist
+        keine Änderung des Dokuments. Ein neuer Befehl der Seite, der die
+        Seiten setzt, ohne das Dokument zu ändern, macht dieses Flag
+        um das Setzen herum wahr.</para>
+    </section>
+
+    <section xml:id="dev-app-page-terms">
+      <title>Der Schalter für Stichwörter ist eine Definition neben dem Stylesheet, und das PDF wird ohne sie geschrieben</title>
+      <para><indexterm significance="preferred"><primary><constant>TERMS_SHOWN</constant></primary></indexterm><indexterm><primary>Stichwörter</primary><secondary>gezeigt, wo sie stehen</secondary></indexterm>Die Stichwörter zu zeigen, wo sie stehen, ist ein Blick auf
+        das Dokument, keine Eigenschaft des Dokuments. Der Schalter
+        schreibt deshalb kein Stylesheet:
+        <constant>TERMS_SHOWN</constant> besteht aus zwei Argumenten
+        für die Satzmaschine, <option>-V</option> und eine Definition; sie
+        werden in <literal>editor.more</literal> gelegt und durch den
+        Vergleich von Zeichenketten wieder herausgenommen. Definiert
+        wird <literal>%show-indexterms%</literal>, wonach die
+        Stylesheets der Ausstattung fragen. Ist das Stylesheet eines,
+        das die Seite aus dem Dokumenttyp erzeugt hat, definiert
+        dasselbe Argument auch <literal>%show-meta%</literal>: Ein
+        solches Stylesheet lässt ein Stichwort weg, wie es alles
+        weglässt, was über das Dokument gesagt wird, mit diesem einen
+        Parameter (<xref linkend="dev-hints"/>), also zeigt der
+        Schalter dort all das. Drei Dinge folgen daraus. Das PDF gehört
+        dem Stylesheet: Die Schaltfläche ruft
+        <methodname>Editor.fresh</methodname> auf, nimmt die beiden
+        Argumente heraus, lässt das PDF schreiben und legt sie in einem
+        <literal>finally</literal> zurück. Ein Fehler der Satzmaschine
+        wird in der Funktion abgefangen, die
+        <methodname>View.run</methodname> übergeben wird: Die Seite
+        lauscht auf <property>on_unset</property>, und ein Fehler, der
+        aus einem Zug herausgeworfen wird, gilt dort als ein Befehl, den
+        das Stylesheet nicht gesetzt hat und dessen Schritt
+        zurückgenommen wird – der letzte Befehl des Benutzers ginge
+        wegen eines Schalters verloren. Und <varname>sheet_setting</varname>
+        ist um das Setzen herum wahr
+        (<xref linkend="dev-app-page-keys"/>). Ein zweiter Schalter
+        dieser Art wird genauso gebaut, als Argumente neben dem
+        Stylesheet.</para>
+    </section>
+
+    <section xml:id="dev-app-page-worker">
+      <title>Der Worker reicht jedes Feld einer Antwort weiter, das der Editor liest</title>
+      <para><indexterm><primary>Worker (die Satzmaschine neben der Seite)</primary></indexterm><indexterm><primary><classname>EngineBeside</classname></primary></indexterm>Eine Antwort der Satzmaschine kommt auf ihrem Weg zum Editor
+        durch zwei Listen von Namen: die Nachricht, die
+        <filename>app/page/engine-worker.mjs</filename> sendet, und das
+        Objekt, das jede Methode von
+        <classname>EngineBeside</classname> zurückgibt. Beide nennen
+        ihre Felder einzeln; ein Feld, das in den Antworten der
+        Satzmaschine neu hinzukommt, fällt also weg, wenn es nicht in beide aufgenommen
+        wird – und der Editor liest dann <literal>undefined</literal>
+        und nimmt ohne einen Fehler den langsameren Weg. Das Feld
+        <literal>whole</literal> ist ein solches: Mit ihm sagt eine
+        Antwort, dass die Satzmaschine anstelle einer Änderung das
+        ganze Dokument gesetzt hat, und ohne es setzt der Editor das
+        Dokument unnötig noch einmal. Keine Suite startet den Worker;
+        unter node hält ein Editor die eigene
+        <classname>Session</classname> der Satzmaschine, die nichts
+        verliert. Eine Änderung an dem, was die Satzmaschine antwortet,
+        wird deshalb in einem Browser angesehen, mit und ohne
+        <literal>?engine=here</literal>. Mit den beiden Dateien
+        betreibt auch das kleine Buch auf der Website des Projekts
+        seine Satzmaschine.</para>
+    </section>
+
+    <section xml:id="dev-app-page-rest-of">
+      <title>Die Pause, bevor das ganze Dokument gesetzt wird, richtet sich danach, was dieses Setzen kostet</title>
+      <para><indexterm significance="preferred"><primary><function>rest_of</function></primary></indexterm>Ein Tastendruck, der auf einen Gesamtsatz trifft, wartet auf
+        ihn, und wer schreibt, hält ständig für eine Sekunde zwischen
+        zwei Wörtern inne. Eine feste Pause ist deshalb an beiden Enden
+        falsch: zu lang für einen Brief, der in wenigen
+        Hundertstelsekunden gesetzt ist, und zu kurz für ein Buch, bei
+        dem das Setzen, das sie auslöst, länger dauert als das
+        Innehalten. <function>rest_of</function> nimmt, was der letzte
+        Gesamtsatz gekostet hat (<literal>editor.whole_ms</literal>),
+        und ob seither ein Element hinzugekommen oder weggefallen ist: das
+        Vierfache der Kosten, wenn nur Text getippt wurde, das
+        Doppelte, wenn sich mehr geändert hat, weil eine Nummer, die
+        weiterzählt, oder eine Zeile des Inhaltsverzeichnisses bis
+        dahin noch die alte sein kann; nie unter sieben Zehntelsekunden, nie
+        über zehn Sekunden. Der Timer tut nichts, solange ein Befehl
+        wartet (<literal>view.waiting</literal>). Die Funktion steht in
+        <filename>app/page/desk.mjs</filename>, damit ein Test an sie
+        herankommt: <filename>tests/web/work.mjs</filename> prüft sechs
+        ihrer Werte.</para>
+    </section>
+
+    <section xml:id="dev-app-page-stamp">
+      <title>Der Stempel hat zwei Leser, und eine Änderung an dem einen wird auch an dem anderen vorgenommen</title>
+      <para><indexterm><primary><function>stamp_of</function></primary></indexterm><indexterm><primary>Ausstattung für DocBook</primary><secondary>Stempel</secondary></indexterm>Der Stempel wird von
+        <filename>docbook/outfit.py</filename> geschrieben und gelesen
+        und von <filename>app/page/outfit.mjs</filename> noch einmal
+        gelesen. Drei Dinge müssen in beiden gleich sein: die Form der
+        Datei (<function>stamp_of</function>), die Prüfsumme einer
+        Datei, bei der jedes Zeilenende als ein Zeichen zählt
+        (<function>digest_of</function>), und die Regel, dass eine
+        Datei, die schon so ist wie in der neueren Ausstattung, nicht
+        als geändert gilt – sonst gälte eine halb geschriebene Kopie, mit neuen
+        Dateien unter einem alten Stempel, als jemandes Arbeit und
+        würde nie fertiggestellt.
+        <filename>tests/outfit.mjs</filename> prüft mit dem Leser der
+        Seite jede Datei der Ausstattung des Builds an ihrem Stempel
+        und eine halb geschriebene Kopie an einer neueren Seite.</para>
+    </section>
+
+    <section xml:id="dev-app-page-no-route">
+      <title>Die Ausstattung wird mit den Händen geschrieben, die das Programm hat, und nichts wird entfernt</title>
+      <para><methodname>Outfit.lay</methodname> benutzt
+        <methodname>Desk.make</methodname> für eine Datei, die es nicht
+        gibt, und <methodname>Desk.write</methodname> für eine, die es
+        gibt, und das ist alles: Für die Ausstattung kam keine Route
+        zum Programm hinzu, und das Programm hat keine, die eine Datei
+        entfernt (<xref linkend="dev-server-writes"/>). Eine Datei, die
+        eine ältere Kopie hatte und die neuere Ausstattung nicht mehr
+        hat, bleibt deshalb, wo sie ist;
+        <methodname>Outfit.lay</methodname> nennt solche Dateien in
+        <literal>left</literal>, und sie gehören nicht mehr zur Kopie.
+        Eine neue Version der Ausstattung, die eine Datei loswerden
+        muss, kann das von der Seite aus nicht.</para>
+    </section>
+
+    <section xml:id="dev-app-page-top">
+      <title>Ein Buch wird auf der obersten Ebene des Verzeichnisses begonnen</title>
+      <para><indexterm><primary><methodname>Outfit.begin</methodname></primary></indexterm>Der Editor übergibt der Satzmaschine das Dokument als eine
+        Datei auf der obersten Ebene des Verzeichnisses, in welchem
+        Verzeichnis das Dokument auch liegt
+        (<xref linkend="dev-editor"/>). Ein Dokument unterhalb der
+        obersten Ebene, das seinen Dokumenttyp über einen Pfad von dort
+        nennt, wo es liegt, wird vom Kern gelesen und von der
+        Satzmaschine nicht gesetzt.
+        <methodname>Outfit.begin</methodname> berechnet diesen Pfad für
+        jede Tiefe richtig, und <filename>tests/outfit.mjs</filename>
+        beginnt ein Buch zwei Verzeichnisse tiefer und liest seine
+        Deklaration; die Seite aber ruft die Methode ohne Argumente
+        auf, für <filename role="made">book.xml</filename> auf der
+        obersten Ebene mit der Kopie in
+        <filename role="made">docbook/</filename>, und bietet keinen
+        anderen Ort an.</para>
+    </section>
+
+    <section xml:id="dev-app-page-outfit-line">
+      <title>Was auf der Seite stehen bleiben muss, hat ein eigenes Element</title>
+      <para>Das Element <literal>#said</literal> unter der Leiste ist
+        eine Zeile Text, die die Seite immer wieder schreibt: während
+        sie liest, wenn das Dokument gesetzt ist, und noch einmal für
+        jedes Wörterbuch, was Sekunden später sein kann, als das
+        Dokument gezeigt wurde. Jedes Mal wird der Text zugewiesen, und
+        was als Element in das Element gelegt wurde – eine Schaltfläche
+        –, ist mit der nächsten Zuweisung verschwunden. Die Links und
+        Schaltflächen, die die Seite dort hineinlegt, sind die einer
+        Seite, die kein Dokument geöffnet hat; dort schreibt nichts die
+        Zeile noch einmal. Das Angebot einer neueren Ausstattung, die
+        Zeile eines erzeugten Stylesheets und die Frage vor dem
+        Verlassen haben je ein eigenes Element in der Leiste
+        (<literal>#outfit</literal>, <literal>#made</literal>,
+        <literal>#leave</literal>), und etwas Neues mit einer
+        Schaltfläche bekommt auch eines.</para>
+    </section>
+
+    <section xml:id="dev-app-page-derived">
+      <title>Ein Dokument zu öffnen schreibt nichts in sein Verzeichnis</title>
+      <para><indexterm><primary>Browser, was er sich von einem Verzeichnis merkt</primary></indexterm><indexterm><primary>Einstellungen</primary><secondary>eines Verzeichnisses</secondary></indexterm>Ein Verzeichnis mit einem Buch darin ist gewöhnlich ein
+        Repository, und das Öffnen des Buchs darf darin keine Änderung
+        hinterlassen. Was die Seite nach Konvention nimmt – das
+        Stylesheet der Kopie, wenn das Verzeichnis kein anderes hat,
+        ihre Deklaration, ihre Hinweise, ein erzeugtes Stylesheet –,
+        wird bei jedem Öffnen ermittelt und nirgends geschrieben. Was
+        von einem Besuch zum nächsten gemerkt wird, gehört dem Browser
+        (<xref linkend="dev-app-page-memory"/>). Die Seite schreibt nur
+        auf eine Schaltfläche oder einen Tastendruck des Benutzers hin
+        in ein Verzeichnis: ein Speichern, ein Stylesheet, das aus
+        einer Liste gewählt oder behalten wird, eine hineingelegte
+        Ausstattung, ein Wort, das für richtig erklärt wird, wenn es
+        die Datei für solche Wörter gibt. Das Einzige, was in die
+        Einstellungen des Verzeichnisses geschrieben wird, ohne ein
+        Dokument zu sein, ist das Stylesheet, einmal und mit Absicht:
+        Das Verzeichnis wird von da an damit gesetzt, für jeden, der es
+        öffnet.</para>
+    </section>
+
+    <section xml:id="dev-app-page-index-html">
+      <title>Die Elemente der Seite und ihre Skriptzeile gehören auch der Website</title>
+      <para><indexterm significance="preferred"><primary><filename>app/page/index.html</filename></primary></indexterm><filename>tools/site.sh</filename> erzeugt die Seite des kleinen
+        Buchs, das sich auf der Website des Projekts ausprobieren
+        lässt, aus <filename>app/page/index.html</filename>: Das Skript ersetzt
+        die Zeile, die <filename role="made">local.mjs</filename> lädt,
+        durch eine, die <filename>site/book/book.mjs</filename> lädt,
+        und den Titel. Es sucht beide Zeilen, wie sie geschrieben sind,
+        und scheitert, wenn es sie nicht findet. Jene Seite hat
+        dieselben Elemente und Stilangaben und kein Programm hinter
+        sich; ein Element, das aus
+        <filename>app/page/index.html</filename> herausgenommen wird
+        oder eine andere <literal>id</literal> bekommt, wird deshalb
+        auch in
+        <filename>site/book/book.mjs</filename> gesucht.</para>
+    </section>
+
+    <section xml:id="dev-app-page-keys-stay">
+      <title>Die Tasten bleiben im Text, wenn ein Klick sie nicht braucht</title>
+      <para>Was getippt wird, geht an das Textfeld der Ansicht, und ein
+        Klick irgendwo sonst gibt die Tasten der Seite, wo sie verloren
+        gehen. Jede Schaltfläche der Leiste unterbindet deshalb das
+        Standardverhalten ihres <literal>mousedown</literal>, und die
+        Leiste tut dasselbe bei einem Klick neben ihre Schaltflächen. Ein
+        Fall bleibt: Ein Browser meldet einen Klick auf eine
+        deaktivierte Schaltfläche niemandem, weder der Schaltfläche
+        noch der Leiste. Die Seite sieht ihn vom anderen Ende her
+        – das <literal>blur</literal> des Textfelds ohne Ziel, während
+        der Zeiger über der Leiste ist – und gibt die Tasten zurück.
+        Eine neue Schaltfläche folgt der ersten Regel; ein neues
+        Steuerelement, das die Tasten nehmen muss, ein Feld zum Tippen,
+        gibt sie zurück, wenn es fertig ist
+        (<literal>view.input.focus</literal>).</para>
+    </section>
+
+    <section xml:id="dev-app-page-places">
+      <title>Eine Zeile der Tabelle der Stellen nennt eine Seite, die die Bücher haben</title>
+      <para><indexterm><primary><constant>PLACES</constant></primary></indexterm><constant>PLACES</constant> in
+        <filename>app/page/help.mjs</filename> ist die eine Stelle, an
+        der die Seite Kapitel dieser Bücher nennt, und zwar mit ihren IDs. Eine
+        ID ist eine Adresse (<xref linkend="dev-books-ids"/>), und sie
+        bleibt, solange ihr Text bleibt; aber ein Kapitel wird
+        aufgeteilt, ein Abschnitt wandert in ein anderes Kapitel, und
+        dann führt die Zeile der Tabelle zu einer Seite, die es nicht
+        gibt. Nichts in der Seite würde das melden: Der Browser folgt
+        dem Link und zeigt, dass er nichts gefunden hat.</para>
+      <para>Deshalb prüft <filename>tests/help.mjs</filename>, das
+        <filename>tests/app.sh</filename> ausführt, die Tabelle
+        zweimal. An den Büchern, wie sie im Quellbaum liegen, der
+        englischen Reihe und jeder Reihe in einer anderen Sprache: Die
+        ID vor dem <literal>#</literal> ist die eines Buchs, eines
+        Teils, eines Kapitels oder eines Anhangs, der Elemente also,
+        für die die Stylesheets eine Seite schreiben, und die ID
+        dahinter steht in der Datei dieses Kapitels. Und an den Seiten,
+        die der Build hingelegt hat: Die Seite gibt es in jeder
+        Sprache, deren Reihe das Kapitel nennt
+        (<xref linkend="dev-app-page-help-language"/>), und der
+        Abschnitt steht darauf. Das Erste braucht keinen Build und
+        keine Satzmaschine, es kann also auf jedem Rechner fehlschlagen,
+        der die Suite ausführt; das Zweite prüft, was ein Benutzer
+        bekommt.</para>
+      <para>Die Regel für alle, die an einem der beiden Enden etwas
+        ändern: Eine neue Stelle der Seite ist eine neue Zeile der
+        Tabelle und ein neues Element in <function>help_here</function>,
+        dazu die Liste des Tests mit den Stellen, die eine Seite nennen
+        kann; ein Kapitel, das eine andere ID bekommt, oder ein
+        Abschnitt, der in ein anderes Kapitel wandert, wird zuerst in
+        der Tabelle gesucht. Die Tabelle enthält IDs und nichts sonst –
+        keinen Titel, keinen Dateinamen, keine Adresse –, damit eine
+        zweite Sprache keine zweite Tabelle braucht
+        (<xref linkend="dev-books-languages-step"/>).</para>
+    </section>
+
+    <section xml:id="dev-app-page-help-language">
+      <title>Die Handbücher öffnen sich in der Sprache des Browsers, und nie mit einer Seite, die es nicht gibt</title>
+      <para><indexterm><primary>Handbücher in der Anwendung</primary><secondary>die Sprache, in der sie sich öffnen</secondary></indexterm><indexterm><primary><function>language_of</function></primary></indexterm>In welcher Sprache sich die Handbücher öffnen, bestimmt
+        der Browser, keine Einstellung der Anwendung.
+        <methodname>Help.begin</methodname> nimmt
+        <code>navigator.languages</code>, und
+        <function>language_of</function> wählt die erste davon, in der
+        der Build eine Reihe hat; Englisch, wenn Englisch vor dieser
+        kommt, und ebenso, wenn es keine von ihnen gibt. Die Seite hat
+        keinen eigenen Schalter und merkt sich nichts: Jede Seite der
+        Bücher führt zur selben Seite in der anderen Sprache
+        (<xref linkend="dev-books-languages-switch"/>), und wer dort
+        wechselt, bleibt dort, denn eine Seite führt über Adressen
+        weiter, die von ihr selbst aus angegeben sind. Ein Schalter in
+        der Leiste wäre eine zweite Stelle, die sagt, was die Seiten
+        schon sagen.</para>
+      <para>Eine Reihe in einer anderen Sprache darf mit weniger
+        Büchern hingelegt werden als die englische: Ein Buch ist ganz
+        darin oder gar nicht. Ihrem Verzeichnis fehlen dann die Seiten
+        eines Buchs, und eine Zeile von <constant>PLACES</constant>
+        würde einen Leser dieser Sprache zu einer Adresse führen, auf
+        die niemand antwortet. Also stellt
+        <methodname>Help.begin</methodname> für jede Seite, die die
+        Tabelle nennt, in der gewählten Sprache eine Anfrage, die nur
+        den Kopf der Antwort verlangt, und
+        <methodname>Help.address</methodname> liefert für eine Stelle,
+        deren Seite es nicht gibt, die englische Seite. Gefragt wird,
+        wenn die Seite beginnt, und nicht beim Klick, denn der Klick
+        kann nicht warten: Die Adresse wird in den Eintrag geschrieben,
+        während der Browser ihm folgt, und einen Tab, den ein
+        Tastendruck öffnet, nachdem auf eine Antwort gewartet wurde,
+        darf ein Browser zurückhalten. Ein Browser, der Englisch liest,
+        fragt nicht mehr als zuvor, und eine Seite, die es nicht gibt,
+        ist eine Zeile in der Konsole des Browsers, einmal, wenn die
+        Seite beginnt.
+        <filename role="made">help.json</filename> nennt die Sprachen
+        und nichts sonst; welche Seiten es gibt, wird von den Seiten
+        erfragt, also kann keine Liste etwas anderes sagen als
+        sie.</para>
+      <para>Bis er angeklickt wird, führt der Eintrag zur ersten Seite
+        in der gewählten Sprache:
+        <filename>app/page/local.mjs</filename> schreibt diese Adresse
+        in den Eintrag, wenn es ihn zeigt. Was ein Browser mit eigenen
+        Mitteln öffnet – aus dem Menü eines Links –, kommt ohne einen
+        Klick aus und würde einem Leser, der Deutsch liest, sonst die englische erste
+        Seite öffnen.</para>
+      <para><filename>tests/help.mjs</filename> prüft die Wahl der
+        Sprache Fall für Fall und danach zwei Programme. Das eine hat
+        eine Seite, die für den Test zusammengestellt ist, in zwei
+        Sprachen, und in der zweiten fehlt eine Seite, die die Tabelle
+        nennt: Wird die zweite Sprache verlangt, führt jede Stelle in
+        deren Verzeichnis, nur diese eine zur englischen Seite, und
+        wird wieder auf Englisch gelesen, führen alle zu den englischen
+        Seiten. Das andere ist der Build selbst: Für jede Sprache, die
+        er neben Englisch hat, wird ein Browser, der sie zuerst
+        verlangt, zur Seite dieser Sprache unter demselben Namen
+        geführt, und jede solche Adresse wird mit dieser Seite
+        beantwortet. Dass die Sprachen eines Browsers das Modul
+        erreichen und was die Taste und der Eintrag dann öffnen, wird
+        in einem Browser angesehen
+        (<xref linkend="dev-testing-node-not-page"/>).</para>
+    </section>
+
+    <section xml:id="dev-app-page-help-there">
+      <title>Der Eintrag für die Handbücher wird nur gezeigt, wenn der Build sie hat</title>
+      <para>Das Element <literal>#help</literal> ist in
+        <filename>app/page/index.html</filename> verborgen geschrieben,
+        und <filename>app/page/local.mjs</filename> zeigt es und
+        lauscht auf <keycap>F1</keycap> erst, nachdem
+        <methodname>Help.begin</methodname> geantwortet hat, dass es
+        die Handbücher gibt. Ein Build kann keine haben
+        (<xref linkend="dev-building-help-quiet"/>), und ein Eintrag,
+        der zu nichts führt, ist schlechter als keiner; ohne die
+        Handbücher gehört die Taste dem Browser. Dieselbe Datei ist die
+        Seite des kleinen Buchs auf der Website des Projekts
+        (<xref linkend="dev-app-page-index-html"/>), die keine
+        Handbücher neben sich hat: Ein Eintrag, der von Anfang an
+        gezeigt würde, wäre dort ein toter Link.</para>
+      <para>Der Listener für die Taste ist in der Capture-Phase und
+        hält die Taste dort an: Sie öffnet etwas, und was sie geöffnet
+        hat, darf nicht auch noch eine Taste für das Bedienfeld des
+        Stylesheets oder die Ansicht sein. Und der Eintrag unterbindet
+        das Standardverhalten seines <literal>mousedown</literal> wie
+        jede Schaltfläche der Leiste
+        (<xref linkend="dev-app-page-keys-stay"/>) – hier aus einem
+        zweiten Grund: Der Eintrag fragt als Nächstes, wo die Tasten
+        sind. <filename>tests/help.mjs</filename> startet ein
+        Programm, dessen Seite keine Handbücher hat, und prüft, dass
+        das Modul keine findet; dass der Eintrag dann verborgen bleibt,
+        wird in einem Browser angesehen.</para>
+    </section>
+
+    <section xml:id="dev-app-page-every-state">
+      <title>Was jeder Zustand der Seite hat, wird vor den Zweigen eingerichtet</title>
+      <para><function>tell</function>, <varname>view</varname>,
+        <varname>editor</varname>, <varname>core</varname>,
+        <varname>sheet</varname> und die Funktionen um sie herum
+        entstehen im letzten der vier Zweige
+        (<xref linkend="dev-app-page-states"/>). In den drei Zuständen,
+        die früh enden, gibt es sie nicht, und eine Funktion, die
+        oberhalb der Zweige geschrieben ist, kann sie gar nicht nennen.
+        Etwas, das die Seite in jedem Zustand haben soll – die
+        Handbücher sind das Erste –, wird deshalb angelegt, bevor die
+        Kette beginnt, wo es den <classname>Desk</classname>, seine
+        Konfiguration, <varname>directory</varname>, die Adresse und
+        die Elemente der Seite gibt und nichts von einem
+        Dokument.</para>
+      <para>Was so etwas von einem Dokument braucht, nimmt es
+        über eine Variable, die der letzte Zweig füllt.
+        <function>help_refused</function> schreibt selbst in
+        <literal>#state</literal>, bis dieser Zweig es zu
+        <function>tell</function> macht, sodass seine Zeile mit einem
+        Dokument stehen bleibt wie jede Zeile der Leiste
+        (<xref linkend="dev-app-page-said"/>).
+        <varname>with_document</varname> ist falsch, bis ein Dokument
+        genannt ist, und <function>place_of</function> antwortet dafür
+        mit der Startseite. Und so etwas sieht die Seite an, wie sie
+        ist, wenn es gefragt wird, nicht wie sie war, als es
+        eingerichtet wurde: <function>help_here</function> liest die Elemente beim
+        Klick, und <function>help_at_start</function> wird von zwei
+        Stellen aufgerufen, von der Antwort über die Handbücher und von
+        dem Zweig, der <literal>#start</literal> zeigt, und tut seine
+        Arbeit bei dem Aufruf, der als zweiter kommt.</para>
+      <para>Wird so etwas im letzten Zweig eingerichtet, fehlt es auf der
+        Seite, die zeigt, was es zu öffnen gibt, und auf den beiden
+        Seiten, die eine Wahl anbieten, und kein Test mit einem
+        Dokument meldet es. Wird es oberhalb eingerichtet und ruft
+        <function>tell</function> auf, wirft es einen Fehler, sobald es
+        zum ersten Mal benutzt wird. Keines von beiden sichert eine Suite,
+        denn keine lädt diese Datei
+        (<xref linkend="dev-app-page-tests"/>): Eine Änderung dieser
+        Art wird in einem Browser in allen vier Zuständen angesehen –
+        die Adresse mit <literal>?open</literal>, ein Verzeichnis mit
+        zwei Stylesheets, von denen keines genannt ist, ein Verzeichnis
+        mit zwei Dokumenten und <literal>?documents</literal>, und ein
+        Dokument.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-app-page-tests">
+    <title>Die Tests, die es sichern</title>
+    <para>Keine Suite lädt <filename>app/page/local.mjs</filename>: Die
+      Datei braucht einen Browser. Was sie tut, wird auf zwei Wegen
+      gesichert. Ihre vier Module, die keine Seite kennen, werden unter
+      node an einem Programm geprüft, das die Suite startet, und die Tests
+      wiederholen die wenigen Zeilen der Seite, auf die es dort
+      ankommt – <filename>tests/app.mjs</filename> hat sein eigenes
+      <function>lay</function> und <function>wrote</function>, denen
+      der Seite nachgeschrieben. Und die Seite als Ganzes wird in einem
+      Browser ohne Fenster gesteuert, an einer Kopie eines
+      Verzeichnisses, wenn sie geändert wird
+      (<xref linkend="dev-testing"/>).</para>
+    <variablelist>
+      <varlistentry>
+        <term><filename>tests/app.mjs</filename><indexterm><primary><filename>tests/app.mjs</filename></primary></indexterm></term>
+        <listitem>
+          <para><classname>Desk</classname>,
+            <classname>Texts</classname> und <classname>Watch</classname>
+            am laufenden Programm: Ein Zeichen, das getippt und
+            gespeichert wurde, ist dieses Zeichen in seiner Datei und
+            nichts sonst; nichts geändert, nichts geschrieben; eine
+            Datei, die eine andere Hand geschrieben hat, wird nicht
+            überschrieben; ein Dokument aus drei Dateien; ein Kapitel,
+            das zu einer Datei wird, umbenannt, herausgenommen und
+            wieder eingebunden wird; Dateien, die übernommen werden,
+            wie sie dort liegen, zusammengeführt, überstimmt, verworfen
+            und gescheitert; eine verschwundene Datei, die neu angelegt
+            wird; ein Stylesheet, das übernommen wird, ohne dass das
+            Dokument neu geöffnet wird; Schriften und Trennmuster, die
+            gebraucht, geholt und zum Setzen benutzt werden; das PDF in
+            Stücken; <function>merge3</function> und
+            <function>common</function> für sich; ein erzeugtes
+            Stylesheet, das behalten wird.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tests/outfit.mjs</filename><indexterm><primary><filename>tests/outfit.mjs</filename></primary></indexterm></term>
+        <listitem>
+          <para><classname>Outfit</classname>: ein Stempel, der gelesen
+            wird, und was keiner ist, die Prüfsumme eines Textes, die
+            nächste Kopie; die Ausstattung in ein leeres Verzeichnis
+            gelegt, dort unverändert, noch einmal hineingelegt, ohne dass
+            etwas geschrieben wird; eine geänderte Kopie, die genannt
+            und nicht überschrieben wird; ein zweites Programm, dessen
+            Seite eine neuere Ausstattung hat; ein leeres Buch, das
+            begonnen, geöffnet und gesetzt wird, in das getippt und das
+            gespeichert wird.
+            Namentlich übersprungen, wenn der Build keine Ausstattung
+            hat.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tests/help.mjs</filename><indexterm><primary><filename>tests/help.mjs</filename></primary></indexterm></term>
+        <listitem>
+          <para><classname>Help</classname> und die Tabelle der Stellen:
+            jede ihrer Zeilen an den Büchern des Quellbaums und an den
+            Seiten des Builds; welche Stelle es ist, nach den Tasten,
+            dem Zeiger und den Bedienfeldern; welche Sprache; das
+            Programm, das die Seiten als Seiten, eine Stilvorlage und
+            Skripte ausliefert; eine Seite ohne Handbücher und eine,
+            die sie in zwei Sprachen hat. Was die Handbücher braucht,
+            wird namentlich übersprungen, wenn der Build keine
+            hat.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tests/web/work.mjs</filename><indexterm><primary><filename>tests/web/work.mjs</filename></primary></indexterm></term>
+        <listitem>
+          <para>Zählt, was ein Tastendruck die Seite tun lässt, in einem
+            Buch, das gehalten wird, wie die Anwendung eines hält; von
+            den Themen dieses Kapitels die Dateien, die geschrieben
+            werden, um zu sagen, welche sich geändert haben
+            (<methodname>Texts.changed</methodname>, mit und ohne
+            <literal>soon</literal>), und <function>rest_of</function>.
+            Das Übrige davon steht in
+            <xref linkend="dev-editor"/>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tests/fresh.mjs</filename><indexterm><primary><filename>tests/fresh.mjs</filename></primary></indexterm></term>
+        <listitem>
+          <para>Die Seite, wie ein Archiv eines Release sie hat: Ihre
+            Module und ihre Handbücher werden vom Programm geholt –
+            eine Seite für jede Zeile der Tabelle der Stellen und, wenn
+            die erste Seite PDFs nennt, die des Release, zu dem das
+            Archiv gehört –, und ein Buch wird über
+            <methodname>Outfit.begin</methodname> begonnen und geöffnet,
+            es wird hineingetippt, es wird gespeichert und als PDF
+            geschrieben.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+</chapter>

@@ -1,0 +1,200 @@
+<chapter xml:id="links">
+  <title>Verweise und Links</title>
+  <para>Ein technischer Text zeigt ständig auf sich selbst: siehe den
+    Abschnitt über das Installieren, siehe die Tabelle unten. Dieses
+    Kapitel zeigt, wie ein Verweis entsteht und intakt bleibt, wie Links
+    zu Adressen geschrieben werden und wie Sie beiden auf der Seite
+    folgen.</para>
+
+  <section xml:id="links-ids">
+    <title>Einem Element eine ID geben</title>
+    <para><indexterm><primary>IDs</primary></indexterm>Ein Verweis zeigt auf ein Element über dessen ID; das Ziel braucht
+      also zuerst eine ID. Stellen Sie die Schreibmarke in den Abschnitt,
+      klicken Sie im Pfad auf seinen Namen, um seine Karte zu öffnen,
+      wählen Sie in der Liste <guilabel>an attribute …</guilabel> (ein
+      Attribut …) <code>xml:id</code> und tippen Sie die ID:</para>
+    <programlisting language="xml">&lt;section xml:id="install"&gt;
+  &lt;title&gt;Installing&lt;/title&gt;</programlisting>
+    <para>Der Dokumenttyp hält IDs auseinander. Ein zweites Element mit
+      derselben ID wird abgelehnt, und die Karte meldet das.</para>
+  </section>
+
+  <section xml:id="links-xref">
+    <title>Ein Verweis</title>
+    <para><indexterm significance="preferred"><primary>Verweise</primary></indexterm><indexterm><primary>xref</primary><see>Verweise</see></indexterm>Stellen Sie die Schreibmarke dorthin, wo der Verweis stehen soll,
+      und öffnen Sie die Liste <guilabel>xref →</guilabel> in der ersten
+      Reihe der Leiste. Sie zeigt jede ID, die das Dokument hat, in der
+      Reihenfolge des Dokuments, jede mit dem Namen ihres Elements:</para>
+    <screen>intro (chapter)
+install (section)
+install-unpack (section)</screen>
+    <para>Wählen Sie eine. Ein <code>xref</code> mit diesem
+      <code>linkend</code> kommt an der Schreibmarke herein, und die Seite
+      zeigt, was das Stylesheet dafür schreibt, zum Beispiel die Nummer
+      und den Titel des Abschnitts. War etwas ausgewählt, tritt der
+      Verweis an dessen Stelle.</para>
+    <programlisting language="xml">&lt;para&gt;Unpack the archive as &lt;xref linkend="install-unpack"/&gt; describes.&lt;/para&gt;</programlisting>
+    <section xml:id="links-xref-whole">
+      <title>Ein Verweis ist ein Ganzes</title>
+      <para><indexterm><primary>Verweise</primary><secondary>sind ein Ganzes</secondary></indexterm><indexterm><primary>ganze Elemente</primary></indexterm>Der Text eines Verweises steht nicht im Dokument; das Stylesheet
+        erzeugt ihn. Deshalb kann die Schreibmarke nicht hineingehen. Ein
+        Verweis kommt und geht als Ganzes:</para>
+      <itemizedlist>
+        <listitem>
+          <para>ein Schritt der Schreibmarke überquert ihn;</para>
+        </listitem>
+        <listitem>
+          <para>ein Klick darauf wählt ihn aus;</para>
+        </listitem>
+        <listitem>
+          <para>die <keycap>Rücktaste</keycap> hinter ihm entfernt
+            ihn;</para>
+        </listitem>
+        <listitem>
+          <para>kopiert wird der Text, den die Seite für ihn zeigt, als
+            reiner Text und als formatierter Text: Ein Satz, der in ein
+            anderes Programm eingefügt wird, liest sich dort wie auf der
+            Seite. Dieser Text gehört dem Stylesheet und steht nicht im
+            Dokument; wird er wieder in das Dokument eingefügt, ist er
+            deshalb Text und kein Verweis.</para>
+        </listitem>
+      </itemizedlist>
+      <para>Um einen Verweis auf etwas anderes zeigen zu lassen, klicken
+        Sie ihn an. Er ist dann ausgewählt, der Pfad nennt ihn, und seine Karte
+        hat das <code>linkend</code> als Liste der IDs des Dokuments. Oder
+        klicken Sie ihn mit der anderen Taste an, um die Karte gleich dort
+        zu öffnen.</para>
+      <para>Wenn Sie die Überschrift ändern, die ein Verweis nennt, folgt
+        der Text des Verweises, kurz nachdem Sie aufgehört haben zu
+        tippen.</para>
+    </section>
+    <section xml:id="links-xref-kept">
+      <title>Verweise bleiben intakt</title>
+      <para><indexterm><primary>Verweise</primary><secondary>bleiben intakt</secondary></indexterm>Ein Verweis verweist immer auf ein Element, das es gibt. Dafür
+        sorgt der Dokumenttyp: Ein Element, auf das ein Verweis zeigt,
+        lässt sich nicht entfernen, solange der Verweis bleibt. Sie können
+        keinen Abschnitt auflösen, auf dessen ID verwiesen wird, und kein
+        Kapitel auswählen und überschreiben, ohne zuerst die Verweise
+        darauf zu entfernen. Die Seite meldet
+        <computeroutput>something refers to what would
+        go</computeroutput> (etwas verweist auf das, was
+        verschwände).</para>
+    </section>
+  </section>
+
+  <section xml:id="links-link">
+    <title>Links mit eigenem Text</title>
+    <para><indexterm><primary>Links</primary><secondary>mit eigenem Text</secondary></indexterm>Soll der Text des Links Ihr eigener sein, hat DocBook dafür
+      <code>link</code>. Wählen Sie die Wörter aus und wählen Sie
+      <code>link</code> im Feld <guilabel>element …</guilabel>
+      (Element …). Weil ein <code>link</code>, das nirgendwohin führt,
+      nutzlos ist und die Stylesheets ein solches nicht einmal setzen,
+      fragt zuerst eine kleine Karte nach seinem <code>linkend</code>,
+      wieder als Liste von IDs. Wählen Sie eine und drücken Sie
+      <guibutton>insert</guibutton> (einfügen).</para>
+    <programlisting language="xml">&lt;para&gt;First &lt;link linkend="install"&gt;install the program&lt;/link&gt;.&lt;/para&gt;</programlisting>
+    <para><indexterm><primary>Verweise</primary><secondary>in ein anderes Dokument</secondary></indexterm>Bei einem <code>olink</code>, einem Verweis in ein anderes
+      Dokument, wird auf dieselbe Weise nach <code>targetdoc</code>,
+      <code>targetptr</code> und <code>localinfo</code> gefragt.</para>
+    <section xml:id="links-address">
+      <title>Adressen</title>
+      <para><indexterm><primary>Links</primary><secondary>zu einer Adresse</secondary></indexterm>Für eine Adresse im Web verwendet DocBook das Attribut
+        <code>xlink:href</code>, meist an einem <code>uri</code> oder
+        einem <code>link</code>:</para>
+      <programlisting language="xml">&lt;uri xlink:href="https://example.org/manual"&gt;the manual&lt;/uri&gt;</programlisting>
+      <para>Legen Sie das Element über die Wörter, klicken Sie es mit der
+        anderen Taste an und setzen Sie <code>xlink:href</code> in seiner
+        Karte.</para>
+      <para>Ein Link von einer Webseite, der aus der Zwischenablage eingefügt
+        wird, kommt als <code>link</code> mit seiner Adresse an, und ein
+        Link, der kopiert wird, nimmt seine Adresse mit (<xref
+        linkend="caret-clipboard"/>).</para>
+    </section>
+  </section>
+
+  <section xml:id="links-follow">
+    <title>Links folgen</title>
+    <para><indexterm><primary>Links</primary><secondary>folgen</secondary></indexterm>Sie können Links auf der Seite folgen, auf zwei Arten.</para>
+    <section xml:id="links-follow-page">
+      <title>Was das Stylesheet zu einem Link gemacht hat</title>
+      <para><indexterm><primary>Links</primary><secondary>von einem Stylesheet erzeugt</secondary></indexterm><indexterm><primary>Inhaltsverzeichnis</primary><secondary>Klick auf eine Zeile</secondary></indexterm><indexterm><primary>Inhalt</primary><see>Inhaltsverzeichnis</see></indexterm>Manches auf einer Seite ist ein Link, weil das Stylesheet es dazu
+        gemacht hat; im PDF ist es ebenfalls ein Link. Die Zeile eines
+        Kapitels im Inhaltsverzeichnis ist ein solcher Link. Klicken Sie
+        darauf, und die Schreibmarke geht an den Anfang der Überschrift dieses
+        Kapitels; der Baum links öffnet sich dort. Über einer solchen
+        Zeile wird der Zeiger zu einer Hand.</para>
+      <para>Die Seitenzahl in einem Stichwortverzeichnis ist ebenfalls
+        ein Link. Ein einfacher Klick darauf bringt die Schreibmarke auf
+        diese Seite, vor das Wort, für das das Stichwort steht (<xref
+        linkend="indexing-printed-click"/>).</para>
+      <para>Auch ein Verweis in einem Absatz ist ein solcher Link, aber
+        ein einfacher Klick darauf muss bleiben, was er ist: der Klick,
+        der den Verweis auswählt. Dort halten Sie deshalb die Befehlstaste
+        (<keycap>Strg</keycap>; <keycap>Befehl</keycap> auf einem Mac)
+        gedrückt und klicken, wie in einem Editor für Programme.</para>
+    </section>
+    <section xml:id="links-follow-document">
+      <title>Wohin ein Text laut Dokument führt</title>
+      <para>Bei gedrückter Befehlstaste folgt ein Klick auch dem, was das
+        <emphasis>Dokument</emphasis> sagt, gleichgültig, ob das
+        Stylesheet einen Link daraus gemacht hat oder nicht. Drei Dinge
+        zählen, und keines davon ist eine Besonderheit von
+        DocBook:</para>
+      <itemizedlist>
+        <listitem>
+          <para>ein Attribut, das der Dokumenttyp als Verweis auf eine ID
+            deklariert, etwa <code>linkend</code>, führt zu dem Element
+            mit dieser ID;</para>
+        </listitem>
+        <listitem>
+          <para>ein <code>xlink:href</code> führt zu seiner Adresse oder,
+            wenn es mit <literal>#</literal> beginnt, zu dem Element mit
+            dieser ID;</para>
+        </listitem>
+        <listitem>
+          <para>eine Adresse, die im Text selbst ausgeschrieben ist und
+            mit <literal>http:</literal>, <literal>https:</literal> oder
+            <literal>mailto:</literal> beginnt, führt dorthin.</para>
+        </listitem>
+      </itemizedlist>
+      <para>Der Editor sieht sich das Zeichen unter dem Zeiger an, das
+        Element, in dem es steht, und die Elemente um dieses herum, das
+        innerste zuerst.</para>
+      <para>Solange Sie die Taste gedrückt halten, ist der Zeiger überall
+        dort eine Hand, wo ein Klick irgendwohin führen würde, und eine kleine Zeile
+        daneben sagt, wohin: die Adresse oder ein Pfeil und der Name des
+        Elements.</para>
+      <para>Führt ein Link in das Dokument, wird die Schreibmarke an die
+        erste Stelle für Text im Ziel gestellt: bei einem Abschnitt an den
+        Anfang der Überschrift. Führt er zu einer Adresse im Web oder zu
+        einer E-Mail-Adresse, lässt die Anwendung die Adresse vom Browser
+        neben sich öffnen und meldet das in der Leiste. Jede andere
+        Adresse wird nur genannt, nicht geöffnet.</para>
+    </section>
+  </section>
+
+  <section xml:id="links-not">
+    <title>Was es nicht gibt</title>
+    <itemizedlist>
+      <listitem>
+        <para><indexterm><primary>Verweise</primary><secondary>in ein anderes Dokument</secondary></indexterm>Einem <code>olink</code> wird nicht gefolgt. Wohin es führt, ist
+          nur aus einer Tabelle von Dokumenten bekannt, die außerhalb des
+          Dokuments geführt wird.</para>
+      </listitem>
+      <listitem>
+        <para>Ein <code>uri</code>, dessen Text eine Adresse ohne ihr
+          Schema ist (<literal>example.org</literal>), wird nicht als
+          solche erkannt.</para>
+      </listitem>
+      <listitem>
+        <para>Einem Element, das verweist, aber unter dem Zeiger keinen
+          eigenen Text zeigt, wird nur gefolgt, wenn das Stylesheet einen
+          Link daraus gemacht hat.</para>
+      </listitem>
+      <listitem>
+        <para>Es gibt keinen Weg zurück dorthin, woher die Schreibmarke
+          kam.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+</chapter>

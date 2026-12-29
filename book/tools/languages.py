@@ -32,6 +32,11 @@ named that has no set is a failure. What is held, of each:
               files and recorded outputs in the same order (the lines
               @@...@@): a listing is not translated, it is run again
 
+What two of those lines give is prose of the stylesheets' own files, and
+its translation lies beside the templates of the language, in
+src/<language>/parameters.txt and readme.txt: build.py writes and holds
+those (--units, --check), not this script.
+
 What differs is said a line each, with its file, and the status is 1.
 Only the standard library."""
 import glob

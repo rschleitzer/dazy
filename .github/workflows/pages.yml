@@ -89,7 +89,10 @@ jobs:
       # The dazy Book of the newest release, where one has it -- its three
       # books, a PDF each --: laid beside the pages, so that the start page
       # leads to them. (A release from before there were three has one
-      # file, and that is laid there.)
+      # file, and that is laid there.) Where the release has the books in
+      # another language too -- dazy-<release>-user.de.pdf --, those files
+      # are laid beside the three, and the start page says a line for the
+      # language.
       - name: The books of the newest release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -101,7 +104,9 @@ jobs:
               && [ "$(ls "$RUNNER_TEMP/books" | wc -l)" -eq 3 ]; then
             echo "SITE_BOOKS=$RUNNER_TEMP/books" >> "$GITHUB_ENV"
             echo "SITE_RELEASE=$tag" >> "$GITHUB_ENV"
-            echo "the three books of the release $tag"
+            gh release download "$tag" --repo "${{ github.repository }}" --pattern 'dazy-*-install.*.pdf' --pattern 'dazy-*-user.*.pdf' --pattern 'dazy-*-developer.*.pdf' --dir "$RUNNER_TEMP/books" 2> /dev/null || true
+            echo "the three books of the release $tag, and $(( $(ls "$RUNNER_TEMP/books" | wc -l) - 3 )) of them in another language"
+            ls "$RUNNER_TEMP/books"
           elif [ -n "$tag" ] && gh release download "$tag" --repo "${{ github.repository }}" --pattern 'dazy-*-book.pdf' --dir "$RUNNER_TEMP/book" 2> /dev/null; then
             echo "SITE_BOOK=$(ls "$RUNNER_TEMP"/book/dazy-*-book.pdf | head -1)" >> "$GITHUB_ENV"
             echo "SITE_RELEASE=$tag" >> "$GITHUB_ENV"

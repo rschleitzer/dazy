@@ -12,7 +12,10 @@
 # which page" against the books of this tree and against those pages, the
 # program handing them out, a page without them, a second language (what
 # needs the handbooks SKIPPED by name where the build has none:
-# DAZY_HELP=no builds without them, a few seconds sooner).
+# DAZY_HELP=no builds without them, a few seconds sooner). The build is
+# told an address for the PDFs of the books (DAZY_HELP_PDFS, one that
+# leads nowhere unless another is given), so that what the pages of each
+# language lead to is held too.
 # What the program keeps for the user it keeps in a directory of the test
 # (XDG_CONFIG_HOME), never in the user's own.
 #
@@ -52,8 +55,10 @@ if [ -n "${DAZY_APP:-}" ]; then
   if [ -z "$APP" ] || [ ! -f "$APP/page/index.html" ]; then echo "dazy-app: FAIL ($DAZY_APP is no application: no page/index.html)"; exit 1; fi
 else
   APP="$WORK/app"
-  # (the handbooks are set by the node the tests run under, where no DAZZLE names a program)
-  NODE="$NODE" app/build.sh "$APP" "$SCALY" > "$WORK/build.log" 2>&1
+  # (the handbooks are set by the node the tests run under, where no DAZZLE
+  # names a program; and they are told where their PDFs are, so that the
+  # addresses their pages lead to are held -- no file is asked for there)
+  NODE="$NODE" DAZY_HELP_PDFS="${DAZY_HELP_PDFS:-https://example.org/books/dazy}" app/build.sh "$APP" "$SCALY" > "$WORK/build.log" 2>&1
   rc=$?
   if [ "$rc" -eq 3 ]; then echo "dazy-app: SKIP (no wasi-sdk: set WASI_SDK)"; exit 0; fi
   if [ "$rc" -ne 0 ]; then echo "dazy-app: FAIL (build)"; tail -8 "$WORK/build.log"; exit 1; fi

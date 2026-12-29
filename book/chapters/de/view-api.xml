@@ -1,0 +1,426 @@
+<chapter xml:id="view-api">
+  <title>Die Ansicht und ihre Bedienfelder</title>
+  <para><code>View</code> bringt einen Editor auf einen Bildschirm: die
+    Seiten auf Canvas-Elementen, darüber die Schreibmarke und die Auswahl.
+    Tasten und Zeiger werden in Befehle verwandelt. Um die Ansicht herum stehen
+    Bedienfelder, die eine Seite verwenden oder weglassen kann. Dieses
+    Kapitel führt auf, was eine Ansicht bekommt, was sie einer Seite
+    mitteilt, die zuhört, und jedes Bedienfeld mit dem, was es
+    braucht.</para>
+
+  <section xml:id="view-make">
+    <title>Eine Ansicht erzeugen</title>
+    <programlisting language="javascript">const view = new View(editor, container, { scale, bytes_of, label, page_label, announce, roles, blocks_wait, patience, near, leaves });
+await view.refresh();</programlisting>
+    <para><indexterm><primary><code>View</code> (Klasse)</primary><secondary>Optionen</secondary></indexterm><code>container</code> ist ein Element Ihrer Seite. Die Ansicht
+      legt hinein: für jede Seite des Dokuments einen Rahmen mit einem
+      Canvas darin, die Schreibmarke, das Textfeld, das die Tasten
+      entgegennimmt, und ein Element, das vorgelesen wird, wenn es sich
+      ändert. Ist der Container nicht positioniert, positioniert sie ihn.
+      <code>refresh()</code> zeichnet; danach hält die Ansicht den
+      Bildschirm von selbst auf dem neuesten Stand, nach jedem Befehl, der
+      über <code>run</code> gegeben wird.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Option</entry>
+            <entry>Was sie ist</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>scale</code></entry>
+            <entry>Wie groß eine Seite gezeichnet wird: 1 ist die Größe des Papiers bei 96 Pixeln je Zoll; ohne Angabe 1.5.</entry>
+          </row>
+          <row>
+            <entry><code>bytes_of</code></entry>
+            <entry>Eine Funktion, die zu einem Pfad die Bytes einer Schrift- oder Bilddatei liefert, die die Seiten nennen, oder null. Das Canvas zeichnet mit der Datei, mit der die Satzmaschine gesetzt hat; ohne sie nimmt es als Schrift, was der Browser unter deren Namen hat.</entry>
+          </row>
+          <row>
+            <entry><code>label</code>, <code>page_label</code></entry>
+            <entry>Der Name des Textfelds und der einer Seite (eine Funktion der Seitenzahl und der Anzahl der Seiten), für Programme, die den Bildschirm vorlesen. Ohne Angabe <quote>Document</quote> und <quote>Page 2 of 7</quote>.</entry>
+          </row>
+          <row>
+            <entry><code>announce</code></entry>
+            <entry>Eine Funktion, die zum Vorlesen in Worte fasst, was nur das Aussehen der Seite verrät; mit null bleibt es still. Siehe <xref linkend="view-reader"/>.</entry>
+          </row>
+          <row>
+            <entry><code>roles</code></entry>
+            <entry>Was Elemente sind, soweit die Seiten es nicht sagen: <literal>{ title: { heading: 1 } }</literal>, wie in den Griffen (<xref linkend="handles-screen"/>).</entry>
+          </row>
+          <row>
+            <entry><code>blocks_wait</code></entry>
+            <entry>Wie viele Millisekunden, nachdem eine Seite gesetzt wurde, ihr Text für Screenreader neben sie geschrieben wird; ohne Angabe 300; 0 heißt sofort.</entry>
+          </row>
+          <row>
+            <entry><code>patience</code></entry>
+            <entry>Wie viele Millisekunden eine Folge von Befehlen, auf die nicht gewartet wird, andauern darf, bevor die Seiten gesetzt werden und der Bildschirm auf den neuesten Stand gebracht wird: Das geschieht nach dem letzten Befehl der Folge und, in einer Folge, die nicht endet (eine gedrückt gehaltene Taste), von Zeit zu Zeit; dann wird auch <code>on_change</code> aufgerufen. Ohne Angabe 0: Nach jedem Befehl ist der Bildschirm auf dem neuesten Stand, und <code>on_change</code> wird aufgerufen. Die Anwendung verwendet 1500.</entry>
+          </row>
+          <row>
+            <entry><code>near</code></entry>
+            <entry>Welche Seiten gezeichnet und neben ihrem Canvas beschrieben werden. Ohne Angabe jede Seite. <literal>true</literal>: die Seiten nahe dem, was das Fenster zeigt, während die anderen ihren Raum behalten; ein Element: die Seiten nahe dem, was dieses Element zeigt, für Seiten, die in ihm scrollen.</entry>
+          </row>
+          <row>
+            <entry><code>leaves</code></entry>
+            <entry>Ob <keycap>Alt</keycap> mit dem Pfeil nach oben oder unten (auf einem Mac <keycap>Wahl</keycap> und <keycap>Befehl</keycap>) die Schreibmarke aus dem Element, in dem sie steht, an die Stelle zwischen Elementen führt. Ohne Angabe nicht, und die Tasten sind die einfachen Pfeiltasten: Eine Seite, die keine solche Stelle zeigt, kann damit nichts anfangen.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary><code>run()</code></primary></indexterm>Von der Ansicht selbst verwendet eine Seite:
+      <code>run(command)</code> (<xref linkend="editor-api-order"/>),
+      <code>refresh()</code>, <code>input</code> (das Textfeld: Geben Sie
+      ihm den Fokus zurück, nachdem eine Ihrer Schaltflächen einen Klick
+      bekommen hat, mit
+      <code>view.input.focus({ preventScroll: true })</code>),
+      <code>frames</code> (ein Eintrag je Seite, jeder mit seinem Element
+      <code>frame</code> und seinem <code>canvas</code>),
+      <code>scale</code>, <code>waiting</code> (wie viele Befehle noch
+      nicht gelaufen sind) und <code>busy</code> (das Promise des
+      letzten). Ein geändertes <code>scale</code> oder
+      <code>view.stale = true</code> zeichnet beim nächsten Zug jede Seite
+      neu.</para>
+  </section>
+
+  <section xml:id="view-listen">
+    <title>Worauf eine Seite lauscht</title>
+    <para><indexterm><primary><code>View</code> (Klasse)</primary><secondary>Listener</secondary></indexterm>Jeder dieser Listener ist eine Eigenschaft der Ansicht, die eine
+      Seite mit einer Funktion belegt. Anfangs sind alle null, und bei den
+      meisten überlässt die Ansicht die Taste oder den Klick dem Browser,
+      solange niemand zuhört.</para>
+    <informaltable>
+      <tgroup cols="3">
+        <thead>
+          <row>
+            <entry>Listener</entry>
+            <entry>Aufgerufen</entry>
+            <entry>Ohne ihn</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>on_change(view)</code><indexterm><primary><code>on_change()</code></primary></indexterm></entry>
+            <entry>nach jedem Befehl, wenn der Bildschirm auf dem neuesten Stand ist</entry>
+            <entry>nichts</entry>
+          </row>
+          <row>
+            <entry><code>on_refused({ reason, detail, node, missed, name })</code><indexterm><primary><code>on_refused()</code></primary></indexterm></entry>
+            <entry>wenn das Dokument einen Befehl abgelehnt hat; <code>name</code> ist das Element, das im Weg war</entry>
+            <entry>eine Ablehnung bleibt stumm</entry>
+          </row>
+          <row>
+            <entry><code>on_unset({ messages, back })</code><indexterm><primary><code>on_unset()</code></primary></indexterm></entry>
+            <entry>wenn ein Befehl ein Dokument hinterlassen hat, das die Satzmaschine nicht gesetzt hat; die Ansicht hat ihn zurückgenommen (<code>back</code>) und übergibt die Meldungen der Satzmaschine</entry>
+            <entry>der Fehler geht an die Konsole, und die Seite behält ihre alten Seiten über einem geänderten Dokument</entry>
+          </row>
+          <row>
+            <entry><code>on_find(selected)</code><indexterm><primary><code>on_find()</code></primary></indexterm></entry>
+            <entry>bei <keycap>Strg</keycap>+<keycap>F</keycap>, mit dem Text, der ausgewählt ist</entry>
+            <entry>die Taste gehört dem Browser</entry>
+          </row>
+          <row>
+            <entry><code>on_misspelled({ word, suggestions, x, y, keyboard })</code><indexterm><primary><code>on_misspelled()</code></primary></indexterm></entry>
+            <entry>beim Kontextmenü auf einem falsch geschriebenen Wort, das dann ausgewählt ist</entry>
+            <entry>das Menü gehört dem Browser</entry>
+          </row>
+          <row>
+            <entry><code>on_atom({ node, x, y, keyboard })</code><indexterm><primary><code>on_atom()</code></primary></indexterm></entry>
+            <entry>bei einem einfachen Klick auf ein Element, das als Ganzes kommt und geht, und bei <keycap>F2</keycap> oder <keycap>Alt</keycap>+<keycap>Eingabe</keycap> an einem solchen</entry>
+            <entry>der Klick wählt es aus, mehr nicht; die Tasten tun nichts</entry>
+          </row>
+          <row>
+            <entry><code>on_context({ x, y, keyboard })</code><indexterm><primary><code>on_context()</code></primary></indexterm></entry>
+            <entry>beim Kontextmenü an jeder anderen Stelle einer Seite; die Schreibmarke wurde dorthin gestellt</entry>
+            <entry>das Menü gehört dem Browser</entry>
+          </row>
+          <row>
+            <entry><code>on_between({ holder, at, within, before, behind, x, y, keyboard, typed })</code><indexterm><primary><code>on_between()</code></primary></indexterm></entry>
+            <entry>bei <keycap>Eingabe</keycap>, wenn die Schreibmarke zwischen Elementen steht, und mit <code>typed</code> bei Text, der dort getippt wird</entry>
+            <entry><keycap>Eingabe</keycap> beginnt dort einen Absatz; Text wird abgelehnt</entry>
+          </row>
+          <row>
+            <entry><code>on_address({ address, x, y })</code><indexterm><primary><code>on_address()</code></primary></indexterm></entry>
+            <entry>wenn ein Link, dem gefolgt wurde, aus dem Dokument hinausführt; die Ansicht selbst öffnet nichts</entry>
+            <entry>nichts</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><code>x</code> und <code>y</code> sind ein Punkt im Fenster, an
+      dem ein Menü oder eine Karte erscheinen kann; <code>keyboard</code>
+      sagt, dass das Menü oder die Karte mit einer Taste verlangt wurde;
+      was sich öffnet, sollte dann die Tasten entgegennehmen.</para>
+    <para>Drei von ihnen werden von Bedienfeldern belegt, wenn Sie diese
+      verwenden:
+      <code>words</code> belegt <code>on_misspelled</code>,
+      <code>finder</code> belegt <code>on_find</code>, und
+      <code>path_bar</code> belegt <code>on_between</code>.
+      <code>on_unset</code>, <code>on_context</code> und
+      <code>on_address</code> kamen für die Seite der Anwendung hinzu;
+      eine Seite, die sie nicht belegt, hat die Ansicht, wie sie zuvor
+      war.</para>
+    <section xml:id="view-links">
+      <title>Links folgen</title>
+      <para><indexterm><primary><code>View</code> (Klasse)</primary><secondary>Links folgen</secondary></indexterm>Eine Ansicht folgt Links nur, wenn es ihr gesagt wird:</para>
+      <programlisting language="javascript">view.links = true;
+view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener'); };</programlisting>
+      <para>Dann führt ein Klick mit der Befehlstaste dorthin, wohin der
+        Link an diesem Punkt nach Angabe der Seite oder des Dokuments führt
+        (<code>leads_at</code>), und ein einfacher Klick folgt einem Link,
+        den das Stylesheet erzeugt hat, wenn der Punkt in keiner Zeile
+        mit Text des Dokuments liegt. Der Zeiger wird zu einer Hand, wo
+        ein Klick einem Link folgen würde, und solange die Befehlstaste
+        gedrückt gehalten wird, sagt eine Zeile am Zeiger, wohin. Ohne
+        <code>links</code> ist ein Klick ein Klick.</para>
+    </section>
+  </section>
+
+  <section xml:id="view-keys">
+    <title>Die Tasten, die die Ansicht entgegennimmt</title>
+    <para><indexterm><primary>Tasten</primary><secondary>von der Ansicht entgegengenommen</secondary></indexterm>Die Ansicht nimmt an ihrem Textfeld die Tasten aus <xref
+      linkend="keys"/> entgegen: die Pfeile mit ihren größeren Schritten,
+      <keycap>Pos1</keycap>, <keycap>Ende</keycap>, die Bildtasten,
+      <keycap>Rücktaste</keycap>, <keycap>Entf</keycap>,
+      <keycap>Eingabe</keycap>, in einer Tabelle und in einem Listenpunkt
+      <keycap>Tab</keycap>, alles auswählen, rückgängig machen und
+      wiederherstellen, dazu <keycap>Strg</keycap>+<keycap>B</keycap>,
+      <keycap>I</keycap> und <keycap>U</keycap>, wenn der Editor eine
+      Auszeichnung namens <literal>bold</literal>,
+      <literal>italic</literal> oder <literal>underline</literal> hat.
+      Kopieren, Ausschneiden und Einfügen sind die Ereignisse des Browsers
+      am Textfeld, und die Ansicht beantwortet sie.</para>
+    <para>Jede andere Taste gehört Ihnen: Die Ansicht hält sie nicht an,
+      und ein Listener Ihrer Seite bekommt sie. So kommt in der Anwendung
+      das Speichern hinzu, und so gibt eine Seite ihren eigenen Griffen
+      Tasten. Eine Ihrer Tasten führt ihren Befehl über
+      <code>view.run</code> aus. Eine Warnung, die Lehrgeld gekostet hat:
+      Der Kern antwortet innerhalb desselben Tasks. Was der Listener
+      einer Taste anstößt, ist also beendet, bevor die Taste zum nächsten
+      Listener weitergegangen ist. Eine Taste, die etwas öffnet, sollte
+      dort angehalten werden (<code>event.stopPropagation()</code>), sonst bekommt
+      das, was sie geöffnet hat, dieselbe Taste.</para>
+  </section>
+
+  <section xml:id="view-bars">
+    <title>Zwei Leisten</title>
+    <para><indexterm><primary>Leiste</primary><secondary>in einer eigenen Seite</secondary></indexterm>Beide sind Funktionen, die ein Element Ihrer Seite mit
+      Schaltflächen füllen und eine Funktion an <code>told</code>
+      anhängen; diese hält den Zustand der Schaltflächen auf dem neuesten
+      Stand, wenn Ihr <code>on_change</code> sie aufruft (<xref
+      linkend="pieces-second"/>).</para>
+    <variablelist>
+      <varlistentry>
+        <term><code>bar(element, editor, view, handles, told, { history })</code><indexterm><primary><code>bar()</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Leiste aus den Griffen (<filename>bar.mjs</filename>):
+            eine Schaltfläche für jede Auszeichnung, eine Liste für die
+            Auszeichnungen aus <literal>inline</literal>, die Liste der Verweise,
+            Abschnitte, Begriffe, die Listen, die Attribute von Absätzen
+            und die Tabelle, unter den Namen, die die Griffe ihnen geben,
+            und jedes nur, wenn es seinen Griff gibt. Mit
+            <code>history: false</code> lässt sie
+            <guibutton>undo</guibutton> (rückgängig) und
+            <guibutton>redo</guibutton> (wiederherstellen) weg. Das ist
+            die Leiste für eine Seite, die den Dokumenttyp nicht sehen
+            lässt. Sie blieb, wie sie ist, als die Anwendung eine eigene
+            Leiste bekam.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>element_bar(element, editor, view, told, { handles, history, path, tips, icons })</code><indexterm><primary><code>element_bar()</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Leiste aus dem Dokumenttyp
+            (<filename>elements.mjs</filename>): die Elemente, die das
+            Dokument im Text verwendet, als Schaltflächen, ein Feld für
+            alle anderen und darunter das, was mit Absätzen geschieht,
+            wobei jede Schaltfläche das Element nennt, das kommt. Bekommt sie
+            das Objekt, das ein <code>path_bar</code> zurückgegeben hat,
+            öffnet sie die Karten dieses Pfads für Elemente, bei denen
+            nach Attributen gefragt wird; bekommt sie <code>tips</code>
+            und <code>icons</code> (siehe unten), zeigt sie diese. Die
+            Leiste kam für die Anwendung hinzu.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Nötig ist keine von beiden. Eine eigene Leiste besteht aus
+      ein paar Schaltflächen, die
+      <code>view.run(() => editor.toggle('bold'))</code> aufrufen und in
+      <code>told</code> <code>editor.marks_now()</code> lesen;
+      unterbinden Sie an einer Schaltfläche das Standardverhalten von
+      <literal>mousedown</literal>, sonst nimmt sie dem Text den
+      Fokus.</para>
+  </section>
+
+  <section xml:id="view-path">
+    <title>Der Pfad</title>
+    <programlisting language="javascript">const path = path_bar(element, editor, view, told, { asked, used, selected, over, tips });</programlisting>
+    <para><indexterm><primary>Pfad</primary></indexterm><indexterm><primary><code>path_bar()</code></primary></indexterm>Der Pfad ist die Reihe, die die Elemente nennt, in denen die
+      Schreibmarke steht, vom Dokumentelement abwärts, mit
+      <guibutton>insert …</guibutton> (einfügen …) für den Katalog der
+      Schreibmarke (<filename>path.mjs</filename>). Steht der Zeiger über einem
+      Namen, wird auf den Seiten gezeichnet, wie weit dieses Element reicht;
+      ein Klick öffnet seine Karte: seine Attribute, jedes so, wie seine
+      Deklaration es zulässt, was vor und hinter dem Element hereinkommt
+      und was darum herum gelegt werden kann. Zwischen Elementen endet
+      die Reihe mit den
+      beiden Tags der Stelle, und der Katalog der Stelle wird an der
+      Schreibmarke gezeigt. Das Modul bringt seine eigene Stilvorlage für
+      die Reihe und die Karten mit.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Option</entry>
+            <entry>Was sie ist</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>asked</code><indexterm><primary><literal>asked</literal> (Griff)</primary></indexterm></entry>
+            <entry><literal>{ element: [attribute, …] }</literal>: Attribute, nach denen bei einem Element gefragt wird, wenn es hereinkommt, obwohl seine Deklaration sie nicht verlangt.</entry>
+          </row>
+          <row>
+            <entry><code>used</code></entry>
+            <entry>In einer Karte hat ein Attribut, das das Dokument an Elementen dieses Namens verwendet, sofort sein Feld und bietet die Werte an, die es im Dokument hat.</entry>
+          </row>
+          <row>
+            <entry><code>selected</code></entry>
+            <entry>Ist genau ein Element alles, was ausgewählt ist, nennt die Reihe es hinter denen, in denen es liegt.</entry>
+          </row>
+          <row>
+            <entry><code>over</code></entry>
+            <entry>Ein Element, das Text aufnimmt und bei dem nach Attributen gefragt wird, wird samt diesen Attributen in einem Schritt über das Ausgewählte gelegt.</entry>
+          </row>
+          <row>
+            <entry><code>tips</code></entry>
+            <entry>Die Tipps des Dokumenttyps, aus <code>tips_of</code>.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><code>used</code>, <code>selected</code>, <code>over</code>
+      und <code>tips</code> kamen für die Anwendung hinzu und sind ohne
+      Angabe ausgeschaltet; die Beispielseite gibt allein
+      <code>asked</code> an. <indexterm><primary>Karte eines Elements</primary></indexterm>Was die Funktion zurückgibt,
+      ist für die Seite bestimmt: <code>asks(name)</code>,
+      <code>take(anchor, name)</code>, <code>here()</code> und
+      <code>card_at({ x, y })</code>, das die Karte des Elements an der
+      Schreibmarke dort öffnet, wo der Zeiger ist. Die Anwendung belegt
+      damit das <code>on_context</code> der Ansicht:</para>
+    <programlisting language="javascript">view.on_context = at => path.card_at(at);</programlisting>
+  </section>
+
+  <section xml:id="view-tree">
+    <title>Der Baum, das Menü eines Wortes, die Suchleiste</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>tree_panel(element, editor, view, told, { most, hands })</code><indexterm><primary><code>tree_panel()</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Struktur, Ebene für Ebene
+            (<filename>tree.mjs</filename>): eine Zeile je Element mit dem
+            Anfang seines Textes (höchstens <code>most</code> Zeichen,
+            48), die Stellen zwischen Elementen und ein Menü an einer
+            Zeile. Der Baum folgt der Schreibmarke und fragt nur nach den
+            Zeilen, die offen sind; so kostet ein Buch nicht mehr als ein
+            Brief. <code>hands</code> steht für das, was die Seite für
+            Dateien tut und was der Editor nicht kann,
+            <literal>{ include(holder, at, name), candidates() }</literal>;
+            fehlt es, bietet das Menü nichts dergleichen an.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>words(menu, editor, view, { learned, more })</code><indexterm><primary><code>words()</code></primary></indexterm></term>
+        <listitem>
+          <para>Das Menü eines falsch geschriebenen Wortes
+            (<filename>words.mjs</filename>) in einem Ihrer Elemente, das
+            dort gezeigt wird, wo nach dem Wort gefragt wurde.
+            <code>learned(word)</code> wird aufgerufen, wenn der Benutzer
+            ein Wort für richtig erklärt, für eine Seite, die solche
+            Wörter aufbewahrt; <code>more({ word, x, y })</code> kann
+            eigene Zeilen hinzufügen,
+            <literal>[{ label, open }]</literal>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>finder(element, editor, view)</code><indexterm><primary><code>finder()</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Leiste zum Suchen und Ersetzen
+            (<filename>find.mjs</filename>) in einem Ihrer Elemente, das
+            bis <keycap>Strg</keycap>+<keycap>F</keycap> verborgen
+            ist.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="view-hints">
+    <title>Hinweise, Tipps und Symbole</title>
+    <para><indexterm><primary><code>hints_of()</code></primary></indexterm><filename>hints.mjs</filename> liest die Hinweise eines
+      Dokumenttyps aus einem Kern, der das Dokument geöffnet hat; <xref
+      linkend="hints-reference"/> enthält das Vokabular.</para>
+    <programlisting language="javascript">await core.open('memo.xml', { declaration: 'xml.dcl' });
+const hints = await hints_of(core);          // { version, own, handles, left, errors, warnings, … }
+const tips = tips_of(hints);                 // tips.element(name, parent), tips.attribute(element, name), tips.value(element, name, value)
+const icons = icons_of(hints, handles);      // of icons.mjs</programlisting>
+    <para><code>hints.handles</code> sind Optionen für einen
+      <code>Editor</code>; <code>tips</code> geht an
+      <code>path_bar</code> und <code>element_bar</code>,
+      <code>icons</code> an <code>element_bar</code>.
+      <code>hints_of(core, { under })</code> legt Hinweise unter einen
+      Dokumenttyp, der keine hat: <code>under</code> sind die Zeilen
+      einer Datei mit Hinweisen; <code>lines_of(text)</code> schneidet
+      diese Zeilen aus dem Text der Datei. <code>read_hints</code> und
+      <code>handles_of</code> sind die beiden Schritte von
+      <code>hints_of</code> für ein Programm, das die Deklarationen von
+      anderswo hat, und <code>catalogue_of(core)</code> liefert jedes
+      Element des Dokumenttyps mit seiner Deklaration, seinen Tipps und
+      seinen Rollen in einem einzigen Objekt. All das kam für die
+      Anwendung hinzu; die Leiste aus den Griffen und der Pfad ohne
+      Optionen kennen keine Hinweise.</para>
+  </section>
+
+  <section xml:id="view-reader">
+    <title>Für Programme, die den Bildschirm vorlesen</title>
+    <para><indexterm><primary>Screenreader</primary><secondary>was die Ansicht mitteilt</secondary></indexterm>Ein Canvas sagt einem Screenreader nichts. Die Ansicht gibt das
+      Dokument daneben auf drei Arten wieder.</para>
+    <itemizedlist>
+      <listitem>
+        <para>Das Textfeld, das niemand sieht, enthält den Absatz, in dem
+          die Schreibmarke steht, als reinen Text, und seine Auswahl ist
+          die des Editors. Seine Zeilen sind die Zeilen der
+          Seite. Ein Screenreader liest Zeichen, Wörter und die Auswahl
+          aus ihm wie aus jedem Textfeld.</para>
+      </listitem>
+      <listitem>
+        <para>Was nur das Aussehen einer Seite verrät, wird aus einem
+          Element vorgelesen, das angesagt wird, wenn es sich ändert:
+          dass die Schreibmarke in einen gesperrten Teil gekommen ist
+          oder ihn verlassen hat, dass sie an einem Element steht, das
+          als Ganzes kommt und geht, dass sie in einem falsch
+          geschriebenen Wort steht, dass sie auf eine andere Seite
+          gekommen ist, und zwischen welchen Elementen sie steht. Die
+          Worte sind englisch und kommen aus der Funktion
+          <code>announced(kind, details)</code>, die das Modul
+          exportiert; geben Sie der Option <code>announce</code> für eine
+          andere Sprache eine eigene Funktion. Die Arten sind
+          <literal>'page'</literal>, <literal>'locked'</literal>,
+          <literal>'unlocked'</literal>, <literal>'atom'</literal>,
+          <literal>'misspelled'</literal> und
+          <literal>'between'</literal>, und eine Art, die einen leeren
+          Text bekommt, wird nicht angesagt.</para>
+      </listitem>
+      <listitem>
+        <para>Neben jedem Canvas steht der Text seiner Seite als
+          Elemente, die niemand sieht: Absätze in Lesereihenfolge,
+          Überschriften, soweit <code>roles</code> sie nennt, die
+          Listenpunkte der Listen des Editors als Liste, die Zellen
+          seiner Tabelle als Tabelle. Das Canvas selbst ist vor dem
+          Screenreader verborgen.</para>
+      </listitem>
+    </itemizedlist>
+    <para>All das ist unter node an einem Stellvertreter für die Elemente
+      des Browsers getestet. Vorgelesen hat es noch kein Screenreader
+      (<xref linkend="limits-yet-reader"/>).</para>
+  </section>
+</chapter>

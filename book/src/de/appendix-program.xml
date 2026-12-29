@@ -1,0 +1,364 @@
+<appendix xml:id="program">
+  <title>Das lokale Programm</title>
+  <para><indexterm significance="preferred"><primary>Programm</primary></indexterm><indexterm><primary><command>dazy</command> (das Programm)</primary><see>Programm</see></indexterm>Die Anwendung ist eine Seite und ein kleines Programm, das sie
+    ausliefert und für sie auf die Verzeichnisse zugreift, die Sie
+    öffnen. Dieser Anhang ist die Referenz für dieses Programm: seine
+    Argumente und Optionen, was ein zweiter Start tut, während schon ein
+    Programm läuft, die Dateien, die es liest und aufbewahrt, die Parameter der
+    Adresse der Seite, und was es beantwortet und worauf es
+    zugreift.</para>
+  <para><indexterm><primary>Installieren</primary></indexterm><indexterm><primary>Bauen</primary><secondary>das Programm</secondary></indexterm>Wie das Programm auf einen Rechner kommt, ist Gegenstand eines
+    eigenen Buchs: <xref linkend="install-application"/> nennt die
+    Zeile, die es installiert, und sagt, was diese Zeile tut; <xref
+    linkend="install-working"/> sagt, was es dann auf Ihrem Rechner
+    vorfindet; <xref linkend="install-keeping"/> behandelt ein neueres
+    Release und den Weg zurück. Wie es aus seinen Quellen gebaut wird und
+    woraus ein Release besteht, steht für alle, die es ändern, in <xref
+    linkend="dev-building"/> und <xref linkend="dev-release"/>.</para>
+
+  <section xml:id="program-arguments">
+    <title>Argumente und Optionen</title>
+    <screen><userinput>dazy [--port <replaceable>n</replaceable>] [--fonts <replaceable>directory</replaceable>]... [--no-fonts]
+     [--dictionary <replaceable>language</replaceable>=<replaceable>path</replaceable>]... [--hyphenation <replaceable>directory</replaceable>]...
+     [--page <replaceable>directory</replaceable>]
+     [<replaceable>directory</replaceable> [<replaceable>document</replaceable> [<replaceable>stylesheet</replaceable> [<replaceable>declaration</replaceable>]]]]</userinput></screen>
+    <variablelist>
+      <varlistentry>
+        <term><replaceable>Verzeichnis</replaceable></term>
+        <listitem>
+          <para><indexterm class="startofrange" xml:id="ix.progargs"><primary>Programm</primary><secondary>Argumente und Optionen</secondary></indexterm><indexterm><primary>Kommandozeile</primary><see>Programm, Argumente und Optionen</see></indexterm>Das Verzeichnis, das geöffnet wird. Ohne Verzeichnis startet
+            das Programm mit der Seite, die zeigt, was sich öffnen
+            lässt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><replaceable>Dokument</replaceable>,
+          <replaceable>Stylesheet</replaceable>,
+          <replaceable>Deklaration</replaceable></term>
+        <listitem>
+          <para>Das Dokument, das geöffnet wird, das Stylesheet, das es
+            setzt, und eine SGML-Deklaration, die vor dem Dokument
+            gelesen wird: Pfade vom Verzeichnis aus. Was hier genannt
+            wird, geht den eigenen Einstellungen des Verzeichnisses vor
+            (<xref linkend="program-files"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--port</option><indexterm><primary><option>--port</option> (Option)</primary></indexterm> <replaceable>n</replaceable></term>
+        <listitem>
+          <para>Auf diesem Port lauschen. Ohne die Option wählt das
+            System einen freien. Ein Programm, das einen eigenen Port
+            bekommt, steht für sich: Es übergibt sein Verzeichnis keinem
+            Programm, das schon läuft, und es ist auch nicht das
+            Programm, dem spätere Starts ihr Verzeichnis
+            übergeben.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--fonts</option><indexterm><primary><option>--fonts</option> (Option)</primary></indexterm> <replaceable>Verzeichnis</replaceable></term>
+        <listitem>
+          <para><indexterm><primary>Schriften</primary><secondary>wo das Programm sucht</secondary></indexterm>Die Schriftdateien dieses Verzeichnisses nehmen, anstelle
+            derer, die dort liegen, wo das System seine Schriften
+            aufbewahrt. Kann mehrfach angegeben werden.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--no-fonts</option><indexterm><primary><option>--no-fonts</option> (Option)</primary></indexterm></term>
+        <listitem>
+          <para>Keine Schriftdateien ausliefern. Die Seiten werden mit
+            den Standardschriften gesetzt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--dictionary</option><indexterm><primary><option>--dictionary</option> (Option)</primary></indexterm>
+          <replaceable>Sprache</replaceable>=<replaceable>Pfad</replaceable></term>
+        <listitem>
+          <para><indexterm><primary>Wörterbücher</primary></indexterm>Ein Wörterbuch für die Rechtschreibung einer Sprache:
+            <replaceable>Pfad</replaceable> ohne seine Endungen, sodass
+            <literal>de=/dictionaries/de_DE</literal> die Dateien
+            <filename>/dictionaries/de_DE.aff</filename> und
+            <filename>/dictionaries/de_DE.dic</filename> liest. Kann
+            mehrfach angegeben werden; das erste ist das Wörterbuch für
+            Text, der keine Sprache angibt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--hyphenation</option><indexterm><primary><option>--hyphenation</option> (Option)</primary></indexterm>
+          <replaceable>Verzeichnis</replaceable></term>
+        <listitem>
+          <para>Ein Verzeichnis mit Trennmustern, nach denen Wörter am
+            Ende einer Zeile getrennt werden, wenn das Stylesheet es
+            verlangt:
+            <filename>hyph-<replaceable>Sprache</replaceable>.pat.txt</filename>
+            und die Datei <filename>.hyp.txt</filename> daneben, wie die
+            Satzmaschine sie von der Kommandozeile aus liest (<xref
+            linkend="parameters-hyphenation"/>). Kann mehrfach angegeben
+            werden; von zwei Dateien gleichen Namens gilt die des zuerst
+            genannten Verzeichnisses.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Zwei weitere Optionen betreffen kein Verzeichnis.</para>
+    <variablelist>
+      <varlistentry>
+        <term><option>--version</option></term>
+        <listitem>
+          <para><indexterm><primary><option>--version</option> (Option)</primary></indexterm>Ausgeben, was dieses Programm ist, und enden. Ausgegeben wird
+            die erste Zeile der Datei <filename>VERSION</filename> neben
+            ihm, die ein Archiv eines Release enthält, oder dass es aus
+            seinen Quellen gebaut wurde.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><option>--page</option> <replaceable>Verzeichnis</replaceable></term>
+        <listitem>
+          <para>Die Dateien der Seite. Ohne die Option nimmt das Programm
+            das Verzeichnis <filename>page</filename>, das neben ihm
+            liegt; gebraucht wird die Option also nur, wenn die beiden
+            nicht mehr beieinanderliegen.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para><indexterm><primary>Programm</primary><secondary>eine Option, die es nicht kennt</secondary></indexterm>Eine Option, die das Programm nicht kennt, wird nicht für den
+      Namen eines Verzeichnisses gehalten, und ebenso wenig eine, hinter
+      der die zugehörige Angabe fehlt: <option>--port</option> ohne etwas
+      dahinter. Das Programm nennt die Option, sagt, wie es gestartet
+      wird, und endet mit dem Status 2; geöffnet wird nichts:</para>
+    <screen><computeroutput>dazy: --prot is no option
+usage: dazy-serve [--port n] ...</computeroutput></screen>
+    <para>Ein Verzeichnis, dessen eigener Name mit zwei Bindestrichen
+      beginnt, wird mit einem Pfad genannt:
+      <literal>./--drafts</literal>.</para>
+    <para>Das Programm selbst ist <command>dazy-serve</command> (unter
+      Windows <filename>dazy-serve.exe</filename>);
+      <command>dazy</command> ist ein Startskript von wenigen Zeilen, das
+      es mit seiner Seite aufruft (unter Windows
+      <filename>dazy.cmd</filename>), und nimmt dieselben
+      Argumente.</para>
+    <para>Das Programm gibt die Adresse aus, die zu öffnen ist, und
+      läuft, bis es beendet wird:<indexterm class="endofrange" startref="ix.progargs"/></para>
+    <screen><computeroutput>dazy: http://127.0.0.1:52117/</computeroutput></screen>
+    <section xml:id="program-running">
+      <title>Wenn schon ein Programm läuft</title>
+      <para><indexterm><primary>Programm</primary><secondary>wenn schon eines läuft</secondary></indexterm>Ein Programm, das ohne <option>--port</option> gestartet
+        wurde, schreibt auf, wo es lauscht, und nur Sie können das lesen.
+        Ein späteres <command>dazy</command>, ebenfalls ohne
+        <option>--port</option>, findet es. Bekommt es ein Verzeichnis,
+        übergibt es dieses dem laufenden Programm, gibt die Adresse aus,
+        die das Verzeichnis dort hat, und endet. Bekommt es keines, gibt
+        es die Adresse aus, unter der die Seite des laufenden Programms
+        zeigt, was sich öffnen lässt, und endet.</para>
+    </section>
+  </section>
+
+  <section xml:id="program-files">
+    <title>Die Dateien, die es liest und aufbewahrt</title>
+    <variablelist>
+      <varlistentry>
+        <term><filename>.dazy/settings.json</filename> in einem
+          geöffneten Verzeichnis</term>
+        <listitem>
+          <para><indexterm><primary>Einstellungen</primary><secondary>eines Verzeichnisses</secondary></indexterm><indexterm><primary>Dateien</primary><secondary>die das Programm liest und aufbewahrt</secondary></indexterm>Womit das Verzeichnis geöffnet wird:
+            <literal>document</literal>, <literal>stylesheet</literal>,
+            <literal>declaration</literal>, jedes ein Pfad vom
+            Verzeichnis aus. Gelesen bei jedem Öffnen; geschrieben, wenn
+            auf der Seite ein Stylesheet gewählt oder ein aus dem
+            Dokumenttyp erzeugtes behalten wird. Allein das Programm
+            liest und schreibt diese Datei, und sie gehört nicht zu den
+            Dateien, die aus einem Verzeichnis an die Seite ausgeliefert
+            werden.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>dazy.json</filename><indexterm><primary><filename>dazy.json</filename></primary></indexterm> neben einem Dokument</term>
+        <listitem>
+          <para>Griffe für die Dokumente dort (<xref
+            linkend="handles"/>). Von der Seite gelesen.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>dazy.words</filename><indexterm><primary><filename>dazy.words</filename></primary></indexterm> in einem geöffneten Verzeichnis</term>
+        <listitem>
+          <para>Die Wörter, die Sie für richtig erklärt haben, ein Wort
+            je Zeile. Von der Seite gelesen und, wenn es die Datei gibt,
+            von ihr geschrieben.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>settings.json</filename> in Ihrem
+          Konfigurationsverzeichnis</term>
+        <listitem>
+          <para><indexterm><primary>Einstellungen</primary><secondary>eigene</secondary></indexterm><indexterm significance="preferred"><primary>Konfigurationsverzeichnis</primary></indexterm>Ihre eigenen Einstellungen, vom Programm gelesen:
+            <literal>{"dictionaries": {"de": "/path/to/de_DE"}, "hyphenation": ["/path/to/patterns"]}</literal>
+            nennt Wörterbücher des Rechners und Verzeichnisse mit
+            Trennmustern; sie stehen jeweils hinter denen, die beim Start
+            genannt wurden. <literal>"hyphenation"</literal> kann auch
+            ein einzelner Pfad sein. Das Konfigurationsverzeichnis ist
+            <filename>dazy</filename> unter <code>XDG_CONFIG_HOME</code>,
+            wenn diese Variable gesetzt ist; sonst unter Windows
+            <filename>%APPDATA%\dazy</filename> und unter macOS und Linux
+            <filename>~/.config/dazy</filename>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>directories</filename> und
+          <filename>instance</filename> in Ihrem
+          Konfigurationsverzeichnis</term>
+        <listitem>
+          <para><indexterm><primary>Verzeichnis</primary><secondary>zuletzt geöffnet</secondary></indexterm>Vom Programm aufbewahrt: die zwanzig zuletzt geöffneten
+            Verzeichnisse, und wo das laufende Programm lauscht.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Schriften des Rechners</term>
+        <listitem>
+          <para><indexterm><primary>Schriften</primary><secondary>wo das Programm sucht</secondary></indexterm>Gelesen, nie geschrieben, von dort, wo jedes System sie
+            aufbewahrt. Unter macOS:
+            <filename>/System/Library/Fonts</filename>,
+            <filename>/Library/Fonts</filename> und
+            <filename>~/Library/Fonts</filename>. Unter Linux:
+            <filename>/usr/share/fonts</filename>,
+            <filename>/usr/local/share/fonts</filename>,
+            <filename>~/.fonts</filename> und
+            <filename>~/.local/share/fonts</filename>. Unter Windows:
+            <filename>Fonts</filename> unter <code>%WINDIR%</code> und
+            <filename>Microsoft\Windows\Fonts</filename> unter
+            <code>%LOCALAPPDATA%</code>, wo Schriften liegen, die für ein
+            einzelnes Benutzerkonto installiert sind. Die Seiten werden
+            mit den üblichen Schriftfamilien gesetzt, wenn der Rechner
+            sie hat (Times New Roman, Arial, Courier New oder Liberation
+            und DejaVu), sonst mit den Standardschriften eines PDF
+            (<xref linkend="files-fonts"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="program-address">
+    <title>Die Adresse der Seite</title>
+    <para><indexterm significance="preferred"><primary>Adresse der Seite</primary></indexterm>Die Adresse, die das Programm ausgibt, kann Parameter bekommen,
+      hinter einem Fragezeichen und mit <literal>&amp;</literal>
+      verbunden:</para>
+    <variablelist>
+      <varlistentry>
+        <term><literal>d=</literal><replaceable>Schlüssel</replaceable></term>
+        <listitem>
+          <para>Das geöffnete Verzeichnis, in dem die Seite arbeitet,
+            benannt mit dem Schlüssel, den das Programm ihm gegeben hat.
+            Ohne ihn: das Verzeichnis, mit dem das Programm gestartet
+            wurde.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>document=</literal>,
+          <literal>stylesheet=</literal>,
+          <literal>declaration=</literal></term>
+        <listitem>
+          <para>Ein anderes Dokument, ein anderes Stylesheet oder eine
+            andere Deklaration als die, mit denen das Programm gestartet
+            wurde oder die das Verzeichnis nennt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>handles=</literal><replaceable>Datei</replaceable></term>
+        <listitem>
+          <para>Eine Griffdatei des Verzeichnisses anstelle von
+            <filename>dazy.json</filename>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>bar=handles</literal></term>
+        <listitem>
+          <para>Die Leiste aus den Griffen (<quote>bold</quote>,
+            <quote>bullets</quote>) anstelle der Leiste aus dem
+            Dokumenttyp. Ein Dokument, neben dem eine
+            <filename>dazy.json</filename> liegt, hat diese Leiste
+            ohnehin.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>fonts=standard</literal></term>
+        <listitem>
+          <para>Mit den Standardschriften setzen, nicht mit denen des
+            Rechners.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>hyphenation=none</literal></term>
+        <listitem>
+          <para>Ohne die Trennmuster setzen, mit denen das Programm
+            gestartet wurde: jedes Wort ungetrennt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>language=</literal><replaceable>Sprache</replaceable></term>
+        <listitem>
+          <para>Für die Rechtschreibung: die Sprache von Text, der selbst
+            keine angibt. Ohne diesen Parameter: die Sprache des ersten
+            Wörterbuchs.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="program-safety">
+    <title>Was es beantwortet und worauf es zugreift</title>
+    <itemizedlist>
+      <listitem>
+        <para><indexterm significance="preferred"><primary>Sicherheit des Programms</primary></indexterm>Das Programm lauscht allein auf 127.0.0.1 und beantwortet nur
+          eine Anfrage, die diesen Rechner unter dieser Adresse nennt.
+          Eine Seite einer anderen Website bekommt keine Antwort, auch
+          dann nicht, wenn sie einen eigenen Namen auf diesen Rechner
+          auflösen lässt.</para>
+      </listitem>
+      <listitem>
+        <para>Eine Datei schreibt es nur für seine eigene Seite.</para>
+      </listitem>
+      <listitem>
+        <para>Es greift auf die Dateien unter einem geöffneten
+          Verzeichnis zu, über Pfade, die nicht aus ihm hinausführen.
+          Ausgenommen ist alles, dessen eigener Name mit einem Punkt
+          beginnt oder das unter einem Verzeichnis mit einem solchen Namen
+          liegt.</para>
+      </listitem>
+      <listitem>
+        <para>Ausgeliefert wird der Seite die Datei selbst. Eine Datei
+          gleichen Namens mit <filename>.gz</filename> oder
+          <filename>.br</filename> dahinter, die neben ihr liegt, ist
+          eine andere Datei Ihres Verzeichnisses und tritt nie an ihre
+          Stelle.</para>
+      </listitem>
+      <listitem>
+        <para>Unter Windows lehnt es eine Anfrage ab, deren Pfad dieses
+          System anders lesen würde, als er geschrieben ist: einen Pfad
+          mit einem umgekehrten Schrägstrich oder einem Doppelpunkt
+          darin, mit einem Namen, der auf einen Punkt oder ein
+          Leerzeichen endet, oder mit einem Kurznamen
+          (<literal>GIT~1</literal> ist dort
+          <filename>.git</filename>).</para>
+      </listitem>
+      <listitem>
+        <para>Eine Datei, die es gibt, wird nur als diese Datei
+          geschrieben. Eine neue Datei wird nur angelegt, wo keine
+          liegt: ein Teil eines Dokuments, der eine eigene Datei geworden
+          ist, und ein PDF neben seinem Dokument. Umbenannt wird eine
+          Datei nur in einen Namen, den keine Datei hat. Keine Datei
+          wird gelöscht.</para>
+      </listitem>
+      <listitem>
+        <para>Über seinen Pfad wird ein Verzeichnis nur für eines Ihrer
+          Programme geöffnet: eines, das ein Geheimnis kennt, welches
+          das laufende Programm in eine Datei geschrieben hat, die nur
+          Sie lesen können. Eine Seite kann um den Dialog des Systems
+          bitten (<xref linkend="start-switch"/>),
+          in dem Sie wählen, oder den Schlüssel eines Verzeichnisses
+          nennen, das schon einmal geöffnet wurde; einen Pfad kann sie
+          nicht nennen.</para>
+      </listitem>
+      <listitem>
+        <para>Schriftdateien und Wörterbücher werden von dort gelesen,
+          wo der Rechner sie aufbewahrt, und nie geschrieben.</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+</appendix>

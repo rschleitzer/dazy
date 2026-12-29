@@ -23,12 +23,17 @@
 # And under page/outfit/docbook the outfit for DocBook as docbook/outfit.py
 # writes it (needs python3; without it the page knows of no outfit).
 # And under page/help/ the handbooks, The dazy Book as pages of HTML
-# (book/tools/set.sh html), which the page's entry "help" opens: set by
+# (book/tools/set.sh html), which the page's entry "help" opens -- and
+# under page/help/<language>/ those of every set in another language that
+# lies beside the English one (book/dazy-book.<language>.xml), which the
+# page opens in a browser that asks for that language: set by
 # the program DAZZLE where one is named, else by the engine this build has
 # anyway, run under node (NODE, else the `node` on the PATH; dazzle.wasm
 # and run.mjs of the engine's directory) -- the same pages, byte for byte.
 # Without either the build has no handbooks and the page no entry for
 # them, and one line says so (page/help/help.json then says no language).
+# The handbooks are there in every language the tree has a set in, or not
+# at all: where one set is not set, the build has none.
 #   DAZY_HELP=no         leaves them out: a build that is a few seconds
 #                        shorter, for work that does not look at them
 #   DAZY_HELP_PDFS=<address>
@@ -39,6 +44,9 @@
 #                        and the first page of each book then lead to
 #                        them (a release names its own); without it no
 #                        page names a PDF, and none is ever in the build.
+#                        The pages of another language lead to the files
+#                        of that language, which say it before their
+#                        ending: <address>-user.de.pdf.
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 PARTS=both
@@ -124,7 +132,12 @@ fi
 # know that it has handbooks, and in which (app/page/help.mjs). Where
 # they are not set -- no engine to set them with, no python3, an error the
 # engine says of the books -- the build has none: help.json says no
-# language, and the page shows no entry.
+# language, and the page shows no entry. That holds for the set of EVERY
+# language: the pages of one lead to those of the other (the script that
+# sets them writes that link wherever two sets lie in book/), so a build
+# with the pages of one and without those of the other would have a dead
+# link at the head of every page. One set that is not set leaves the
+# build without handbooks, and the line says which.
 rm -rf "$OUT/page/help"
 if [ "${DAZY_HELP:-}" = no ]; then
   echo "app: the handbooks are NOT in this build -- DAZY_HELP=no"
@@ -159,34 +172,54 @@ else
     rm -rf "$scratch"
     exit 1
   fi
+  # (the address is taken apart as book/tools/set.sh wants it: the
+  # directory, and what the name of each file begins with --
+  # dazy-<book>.pdf as it comes, a release's begin with the release's name)
+  at=""
+  begins=""
+  if [ -n "$pdfs" ]; then
+    at="${pdfs%/*}"
+    begins="${pdfs##*/}-"
+  fi
   languages=""
+  laid=""
   if [ -z "$why" ]; then
+    # (the sets: the English one first, then book/dazy-book.<language>.xml
+    # for a language of small letters, as book/tools/languages.py reads
+    # them -- a file named otherwise beside them is no set)
     for one in book/dazy-book.xml book/dazy-book.*.xml; do
       [ -f "$one" ] || continue
-      language="$(basename "$one" .xml | sed 's/^dazy-book\.\{0,1\}//')"
-      language="${language:-en}"
-      # (the PDFs of the English books alone: where those of another
-      # language are to be had no release says yet. The address is taken
-      # apart as book/tools/set.sh wants it: the directory, and what the
-      # name of each file begins with -- dazy-<book>.pdf as it comes, a
-      # release's begin with the release's name.)
-      at=""
-      begins=""
-      if [ -n "$pdfs" ] && [ "$language" = en ]; then
-        at="${pdfs%/*}"
-        begins="${pdfs##*/}-"
+      language=en
+      if [ "$one" != book/dazy-book.xml ]; then
+        language="$(basename "$one" .xml | sed 's/^dazy-book\.//')"
+        case "$language" in ''|en|*[!a-z]*) continue ;; esac
       fi
-      if ! DAZZLE="$setter" SET_PDFS="$at" SET_PDF_PREFIX="$begins" sh book/tools/set.sh html "$OUT/page/help" "$language" > "$scratch/set.log" 2>&1; then
+      # (the PDFs of a set in another language say the language before
+      # their ending: dazy-user.de.pdf, and so the files of a release)
+      between=""
+      under="page/help"
+      if [ "$language" != en ]; then between=".$language"; under="page/help/$language"; fi
+      if ! DAZZLE="$setter" SET_PDFS="$at" SET_PDF_PREFIX="$begins" SET_PDF_SUFFIX="$between" sh book/tools/set.sh html "$OUT/page/help" "$language" > "$scratch/set.log" 2>&1; then
         why="$(grep 'FAIL' "$scratch/set.log" | head -1 | sed 's/^set: FAIL -- //')"
-        why="the books are not set ($language): ${why:-$(tail -1 "$scratch/set.log")}"
+        # (and the first error the engine said, from the name of the file
+        # on: the script that sets one language reads the set of the
+        # other for the pages it has, so what stops the English books may
+        # be a German chapter, and only this says which)
+        said="$(grep ':[EX]: ' "$scratch/set.log" | head -1 | sed 's/^.*:\([^:]*:[0-9]*:[0-9]*:[EX]: \)/\1/' | cut -c1-200)"
+        why="the books are not set ($language): ${why:-$(tail -1 "$scratch/set.log")}${said:+ -- $said}"
+        break
+      fi
+      if [ ! -f "$OUT/$under/index.html" ]; then
+        why="book/tools/set.sh wrote no first page ($language)"
         break
       fi
       languages="$languages${languages:+ }$language"
+      laid="$laid${laid:+, }$(ls "$OUT/$under" | grep -c '\.html$') pages under $under ($language)"
     done
   fi
   if [ -z "$why" ] && [ -f "$OUT/page/help/index.html" ]; then
     printf '{"languages": [%s]}\n' "$(printf '"%s", ' $languages | sed 's/, $//')" > "$OUT/page/help/help.json"
-    echo "app: the handbooks -- $(ls "$OUT/page/help" | grep -c '\.html$') pages under page/help ($languages)"
+    echo "app: the handbooks -- $laid"
   else
     rm -rf "$OUT/page/help"
     echo "app: the handbooks are NOT in this build -- ${why:-book/tools/set.sh wrote no first page}"

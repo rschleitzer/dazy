@@ -1,0 +1,3208 @@
+<chapter xml:id="parameters">
+  <title>Die Parameter der Stylesheets</title>
+  <para><indexterm significance="preferred"><primary>Parameter</primary></indexterm>Das meiste, was ein Verlag am Aussehen eines DocBook-Buchs
+    ändern will, ist ein Parameter der Stylesheets: das Papierformat und
+    die Ränder, die Schriften und ihre Größen, ob Abschnitte nummeriert
+    sind, was das Inhaltsverzeichnis aufführt. Die dazy-Stylesheets für
+    DocBook führen all das in einer einzigen Datei,
+    <filename>param.dsl</filename>, jeweils als Name mit einem Wert. Dieses
+    Kapitel zeigt, wo ein Parameter geändert wird, führt jeden einzelnen
+    so auf, wie diese Datei ihn hat, und geht dann durch, was von einem
+    Buch am häufigsten verlangt wird: was gezeigt wird, während es
+    geschrieben wird, wie seine Seiten nummeriert sind, was auf einer
+    Seite zusammenbleibt, Unterlegungen und Rahmen, Text in Spalten, das
+    Stichwortverzeichnis, die Fußnoten und Wörter, die am Ende einer
+    Zeile getrennt werden.</para>
+  <para>Die Liste in diesem Kapitel und die Zeilen der Ausgaben sind
+    nicht in das Buch getippt. Die Liste wird
+    <filename>param.dsl</filename> entnommen, wenn das Kapitel erzeugt
+    wird, und jede Ausgabe zeigt, was ein Beispiel bei seinem letzten Lauf
+    geliefert hat (<filename>book/examples/14-parameters</filename> im
+    Repository); die Beispiele laufen mit den Tests des Editors erneut
+    und melden es, wenn sich eine Vorgabe geändert hat. Eine Zeile
+    einer Ausgabe, die länger ist, als die Seite breit ist, wird in der
+    nächsten Zeile fortgesetzt, weiter eingerückt. Eine Seite wird in diesen
+    Ausgaben nach der Zahl benannt, die in ihrer Fußzeile steht, nicht
+    nach ihrer Stelle im Buch.</para>
+
+  <section xml:id="parameters-guide">
+    <title>Ein Hafenführer zum Ausprobieren</title>
+    <para><indexterm><primary>Beispiele dieses Buchs</primary><secondary>Hafenführer</secondary></indexterm>Die Beispiele dieses und des nächsten Kapitels setzen ein
+      kleines Buch, einen Hafenführer mit einem einzigen Kapitel. Er hat
+      ein wenig von allem, woran man einen Parameter sieht: eine Fußnote,
+      eine Bemerkung, ein Stichwort, eine Annotation, einen Verweis, einen
+      Link, eine Abbildung, einen Abschnitt, ein Listing, eine Anmerkung
+      und zwei Kastentexte.</para>
+    <programlisting language="xml">&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;!DOCTYPE book PUBLIC "-//dazy//DTD DocBook V5.2.1-Based Variant dazy V1.0//EN"
+  "docbook/dazy.dtd"&gt;
+&lt;book xml:id="guide" xml:lang="en"&gt;
+&lt;title&gt;The Harbour Guide&lt;/title&gt;
+&lt;chapter xml:id="tides"&gt;
+&lt;title&gt;Tides&lt;/title&gt;
+&lt;para xml:id="twice"&gt;The tide&lt;indexterm&gt;&lt;primary&gt;tides&lt;/primary&gt;&lt;/indexterm&gt;
+comes in twice a day&lt;footnote&gt;&lt;para&gt;Nearly: a tidal day has 24 hours and
+50 minutes.&lt;/para&gt;&lt;/footnote&gt; and goes out again &lt;remark&gt;check the
+hours&lt;/remark&gt;. The plan is &lt;xref linkend="plan"/&gt;; the harbour office is
+at &lt;link xlink:href="https://harbour.example/office"&gt;the quay&lt;/link&gt;.&lt;/para&gt;
+&lt;annotation annotates="twice"&gt;&lt;para&gt;Say where the hours are
+from.&lt;/para&gt;&lt;/annotation&gt;
+&lt;figure xml:id="plan"&gt;
+&lt;title&gt;The harbour at low water&lt;/title&gt;
+&lt;mediaobject&gt;&lt;imageobject&gt;&lt;imagedata fileref="plan.svg"/&gt;&lt;/imageobject&gt;
+&lt;/mediaobject&gt;
+&lt;/figure&gt;
+&lt;section xml:id="tables"&gt;
+&lt;title&gt;Tide Tables&lt;/title&gt;
+&lt;para&gt;A table is read with &lt;command&gt;tides&lt;/command&gt;:&lt;/para&gt;
+&lt;programlisting&gt;tides --port west --days 2&lt;/programlisting&gt;
+&lt;note&gt;&lt;para&gt;The west port falls dry at low water.&lt;/para&gt;&lt;/note&gt;
+&lt;sidebar role="log"&gt;&lt;para&gt;12 March: high water at 06:12, low water at
+12:31.&lt;/para&gt;&lt;/sidebar&gt;
+&lt;sidebar&gt;&lt;para&gt;The east port is closed in winter.&lt;/para&gt;&lt;/sidebar&gt;
+&lt;/section&gt;
+&lt;/chapter&gt;
+&lt;/book&gt;</programlisting>
+    <para>Sein Verzeichnis enthält neben <filename>guide.xml</filename>
+      und dem Bild eine Kopie der Ausstattung für DocBook in
+      <filename>docbook/</filename> (<xref linkend="outfit"/>): den
+      Dokumenttyp, den der Hafenführer in seiner zweiten Zeile nennt, und
+      die Stylesheets in <filename>docbook/dsssl/</filename>, mit
+      <filename>dazy.dsl</filename> als Hauptdatei. Werden die Seiten
+      mit dieser Datei gesetzt, wie sie ist, sagen sie dies über
+      sich:</para>
+    <screen>set by docbook/dsssl/dazy.dsl: status 0, the engine said nothing
+the paper: 210 x 297 mm
+the text begins 25 mm from the left edge and is 160 mm wide; the heading of
+    the chapter 25 mm from the top
+the text: 10.5 pt in Times-Roman, its lines 13.65 pt apart
+the heading of the chapter: "Chapter 1. Tides", 19.35 pt in Helvetica-Bold
+the heading of the section: "1.1. Tide Tables", 15.15 pt
+the title of the figure: "Figure 1.1. The harbour at low water"
+the listing: 9.45 pt in Courier
+the reference to the figure: "Figure 1.1" in #00408c
+the pages: 3, numbered i, ii, 1
+a line of the contents: "Chapter 1. Tides ... 1"
+a line of the contents: "1.1. Tide Tables ... 1"</screen>
+    <para><indexterm><primary>Papierformat und Ränder</primary></indexterm>Das sind die Vorgaben in Kürze: A4 mit Rändern von 25
+      Millimetern, ein Text von 10,5 Punkt, dessen Zeilen 1,3
+      Schriftgrößen auseinanderstehen, Kapitel, die
+      <quote>Chapter</quote> heißen und nummeriert sind, Abschnitte, die
+      innerhalb ihres Kapitels nummeriert sind, Abbildungen ebenso,
+      Verweise in einem dunklen Blau. Die Seiten vor dem ersten Kapitel
+      sind mit i, ii nummeriert; das Kapitel beginnt auf der dritten
+      Seite des Buchs, und diese trägt die Zahl 1 (<xref
+      linkend="parameters-numbers"/>).</para>
+    <note>
+      <para>Die Schriftschnitte, die diese Ausgaben nennen –
+        Times-Roman, Helvetica-Bold und Courier –, sind Standardschriften
+        eines PDF. Mit ihnen werden die Beispiele gesetzt, damit sie auf
+        jedem Rechner dieselben Zahlen liefern. Die Anwendung setzt mit
+        den Schriften Ihres Rechners, die die Parameter nennen (<xref
+        linkend="files-fonts"/>).</para>
+    </note>
+  </section>
+
+  <section xml:id="parameters-where">
+    <title>Wo ein Parameter festgelegt wird</title>
+    <para><indexterm><primary>Parameter</primary><secondary>wo einer festgelegt wird</secondary></indexterm>Ein Parameter wird nie in <filename>param.dsl</filename>
+      geändert. Diese Datei gehört der Ausstattung, und eine geänderte
+      Kopie der Ausstattung wird durch keine neuere ersetzt (<xref
+      linkend="outfit-changed"/>). Geändert wird ein Parameter in einem
+      eigenen Stylesheet, das die dazy-Stylesheets verwendet und neu bestimmt,
+      was es anders haben will. Ein solches Stylesheet kann sehr
+      klein sein. Dies ist <filename>house.dsl</filename>, neben dem
+      Hafenführer:</para>
+    <programlisting language="dsssl">&lt;!DOCTYPE style-sheet PUBLIC "-//James Clark//DTD DSSSL Style Sheet//EN" [
+&lt;!ENTITY dazy.dsl SYSTEM "docbook/dsssl/dazy.dsl" CDATA DSSSL&gt;
+]&gt;
+&lt;style-sheet&gt;
+&lt;style-specification use="dazy"&gt;
+&lt;style-specification-body&gt;
+
+;; A smaller book: A5, narrower margins, a smaller text.
+(define %paper-type% "A5")
+(define %left-margin% 18mm)
+(define %right-margin% 18mm)
+(define %bf-size% 9.5pt)
+
+;; "1 Tides" for "Chapter 1. Tides"; sections without numbers.
+(define %component-label-with-name% #f)
+(define %label-title-sep% " ")
+(define %section-autolabel% #f)
+
+;; Links in the colour of the text.
+(define %link-color-rgb% #f)
+
+&lt;/style-specification-body&gt;
+&lt;/style-specification&gt;
+&lt;external-specification id="dazy" document="dazy.dsl"&gt;
+&lt;/style-sheet&gt;</programlisting>
+    <para>Die ersten sechs Zeilen und die letzten vier sind immer
+      dieselben. Sie nennen die Hauptdatei der dazy-Stylesheets, sagen,
+      dass dieses Stylesheet deren Spezifikation verwendet, und sagen, wo
+      diese Spezifikation liegt. Dazwischen steht das Ihre: hier neun
+      Parameter, jeder mit
+      <code>(define <replaceable>Name</replaceable> <replaceable>Wert</replaceable>)</code>
+      neu definiert. Eine Zeile, die mit einem Semikolon beginnt, ist ein
+      Kommentar.</para>
+    <para>Das Verzeichnis wird dann mit <filename>house.dsl</filename>
+      gesetzt und nicht mehr mit
+      <filename>docbook/dsssl/dazy.dsl</filename>: Das Verzeichnis nennt
+      Ihr Stylesheet in seinen Einstellungen (<xref
+      linkend="start-settings"/>), oder Sie wählen es, wenn die
+      Anwendung fragt. Derselbe Hafenführer sagt nun:</para>
+    <screen>set by house.dsl: status 0, the engine said nothing
+the paper: 148 x 210 mm
+the text begins 18 mm from the left edge and is 112 mm wide; the heading of
+    the chapter 25 mm from the top
+the text: 9.5 pt in Times-Roman, its lines 12.35 pt apart
+the heading of the chapter: "1 Tides", 17.5 pt in Helvetica-Bold
+the heading of the section: "Tide Tables", 13.71 pt
+the title of the figure: "Figure 1.1 The harbour at low water"
+the listing: 8.55 pt in Courier
+the reference to the figure: "Figure 1.1" in #000000
+the pages: 3, numbered i, ii, 1
+a line of the contents: "1 Tides ... 1"
+a line of the contents: "Tide Tables ... 1"</screen>
+    <para>Drei Dinge in dieser Ausgabe lohnen einen Blick.</para>
+    <itemizedlist>
+      <listitem>
+        <para>Ein Parameter, der aus einem anderen berechnet wird, folgt
+          ihm. <filename>house.dsl</filename> nennt das Papier und zwei
+          Ränder; die Breite des Textes, die
+          <filename>param.dsl</filename> aus dem Papier und den Rändern
+          berechnet, beträgt 112 Millimeter, ohne dass sie erwähnt worden
+          wäre. Dasselbe gilt für die Größe des Textes: Die
+          Überschriften, das Listing und der Abstand der Zeilen sind alle
+          in Schriftgrößen des Textes angegeben und sind mit ihr kleiner
+          geworden.</para>
+      </listitem>
+      <listitem>
+        <para>Eine Länge wird mit ihrer Einheit und ohne Leerzeichen
+          geschrieben: <code>18mm</code>, <code>9.5pt</code>,
+          <code>2em</code>, <code>8.5in</code>. Der Name einer Schrift
+          oder eines Papiers ist eine Zeichenkette zwischen doppelten
+          Anführungszeichen. <code>#t</code> heißt ja und <code>#f</code>
+          heißt nein. Ein Wort mit einem Hochkomma davor, wie
+          <code>'start</code>, ist einer von wenigen festen Werten.</para>
+      </listitem>
+      <listitem>
+        <para><indexterm><primary>Parameter</primary><secondary>falsch geschrieben</secondary></indexterm>Die Satzmaschine meldet nichts zu einem Parameter, den sie
+          nicht kennt. Ein falsch geschriebener Name,
+          <code>%bf-sise%</code>, ist schlicht ein eigener Name, den
+          nichts verwendet, und die Seiten bleiben, wie sie waren. Das
+          Stylesheet neben seinen Seiten sagt es dort, wo es die Datei
+          zeigt (<xref linkend="adapting-pages"/>).</para>
+      </listitem>
+    </itemizedlist>
+    <section xml:id="parameters-once">
+      <title>Für einen Lauf</title>
+      <para><indexterm><primary>Parameter</primary><secondary>für einen Lauf</secondary></indexterm><indexterm><primary>PDF</primary></indexterm>Wird die Satzmaschine von einer Kommandozeile aus gestartet,
+        um in einem Skript ein PDF zu schreiben, kann ein Parameter für
+        diesen einen Lauf mit <option>-V</option> und der Definition
+        angegeben werden. Das Beispiel startet sie für den Hafenführer
+        ohne Angabe, mit einem anderen Papier, für beidseitigen Druck
+        und mit zwei Definitionen:</para>
+      <screen>(nothing given): 210 x 297 mm, the text 10.5 pt, the number of page 1 104.2 mm
+    from the left edge
+-V (define %paper-type% "A5"): 148 x 210 mm, the text 10.5 pt, the number of
+    page 1 73.2 mm from the left edge
+-V (define %two-side% #t): 210 x 297 mm, the text 10.5 pt, the number of page
+    1 183.3 mm from the left edge
+-V (define %paper-type% "A5") -V (define %bf-size% 9pt): 148 x 210 mm, the
+    text 9 pt, the number of page 1 73.3 mm from the left edge</screen>
+      <para>Die Seitenzahl wandert an die Außenkante einer rechten
+        Seite, wenn das Buch beidseitig gedruckt wird. Die Anwendung hat
+        einen einzigen solchen Schalter für eine einzelne Arbeitssitzung,
+        nämlich den, der die Stichwörter dort zeigt, wo sie stehen (<xref
+        linkend="indexing-shown"/>). Für alles andere werden ihre Seiten
+        mit dem Stylesheet des Verzeichnisses gesetzt und mit nichts
+        sonst.</para>
+    </section>
+  </section>
+
+  <section xml:id="parameters-list">
+    <title>Die Parameter</title>
+    <para><indexterm class="startofrange" xml:id="ix.paramlist"><primary>Parameter</primary><secondary>Liste</secondary></indexterm><indexterm zone="param-pages"><primary>Papierformat und Ränder</primary></indexterm><indexterm zone="param-pages"><primary>Kopf- und Fußzeilen</primary></indexterm><indexterm><primary>Ränder</primary><see>Papierformat und Ränder</see></indexterm><indexterm zone="param-type"><primary>Schriften</primary><secondary>Parameter</secondary></indexterm><indexterm zone="param-spacing-and-indents"><primary>Einzüge und Abstände</primary></indexterm><indexterm zone="param-headings-and-titles"><primary>Überschriften</primary><secondary>Parameter</secondary></indexterm><indexterm zone="param-labels-and-numbers"><primary>Nummerierung von Abschnitten und Abbildungen</primary></indexterm><indexterm zone="param-title-pages"><primary>Titelseite</primary></indexterm><indexterm zone="param-contents-and-lists-of-titles"><primary>Inhaltsverzeichnis</primary><secondary>Parameter</secondary></indexterm><indexterm zone="param-formal-objects"><primary>Abbildungen</primary></indexterm><indexterm zone="param-lists"><primary>Listen</primary><secondary>Parameter</secondary></indexterm><indexterm zone="param-listings"><primary>Listings</primary><secondary>Parameter</secondary></indexterm><indexterm zone="param-synopses-and-reference-pages"><primary>Referenzseiten</primary></indexterm><indexterm zone="param-bibliographies-and-glossaries"><primary>Literaturverzeichnisse und Glossare</primary></indexterm><indexterm zone="param-links"><primary>Links</primary><secondary>Parameter</secondary></indexterm><indexterm zone="param-language"><primary>Sprachen</primary></indexterm><indexterm zone="param-pictures"><primary>Bilder</primary></indexterm><indexterm zone="param-what-stays-together"><primary>Seitenumbrüche</primary></indexterm><indexterm zone="param-frames-and-shades"><primary>Rahmen</primary><secondary>und Unterlegungen um Blöcke</secondary></indexterm><indexterm zone="param-formal-objects param-tables"><primary>Tabellen</primary><secondary>Parameter</secondary></indexterm><indexterm zone="param-admonitions"><primary>Anmerkungen und Warnungen</primary></indexterm><indexterm zone="param-what-is-in-a-document-for-whoever-writes-it"><primary>Bemerkungen und Annotationen</primary></indexterm>Was folgt, ist <filename>param.dsl</filename> selbst, Gruppe für
+      Gruppe: der Name eines Parameters, was die Datei über ihn sagt, und
+      die Zeile, die ihn definiert, mit seiner Vorgabe. Um einen zu
+      ändern, kopieren Sie seine Zeile in Ihr eigenes Stylesheet und
+      geben ihm einen anderen Wert.</para>
+    <para>Die Liste ist vollständig. Ein Beispiel liest
+      <filename>param.dsl</filename> dort, wo die Stylesheets liegen, und
+      dieses Kapitel, wie es erzeugt wurde, und meldet, wie viele
+      Parameter die Datei definiert und ob jeder hier seinen Eintrag
+      hat:</para>
+    <screen>param.dsl defines 194 parameters in 21 groups; the chapter lists 194 in 21
+    sections
+defined and not in the chapter: none
+in the chapter and not defined: none
+in the chapter without an index term of its name: none
+defined twice: none
+definitions the chapter does not print as the file has them: none</screen>
+  <section xml:id="param-pages">
+    <title>Seiten</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%paper-type%</code><indexterm><primary><code>%paper-type%</code></primary></indexterm></term>
+        <listitem>
+          <para>Das Papier, angegeben mit seinem Namen: "A3" "A4"
+            "A5" "A6" "B5" "USletter" "USlegal" "USlandscape"
+            "A4landscape".</para>
+          <programlisting language="dsssl">(define %paper-type% "A4")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%page-width%</code><indexterm><primary><code>%page-width%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Breite des Papiers; sie ergibt sich aus dem
+            Namen des Papiers.</para>
+          <programlisting language="dsssl">(define %page-width%
+  (case %paper-type%
+    (("A3") 297mm) (("A4") 210mm) (("A5") 148mm) (("A6") 105mm)
+    (("B5") 176mm) (("USletter") 8.5in) (("USlegal") 8.5in)
+    (("USlandscape") 11in) (("A4landscape") 297mm)
+    (else 210mm)))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%page-height%</code><indexterm><primary><code>%page-height%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Höhe des Papiers; sie ergibt sich aus dem Namen
+            des Papiers.</para>
+          <programlisting language="dsssl">(define %page-height%
+  (case %paper-type%
+    (("A3") 420mm) (("A4") 297mm) (("A5") 210mm) (("A6") 148mm)
+    (("B5") 250mm) (("USletter") 11in) (("USlegal") 14in)
+    (("USlandscape") 8.5in) (("A4landscape") 210mm)
+    (else 297mm)))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%left-margin%</code><indexterm><primary><code>%left-margin%</code></primary></indexterm></term>
+        <listitem>
+          <para>Der linke Rand einer Seite.</para>
+          <programlisting language="dsssl">(define %left-margin% 25mm)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%right-margin%</code><indexterm><primary><code>%right-margin%</code></primary></indexterm></term>
+        <listitem>
+          <para>Der rechte Rand einer Seite.</para>
+          <programlisting language="dsssl">(define %right-margin% 25mm)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%top-margin%</code><indexterm><primary><code>%top-margin%</code></primary></indexterm></term>
+        <listitem>
+          <para>Der Rand über dem Text.</para>
+          <programlisting language="dsssl">(define %top-margin% 25mm)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%bottom-margin%</code><indexterm><primary><code>%bottom-margin%</code></primary></indexterm></term>
+        <listitem>
+          <para>Der Rand unter dem Text.</para>
+          <programlisting language="dsssl">(define %bottom-margin% 28mm)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%header-margin%</code><indexterm><primary><code>%header-margin%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie weit die Kopfzeile einer Seite von der Oberkante
+            des Papiers entfernt steht.</para>
+          <programlisting language="dsssl">(define %header-margin% 14mm)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%footer-margin%</code><indexterm><primary><code>%footer-margin%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie weit die Fußzeile einer Seite von der Unterkante
+            des Papiers entfernt steht.</para>
+          <programlisting language="dsssl">(define %footer-margin% 14mm)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%text-width%</code><indexterm><primary><code>%text-width%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie breit der Text ist: das Papier abzüglich der
+            beiden Ränder.</para>
+          <programlisting language="dsssl">(define %text-width% (- %page-width% (+ %left-margin% %right-margin%)))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%two-side%</code><indexterm><primary><code>%two-side%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wird das Buch auf beide Seiten des Papiers gedruckt?
+            Dann stehen die Kopfzeile und die Seitenzahl an der
+            Außenkante der Seite. (Die Ränder sind auf beiden
+            Seiten gleich.)</para>
+          <programlisting language="dsssl">(define %two-side% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%component-pages%</code><indexterm><primary><code>%component-pages%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat jedes Kapitel, jeder Anhang, jedes Vorwort
+            eigene Seiten? <code>#f</code>: Der Hauptteil eines
+            Buchs ist ein einziger Fluss, ein Kapitel beginnt,
+            wo das vorige endet, und in der Kopfzeile einer
+            Seite steht der Titel des Buchs.</para>
+          <programlisting language="dsssl">(define %component-pages% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%page-numbers-begin-with-text%</code><indexterm><primary><code>%page-numbers-begin-with-text%</code></primary></indexterm></term>
+        <listitem>
+          <para>Beginnen die Seiten des Textes bei 1, während die
+            Seiten vor dem Text mit i, ii, iii nummeriert sind,
+            und wird von Kapitel zu Kapitel weitergezählt?
+            <code>#f</code>: Jede Seite hat die Nummer ihrer
+            Stelle im Buch (5 hinter iv) – für eine
+            Satzmaschine, die nach einer Seitenfolge mit neu
+            begonnener Zählung nicht weiterzählt.</para>
+          <programlisting language="dsssl">(define %page-numbers-begin-with-text% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%page-number-restart%</code><indexterm><primary><code>%page-number-restart%</code></primary></indexterm></term>
+        <listitem>
+          <para>Beginnen die Seiten jedes Kapitels wieder bei 1?
+            (Das gilt für das, was mit 1, 2, 3 nummeriert wird:
+            Ein Vorwort setzt die Zählung der Seiten davor
+            fort.)</para>
+          <programlisting language="dsssl">(define %page-number-restart% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%article-page-number-restart%</code><indexterm><primary><code>%article-page-number-restart%</code></primary></indexterm></term>
+        <listitem>
+          <para>Beginnen die Seiten jedes Artikels eines Buchs
+            wieder bei 1?</para>
+          <programlisting language="dsssl">(define %article-page-number-restart% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%page-n-columns%</code><indexterm><primary><code>%page-n-columns%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie viele Spalten der Text einer Seite hat.</para>
+          <programlisting language="dsssl">(define %page-n-columns% 1)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%titlepage-n-columns%</code><indexterm><primary><code>%titlepage-n-columns%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie viele Spalten eine Titelseite hat.</para>
+          <programlisting language="dsssl">(define %titlepage-n-columns% 1)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%page-column-sep%</code><indexterm><primary><code>%page-column-sep%</code></primary></indexterm></term>
+        <listitem>
+          <para>Der Abstand zwischen zwei Spalten.</para>
+          <programlisting language="dsssl">(define %page-column-sep% 0.5in)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%page-balance-columns?%</code><indexterm><primary><code>%page-balance-columns?%</code></primary></indexterm></term>
+        <listitem>
+          <para>Sind die Spalten der letzten Seite eines Kapitels
+            gleich hoch? (Ein Stichwortverzeichnis hat dafür
+            einen eigenen Parameter:
+            <code>%index-balance-columns%</code>.)</para>
+          <programlisting language="dsssl">(define %page-balance-columns?% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%chap-app-running-heads%</code><indexterm><primary><code>%chap-app-running-heads%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht der Titel des Kapitels in der Kopfzeile seiner
+            Seiten, von der zweiten an?</para>
+          <programlisting language="dsssl">(define %chap-app-running-heads% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%chap-app-running-head-autolabel%</code><indexterm><primary><code>%chap-app-running-head-autolabel%</code></primary></indexterm></term>
+        <listitem>
+          <para>Nennt diese Kopfzeile die Nummer des Kapitels vor
+            seinem Titel („Kapitel 3. Tides“)?</para>
+          <programlisting language="dsssl">(define %chap-app-running-head-autolabel% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-type">
+    <title>Schrift</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%body-font-family%</code><indexterm><primary><code>%body-font-family%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Schriftfamilie des Textes.</para>
+          <programlisting language="dsssl">(define %body-font-family% "Times New Roman")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%title-font-family%</code><indexterm><primary><code>%title-font-family%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Schriftfamilie der Überschriften und Titel.</para>
+          <programlisting language="dsssl">(define %title-font-family% "Helvetica")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%mono-font-family%</code><indexterm><primary><code>%mono-font-family%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Schriftfamilie der Listings und all dessen, was
+            ein Computer ausgibt oder was ihm eingegeben wird.</para>
+          <programlisting language="dsssl">(define %mono-font-family% "Courier New")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%admon-font-family%</code><indexterm><primary><code>%admon-font-family%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Schriftfamilie des Wortes über einem Merkkasten
+            und seines Titels.</para>
+          <programlisting language="dsssl">(define %admon-font-family% %title-font-family%)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%guilabel-font-family%</code><indexterm><primary><code>%guilabel-font-family%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Schriftfamilie dessen, was auf einem Bildschirm
+            steht: Beschriftungen, Schaltflächen, Menüs.</para>
+          <programlisting language="dsssl">(define %guilabel-font-family% %title-font-family%)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%refentry-name-font-family%</code><indexterm><primary><code>%refentry-name-font-family%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Schriftfamilie der Namen einer Referenzseite.</para>
+          <programlisting language="dsssl">(define %refentry-name-font-family% %mono-font-family%)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%math-font-family%</code><indexterm><primary><code>%math-font-family%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Schriftfamilie der Mathematik, die aus MathML
+            gesetzt wird.</para>
+          <programlisting language="dsssl">(define %math-font-family% "Latin Modern Math")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%visual-acuity%</code><indexterm><primary><code>%visual-acuity%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie gut die Augen des Lesers sind: "tiny" "normal"
+            "presbyopic" "large-type". Daraus ergibt sich die
+            Schriftgröße des Textes.</para>
+          <programlisting language="dsssl">(define %visual-acuity% "normal")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%bf-size%</code><indexterm><primary><code>%bf-size%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Schriftgröße des Textes.</para>
+          <programlisting language="dsssl">(define %bf-size%
+  (case %visual-acuity%
+    (("tiny") 8pt)
+    (("normal") 10.5pt)
+    (("presbyopic") 12pt)
+    (("large-type") 24pt)
+    (else 10.5pt)))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%line-spacing-factor%</code><indexterm><primary><code>%line-spacing-factor%</code></primary></indexterm></term>
+        <listitem>
+          <para>Der Abstand von Zeile zu Zeile, als Faktor der
+            Schriftgröße.</para>
+          <programlisting language="dsssl">(define %line-spacing-factor% 1.3)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%min-leading%</code><indexterm><primary><code>%min-leading%</code></primary></indexterm></term>
+        <listitem>
+          <para>Der kleinste Abstand zwischen zwei Zeilen;
+            <code>#f</code>, wenn keiner verlangt wird.</para>
+          <programlisting language="dsssl">(define %min-leading% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%hsize-bump-factor%</code><indexterm><primary><code>%hsize-bump-factor%</code></primary></indexterm></term>
+        <listitem>
+          <para>Um diesen Faktor ist jede Überschriftenebene größer
+            als die Ebene darunter.</para>
+          <programlisting language="dsssl">(define %hsize-bump-factor% 1.13)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%smaller-size-factor%</code><indexterm><primary><code>%smaller-size-factor%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Schriftgröße dessen, was kleiner gesetzt wird –
+            ein Merkkasten, ein rechtlicher Hinweis – als Faktor
+            der Schriftgröße des Textes.</para>
+          <programlisting language="dsssl">(define %smaller-size-factor% 0.9)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%footnote-size-factor%</code><indexterm><primary><code>%footnote-size-factor%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Schriftgröße einer Fußnote, als Faktor der
+            Schriftgröße des Textes.</para>
+          <programlisting language="dsssl">(define %footnote-size-factor% 0.9)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%verbatim-size-factor%</code><indexterm><primary><code>%verbatim-size-factor%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Schriftgröße eines Listings und von
+            Schreibmaschinenschrift in einer Zeile, als Faktor
+            der Schriftgröße des Textes ringsum.
+            <code>#f</code>: Ein Listing ist so groß, wie seine
+            Spalten es erlauben
+            (<code>%verbatim-default-width%</code>).</para>
+          <programlisting language="dsssl">(define %verbatim-size-factor% 0.9)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%ss-size-factor%</code><indexterm><primary><code>%ss-size-factor%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Schriftgröße eines tief- oder hochgestellten
+            Zeichens, als Faktor der Schriftgröße seiner Zeile.</para>
+          <programlisting language="dsssl">(define %ss-size-factor% 0.7)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%ss-shift-factor%</code><indexterm><primary><code>%ss-shift-factor%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie weit ein tief- oder hochgestelltes Zeichen von
+            der Zeile weg verschoben wird, als Faktor seiner
+            Schriftgröße.</para>
+          <programlisting language="dsssl">(define %ss-shift-factor% 0.35)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%default-quadding%</code><indexterm><primary><code>%default-quadding%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie die Zeilen eines Absatzes gesetzt werden:
+            <code>'start</code> (linksbündiger Flattersatz)
+            <code>'justify</code> <code>'center</code>
+            <code>'end</code>.</para>
+          <programlisting language="dsssl">(define %default-quadding% 'start)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%hyphenation%</code><indexterm><primary><code>%hyphenation%</code></primary></indexterm></term>
+        <listitem>
+          <para>Werden Wörter am Ende einer Zeile getrennt? Getrennt
+            wird nach den Trennmustern der Sprache, die ein
+            Element nennt (xml:lang); die Satzmaschine liest sie
+            aus den Verzeichnissen, die in DAZZLE_HYPHENATION
+            genannt sind. Die Wörter einer Sprache, für die sie
+            keine Trennmuster findet, bleiben ganz.</para>
+          <programlisting language="dsssl">(define %hyphenation% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%name-wrap%</code><indexterm><primary><code>%name-wrap%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wird ein langer Name in einer Textzeile – was in
+            Schreibmaschinenschrift gesetzt wird: eine Datei,
+            eine Option, eine Funktion, ein Parameter; ein
+            Befehl; eine ausgeschriebene Adresse – an seinen
+            eigenen Stellen umbrochen, ohne dass etwas
+            eingeschoben wird, und wird es gekennzeichnet, wenn
+            eine Zeile an einer anderen Stelle in ihm endet?
+            <code>#f</code>: Ein Name ist ein Wort wie jedes
+            andere – er geht als Ganzes in die nächste Zeile,
+            und einer, der breiter ist als seine Zeile, wird
+            stillschweigend dort umbrochen, wo die Zeile endet.
+            (Ein Listing hat seinen eigenen Schalter,
+            <code>%verbatim-wrap%</code>.)</para>
+          <programlisting language="dsssl">(define %name-wrap% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%name-wrap-after%</code><indexterm><primary><code>%name-wrap-after%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Zeichen eines Namens, hinter denen eine Zeile
+            enden darf. Es wird nichts eingeschoben: Ein
+            Trennstrich, der in einen Namen eingeschoben wird,
+            würde als eines seiner Zeichen gelesen. "": keine.</para>
+          <programlisting language="dsssl">(define %name-wrap-after% "-_/:")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%name-wrap-before%</code><indexterm><primary><code>%name-wrap-before%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Zeichen eines Namens, vor denen eine Zeile enden
+            darf: Ein Punkt am Ende einer Zeile würde als
+            Satzende gelesen. "": keine.</para>
+          <programlisting language="dsssl">(define %name-wrap-before% ".")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%name-wrap-min%</code><indexterm><primary><code>%name-wrap-min%</code></primary></indexterm></term>
+        <listitem>
+          <para>So viele Buchstaben oder Ziffern eines Namens stehen
+            mindestens vor einer solchen Stelle und so viele
+            dahinter: Ein kurzer Name ("book.xml", "dazy.dsl",
+            "-t") wird nie umbrochen und geht als Ganzes in die
+            nächste Zeile.</para>
+          <programlisting language="dsssl">(define %name-wrap-min% 5)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%name-keep-blanks%</code><indexterm><primary><code>%name-keep-blanks%</code></primary></indexterm></term>
+        <listitem>
+          <para>Bleibt eine Option, die mit ihrem Argument
+            geschrieben ist ("-t pdf"), in einer Zeile, und
+            ebenso ein Befehl, der ein Leerzeichen enthält? Dann
+            endet keine Zeile an einem Leerzeichen einer Option
+            oder eines Befehls, außer wenn das Ganze breiter ist
+            als seine Zeile. Die HTML-Seiten tun das. Die
+            gedruckte Seite verlangt es von der Satzmaschine
+            (inhibit-line-breaks?:): Ein dazzle vom 2026-12-25,
+            das für einen Tastendruck eine einzelne Seitenfolge
+            umbricht, tut es; ein älteres nimmt das Merkmal an
+            und tut nichts – dort kann eine Zeile weiterhin an
+            einem solchen Leerzeichen enden.</para>
+          <programlisting language="dsssl">(define %name-keep-blanks% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%name-wrap-char%</code><indexterm><primary><code>%name-wrap-char%</code></primary></indexterm></term>
+        <listitem>
+          <para>Das Zeichen am Ende einer Zeile, die zwangsweise in
+            einem Namen endet – der Name ist breiter als seine
+            Zeile und hat dort keine Stelle, an der eine Zeile
+            enden darf –: Es zeigt an, dass der Name in der
+            nächsten Zeile weitergeht. Das Nicht-Zeichen, wie in
+            einem Listing (<code>%verbatim-wrap-char%</code>).
+            <code>#f</code>: kein Zeichen.</para>
+          <programlisting language="dsssl">(define %name-wrap-char% #\U-00AC)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-spacing-and-indents">
+    <title>Abstände und Einzüge</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%para-sep%</code><indexterm><primary><code>%para-sep%</code></primary></indexterm></term>
+        <listitem>
+          <para>Der Abstand zwischen zwei Absätzen.</para>
+          <programlisting language="dsssl">(define %para-sep% (/ %bf-size% 2))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%block-sep%</code><indexterm><primary><code>%block-sep%</code></primary></indexterm></term>
+        <listitem>
+          <para>Der Abstand um einen Block: eine Liste, eine
+            Tabelle, eine Abbildung, ein Listing.</para>
+          <programlisting language="dsssl">(define %block-sep% %bf-size%)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%para-indent%</code><indexterm><primary><code>%para-indent%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie weit die erste Zeile eines Absatzes eingezogen
+            wird.</para>
+          <programlisting language="dsssl">(define %para-indent% 0pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%para-indent-firstpara%</code><indexterm><primary><code>%para-indent-firstpara%</code></primary></indexterm></term>
+        <listitem>
+          <para>Dasselbe für einen Absatz, der am Anfang dessen
+            steht, was ihn enthält.</para>
+          <programlisting language="dsssl">(define %para-indent-firstpara% 0pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%body-start-indent%</code><indexterm><primary><code>%body-start-indent%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie weit der Text gegenüber dem linken Rand
+            eingezogen ist (Überschriften beginnen am Rand).</para>
+          <programlisting language="dsssl">(define %body-start-indent% 0pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%blockquote-start-indent%</code><indexterm><primary><code>%blockquote-start-indent%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie weit ein Zitat links eingezogen ist.</para>
+          <programlisting language="dsssl">(define %blockquote-start-indent% 2em)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%blockquote-end-indent%</code><indexterm><primary><code>%blockquote-end-indent%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie weit ein Zitat rechts eingezogen ist.</para>
+          <programlisting language="dsssl">(define %blockquote-end-indent% 2em)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%epigraph-start-indent%</code><indexterm><primary><code>%epigraph-start-indent%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie weit ein Motto links eingezogen ist.</para>
+          <programlisting language="dsssl">(define %epigraph-start-indent% (* %text-width% 0.55))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%epigraph-end-indent%</code><indexterm><primary><code>%epigraph-end-indent%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie weit ein Motto rechts eingezogen ist.</para>
+          <programlisting language="dsssl">(define %epigraph-end-indent% 0pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%list-indent%</code><indexterm><primary><code>%list-indent%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie weit der Text eines Listenpunkts gegenüber
+            seinem Zeichen eingezogen ist.</para>
+          <programlisting language="dsssl">(define %list-indent% 1.6em)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%term-indent%</code><indexterm><primary><code>%term-indent%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie weit die Erklärung eines Begriffs unter dem
+            Begriff eingezogen ist.</para>
+          <programlisting language="dsssl">(define %term-indent% 2em)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%admon-indent%</code><indexterm><primary><code>%admon-indent%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie weit ein Merkkasten und eine Annotation
+            eingezogen sind.</para>
+          <programlisting language="dsssl">(define %admon-indent% 1.6em)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-headings-and-titles">
+    <title>Überschriften und Titel</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%head-before-factor%</code><indexterm><primary><code>%head-before-factor%</code></primary></indexterm></term>
+        <listitem>
+          <para>Der Abstand über einer Überschrift, als Faktor ihrer
+            Schriftgröße.</para>
+          <programlisting language="dsssl">(define %head-before-factor% 0.9)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%head-after-factor%</code><indexterm><primary><code>%head-after-factor%</code></primary></indexterm></term>
+        <listitem>
+          <para>Der Abstand unter einer Überschrift, als Faktor
+            ihrer Schriftgröße.</para>
+          <programlisting language="dsssl">(define %head-after-factor% 0.45)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%division-title-quadding%</code><indexterm><primary><code>%division-title-quadding%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wo der Titel einer Reihe, eines Buchs, eines Teils
+            auf seiner Titelseite steht: <code>'start</code>
+            <code>'center</code> <code>'end</code>.</para>
+          <programlisting language="dsssl">(define %division-title-quadding% 'center)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%division-subtitle-quadding%</code><indexterm><primary><code>%division-subtitle-quadding%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wo ihr Untertitel steht.</para>
+          <programlisting language="dsssl">(define %division-subtitle-quadding% 'center)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%component-title-quadding%</code><indexterm><primary><code>%component-title-quadding%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wo der Titel eines Kapitels, eines Anhangs, eines
+            Vorworts steht.</para>
+          <programlisting language="dsssl">(define %component-title-quadding% 'start)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%component-subtitle-quadding%</code><indexterm><primary><code>%component-subtitle-quadding%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wo ihr Untertitel steht.</para>
+          <programlisting language="dsssl">(define %component-subtitle-quadding% 'start)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%article-title-quadding%</code><indexterm><primary><code>%article-title-quadding%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wo der Titel eines Artikels steht.</para>
+          <programlisting language="dsssl">(define %article-title-quadding% 'center)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%article-subtitle-quadding%</code><indexterm><primary><code>%article-subtitle-quadding%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wo sein Untertitel steht.</para>
+          <programlisting language="dsssl">(define %article-subtitle-quadding% 'center)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%section-title-quadding%</code><indexterm><primary><code>%section-title-quadding%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wo die Überschrift eines Abschnitts steht.</para>
+          <programlisting language="dsssl">(define %section-title-quadding% 'start)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%section-subtitle-quadding%</code><indexterm><primary><code>%section-subtitle-quadding%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wo sein Untertitel steht.</para>
+          <programlisting language="dsssl">(define %section-subtitle-quadding% 'start)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%formal-object-title-font-weight%</code><indexterm><primary><code>%formal-object-title-font-weight%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Schriftstärke des Titels einer Abbildung, eines
+            Beispiels, einer Gleichung: <code>'bold</code>
+            <code>'medium</code>.</para>
+          <programlisting language="dsssl">(define %formal-object-title-font-weight% 'bold)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%table-title-font-weight%</code><indexterm><primary><code>%table-title-font-weight%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Schriftstärke des Titels einer Tabelle.</para>
+          <programlisting language="dsssl">(define %table-title-font-weight% 'bold)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%default-title-end-punct%</code><indexterm><primary><code>%default-title-end-punct%</code></primary></indexterm></term>
+        <listitem>
+          <para>Was hinter einem Titel steht, der in seinen Absatz
+            übergeht (ein formalpara), wenn der Titel nicht
+            selbst mit einem Satzzeichen endet.</para>
+          <programlisting language="dsssl">(define %default-title-end-punct% ".")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%content-title-end-punct%</code><indexterm><primary><code>%content-title-end-punct%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Zeichen, mit denen ein solcher Titel enden kann,
+            ohne dass etwas hinter ihn gestellt wird.</para>
+          <programlisting language="dsssl">(define %content-title-end-punct% '(#\. #\! #\? #\:))</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-labels-and-numbers">
+    <title>Beschriftungen und Nummern</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%chapter-autolabel%</code><indexterm><primary><code>%chapter-autolabel%</code></primary></indexterm></term>
+        <listitem>
+          <para>Haben Kapitel und Anhänge ihre Nummer („Kapitel 3“,
+            „Anhang B“)?</para>
+          <programlisting language="dsssl">(define %chapter-autolabel% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%section-autolabel%</code><indexterm><primary><code>%section-autolabel%</code></primary></indexterm></term>
+        <listitem>
+          <para>Haben Abschnitte ihre Nummer („3.2“)?</para>
+          <programlisting language="dsssl">(define %section-autolabel% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%label-preface-sections%</code><indexterm><primary><code>%label-preface-sections%</code></primary></indexterm></term>
+        <listitem>
+          <para>Sind die Abschnitte eines Vorworts nummeriert?</para>
+          <programlisting language="dsssl">(define %label-preface-sections% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%component-label-with-name%</code><indexterm><primary><code>%component-label-with-name%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht in der Beschriftung eines Kapitels und eines
+            Anhangs auch, worum es sich handelt („Kapitel 3“)?
+            <code>#f</code>: nur die Nummer („3“).</para>
+          <programlisting language="dsssl">(define %component-label-with-name% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%label-title-sep%</code><indexterm><primary><code>%label-title-sep%</code></primary></indexterm></term>
+        <listitem>
+          <para>Was zwischen einer Beschriftung und ihrem Titel
+            steht.</para>
+          <programlisting language="dsssl">(define %label-title-sep% ". ")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%formal-number-by-component%</code><indexterm><primary><code>%formal-number-by-component%</code></primary></indexterm></term>
+        <listitem>
+          <para>Werden Abbildungen, Tabellen, Beispiele und
+            Gleichungen innerhalb ihres Kapitels nummeriert
+            („3.2“)? <code>#f</code>: durch das ganze Dokument
+            („17“).</para>
+          <programlisting language="dsssl">(define %formal-number-by-component% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%formal-number-sep%</code><indexterm><primary><code>%formal-number-sep%</code></primary></indexterm></term>
+        <listitem>
+          <para>Was zwischen der Nummer des Kapitels und der Nummer
+            der Abbildung steht.</para>
+          <programlisting language="dsssl">(define %formal-number-sep% ".")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%equation-autolabel%</code><indexterm><primary><code>%equation-autolabel%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat eine Gleichung ohne Titel ihre Nummer rechts?</para>
+          <programlisting language="dsssl">(define %equation-autolabel% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%footnote-number-restarts%</code><indexterm><primary><code>%footnote-number-restarts%</code></primary></indexterm></term>
+        <listitem>
+          <para>Beginnen die Fußnoten in jedem Kapitel bei 1?</para>
+          <programlisting language="dsssl">(define %footnote-number-restarts% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>bop-footnotes</code><indexterm><primary><code>bop-footnotes</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht eine Fußnote am Fuß der Seite, auf der sie
+            aufgerufen wird? <code>#f</code>: hinter ihrem
+            Kapitel, bei den Anmerkungen.</para>
+          <programlisting language="dsssl">(define bop-footnotes #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%footnote-ulinks%</code><indexterm><primary><code>%footnote-ulinks%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wird die Adresse eines Links in einer Fußnote
+            genannt, wenn der Link einen Text hat, der nicht die
+            Adresse ist? (Nur mit Fußnoten am Fuß der Seite.)</para>
+          <programlisting language="dsssl">(define %footnote-ulinks% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%qanda-inherit-numeration%</code><indexterm><primary><code>%qanda-inherit-numeration%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat eine nummerierte Frage die Nummer ihres
+            Abschnitts vor ihrer eigenen („3.2.1“)?</para>
+          <programlisting language="dsssl">(define %qanda-inherit-numeration% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%default-simplesect-level%</code><indexterm><primary><code>%default-simplesect-level%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Überschriftenebene, die ein simplesect hat, wenn
+            es in keinem Abschnitt steht.</para>
+          <programlisting language="dsssl">(define %default-simplesect-level% 4)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-a-set-of-books">
+    <title>Eine Reihe von Büchern</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%set-book%</code><indexterm><primary><code>%set-book%</code></primary></indexterm></term>
+        <listitem>
+          <para>Das Buch einer Reihe, das gesetzt wird, angegeben
+            mit seiner xml:id – seine Titelseite, sein
+            Inhaltsverzeichnis, seine Seiten und nichts von der
+            Reihe oder von ihren anderen Büchern. So ergibt ein
+            Dokument eine Datei für jedes seiner Bücher, jede in
+            einem eigenen Lauf (-V '<code>(define %set-book%
+            "guide")</code>'), nummeriert wie in der Reihe. Ein
+            Verweis, der in ein anderes Buch führt, ist dann
+            Text und kein Link, und er nennt das Buch
+            (<code>%xref-other-book%</code>). Bei einer ID, die
+            kein Buch hat, hält die Satzmaschine an. Nur für die
+            gedruckten Seiten: Die HTML-Seiten sind die der
+            ganzen Reihe. <code>#f</code>: die Reihe, Buch
+            hinter Buch.</para>
+          <programlisting language="dsssl">(define %set-book% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%xref-other-book%</code><indexterm><primary><code>%xref-other-book%</code></primary></indexterm></term>
+        <listitem>
+          <para>Nennt ein Verweis, der in ein ANDERES Buch einer
+            Reihe führt, das Buch und hinter einer Nummer auch
+            den Titel – „Kapitel 2, ‚Tides‘, im Buch The Coast“,
+            während er im eigenen Buch „Kapitel 2“ sagt? Jedes
+            Buch einer Reihe hat sein Kapitel 1, und wer eines
+            liest, hat das andere als andere Datei oder als
+            anderen Band vor sich. Die Wörter sind die der
+            Sprache ("xref-other-book"). <code>#f</code>: Ein
+            Verweis sagt, was er im eigenen Buch sagt.</para>
+          <programlisting language="dsssl">(define %xref-other-book% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-title-pages">
+    <title>Titelseiten</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%generate-set-titlepage%</code><indexterm><primary><code>%generate-set-titlepage%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat eine Reihe eine Titelseite?</para>
+          <programlisting language="dsssl">(define %generate-set-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-book-titlepage%</code><indexterm><primary><code>%generate-book-titlepage%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat ein Buch eine Titelseite?</para>
+          <programlisting language="dsssl">(define %generate-book-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-part-titlepage%</code><indexterm><primary><code>%generate-part-titlepage%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat ein Teil eine Titelseite?</para>
+          <programlisting language="dsssl">(define %generate-part-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-reference-titlepage%</code><indexterm><primary><code>%generate-reference-titlepage%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat eine Referenz eine Titelseite?</para>
+          <programlisting language="dsssl">(define %generate-reference-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-article-titlepage%</code><indexterm><primary><code>%generate-article-titlepage%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat ein Artikel seinen Titel, seine Autoren und
+            seine Zusammenfassung an seinem Anfang?</para>
+          <programlisting language="dsssl">(define %generate-article-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-article-titlepage-on-separate-page%</code><indexterm><primary><code>%generate-article-titlepage-on-separate-page%</code></primary></indexterm></term>
+        <listitem>
+          <para>Stehen sie auf einer eigenen Seite?</para>
+          <programlisting language="dsssl">(define %generate-article-titlepage-on-separate-page% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-partintro-on-titlepage%</code><indexterm><primary><code>%generate-partintro-on-titlepage%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht die Einleitung eines Teils (partintro) auf
+            seiner Titelseite? <code>#f</code>: auf der Seite
+            dahinter.</para>
+          <programlisting language="dsssl">(define %generate-partintro-on-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%titlepage-in-info-order%</code><indexterm><primary><code>%titlepage-in-info-order%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wird eine Titelseite in der Reihenfolge des
+            Dokuments gesetzt? <code>#f</code>: in der
+            Reihenfolge der Listen, die nennen, was auf ihr
+            steht (titlepage.dsl).</para>
+          <programlisting language="dsssl">(define %titlepage-in-info-order% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%titlepage-shows-rest%</code><indexterm><primary><code>%titlepage-shows-rest%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wird das, was ein info enthält und keine Liste einer
+            Titelseite nennt, auf die Rückseite der Titelseite
+            gesetzt? <code>#f</code>: Nur was die Listen nennen,
+            steht auf einer Seite.</para>
+          <programlisting language="dsssl">(define %titlepage-shows-rest% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%author-othername-in-middle%</code><indexterm><primary><code>%author-othername-in-middle%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht der mittlere Name einer Person zwischen dem
+            Vornamen und dem Nachnamen? <code>#f</code>: hinter
+            dem Nachnamen.</para>
+          <programlisting language="dsssl">(define %author-othername-in-middle% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%honorific-punctuation%</code><indexterm><primary><code>%honorific-punctuation%</code></primary></indexterm></term>
+        <listitem>
+          <para>Was hinter einem Namenszusatz („Dr“) steht, wenn er
+            selbst keinen Punkt hat.</para>
+          <programlisting language="dsssl">(define %honorific-punctuation% ".")</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-contents-and-lists-of-titles">
+    <title>Inhaltsverzeichnis und Verzeichnisse der Titel</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%generate-set-toc%</code><indexterm><primary><code>%generate-set-toc%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat eine Reihe ein Inhaltsverzeichnis?</para>
+          <programlisting language="dsssl">(define %generate-set-toc% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-book-toc%</code><indexterm><primary><code>%generate-book-toc%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat ein Buch ein Inhaltsverzeichnis?</para>
+          <programlisting language="dsssl">(define %generate-book-toc% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-part-toc%</code><indexterm><primary><code>%generate-part-toc%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat ein Teil ein Inhaltsverzeichnis?</para>
+          <programlisting language="dsssl">(define %generate-part-toc% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-part-toc-on-titlepage%</code><indexterm><primary><code>%generate-part-toc-on-titlepage%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht es auf der Titelseite des Teils?
+            <code>#f</code>: auf der Seite dahinter.</para>
+          <programlisting language="dsssl">(define %generate-part-toc-on-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-reference-toc%</code><indexterm><primary><code>%generate-reference-toc%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat eine Referenz ein Inhaltsverzeichnis?</para>
+          <programlisting language="dsssl">(define %generate-reference-toc% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-reference-toc-on-titlepage%</code><indexterm><primary><code>%generate-reference-toc-on-titlepage%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht es auf der Titelseite der Referenz?</para>
+          <programlisting language="dsssl">(define %generate-reference-toc-on-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-article-toc%</code><indexterm><primary><code>%generate-article-toc%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat ein Artikel ein Inhaltsverzeichnis?</para>
+          <programlisting language="dsssl">(define %generate-article-toc% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-article-toc-on-titlepage%</code><indexterm><primary><code>%generate-article-toc-on-titlepage%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht es unter dem Titel des Artikels?
+            <code>#f</code>: auf einer eigenen Seite.</para>
+          <programlisting language="dsssl">(define %generate-article-toc-on-titlepage% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%toc-section-depth%</code><indexterm><primary><code>%toc-section-depth%</code></primary></indexterm></term>
+        <listitem>
+          <para>Bis zu welcher Tiefe Abschnitte eine Zeile im
+            Inhaltsverzeichnis haben.</para>
+          <programlisting language="dsssl">(define %toc-section-depth% 2)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-book-lot-list%</code><indexterm><primary><code>%generate-book-lot-list%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Verzeichnisse der Titel, die ein Buch hinter
+            seinem Inhaltsverzeichnis hat: Namen aus "figure"
+            "table" "example" "equation", in dieser Reihenfolge.</para>
+          <programlisting language="dsssl">(define %generate-book-lot-list% '())</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%generate-heading-level%</code><indexterm><primary><code>%generate-heading-level%</code></primary></indexterm></term>
+        <listitem>
+          <para>Werden der Satzmaschine die Überschriften mit ihrer
+            Ebene mitgeteilt, für die Gliederung des PDF?</para>
+          <programlisting language="dsssl">(define %generate-heading-level% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-formal-objects">
+    <title>Formale Objekte</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%figure-title-after%</code><indexterm><primary><code>%figure-title-after%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht der Titel einer Abbildung unter ihr?
+            <code>#f</code>: über ihr, wo das Dokument ihn hat.</para>
+          <programlisting language="dsssl">(define %figure-title-after% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%table-title-after%</code><indexterm><primary><code>%table-title-after%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht der Titel einer Tabelle unter ihr?</para>
+          <programlisting language="dsssl">(define %table-title-after% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%example-title-after%</code><indexterm><primary><code>%example-title-after%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht der Titel eines Beispiels unter ihm?</para>
+          <programlisting language="dsssl">(define %example-title-after% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%figure-rules%</code><indexterm><primary><code>%figure-rules%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht eine Linie über und unter einer Abbildung?</para>
+          <programlisting language="dsssl">(define %figure-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%table-rules%</code><indexterm><primary><code>%table-rules%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht eine Linie über und unter einer Tabelle?</para>
+          <programlisting language="dsssl">(define %table-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%example-rules%</code><indexterm><primary><code>%example-rules%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht eine Linie über und unter einem Beispiel?</para>
+          <programlisting language="dsssl">(define %example-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%equation-rules%</code><indexterm><primary><code>%equation-rules%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht eine Linie über und unter einer Gleichung?</para>
+          <programlisting language="dsssl">(define %equation-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%informalfigure-rules%</code><indexterm><primary><code>%informalfigure-rules%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht eine Linie über und unter einer Abbildung ohne
+            Titel?</para>
+          <programlisting language="dsssl">(define %informalfigure-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%informaltable-rules%</code><indexterm><primary><code>%informaltable-rules%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht eine Linie über und unter einer Tabelle ohne
+            Titel?</para>
+          <programlisting language="dsssl">(define %informaltable-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%informalexample-rules%</code><indexterm><primary><code>%informalexample-rules%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht eine Linie über und unter einem Beispiel ohne
+            Titel?</para>
+          <programlisting language="dsssl">(define %informalexample-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%informalequation-rules%</code><indexterm><primary><code>%informalequation-rules%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht eine Linie über und unter einer Gleichung ohne
+            Titel?</para>
+          <programlisting language="dsssl">(define %informalequation-rules% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%object-rule-thickness%</code><indexterm><primary><code>%object-rule-thickness%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie dick diese Linien sind.</para>
+          <programlisting language="dsssl">(define %object-rule-thickness% 0.5pt)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-lists">
+    <title>Listen</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%simplelist-column-width%</code><indexterm><primary><code>%simplelist-column-width%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie breit die Spalten einer einfachen Liste sind,
+            die als Tabelle gesetzt wird; <code>#f</code>: Sie
+            teilen sich die Breite des Textes.</para>
+          <programlisting language="dsssl">(define %simplelist-column-width% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%may-format-variablelist-as-table%</code><indexterm><primary><code>%may-format-variablelist-as-table%</code></primary></indexterm></term>
+        <listitem>
+          <para>Darf eine Liste von Begriffen als Tabelle gesetzt
+            werden, die Begriffe in der ersten Spalte? Dann wird
+            diejenige Liste so gesetzt, die angibt, wie lang
+            ihre Begriffe sind (termlength).</para>
+          <programlisting language="dsssl">(define %may-format-variablelist-as-table% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%always-format-variablelist-as-table%</code><indexterm><primary><code>%always-format-variablelist-as-table%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wird jede Liste von Begriffen als Tabelle gesetzt?</para>
+          <programlisting language="dsssl">(define %always-format-variablelist-as-table% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%default-variablelist-termlength%</code><indexterm><primary><code>%default-variablelist-termlength%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie breit die Spalte der Begriffe ist, wenn die
+            Liste es nicht angibt: in Zeichen.</para>
+          <programlisting language="dsssl">(define %default-variablelist-termlength% 20)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-listings">
+    <title>Listings</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%verbatim-default-width%</code><indexterm><primary><code>%verbatim-default-width%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Zahl der Zeichen, für die eine Zeile eines
+            Listings Raum hat, wenn das Listing seine Breite
+            angibt oder wenn <code>%verbatim-size-factor%</code>
+            <code>#f</code> ist: Die Schriftgröße wird so
+            gewählt, dass sie hineinpassen.</para>
+          <programlisting language="dsssl">(define %verbatim-default-width% 80)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%verbatim-wrap%</code><indexterm><primary><code>%verbatim-wrap%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wird eine Zeile eines Listings, die länger ist, als
+            der Text breit ist, dort umbrochen, wo der Text
+            endet, und geht sie in der nächsten Zeile weiter?
+            <code>#f</code>: Sie läuft über den Rand hinaus, und
+            das Listing wird über seine Schriftgröße
+            (<code>%verbatim-size-factor%</code>) oder seine
+            Breite (<code>%verbatim-default-width%</code>)
+            passend gemacht.</para>
+          <programlisting language="dsssl">(define %verbatim-wrap% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%verbatim-wrap-char%</code><indexterm><primary><code>%verbatim-wrap-char%</code></primary></indexterm></term>
+        <listitem>
+          <para>Das Zeichen am Ende einer Zeile eines Listings, die
+            dort umbrochen wurde: Es zeigt an, dass die nächste
+            Zeile dieselbe Zeile fortsetzt. Ein Nicht-Zeichen,
+            das jede Schrift hat und das keine Sprache eines
+            Listings schreibt; #\\ ist das Zeichen, das eine
+            Shell dafür nimmt, #\U-21A9 ein Pfeil, der umkehrt
+            (die Satzmaschine sucht eine Schrift, die ihn hat).
+            <code>#f</code>: kein Zeichen.</para>
+          <programlisting language="dsssl">(define %verbatim-wrap-char% #\U-00AC)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%verbatim-wrap-indent%</code><indexterm><primary><code>%verbatim-wrap-indent%</code></primary></indexterm></term>
+        <listitem>
+          <para>Der Rest einer umbrochenen Zeile ist um die Breite
+            von so vielen Zeichen des Listings eingezogen.
+            <code>#f</code>: Er beginnt, wo die Zeilen beginnen.</para>
+          <programlisting language="dsssl">(define %verbatim-wrap-indent% 2)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%verbatim-keep-lines%</code><indexterm><primary><code>%verbatim-keep-lines%</code></primary></indexterm></term>
+        <listitem>
+          <para>Ein Listing mit höchstens so vielen Zeilen steht auf
+            EINER Seite – fasst der Rest einer Seite es nicht,
+            beginnt es auf der nächsten –, wie auch immer ein
+            längeres geteilt wird. <code>#f</code>: Keines wird
+            wegen seiner Länge zusammengehalten;
+            <code>%verbatim-min-lines%</code> bestimmt, wie ein
+            Listing geteilt wird, und hält die kürzesten
+            zusammen. (Je größer die Zahl, desto mehr Raum
+            bleibt am Fuß der Seiten frei.)</para>
+          <programlisting language="dsssl">(define %verbatim-keep-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%number-programlisting-lines%</code><indexterm><primary><code>%number-programlisting-lines%</code></primary></indexterm></term>
+        <listitem>
+          <para>Haben die Zeilen jedes Programmlistings ihre
+            Nummern? (Ein einzelnes Listing verlangt seine
+            eigenen mit linenumbering="numbered".)</para>
+          <programlisting language="dsssl">(define %number-programlisting-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%number-screen-lines%</code><indexterm><primary><code>%number-screen-lines%</code></primary></indexterm></term>
+        <listitem>
+          <para>Haben die Zeilen jedes screen-Elements ihre Nummern?</para>
+          <programlisting language="dsssl">(define %number-screen-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%number-synopsis-lines%</code><indexterm><primary><code>%number-synopsis-lines%</code></primary></indexterm></term>
+        <listitem>
+          <para>Haben die Zeilen jeder Synopse ihre Nummern?</para>
+          <programlisting language="dsssl">(define %number-synopsis-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%number-funcsynopsisinfo-lines%</code><indexterm><primary><code>%number-funcsynopsisinfo-lines%</code></primary></indexterm></term>
+        <listitem>
+          <para>Haben die Zeilen jedes funcsynopsisinfo-Elements
+            ihre Nummern?</para>
+          <programlisting language="dsssl">(define %number-funcsynopsisinfo-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%number-literallayout-lines%</code><indexterm><primary><code>%number-literallayout-lines%</code></primary></indexterm></term>
+        <listitem>
+          <para>Haben die Zeilen jedes literallayout-Elements ihre
+            Nummern?</para>
+          <programlisting language="dsssl">(define %number-literallayout-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%number-address-lines%</code><indexterm><primary><code>%number-address-lines%</code></primary></indexterm></term>
+        <listitem>
+          <para>Haben die Zeilen jeder Adresse ihre Nummern?</para>
+          <programlisting language="dsssl">(define %number-address-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%linenumber-mod%</code><indexterm><primary><code>%linenumber-mod%</code></primary></indexterm></term>
+        <listitem>
+          <para>Jede wievielte Zeile eine Nummer hat (die erste
+            Zeile hat immer eine).</para>
+          <programlisting language="dsssl">(define %linenumber-mod% 5)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%linenumber-length%</code><indexterm><primary><code>%linenumber-length%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie viele Zeichen breit die Nummern sind.</para>
+          <programlisting language="dsssl">(define %linenumber-length% 3)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%linenumber-padchar%</code><indexterm><primary><code>%linenumber-padchar%</code></primary></indexterm></term>
+        <listitem>
+          <para>Womit eine Nummer links aufgefüllt wird.</para>
+          <programlisting language="dsssl">(define %linenumber-padchar% "\U-00A0;")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>$linenumber-space$</code><indexterm><primary><code>$linenumber-space$</code></primary></indexterm></term>
+        <listitem>
+          <para>Was zwischen der Nummer einer Zeile und der Zeile
+            steht.</para>
+          <programlisting language="dsssl">(define ($linenumber-space$) (literal "\U-00A0;"))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%verbatim-min-lines%</code><indexterm><primary><code>%verbatim-min-lines%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wird ein Listing geteilt, stehen mindestens so viele
+            Zeilen am Fuß der Seite und am Kopf der nächsten –
+            eines mit weniger als doppelt so vielen Zeilen wird
+            also gar nicht geteilt. <code>#f</code>: Es wird an
+            jeder beliebigen Zeile geteilt. (Das gilt für ein
+            Listing, das aus einem einzigen Absatz besteht:
+            Eines mit Nummern oder Marken daneben ist eine
+            Tabellenzeile und wird geteilt, wo die Seite endet.)</para>
+          <programlisting language="dsssl">(define %verbatim-min-lines% 3)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%linenumber-max-lines%</code><indexterm><primary><code>%linenumber-max-lines%</code></primary></indexterm></term>
+        <listitem>
+          <para>Ein Listing mit mehr als so vielen Zeilen wird nicht
+            nummeriert; <code>#f</code>: Jedes wird nummeriert.
+            (Die Nummern sind eine Spalte neben dem Listing,
+            eine Tabelle mit einer einzigen Tabellenzeile: Eine
+            Zahl hier ist für eine Satzmaschine gedacht, die
+            eine Tabellenzeile nicht teilt, wenn sie auf keine
+            Seite passt.)</para>
+          <programlisting language="dsssl">(define %linenumber-max-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%indent-programlisting-lines%</code><indexterm><primary><code>%indent-programlisting-lines%</code></primary></indexterm></term>
+        <listitem>
+          <para>Werden die Zeilen jedes Programmlistings eingezogen?
+            <code>#f</code> oder eine Zeichenkette: Die Zeilen
+            werden um so viele Zeichen eingezogen, wie die
+            Zeichenkette hat.</para>
+          <programlisting language="dsssl">(define %indent-programlisting-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%indent-screen-lines%</code><indexterm><primary><code>%indent-screen-lines%</code></primary></indexterm></term>
+        <listitem>
+          <para>Werden die Zeilen jedes screen-Elements eingezogen?
+            <code>#f</code> oder eine Zeichenkette.</para>
+          <programlisting language="dsssl">(define %indent-screen-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%indent-synopsis-lines%</code><indexterm><primary><code>%indent-synopsis-lines%</code></primary></indexterm></term>
+        <listitem>
+          <para>Werden die Zeilen jeder Synopse eingezogen?
+            <code>#f</code> oder eine Zeichenkette.</para>
+          <programlisting language="dsssl">(define %indent-synopsis-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%indent-funcsynopsisinfo-lines%</code><indexterm><primary><code>%indent-funcsynopsisinfo-lines%</code></primary></indexterm></term>
+        <listitem>
+          <para>Werden die Zeilen jedes funcsynopsisinfo-Elements
+            eingezogen? <code>#f</code> oder eine Zeichenkette.</para>
+          <programlisting language="dsssl">(define %indent-funcsynopsisinfo-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%indent-literallayout-lines%</code><indexterm><primary><code>%indent-literallayout-lines%</code></primary></indexterm></term>
+        <listitem>
+          <para>Werden die Zeilen jedes literallayout-Elements
+            eingezogen? <code>#f</code> oder eine Zeichenkette.</para>
+          <programlisting language="dsssl">(define %indent-literallayout-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%indent-address-lines%</code><indexterm><primary><code>%indent-address-lines%</code></primary></indexterm></term>
+        <listitem>
+          <para>Werden die Zeilen jeder Adresse eingezogen?
+            <code>#f</code> oder eine Zeichenkette.</para>
+          <programlisting language="dsssl">(define %indent-address-lines% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%callout-fancy-bug%</code><indexterm><primary><code>%callout-fancy-bug%</code></primary></indexterm></term>
+        <listitem>
+          <para>Ist die Marke eines Callouts eine Zahl in einem
+            gefüllten Kreis? <code>#f</code>: die Zahl in
+            Klammern. (Die Kreise sind Zeichen, die nur wenige
+            Schriften haben. Die Marken der Bereiche eines
+            Listings stehen in einer eigenen Spalte rechts
+            daneben, jede auf der Höhe ihrer Zeile.)</para>
+          <programlisting language="dsssl">(define %callout-fancy-bug% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-synopses-and-reference-pages">
+    <title>Synopsen und Referenzseiten</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%funcsynopsis-style%</code><indexterm><primary><code>%funcsynopsis-style%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie die Synopse einer Funktion geschrieben wird:
+            <code>'ansi</code> (die Parameter mit ihren Typen
+            zwischen den Klammern) oder <code>'kr</code>
+            (zwischen den Klammern ihre Namen, unter der Zeile
+            ihre Deklarationen).</para>
+          <programlisting language="dsssl">(define %funcsynopsis-style% 'ansi)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%kr-funcsynopsis-indent%</code><indexterm><primary><code>%kr-funcsynopsis-indent%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie weit diese Deklarationen eingezogen werden.</para>
+          <programlisting language="dsssl">(define %kr-funcsynopsis-indent% 12pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%funcsynopsis-decoration%</code><indexterm><primary><code>%funcsynopsis-decoration%</code></primary></indexterm></term>
+        <listitem>
+          <para>Ist der Name der Funktion fett, und sind die Namen
+            ihrer Parameter kursiv?</para>
+          <programlisting language="dsssl">(define %funcsynopsis-decoration% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%refentry-generate-name%</code><indexterm><primary><code>%refentry-generate-name%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht über der Zeile mit den Namen einer
+            Referenzseite die Überschrift „Name“?</para>
+          <programlisting language="dsssl">(define %refentry-generate-name% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%refentry-new-page%</code><indexterm><primary><code>%refentry-new-page%</code></primary></indexterm></term>
+        <listitem>
+          <para>Beginnt eine Referenzseite auf einer neuen Seite,
+            wenn das Kapitel um sie herum weiterläuft?</para>
+          <programlisting language="dsssl">(define %refentry-new-page% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%refentry-keep%</code><indexterm><primary><code>%refentry-keep%</code></primary></indexterm></term>
+        <listitem>
+          <para>Bleibt eine Referenzseite auf einer Seite, wenn sie
+            nicht länger als eine Seite ist?</para>
+          <programlisting language="dsssl">(define %refentry-keep% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%refentry-xref-italic%</code><indexterm><primary><code>%refentry-xref-italic%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wird ein Querverweis auf eine Referenzseite kursiv
+            gesetzt?</para>
+          <programlisting language="dsssl">(define %refentry-xref-italic% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%refentry-xref-manvolnum%</code><indexterm><primary><code>%refentry-xref-manvolnum%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht hinter einem Querverweis auf eine
+            Referenzseite ihr Abschnitt des Handbuchs („ls(1)“)?</para>
+          <programlisting language="dsssl">(define %refentry-xref-manvolnum% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-bibliographies-and-glossaries">
+    <title>Literaturverzeichnisse und Glossare</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%index-columns%</code><indexterm><primary><code>%index-columns%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie viele Spalten ein Stichwortverzeichnis unter
+            seiner Überschrift hat.</para>
+          <programlisting language="dsssl">(define %index-columns% 2)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%index-column-sep%</code><indexterm><primary><code>%index-column-sep%</code></primary></indexterm></term>
+        <listitem>
+          <para>Der Abstand zwischen den Spalten eines
+            Stichwortverzeichnisses.</para>
+          <programlisting language="dsssl">(define %index-column-sep% 18pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%index-balance-columns%</code><indexterm><primary><code>%index-balance-columns%</code></primary></indexterm></term>
+        <listitem>
+          <para>Sind die Spalten eines Stichwortverzeichnisses auf
+            seiner letzten Seite gleich hoch?</para>
+          <programlisting language="dsssl">(define %index-balance-columns% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%index-new-page%</code><indexterm><primary><code>%index-new-page%</code></primary></indexterm></term>
+        <listitem>
+          <para>Beginnt ein Stichwortverzeichnis, das in einem Fluss
+            von Seiten steht – in einem Buch, das als ein
+            einziger Fluss gesetzt wird
+            (<code>%component-pages%</code> <code>#f</code>), in
+            einem Artikel –, auf einer neuen Seite? Erst die
+            Satzmaschine vom 2026-12-25 hält eine Überschrift
+            mit den Spalten dahinter zusammen, eine ältere nur
+            mit einem Block: Ohne die neue Seite kann bei ihr
+            die Überschrift eines Stichwortverzeichnisses allein
+            am Fuß einer Seite stehen und seine Spalten auf der
+            nächsten. Mit der neueren Satzmaschine lässt
+            <code>#f</code> das Stichwortverzeichnis in seinem
+            Fluss weiterlaufen. (Ein Stichwortverzeichnis mit
+            eigenen Seiten beginnt in jedem Fall auf einer
+            neuen.)</para>
+          <programlisting language="dsssl">(define %index-new-page% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%index-repeat-primary%</code><indexterm><primary><code>%index-repeat-primary%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wird das Wort eines Eintrags im Stichwortverzeichnis
+            wiederholt, wo seine Zeilen auf der nächsten Seite
+            weitergehen? Nur in einem einspaltigen
+            Stichwortverzeichnis (<code>%index-columns%</code>
+            1): Der Eintrag ist dann eine Tabelle, und die
+            Satzmaschine führt eine Tabelle nicht von einer
+            Spalte in die nächste weiter.</para>
+          <programlisting language="dsssl">(define %index-repeat-primary% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%index-file-by-letters%</code><indexterm><primary><code>%index-file-by-letters%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wird ein Eintrag eines Stichwortverzeichnisses, das
+            aus den Stichwörtern erzeugt wird, nach seinen
+            Buchstaben und Ziffern eingeordnet, welche
+            Sonderzeichen auch davorstehen ("-a" unter A,
+            "<code>%bf-size%</code>" unter B), und steht unter
+            „Symbole“ nur, was weder Buchstaben noch Ziffern
+            hat? <code>#f</code>: Ein Eintrag, der mit einem
+            Sonderzeichen beginnt, wird bei den Sonderzeichen
+            eingeordnet, vor den Ziffern und den Buchstaben.</para>
+          <programlisting language="dsssl">(define %index-file-by-letters% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>biblio-filter-used</code><indexterm><primary><code>biblio-filter-used</code></primary></indexterm></term>
+        <listitem>
+          <para>Werden von einem Literaturverzeichnis nur die
+            Einträge gesetzt, auf die das Dokument verweist?</para>
+          <programlisting language="dsssl">(define biblio-filter-used #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>biblio-number</code><indexterm><primary><code>biblio-number</code></primary></indexterm></term>
+        <listitem>
+          <para>Haben die Einträge eines Literaturverzeichnisses
+            Nummern („[3]“)?</para>
+          <programlisting language="dsssl">(define biblio-number #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>biblio-xref-title</code><indexterm><primary><code>biblio-xref-title</code></primary></indexterm></term>
+        <listitem>
+          <para>Nennt ein Querverweis auf einen Eintrag eines
+            Literaturverzeichnisses dessen Titel?
+            <code>#f</code>: dessen Abkürzung, dessen Nummer
+            oder dessen ID.</para>
+          <programlisting language="dsssl">(define biblio-xref-title #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>firstterm-bold</code><indexterm><primary><code>firstterm-bold</code></primary></indexterm></term>
+        <listitem>
+          <para>Ist ein Begriff, der zum ersten Mal verwendet wird
+            (firstterm), fett? <code>#f</code>: kursiv.</para>
+          <programlisting language="dsssl">(define firstterm-bold #f)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-links">
+    <title>Links</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%link-color-rgb%</code><indexterm><primary><code>%link-color-rgb%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Farbe eines Links, als drei Zahlen von 0 bis 1
+            für Rot, Grün und Blau; <code>#f</code> für die
+            Farbe des Textes.</para>
+          <programlisting language="dsssl">(define %link-color-rgb% '(0 0.25 0.55))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%show-ulinks%</code><indexterm><primary><code>%show-ulinks%</code></primary></indexterm></term>
+        <listitem>
+          <para>Steht die Adresse eines Links hinter seinem Text
+            („Text (Adresse)“), wenn die beiden sich
+            unterscheiden?</para>
+          <programlisting language="dsssl">(define %show-ulinks% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-language">
+    <title>Sprache</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%default-language%</code><indexterm><primary><code>%default-language%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Sprache der Wörter, die die Stylesheets
+            schreiben, wenn das Dokument keine nennt und wenn es
+            eine nennt, für die sie keine Wörter haben.</para>
+          <programlisting language="dsssl">(define %default-language% "en")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%gentext-language%</code><indexterm><primary><code>%gentext-language%</code></primary></indexterm></term>
+        <listitem>
+          <para>Eine Sprache für diese Wörter, was auch immer das
+            Dokument nennt; <code>#f</code>: die Sprache, die
+            das Dokument nennt.</para>
+          <programlisting language="dsssl">(define %gentext-language% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-pictures">
+    <title>Bilder</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%graphic-default-extension%</code><indexterm><primary><code>%graphic-default-extension%</code></primary></indexterm></term>
+        <listitem>
+          <para>Was an den Namen der Datei eines Bildes angehängt
+            wird, wenn er nicht auf eine der Endungen in
+            <code>%graphic-extensions%</code> endet;
+            <code>#f</code>: nichts.</para>
+          <programlisting language="dsssl">(define %graphic-default-extension% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%graphic-extensions%</code><indexterm><primary><code>%graphic-extensions%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Endungen, an denen der Name einer Datei als der
+            eines Bildes erkannt wird.</para>
+          <programlisting language="dsssl">(define %graphic-extensions%
+  '("eps" "epsf" "gif" "tif" "tiff" "jpg" "jpeg" "png" "pdf" "svg"))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%graphic-max-height%</code><indexterm><primary><code>%graphic-max-height%</code></primary></indexterm></term>
+        <listitem>
+          <para>Höher als dies ist ein Bild nie.</para>
+          <programlisting language="dsssl">(define %graphic-max-height% 180mm)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-what-stays-together">
+    <title>Was zusammenbleibt</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%lead-in-colon%</code><indexterm><primary><code>%lead-in-colon%</code></primary></indexterm></term>
+        <listitem>
+          <para>Bleibt ein Absatz, der mit einem Doppelpunkt endet,
+            auf derselben Seite wie das Listing, die Liste, die
+            Abbildung, die Tabelle oder das Beispiel hinter ihm?</para>
+          <programlisting language="dsssl">(define %lead-in-colon% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%lead-in-max-length%</code><indexterm><primary><code>%lead-in-max-length%</code></primary></indexterm></term>
+        <listitem>
+          <para>Auch ein Absatz mit höchstens so vielen Zeichen
+            bleibt bei einem solchen Block hinter ihm, womit
+            auch immer er endet; <code>#f</code>: keiner.</para>
+          <programlisting language="dsssl">(define %lead-in-max-length% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-frames-and-shades">
+    <title>Rahmen und Unterlegungen</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%shade-verbatim%</code><indexterm><primary><code>%shade-verbatim%</code></primary></indexterm></term>
+        <listitem>
+          <para>Ist ein Listing unterlegt? (Die Stylesheets 1.79
+            haben diesen Namen für HTML.)</para>
+          <programlisting language="dsssl">(define %shade-verbatim% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%shade-verbatim-color-rgb%</code><indexterm><primary><code>%shade-verbatim-color-rgb%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Farbe dieser Unterlegung, als drei Zahlen von 0
+            bis 1 für Rot, Grün und Blau.</para>
+          <programlisting language="dsssl">(define %shade-verbatim-color-rgb% '(0.94 0.94 0.94))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%sidebar-frame%</code><indexterm><primary><code>%sidebar-frame%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat ein Kastentext einen Rahmen um sich?
+            <code>#f</code>: eine feine Linie darüber und eine
+            darunter.</para>
+          <programlisting language="dsssl">(define %sidebar-frame% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%admon-frame%</code><indexterm><primary><code>%admon-frame%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat ein Merkkasten – eine Anmerkung, ein Tipp, eine
+            Warnung – einen Rahmen um sich?</para>
+          <programlisting language="dsssl">(define %admon-frame% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%frame-thickness%</code><indexterm><primary><code>%frame-thickness%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie dick diese Rahmen sind.</para>
+          <programlisting language="dsssl">(define %frame-thickness% 0.5pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%frame-margin%</code><indexterm><primary><code>%frame-margin%</code></primary></indexterm></term>
+        <listitem>
+          <para>Der Abstand zwischen einem Rahmen oder der Kante
+            einer Unterlegung und dem, was darin steht.</para>
+          <programlisting language="dsssl">(define %frame-margin% 4pt)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-tables">
+    <title>Tabellen</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%table-frame-default%</code><indexterm><primary><code>%table-frame-default%</code></primary></indexterm></term>
+        <listitem>
+          <para>Welche Seiten einer Tabelle eine Linie haben, wenn
+            die Tabelle es nicht angibt (frame): "all" "sides"
+            "top" "bottom" "topbot" "none".</para>
+          <programlisting language="dsssl">(define %table-frame-default% "all")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%table-rule-thickness%</code><indexterm><primary><code>%table-rule-thickness%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie dick die Linien einer Tabelle sind.</para>
+          <programlisting language="dsssl">(define %table-rule-thickness% 0.5pt)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%table-cell-margin%</code><indexterm><primary><code>%table-cell-margin%</code></primary></indexterm></term>
+        <listitem>
+          <para>Der Abstand zwischen der Kante einer Zelle und dem,
+            was darin steht.</para>
+          <programlisting language="dsssl">(define %table-cell-margin% 3pt)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-admonitions">
+    <title>Merkkästen</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%admon-graphics%</code><indexterm><primary><code>%admon-graphics%</code></primary></indexterm></term>
+        <listitem>
+          <para>Hat ein Merkkasten an seinem Kopf ein Bild – für
+            eine Anmerkung, einen Tipp, eine Warnung?</para>
+          <programlisting language="dsssl">(define %admon-graphics% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%admon-graphics-path%</code><indexterm><primary><code>%admon-graphics-path%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wo diese Bilder liegen, vom Dokument aus gesehen.</para>
+          <programlisting language="dsssl">(define %admon-graphics-path% "../images/")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%admon-graphics-extension%</code><indexterm><primary><code>%admon-graphics-extension%</code></primary></indexterm></term>
+        <listitem>
+          <para>Worauf die Namen ihrer Dateien enden.</para>
+          <programlisting language="dsssl">(define %admon-graphics-extension% ".svg")</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>$admon-graphic$</code><indexterm><primary><code>$admon-graphic$</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Datei des Bildes für einen Merkkasten: der Pfad,
+            der Name des Merkkastens, die Endung.</para>
+          <programlisting language="dsssl">(define ($admon-graphic$ #!optional (nd (current-node)))
+  (string-append %admon-graphics-path% (gi nd) %admon-graphics-extension%))</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>$admon-graphic-width$</code><indexterm><primary><code>$admon-graphic-width$</code></primary></indexterm></term>
+        <listitem>
+          <para>Wie breit das Bild eines Merkkastens ist.</para>
+          <programlisting language="dsssl">(define ($admon-graphic-width$ #!optional (nd (current-node))) 0.3in)</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  <section xml:id="param-what-is-in-a-document-for-whoever-writes-it">
+    <title>Was ein Dokument für die enthält, die es schreiben</title>
+    <variablelist>
+      <varlistentry>
+        <term><code>%show-comments%</code><indexterm><primary><code>%show-comments%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wird eine Bemerkung – der Kommentar eines
+            Bearbeiters zum Text – gesetzt, und zwar kursiv?
+            <code>#f</code> für ein Dokument, das hinausgeht.</para>
+          <programlisting language="dsssl">(define %show-comments% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%show-annotations%</code><indexterm><primary><code>%show-annotations%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wird eine Annotation – eine Notiz zu etwas anderem
+            im Dokument – gesetzt, wo sie steht, kleiner und
+            kursiv? Was eine Seite nicht zeigt, lässt sich auf
+            ihr nicht bearbeiten; <code>#f</code> für ein
+            Dokument, das hinausgeht.</para>
+          <programlisting language="dsssl">(define %show-annotations% #t)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%show-indexterms%</code><indexterm><primary><code>%show-indexterms%</code></primary></indexterm></term>
+        <listitem>
+          <para>Wird ein Stichwort gesetzt, wo es steht, klein und
+            zwischen Winkelzeichen? <code>#f</code>: Von einem
+            Stichwort steht nichts auf der Seite.</para>
+          <programlisting language="dsssl">(define %show-indexterms% #f)</programlisting>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><code>%indexterm-color-rgb%</code><indexterm><primary><code>%indexterm-color-rgb%</code></primary></indexterm></term>
+        <listitem>
+          <para>Die Farbe eines Stichworts, das gezeigt wird,
+            angegeben wie <code>%link-color-rgb%</code>.</para>
+          <programlisting language="dsssl">(define %indexterm-color-rgb% '(0.45 0.2 0.6))</programlisting>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+  </section>
+
+  <section xml:id="parameters-shown">
+    <title>Was gezeigt wird, während Sie schreiben</title>
+    <para><indexterm class="endofrange" startref="ix.paramlist"/><indexterm><primary>Bemerkungen und Annotationen</primary></indexterm><indexterm><primary>Stichwörter</primary><secondary>gezeigt, wo sie stehen</secondary></indexterm>In einem Dokument steht manches, was für die bestimmt ist, die
+      es schreiben, und nicht für die, die das Buch lesen: eine Bemerkung an
+      sich selbst, eine Annotation zu einem Absatz, die Stichwörter,
+      unter denen eine Textstelle in ein Stichwortverzeichnis eingeordnet
+      werden soll. Für jedes davon gibt es einen Schalter, und ein
+      weiterer entscheidet, ob eine Abbildung ihren Titel unter sich oder
+      über sich hat. Das Beispiel setzt den Hafenführer zuerst mit jedem
+      Schalter, wie <filename>param.dsl</filename> ihn hat, und dann mit
+      jedem umgekehrt definiert:</para>
+    <screen>%figure-title-after% is #t: the title of the figure stands under the picture
+    defined #f: the title of the figure stands over the picture
+%show-comments% is #t: the remark is on the page
+    defined #f: the remark is not on the page
+%show-annotations% is #t: the annotation is on the page
+    defined #f: the annotation is not on the page
+%show-indexterms% is #f: the paragraph begins "The tide comes": the index term
+    is not on the page
+    defined #t: the paragraph begins "The tide‹tides› comes": the index term
+        is on the page
+%show-ulinks% is #f: the link reads "the quay"
+    defined #t: the link reads "the quay (https://harbour.example/office)"</screen>
+    <para>Eine Bemerkung und eine Annotation stehen von Haus aus auf der
+      Seite, kursiv; ein Stichwort nicht, und wenn es eingeschaltet ist,
+      steht es in seiner Zeile, klein und zwischen Winkelzeichen, an
+      der Stelle, auf die das Stichwortverzeichnis zeigt (<xref
+      linkend="parameters-index"/>). Für die Stichwörter hat die
+      Anwendung einen eigenen Schalter, der die Seiten auf dem Bildschirm
+      ändert und kein Stylesheet (<xref linkend="indexing-shown"/>). Der
+      Text eines Links ist im PDF so oder so ein Link;
+      <code>%show-ulinks%</code> druckt die Adresse dahinter, für alle,
+      die auf Papier lesen.</para>
+    <para><indexterm><primary>Abbildungen</primary></indexterm>Der Titel einer Abbildung steht unter dem Bild, wie eine
+      Bildunterschrift, obwohl er im Dokument zuerst steht. Für den
+      Editor folgt daraus eines, was man wissen muss: Bei einer Abbildung
+      ist die Reihenfolge auf der Seite nicht die des Dokuments, und die Stelle
+      <emphasis>vor</emphasis> dem Titel (<xref
+      linkend="structure-places"/>) findet sich hinter dem Bild. Eine
+      Tabelle und ein Beispiel haben ihre Titel über sich.</para>
+    <section xml:id="parameters-hidden">
+      <title>Was ein Schalter verbirgt, steht weiterhin im Dokument</title>
+      <para><indexterm><primary>verborgene Elemente</primary></indexterm>Was ausgeschaltet wird, verschwindet von der Seite, nicht aus
+        der Datei. Der Editor kann die Schreibmarke weiterhin hineinstellen,
+        vom Baum aus, mit den Pfeiltasten oder durch eine Suche, und was
+        dort getippt wird, steht im Dokument; nur ist nichts davon zu
+        sehen:</para>
+      <screen>%show-comments% #t: the caret in the remark stands on page 1; a character
+    typed there is in the document, and the caret moves on behind it
+%show-comments% #f: the caret in the remark stands on page 1; a character
+    typed there is in the document, and the caret stays where it was
+%show-annotations% #t: the caret in the annotation stands on page 1; a
+    character typed there is in the document, and the caret moves on behind it
+%show-annotations% #f: the caret in the annotation has no place on a page; a
+    character typed there is in the document, and nothing shows it
+%show-indexterms% #t: the caret in the index term stands on page 1; a
+    character typed there is in the document, and the caret moves on behind it
+%show-indexterms% #f: the caret in the index term stands on page 1; a
+    character typed there is in the document, and the caret stays where it was</screen>
+      <para><indexterm><primary>Stichwörter</primary><secondary>ganz, solange nicht gezeigt</secondary></indexterm><indexterm><primary>ganze Elemente</primary></indexterm>So verhält sich der Editor, wie ihn eine eigene Seite bekommt.
+        Die Anwendung tut für Stichwörter noch etwas mehr, weil es viele
+        sind und niemand
+        versehentlich in eines tippen will: Sie fragt die Seiten nach
+        jedem Setzen, und ein Stichwort, von dem die Seiten an seiner
+        Stelle nichts zeigen, kommt und geht als Ganzes. Die Pfeiltasten
+        überqueren es in einem Schritt, und was immer die Schreibmarke
+        in das Stichwort schickt, stellt sie dahinter: Nichts auf der Seite würde
+        zeigen, dass es ausgewählt ist, und der nächste Tastendruck würde
+        es entfernen. Ist das Stichwort eingeschaltet, hat jeder seiner
+        Teile eine Stelle auf der Seite und ist Text wie jeder
+        andere:</para>
+      <screen>%show-indexterms% #f, the editor asked: the pages show nothing of the index
+    term where it stands, and it is a whole; two steps from before it end in
+    para; sent into it, the caret is in para, and a character typed there is
+    NOT in it
+%show-indexterms% #t, the editor asked: the pages show the index term where it
+    stands, and it is text like any other; two steps from before it end in
+    para &gt; indexterm &gt; primary; sent into it, the caret is in para &gt; indexterm
+    &gt; primary, and a character typed there is in the index term</screen>
+      <para>Die Griffe sagen, welche Elemente so behandelt werden (<xref
+        linkend="handles-whole"/>).</para>
+      <para>Lassen Sie diese Schalter also eingeschaltet, solange das Buch
+        geschrieben wird, und stellen Sie sie in dem Stylesheet, mit dem
+        ein Buch hinausgeht, auf <code>#f</code>. Zwei Stylesheets über
+        den dazy-Stylesheets, eines zum Schreiben und eines für den
+        Druck, unterscheiden sich in drei Zeilen.</para>
+    </section>
+  </section>
+
+  <section xml:id="parameters-numbers">
+    <title>Wie die Seiten nummeriert werden</title>
+    <para><indexterm significance="preferred"><primary>Seitenzahlen</primary></indexterm>Eine Seite hat ihre Seitenzahl in ihrer Fußzeile. Die Seiten vor dem
+      Text – die Titelseite, das Inhaltsverzeichnis und ein Vorwort –
+      sind mit i, ii, iii nummeriert. Das erste Kapitel beginnt bei 1,
+      und von dort wird durch die Kapitel und die Anhänge bis zum Ende
+      des Buchs weitergezählt. In einem Buch, das Teile hat, ist es die
+      Seite des ersten Teils, die bei 1 beginnt. Das Beispiel gibt dem
+      Hafenführer ein Vorwort, macht sein Kapitel länger als eine Seite
+      und stellt ein zweites Kapitel und einen Anhang dahinter:</para>
+    <screen>as the stylesheets are, %page-numbers-begin-with-text% #t and
+    %page-number-restart% #f:
+    7 pages, numbered i, ii, iii, 1, 2, 3, 4
+    the contents name Before You Sail iii, Tides 1, Tide Tables 2, Winds 3,
+        Lights 4
+    the first chapter begins on the fourth page of the book, which prints 1
+%page-numbers-begin-with-text% defined #f:
+    7 pages, numbered i, ii, iii, 4, 5, 6, 7
+    the contents name Before You Sail iii, Tides 4, Tide Tables 5, Winds 6,
+        Lights 7
+    the first chapter begins on the fourth page of the book, which prints 4
+%page-number-restart% defined #t:
+    7 pages, numbered i, ii, iii, 1, 2, 1, 1
+    the contents name Before You Sail iii, Tides 1, Tide Tables 2, Winds 1,
+        Lights 1
+    the first chapter begins on the fourth page of the book, which prints 1</screen>
+    <para><indexterm significance="preferred"><primary><code>%page-numbers-begin-with-text%</code></primary></indexterm>Das Inhaltsverzeichnis nennt eine Seite so, wie sie nummeriert
+      ist; ein Leser findet sie also anhand der Zahl in ihrer Fußzeile.
+      Ist <code>%page-numbers-begin-with-text%</code> mit <code>#f</code>
+      definiert, nennt eine Seite stattdessen ihre Stelle im Buch, und
+      das erste Kapitel beginnt bei 4 hinter iii. Das ist die
+      Nummerierung für ein Buch, dessen Seiten von seinem ersten Blatt
+      an gezählt werden, und sie ist die richtige Wahl für eine
+      Satzmaschine, die hinter einem Kapitel nicht weiterzählt (<xref
+      linkend="pages-older"/>).</para>
+    <para><indexterm significance="preferred"><primary><code>%page-number-restart%</code></primary></indexterm>Mit <code>%page-number-restart%</code> beginnen jedes Kapitel
+      und jeder Anhang wieder bei 1. Bei einem Vorwort beginnt die
+      Zählung nicht neu: Es führt die der Seiten vor ihm fort, sodass keine
+      zwei Seiten vor dem Text dieselbe Zahl haben. Das
+      Inhaltsverzeichnis nennt dann mehrere Seiten 1, wie die letzten
+      Zeilen der Ausgabe zeigen: Mit solchen Zahlen findet man eine
+      Seite nur zusammen mit dem Namen ihres Kapitels, der von der
+      zweiten Seite eines Kapitels an in der Kopfzeile einer Seite
+      steht. Die Zahl selbst steht in der Mitte der Fußzeile, und an der
+      Außenkante, wenn ein Buch beidseitig gedruckt wird (<xref
+      linkend="parameters-once"/>).</para>
+  </section>
+
+  <section xml:id="parameters-together">
+    <title>Was auf einer Seite zusammenbleibt</title>
+    <para><indexterm significance="preferred" class="startofrange" xml:id="ix.together"><primary>Seitenumbrüche</primary></indexterm><indexterm><primary>Überschriften</primary><secondary>mit dem zusammengehalten, was folgt</secondary></indexterm><indexterm significance="preferred"><primary><code>%verbatim-min-lines%</code></primary></indexterm>Die Satzmaschine beendet eine Seite, wenn sie voll ist, und die
+      Stylesheets sagen, was dort nicht auseinandergerissen werden darf.
+      Eine Überschrift ist nie die letzte Zeile ihrer Seite: Sie geht mit dem,
+      was ihr folgt, auf die nächste, und ebenso der Titel über einer
+      Tabelle oder einem Beispiel. Eine Abbildung wird nicht geteilt und
+      hat ihren Titel auf ihrer Seite. Ein Absatz, der mit einem
+      Doppelpunkt endet, bleibt bei dem, was er ankündigt. Und ein
+      Listing wird nicht an jeder beliebigen Zeile geteilt: Am Fuß einer
+      Seite und am Kopf der nächsten stehen nicht weniger Zeilen, als
+      <code>%verbatim-min-lines%</code> angibt. Das Beispiel legt
+      einzeilige Absätze vor ein Listing, vor einen Absatz mit
+      Doppelpunkt, vor den Abschnitt des Hafenführers und vor dessen
+      Abbildung, jedes Mal einen mehr, sodass jedes von ihnen dreißigmal
+      am Fuß der ersten Seite des Kapitels zu stehen kommt, jedes Mal
+      eine Zeile tiefer:</para>
+    <screen>%verbatim-min-lines% is 3, %verbatim-keep-lines% is #f; a listing behind 1 to
+    30 paragraphs of one line:
+  of 5 lines: never divided
+  of 6 lines: divided 2 times, with 3 lines at the foot of a page and 3 at the
+      head of the next
+  of 12 lines: divided 6 times, with 3 to 9 lines at the foot of a page and 3
+      to 9 at the head of the next
+    %verbatim-min-lines% defined #f, of 12 lines: divided 7 times, with 2 to
+        11 lines at the foot of a page and 1 to 10 at the head of the next
+    %verbatim-keep-lines% defined 12, of 12 lines: never divided
+%lead-in-colon% is #t; "The lines are these:" before a listing of five lines,
+    behind 1 to 30 paragraphs:
+  the last of its page with the listing on the next: 0 times; behind 16
+      paragraphs both begin page 2
+    defined #f: 3 times
+  "The things are these:" before a list, the last of its page with the list on
+      the next: 0 times
+    defined #f: once
+%lead-in-max-length% is #f; "Here are the lines." before the listing, the last
+    of its page: 3 times
+    defined 40: 0 times
+the heading of a section behind 1 to 30 paragraphs: on the page of the
+    paragraph under it 30 times of 30
+  behind 16 paragraphs page 1 has 78.48 pt left over the rule of its footnote,
+      and a heading takes 38.79 pt with the room over it: the heading is the
+      first line of the text on page 2, its paragraph under it
+the picture of a figure and its title behind 1 to 30 paragraphs: on one page
+    30 times of 30; behind 21 paragraphs both are on page 2</screen>
+    <para><indexterm><primary>Listings</primary><secondary>am Fuß einer Seite geteilt</secondary></indexterm>Die ersten Zeilen handeln von einem Listing. Mit mindestens
+      drei Zeilen vor und hinter dem Seitenumbruch kann ein Listing von
+      fünf Zeilen nicht geteilt werden: Fasst der Rest einer Seite es
+      nicht, steht es am Anfang der nächsten. Eines von sechs Zeilen wird nur auf
+      eine Weise geteilt, drei und drei. Ein längeres wird geteilt, wo
+      die Seite endet, es sei denn, dabei blieben eine oder zwei Zeilen
+      allein. Blieben sie am Fuß allein, steht das Listing am Anfang der
+      nächsten Seite, und blieben sie am Kopf allein, gehen eine oder zwei Zeilen
+      mehr mit ihnen hinüber. Ist der Parameter mit <code>#f</code>
+      definiert, wird ein Listing an jeder beliebigen Zeile geteilt, und
+      die Ausgabe hat eine einzelne Zeile am Kopf einer Seite.</para>
+    <para><indexterm significance="preferred"><primary><code>%verbatim-keep-lines%</code></primary></indexterm><code>%verbatim-keep-lines%</code> ist der zweite Parameter
+      eines Listings, und er ist von Haus aus ausgeschaltet. Mit einer
+      Zahl steht ein Listing mit höchstens so vielen Zeilen ganz auf
+      einer Seite, wie lang der Rest seiner Seite auch ist.
+      Zusammenhalten kostet Raum: Die Zeilen, die ein zusammengehaltenes
+      Listing auf der ersten Seite gehabt hätte, bleiben dort leer. Je
+      größer die Zahl, desto mehr Raum bleibt am Fuß der Seiten frei,
+      und in einem Buch mit vielen Listings kostet eine große Zahl
+      Seiten. Gezählt werden dafür die Zeilen des Dokuments: Eine Zeile,
+      die länger ist, als der Text breit ist, und in der nächsten
+      weitergeht (<xref linkend="parameters-wrapped"/>), wird einmal
+      gezählt.</para>
+    <para><indexterm><primary>Absätze</primary><secondary>mit dem zusammengehalten, was sie ankündigen</secondary></indexterm><indexterm significance="preferred"><primary><code>%lead-in-colon%</code></primary></indexterm>Die Zeilen in der Mitte handeln von dem Absatz, der etwas
+      ankündigt. Einer, der mit einem Doppelpunkt endet, bleibt auf der
+      Seite mit dem Listing, der Liste, der Abbildung, der Tabelle oder
+      dem Beispiel hinter ihm (<code>%lead-in-colon%</code>), und ein
+      Absatz vor einer Formel tut das, womit auch immer er endet. An
+      keiner der dreißig Stellen ist der Absatz des Beispiels die letzte
+      Zeile seiner Seite, während sein Listing am Kopf der nächsten steht,
+      und die Ausgabe nennt die Stelle, die man sich ansehen sollte: Die Seite
+      hatte Raum für den Absatz, und er ging mit dem Listing auf die
+      nächste Seite. Ist der Parameter mit <code>#f</code> definiert,
+      bleibt er dreimal zurück.</para>
+    <para><indexterm significance="preferred"><primary><code>%lead-in-max-length%</code></primary></indexterm>Die Satzmaschine nimmt einen zusammengehaltenen Absatz ganz
+      mit, nicht nur seine letzten Zeilen. Deshalb richtet sich die Regel
+      nach dem Doppelpunkt und gilt nicht für jeden Absatz vor einem
+      Listing: Ein langer Absatz, der auf die nächste Seite mitgenommen wird,
+      lässt am Fuß seiner eigenen ebenso viel Raum frei. Ein Absatz, der
+      etwas ohne Doppelpunkt ankündigt, kann anhand seiner Länge hinzugenommen
+      werden: <code>%lead-in-max-length%</code>, von Haus aus
+      ausgeschaltet, ist eine Zahl von Zeichen, und ein Absatz mit
+      höchstens so vielen bleibt bei dem, was ihm folgt, wie die letzten
+      beiden Zeilen über Absätze zeigen. In einem Fall gilt das nicht.
+      Ein Listing mit Nummern oder Marken daneben ist eine Tabellenzeile
+      (<xref linkend="parameters-numbered"/>), und wenn es länger
+      ist als der Rest der Seite, kann der Absatz davor
+      zurückbleiben.</para>
+    <para>Die Überschrift und die Abbildung haben keinen Parameter: Sie
+      werden immer zusammengehalten. Einen Parameter gibt es noch für
+      etwas anderes: Eine Referenzseite, die kürzer als eine Seite ist,
+      bleibt auf einer einzigen (<code>%refentry-keep%</code>).</para>
+    <para>Für das Bearbeiten heißt das, dass ein Tastendruck mehr als
+      eine Zeile bewegen kann. Eine Zeile, die über einem kurzen Listing
+      am Fuß einer Seite getippt wird, bringt das ganze Listing auf die
+      nächste Seite und mit ihm den Absatz, der es ankündigt; eine
+      Zeile, die entfernt wird, bringt beide zurück<indexterm class="endofrange" startref="ix.together"/> (<xref
+      linkend="pages-breaks"/>).</para>
+    <section xml:id="parameters-numbered">
+      <title>Ein Listing, das länger ist als eine Seite</title>
+      <para><indexterm><primary>Listings</primary><secondary>länger als eine Seite, mit nummerierten Zeilen</secondary></indexterm>Ein Listing mit mehr Zeilen, als eine Seite fasst, wird
+        geteilt, was auch immer die Parameter sagen. Sind seine Zeilen
+        nummeriert – durch <code>linenumbering="numbered"</code> am
+        Listing oder durch einen der Parameter, die alle Listings einer
+        Art nummerieren –, bilden die Nummern eine eigene Spalte neben
+        dem Listing, und die Satzmaschine teilt beide zusammen. Jede
+        Seite hat die Nummern ihrer eigenen Zeilen:</para>
+      <screen>a listing of 90 lines that asks for numbers, as the stylesheets are
+    (%linenumber-mod% is 5, %linenumber-max-lines% is #f):
+  page 1: lines 1 to 30, 34 mm from the left edge; the numbers 1, 5, 10 ... 30
+      at 25 mm, each on the baseline of its line
+  page 2: lines 31 to 86, 34 mm from the left edge; the numbers 35, 40, 45 ...
+      85 at 25 mm, each on the baseline of its line
+  page 3: lines 87 to 90, 34 mm from the left edge; the number 90 at 25 mm, on
+      the baseline of its line
+%linenumber-max-lines% defined 45:
+  page 1: lines 1 to 30, 25 mm from the left edge; no numbers
+  page 2: lines 31 to 86, 25 mm from the left edge; no numbers
+  page 3: lines 87 to 90, 25 mm from the left edge; no numbers
+%linenumber-mod% defined 1: 30 numbers beside the 30 lines of page 1, 56
+    numbers beside the 56 lines of page 2, 4 numbers beside the 4 lines of
+    page 3</screen>
+      <para><indexterm significance="preferred"><primary><code>%linenumber-max-lines%</code></primary></indexterm>Die Marken der Callouts eines Listings stehen auf dieselbe
+        Weise in einer Spalte rechts von ihm und werden mit ihm geteilt.
+        <code>%linenumber-max-lines%</code> ist für eine Satzmaschine
+        gedacht, die ein solches Listing nicht teilt: Eines mit mehr
+        Zeilen, als der Parameter angibt, wird ohne seine Nummern und
+        Marken gesetzt, wie die Mitte der Ausgabe zeigt.</para>
+    </section>
+    <section xml:id="parameters-wrapped">
+      <title>Eine Zeile, die länger ist, als der Text breit ist</title>
+      <para><indexterm><primary>Listings</primary><secondary>Zeile, die länger ist, als der Text breit ist</secondary></indexterm><indexterm significance="preferred"><primary><code>%verbatim-wrap%</code></primary></indexterm>Ein Listing behält seine Zeilen, und eine seiner Zeilen kann
+        länger sein als eine Zeile der Seite. Von Haus aus wird eine
+        solche Zeile umbrochen, wo der Text endet
+        (<code>%verbatim-wrap%</code>), und zweierlei zeigt an, dass sie
+        umbrochen wurde: ein Zeichen am Ende dessen, was umbrochen wurde
+        (<code>%verbatim-wrap-char%</code>), und der Rest der Zeile, der
+        um zwei Zeichen eingezogen ist
+        (<code>%verbatim-wrap-indent%</code>). Eine Zeile, die endet, wo
+        das Dokument sie beendet, hat keines von beiden; so lassen sich
+        die beiden unterscheiden. Das Beispiel gibt dem Hafenführer ein
+        Listing von drei Zeilen, deren zweite viel zu lang ist, und fragt
+        die Seite, was daraus geworden ist:</para>
+      <screen>a line of 195 characters in a listing; %verbatim-wrap% is #t,
+    %verbatim-wrap-char% is #\U-00AC, %verbatim-wrap-indent% is 2:
+    1: "tides --port west -- ... -day 3 --berth 13¬" begins where the lines of
+        the listing begin, ends with the sign ¬
+    2: "--day 4 --berth 14 - ... -day 7 --berth 17¬" begins 2 characters in,
+        ends with the sign ¬
+    3: "--day 8 --berth 18 --day 9 --berth 19 --done" begins 2 characters in,
+        ends as the line of the document ends
+  %verbatim-wrap-char% defined #f:
+    1: "tides --port west -- ... --day 3 --berth 13" begins where the lines of
+        the listing begin, ends with no sign
+    2: "--day 4 --berth 14 - ... --day 7 --berth 17" begins 2 characters in,
+        ends with no sign
+    3: "--day 8 --berth 18 --day 9 --berth 19 --done" begins 2 characters in,
+        ends as the line of the document ends
+  %verbatim-wrap-char% defined #\\ and %verbatim-wrap-indent% defined 6:
+    1: "tides --port west -- ... -day 3 --berth 13\" begins where the lines of
+        the listing begin, ends with the sign \
+    2: "--day 4 --berth 14 - ... 6 --day 7 --berth\" begins 6 characters in,
+        ends with the sign \
+    3: "17 --day 8 --berth 1 ...  --berth 19 --done" begins 6 characters in,
+        ends as the line of the document ends
+  %verbatim-wrap-indent% defined #f:
+    1: "tides --port west -- ... -day 3 --berth 13¬" begins where the lines of
+        the listing begin, ends with the sign ¬
+    2: "--day 4 --berth 14 - ... -day 7 --berth 17¬" begins where the lines of
+        the listing begin, ends with the sign ¬
+    3: "--day 8 --berth 18 --day 9 --berth 19 --done" begins where the lines
+        of the listing begin, ends as the line of the document ends
+  %verbatim-wrap% defined #f:
+    1: "tides --port west -- ...  --berth 19 --done" begins where the lines of
+        the listing begin, ends as the line of the document ends, and runs 230
+        mm over the margin
+  the same listing with linenumbering="numbered":
+    1: "tides --port west -- ...  --berth 19 --done" begins where the lines of
+        the listing begin, ends as the line of the document ends, and runs
+        248.1 mm over the margin</screen>
+      <para>Das Zeichen ist ein Nicht-Zeichen, ¬. Jede Schrift hat es,
+        auch die Standardschriften eines PDF, und keine Sprache, in der
+        ein Listing geschrieben ist, verwendet es; niemand hält es also
+        für einen Teil der Zeile. Andere Zeichen wurden erwogen. Ein
+        umgekehrter Schrägstrich, den der dritte Fall des Beispiels
+        definiert, ist für eine Shell das Zeichen, dass eine Zeile
+        weitergeht, und überall außer in einer Shell würde er als Teil
+        des Textes gelesen. Einen Pfeil, der umkehrt
+        (<code>#\U-21A9</code>), haben nur wenige
+        Schreibmaschinenschriften, und die Satzmaschine nimmt ihn aus
+        irgendeiner anderen Schrift des Rechners, die ihn hat.
+        Mit <code>#f</code> wird kein Zeichen gesetzt. Der Einzug wird in Zeichen
+        des Listings gezählt, und mit <code>#f</code> beginnt der Rest
+        dort, wo die Zeilen beginnen. Das Zeichen und der Einzug gehören
+        der Seite: Keines von beiden steht im Dokument, und keines wird
+        mit der Zeile kopiert.</para>
+      <para>So werden ein <code>screen</code>, ein
+        <code>programlisting</code>, ein <code>synopsis</code> und ein
+        <code>literallayout</code> gesetzt. Ist
+        <code>%verbatim-wrap%</code> mit <code>#f</code> definiert, läuft
+        eine lange Zeile über den Rand und aus der Seite hinaus. Und ein
+        Listing mit Nummern oder den Marken von Callouts daneben wird nie
+        umbrochen: Diese stehen an den Zeilen des Dokuments, und ein
+        Stylesheet weiß nicht, mit welcher Zeile der Seite eine Zeile
+        des Dokuments beginnt. Auch seine lange Zeile läuft über den Rand, wie das
+        Ende der Ausgabe zeigt; ein nummeriertes Listing braucht also
+        Zeilen, die passen. Eine ältere Satzmaschine nimmt beide
+        Parameter an und tut nichts mit ihnen: Die Zeile wird umbrochen,
+        hat kein Zeichen und geht am Rand weiter (<xref
+        linkend="pages-older"/>).</para>
+      <para>Dieses Buch ist so gesetzt. Die erste solche Zeile darin ist
+        die, mit der das Programm installiert wird (<xref
+        linkend="start-program"/>).</para>
+    </section>
+  </section>
+
+  <section xml:id="parameters-frames">
+    <title>Eine Unterlegung und Rahmen</title>
+    <para><indexterm><primary>Rahmen</primary><secondary>und Unterlegungen um Blöcke</secondary></indexterm><indexterm><primary>Listings</primary><secondary>Unterlegung</secondary></indexterm><indexterm><primary>Kastentexte</primary></indexterm><indexterm><primary>Anmerkungen und Warnungen</primary></indexterm>Drei Schalter zeichnen etwas hinter einen Block oder um ihn
+      herum, und alle drei sind von Haus aus ausgeschaltet.
+      <code>%shade-verbatim%</code> legt eine Unterlegung hinter ein
+      Listing. <code>%sidebar-frame%</code> legt einen Rahmen um einen
+      Kastentext, der sonst zwischen zwei feinen Linien steht.
+      <code>%admon-frame%</code> legt einen um eine Anmerkung, einen Tipp
+      und eine wichtige Bemerkung; eine Mahnung zur Vorsicht, eine
+      Warnung und eine Gefahrenwarnung, die sonst zwischen zwei
+      kräftigeren Linien stehen, bekommen einen doppelt so dicken
+      Rahmen. Das Beispiel gibt dem Hafenführer hinter seiner Anmerkung
+      eine Warnung und fragt die Seiten, was jeweils um die Zeilen
+      gezeichnet ist:</para>
+    <screen>%shade-verbatim% is #f:
+    the listing: nothing is drawn behind it
+%shade-verbatim% defined #t:
+    the listing: on a rectangle filled with #f0f0f0, 160 mm wide and 20.29 pt
+        high, 4 pt from its left edge and 4 pt from its upper one
+    the listing with its lines numbered: on a rectangle filled with #f0f0f0,
+        160 mm wide and 20.29 pt high, 29.52 pt from its left edge and 4 pt
+        from its upper one
+%sidebar-frame% is #f:
+    the sidebar: no frame; a line of 0.5 pt in #999999 over it and one under
+        it
+%sidebar-frame% defined #t:
+    the sidebar: in a frame of four lines 0.5 pt thick, its text 8.4 pt from
+        the left one and 5.25 pt from the upper one
+%admon-frame% is #f:
+    the note: no frame, and no line over or under it
+    the warning: no frame; a line of 1 pt in #000000 over it and one under it
+%admon-frame% defined #t:
+    the note: in a frame of four lines 0.5 pt thick, its text 16.8 pt from the
+        left one and 22.9 pt from the upper one
+    the warning: in a frame of four lines 1 pt thick, its text 16.8 pt from
+        the left one and 22.9 pt from the upper one
+all three switched on, %shade-verbatim-color-rgb% is '(0.94 0.94 0.94);
+    defined '(1 0.96 0.8):
+    the listing: on a rectangle filled with #fff5cc, 160 mm wide and 20.29 pt
+        high, 4 pt from its left edge and 4 pt from its upper one
+all three switched on, %frame-thickness% is 0.5pt; defined 1pt:
+    the sidebar: in a frame of four lines 1 pt thick, its text 8.4 pt from the
+        left one and 5.25 pt from the upper one
+    the warning: in a frame of four lines 2 pt thick, its text 16.8 pt from
+        the left one and 22.9 pt from the upper one
+all three switched on, %frame-margin% is 4pt; defined 8pt:
+    the listing: on a rectangle filled with #f0f0f0, 160 mm wide and 28.29 pt
+        high, 8 pt from its left edge and 8 pt from its upper one
+    the sidebar: in a frame of four lines 0.5 pt thick, its text 8.4 pt from
+        the left one and 8 pt from the upper one</screen>
+    <para>Die Farbe der Unterlegung wird wie die eines Links mit drei
+      Zahlen von 0 bis 1 angegeben, für Rot, Grün und Blau.
+      <code>%frame-thickness%</code> ist die Dicke der Rahmen, und
+      <code>%frame-margin%</code> der Abstand zwischen einem Rahmen oder
+      der Kante einer Unterlegung und dem, was darin steht. Der Text in
+      einem Rahmen behält die Einzüge, die er ohne Rahmen hat; deshalb
+      steht der Text des Kastentexts weiter innen, als dieser Abstand
+      angibt, und zwischen dem Text der Anmerkung und dem Rahmen steht
+      das Wort <quote>Note</quote>. Ein Rahmen und eine Unterlegung gehen
+      mit dem, was in ihnen steht, von Seite zu Seite weiter.</para>
+    <para>Auch ein Listing, dessen Zeilen nummeriert sind oder das die
+      Marken von Callouts neben sich hat, hat seine Unterlegung, wie die
+      dritte Zeile über das Listing zeigt. Die Unterlegung ist so breit
+      wie der Text der Seite, die Nummern stehen auf ihr, und die Zeilen
+      des Listings beginnen weiter innen.</para>
+  </section>
+
+  <section xml:id="parameters-columns">
+    <title>Text in Spalten</title>
+    <para><indexterm><primary>Spalten</primary><secondary>des Textes einer Seite</secondary></indexterm><indexterm significance="preferred"><primary><code>%page-n-columns%</code></primary></indexterm><code>%page-n-columns%</code> gibt an, wie viele Spalten der
+      Text einer Seite hat, und <code>%page-column-sep%</code> den
+      Abstand zwischen zweien. Die Satzmaschine füllt die Spalten einer
+      Seite eine nach der anderen. Die Kopfzeile der Seite, ihre
+      Fußzeile und ihre Fußnoten gehen über die Spalten hinweg, und das
+      Inhaltsverzeichnis und die Verzeichnisse der Titel bleiben
+      einspaltig. Das Beispiel setzt den Hafenführer, dessen Kapitel dazu
+      länger als eine Seite gemacht wurde:</para>
+    <screen>%page-n-columns% is 1: the chapter on pages 1 to 3; on page 1 paragraphs 1 to
+    19 at 25 mm from the left edge
+    defined 2: the chapter on pages 1 and 2; on page 1 paragraphs 1 to 24 at
+        25 mm, paragraphs 25 to 59 at 111.3 mm
+    the lines of the contents: 2 lines at 25 mm; the heading of the chapter 25
+        mm from the left edge, in the first column
+%page-column-sep% is 0.5in; three columns with 5mm between them: the chapter
+    on page 1; paragraphs 1 to 22 at 25 mm, paragraphs 23 to 57 at 80 mm,
+    paragraphs 58 to 70 at 135 mm
+%page-balance-columns?% is #f: the last page of the chapter in two columns has
+    18 lines at 25 mm
+    defined #t: 11 lines at 25 mm, 7 lines at 111.3 mm
+the picture of the figure: 160 mm wide in one column, 73.6 mm in two, which is
+    the width of a column; with width="70mm" on its imagedata 70 mm
+%titlepage-n-columns% 1 (as it is): the title of the book is one line, "The
+    Harbour Guide"
+%titlepage-n-columns% 2: the title of the book is 2 lines, "The Harbour" and
+    "Guide"</screen>
+    <para>Die letzte Seite eines Kapitels endet, wo sein Text endet, in
+      welcher Spalte auch immer. Mit
+      <code>%page-balance-columns?%</code> sind die Spalten einer solchen
+      Seite gleich hoch. <code>%titlepage-n-columns%</code> ist dieselbe
+      Zahl für eine Titelseite, auf der sie selten erwünscht ist: Der Titel
+      des Hafenführers passt nicht mehr in seine Zeile.</para>
+    <para><indexterm><primary>Bilder</primary></indexterm>Ein Bild ist so breit, wie es angibt, und nicht breiter als
+      seine Spalte. Das Bild der Abbildung des Hafenführers gibt keine
+      Breite an: Über eine ganze Seite hinweg nimmt es die Breite des
+      Textes ein und bei zwei Spalten die seiner Spalte, wie die Zeile
+      über das Bild zeigt. Eine Grenze: Eine Tabelle, die geteilt wird,
+      geht auf der nächsten Seite weiter, nicht in der nächsten
+      Spalte.</para>
+  </section>
+
+  <section xml:id="parameters-index">
+    <title>Ein Stichwortverzeichnis</title>
+    <para><indexterm><primary>Stichwortverzeichnis</primary><secondary>aus den Stichwörtern erzeugt</secondary></indexterm>Kein Parameter erzeugt ein Stichwortverzeichnis. Das tut das
+      Dokument: Hat es ein <code>index</code>, das keine Einträge
+      enthält, füllen die Stylesheets es aus den Stichwörtern des Buchs.
+      Jedes Stichwort ist eine Zeile unter dem, worunter es eingeordnet
+      ist, mit der Zahl der Seite, auf der das Stichwort steht; über
+      jeder Gruppe steht ein Buchstabe. Das Beispiel gibt dem Hafenführer ein
+      zweites Stichwort, mit einem Untereintrag, und an seinem Ende ein
+      leeres <code>index</code>:</para>
+    <screen>opened: 0
+index terms shown where they stand: 0; the index is on the last of 4 pages,
+    numbered 2:
+  Index
+  P
+  ports
+  west, 1   [its number leads into section &gt; note &gt; para &gt; indexterm &gt;
+      primary]
+  T
+  tides, 1   [its number leads into para &gt; indexterm &gt; primary]
+a click on "ports" in the index: the caret is in book &gt; chapter &gt; section &gt;
+    note &gt; para &gt; indexterm &gt; primary</screen>
+    <para><indexterm><primary>Stichwörter</primary><secondary>Bereiche, siehe und siehe auch</secondary></indexterm>Die Seitenzahl ist im PDF ein Link, und in der Anwendung
+      bringt ein Klick darauf die Schreibmarke dorthin, wo das Stichwort
+      steht, vor das Wort, für das es gedacht ist (<xref
+      linkend="indexing-printed-click"/>). Die Wörter des
+      Stichwortverzeichnisses sind die des Dokuments, noch einmal
+      gezeigt: Ein Klick auf eines stellt die Schreibmarke in das
+      Stichwort, aus dem es stammt, und ein Stichwort, das dort
+      berichtigt wird, ist im Stichwortverzeichnis berichtigt. So wird
+      ein Stichwortverzeichnis auf seiner eigenen Seite Korrektur
+      gelesen, während die Stichwörter im Text ausgeschaltet sind. Ein
+      Stichwort mit <code>class="startofrange"</code> und das, das es
+      beendet, ergeben einen Bereich von Seiten, und <code>see</code> und
+      <code>seealso</code> werden als solche wiedergegeben. Ein
+      Stichwortverzeichnis, dessen Einträge im Dokument ausgeschrieben
+      sind, wird gesetzt, wie es geschrieben ist. Wie ein
+      Stichwortverzeichnis angelegt wird und was die Anwendung für alle
+      tut, die eines anlegen, ist Gegenstand von <xref
+      linkend="indexing"/>.</para>
+    <section xml:id="parameters-index-columns">
+      <title>Seine Spalten, und eine Seite nur einmal genannt</title>
+      <para><indexterm><primary>Stichwortverzeichnis</primary><secondary>Spalten, und eine Seite nur einmal genannt</secondary></indexterm><indexterm><primary>Spalten</primary><secondary>eines Stichwortverzeichnisses</secondary></indexterm>Ein Stichwortverzeichnis beginnt auf einer neuen Seite und
+        steht in zwei Spalten unter seiner Überschrift, die über die
+        ganze Seite geht.
+        Beide Spalten beginnen auf gleicher Höhe darunter. Das
+        Stichwortverzeichnis des Hafenführers oben hat fünf Zeilen, drei
+        in seiner ersten Spalte und zwei in seiner zweiten; das nächste
+        Beispiel ordnet hundert Stichwörter mehr ein:</para>
+      <screen>the index as the stylesheets are: it begins a page, numbered 5, and has 2
+    pages; its heading stands 25 mm from the left edge
+  page 5: 42 lines at 25 mm (A to F), 42 lines at 108.2 mm (G to L)
+  page 6: 29 lines at 25 mm (M to P), 29 lines at 108.2 mm (Q to T)
+  on page 5 the first line of each column begins 40 mm from the upper edge
+"tides" is filed twice in one paragraph, and "low water" is a range that
+    begins and ends in it: the index says "tides, 1" and "low water, 1"
+%index-balance-columns% is #t
+    defined #f: 2 pages; the last: 43 lines at 25 mm, 15 lines at 108.2 mm
+%index-columns% is 2
+    defined 3: 2 pages; the first: 42 lines at 25 mm, 42 lines at 80.4 mm, 41
+        lines at 135.9 mm
+    defined 1: 4 pages; the first: 42 lines at 25 mm
+%index-column-sep% is 18pt
+    defined 10mm: 2 pages; the first: 42 lines at 25 mm, 42 lines at 110 mm
+an entry with sixty lines under it, in two columns: the lines are 30 at 25 mm
+    on page 2, 30 at 108.2 mm on page 2; its word is said once
+an entry with sixty lines under it, %index-columns% 1: the lines are 45 at 25
+    mm on page 2, 15 at 25 mm on page 3; its word is said once
+an entry with sixty lines under it, %index-columns% 1 and
+    %index-repeat-primary% #t: the lines are 45 at 25 mm on page 2, 15 at 25
+    mm on page 3; its word is said 2 times, on page 2 and on page 3</screen>
+      <para><code>%index-columns%</code> ist die Zahl der Spalten und
+        <code>%index-column-sep%</code> der Abstand zwischen zweien. Ein
+        Stichwortverzeichnis, das im Dokument ausgeschrieben ist, steht
+        in denselben Spalten wie eines, das aus den Stichwörtern erzeugt
+        wird. Steht der Text der Seiten selbst in Spalten, steht das
+        Stichwortverzeichnis in diesen.</para>
+      <para>Eine Seitenzahl wird in einer Zeile nur einmal genannt. Bei
+        einem Stichwort, das auf einer Seite zweimal eingeordnet ist, steht
+        diese Seite einmal, und bei einem Bereich, der auf einer Seite
+        beginnt und endet, steht diese eine Seite, wie die Zeile über
+        <quote>tides</quote> und <quote>low water</quote> zeigt. Kein Parameter entscheidet
+        das: Die Stylesheets schreiben die Zahl jedes Stichworts, und die
+        Satzmaschine lässt diejenige weg, die dieselbe Seite nennt wie
+        die Zahl vor ihr.</para>
+      <para>Auf der letzten Seite eines Stichwortverzeichnisses sind die
+        Spalten gleich hoch: Was von den Einträgen übrig ist, wird auf
+        sie verteilt (<code>%index-balance-columns%</code>). Mit
+        <code>#f</code> wird die erste Spalte gefüllt, und die zweite ist
+        so lang wie der Rest. Der Parameter gehört dem
+        Stichwortverzeichnis allein. Der für die Spalten des Textes einer
+        Seite, <code>%page-balance-columns?%</code>, ist von Haus aus
+        ausgeschaltet und wirkt nicht auf ein
+        Stichwortverzeichnis.</para>
+      <para>Das Ende der Ausgabe handelt von einem Eintrag, unter dem
+        mehr Zeilen stehen, als eine Spalte fasst. In Spalten geht er in
+        der nächsten Spalte oder auf der nächsten Seite weiter, und sein
+        Wort wird dort nicht wiederholt. In einem einspaltigen
+        Stichwortverzeichnis wiederholt
+        <code>%index-repeat-primary%</code> es am Kopf der nächsten
+        Seite. Das geschieht nur bei einer Spalte, weil der Eintrag dafür
+        als Tabelle gesetzt wird, und eine Tabelle, die geteilt wird,
+        geht auf der nächsten Seite weiter und nicht in der nächsten
+        Spalte.</para>
+    </section>
+  </section>
+
+  <section xml:id="parameters-footnotes">
+    <title>Fußnoten</title>
+    <para><indexterm><primary>Fußnoten</primary><secondary>wo sie stehen</secondary></indexterm><indexterm significance="preferred"><primary><code>bop-footnotes</code></primary></indexterm>Eine Fußnote hat ihre Nummer dort, wo sie im Text steht, und
+      <code>%footnote-number-restarts%</code> lässt die Nummern mit
+      jedem Kapitel neu beginnen. Wo der Text der Fußnote steht,
+      entscheidet ein Schalter, <code>bop-footnotes</code> (der Name ist der, den er in den DocBook
+      DSSSL Stylesheets hatte, und hat keine Prozentzeichen). Das
+      Beispiel macht das Kapitel des Hafenführers um sechzig Absätze
+      länger, sodass es über mehrere Seiten läuft, mit seiner Fußnote auf
+      der ersten, und fragt nach, einmal mit dem Schalter, wie er ist,
+      und einmal mit dem umgekehrten:</para>
+    <screen>bop-footnotes is #t: the chapter on pages 1 to 4, the number of the footnote
+    in the text on page 1, its text ("1. Nearly: a tidal day has 24 hours and
+    50 minutes.") on page 1: at the foot of the page its number is on
+    defined #f: the chapter on pages 1 to 4, the number of the footnote in the
+        text on page 1, its text ("1. Nearly: a tidal day has 24 hours and 50
+        minutes.") on page 4: behind the text of its chapter</screen>
+    <para>Von Haus aus steht der Text einer Fußnote am Fuß der Seite, auf
+      der sie aufgerufen wird, unter einer kurzen Linie, und dort wird er
+      bearbeitet (<xref linkend="blocks-footnotes"/>). Mit
+      <code>#f</code> stehen die Fußnoten eines Kapitels zusammen hinter
+      ihm. Das ist auch die Einstellung für eine Satzmaschine, die eine
+      Fußnote nicht an den Fuß einer Seite stellen kann (<xref
+      linkend="pages-older"/>).</para>
+    <para>Stehen die Fußnoten am Fuß der Seite, kann ein dritter
+      Parameter die Adresse jedes Links dort drucken, für alle, die auf
+      Papier lesen – anstelle von <code>%show-ulinks%</code>, das sie in
+      der Zeile druckt:</para>
+    <screen>%footnote-ulinks% #f (as it is): the footnotes of the guide are "1. Nearly: a
+    tidal day has 24 hours and 50 minutes."
+%footnote-ulinks% #t: the footnotes of the guide are "1. Nearly: a tidal day
+    has 24 hours and 50 minutes.", "2. https://harbour.example/office"</screen>
+  </section>
+
+  <section xml:id="parameters-hyphenation">
+    <title>Wörter, die am Ende einer Zeile getrennt werden</title>
+    <para><indexterm significance="preferred"><primary>Silbentrennung</primary></indexterm><indexterm><primary>Trennmusterdateien</primary><see>Silbentrennung</see></indexterm><indexterm><primary>Sprachen</primary></indexterm><indexterm significance="preferred"><primary><code>%hyphenation%</code></primary></indexterm>Von Haus aus geht ein Wort, das nicht in seine Zeile passt, ganz
+      in die nächste. <code>%hyphenation%</code> erlaubt der
+      Satzmaschine, es zu trennen, und die Satzmaschine trennt ein Wort
+      nur, wo die Trennmuster seiner Sprache es erlauben. Die Sprache ist
+      die, die das Dokument in <code>xml:lang</code> nennt, und in jedem
+      Element, das eine andere nennt, diese andere: in einem Absatz, einem
+      Abschnitt, einer Liste, einem Zitat, einer Anmerkung oder einer
+      Wortgruppe in einer Zeile. <code>en</code>, <code>en-US</code> und
+      <code>de_AT</code> werden alle verstanden, die ersten beiden
+      Buchstaben als Sprache und die beiden hinter dem Sonderzeichen als
+      Land.</para>
+    <para><indexterm><primary><envar>DAZZLE_HYPHENATION</envar></primary></indexterm><indexterm><primary>Umgebungsvariablen</primary></indexterm>Weder die Stylesheets noch die Satzmaschine bringen Trennmuster
+      mit: Die Trennmuster einer Sprache sind jemandes Arbeit unter einer
+      eigenen Lizenz. Wer ein Buch setzt, legt sie in ein Verzeichnis und
+      nennt es in der Umgebungsvariablen
+      <envar>DAZZLE_HYPHENATION</envar>. Die Satzmaschine sucht dort nach
+      <filename>hyph-<replaceable>Sprache</replaceable>-<replaceable>Land</replaceable>.pat.txt</filename>,
+      wenn der Text ein Land nennt, sonst nach
+      <filename>hyph-<replaceable>Sprache</replaceable>.pat.txt</filename>,
+      die Namen in Kleinbuchstaben: <filename>hyph-en-us.pat.txt</filename>,
+      <filename>hyph-de.pat.txt</filename>. Das sind die Namen und die
+      Form der Textdateien der TeX-Sammlung hyph-utf8: ein Muster je
+      Zeile, Buchstaben mit einer Zahl, wo ein Wort getrennt werden darf.
+      Eine Datei
+      <filename>hyph-<replaceable>Sprache</replaceable>.hyp.txt</filename>
+      daneben enthält Wörter, die anders getrennt werden, geschrieben mit
+      ihren Trennstrichen.</para>
+    <para>Das Beispiel schreibt zwei solche Dateien selbst, jede mit ein
+      paar Mustern, die dafür erfunden sind, und gibt dem Hafenführer
+      Absätze mit langen Wörtern in drei Sprachen:</para>
+    <screen>patterns/hyph-en.pat.txt: har1bour wa1ter r1line r1mas
+patterns/hyph-de.pat.txt: hafen1meis wasser1stand niedrig1was
+%hyphenation% is #f, the directory of the patterns named; words parted at the
+    end of a line:
+    none: every word is whole
+%hyphenation% defined #t, the directory named:
+    in the paragraph of the book's language, en: har-bourmaster
+    in the paragraph that says xml:lang="de": Niedrig-wasser
+    in the paragraph that says xml:lang="fr": none
+    in the phrase that says xml:lang="de": Niedrig-wasser
+    in the listing: none
+%hyphenation% defined #t, no directory named:
+    none: every word is whole</screen>
+    <para>Jeder Absatz wird nach den Trennmustern seiner eigenen Sprache
+      getrennt, und die Wortgruppe nach denen der Sprache, die sie
+      nennt. Der Absatz in einer Sprache ohne Datei wird ungetrennt
+      gesetzt, und ebenso alles, wenn kein Verzeichnis genannt ist. In
+      keinem der beiden Fälle wird etwas gemeldet: Einem Buch, dessen
+      Wörter nicht getrennt werden, obwohl der Schalter eingeschaltet ist, fehlt
+      seine Trennmusterdatei oder die Variable. Ein Listing wird nie
+      getrennt.</para>
+    <para>Von einer Kommandozeile aus werden die beiden zusammen
+      angegeben:</para>
+    <programlisting language="sh">SP_ENCODING=utf-8 DAZZLE_HYPHENATION=$HOME/hyphenation \
+    dazzle -t pdf -o book.pdf -V '(define %hyphenation% #t)' \
+    -d docbook/dsssl/dazy.dsl docbook/xml.dcl book.xml</programlisting>
+    <para><indexterm><primary><option>--hyphenation</option> (Option)</primary></indexterm>Das ist die Satzmaschine, als Programm gestartet. Die Anwendung
+      trennt Wörter nach denselben Dateien, wenn man sie ihr nennt.
+      Starten Sie sie mit dem Verzeichnis, in dem sie liegen:</para>
+    <screen><userinput>dazy --hyphenation ~/hyphenation mybook</userinput></screen>
+    <para>Oder nennen Sie die Verzeichnisse in Ihren eigenen
+      Einstellungen, unter <literal>"hyphenation"</literal> (<xref
+      linkend="program-files"/>). Das Programm liefert der Seite die
+      Dateien aus, die Seite legt sie ihrer Satzmaschine vor, und die
+      Seiten und das PDF, das sie schreibt, sind so, wie die
+      Kommandozeile oben sie mit demselben Verzeichnis setzt. Das Stylesheet
+      muss <code>%hyphenation%</code> nach wie vor einschalten. Das
+      Beispiel startet das Programm mit einem Verzeichnis, in dem ein
+      Buch, die Ausstattung und ein Stylesheet liegen, dessen eine Zeile
+      dies tut, und mit den beiden Trennmusterdateien von
+      oben:</para>
+    <screen>dazy --hyphenation &lt;the directory of the two files&gt; &lt;the directory of the
+    book&gt; book.xml book.dsl:
+  under the bar: set by book.dsl | words parted by the patterns for de, en,
+      where the stylesheet asks for it
+    in the paragraph of the book's language, en: har-bourmaster
+    in the paragraph that says xml:lang="de": Niedrig-wasser
+    in the paragraph that says xml:lang="fr": none
+the same program, the address with ?hyphenation=none:
+  under the bar: set by book.dsl | nothing about words parted
+    in the paragraph of the book's language, en: none
+    in the paragraph that says xml:lang="de": none
+    in the paragraph that says xml:lang="fr": none
+dazy &lt;the directory of the book&gt; book.xml book.dsl, no patterns named:
+  under the bar: set by book.dsl | nothing about words parted
+    in the paragraph of the book's language, en: none
+    in the paragraph that says xml:lang="de": none
+    in the paragraph that says xml:lang="fr": none
+the console of the pages: nothing but the hints no command is made of</screen>
+    <para>Die Zeile unter der Leiste nennt die Sprachen, für die es
+      Trennmuster gibt. <literal>?hyphenation=none</literal> hinter der
+      Adresse setzt die Seiten ohne sie, damit man sieht, was sie ändern.
+      Von sehr vielen Trennmusterdateien nimmt die Seite zuerst die für
+      Sprachen, die in den Dokumenten des Verzeichnisses genannt sind, und von den
+      übrigen so viele, wie in zwölf Megabyte passen. Trennmuster, die in
+      das Verzeichnis gelegt werden, während eine Seite offen ist, sieht
+      diese Seite nicht, und die Wörterbücher der Rechtschreibung und die
+      Trennmuster wissen nichts voneinander.</para>
+    <para>Ohne Trennmuster bleibt jedes Wort ganz, was auch immer der
+      Schalter sagt. Ein Buch, das auf einem Rechner ohne sie bearbeitet
+      und auf einem, der sie hat, für den Druck gesetzt wird, bekommt
+      dort also andere Zeilen und hin und wieder andere Seiten: Geben Sie
+      dem Editor die Trennmuster, mit denen für den Druck gesetzt
+      wird.</para>
+  </section>
+
+  <section xml:id="parameters-179">
+    <title>Für alle, die die DocBook DSSSL Stylesheets kennen</title>
+    <para><indexterm><primary>Parameter</primary><secondary>der DocBook DSSSL Stylesheets 1.79</secondary></indexterm><indexterm><primary>DocBook DSSSL Stylesheets 1.79</primary></indexterm>Die Parameter haben die Namen, die sie in den DocBook DSSSL
+      Stylesheets 1.79 hatten, wo immer sie dasselbe bedeuten, sodass
+      eine Anpassung, die für jene geschrieben wurde, weitgehend so
+      gelesen wird, wie sie war. Der Rest dieses Abschnitts ist, was die
+      dazy-Stylesheets in ihrer eigenen <filename>README.md</filename>
+      dazu sagen, von dort entnommen, wie die Liste oben
+      <filename>param.dsl</filename> entnommen ist: welche Namen es hier
+      unverändert gibt, welche Vorgaben abweichen, was neu ist oder einen
+      anderen Namen hat und welche Parameter von 1.79 nicht enthalten
+      sind, mit dem Grund.</para>
+  <para><code>param.dsl</code> enthält jeden Parameter mit einem Kommentar
+    darüber, der sagt, was der Parameter tut. Die Namen der DocBook
+    DSSSL Stylesheets 1.79 sind beibehalten, soweit die Bedeutung
+    dieselbe ist; eine Anpassung, die für jene geschrieben wurde, liest
+    sich also weitgehend wie zuvor.</para>
+  <para><emphasis role="strong">Hier, mit dem alten Namen und der alten
+    Bedeutung:</emphasis></para>
+  <itemizedlist>
+    <listitem>
+      <para><emphasis>Seiten:</emphasis> <code>%paper-type%</code>
+        <code>%page-width%</code> <code>%page-height%</code>
+        <code>%left-margin%</code> <code>%right-margin%</code>
+        <code>%top-margin%</code> <code>%bottom-margin%</code>
+        <code>%header-margin%</code> <code>%footer-margin%</code>
+        <code>%two-side%</code> <code>%page-number-restart%</code>
+        <code>%article-page-number-restart%</code>
+        <code>%chap-app-running-heads%</code>
+        <code>%chap-app-running-head-autolabel%</code>
+        <code>%page-n-columns%</code>
+        <code>%titlepage-n-columns%</code>
+        <code>%page-column-sep%</code>
+        <code>%page-balance-columns?%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>Schrift:</emphasis>
+        <code>%body-font-family%</code>
+        <code>%title-font-family%</code>
+        <code>%mono-font-family%</code>
+        <code>%admon-font-family%</code>
+        <code>%guilabel-font-family%</code>
+        <code>%refentry-name-font-family%</code>
+        <code>%visual-acuity%</code> <code>%bf-size%</code>
+        <code>%line-spacing-factor%</code>
+        <code>%min-leading%</code> <code>%hsize-bump-factor%</code>
+        <code>%smaller-size-factor%</code>
+        <code>%footnote-size-factor%</code>
+        <code>%verbatim-size-factor%</code>
+        <code>%ss-size-factor%</code> <code>%ss-shift-factor%</code>
+        <code>%default-quadding%</code> <code>%hyphenation%</code>
+        <code>%name-wrap%</code> <code>%name-wrap-after%</code>
+        <code>%name-wrap-before%</code> <code>%name-wrap-min%</code>
+        <code>%name-wrap-char%</code>
+        <code>%name-keep-blanks%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>Abstände und Einzüge:</emphasis>
+        <code>%para-sep%</code> <code>%block-sep%</code>
+        <code>%para-indent%</code>
+        <code>%para-indent-firstpara%</code>
+        <code>%body-start-indent%</code>
+        <code>%blockquote-start-indent%</code>
+        <code>%blockquote-end-indent%</code>
+        <code>%epigraph-start-indent%</code>
+        <code>%epigraph-end-indent%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>Überschriften und Titel:</emphasis>
+        <code>%head-before-factor%</code>
+        <code>%head-after-factor%</code>
+        <code>%division-title-quadding%</code>
+        <code>%division-subtitle-quadding%</code>
+        <code>%component-title-quadding%</code>
+        <code>%component-subtitle-quadding%</code>
+        <code>%article-title-quadding%</code>
+        <code>%article-subtitle-quadding%</code>
+        <code>%section-title-quadding%</code>
+        <code>%section-subtitle-quadding%</code>
+        <code>%formal-object-title-font-weight%</code>
+        <code>%table-title-font-weight%</code>
+        <code>%default-title-end-punct%</code>
+        <code>%content-title-end-punct%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>Beschriftungen und Nummern:</emphasis>
+        <code>%chapter-autolabel%</code>
+        <code>%section-autolabel%</code>
+        <code>%label-preface-sections%</code>
+        <code>%qanda-inherit-numeration%</code>
+        <code>%default-simplesect-level%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>Titelseiten:</emphasis>
+        <code>%generate-set-titlepage%</code>
+        <code>%generate-book-titlepage%</code>
+        <code>%generate-part-titlepage%</code>
+        <code>%generate-reference-titlepage%</code>
+        <code>%generate-article-titlepage%</code>
+        <code>%generate-article-titlepage-on-separate-page%</code>
+        <code>%generate-partintro-on-titlepage%</code>
+        <code>%titlepage-in-info-order%</code>
+        <code>%author-othername-in-middle%</code>
+        <code>%honorific-punctuation%</code> und die Listen
+        <code>(set-titlepage-recto-elements)</code>
+        <code>(set-titlepage-verso-elements)</code>
+        <code>(book-titlepage-recto-elements)</code>
+        <code>(book-titlepage-verso-elements)</code>
+        <code>(part-titlepage-recto-elements)</code>
+        <code>(part-titlepage-verso-elements)</code>
+        <code>(reference-titlepage-recto-elements)</code>
+        <code>(reference-titlepage-verso-elements)</code>
+        <code>(article-titlepage-recto-elements)</code>
+        <code>(article-titlepage-verso-elements)</code> in
+        <code>titlepage.dsl</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>Inhaltsverzeichnis:</emphasis>
+        <code>%generate-set-toc%</code>
+        <code>%generate-book-toc%</code>
+        <code>%generate-part-toc%</code>
+        <code>%generate-part-toc-on-titlepage%</code>
+        <code>%generate-reference-toc%</code>
+        <code>%generate-reference-toc-on-titlepage%</code>
+        <code>%generate-article-toc%</code>
+        <code>%generate-article-toc-on-titlepage%</code>
+        <code>%generate-heading-level%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>formale Objekte:</emphasis>
+        <code>%figure-rules%</code> <code>%table-rules%</code>
+        <code>%example-rules%</code> <code>%equation-rules%</code>
+        <code>%informalfigure-rules%</code>
+        <code>%informaltable-rules%</code>
+        <code>%informalexample-rules%</code>
+        <code>%informalequation-rules%</code>
+        <code>%object-rule-thickness%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>Listen:</emphasis>
+        <code>%simplelist-column-width%</code>
+        <code>%may-format-variablelist-as-table%</code>
+        <code>%always-format-variablelist-as-table%</code>
+        <code>%default-variablelist-termlength%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>Listings:</emphasis>
+        <code>%verbatim-default-width%</code>
+        <code>%number-programlisting-lines%</code>
+        <code>%number-screen-lines%</code>
+        <code>%number-synopsis-lines%</code>
+        <code>%number-funcsynopsisinfo-lines%</code>
+        <code>%number-literallayout-lines%</code>
+        <code>%number-address-lines%</code>
+        <code>%linenumber-mod%</code>
+        <code>%linenumber-length%</code>
+        <code>%linenumber-padchar%</code>
+        <code>($linenumber-space$)</code>
+        <code>%indent-programlisting-lines%</code>
+        <code>%indent-screen-lines%</code>
+        <code>%indent-synopsis-lines%</code>
+        <code>%indent-funcsynopsisinfo-lines%</code>
+        <code>%indent-literallayout-lines%</code>
+        <code>%indent-address-lines%</code> (die Zeilen werden um
+        die Breite der Zeichenkette eingezogen; die Zeichenkette
+        selbst wird nicht vor jede Zeile geschrieben)
+        <code>%callout-fancy-bug%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>Synopsen und Referenzseiten:</emphasis>
+        <code>%funcsynopsis-style%</code>
+        <code>%kr-funcsynopsis-indent%</code>
+        <code>%funcsynopsis-decoration%</code>
+        <code>%refentry-generate-name%</code>
+        <code>%refentry-new-page%</code>
+        <code>%refentry-keep%</code>
+        <code>%refentry-xref-italic%</code>
+        <code>%refentry-xref-manvolnum%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>Literaturverzeichnisse und Glossare:</emphasis>
+        <code>biblio-filter-used</code> <code>biblio-number</code>
+        <code>biblio-xref-title</code> <code>firstterm-bold</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>Fußnoten, Links, Sprache, Bilder:</emphasis>
+        <code>bop-footnotes</code> <code>%footnote-ulinks%</code>
+        <code>%show-ulinks%</code> <code>%default-language%</code>
+        <code>%gentext-language%</code>
+        <code>%graphic-default-extension%</code>
+        <code>%graphic-extensions%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>Merkkästen:</emphasis>
+        <code>%admon-graphics%</code>
+        <code>%admon-graphics-path%</code>
+        <code>%admon-graphics-extension%</code>
+        <code>($admon-graphic$)</code>
+        <code>($admon-graphic-width$)</code> (die Stylesheets
+        bringen keine Bilder mit: Der Pfad nennt, wo die eigenen
+        liegen, eine Datei für jede Art von Merkkasten, nach ihrem
+        Namen benannt)</para>
+    </listitem>
+    <listitem>
+      <para><emphasis>für alle, die schreiben:</emphasis>
+        <code>%show-comments%</code></para>
+    </listitem>
+  </itemizedlist>
+  <para><emphasis role="strong">Andere Vorgaben als 1.79:</emphasis> Das
+    Papier ist A4 (in 1.79 US Letter), der Text 10.5pt (10pt), die
+    Ränder sind 25 mm und am Fuß 28 mm; Abschnitte sind nummeriert
+    (<code>%section-autolabel%</code> <code>#t</code>); die
+    Schreibmaschinenschrift ist Courier New; der Titel einer Abbildung
+    steht unter ihr (1.79, wie es veröffentlicht wurde, hat jeden Titel
+    über seinem Objekt: Die Liste von
+    <code>($object-titles-after$)</code> ist dort leer); eine Fußnote
+    steht am Fuß ihrer Seite (<code>bop-footnotes</code>
+    <code>#t</code>; in 1.79 <code>#f</code>, und am Fuß steht sie dort
+    nur mit dem Backend für TeX); eine Titelseite steht in der
+    Reihenfolge des Dokuments (<code>%titlepage-in-info-order%</code>
+    <code>#t</code>); zwischen Zeilen wird kein Mindestabstand verlangt
+    (<code>%min-leading%</code> <code>#f</code>; in 1.79 2pt); die Marke
+    eines Callouts ist eine Zahl in Klammern
+    (<code>%callout-fancy-bug%</code> <code>#f</code>: nur wenige
+    Schriften haben die Kreise); ein Merkkasten hat wie dort als Vorgabe
+    kein Bild; ein Listing wird nicht so geteilt, dass weniger als drei
+    Zeilen auf einer Seite stehen (<code>%verbatim-min-lines%</code>;
+    1.79 teilt überall); und ein Absatz, der mit einem Doppelpunkt
+    endet, bleibt bei dem, was er ankündigt
+    (<code>%lead-in-colon%</code>).</para>
+  <para><emphasis role="strong">Neu oder unter einem anderen
+    Namen:</emphasis></para>
+  <informaltable>
+    <tgroup cols="2">
+      <thead>
+        <row>
+          <entry>1.79</entry>
+          <entry>hier</entry>
+        </row>
+      </thead>
+      <tbody>
+        <row>
+          <entry><code>($generate-book-lot-list$)</code></entry>
+          <entry><code>%generate-book-lot-list%</code>, eine Liste von Namen</entry>
+        </row>
+        <row>
+          <entry><code>(toc-depth nd)</code></entry>
+          <entry><code>%toc-section-depth%</code></entry>
+        </row>
+        <row>
+          <entry><code>($object-titles-after$)</code></entry>
+          <entry><code>%figure-title-after%</code>, <code>%table-title-after%</code>, <code>%example-title-after%</code></entry>
+        </row>
+        <row>
+          <entry><code>%block-start-indent%</code></entry>
+          <entry><code>%admon-indent%</code>, <code>%list-indent%</code>, <code>%term-indent%</code></entry>
+        </row>
+        <row>
+          <entry><code>%body-width%</code></entry>
+          <entry><code>%text-width%</code></entry>
+        </row>
+        <row>
+          <entry>die Vorlagen der Lokalisierung</entry>
+          <entry><code>%component-label-with-name%</code> (<code>#f</code> für „3“ statt „Kapitel 3“), <code>%label-title-sep%</code>, <code>%formal-number-sep%</code>, <code>%formal-number-by-component%</code></entry>
+        </row>
+        <row>
+          <entry>eine eigene Regel</entry>
+          <entry><code>%link-color-rgb%</code>, <code>%equation-autolabel%</code>, <code>%footnote-number-restarts%</code>, <code>%component-pages%</code> (<code>#f</code> macht den Hauptteil zu einem einzigen Fluss: Ein Kapitel beginnt dort, wo das vorige endet)</entry>
+        </row>
+        <row>
+          <entry><code>%show-comments%</code> nur für <code>remark</code></entry>
+          <entry>daneben <code>%show-annotations%</code>, <code>%show-indexterms%</code>, <code>%indexterm-color-rgb%</code></entry>
+        </row>
+        <row>
+          <entry>was in <code>info</code> und auf keiner Liste einer Titelseite steht, wird nirgends gesetzt</entry>
+          <entry><code>%titlepage-shows-rest%</code> (<code>#t</code>: auf der Rückseite der Titelseite)</entry>
+        </row>
+        <row>
+          <entry>eine lange Zeile eines Listings läuft über den Rand hinaus</entry>
+          <entry><code>%verbatim-wrap%</code> (<code>#t</code>: sie wird umbrochen), <code>%verbatim-wrap-char%</code>, <code>%verbatim-wrap-indent%</code></entry>
+        </row>
+        <row>
+          <entry>es wird kein Stichwortverzeichnis erzeugt (ein Skript erzeugt eines aus dem HTML)</entry>
+          <entry><code>%index-file-by-letters%</code>, für das Stichwortverzeichnis, das aus den Stichwörtern erzeugt wird</entry>
+        </row>
+        <row>
+          <entry>die Seitenzahlen beginnen beim ersten Kapitel immer neu</entry>
+          <entry><code>%page-numbers-begin-with-text%</code> (<code>#t</code>: i, ii vor dem Text, dann 1, 2, 3 durch die Kapitel hindurch)</entry>
+        </row>
+        <row>
+          <entry>das Stichwortverzeichnis immer in zwei Spalten</entry>
+          <entry><code>%index-columns%</code>, <code>%index-column-sep%</code>, <code>%index-balance-columns%</code>, <code>%index-repeat-primary%</code>, <code>%index-new-page%</code></entry>
+        </row>
+        <row>
+          <entry>ein Absatz, der mit der Formel hinter ihm zusammengehalten wird</entry>
+          <entry><code>%lead-in-colon%</code>, <code>%lead-in-max-length%</code>: auch mit einem Listing, einer Liste, einer Abbildung, einer Tabelle, einem Beispiel</entry>
+        </row>
+        <row>
+          <entry>ein Listing, das geteilt wird, wo immer die Seite endet</entry>
+          <entry><code>%verbatim-min-lines%</code>, <code>%verbatim-keep-lines%</code></entry>
+        </row>
+        <row>
+          <entry><code>%shade-verbatim%</code> der Stylesheets für HTML</entry>
+          <entry><code>%shade-verbatim%</code> für Seiten, mit <code>%shade-verbatim-color-rgb%</code></entry>
+        </row>
+        <row>
+          <entry>ein Kastentext und ein Merkkasten zwischen Linien oder ohne alles</entry>
+          <entry><code>%sidebar-frame%</code>, <code>%admon-frame%</code>, <code>%frame-thickness%</code>, <code>%frame-margin%</code></entry>
+        </row>
+        <row>
+          <entry>eine Reihe ist eine Datei, und ein Verweis lautet in jedem Buch so wie im eigenen</entry>
+          <entry><code>%set-book%</code> (ein Buch einer Reihe für sich allein), <code>%xref-other-book%</code></entry>
+        </row>
+        <row>
+          <entry>–</entry>
+          <entry><code>%math-font-family%</code>, <code>%graphic-max-height%</code>, <code>%linenumber-max-lines%</code>, <code>%table-frame-default%</code>, <code>%table-rule-thickness%</code>, <code>%table-cell-margin%</code></entry>
+        </row>
+      </tbody>
+    </tgroup>
+  </informaltable>
+  <para><emphasis role="strong">Nicht enthalten, und warum:</emphasis></para>
+  <informaltable>
+    <tgroup cols="2">
+      <thead>
+        <row>
+          <entry>Parameter von 1.79</entry>
+          <entry>warum nicht</entry>
+        </row>
+      </thead>
+      <tbody>
+        <row>
+          <entry><code>tex-backend</code> <code>mif-backend</code> <code>rtf-backend</code> <code>default-backend</code> <code>(print-backend)</code></entry>
+          <entry>die Stylesheets sind für eine einzige Satzmaschine geschrieben und haben für keine andere eine Verzweigung</entry>
+        </row>
+        <row>
+          <entry><code>%writing-mode%</code></entry>
+          <entry>die Satzmaschine setzt von links nach rechts</entry>
+        </row>
+        <row>
+          <entry><code>formal-object-float</code></entry>
+          <entry>die Satzmaschine kennt keine Gleitobjekte</entry>
+        </row>
+        <row>
+          <entry><code>%callout-default-col%</code></entry>
+          <entry>die Marken der Bereiche stehen in einer eigenen Spalte neben dem Listing, nicht in seinen Zeilen</entry>
+        </row>
+        <row>
+          <entry><code>($table-element-list$)</code></entry>
+          <entry>eine Tabelle entsteht aus dem, was das Dokument hat, nach den Regeln für ihre Bestandteile</entry>
+        </row>
+        <row>
+          <entry><code>%olink-outline-ext%</code></entry>
+          <entry>ein <code>olink</code> führt in ein anderes Buch derselben Reihe und nirgendwohin sonst: Es gibt keine Datenbank anderer Dokumente</entry>
+        </row>
+        <row>
+          <entry><code>biblio-citation-check</code></entry>
+          <entry>ein Stylesheet für eine Seite, die bearbeitet wird, beanstandet einen Literaturverweis ohne Eintrag nicht</entry>
+        </row>
+        <row>
+          <entry><code>image-library</code> <code>image-library-filename</code></entry>
+          <entry>auch in den Stylesheets für den Druck von 1.79 werden sie nirgends verwendet</entry>
+        </row>
+        <row>
+          <entry><code>admon-graphic-default-extension</code></entry>
+          <entry>ein einziger Name dafür: <code>%admon-graphics-extension%</code></entry>
+        </row>
+        <row>
+          <entry><code>%programlisting-size-factor%</code></entry>
+          <entry>ein einziger Name dafür: <code>%verbatim-size-factor%</code></entry>
+        </row>
+      </tbody>
+    </tgroup>
+  </informaltable>
+  <para><emphasis role="strong">Nur für HTML</emphasis>
+    (<code>html-param.dsl</code>):</para>
+  <itemizedlist>
+    <listitem>
+      <para><emphasis>Seiten:</emphasis> <code>%html-one-page%</code>
+        <code>%html-page-elements%</code>
+        <code>%html-section-page-depth%</code>
+        <code>%html-first-section-stays%</code>
+        <code>%html-book-dirs%</code>
+        <code>%html-small-names%</code>
+        <code>%html-root-name%</code> <code>%html-ext%</code>
+        <code>%html-root-ext%</code> <code>%html-name-suffix%</code>
+        <code>%html-dir%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>Bilder:</emphasis> <code>%html-copy-media%</code>
+        <code>%html-media-dir%</code> <code>%html-media-base%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>um den Text herum:</emphasis>
+        <code>%html-page-toc-depth%</code> <code>%html-trail%</code>
+        <code>%html-foot-steps%</code> <code>%html-foot-text%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>dieselben Seiten in anderen Sprachen:</emphasis>
+        <code>%html-alternates%</code>
+        <code>%html-pages-list%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>Stellen für Eigenes:</emphasis>
+        <code>($html-under-title$)</code>
+        <code>($html-page-top$)</code> <code>($html-picture$)</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>das Aussehen:</emphasis>
+        <code>%html-css-file%</code> <code>%html-css-more%</code>
+        <code>%html-script-more%</code>
+        <code>%html-code-colors%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>das Stichwortverzeichnis und die Suche:</emphasis>
+        <code>%html-search%</code> <code>%html-search-titles%</code>
+        <code>%html-search-script%</code>
+        <code>%html-search-data%</code>
+        <code>%html-search-entries%</code>
+        <code>%html-search-titles-shown%</code>
+        <code>%html-search-other-books%</code>
+        <code>%html-generated-index%</code>
+        <code>%html-index-places%</code></para>
+    </listitem>
+    <listitem>
+      <para><emphasis>Mathematik:</emphasis> <code>%html-mathml%</code></para>
+    </listitem>
+  </itemizedlist>
+  <para>HTML liest aus <code>param.dsl</code>, was dort dasselbe bedeutet:
+    die Nummerierung und die Beschriftungen, was eine Titelseite hat und
+    in welcher Reihenfolge (<code>%generate-book-titlepage%</code> und
+    die Listen), das Inhaltsverzeichnis und die Verzeichnisse der Titel
+    (<code>%generate-book-toc%</code>, <code>%toc-section-depth%</code>,
+    <code>%generate-book-lot-list%</code>), wo ein Titel steht
+    (<code>%figure-title-after%</code> ...), die Zeilennummern
+    (<code>%linenumber-mod%</code>, <code>%linenumber-length%</code>),
+    wie das Stichwortverzeichnis eingeordnet wird
+    (<code>%index-file-by-letters%</code>), wo eine Zeile in einem
+    langen Namen enden darf (<code>%name-wrap%</code> und seine
+    Parameter, <code>%name-keep-blanks%</code>), die Schalter für das,
+    was in einem Dokument für alle steht, die es schreiben, und
+    <code>%default-language%</code>. Ein Rand, eine Schrift, eine
+    Schriftgröße, eine Farbe, was auf einer Seite zusammenbleibt: Das
+    ist Sache der gedruckten Seiten; in HTML steht es in der
+    Stilvorlage.</para>
+  </section>
+</chapter>

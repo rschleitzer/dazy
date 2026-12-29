@@ -23,7 +23,9 @@
 #       The handbooks of a release lead to the PDFs of THAT release, by
 #       the address the three files have once they hang on it; those of a
 #       trial (a tree with changes, other commits than the pinned ones)
-#       name no PDF. No PDF is in an archive.
+#       name no PDF. No PDF is in an archive. Where the tree has the books
+#       in another language (book/dazy-book.<language>.xml), their pages
+#       lie under page/help/<language>/ and lead to that language's PDFs.
 #   dazy-<day>-<commit>-web.zip
 #       THE EDITOR FOR A WEB PAGE, as the releases before had it: the core
 #       (core.wasm, core.mjs), the modules, and beside them the engine they
@@ -52,6 +54,16 @@
 #       says which: the stylesheets ask for Times New Roman, Arial and
 #       Courier New, and where those are not the engine takes the
 #       Liberation fonts, which have their widths (RELEASE_BOOK_FONTS).
+#   dazy-<day>-<commit>-install.<language>.pdf, -user.<language>.pdf,
+#   dazy-<day>-<commit>-developer.<language>.pdf
+#       the same books in another language, for every set the tree has
+#       beside the English one: book/dazy-book.de.xml gives
+#       dazy-<day>-<commit>-install.de.pdf and its two fellows. Set and
+#       checked as the English ones are. A tree without such a set makes
+#       none, and its release is the three English files.
+#       Their words are parted at the ends of lines only where
+#       RELEASE_BOOK_PATTERNS names patterns of the language; a line says
+#       it where they are set without. The English books are never parted.
 #
 # The web archive is the same file wherever it is built from the same
 # files: its entries in the order of their names, each with the time of the
@@ -93,12 +105,20 @@
 #                     set in must match, e.g. "Liberation|Times": a machine
 #                     without the fonts asked for stops here instead of
 #                     handing out books in the fourteen standard ones
+#   RELEASE_BOOK_PATTERNS  a directory with patterns the engine parts words
+#                     by, for the books of a language other than English:
+#                     hyph-<language>.pat.txt (hyph-de.pat.txt), the text
+#                     files of TeX's hyph-utf8 by the names the engine
+#                     looks for. No such file is in this repository, and
+#                     none gets into a PDF: a book holds where its lines
+#                     end, not the patterns
 #
 # What it does:
 #   1. the page (unless RELEASE_PAGE): the engine and the language server
 #      from the pinned dazzle (its web/build.sh), then app/build.sh --page.
 #      Checked: the outfit and the handbooks are in it, the first page of
-#      the handbooks leads to the PDF of every book of this release;
+#      the handbooks leads to the PDF of every book of this release, in
+#      every language the tree has the books in;
 #      tests/run.sh, and tests/web.sh with that engine.
 #   2. the web archive, from the same files.
 #   3. the program for this system (app/build.sh --program) beside the
@@ -107,7 +127,8 @@
 #      unpacked (DAZY_APP) -- the program started at directories of the
 #      test, a document read, set, typed into and saved through it,
 #      directories opened, the outfit laid into one and a book begun.
-#   4. the three books, where DAZZLE is named.
+#   4. the three books, where DAZZLE is named: a PDF each, and one more
+#      each for every other language the tree has them in.
 #
 # The archives are named by the day and the commit of the tree, as the
 # releases before: a tree with changes that are not committed is refused
@@ -239,26 +260,77 @@ PDF_PIN="$(sed -n 's/^pdf  *//p' tools/pins | tr -d '[:space:]')"
 # copy of the book with the outfit laid beside it, stops at an error of
 # the engine and at a font that is none of those asked for, and says what
 # the engine said otherwise, the pages and the fonts of each.
+#
+# The BOOKS are named one by one, here and in the workflow, and a book the
+# set has and this list has not stops the script. The LANGUAGES are found:
+# English, and one for every book/dazy-book.<language>.xml the tree has --
+# a language of small letters, as app/build.sh and book/tools/languages.py
+# read them. A set in a language is a document of the tree or it is not
+# there, so nothing is named twice, and a tree without one gives the
+# release it gave before. The file of a book in another language says the
+# language before its ending: dazy-<day>-<commit>-user.de.pdf.
 BOOKS="install user developer"
+LANGUAGES="en"
+for one in book/dazy-book.*.xml; do
+  [ -f "$one" ] || continue
+  language="$(basename "$one" .xml | sed 's/^dazy-book\.//')"
+  case "$language" in ''|en|*[!a-z]*) continue ;; esac
+  LANGUAGES="$LANGUAGES $language"
+done
+# the books a language has: of English the list, of another the books its
+# set holds, by their IDs as book/tools/set.sh reads them (book/tools/
+# languages.py says whether a set may hold fewer than the English one)
+books_in() {
+  if [ "$1" = en ]; then echo "$BOOKS"
+  else sed -n 's/^ *<book [^>]*xml:id="book-\([a-z0-9-]*\)".*/\1/p' "book/dazy-book.$1.xml" | tr '\n' ' '; fi
+}
+# what the name of a book's file has before its ending, in a language
+between() { [ "$1" = en ] || echo ".$1"; }
 book() {
   [ -n "${DAZZLE:-}" ] || return 0
   [ -x "$DAZZLE" ] || fail "no program at $DAZZLE"
   case "$DAZZLE" in /*|[A-Za-z]:*) ;; *) DAZZLE="$ROOT/$DAZZLE" ;; esac
-  say "The dazy Book: Installation, the User's Guide, the Developer's Guide"
+  say "The dazy Book: Installation, the User's Guide, the Developer's Guide$([ "$LANGUAGES" = en ] || echo " ($LANGUAGES)")"
   python3 -I book/tools/build.py --check > "$W/books-check.log" 2>&1 || { grep -v 'as its template gives it' "$W/books-check.log" | head -12; fail "the books are not what their templates and their checks say (python3 book/tools/build.py --check)"; }
   mkdir -p "$W/books"
-  DAZZLE="$DAZZLE" SET_FONTS="${RELEASE_BOOK_FONTS:-}" sh book/tools/set.sh pdf "$W/books" > "$W/books.log" 2>&1 \
-    || { tail -14 "$W/books.log"; fail "the books are not set"; }
-  sed 's/^/  /' "$W/books.log"
-  for one in $BOOKS; do
-    [ -f "$W/books/dazy-$one.pdf" ] || fail "the set has no book \"$one\": book/tools/set.sh wrote no dazy-$one.pdf"
-    cp "$W/books/dazy-$one.pdf" "$OUT/dazy-$STAMP-$one.pdf"
-    sum "$OUT/dazy-$STAMP-$one.pdf"
-    say "OK -> $OUT/dazy-$STAMP-$one.pdf ($(du -h "$OUT/dazy-$STAMP-$one.pdf" | cut -f1))"
-  done
-  # (a book the set has and this list has not would hang on no release)
-  for one in "$W/books"/dazy-*.pdf; do
-    case " $BOOKS " in *" $(basename "$one" .pdf | sed 's/^dazy-//') "*) ;; *) fail "the set has a book this script does not lay out: $(basename "$one") (BOOKS, and the workflow's list)" ;; esac
+  patterns="${RELEASE_BOOK_PATTERNS:-}"
+  case "$patterns" in ''|/*|[A-Za-z]:*) ;; *) patterns="$ROOT/$patterns" ;; esac
+  for language in $LANGUAGES; do
+    # (book/tools/set.sh writes the books of another language into a
+    # directory of its name, under the names the English files have)
+    from="$W/books"
+    [ "$language" = en ] || from="$W/books/$language"
+    mid="$(between "$language")"
+    # Words are parted in the books of another language where this machine
+    # has patterns for it: the stylesheets' parameter is defined for the
+    # run, and the engine is told the directory. The English books are set
+    # as they always were.
+    parted=""
+    if [ "$language" != en ]; then
+      if [ -n "$patterns" ] && [ -f "$patterns/hyph-$language.pat.txt" ]; then parted=1
+      else say "the books in \"$language\" are set WITHOUT parted words: no patterns of the language (RELEASE_BOOK_PATTERNS names a directory with hyph-$language.pat.txt)"; fi
+    fi
+    if [ -n "$parted" ]; then
+      DAZZLE="$DAZZLE" DAZZLE_HYPHENATION="$patterns" SET_FONTS="${RELEASE_BOOK_FONTS:-}" sh book/tools/set.sh pdf "$W/books" "$language" -V '(define %hyphenation% #t)' > "$W/books.log" 2>&1 \
+        || { tail -14 "$W/books.log"; fail "the books are not set ($language)"; }
+      say "the books in \"$language\" are set with words parted by $patterns/hyph-$language.pat.txt"
+    else
+      DAZZLE="$DAZZLE" SET_FONTS="${RELEASE_BOOK_FONTS:-}" sh book/tools/set.sh pdf "$W/books" "$language" > "$W/books.log" 2>&1 \
+        || { tail -14 "$W/books.log"; fail "the books are not set ($language)"; }
+    fi
+    sed 's/^/  /' "$W/books.log"
+    has="$(books_in "$language")"
+    [ -n "$has" ] || fail "book/dazy-book.$language.xml has no book"
+    for one in $has; do
+      [ -f "$from/dazy-$one.pdf" ] || fail "the set ($language) has no book \"$one\": book/tools/set.sh wrote no dazy-$one.pdf"
+      cp "$from/dazy-$one.pdf" "$OUT/dazy-$STAMP-$one$mid.pdf"
+      sum "$OUT/dazy-$STAMP-$one$mid.pdf"
+      say "OK -> $OUT/dazy-$STAMP-$one$mid.pdf ($(du -h "$OUT/dazy-$STAMP-$one$mid.pdf" | cut -f1))"
+    done
+    # (a book the set has and this list has not would hang on no release)
+    for one in "$from"/dazy-*.pdf; do
+      case " $BOOKS " in *" $(basename "$one" .pdf | sed 's/^dazy-//') "*) ;; *) fail "the set ($language) has a book this script does not lay out: $(basename "$one") (BOOKS, and the workflow's list)" ;; esac
+    done
   done
 }
 
@@ -331,9 +403,10 @@ else
   done
 
   say "the page"
-  # THE HANDBOOKS OF THE PAGE lead to the PDFs of this release: the three
+  # THE HANDBOOKS OF THE PAGE lead to the PDFs of this release: the
   # files `book` lays out, by the address they have once they hang on the
-  # release named as these archives are. A trial -- a tree with changes,
+  # release named as these archives are -- the pages of each language to
+  # the files of that language. A trial -- a tree with changes,
   # other commits than the pinned ones: what VERSION will say "NOT the
   # pinned" of -- is no release, and its handbooks name no PDF.
   # (the package pdf the tool fetched for the engine just built is held
@@ -351,14 +424,20 @@ else
   [ -f "$PAGE/outfit/docbook/dazy.outfit" ] || fail "the page has no outfit for DocBook"
   grep 'the handbooks are NOT in this build' "$W/page.log" && fail "the page has no handbooks (app/build.sh sets them with node and the engine it built, or with the program DAZZLE names)"
   [ -f "$PAGE/help/index.html" ] && [ -f "$PAGE/help/help.json" ] || fail "the page has no handbooks"
-  if [ -n "$HELP_PDFS" ]; then
-    for one in $BOOKS; do
-      grep -q "href=\"$HELP_PDFS-$one.pdf\"" "$PAGE/help/index.html" || fail "the first page of the handbooks does not lead to dazy-$STAMP-$one.pdf of this release"
-    done
-  else
-    ! grep -q '\.pdf"' "$PAGE/help/index.html" || fail "the first page of the handbooks of a trial names a PDF"
-    say "the handbooks name no PDF: this is no release (a tree with changes, or not the pinned commits)"
-  fi
+  for language in $LANGUAGES; do
+    # (the pages of another language lie in a directory of its name)
+    first="help/index.html"
+    [ "$language" = en ] || first="help/$language/index.html"
+    [ -f "$PAGE/$first" ] && grep -q "\"$language\"" "$PAGE/help/help.json" || fail "the page has no handbooks in \"$language\", and the tree has the books in it (page/$first, page/help/help.json)"
+    if [ -n "$HELP_PDFS" ]; then
+      for one in $(books_in "$language"); do
+        grep -q "href=\"$HELP_PDFS-$one$(between "$language").pdf\"" "$PAGE/$first" || fail "the first page of the handbooks ($language) does not lead to dazy-$STAMP-$one$(between "$language").pdf of this release"
+      done
+    else
+      ! grep -q '\.pdf"' "$PAGE/$first" || fail "the first page of the handbooks ($language) of a trial names a PDF"
+    fi
+  done
+  [ -n "$HELP_PDFS" ] || say "the handbooks name no PDF: this is no release (a tree with changes, or not the pinned commits)"
   [ -z "$(find "$PAGE/help" -name '*.pdf')" ] || fail "a PDF lies among the handbooks of the page"
 
   # what it was built from, said in every archive
@@ -471,6 +550,10 @@ if [ "$os" = windows ]; then "$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System3
 else tar -xzf "$OUT/$ARCHIVE" -C "$W/unpacked"; fi
 for f in "dazy-serve$EXE" VERSION LICENSE-dazy.txt LICENSE-dazzle.txt LICENSE-pdf.txt LICENSE-scaly.txt page/index.html page/core.wasm page/engine.wasm page/dssslls.wasm page/handles/docbook.json page/outfit/docbook/dazy.outfit page/help.mjs page/help/help.json page/help/index.html page/help/dazy-index.js; do
   [ -f "$W/unpacked/$NAME/$f" ] || fail "the archive has no $f"
+done
+# (and the handbooks in every other language the tree has the books in)
+for language in $LANGUAGES; do
+  [ "$language" = en ] || [ -f "$W/unpacked/$NAME/page/help/$language/index.html" ] || fail "the archive has no page/help/$language/index.html"
 done
 if [ "$os" = windows ]; then [ -f "$W/unpacked/$NAME/dazy.cmd" ] || fail "the archive has no dazy.cmd"
 else [ -x "$W/unpacked/$NAME/dazy" ] || fail "the archive has no dazy that starts"; fi

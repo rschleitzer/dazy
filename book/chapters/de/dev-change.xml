@@ -1,0 +1,496 @@
+<chapter xml:id="dev-change">
+  <title>Wie eine Änderung entsteht</title>
+  <para><indexterm significance="preferred"><primary>Änderungen, wie eine entsteht</primary></indexterm>Die Kapitel vor diesem sagen, wie jeder Baustein von dazy gebaut
+    ist und was in ihm gelten muss. Dieses handelt von dem, was für alle
+    gemeinsam gilt: von den Regeln, nach denen in diesem Repository eine
+    Änderung gleich welcher Art entsteht. Es sind fünf. Das README sagt,
+    was der Editor tut, und eine Änderung wird dort festgehalten. Eine
+    Seite, die den Editor einbettet, muss weiter funktionieren. Der
+    Quellbaum ist öffentlich, und manches gehört nicht hinein. Ein
+    Commit sagt, was jetzt wahr ist. Und je nach ihrer Art sind nach
+    einer Änderung bestimmte Suiten fällig.</para>
+
+  <section xml:id="dev-change-readme">
+    <title>Das README ist die Aufstellung dessen, was enthalten ist und was nicht</title>
+    <para><indexterm significance="preferred"><primary><filename>README.md</filename></primary></indexterm><indexterm><primary>Aufstellung dessen, was der Editor tut</primary><see><filename>README.md</filename></see></indexterm><filename>README.md</filename> auf der obersten Ebene des
+      Repositorys ist keine Einführung mit einem Link zur Dokumentation.
+      Es ist die Aufstellung zum Editor, rund dreitausend Zeilen,
+      Fähigkeit für Fähigkeit geschrieben, und jede Fähigkeit wird auf
+      eine feste Weise beschrieben: was der Editor tut, in ganzen Sätzen
+      und in den Worten, die ein Benutzer gebrauchen würde; wodurch es
+      gesichert ist, mit dem Namen des Tests; und hinter den Wörtern
+      <emphasis>Not here</emphasis> (nicht enthalten), was jemand von
+      der Fähigkeit erwarten könnte und nicht finden wird.</para>
+    <para>Der dritte Teil ist der ungewöhnliche und der nützlichste.
+      Eine Liste von Leistungsmerkmalen sagt nichts über die Grenzen.
+      „Tables: one comes in, rows and columns come and go“ (Tabellen:
+      Eine kommt herein, Tabellenzeilen und Spalten kommen und gehen)
+      überlässt es dem Leser, durch Ausprobieren herauszufinden, ob eine
+      Zelle über zwei Spalten reichen kann; „Not here: cells that span
+      rows or columns“ (Nicht enthalten: Zellen, die über mehrere
+      Tabellenzeilen oder Spalten reichen) sagt es. Der Anhang des
+      Benutzerhandbuchs über das, was der Editor nicht tut
+      (<xref linkend="not-here"/>), ist aus diesen Sätzen
+      zusammengetragen.</para>
+    <para>Daraus folgt die Regel: <emphasis>Eine Änderung, die eine
+      Fähigkeit hinzufügt, eine wegnimmt oder eine Grenze verschiebt,
+      wird im README festgehalten, im selben Commit.</emphasis> Nicht in
+      einem späteren. Die Aufstellung ist nur lesenswert, wenn sie bei
+      jedem Commit stimmt, und der Commit ist der eine Augenblick, in dem
+      derjenige die Änderung vor Augen hat, der genau weiß, was sich
+      geändert hat. Eine Änderung, die keine Grenze verschiebt – sie
+      behebt einen Fehler in etwas, das der Editor laut README schon
+      tut –, ändert dort keinen Satz.</para>
+    <para>Dasselbe gilt eine Ebene tiefer für die beiden anderen
+      Aufstellungen im Quellbaum: <filename>docbook/README.md</filename>
+      für den Dokumenttyp und
+      <filename>docbook/dsssl/README.md</filename> für die Stylesheets;
+      die zweite ist eine Datei der Ausstattung und geht mit jeder Kopie mit
+      (<xref linkend="dev-outfit-list"/>). Und das Benutzerhandbuch
+      folgt dem README, Kapitel für Kapitel, in eigenen Commits
+      (<xref linkend="dev-books"/>).</para>
+  </section>
+
+  <section xml:id="dev-change-host">
+    <title>Eine Seite, die den Editor einbettet, darf keinen Schaden nehmen</title>
+    <para><indexterm><primary>eigene Seite</primary><secondary>was eine Änderung nicht beschädigen darf</secondary></indexterm>dazy ist zweierlei zugleich: eine Anwendung für die Texte eines
+      Rechners und ein Steuerelement zum Bearbeiten, das andere
+      Anwendungen in ihre eigenen Seiten einbauen. Die zweite Art von
+      Benutzer, ein Host, ist von hier aus nicht zu sehen. Er nimmt das
+      Web-Archiv irgendeines Release und aktualisiert, wann er will;
+      nichts in diesem Repository führt seine Tests aus. Worauf er
+      gebaut hat, muss noch da sein, wenn er dann
+      aktualisiert.</para>
+    <para>Die Anwendung braucht unterdessen immer wieder Neues vom
+      Editor. Die Regel, mit der beide leben können:</para>
+    <blockquote>
+      <para>Was die Anwendung vom Editor braucht, ist eine
+        <emphasis>neue</emphasis> Option, Methode oder ein neues Modul,
+        ausgeschaltet, solange es nicht verlangt wird. Was ein Host hat,
+        bleibt, wie es ist.</para>
+    </blockquote>
+
+    <section xml:id="dev-change-host-has">
+      <title>Was ein Host hat</title>
+      <para>Der Teil des Benutzerhandbuchs über eine eigene Seite ist
+        die Liste: <xref linkend="pieces"/>, <xref linkend="editor-api"/>,
+        <xref linkend="view-api"/> und <xref linkend="host"/>; der
+        letzte Abschnitt dort ordnet jeden Baustein ein: in das, was
+        eine Änderung nicht beschädigen darf, in das, was für die
+        Anwendung hinzukam, und in das, was überhaupt keine
+        Schnittstelle ist (<xref linkend="host-stable"/>). Kurz gesagt
+        hat ein Host:</para>
+      <itemizedlist>
+        <listitem>
+          <para>den Kern als Bibliothek: <classname>Core</classname> mit
+            den Fragen, die er zu einem Dokument beantwortet, mit seinen
+            Schritten, seinen Schutzregeln, seinen Dateien;</para>
+        </listitem>
+        <listitem>
+          <para>die einfache <classname>Engine</classname>, die jedes
+            Mal das ganze Dokument setzt;</para>
+        </listitem>
+        <listitem>
+          <para><classname>Editor</classname> mit seinen Befehlen und
+            <emphasis>den Namen seiner Optionen</emphasis>;</para>
+        </listitem>
+        <listitem>
+          <para><classname>View</classname> mit den Listenern
+            (<property>on_change</property>,
+            <property>on_atom</property>,
+            <property>on_misspelled</property>) und
+            <methodname>View.run</methodname>;</para>
+        </listitem>
+        <listitem>
+          <para>die aus den Griffen erzeugte Leiste, den Pfad, den Baum,
+            die Suchleiste und das Menü eines Wortes, wie die
+            Beispielseite sie verwendet;</para>
+        </listitem>
+        <listitem>
+          <para>die Dateien des Web-Archivs unter ihren Namen
+            (<xref linkend="dev-release-web-names"/>).</para>
+        </listitem>
+      </itemizedlist>
+      <para>Die Erfahrung fügt Dinge hinzu, die keine Methode verspricht
+        und auf die sich ein Host trotzdem stützt, weil sie der einzige
+        Weg sind, etwas Gewöhnliches zu tun. Auch an ihnen wird eine
+        Änderung geprüft:</para>
+      <itemizedlist>
+        <listitem>
+          <para><emphasis>Wie der Kern XML schreibt.</emphasis> Eine
+            Seite kann die Frage „Hat sich das geändert?“ entscheiden,
+            indem sie den Text eines Elements mit seinem früheren
+            vergleicht. Die Reihenfolge der Attribute, die Form eines leeren
+            Elements, wie ein Zeichen maskiert wird und wo Leerraum
+            steht, sind dann ein Vertrag, auch wenn sie nach
+            Geschmackssache aussehen.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>Ein <property>on_change</property> je
+            Befehl.</emphasis> Eine Seite kann sie zählen, und ihre
+            Tests können nach einem Tastendruck auf eines warten.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>Das Objekt mit den Einstellungen.</emphasis>
+            Eine Seite kann die Optionen ihres Editors in einem eigenen
+            Objekt halten und dem Konstruktor das ganze Objekt
+            übergeben. Eine neue Option, deren Namen ein Host schon für
+            etwas anderes verwenden könnte, wird dann versehentlich
+            belegt; eine neue Option bekommt einen Namen, der sagt, was
+            sie tut.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>Was die Ansicht auf dem Bildschirm
+            erzeugt.</emphasis> Das sind die Klassennamen des Rahmens einer
+            Seite, der Schreibmarke, der Auswahl und eines falsch
+            geschriebenen Wortes sowie die Felder der Geometrie, die
+            eine Seite liest, um etwas Eigenes über die Seiten zu legen.
+            Das Benutzerhandbuch nennt sie „keine Schnittstelle“, und
+            das ist für einen Leser das ehrliche Wort; wer an der
+            Ansicht schreibt, ändert diese Namen und Felder nur mit
+            einem Grund und sagt es im Commit und im README.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>Die Seiten selbst.</emphasis> Ein Host kann
+            seine Dokumente mit derselben Satzmaschine außerhalb des
+            Editors setzen, um sie zu zeigen oder zu drucken, und dabei
+            die Seiten erwarten, die er bearbeitet hat. Was ein
+            Stylesheet aus einem Dokument macht, hat dazzle zu bewahren;
+            was der Editor der Satzmaschine übergibt, ist Sache des
+            Editors.</para>
+        </listitem>
+      </itemizedlist>
+    </section>
+
+    <section xml:id="dev-change-host-new">
+      <title>Etwas für die Anwendung ist eine neue Option, ohne Angabe ausgeschaltet, mit ihrer Runde in einem Test</title>
+      <para><indexterm><primary>eigene Seite</primary><secondary>für die Anwendung geschaffene Optionen</secondary></indexterm><indexterm><primary><filename>tests/web/hosted.mjs</filename></primary></indexterm><indexterm><primary><filename>tests/web/walked.mjs</filename></primary></indexterm>Eine solche Änderung hat immer dieselbe Gestalt. Das neue
+        Verhalten bekommt einen Schalter: eine Option des Konstruktors
+        (<property>exact</property>, <property>flowed</property>,
+        <property>carries</property>, <property>onward</property> beim
+        Editor; <property>near</property>, <property>leaves</property>,
+        <property>patience</property>, <property>tab_stays</property>
+        bei der Ansicht), einen Listener, den niemand belegen muss
+        (<property>on_unset</property>), eine neue Methode neben der
+        alten (<methodname>Editor.mark_element</methodname> neben
+        <methodname>Editor.toggle</methodname>) oder ein eigenes Modul
+        (<filename>web/elements.mjs</filename> neben
+        <filename>web/bar.mjs</filename>). Die Vorgabe ist, was der
+        Editor vorher tat. Die Seite der Anwendung belegt den
+        Schalter.</para>
+      <para>Und die Änderung bringt eine Runde in einem Test mit, die
+        <emphasis>beides</emphasis> sichert: mit dem Schalter das Neue,
+        ohne ihn genau das, was war.
+        <filename>tests/web/hosted.mjs</filename> tut das für die
+        Ansicht und prüft dazu eine, die nichts angibt, an einer, die
+        <property>near</property>, <property>patience</property>,
+        <property>leaves</property> oder <property>tab_stays</property>
+        belegt: Jede der vier Optionen hat dort ihre Runde;
+        <filename>tests/web/walked.mjs</filename> tut es für die
+        Schalter des Editors. Die erste Runde von
+        <filename>tests/web/keys.mjs</filename> hat aus demselben Grund
+        die Zahlen, die sie hatte, bevor Fußnoten und Flüsse kamen. Eine
+        neue Option ohne ihre Runde gegen „eine Ansicht ohne“ ist nicht
+        fertig: Die nächste Änderung am selben Code wird das neue
+        Verhalten stillschweigend zur Vorgabe machen. Was eine Runde
+        unter node sichern kann, ist das, was die Ansicht mit dem
+        Ereignis tut: bei <property>tab_stays</property>, dass die
+        Taste dem Browser vorenthalten wird und kein Befehl läuft,
+        gegenüber einer Ansicht, die sie unangetastet lässt. Wohin
+        die Tasten dann in einem Browser gehen, ist Sache des Browsers
+        und wird in einem Browser angesehen.</para>
+      <para>Was sonst schiefgeht, ist die schlimmste Art von Fehler:
+        einer, der hier unsichtbar ist. Jeder Test dieses Repositorys
+        besteht, die Anwendung ist besser, und eine Seite irgendwo
+        anders hat nach ihrer nächsten Aktualisierung eine Schreibmarke,
+        die andere Schritte macht, einen Klick, der etwas auswählt, eine
+        Taste, die verschluckt wird. Die Regel kostet einen kleinen
+        Umweg im Code und eine Liste von Optionen, die wächst; sie war
+        beides wert.</para>
+    </section>
+
+    <section xml:id="dev-change-host-fix">
+      <title>Ein behobener Fehler ist für alle behoben, außer wenn die Korrektur ändert, was eine Seite sieht</title>
+      <para>Nicht jede Änderung ist etwas Neues. Wenn der Editor etwas
+        falsch gemacht hat, hat auch ein Host den Fehler, und die
+        Korrektur geht ohne Schalter in den gemeinsamen Code: ein
+        Schritt, der die Stelle in einem Element festlegte, das keinen
+        Text aufnimmt; eine Routine, die Auszeichnungen durchlief und
+        dabei die eine für die andere hielt. Die Grenze ist das, was eine
+        einbettende Seite an ihren eigenen Daten beobachten kann. Ändert
+        die Korrektur, was kopiert wird, was in eine Datei geschrieben
+        wird oder was ein Befehl antwortet, dann geht es um ein
+        Verhalten, und ein Host kann auf das alte gebaut haben: Dann wird
+        doch ein Schalter daraus, und das README sagt zum alten Verhalten, dass das
+        neue für einen Host „Not here“ ist. Die Zwischenablage, die
+        einen Absatz so kopiert, wie die Seite ihn setzt, ohne die
+        Zeilenenden und die Einrückung der Datei
+        (<property>flowed</property>), ist das Beispiel: eindeutig
+        besser, und ein Schalter, weil sie ändert, was ein Host
+        kopiert.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-change-public">
+    <title>Der Quellbaum ist öffentlich</title>
+    <para><indexterm><primary>öffentlicher Quellbaum, was hineingehört</primary></indexterm>Alles im Repository wird von Fremden gelesen und ist für sie
+      geschrieben.</para>
+    <itemizedlist>
+      <listitem>
+        <para><emphasis>Seine Sprache ist Englisch</emphasis>: Code,
+          Kommentare, die Aufstellungen, die Meldungen der Tests, die
+          Commits.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Ein Kommentar erklärt den Code dem, der die
+          Datei liest</emphasis>: wozu eine Prozedur da ist, warum sie
+          so eigenartig geschrieben ist, was sonst kaputtgeht. Er ist
+          kein Tagebuch. Kein Datum einer Entdeckung, kein Bericht über
+          einen Nachmittag, kein Verweis auf ein Gespräch. Ist der Grund
+          für eine Zeile ein Fehlschlag, dann steht der Fehlschlag als
+          Grund in einem Nebensatz.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Keine Arbeitsnotizen.</emphasis> Pläne, Listen
+          dessen, was als Nächstes zu tun ist, Aufzeichnungen einer
+          Arbeitssitzung, Messwerte, die für später aufgehoben werden:
+          Nichts davon steht im Quellbaum. Was gelernt wurde und gilt,
+          kommt in einen Kommentar, einen Test, eine Aufstellung oder
+          dieses Buch; der Rest ist jemandes Notizbuch.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Nichts von anderen.</emphasis> Kein Name einer
+          Anwendung, die den Editor einbettet, eines Arbeitgebers oder
+          eines Kunden, kein Dokument von ihnen als Testvorlage, kein
+          Pfad eines privaten Rechners, keine Adresse einer Person. Was
+          an einem Host gelernt wurde, wird als Aussage darüber
+          geschrieben, was der Editor tut oder was ihm fehlt; ein
+          Dokument, das einen Fehler zeigte, wird neu angelegt, klein, mit eigenen Wörtern.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Nichts, dessen Lizenz es nicht
+          erlaubt.</emphasis> Kein Wörterbuch und keine Trennmusterdatei
+          liegt im Repository; jedes davon hat eine eigene Lizenz, und
+          manche dieser Lizenzen vertragen sich nicht damit, die Datei
+          unter der hiesigen weiterzugeben. Das Schema von DocBook liegt
+          als Daten auf dem Rechner, der den Vergleich ausführt. Die
+          Schriften der Testvorlagen sind synthetisch. Ein Test, der
+          eine solche Datei braucht, schreibt sich eine winzige eigene
+          oder nennt, wo die echte erwartet wird, und wird ohne sie
+          namentlich übersprungen.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Lesen Sie den Diff vor einem Commit einmal so, wie ein Fremder
+      ihn lesen würde, und achten Sie dabei auf diese Punkte.</para>
+  </section>
+
+  <section xml:id="dev-change-commit">
+    <title>Was ein Commit sagt</title>
+    <para><indexterm><primary>Commits, was die Betreffzeile sagt</primary></indexterm>Die Betreffzeile eines Commits in diesem Repository ist nicht
+      auf fünfzig Zeichen beschränkt. Sie sagt in ganzen Sätzen und in
+      den Worten des README, <emphasis>was jetzt wahr ist</emphasis>: ein
+      Thema, ein Doppelpunkt und das, was seit diesem Commit davon gilt. Sie ist so
+      lang, wie es dafür nötig ist, und einen Rumpf gibt es dann nicht.
+      Drei Beispiele aus der Geschichte des Repositorys:</para>
+    <screen>DocBook in HTML: a listing of Scaly is read with the language's own words and its block comment the right way round; the outfit is version 12
+
+The clipboard: the text of a link comes in as one link over exactly that text, whatever marks it has in it -- with bold text in it the link began some characters too early --, and a link that is copied goes out with its address
+
+A release is built with the dazzle that writes HTML with -t sgml-html, breaks a long name at its natural places, keeps a short one whole and keeps the room before a block on a new page: tools/pins names its commit 3da2bff</screen>
+    <para>Was sie gemeinsam haben:</para>
+    <itemizedlist>
+      <listitem>
+        <para>Das Thema ist eine Fähigkeit unter dem Namen, den das
+          README ihr gibt, keine Datei und kein Verb. „The clipboard:“
+          (die Zwischenablage), nicht „fix clipboard.mjs“ (clipboard.mjs
+          reparieren).</para>
+      </listitem>
+      <listitem>
+        <para>Der Satz steht im Präsens und nennt eine Tatsache über den
+          Editor, die ein Benutzer nachprüfen könnte. Was vorher falsch
+          war, erscheint, wenn es hilft, als Einschub zwischen
+          Gedankenstrichen.</para>
+      </listitem>
+      <listitem>
+        <para>Was jemand später braucht, der die Geschichte des
+          Repositorys liest, steht darin: die Version, die die
+          Ausstattung jetzt hat, der Commit, der nun festgelegt
+          ist.</para>
+      </listitem>
+      <listitem>
+        <para>Wie es gemacht wurde, steht nicht darin. Das steht im Diff
+          und, wenn es nicht offensichtlich ist, in einem
+          Kommentar.</para>
+      </listitem>
+    </itemizedlist>
+    <para>Eine Betreffzeile dieser Art ist genau dann leicht zu
+      schreiben, wenn der Commit aus einer Sache besteht, und schwer,
+      wenn er aus dreien besteht; das ist ihr zweiter Nutzen. Und weil
+      sie in den Worten des README steht, sind der Satz, den der Commit dem README
+      hinzufügt, und die Betreffzeile meist derselbe Satz – eine
+      schnelle Probe auf <xref linkend="dev-change-readme"/>. Die
+      Geschichte des Repositorys liest sich dann wie die Aufstellung,
+      der Reihe nach: <command>git log --format=%s</command> ist ein
+      Änderungsprotokoll, das niemand schreiben muss.</para>
+  </section>
+
+  <section xml:id="dev-change-suites">
+    <title>Welche Suiten nach einer Änderung fällig sind</title>
+    <para><indexterm><primary>Suiten, nach einer Änderung fällige</primary></indexterm>Die Suiten selbst, was jede braucht und wie lange sie dauert,
+      stehen in <xref linkend="dev-testing"/>. Die folgende Tabelle
+      sagt, welche von ihnen je nach Art der Änderung fällig sind,
+      bevor ein Commit angelegt wird, und was außerdem fällig ist und
+      keine Suite ist.</para>
+    <informaltable>
+      <tgroup cols="3">
+        <colspec colname="c1" colwidth="2*"/>
+        <colspec colname="c2" colwidth="3*"/>
+        <colspec colname="c3" colwidth="3*"/>
+        <thead>
+          <row>
+            <entry>was geändert wurde</entry>
+            <entry>Suiten</entry>
+            <entry>und außerdem</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>das Paket, <filename>packages/dazy/</filename></entry>
+            <entry><filename>tests/run.sh</filename>; danach
+              <filename>tests/web.sh</filename>, weil der Kern aus dem
+              Paket gebaut wird</entry>
+            <entry>eine neue Art von Schritt oder Regel bekommt ihre
+              Runde in den Tests, die Schritte zufällig ziehen
+              (<xref linkend="dev-testing"/>)</entry>
+          </row>
+          <row>
+            <entry>ein Modul aus <filename>web/</filename></entry>
+            <entry><filename>tests/web.sh</filename></entry>
+            <entry>für die Ansicht und die Bedienfelder ein Blick in
+              einen echten Browser: Der Fokus und der Weg eines
+              Tastendrucks durch die Listener sind unter node nicht zu
+              sehen. Eine neue Option: ihre Runde in
+              <filename>tests/web/hosted.mjs</filename> oder
+              <filename>tests/web/walked.mjs</filename></entry>
+          </row>
+          <row>
+            <entry>die Anwendung, <filename>app/</filename></entry>
+            <entry><filename>tests/app.sh</filename>, das sie baut oder
+              eine gebaute nimmt</entry>
+            <entry>ein Blick in einen Browser; beim Programm sind die
+              drei Systeme zu bedenken
+              (<xref linkend="dev-server"/>)</entry>
+          </row>
+          <row>
+            <entry>der Dokumenttyp,
+              <filename>docbook/dazy.dtd</filename></entry>
+            <entry><filename>docbook/tests/run.sh</filename> mit dem
+              Schema und der Satzmaschine;
+              <filename>tests/web.sh</filename> für den Editor mit
+              diesem Dokumenttyp</entry>
+            <entry><filename>docbook/dsssl/names.py</filename>; der
+              Stempel der Ausstattung; die Hinweise für ein neues
+              Element</entry>
+          </row>
+          <row>
+            <entry>ein Stylesheet, die Stilvorlage oder das Skript der
+              Seiten, <filename>docbook/dsssl/</filename></entry>
+            <entry><filename>docbook/tests/run.sh</filename> mit der
+              Satzmaschine; <filename>tests/web.sh</filename> für
+              <filename>docbook/tests/editor.mjs</filename></entry>
+            <entry>der Stempel; das README der Stylesheets; ein
+              Parameter, der hinzukam oder wegfiel, ändert ein Kapitel,
+              das das Buch aus der Datei erzeugt
+              (<xref linkend="dev-books"/>); einmal mit einer älteren
+              Satzmaschine (<xref linkend="dev-print-older"/>)</entry>
+          </row>
+          <row>
+            <entry>die Hinweise oder die Griffe von DocBook,
+              <filename>app/handles/</filename></entry>
+            <entry><filename>tests/web.sh</filename>
+              (<filename>tests/web/hints.mjs</filename> prüft die einen
+              an den anderen)</entry>
+            <entry>der Stempel, für die Hinweise
+              (<xref linkend="dev-dtd-two-files"/>)</entry>
+          </row>
+          <row>
+            <entry>das Skript der Ausstattung oder der Leser der
+              Seite</entry>
+            <entry><filename>docbook/tests/outfit.sh</filename>;
+              <filename>tests/app.sh</filename> für
+              <filename>tests/outfit.mjs</filename></entry>
+            <entry>eine Änderung an dem einen Leser wird auch an dem
+              anderen vorgenommen
+              (<xref linkend="dev-outfit-two-readers"/>)</entry>
+          </row>
+          <row>
+            <entry>das Buch, <filename>book/</filename></entry>
+            <entry>die Prüfungen des Buchs
+              (<xref linkend="dev-books"/>): Seine Kapitel stimmen mit
+              dem überein, was ihre Vorlagen ergeben, seine Beispiele laufen, es ist
+              gültig, an seinem Stichwortverzeichnis ist nichts falsch,
+              es wird ohne Meldung als PDF und als HTML gesetzt</entry>
+            <entry>ein eigener Commit, dessen Betreffzeile mit „The dazy
+              Book“ beginnt</entry>
+          </row>
+          <row>
+            <entry><filename>tools/pins</filename></entry>
+            <entry>alle drei, <filename>tests/run.sh</filename>,
+              <filename>tests/web.sh</filename> und
+              <filename>tests/app.sh</filename>, mit den neuen Commits;
+              <filename>docbook/tests/run.sh</filename> mit der neuen
+              Satzmaschine</entry>
+            <entry>das README nennt, was der Editor von der Satzmaschine
+              braucht; ein eigener Commit
+              (<xref linkend="dev-release-pinned"/>)</entry>
+          </row>
+          <row>
+            <entry>das Release-Skript, ein Workflow, ein
+              Installationsskript</entry>
+            <entry>ein Lauf des Workflows ohne
+              <literal>publish</literal>;
+              <filename>tests/app.sh</filename> und
+              <filename>tests/fresh.mjs</filename> mit einem
+              ausgepackten Archiv</entry>
+            <entry>jeder Benutzer holt die Installationsskripte vom
+              Hauptbranch, und zwar von dem Augenblick an, in dem sie
+              dorthin hochgeladen sind</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Zwei Regeln stehen über der ganzen Tabelle.</para>
+    <variablelist>
+      <varlistentry xml:id="dev-change-skipped">
+        <term>Eine Suite, die etwas übersprungen hat, ist keine Suite,
+          die bestanden hat</term>
+        <listitem>
+          <para><indexterm><primary>namentlich übersprungen</primary></indexterm>Jedes Skript der Tests meldet namentlich, was es auf diesem
+            Rechner nicht ausführen konnte: kein Schema, keine
+            Satzmaschine, kein Sprachserver, kein Browser, keine
+            Ausstattung im Build. Diese Zeile muss man lesen. Ein grüner
+            Lauf sichert keine Änderung an dem, was übersprungen wurde,
+            und die leisesten Fehlschläge dieses Repositorys
+            sind von dieser Art
+            (<xref linkend="dev-outfit-stamp-owed"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry xml:id="dev-change-engine-first">
+        <term>Was der Editor von der Satzmaschine braucht, wird zuerst
+          in dazzle geändert</term>
+        <listitem>
+          <para>Etwas Neues in der Seitenbeschreibung, ein neues
+            Merkmal, ein korrigierter Umbruch: Es entsteht in dazzle,
+            mit den Tests von dazzle, wird dort in einem Release
+            veröffentlicht und dann hier genannt, indem der festgelegte
+            Commit angehoben wird und das README sagt, was der Editor
+            braucht. Bis der festgelegte Commit angehoben ist, muss der
+            Code hier, der das Neue verwendet, auch mit der älteren
+            Satzmaschine arbeiten, und sein Test überspringt namentlich,
+            was diese Satzmaschine nicht kann
+            (<xref linkend="dev-engine"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+</chapter>

@@ -1,0 +1,642 @@
+<chapter xml:id="adapting">
+  <title>Ein eigenes Stylesheet</title>
+  <para><indexterm significance="preferred"><primary>eigenes Stylesheet</primary></indexterm>Reicht ein Parameter nicht aus, werden die Stylesheets angepasst: Ein
+    kleines eigenes Stylesheet wird über die dazy-Stylesheets für DocBook
+    gelegt und bestimmt neu, was es anders haben will. Dreierlei kann es
+    neu bestimmen: einen Parameter, eine Prozedur der Stylesheets und die
+    Regel eines Elements. Dieses Kapitel zeigt jedes davon am
+    Hafenführer des vorigen Kapitels, mit so viel von der Sprache der
+    Stylesheets, wie die Beispiele brauchen. Es sagt, was eine eigene
+    Regel bewahren muss, damit sich ihre Seiten weiter bearbeiten lassen,
+    und zeigt dann, wo ein solches Stylesheet am besten geschrieben wird:
+    in der Anwendung, neben den Seiten, die es erzeugt. All das
+    betrifft die gedruckten Seiten. Ein Stylesheet über dem HTML-Teil
+    der Ausstattung wird genauso geschrieben und hat einen eigenen
+    Abschnitt (<xref linkend="html-own"/>).</para>
+  <para>Die hier abgedruckten Ausgaben sind das, was die Beispiele unter
+    <filename>book/examples/15-adapting</filename> bei ihrem letzten Lauf
+    ausgegeben haben; eine Zeile, die länger ist, als die Seite breit
+    ist, wird in der nächsten fortgesetzt, weiter eingerückt.</para>
+
+  <section xml:id="adapting-own">
+    <title>Drei Dinge, die ein Stylesheet neu bestimmt</title>
+    <para><indexterm><primary>eigenes Stylesheet</primary><secondary>was es neu bestimmt</secondary></indexterm><indexterm><primary>Regeln eines Stylesheets</primary><secondary>eigene</secondary></indexterm>Dies ist <filename>own.dsl</filename>. Es liegt neben
+      <filename>guide.xml</filename> und ist das Stylesheet des
+      Verzeichnisses (<xref linkend="parameters-where"/>):</para>
+    <programlisting language="dsssl">@@file 15-adapting/guide/own.dsl@@</programlisting>
+    <variablelist>
+      <varlistentry>
+        <term>Parameter</term>
+        <listitem>
+          <para>Das Papier und die Größe des Textes, neu definiert wie im
+            vorigen Kapitel.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Eine Prozedur der Stylesheets</term>
+        <listitem>
+          <para>Die dazy-Stylesheets sind als viele kleine Prozeduren
+            geschrieben, von denen jede eine Sache erzeugt, und in ihren
+            Dateien steht bei jeder, was sie erzeugt. <code>admonition-word</code>
+            erzeugt die Zeile über einer Anmerkung, die keinen Titel hat:
+            das Wort <quote>Note</quote> (Anmerkung). Definiert ein
+            Stylesheet eine Prozedur dieses Namens, so rufen die Regeln,
+            die schon da sind, sie anstelle der ursprünglichen auf. Hier
+            bekommt die Zeile einen Doppelpunkt. Die Definition folgt der
+            in <filename>docbook/dsssl/blocks.dsl</filename>, gekürzt und
+            um den Doppelpunkt ergänzt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Regeln</term>
+        <listitem>
+          <para><code>(element command (mono-bold))</code> ist eine ganze
+            Regel: das Element, und was aus ihm erzeugt wird. Das Erzeugen
+            übernimmt wieder eine Prozedur der Stylesheets. Für Text in
+            der Zeile haben sie <code>plain</code>, <code>italic</code>,
+            <code>bold</code>, <code>mono</code>,
+            <code>mono-italic</code>, <code>mono-bold</code> und
+            <code>gui</code>, und eine Regel, die eine davon verwendet,
+            hat alles, was eine Regel für ein solches Element braucht –
+            auch den Link um das Element, wenn es auf etwas verweist.</para>
+          <para><indexterm><primary>Kastentexte</primary></indexterm><indexterm><primary><code>next-match</code></primary></indexterm>Die Regel für <code>sidebar</code> ist ausgeschrieben. Sie
+            sieht sich ein Attribut an: Ein Kastentext mit
+            <code>role="log"</code> wird unter einer eigenen Zeile
+            eingerückt, und bei jedem anderen gibt
+            <code>(next-match)</code> das Element an die Regel weiter,
+            die unter dieser liegt: die der Stylesheets selbst. Eine
+            Regel, die nur für einige der Elemente eines Namens gedacht
+            ist, sollte immer so enden.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Mit diesem Stylesheet gesetzt, liest sich der Abschnitt des
+      Hafenführers wie folgt; jede Zeile mit ihren Schriftschnitten und
+      Größen, ihrem Abstand von der linken Kante und der Angabe, ob ihr Text der des
+      Dokuments ist oder vom Stylesheet geschrieben wurde:</para>
+    <screen>@@wlines 15-adapting/own.out 1 8@@</screen>
+    <para>Der Befehl steht jetzt in Schreibmaschinenschrift, die
+      Anmerkung hat ihren Doppelpunkt, der Eintrag des Logbuchs steht
+      eingerückt unter seiner Zeile, und der zweite Kastentext ist, wie
+      er war: kleiner und weniger weit eingerückt.</para>
+  </section>
+
+  <section xml:id="adapting-language">
+    <title>Gerade genug von der Sprache</title>
+    <para><indexterm significance="preferred"><primary>DSSSL</primary></indexterm>Die Stylesheets sind in DSSSL geschrieben, dessen Ausdrücke die
+      der Programmiersprache Scheme sind: Alles ist ein Klammerpaar, in
+      dem zuerst steht, was getan wird, und dahinter, womit es getan
+      wird. Das Buch, das zur Satzmaschine gehört, das dazzle-Buch, lehrt
+      die Sprache von Anfang an. Um eine Regel zu lesen und zu ändern,
+      genügt Folgendes:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <colspec colwidth="2*"/>
+        <colspec colwidth="3*"/>
+        <thead>
+          <row>
+            <entry>Geschrieben</entry>
+            <entry>Bedeutet</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><code>(define %name% 12pt)</code></entry>
+            <entry>ein Name für einen Wert; die Prozentzeichen sind bei
+              Parametern eine Gewohnheit und nichts weiter</entry>
+          </row>
+          <row>
+            <entry><code>(define (name nd) …)</code></entry>
+            <entry>eine Prozedur, hier mit einem Argument</entry>
+          </row>
+          <row>
+            <entry><code>(element name …)</code></entry>
+            <entry>die Regel für die Elemente dieses Namens</entry>
+          </row>
+          <row>
+            <entry><code>(element (note para) …)</code></entry>
+            <entry>die Regel für ein <code>para</code> unmittelbar in
+              einem <code>note</code>; sie geht einer Regel für jedes
+              beliebige <code>para</code> vor</entry>
+          </row>
+          <row>
+            <entry><code>(make paragraph … )</code></entry>
+            <entry>ein Absatz auf der Seite; <code>sequence</code> ist
+              ein Stück einer Zeile, <code>display-group</code> eine
+              Gruppe von Absätzen</entry>
+          </row>
+          <row>
+            <entry><code>font-size: 9pt</code></entry>
+            <entry>in einem <code>make</code>: wie das Erzeugte aussieht.
+              Der Name endet mit einem Doppelpunkt, der Wert folgt</entry>
+          </row>
+          <row>
+            <entry><code>(process-children)</code></entry>
+            <entry>an dieser Stelle das, was das Element enthält, jeder
+              Teil davon nach seiner eigenen Regel</entry>
+          </row>
+          <row>
+            <entry><code>(literal "Note")</code></entry>
+            <entry>ein Text, den das Stylesheet schreibt</entry>
+          </row>
+          <row>
+            <entry><code>(attr "role")</code></entry>
+            <entry>der Wert eines Attributs des Elements, oder
+              <code>#f</code>, wenn es keines hat (eine Prozedur der
+              dazy-Stylesheets)</entry>
+          </row>
+          <row>
+            <entry><code>(if a b c)</code></entry>
+            <entry><code>b</code>, wenn <code>a</code> gilt, sonst
+              <code>c</code></entry>
+          </row>
+          <row>
+            <entry><code>(next-match)</code></entry>
+            <entry>was die nächste Regel für dieses Element erzeugt: die,
+              über der diese Regel steht</entry>
+          </row>
+          <row>
+            <entry><code>(mode name …)</code>,
+              <code>(with-mode name …)</code></entry>
+            <entry>Regeln, die nur gelten, wenn sie angefordert werden,
+              und die Anforderung</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary>eigenes Stylesheet</primary><secondary>als SGML gelesen</secondary></indexterm>Die Datei selbst wird als SGML gelesen, und das hat drei Folgen
+      für das, was Sie zwischen die Klammern tippen. Hier sind sie am
+      kleinen Buch aus <xref linkend="pages"/> ausprobiert:</para>
+    <screen>@@wlines 15-adapting/traps.out 4 6@@</screen>
+    <para>Ein Kleiner-als-Zeichen vor einem Buchstaben, einem
+      Schrägstrich, einem Ausrufezeichen oder einem Fragezeichen ist der
+      Anfang von Markup, auch in einer Zeichenkette, und ebenso ein
+      Et-Zeichen vor einem Buchstaben. Schreiben Sie die beiden mit ihren
+      Nummern, <code>\U-003C;</code> und <code>\U-0026;</code>, wie es
+      die letzte Zeile tut. Jedes andere Zeichen lässt sich auf dieselbe
+      Weise mit seiner Nummer schreiben, und so kommen die
+      dazy-Stylesheets in ihren eigenen Dateien mit ASCII aus.</para>
+  </section>
+
+  <section xml:id="adapting-keep">
+    <title>Was eine eigene Regel bewahren muss</title>
+    <para><indexterm class="startofrange" xml:id="ix.keep"><primary>Regeln eines Stylesheets</primary><secondary>was eine bewahren muss</secondary></indexterm>Die dazy-Stylesheets sind für eine Seite geschrieben, die
+      bearbeitet wird. Bei den Elementen, die ein Stylesheet über ihnen
+      selbst setzt, kann die Bearbeitbarkeit verloren gehen. <xref
+      linkend="stylesheet"/> sagt vollständig, was der Editor von einer
+      Seite abliest; für eine Regel, die über diese Stylesheets gelegt
+      wird, läuft es auf drei Gewohnheiten hinaus.</para>
+    <section xml:id="adapting-keep-match">
+      <title>Zur Regel unter der eigenen weitergehen</title>
+      <para><indexterm significance="preferred"><primary><code>next-match</code></primary></indexterm>Die Regeln der Stylesheets tun mehr, als man zunächst sieht.
+        Die Nummer eines Listenpunkts wird von der Regel seines ersten
+        Absatzes erzeugt, damit der Absatz seine Stelle hinter der Nummer
+        schon hat, während er noch leer ist. Eine eigene Regel für jedes
+        <code>para</code>, die nur einen Absatz erzeugt, nimmt die
+        Nummern weg:</para>
+      <screen>@@wlines 15-adapting/traps.out 1 3@@</screen>
+      <para>In der dritten Zeile ist die Regel so geschrieben wie oben die
+        des Kastentexts: Sie setzt die Absätze, für die sie gedacht ist, und
+        endet mit <code>(next-match)</code>.</para>
+    </section>
+    <section xml:id="adapting-keep-mode">
+      <title>Eigene Zeilen in einem Modus schreiben</title>
+      <para><indexterm significance="preferred"><primary>Modi</primary></indexterm>Für den Editor ist ein Element ein Absatz, wenn eine Regel
+        einen Absatz dafür erzeugt hat (<xref
+        linkend="stylesheet-paragraphs"/>). Der Kastentext enthält
+        Absätze und darf nicht selbst einer werden. Deshalb wird die
+        Zeile <quote>FROM THE LOG</quote> (aus dem Logbuch) nicht mit
+        <code>(make paragraph …)</code> in der Regel des Kastentexts
+        erzeugt. Die Regel verarbeitet den Kastentext noch einmal in
+        einem Modus, <code>log-line</code>, und die eine Regel dieses
+        Modus erzeugt die Zeile. Die Seiten zeigen den Unterschied. Dies
+        sind die Elemente im letzten Abschnitt des Hafenführers, die die
+        Seiten als Absätze nennen, zuerst mit
+        <filename>own.dsl</filename>, wie es ist, und dann, wenn die
+        Zeile in der eigenen Regel des Kastentexts erzeugt wird:</para>
+      <screen>@@wlines 15-adapting/own.out 9 9@@
+@@wlines 15-adapting/own.out 14 14@@</screen>
+      <para>Die Stylesheets tun das für jede Zeile, die sie selbst
+        schreiben, mit einem Modus für jede Art von Zeile, und
+        <filename>scaly.dsl</filename> und
+        <filename>standard.dsl</filename> neben ihnen tun es für die
+        ihren.</para>
+    </section>
+    <section xml:id="adapting-keep-place">
+      <title>Jedes Element seinen Text selbst erzeugen lassen</title>
+      <para>Die Regel für den Kastentext erzeugt eine Gruppe und
+        überlässt die Absätze darin ihrer eigenen Regel:
+        <code>(process-children)</code>. Deshalb wird der Eintrag des
+        Logbuchs bearbeitet wie jeder Absatz. Ein Klick auf die Zeile,
+        die das Stylesheet geschrieben hat, führt zum nächstgelegenen
+        Text des Dokuments. Die Taste <keycap>Eingabe</keycap>, hinter dem
+        Eintrag gedrückt, erzeugt im Kastentext einen zweiten Absatz, der
+        seine Stelle auf der Seite hat, bevor etwas hineingetippt wird:</para>
+      <screen>@@wlines 15-adapting/own.out 10 13@@</screen>
+      <para>Eine Regel, die den Text ihres Elements selbst nimmt und als
+        eine einzige Zeichenkette ausgibt, ergibt dieselbe Seite, und der
+        Text darauf ist dann der des Stylesheets, nicht der des
+        Dokuments:<indexterm class="endofrange" startref="ix.keep"/></para>
+      <screen>@@wlines 15-adapting/traps.out 7 7@@</screen>
+    </section>
+  </section>
+
+  <section xml:id="adapting-pages">
+    <title>Neben den Seiten schreiben</title>
+    <para><indexterm significance="preferred"><primary>Stylesheet neben seinen Seiten</primary></indexterm>Ein Stylesheet lässt sich in jedem Texteditor schreiben: Die
+      Anwendung bemerkt eine Datei, die sich im Verzeichnis geändert hat,
+      und setzt das Dokument neu (<xref linkend="files-outside"/>).
+      Besser schreibt man es in der Anwendung selbst. Die Schaltfläche
+      <guibutton>stylesheet</guibutton> in der ersten Reihe des Fensters
+      zeigt neben den Seiten des geöffneten Dokuments das Stylesheet, das
+      es setzt; die Seiten werden dazu passend verkleinert. Dort wird das
+      Stylesheet mit dem bearbeitet, was ein Editor für Programme bietet,
+      und mit etwas, das kein solcher Editor hat: dem Dokument. Mit dem,
+      was Sie in eine Regel tippen, werden die Seiten einen Augenblick
+      später gesetzt.</para>
+    <para><indexterm><primary>Sprachserver für DSSSL</primary></indexterm>Die Schaltfläche ist da, wenn die Anwendung mit dem Sprachserver
+      der Satzmaschine für DSSSL gebaut wurde (<xref
+      linkend="dev-building"/>).</para>
+    <section xml:id="adapting-pages-panel">
+      <title>Das Bedienfeld</title>
+      <para><indexterm><primary>Stylesheet neben seinen Seiten</primary><secondary>Bedienfeld</secondary></indexterm>Über dem Text steht eine Reihe mit einer Liste der Dateien,
+        einem Pfeil zurück, einer Gliederung, <guibutton>save</guibutton>
+        (speichern) und <guibutton>on the pages</guibutton> (auf den
+        Seiten); unter der Reihe eine Zeile, in der das Bedienfeld sagt,
+        was es getan hat; unter dem Text, wenn es etwas aufzulisten gibt,
+        die Probleme des Stylesheets und die Regeln für ein
+        Element.</para>
+      <variablelist>
+        <varlistentry>
+          <term>Die Dateien</term>
+          <listitem>
+            <para>Die Liste enthält jede Datei, aus der das Stylesheet
+              besteht: zuerst die Hauptdatei, dann die Dateien, die sie
+              einbindet, und die Stylesheets, die sie verwendet. Bei
+              <filename>own.dsl</filename> sind das die Datei selbst und
+              die Dateien der dazy-Stylesheets; eine ihrer Regeln ist
+              also mit einer einzigen Wahl in der Liste erreicht. Eine
+              Datei mit Änderungen, die nicht gespeichert sind, hat einen
+              Punkt vor ihrem Namen.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Der Text</term>
+          <listitem>
+            <para>Jede Art von Dingen hat ihre Farbe: Kommentare,
+              Zeichenketten und Zahlen, die Formen der Sprache, die
+              Klassen dessen, was erzeugt wird, die Namen von Merkmalen,
+              die Namen von Elementen, was das Stylesheet definiert und
+              was die Satzmaschine mitbringt. Wo ein Name definiert wird,
+              ist er kräftiger. Tippen, Auswählen, die Zwischenablage
+              und die Tasten Ihres Systems funktionieren wie in jedem
+              Textfeld. <keycap>Eingabe</keycap> beginnt eine Zeile dort,
+              wo sie in dieser Sprache beginnen soll, und
+              <keycap>Tab</keycap> rückt die ausgewählten Zeilen auf ihre
+              Tiefe ein. Das Stylesheet hat sein eigenes Rückgängig und
+              Wiederherstellen, für jede Datei für sich und getrennt von
+              dem des Dokuments.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Was hier stehen kann</term>
+          <listitem>
+            <para>Während ein Name getippt wird, und mit
+              <keycap>Strg</keycap>+<keycap>Leertaste</keycap>, bietet
+              eine Liste an, was an der Schreibmarke stehen kann: hinter
+              <code>(element </code> die Elemente des Dokumenttyps des
+              geöffneten Dokuments, hinter <code>(make </code> die
+              Klassen, hinter einer Klasse ihre Merkmale, überall die
+              Namen, die das Stylesheet und die Satzmaschine definieren.
+              Die Pfeiltasten wählen, <keycap>Eingabe</keycap> oder
+              <keycap>Tab</keycap> übernimmt. Eine Zeile über dem Text
+              zeigt den Aufruf, in dem die Schreibmarke steht, und darin
+              fett das Argument, das gerade geschrieben wird.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Woher ein Name kommt</term>
+          <listitem>
+            <para><keycap>F12</keycap> oder ein Klick mit der
+              Befehlstaste führt dorthin, wo der Name an der Schreibmarke
+              definiert ist, in welcher Datei auch immer, und
+              <keycap>Alt</keycap>+<keycap>←</keycap> oder die
+              Pfeilschaltfläche führt zurück.
+              <keycap>Umschalt</keycap>+<keycap>F12</keycap> listet jede
+              Stelle auf, an der der Name steht. Ruht der Zeiger auf
+              einem Namen, sagt er, was der Name ist.
+              <keycap>F2</keycap> ersetzt den Namen in jeder Datei des
+              Stylesheets durch einen anderen und lehnt das mit Angabe des
+              Grundes ab, wenn sich dadurch ändern würde, was ein Name
+              bedeutet.
+              Die Gliederung listet auf, was die Datei definiert, und
+              ihre Regeln, die Regeln eines Modus unter ihrem
+              Modus.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Suchen</term>
+          <listitem>
+            <para><indexterm><primary>Suchen und Ersetzen</primary></indexterm>Gehören die Tasten dem Stylesheet, öffnet die Befehlstaste
+              mit <keycap>F</keycap> die eigene Leiste des Bedienfelds.
+              Damit wird ein Text in der gezeigten Datei gesucht: Jede
+              Fundstelle wird markiert und gezählt,
+              <keycap>Eingabe</keycap> geht zur nächsten, mit
+              <keycap>Umschalt</keycap> zur vorigen. Die Leiste ersetzt
+              auch, eine Fundstelle nach der anderen oder alle in der
+              Datei in einem Schritt, der sich zurücknehmen lässt; sie
+              nimmt ein Muster entgegen, wenn das eingeschaltet ist; und
+              <guibutton>in all files</guibutton> (in allen Dateien)
+              listet die Fundstellen in jeder Datei des Stylesheets auf;
+              aus dieser Liste können Sie zu ihnen gehen und in ihr
+              ersetzen.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Korrigieren</term>
+          <listitem>
+            <para>Hat der Sprachserver für ein Problem eine Korrektur,
+              steht hinter dem Ende der Zeile des Problems
+              <guilabel>fix</guilabel> (Korrektur), und ebenso an seinem
+              Eintrag in der Liste unter dem Text. Ein Klick dort oder
+              die Befehlstaste mit dem Punkt und dann
+              <keycap>Eingabe</keycap> korrigiert es. Eine Korrektur ist
+              ein Schritt, der sich zurücknehmen lässt.</para>
+          </listitem>
+        </varlistentry>
+        <varlistentry>
+          <term>Einklappen</term>
+          <listitem>
+            <para>Ein Zeichen vor der ersten Zeile einer Regel, einer
+              Definition, eines Modus oder eines Blocks von
+              Kommentarzeilen klappt ein, was auf diese Zeile folgt, und
+              klappt es wieder aus; die Zeile sagt, wie viele Zeilen
+              eingeklappt sind. <guibutton>fold rules</guibutton> (Regeln
+              einklappen) klappt jede Regel der Datei auf ihre erste
+              Zeile ein. Ein Sprung in Eingeklapptes klappt es wieder
+              aus.</para>
+          </listitem>
+        </varlistentry>
+      </variablelist>
+      <para><indexterm><primary>Rückgängig und Wiederherstellen</primary></indexterm>Die Schaltflächen <guibutton>undo</guibutton> (rückgängig) und
+        <guibutton>redo</guibutton> (wiederherstellen) des Fensters
+        gehören dem Dokument oder dem Stylesheet, je nachdem, wer von
+        beiden die Tasten hat, und sagen, wem sie gehören.</para>
+      <para>Was das Bedienfeld vom Stylesheet des Hafenführers weiß, ohne
+        Bildschirm abgefragt:</para>
+      <screen>@@wlines 15-adapting/at-pages.out 1 8@@</screen>
+      <para>Die fünfte Zeile ist die Antwort auf einen falsch
+        geschriebenen Parameter (<xref linkend="parameters-where"/>):
+        kein Fehler, denn einen eigenen Namen zu definieren ist erlaubt,
+        aber ein Hinweis unter dem Namen, dass er nirgends verwendet
+        wird.</para>
+    </section>
+    <section xml:id="adapting-pages-follow">
+      <title>Die Seiten folgen</title>
+      <para><indexterm><primary>Stylesheet neben seinen Seiten</primary><secondary>Seiten folgen, und Fehler</secondary></indexterm>Hat Ihre Hand knapp eine Sekunde geruht, wird das Dokument mit
+        dem Stylesheet, wie es dasteht, neu gesetzt, und die Zeile unter
+        den Schaltflächen meldet das und nennt die Zeit, die es gedauert
+        hat.
+        Ändern Sie <code>(mono-bold)</code> in
+        <filename>own.dsl</filename> zu <code>(mono)</code>:</para>
+      <screen>@@wlines 15-adapting/at-pages.out 41 42@@</screen>
+      <para>Gespeichert wurde dafür nichts. Die Seiten zeigen das
+        Stylesheet, wie es getippt wird; die Datei im Verzeichnis ändert
+        sich, wenn Sie sie speichern.</para>
+      <para><indexterm significance="preferred"><primary>Sprachserver für DSSSL</primary></indexterm>Ein Fehler wird an einer von zwei Stellen abgefangen. Die
+        meisten findet der Sprachserver, während Sie tippen: einen Namen,
+        der nirgends definiert ist, eine Klammer zu wenig. Die Stelle wird im
+        Text markiert, das Problem steht mit Datei und Zeile in der Liste
+        unter dem Text, die Zeile unter den Schaltflächen nennt es, und
+        die Satzmaschine wird gar nicht erst gefragt:</para>
+      <screen>@@wlines 15-adapting/at-pages.out 43 44@@</screen>
+      <para>Einige wenige kann nur die Satzmaschine beurteilen, darunter
+        einen Wert der falschen Art für ein Merkmal. Dann setzt die
+        Satzmaschine das Dokument nicht mit dem Stylesheet, und die
+        Seiten bleiben, wie sie sind. Die Meldung der Satzmaschine steht
+        an ihrer Stelle im Text und als Erstes in der Liste, und die
+        Zeile sagt, dass die Seiten mit dem Stylesheet gesetzt sind, das
+        die Satzmaschine zuletzt angenommen hat. Das Dokument lässt sich
+        währenddessen bearbeiten wie zuvor:</para>
+      <screen>@@wlines 15-adapting/at-pages.out 45 49@@</screen>
+    </section>
+    <section xml:id="adapting-pages-rules">
+      <title>Von der Seite zur Regel und zurück</title>
+      <para><indexterm><primary>Regeln eines Stylesheets</primary><secondary>des Elements, in dem die Schreibmarke steht</secondary></indexterm>Zwei Schaltflächen verbinden die beiden Hälften des Fensters,
+        und beide sagen, was die Satzmaschine getan hat, nicht, was ein
+        Leser des Stylesheets von ihr erwarten würde.</para>
+      <para><guibutton>its rules</guibutton> (seine Regeln) in der ersten
+        Reihe des Fensters sagt, welche Regel das Element, in dem die
+        Schreibmarke steht, dort gesetzt hat, wo es auf seiner Seite
+        steht, und zeigt diese Regel im Text: in ihrer Datei, an ihrer
+        Zeile. Darunter stehen, Zeile für Zeile, die Regeln, von denen
+        aus sie erreicht wurde: die Regel dessen, worin das Element
+        steht, und so weiter bis hinauf zur Wurzel. Hat eine Regel einen
+        Modus angefordert, steht auch der Modus da. Dahinter führt die
+        Liste die Regeln auf, die für das Element gelten
+        <emphasis>können</emphasis>: die, deren Muster es dort erfüllt, wo es
+        steht. Dieselbe Liste gibt es als Eintrag im Menü eines falsch
+        geschriebenen Wortes (<xref
+        linkend="spell-menu"/>). Ohne Bildschirm abgefragt, für den
+        Befehl des Hafenführers:</para>
+      <screen>@@wlines 15-adapting/at-pages.out 13 21@@</screen>
+      <para>Den Text des Befehls hat die Regel aus
+        <filename>own.dsl</filename> gesetzt, erreicht von der Regel des
+        Absatzes aus, in dem er steht. Bei einem Element, das einen
+        Absatz erzeugt, steht in der ersten Zeile <quote>set by</quote>
+        (gesetzt von). Hier sind die beiden Absätze in den Kastentexten
+        des Hafenführers:</para>
+      <screen>@@wlines 15-adapting/at-pages.out 22 38@@</screen>
+      <para>Beide werden von der Regel der Stylesheets für
+        <code>para</code> gesetzt. Verschieden ist der Weg dorthin, und er
+        zeigt, was <code>(next-match)</code> tut: Zum Eintrag des Logbuchs führte
+        allein die Regel aus <filename>own.dsl</filename>, die einen
+        Kastentext mit <code>role="log"</code> selbst setzt; beim anderen
+        Kastentext hat diese Regel an die der Stylesheets selbst
+        weitergegeben, und beide stehen in der Kette. Sieht eine Seite
+        nicht so aus, wie Sie es gemeint haben, sehen Sie zuerst in
+        dieser Liste nach: Sie nennt die Regel, die zu ändern ist, und
+        sie zeigt es, wenn eine eigene Regel nie erreicht wurde.</para>
+      <para>Die Liste rät nicht. Ein Titel in einem Abschnitt wird von
+        einer Regel eines Modus gesetzt, eine Tabellenzelle ohne eigene
+        Regel von der Regel ihrer Tabellenzeile, und die Liste sagt das.
+        Hat keine Regel gepasst und wurde verarbeitet, was das Element
+        enthält, sagt sie <quote>no rule</quote> (keine Regel).</para>
+      <para>Die Schaltfläche <guibutton>on the pages</guibutton> im
+        Bedienfeld geht den umgekehrten Weg. Sie markiert auf den Seiten,
+        was die Regel an der Schreibmarke wirklich gesetzt hat: die
+        Zeilen der Absätze, die sie erzeugt hat, und, wenn sie Text in
+        einer Zeile im Absatz einer anderen Regel gesetzt hat, diesen
+        Text. Die erste Markierung wird ins Fenster geholt, die Zeile des
+        Bedienfelds sagt, wie viele Teile auf wie vielen Seiten markiert
+        sind, und die Schaltfläche, noch einmal gedrückt, nimmt die
+        Markierungen weg. Abgefragt für
+        die beiden Regeln aus <filename>own.dsl</filename>:</para>
+      <screen>@@wlines 15-adapting/at-pages.out 39 40@@</screen>
+      <para>Die Regel von <code>command</code> hat ein Stück einer Zeile
+        gesetzt. Die Regel von <code>sidebar</code> hat selbst keine
+        Zeile gesetzt: Sie erzeugt eine Gruppe, und was darin steht,
+        haben die Regeln der Absätze gesetzt. Das Bedienfeld sagt dann,
+        die Regel <quote>set no line of the pages itself: it was taken
+        for 2 elements</quote> (hat selbst keine Zeile der Seiten
+        gesetzt: sie wurde für 2 Elemente genommen). Eine Regel, die
+        passen kann, aber nie verwendet wurde, hat nichts gesetzt, und
+        auch das meldet das Bedienfeld. Die Markierungen folgen den
+        Seiten nach einem Tastendruck, nach einer Änderung des Dokuments
+        oder wenn mit dem Stylesheet neu gesetzt wurde.</para>
+      <para>Mit einer Satzmaschine, die nicht sagt, welche Regel was
+        gesetzt hat, weil sie gebaut wurde, bevor es das gab, leisten
+        beide Schaltflächen weniger: <guibutton>its rules</guibutton>
+        listet die Regeln auf, die für das Element gelten können, und
+        <guibutton>on the pages</guibutton> markiert jedes Element, für
+        das die Regel gelten kann.</para>
+    </section>
+    <section xml:id="adapting-pages-save">
+      <title>Speichern</title>
+      <para><indexterm><primary>Stylesheet neben seinen Seiten</primary><secondary>Speichern</secondary></indexterm><indexterm><primary>Speichern</primary><secondary>eines Stylesheets</secondary></indexterm>Das Stylesheet wird mit der Schaltfläche
+        <guibutton>save</guibutton> des Bedienfelds gespeichert, die die
+        geänderten Dateien zählt, oder mit der Befehlstaste und
+        <keycap>S</keycap>, solange die Tasten dem Stylesheet gehören.
+        Jede geänderte Datei wird so geschrieben, wie ihr Text dasteht, mit
+        den Zeilenenden, die sie hatte:</para>
+      <screen>@@wlines 15-adapting/at-pages.out 50 51@@</screen>
+      <para>Eine Datei, die von anderer Hand geschrieben wurde, seit sie
+        gelesen wurde, wird nicht überschrieben. Das Bedienfeld sagt das,
+        der Text bleibt hier, wie er ist, und Sie entscheiden mit einer
+        von zwei Schaltflächen: <guibutton>take what lies there</guibutton> (nehmen,
+        was dort liegt) oder <guibutton>write over it</guibutton>
+        (überschreiben). Eine Datei, die von anderer Hand geschrieben
+        wurde und hier nicht geändert ist, wird übernommen, und die
+        Seiten werden mit ihr gesetzt. Eine Datei, die nicht UTF-8 ist
+        oder deren Zeilen auf mehr als eine Art enden, wird gezeigt und
+        lässt sich nicht ändern. Wer die Seite mit einem geänderten
+        Stylesheet verlässt, wird zuerst gefragt, wie bei einem
+        geänderten Dokument.</para>
+      <para>Das PDF wird mit dem Stylesheet geschrieben, mit dem die
+        Seiten zuletzt gesetzt wurden, ob es gespeichert ist oder
+        nicht.</para>
+    </section>
+  </section>
+
+  <section xml:id="adapting-refuses">
+    <title>Wenn ein Stylesheet ein Dokument nicht setzt</title>
+    <para><indexterm><primary>Stylesheet</primary><secondary>lehnt ein Dokument ab</secondary></indexterm>Dass ein Stylesheet ein Dokument nicht setzt, ist etwas
+      anderes als ein Fehler im Stylesheet. Ein Stylesheet ganz
+      ohne Fehler kann bei einem Dokument anhalten, das der
+      Dokumenttyp zulässt, und der Editor nimmt dann den Befehl
+      zurück, der dorthin geführt hat (<xref linkend="pages-refused"/>).
+      Die dazy-Stylesheets sind so geschrieben und getestet, dass sie das
+      nicht tun: Ein Verweis auf nichts wird als <quote>???</quote>
+      gesetzt, ein Bild ohne Datei gar nicht, und ein Element ohne
+      eigene Regel geht an eine Regel für alles Übrige. Eine Regel von
+      Ihnen hält es ebenso, wenn sie nicht auf etwas besteht, das einem
+      Dokument fehlen darf: Fragen Sie ein Attribut mit
+      <code>(attr "role")</code> ab und vergleichen Sie, wie es die Regel
+      des Kastentexts tut, und setzen Sie nie voraus, dass ein Kind, ein
+      Titel oder ein Ziel da ist.</para>
+  </section>
+
+  <section xml:id="adapting-book">
+    <title>Ein kleines Beispiel: das Stylesheet dieses Buchs</title>
+    <para><indexterm><primary>eigenes Stylesheet</primary><secondary>Beispiele</secondary></indexterm>Dieses Buch wird mit einem eigenen Stylesheet gesetzt,
+      <filename>style/dazy-book.dsl</filename> in seinem Verzeichnis. Es
+      vereint alle drei Dinge in wenigen Zeilen: zwei Parameter, neu
+      bestimmte Prozeduren der Stylesheets und eine Regel.</para>
+    <programlisting language="dsssl">@@file ../style/dazy-book.dsl@@</programlisting>
+    <para><indexterm><primary>Titelseite</primary></indexterm>Die beiden Listen bestimmen, wie eine Titelseite zusammengestellt
+      wird: Was ein <code>info</code> enthält, wird auf der Vorder- oder
+      auf der Rückseite gesetzt, je nachdem, welche Liste es nennt. Ist
+      <code>%titlepage-in-info-order%</code> ausgeschaltet, gilt dabei
+      die Reihenfolge der Listen. Dieses Buch ist eines der drei Bücher
+      einer Reihe, die zusammen ein Dokument bilden; die Titelseite der
+      Reihe wird wie die eines Buchs zusammengestellt, deshalb sind ihre
+      beiden Listen dieselben wie die des Buchs. Der Kommentar am
+      Kopf der Datei nennt den Parameter, mit dem ein Buch der
+      Reihe in eine eigene Datei gesetzt wird (<xref
+      linkend="param-a-set-of-books"/>). Die letzte Regel setzt die
+      Tasten, die Sie in diesem Buch lesen:
+      <keycap>Strg</keycap>+<keycap>B</keycap>.</para>
+    <para>Ein eigenes Stylesheet liegt neben dem Dokument, wie es das
+      Skript sagt, das die Ausstattung in ein Verzeichnis legt. Das
+      Stylesheet dieses Buchs liegt in einem eigenen Verzeichnis und nennt
+      die Hauptdatei mit dem Pfad von dort aus. Der Grund ist eine Falle,
+      die man kennen sollte:</para>
+    <screen>@@wlines 15-adapting/traps.out 8 10@@</screen>
+    <para><indexterm><primary><filename>catalog</filename> (Datei des Parsers)</primary></indexterm><indexterm><primary>SGML-Deklaration</primary></indexterm>Die Satzmaschine liest jede Datei mit dem Katalog, den sie neben
+      dieser Datei findet: der Datei namens <filename>catalog</filename>
+      im selben Verzeichnis. Nennt ein Katalog eine SGML-Deklaration
+      (<literal>SGMLDECL</literal>), gilt sie für alles, was neben ihm
+      gelesen wird, auch für ein Stylesheet, und ein Stylesheet, das als
+      XML gelesen wird, scheitert an seiner ersten Zeile. Der Katalog der
+      Ausstattung selbst nennt aus diesem Grund zwar den Dokumenttyp, aber
+      keine Deklaration; die Deklaration wird der
+      Satzmaschine als Datei übergeben, vor dem Dokument. Die Regel
+      lautet also: kein <literal>SGMLDECL</literal> in einem Katalog, der
+      neben einem Stylesheet liegt. Ein Buch, das für anderes einen
+      eigenen Katalog hat, lässt die Deklaration darin weg oder legt
+      seine Stylesheets ein Verzeichnis weiter ab.</para>
+    <para>Dieses Buch tut das Zweite. In sein Verzeichnis werden auch die
+      DocBook DSSSL Stylesheets 1.79 gelegt, für die beiden Beispiele,
+      die an ihnen geprüft werden (<xref linkend="pages-others"/>), und
+      sie bringen auf der obersten Ebene des Verzeichnisses einen
+      Katalog mit, der die
+      Deklaration nennt, mit der sie gelesen werden.</para>
+  </section>
+
+  <section xml:id="adapting-others">
+    <title>Zwei größere Beispiele</title>
+    <para><indexterm><primary>eigenes Stylesheet</primary><secondary>Beispiele</secondary></indexterm>Zwei Stylesheets über dem Haupt-Stylesheet liegen den
+      dazy-Stylesheets bei, in <filename>docbook/dsssl/</filename> jeder
+      Kopie, und sind zum Lesen gedacht:
+      <filename>scaly.dsl</filename>, das Aussehen eines Buchs über eine
+      Programmiersprache, und <filename>standard.dsl</filename>, das
+      Aussehen einer internationalen Norm. Beide machen den Hauptteil
+      eines Buchs zu einem einzigen Fluss, nennen ein Kapitel allein bei
+      seiner Nummer und schreiben eigene Zeilen in Modi; das zweite zeigt
+      eine Regel für einen Absatz in einer Anmerkung, die <quote>NOTE
+      1</quote> in die erste Zeile des Absatzes setzt. Der Hafenführer,
+      gesetzt mit der Hauptdatei und mit jedem der beiden:</para>
+    <screen>@@wexp 15-adapting/others.out@@</screen>
+  </section>
+
+  <section xml:id="adapting-not">
+    <title>Was es nicht gibt</title>
+    <itemizedlist>
+      <listitem>
+        <para>Eine Auskunft darüber, welche Regel gesetzt hat, was ein
+          Stylesheet zusätzlich zum Text des Dokuments schreibt – eine
+          Nummer vor einer Überschrift, ein Aufzählungszeichen, einen
+          Kolumnentitel: Die Markierungen einer Regel zeigen die Zeilen
+          und den Text, die sie gesetzt hat, und eine Zeile, in der kein Element des Dokuments eine Stelle hat,
+          findet man von ihrer Regel aus, nicht durch einen Klick auf
+          sie. Ebenso wenig eine Auskunft darüber, welcher Ausdruck in
+          einer Regel einen Teil erzeugt hat und welche Prozeduren eine
+          Regel auf ihrem Weg aufruft: Genannt wird die Regel, mit ihrer
+          ersten Zeile (<xref
+          linkend="adapting-pages-rules"/>).</para>
+      </listitem>
+      <listitem>
+        <para>Im Bedienfeld: eine Auskunft darüber, wer eine Prozedur
+          aufruft, mehrere Schreibmarken und eine neue Datei. Eine
+          Datei eines Stylesheets wird in einem anderen Editor begonnen
+          und hier geöffnet; für einen Dokumenttyp ohne Stylesheet
+          erzeugt die Anwendung das erste (<xref
+          linkend="stylesheet-kept"/>).</para>
+      </listitem>
+      <listitem>
+        <para>Eine Datei des Stylesheets, die außerhalb des Verzeichnisses
+          liegt, wird nicht gezeigt.</para>
+      </listitem>
+      <listitem>
+        <para>Eine Umbenennung wird Datei für Datei zurückgenommen, und
+          das Rückgängig des Dokuments nimmt nicht zurück, was in ein
+          Stylesheet getippt wird.</para>
+      </listitem>
+      <listitem>
+        <para>Ein Parameter für eine einzelne Arbeitssitzung: Die
+          Anwendung setzt mit dem Stylesheet des Verzeichnisses (<xref
+          linkend="parameters-once"/>).</para>
+      </listitem>
+    </itemizedlist>
+  </section>
+</chapter>

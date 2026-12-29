@@ -1,0 +1,1161 @@
+<chapter xml:id="dev-source">
+  <title>Die Dateien, aus denen ein Dokument gelesen wurde</title>
+  <para><indexterm significance="preferred"><primary><classname>Source</classname> (die Dateien, aus denen ein Dokument gelesen wurde)</primary></indexterm><indexterm><primary>Quelle (die erhaltenen Dateien)</primary><see><classname>Source</classname> (die Dateien, aus denen ein Dokument gelesen wurde)</see></indexterm><indexterm><primary><filename>packages/dazy/0.1.0/dazy/Source.scaly</filename></primary></indexterm>Ein Dokument, das nicht geändert wurde, ergibt beim Schreiben
+    Byte für Byte die Dateien, aus denen es gelesen wurde, und ein
+    Dokument, in das ein Zeichen getippt wurde, unterscheidet sich von
+    ihnen in diesem einen Zeichen. Was ein Autor davon sieht, steht in
+    <xref linkend="files-diff"/>, was ein Host bekommt, in
+    <xref linkend="host-files"/>. Dieses Kapitel beschreibt, wie das
+    gemacht ist: den Typ <classname>Source</classname> in
+    <filename>packages/dazy/0.1.0/dazy/Source.scaly</filename> und die
+    wenigen Prozeduren von <classname>Session</classname>, die zwischen
+    ihm und einer Seite stehen.</para>
+
+  <section xml:id="dev-source-idea">
+    <title>Der Baum bleibt, wie er ist, die Dateien werden ein zweites Mal gelesen</title>
+    <para>Der Baum (<xref linkend="dev-tree"/>) besteht aus Elementen und
+      Text. Eine Datei ist mehr: die Zeilen, in denen ihre Tags stehen,
+      und wie weit sie eingerückt sind, Kommentare,
+      Verarbeitungsanweisungen, die Dokumenttypdeklaration, ein Zeichen,
+      das als Referenz oder in einem markierten Abschnitt geschrieben
+      ist, und die Dateien der Entitäten, aus denen das Dokument besteht.
+      Wird ein Baum geschrieben, wie er dasteht
+      (<methodname>Tree.write</methodname>), so ergibt das eine einzige
+      Zeile ohne all das.</para>
+    <para>Nichts davon wurde in den Baum gelegt. Die Schritte, der
+      Verlauf und was die Satzmaschine bekommt, sind so, wie sie ohne die
+      Dateien wären; ein Schritt weiß nicht, dass es eine Quelle gibt.
+      Stattdessen werden die Dateien erhalten, wie sie gelesen wurden,
+      und neben dem Baum steht, was jeder seiner Knoten in den Dateien war.
+      Diese Aufzeichnung entsteht, indem die Dateien ein zweites Mal
+      gelesen werden, mit einem kleinen XML-Leser, den dieses Modul
+      selbst mitbringt, gleich nachdem der Parser den Baum aufgebaut hat
+      (<methodname>Source.read</methodname>, aufgerufen von
+      <methodname>Session.open</methodname> hinter
+      <methodname>Load.fill</methodname>): Jedes Tag, auf das der Leser
+      trifft, muss das nächste Element des Baums sein und jedes Zeichen
+      das nächste Zeichen seines Texts.</para>
+    <para>Warum ein zweiter Leser und nicht die Auskunft des Parsers
+      selbst, wo er was gelesen hat: Der Parser meldet Ereignisse, und
+      ein Ereignis für eine Folge von Daten sagt nicht, dass drei ihrer
+      Zeichen eine Referenz waren und das vierte das Ende einer Zeile.
+      Der zweite Leser kostet einen Durchgang über Bytes, die schon im
+      Speicher liegen, und er ist die einzige Stelle, die entscheidet, in
+      welche Stücke eine Datei zerlegt wird.</para>
+    <para><indexterm><primary>Dateien, neben dem Baum erhaltene</primary><secondary>nicht erhalten, und warum</secondary></indexterm>Stimmen der Leser und der Baum nicht überein, ist die Quelle
+      <emphasis>nicht erhalten</emphasis>: <property>why</property> ist
+      eine der Konstanten unten, <property>why_file</property> und
+      <property>why_at</property> nennen die Datei und das Byte, an dem
+      die beiden auseinandergingen, und vom Dokument wird nur der Baum
+      geschrieben. Der Leser rät nie;
+      <methodname>Source.fail</methodname> behält den ersten Grund, und
+      jede Schleife des Lesers hält dann an.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Grund</entry>
+            <entry>Wo der Leser ihn meldet</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><constant>SW_FILE</constant></entry>
+            <entry>eine Datei einer Entität ist nicht da (<methodname>Source.file</methodname>)</entry>
+          </row>
+          <row>
+            <entry><constant>SW_MARKUP</constant></entry>
+            <entry>ein Kommentar, eine Deklaration, ein Tag oder eine Referenz, die nicht endet</entry>
+          </row>
+          <row>
+            <entry><constant>SW_ELEMENT</constant></entry>
+            <entry>ein Tag, das nicht das nächste Element des Baums ist, oder ein End-Tag, während das offene Element noch ein Kind hat (ein Dokument mit ausgelassenen Tags, Namen in anderer Groß- und Kleinschreibung)</entry>
+          </row>
+          <row>
+            <entry><constant>SW_TEXT</constant></entry>
+            <entry>ein Zeichen, das der Baum an dieser Stelle nicht hat und das weder Leerzeichen noch Tabulator ist (eine Datei in einer anderen Kodierung als UTF-8)</entry>
+          </row>
+          <row>
+            <entry><constant>SW_ENTITY</constant></entry>
+            <entry>eine Referenz auf eine Entität, die der Dokumenttyp nicht deklariert, auf eine, deren Text Markup enthält, oder auf eine externe, die kein Text des Dokuments ist</entry>
+          </row>
+          <row>
+            <entry><constant>SW_END</constant></entry>
+            <entry>die Dateien sind gelesen, und der Baum hat noch mehr</entry>
+          </row>
+          <row>
+            <entry><constant>SW_TWICE</constant></entry>
+            <entry>eine Datei, die schon einmal betreten wurde, wird noch einmal betreten</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Die Worte, die ein Benutzer anstelle dieser Zahlen liest, stehen in
+      <xref linkend="host-files-not"/>. Eine Sitzung hat ihre Quelle auf
+      einer eigenen Speicherseite (<property>source_page</property>),
+      sodass eine neu erzeugte Quelle
+      (<xref linkend="dev-source-again"/>) an die Stelle der alten tritt
+      und die alte Speicherseite als Ganzes zurückgegeben wird.</para>
+  </section>
+
+  <section xml:id="dev-source-fragments">
+    <title>Fragmente</title>
+    <para><indexterm significance="preferred"><primary>Fragmente (einer Datei)</primary></indexterm>Eine Datei wird in Fragmente zerlegt, eines hinter dem anderen,
+      ohne Lücke. Ein Fragment sind Bytes einer einzigen Datei
+      (<property>f_file</property>, <property>f_from</property>,
+      <property>f_to</property>) von einer einzigen Art
+      (<property>f_kind</property>):</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Art</entry>
+            <entry>Was es ist</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><constant>SF_OPEN</constant>, <constant>SF_CLOSE</constant></entry>
+            <entry>das Start-Tag, das End-Tag eines Elements; ein Tag, aus dem das ganze Element besteht, ist nur <constant>SF_OPEN</constant></entry>
+          </row>
+          <row>
+            <entry><constant>SF_TEXT</constant></entry>
+            <entry>Zeichen eines Texts, jedes in seiner UTF-8-Form</entry>
+          </row>
+          <row>
+            <entry><constant>SF_WHOLE</constant></entry>
+            <entry>Zeichen eines Texts, die als ein Ganzes geschrieben sind: eine Referenz auf ein Zeichen oder auf eine Entität, deren Text aus Zeichen besteht, das Ende einer Zeile, ein markierter Abschnitt</entry>
+          </row>
+          <row>
+            <entry><constant>SF_SPACE</constant></entry>
+            <entry>Leerraum, den der Baum nicht hat</entry>
+          </row>
+          <row>
+            <entry><constant>SF_OTHER</constant></entry>
+            <entry>alles andere, was der Baum nicht hat: ein Kommentar, eine Verarbeitungsanweisung, eine Deklaration, eine Bytereihenfolge-Markierung, eine Referenz auf eine Entität, die eine Verarbeitungsanweisung ist oder nichts enthält</entry>
+          </row>
+          <row>
+            <entry><constant>SF_ENTER</constant></entry>
+            <entry>die Referenz auf eine externe Entität; die Fragmente ihrer Datei folgen</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Die Fragmente aller Dateien stehen in EINER Folge, in der
+      Reihenfolge des Dokuments: Hinter einem
+      <constant>SF_ENTER</constant> kommen die Fragmente der Datei, die
+      es betritt, dann geht die umgebende Datei weiter.
+      <property>f_at</property> sagt, wie viele Zeichen des Baums vor
+      einem Fragment stehen, gezählt in
+      <property>characters</property>, den Zeichen aller Texte, wie sie
+      gelesen wurden; <property>f_entries</property>, wie viele
+      Eintritte. Am Ende wird ein Fragment mehr angefügt, als es gibt,
+      damit jedes Fragment ein nächstes hat, von dem sich abziehen
+      lässt.</para>
+    <para><methodname>Source.scan</methodname> liest eine Datei von ihrem
+      ersten Byte bis zu ihrem letzten. Bei einem <literal>&lt;</literal>
+      unterscheidet es einen Kommentar, einen markierten Abschnitt
+      (<methodname>Source.section</methodname>), eine Deklaration
+      (<function>declaration</function> findet deren Ende außerhalb von
+      Literalen, Kommentaren und der Teilmenge in eckigen Klammern), eine
+      Verarbeitungsanweisung, ein End-Tag und ein Start-Tag; bei einem
+      <literal>&amp;</literal> liest es eine Referenz
+      (<methodname>Source.reference</methodname>); alles dazwischen
+      bekommt <methodname>Source.run</methodname>, das bei jedem Zeichen
+      fragt, ob es das nächste des Baums ist
+      (<methodname>Source.next_is</methodname>). Ist es das, so ist es
+      Text; ist es das nicht, aber ein Leerzeichen oder ein Tabulator, so
+      ist es Leerraum zwischen Elementen; alles andere beendet das Lesen
+      mit <constant>SW_TEXT</constant>.</para>
+    <para><indexterm><primary>Zeilenenden in den Dateien eines Dokuments</primary></indexterm>Das Ende einer Zeile braucht eigene Sorgfalt. Für den Parser
+      besteht ein Zeilenende im Text aus zwei Zeichen, dem Ende eines
+      Datensatzes und dem Anfang des nächsten (0x0D, 0x0A im Baum); an
+      manchen Stellen besteht es aus einem von beiden, und zwischen
+      Elementen aus keinem. Deshalb nimmt
+      <methodname>Source.run</methodname> von den beiden, was der Baum als
+      Nächstes hat, und macht aus dem Zeilenende ein Fragment
+      <constant>SF_WHOLE</constant> mit so vielen Zeichen – oder
+      überlässt es dem Leerraum darum herum, wenn der Baum dort
+      keines der beiden hat. Eine Datei mit CR LF und eine mit LF werden
+      beide geschrieben, wie sie gelesen wurden, weil das Fragment aus
+      den Bytes besteht und nicht aus den Zeichen.</para>
+    <para>Was eine Referenz ist, richtet sich danach, worauf sie
+      verweist:</para>
+    <itemizedlist>
+      <listitem>
+        <para>auf ein Zeichen oder auf eine der fünf Entitäten, die jedes
+          XML-Dokument hat: ein Zeichen, <constant>SF_WHOLE</constant>
+          (<methodname>Source.one</methodname>);</para>
+      </listitem>
+      <listitem>
+        <para>auf eine Entität, die mit ihrem Text deklariert ist: die
+          Zeichen dieses Texts, gelesen, wie der Parser sie liefert (eine
+          Referenz auf ein Zeichen darin löst
+          <function>number</function> auf), alle in einem
+          <constant>SF_WHOLE</constant>; ein <literal>&lt;</literal> oder
+          eine weitere Referenz darin ist
+          <constant>SW_ENTITY</constant>;</para>
+      </listitem>
+      <listitem>
+        <para>auf eine Entität, die eine Datei ist:
+          <methodname>Source.enter</methodname> macht die Datei zur
+          nächsten in <property>paths</property> und
+          <property>contents</property>, legt das Fragment
+          <constant>SF_ENTER</constant> an, merkt es sich als
+          <property>m_entry</property> dieser Datei und liest die Datei
+          durch. Als Ort der Datei gilt der, von dem der Parser sie
+          gelesen hat (<function>external_path</function>: der effektive
+          Systembezeichner ohne die Speicherart, die der Parser
+          davorschreibt, oder der Systembezeichner vom Verzeichnis der
+          Datei aus, die sie deklariert).</para>
+      </listitem>
+    </itemizedlist>
+    <para>Die Dateien werden in der Reihenfolge nummeriert, in der sie
+      betreten werden; die eigene des Dokuments hat die Nummer 0. Diese
+      Nummer ist gemeint, wenn eine Seite von „der Datei“ spricht: Jeder
+      Aufruf von <classname>Session</classname>, der eine Datei
+      entgegennimmt oder liefert, meint die Nummer.</para>
+  </section>
+
+  <section xml:id="dev-source-nodes">
+    <title>Ein Knoten, wie er gelesen wurde</title>
+    <para><indexterm><primary>Dateien, neben dem Baum erhaltene</primary><secondary>ein Knoten, wie er gelesen wurde</secondary></indexterm>Für jeden Knoten des Baums werden unter seiner Nummer vier
+      Fragmente festgehalten:</para>
+    <variablelist>
+      <varlistentry>
+        <term><property>n_lead</property></term>
+        <listitem>
+          <para>das erste Fragment dessen, was vor dem Knoten stand und
+            zu keinem Knoten gehört: Leerraum, ein Kommentar, die
+            Referenz auf eine Datei. Beim Lesen ist
+            <property>gap</property> dieses Fragment.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><property>n_open</property></term>
+        <listitem>
+          <para>sein Start-Tag oder das Fragment seines ersten
+            Zeichens.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><property>n_trail</property></term>
+        <listitem>
+          <para>bei einem Element das erste Fragment dessen, was vor
+            seinem End-Tag stand und keinem Kind gehört; bei einem Text
+            und bei einem Element, das ein einziges Tag ist, das
+            Fragment hinter seinem letzten.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><property>n_close</property></term>
+        <listitem>
+          <para>sein End-Tag; <constant>NONE</constant> bei einem Text
+            und bei einem Element, das ein einziges Tag war.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Nehmen wir eine Datei mit drei Zeilen, deren Dokumentelement
+      ein Absatz ist:</para>
+    <programlisting language="xml">&lt;!-- a note --&gt;
+&lt;p id="p1"&gt;Fish &amp;amp; chips&lt;br/&gt;
+  twice.&lt;/p&gt;</programlisting>
+    <para>Sie besteht aus elf Fragmenten: dem Kommentar (Sonstiges, 0),
+      dem Zeilenende dahinter (Leerraum, 1), dem Start-Tag (2),
+      <literal>Fish </literal> (Text, 3), der Referenz (Ganzes, ein
+      Zeichen, 4), <literal> chips</literal> (Text, 5), dem Tag des
+      Zeilenumbruchs (öffnend, 6), dem Zeilenende (Ganzes, zwei Zeichen
+      des Baums, 7), den zwei Leerzeichen und <literal>twice.</literal>
+      (Text, 8), dem End-Tag (9) und dem letzten Zeilenende (Leerraum,
+      10). Der Absatz hat <property>n_lead</property> 0,
+      <property>n_open</property> 2, <property>n_trail</property> 9 und
+      <property>n_close</property> 9; sein erster Text 3, 3 und 6; der
+      Zeilenumbruch 6, 6, 7 und kein End-Tag; der zweite Text 7, 7 und
+      9. Das letzte Zeilenende gehört zum Dokument selbst:
+      <property>n_trail</property> von Knoten 0 ist 10.</para>
+    <para>Sind alle Dateien gelesen, vermerkt
+      <methodname>Source.hold</methodname> zu jedem Knoten des Dokuments,
+      dass er erhalten ist (<property>n_held</property>), und wo er war:
+      sein Elternknoten (<property>n_up</property>), sein erstes Kind
+      (<property>n_begin</property>), sein nächster Geschwisterknoten
+      (<property>n_after</property>), das wievielte Kind er war
+      (<property>n_order</property>) und was sein Start-Tag sagte, als
+      eine Zahl, gebildet aus seinen Attributen in ihrer Reihenfolge
+      (<property>n_tag</property>, <methodname>Source.tag_of</methodname>).
+      Der Schreiber vergleicht den Baum, wie er dasteht, damit und weiß
+      so, was noch dort ist, wo es war.</para>
+  </section>
+
+  <section xml:id="dev-source-writing">
+    <title>Eine Datei schreiben</title>
+    <para><indexterm significance="preferred"><primary><methodname>Source.written</methodname></primary></indexterm><methodname>Source.written</methodname> liefert eine Datei so,
+      wie sie nach dem jetzigen Stand des Dokuments zu schreiben ist. Die
+      Methode geht nicht durch die Fragmente dieser Datei: Sie geht von
+      Knoten 0 an durch den GANZEN Baum
+      (<methodname>Source.node_out</methodname>) und lässt nur durch,
+      was für die verlangte Datei bestimmt ist. Dafür sorgen zwei
+      Felder: <property>want</property> ist die verlangte Datei,
+      <property>target</property> die Datei, zu der gehört, was in
+      diesem Augenblick geschrieben wird. Jedes Fragment, das ausgegeben
+      wird (<methodname>Source.put</methodname>), richtet
+      <property>target</property> auf seine eigene Datei
+      (<methodname>Source.aim</methodname>) und wird nur angehängt, wenn
+      <property>target</property> gleich <property>want</property> ist.
+      So folgt der Schreiber dem Dokument in die Datei eines Kapitels
+      hinein und wieder heraus, ohne einen Stack: Die Fragmente selbst
+      sagen, wem sie gehören. Ein Buch aus fünfzig Dateien bedeutet
+      fünfzig solche Gänge; welcher von ihnen nach einem Tastendruck
+      nötig ist, ist das Thema von
+      <xref linkend="dev-source-touched"/>.</para>
+    <para><methodname>Source.node_out</methodname> muss neben dem Knoten
+      drei Dinge wissen: <literal>here</literal> (der Knoten steht, wo
+      er gelesen wurde, unter dem Elternknoten, unter dem er gelesen
+      wurde, und hinter den Geschwisterknoten vor ihm),
+      <literal>copy</literal> (er liegt in etwas, das verschoben wurde,
+      und wird deshalb in die Datei geschrieben, die gerade geschrieben
+      wird, gleich aus welcher Datei er gelesen wurde) und
+      <literal>at</literal> (um wie viele Zeichen ein Element, das nicht
+      gelesen wurde, eingerückt wird; -1, wenn es keine Zeile
+      beginnt).</para>
+    <variablelist>
+      <varlistentry>
+        <term>Ein Text, der gelesen wurde</term>
+        <listitem>
+          <para><indexterm><primary><methodname>Source.text_out</methodname></primary></indexterm><methodname>Source.text_out</methodname>. Ist der Text
+            unverändert, werden seine Fragmente geschrieben. Ist er
+            geändert, sagt <methodname>Source.kept</methodname>, welche
+            der Zeichen, mit denen er gelesen wurde, er noch hat: was die
+            beiden Texte am Anfang und am Ende gemeinsam haben, und
+            dazwischen, was auf dem kürzesten Weg vom einen zum anderen
+            erhalten bleibt, wie Myers ihn findet; nach 200 Schritten
+            wird die Suche aufgegeben (dann wird dazwischen nichts
+            erhalten). Die erhaltenen Zeichen werden mit den Bytes
+            geschrieben, mit denen sie gelesen wurden
+            (<methodname>Source.part</methodname>); was zwischen ihnen
+            neu ist, wird geschrieben, wie der Baum es schreibt
+            (<methodname>Source.fresh</methodname>, das
+            <methodname>Tree.write_text</methodname> aufruft). Ein
+            Kommentar im Text bleibt, auch wenn die Zeichen um ihn herum
+            fort sind; Leerraum, den der Baum nicht hat, verschwindet mit
+            den Zeichen, zwischen denen er stand.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Ein Element, das gelesen wurde</term>
+        <listitem>
+          <para>Als Start-Tag wird sein Fragment geschrieben, wenn
+            <methodname>Source.tag_of</methodname> noch sagt, was
+            <property>n_tag</property> sagte. Hat sich ein Attribut
+            geändert, schreibt <methodname>Source.tag_again</methodname>
+            das Tag, wie es gelesen wurde, mit dem, was anders ist: Ein
+            Attribut, das seinen Wert noch hat, behält seine Bytes; hat
+            es einen anderen, steht dieser zwischen den
+            Anführungszeichen, die es hatte; ein weggefallenes
+            verschwindet samt dem Leerraum davor, ein hinzugekommenes
+            steht hinter dem letzten – so bleibt ein Tag über
+            drei Zeilen ein Tag über drei Zeilen. Lässt sich ein Wert,
+            wie er gelesen wurde, nicht an dem prüfen, was er jetzt ist
+            (er verweist auf eine
+            Entität: <function>literal_says</function> antwortet -1),
+            wird das Tag geschrieben, wie der Baum es schreibt.</para>
+          <para>Dann werden die Kinder, die es hat, an den Kindern
+            geprüft, die es hatte: Ein Cursor geht durch die Kinder, wie
+            sie gelesen wurden (<property>n_begin</property>,
+            <property>n_after</property>), während die Schleife durch
+            die Kinder im Baum geht. Ein Kind
+            <emphasis>bleibt</emphasis>, wenn es erhalten ist, unter
+            diesem Elternknoten gelesen wurde und nicht vor dem Cursor;
+            dann ist fort, was zwischen dem Cursor und diesem Kind
+            gelesen wurde (<methodname>Source.passed</methodname>:
+            Leerraum verschwindet mit einem Kind, das fort ist, alles
+            andere bleibt), und das Kind
+            wird mit dem geschrieben, was vor ihm stand. Ein Kind, das
+            nicht bleibt, kam herein oder wurde hierher verschoben: Ist
+            es ein Element, beginnt es eine Zeile, wie sein Nachbar es
+            tut (<methodname>Source.between</methodname> kopiert das
+            Zeilenende und die Einrückung des nächsten Kinds, wie es
+            gelesen wurde, oder des Kinds davor). Zuletzt kommt, was vor
+            dem End-Tag stand, und das End-Tag.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Ein Knoten, der nicht gelesen wurde</term>
+        <listitem>
+          <para>Er wird geschrieben, wie der Baum ihn schreibt
+            (<methodname>Tree.write_open</methodname>,
+            <methodname>Tree.write_close</methodname>,
+            <methodname>Tree.write</methodname> für einen Text). Ein
+            Element, das Elemente aufnimmt und keinen Text
+            (<methodname>Source.only_elements</methodname> fragt den
+            Dokumenttyp), wird in Zeilen umbrochen, wie die Dateien es
+            sind: alles, was es enthält, jeweils in einer eigenen Zeile,
+            eine Stufe weiter eingerückt.
+            <methodname>Source.measure</methodname> ermittelt diese
+            Stufe einmal für eine Quelle –
+            <property>unit_width</property>,
+            <property>unit_tab</property>,
+            <property>unit_crlf</property> – am ersten Element, das
+            weiter eingerückt steht als das Element, in dem es gelesen
+            wurde; <methodname>Source.line</methodname> schreibt die
+            Stufe.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Ein Knoten, der gelesen wurde und anderswo steht</term>
+        <listitem>
+          <para>Er behält seine Bytes, wenn er aus einer einzigen Datei
+            gelesen wurde und keine Entität in ihm ist
+            (<methodname>Source.single</methodname>), und wird dann mit
+            <literal>copy</literal> geschrieben: in die Datei, die dort
+            geschrieben wird. Ein Kommentar, der vor einem Knoten stand,
+            dessen Elternknoten nicht mehr im Dokument ist, geht,
+            wohin der Knoten geht
+            (<methodname>Source.led</methodname>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Was <classname>Session</classname> daraus für eine Seite macht:
+      <methodname>Session.file_text</methodname> ist
+      <methodname>Source.written</methodname>,
+      <methodname>Session.file_changed</methodname> vergleicht dessen
+      Ergebnis mit <methodname>Source.read_of</methodname>, der Datei,
+      wie sie gelesen wurde. „Geändert“ ist so nie ein Flag, das ein
+      Schritt setzt und dessen Löschen ein Schritt zurück vergisst: Es
+      wird an den Bytes abgelesen.</para>
+  </section>
+
+  <section xml:id="dev-source-modules">
+    <title>Eine Datei, die ein Element ist</title>
+    <para><indexterm significance="preferred"><primary>Module (Dateien, die ein Element sind)</primary></indexterm><indexterm><primary><methodname>Source.modules</methodname></primary></indexterm>Ein Kapitel in einer eigenen Datei ist bei einem Buch der
+      übliche Fall, und für ihn gilt eine Regel: Eine solche Datei geht,
+      wohin ihr Element geht. Wird das Element in ein anderes gelegt,
+      wird es wie zuvor in seine Datei geschrieben, und die Referenz auf
+      die Datei steht, wo das Element jetzt steht; und was hinter ihm
+      hereinkommt, kommt hinter die Referenz, nicht in die Datei. Wie
+      das von außen aussieht:
+      <xref linkend="files-modules"/>.</para>
+    <para><methodname>Source.modules</methodname> findet diese Dateien,
+      wenn alle gelesen sind. Eine Datei ist eine solche, wenn all dies
+      gilt: Aus ihr wurde genau ein Element gelesen, das in einem Element
+      einer anderen Datei liegt; daneben wurde kein Text aus ihr gelesen;
+      die Referenz auf sie stand in dem, was vor diesem Element war; und
+      zwischen der Referenz und dem Element und hinter dem Element
+      enthält sie nichts als Leerraum und Kommentare. Bei einer solchen
+      Datei ist <property>m_root</property> das Element,
+      <property>m_entry</property> das Fragment der Referenz und
+      <property>m_tail</property> das Fragment hinter dem, was die Datei
+      hinter ihrem Element enthält. Eine Datei, die zwei Absätze enthält
+      oder Text, ist keine: <property>m_root</property> ist
+      <constant>NONE</constant>, und was aus ihr gelesen wurde und
+      wandert, wird geschrieben, wo es steht.</para>
+    <para><methodname>Source.module_of</methodname> nennt zu einem Element
+      die Datei, die dieses Element ist (0: keine); danach fragt der
+      Schreiber bei jedem Kind, das nicht bleibt.
+      <methodname>Source.module_out</methodname> schreibt dann die
+      Referenz als Kopie in die Datei, die dort geschrieben wird, und
+      das Element mit dem, was seine Datei vor und hinter ihm enthält,
+      in seine eigene Datei, wie gelesen. Hinter einem Element, das
+      bleibt, schreibt <methodname>Source.tail_out</methodname>, was
+      seine Datei hinter ihm enthält, und richtet den Schreiber wieder
+      auf die Datei der Referenz – diese eine Zeile ist der Grund, warum
+      ein Kapitel, das hinter der Datei eines Kapitels angelegt wird, in
+      der Datei des Buchs landet.</para>
+    <para><indexterm><primary><methodname>Source.live_of</methodname></primary></indexterm>Ein Kapitel, das gelöscht wird, nimmt die Referenz auf seine
+      Datei mit. Die Datei liegt dann, wo sie lag, und ist kein Teil des
+      Dokuments; <methodname>Source.live_of</methodname> sagt das (es
+      schreibt die Datei und sieht nach, ob die Referenz auf sie
+      ausgegeben wurde: <property>entered</property>), und wer
+      speichert, lässt eine solche Datei unangetastet.
+      <methodname>Session.file_was_live</methodname> beantwortet
+      dieselbe Frage für die zuletzt geschriebene Datei, ohne sie noch
+      einmal zu schreiben. <methodname>Source.begins</methodname> gibt
+      die schwächere Auskunft, die eine Zeile der Struktur zeigt: die
+      Datei, deren
+      Referenz vor einem Element stand, ob das Element nun alles ist,
+      was sie enthält, oder nicht.</para>
+  </section>
+
+  <section xml:id="dev-source-again">
+    <title>Eine Datei mehr, eine Datei weniger</title>
+    <para><indexterm significance="preferred"><primary><methodname>Source.again</methodname></primary></indexterm>Ein Element wird zu einer eigenen Datei, eine Datei hört auf,
+      eine zu sein, eine Datei bekommt einen anderen Namen. Nichts davon
+      ändert den Baum, und nichts davon geschieht, indem Fragmente an
+      Ort und Stelle geändert werden – ein Element, das nicht gelesen
+      wurde, ein neues Kapitel, hat keine Fragmente, die sich
+      verschieben ließen. Stattdessen schreibt
+      <methodname>Source.again</methodname> die Dateien, wie sie dann
+      wären, und liest sie neben demselben Baum NOCH EINMAL:</para>
+    <orderedlist>
+      <listitem>
+        <para>Der Schreiber erfährt, was anders ist.
+          <property>cut</property> ist das Element, das zu einer Datei
+          wird: <methodname>Source.node_out</methodname> schreibt eine
+          Referenz, wo sein Start-Tag stünde
+          (<methodname>Source.reference_out</methodname>), und das ganze
+          Element in eine Datei mit der Nummer hinter der letzten
+          (<property>cut_to</property>). <property>join</property> ist
+          die Datei, die aufhört, eine zu sein:
+          <methodname>Source.aim</methodname> schickt, was zu ihr
+          gehört, in die Datei, in der ihre Referenz stand
+          (<property>join_to</property>), und die Referenz selbst wird
+          nicht geschrieben.</para>
+      </listitem>
+      <listitem>
+        <para>Die eigene Datei des Dokuments bekommt oder verliert die
+          Deklaration der Entität, von Text zu Text
+          (<function>declared</function>): Die neue steht in einer
+          eigenen Zeile vor der Klammer, die die Teilmenge schließt,
+          eingerückt wie die letzte Deklaration einer Entität dort; eine
+          Teilmenge wird angelegt, wenn es keine gab, und eine, die
+          nichts mehr deklariert, wird zusammen mit der wegfallenden
+          Deklaration entfernt. Bei
+          einer umbenannten Datei wird das Literal ihrer Deklaration
+          geändert (<function>resystemed</function>).</para>
+      </listitem>
+      <listitem>
+        <para>Die Texte werden einer neuen, leeren Quelle vorgelegt
+          (<property>laid_paths</property>,
+          <property>laid_texts</property>), anstelle der Dateien des
+          Dateisystems; die Entitäten, die deklariert wurden, seit der
+          Parser das Dokument gelesen hat, werden ihr mitgeteilt
+          (<property>own_names</property>,
+          <property>own_paths</property>: der Dokumenttyp des Parsers
+          kennt sie nicht), und sie liest die Texte, angefangen bei der
+          eigenen Datei des Dokuments
+          (<methodname>Source.begin</methodname>). Jeder Text bekommt
+          den Pfad mit, den seine Datei hatte, als das Dokument geöffnet
+          wurde (<property>first_paths</property>): Eine umbenannte
+          Datei darf diesen Namen wieder bekommen, solange die Datei
+          noch unter ihm liegt.</para>
+      </listitem>
+    </orderedlist>
+    <para>Die Antwort ist eine Quelle auf einer frischen Speicherseite.
+      <methodname>Session.sourced</methodname> übernimmt sie, wenn sie
+      erhalten ist, und gibt die alte auf; andernfalls wird die
+      frische Speicherseite zurückgegeben, die alte Quelle bleibt, und der
+      Befehl antwortet <constant>FS_FAILED</constant>. Was nach einem
+      solchen Befehl erhalten ist, ist damit genau das, was bei einem
+      Dokument erhalten ist, das aus diesen Dateien gelesen wurde, und
+      der Leser hat bestätigt, dass sie dieses Dokument sind.</para>
+    <para>Die Befehle sind Prozeduren von <classname>Session</classname>;
+      jede antwortet mit 0 oder mit dem Grund der Ablehnung:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Prozedur</entry>
+            <entry>Was sie vorher prüft und antworten kann</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><methodname>Session.file_split</methodname></entry>
+            <entry>das Element ist im Dokument, ist nicht das Dokumentelement und steht in nichts, was Text aufnimmt (<constant>FS_NOT</constant>); es ist noch keine Datei (<constant>FS_IS</constant>); der Name liegt unterhalb des Verzeichnisses des Dokuments (<constant>FS_NAME</constant>, <function>names_file</function>); keine Datei dieses Namens gehört zum Dokument oder liegt dort (<constant>FS_THERE</constant>)</entry>
+          </row>
+          <row>
+            <entry><methodname>Session.file_join</methodname></entry>
+            <entry>die Nummer ist eine Datei des Dokuments, aber nicht seine eigene (<constant>FS_NOT</constant>)</entry>
+          </row>
+          <row>
+            <entry><methodname>Session.file_rename</methodname></entry>
+            <entry>was eine Aufteilung vom Namen verlangt; und die Datei ist in der eigenen Datei des Dokuments deklariert, wo sich der Name ändern lässt (<constant>FS_DECLARED</constant>)</entry>
+          </row>
+          <row>
+            <entry><methodname>Session.file_include</methodname></entry>
+            <entry>die Stelle liegt zwischen Elementen (<constant>FS_NOT</constant>); die Datei ist nicht schon ein Teil des Dokuments (<constant>FS_IS</constant>); sie liegt dort (<constant>FS_MISSING</constant>)</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Alle vier antworten <constant>FS_HELD</constant> bei einem
+      Dokument, dessen Dateien nicht erhalten sind. Den Namen der neuen
+      Entität bildet <methodname>Session.entity_named</methodname> aus
+      dem Namen der Datei, mit einer Zahl dahinter, wenn eine dieses
+      Namens schon deklariert ist.</para>
+    <para><indexterm><primary><methodname>Session.file_include</methodname></primary></indexterm>Die vierte Prozedur ist von anderer Art. Eine Datei, die im Verzeichnis
+      liegt und ein Teil des Dokuments werden soll, wurde nie gelesen:
+      Der Baum hat nicht, was sie enthält, und nur ein Parser kann
+      sagen, ob das Dokument es an dieser Stelle zulässt. Deshalb ändert
+      <methodname>Session.file_include</methodname> nichts. Es lässt
+      <methodname>Source.including</methodname> die Dateien schreiben,
+      wie sie mit der Referenz wären (<property>add_holder</property>,
+      <property>add_before</property>), und behält in
+      <property>included</property> diejenigen, die anders sind: von
+      jeder ihren Pfad, ein Zeichen 1, ihren Text und ein Zeichen 1. Die
+      Seite legt sie den Bibliotheken vor und öffnet das Dokument neu
+      (<xref linkend="host-files-parts"/>).</para>
+  </section>
+
+  <section xml:id="dev-source-touched">
+    <title>In welche Datei ein Schritt geschrieben wird</title>
+    <para><indexterm><primary><methodname>Session.touches</methodname></primary></indexterm>Eine Datei wird aus dem ganzen Baum geschrieben. Um nach jedem
+      Tastendruck zu sagen, welche Dateien eines Buchs nicht mehr so
+      sind, wie sie im Verzeichnis liegen, müssten alle geschrieben
+      werden, wegen eines Zeichens in einer von ihnen. Deshalb sagt ein
+      Schritt, in welche Datei er geschrieben wird
+      (<methodname>Session.touches</methodname>, erklärt bei den
+      Schritten in <xref linkend="dev-session"/>), und die Quelle
+      beantwortet die drei Fragen, die dafür nötig sind:</para>
+    <variablelist>
+      <varlistentry>
+        <term><methodname>Source.whole_files</methodname></term>
+        <listitem>
+          <para>ob jede Datei außer der eigenen des Dokuments ein
+            Element ist. Enthält eine mehr, so wird alles, was aus ihr
+            gelesen wurde und wandert, dort geschrieben, wo es steht, und
+            der Schritt sagt „irgendeine Datei“.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Source.written_in</methodname></term>
+        <listitem>
+          <para>die Datei, in die der Inhalt eines Knotens geschrieben
+            wird: die des nächstgelegenen Elements, das eine Datei ist,
+            des Knotens selbst oder eines über ihm; 0, wenn keines eine
+            Datei ist.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Source.files_within</methodname></term>
+        <listitem>
+          <para>ob ein Element, das eine Datei ist, in einem Knoten
+            liegt oder in gar keinem Dokument (herausgenommen, und ein
+            Schritt kann es zurückbringen). Ein Schritt im Inhalt eines
+            solchen Knotens kann bedeuten, dass die Referenz auf eine
+            Datei hinzukommt oder wegfällt, und dann ändern sich zwei
+            Dateien: wieder „irgendeine Datei“.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+
+  <section xml:id="dev-source-anew">
+    <title>Was neu geschrieben wird</title>
+    <para><indexterm><primary>Dateien, neben dem Baum erhaltene</primary><secondary>was neu geschrieben wird</secondary></indexterm>Die Bytes einer Datei werden überall erhalten, wo der Schreiber
+      sagen kann, dass sie noch dem entsprechen, was das Dokument sagt.
+      Wo er es nicht kann, schreibt der Baum, und der Baum schreibt auf
+      seine eigene Weise: ein Element mit allem, was darin ist, in einer Zeile
+      (außer bei dem Element, das nur Elemente aufnimmt, siehe oben),
+      Attribute in der Reihenfolge, in der der Baum sie hat, zwischen
+      doppelten Anführungszeichen, ein Markup-Zeichen als Referenz, ein
+      Zeichen jenseits von ASCII in seiner UTF-8-Form. Das trifft</para>
+    <itemizedlist>
+      <listitem>
+        <para>jeden Knoten, der nicht gelesen wurde: was getippt,
+          hereingeholt oder eingefügt wurde;</para>
+      </listitem>
+      <listitem>
+        <para>was in einem gelesenen Text neu ist, und die ganze Mitte
+          eines Texts, dessen alte und neue Form mehr als 200 Schritte
+          des Vergleichs auseinanderliegen (ein Absatz, der durch einen
+          anderen ersetzt wurde);</para>
+      </listitem>
+      <listitem>
+        <para>was als ein Ganzes geschrieben ist, sobald sich ein Teil
+          davon geändert hat: den markierten Abschnitt, die Entität, das
+          Zeilenende;</para>
+      </listitem>
+      <listitem>
+        <para>ein Start-Tag, von dessen Werten einer auf eine Entität
+          verweist, sobald sich irgendeines seiner Attribute geändert
+          hat;</para>
+      </listitem>
+      <listitem>
+        <para>ein Element, das über mehr als eine Datei hinweg gelesen
+          wurde und jetzt anderswo steht;</para>
+      </listitem>
+      <listitem>
+        <para>nachdem eine Datei hinzugekommen oder weggefallen ist:
+          alles, was zu diesem Zeitpunkt nicht im Dokument war.</para>
+      </listitem>
+    </itemizedlist>
+    <para><indexterm><primary><methodname>Source.two_ended</methodname></primary></indexterm><indexterm><primary>Zeilenenden in den Dateien eines Dokuments</primary></indexterm>Ein Zeilenende, das in einem Text neu ist, wird geschrieben,
+      wie die Zeilen seiner Datei enden. Der Baum schreibt dafür einen
+      einzelnen Zeilenvorschub
+      (<methodname>Tree.write_text</methodname>), und in einer Datei,
+      deren Zeilen mit zwei Zeichen enden, wäre diese Zeile die einzige
+      der Datei, die anders endet – für einen Vergleich zweier
+      Fassungen eine eigene Änderung und für einen Texteditor eine Datei
+      mit gemischten Zeilenenden. <methodname>Source.fresh</methodname>
+      fragt deshalb <methodname>Source.two_ended</methodname> nach der
+      Datei, in die es schreibt – diese Methode sieht nach, wie die erste
+      Zeile der Datei endet –, und schreibt, wenn die Antwort ja lautet,
+      vor jeden Zeilenvorschub, den der Baum geschrieben hat, einen
+      Wagenrücklauf. Für eine Datei ohne Zeilenende und für eine, die
+      nicht gelesen wurde (eine Datei, die hinzukam), wird die eigene
+      Datei des Dokuments gefragt. Der Baum schreibt einen
+      Zeilenvorschub für nichts als ein Zeilenende – einer, der kein
+      Zeilenende ist, wird zur Referenz –, sodass kein anderes Zeichen
+      angetastet wird. Die Zeilen, die der Schreiber selbst um Elemente
+      herum umbricht (<methodname>Source.line</methodname>), folgen
+      ebenfalls der Datei, durch eine eigene Frage
+      (<property>unit_crlf</property>: wie die Zeile vor der Stufe
+      endet). <filename>tests/web/files.mjs</filename> sichert beides:
+      ein Zeilenende, das in einen Absatz kommt, und ein Element von
+      zwei Zeilen, das hereinkommt, jeweils in einer Datei mit
+      Zeilenenden aus zwei Zeichen und in einer mit einfachen, wobei die
+      Zeilenenden der geschriebenen Datei gezählt werden. Und nichts
+      hier liest eine Datei, die nicht UTF-8 ist: Ein solches Dokument
+      ist gar nicht erhalten.</para>
+  </section>
+
+  <section xml:id="dev-source-calls">
+    <title>Worauf eine Seite zugreift</title>
+    <para>Eine Seite richtet keine dieser Fragen an
+      <classname>Source</classname> selbst.
+      <classname>Session</classname> hat für jede Frage eine
+      Prozedur, die die Nummer der Datei prüft und die Frage weitergibt:
+      <methodname>Session.source_why</methodname>,
+      <methodname>Session.source_file</methodname> und
+      <methodname>Session.source_at</methodname>;
+      <methodname>Session.file_count</methodname>,
+      <methodname>Session.file_path</methodname>,
+      <methodname>Session.file_name</methodname> (der Pfad von dort aus,
+      wo das Dokument liegt) und
+      <methodname>Session.file_named</methodname> (umgekehrt);
+      <methodname>Session.file_text</methodname>,
+      <methodname>Session.file_changed</methodname>,
+      <methodname>Session.file_live</methodname>;
+      <methodname>Session.file_of</methodname> und
+      <methodname>Session.file_begins</methodname> für ein Element; und
+      die vier Befehle oben. <filename>web/core.scaly</filename>
+      exportiert sie unter Namen, die mit <literal>dazy_file</literal>
+      und <literal>dazy_source</literal> beginnen, und
+      <classname>Core</classname> hat für jede eine Methode
+      (<xref linkend="dev-core"/>; die Tabelle, die ein Host liest,
+      steht in <xref linkend="host-files"/>). Was die Anwendung mit
+      ihnen macht – Speichern, eine Datei, die sich im Verzeichnis
+      geändert hat –, steht in
+      <xref linkend="dev-app-page"/>.</para>
+  </section>
+
+  <section xml:id="dev-source-must">
+    <title>Was gelten muss</title>
+
+    <section xml:id="dev-source-no-hole">
+      <title>Die Fragmente einer Datei haben keine Lücke, und der Leser gibt auf, wo er nicht sagen kann, was ein Byte ist</title>
+      <para><indexterm><primary>Dateien, neben dem Baum erhaltene</primary><secondary>lückenlos in Fragmente zerlegt</secondary></indexterm>Jedes Byte jeder Datei steht in genau einem Fragment, und die
+        Fragmente einer Datei in ihrer Reihenfolge sind die Datei. Das
+        ist der ganze Grund, warum ein unverändertes Dokument
+        geschrieben wird, wie es gelesen wurde: Nie wird etwas neu
+        erzeugt, was sich hätte kopieren lassen. Was immer der Leser
+        also zu übergehen lernt, wird ein Fragment
+        (<constant>SF_OTHER</constant>, wenn nichts anderes passt), nie ein
+        Sprung des Index; und ein Konstrukt, das er nicht einordnen
+        kann, beendet das Lesen mit einem Grund. Ein Leser, der riete –
+        etwa ein Zeichen, das der Baum nicht hat, für Leerraum nähme –,
+        hielte eine Quelle für erhalten, die eine Datei schreibt, die
+        nicht das Dokument ist, und niemand erführe davon. Der Verlust
+        auf der anderen Seite ist klein und wird offen gesagt: Vom
+        Dokument wird nur der Baum geschrieben, und die Anwendung meldet,
+        dass das Dokument nicht an Ort und Stelle gespeichert wird.</para>
+      <para>Gesichert von <function>test_source</function> (eine Datei
+        mit Kommentaren, einer Referenz, einem markierten Abschnitt,
+        einem Tag über zwei Zeilen: geschrieben wie gelesen) und von
+        <filename>tests/web/files.mjs</filename>, das jede Datei der
+        Testvorlagen an dem prüft, was gelesen wurde, und dem sich jedes
+        eigene Dokument übergeben lässt.</para>
+    </section>
+
+    <section xml:id="dev-source-number">
+      <title>Ein gelesener Knoten wird an seiner Nummer erkannt, und was Nummern neu vergibt, sagt es der Quelle</title>
+      <para><indexterm><primary>Dateien, neben dem Baum erhaltene</primary><secondary>Knoten an ihren Nummern erkannt</secondary></indexterm><indexterm><primary><methodname>Source.moved</methodname></primary></indexterm>Ob ein Knoten „der ist, der gelesen wurde“, hängt an nichts
+        als seiner Nummer: Die Arrays <property>n_held</property> bis
+        <property>n_tag</property> werden mit ihr indiziert. Das trägt,
+        solange eine Nummer einen einzigen Knoten meint, und der Baum
+        vergibt eine Nummer erst dann ein zweites Mal, wenn das Dokument
+        auf eine frische Speicherseite kopiert wurde
+        (<methodname>Session.compact</methodname>,
+        <methodname>Document.copy_to</methodname>): Die Knoten, die
+        weder das Dokument noch ein Schritt hält, der sich noch
+        zurücknehmen lässt, sind fort, und ihre Nummern sind frei.
+        <methodname>Session.compact</methodname> ruft deshalb
+        <methodname>Source.moved</methodname> auf, das jeder Nummer, die
+        im neuen Baum frei ist, ihr <property>n_held</property>
+        nimmt. Eine zweite Stelle, die Nummern freigibt und es
+        der Quelle nicht sagt, ließe zu, dass ein neuer Absatz mit den
+        Bytes eines Absatzes geschrieben wird, der eine Stunde zuvor
+        gelöscht wurde.</para>
+      <para>Ein Knoten, der nach dem Lesen entstand, hat eine Nummer
+        jenseits der Arrays; <methodname>Source.holds</methodname>
+        antwortet für ihn mit falsch. Fragen Sie
+        <methodname>Source.holds</methodname>, indizieren Sie nicht
+        <property>n_held</property>. <function>test_source</function>
+        teilt einen Absatz, ruft
+        <methodname>Session.compact</methodname> auf und prüft die Datei
+        an dem, was sie sein muss, nimmt dann die Teilung zurück und
+        prüft sie an der gelesenen Datei.</para>
+    </section>
+
+    <section xml:id="dev-source-three">
+      <title>Was vor einem Knoten stand, sind drei Dinge, und wer nach „dem Leerraum davor“ fragt, nimmt das mittlere</title>
+      <para><indexterm><primary>Dateien, neben dem Baum erhaltene</primary><secondary>was vor einem Knoten steht</secondary></indexterm><indexterm><primary><methodname>Source.past_tail</methodname></primary></indexterm>Bevor Dateien ein Element sein konnten, waren die Fragmente
+        von <property>n_lead</property> bis <property>n_open</property>
+        einfach das, was vor einem Knoten stand. Seitdem können es drei
+        Dinge hintereinander sein:</para>
+      <orderedlist>
+        <listitem>
+          <para>was die Datei DAVOR hinter ihrem Element enthält – das
+            letzte Zeilenende des Kapitels davor. Es gehört zu jenem
+            Element und wird mit ihm geschrieben
+            (<methodname>Source.tail_out</methodname>,
+            <methodname>Source.module_out</methodname>), nie vom Knoten
+            dahinter. <methodname>Source.past_tail</methodname> geht
+            darüber hinweg.</para>
+        </listitem>
+        <listitem>
+          <para>das Eigene des Knotens: von
+            <methodname>Source.lead_from</methodname> bis
+            <methodname>Source.lead_to</methodname>.</para>
+        </listitem>
+        <listitem>
+          <para>wenn der Knoten selbst eine Datei ist: die Referenz auf
+            sie, und was seine Datei vor ihm enthält.</para>
+        </listitem>
+      </orderedlist>
+      <para>Was immer diese Fragmente als den Leerraum vor einem Knoten
+        liest – <methodname>Source.spaced</methodname>,
+        <methodname>Source.width_at</methodname>,
+        <methodname>Source.width_at_end</methodname>,
+        <methodname>Source.between</methodname>,
+        <methodname>Source.led</methodname>,
+        <methodname>Source.passed</methodname> –, nimmt den eigenen Teil
+        des Knotens. Ein neuer Leser dieser Fragmente, der sie alle nimmt,
+        misst die Einrückung eines Kapitels am Zeilenende der Datei
+        davor und kopiert die Referenz auf eine andere Datei an eine
+        Stelle, an der ein Element hereinkam. Dasselbe gilt vor einem
+        End-Tag: Was dort stand, wird ab
+        <methodname>Source.past_tail</methodname> von
+        <property>n_trail</property> geschrieben.</para>
+      <para><function>test_source_modules</function> legt zwei Kapitel,
+        die Dateien sind, in einen Teil, legt hinter dem ersten ein
+        Kapitel an und prüft jede Datei an dem, was sie sein muss: die
+        Referenzen im Teil, eine Stufe weiter eingerückt, das neue
+        Kapitel in der Datei des Buchs hinter der Referenz, die Dateien
+        der Kapitel, wie sie waren.</para>
+    </section>
+
+    <section xml:id="dev-source-read">
+      <title>Wo ein Knoten endete und welche Datei er war, sagt das Gelesene, nicht der Baum</title>
+      <para><indexterm><primary><methodname>Source.end_of</methodname></primary></indexterm><indexterm><primary><methodname>Source.module_at</methodname></primary></indexterm><methodname>Source.end_of</methodname>,
+        <methodname>Source.module_at</methodname> und
+        <methodname>Source.past_tail</methodname> werden nach Knoten
+        gefragt, die fort sein können. Der Schreiber geht durch die
+        Kinder, die ein Element HATTE (<property>n_after</property>);
+        eines von ihnen kann längst gelöscht sein, und nach
+        <methodname>Session.compact</methodname> kann seine Nummer einem
+        anderen Knoten anderer Art gehören. Deshalb lesen diese drei nur
+        die Arrays der Quelle: <methodname>Source.end_of</methodname>
+        nennt das Fragment hinter einem Knoten anhand von
+        <property>n_close</property> und <property>n_trail</property>,
+        nicht indem es den Baum fragt, ob der Knoten ein Element ist.
+        <methodname>Source.module_of</methodname> ist die Variante für
+        einen Knoten des Baums, wie er dasteht: Es fragt zuerst
+        <methodname>Source.holds</methodname> und nach der Art des
+        Knotens und hält so einen neuen Knoten, der die Nummer eines
+        alten bekommen hat, nicht für den alten. Nehmen Sie
+        <methodname>Source.module_of</methodname> für einen Knoten, den
+        Sie vom Baum haben, und
+        <methodname>Source.module_at</methodname> für eine Nummer, die
+        Sie aus dem Gelesenen haben (<property>n_after</property>,
+        <property>n_begin</property>, <property>m_root</property>) und
+        deren Knoten fort sein kann. Andersherum verwendet, antwortet
+        die erste Methode „keine Datei“ für eine Datei, deren Element
+        fort ist, und die zweite gibt einem neuen Knoten die Datei des
+        Knotens, der seine Nummer vorher hatte.</para>
+      <para><function>test_source_modules</function> löscht ein Kapitel,
+        das eine Datei ist, und prüft, wie die Datei des Buchs dann
+        aussieht (die Referenz ist fort, samt ihrer Zeile), und dass die
+        Datei des Kapitels nicht mehr lebendig ist.</para>
+    </section>
+
+    <section xml:id="dev-source-target">
+      <title>Nichts wird angehängt, bevor gefragt ist, welche Datei gerade geschrieben wird</title>
+      <para>Ein einziger Gang durch den Baum bedient jede Datei, deshalb
+        vergleicht jede Stelle, die an die Ausgabe anhängt, zuerst
+        <property>target</property> mit <property>want</property>:
+        <methodname>Source.put</methodname>,
+        <methodname>Source.part</methodname>,
+        <methodname>Source.fresh</methodname>,
+        <methodname>Source.line</methodname>,
+        <methodname>Source.reference_out</methodname> und die Aufrufe
+        der Schreibroutinen des Baums in
+        <methodname>Source.node_out</methodname>. Ein neues Stück
+        Ausgabe, das diesen Vergleich vergisst, wird in jede Datei des
+        Dokuments geschrieben. Und nur ein Fragment, das an seiner
+        eigenen Stelle steht, bewegt <property>target</property> (für
+        eine Kopie wird <methodname>Source.aim</methodname> nicht aufgerufen): Ein
+        Absatz, der aus der Datei eines Kapitels in die des Buchs
+        verschoben wurde, darf den Schreiber nicht in die Datei des
+        Kapitels ziehen. Aus demselben Grund stellt
+        <methodname>Source.module_out</methodname>
+        <property>target</property> zurück, wenn es fertig ist.
+        <function>test_source_files</function> tippt ein Zeichen in die
+        dritte von drei Dateien und sichert, dass die beiden anderen
+        nicht geändert sind; <filename>tests/web/files.mjs</filename>
+        tut das für hundert Texte („one line of one file“: eine Zeile
+        einer Datei).</para>
+    </section>
+
+    <section xml:id="dev-source-whole">
+      <title>Was als ein Ganzes geschrieben war, wird ganz erhalten oder gar nicht</title>
+      <para>Eine Referenz, ein markierter Abschnitt und das Ende einer
+        Zeile sind jeweils mehrere Bytes für Zeichen, die sich nicht aus
+        ihnen herausschneiden lassen.
+        <methodname>Source.text_out</methodname> sieht sich deshalb
+        jedes Fragment <constant>SF_WHOLE</constant> an, bevor es
+        schreibt: Sind nicht alle seine Zeichen erhalten, eines hinter
+        dem anderen, ist keines von ihnen erhalten, und sie werden
+        geschrieben, wie der Baum sie schreibt. Ein markierter
+        Abschnitt, in dem ein Zeichen geändert wurde, wird zu reinem
+        Text mit Referenzen; eine Entität, deren Text geändert wurde,
+        wird zu diesem Text. Würde die erhaltene Hälfte eines solchen
+        Ganzen mit ihren Bytes geschrieben, stünde eine halbe Referenz in
+        der Datei. <function>test_source</function> ändert ein Zeichen
+        in einem markierten Abschnitt und eines neben einer Referenz und
+        prüft beide Dateien.</para>
+    </section>
+
+    <section xml:id="dev-source-single">
+      <title>Ein verschobenes Element behält seine Bytes nur, wenn es aus einer einzigen Datei gelesen wurde und keine Entität in ihm ist</title>
+      <para>Ein Absatz, der verschoben wird, wird an seiner neuen Stelle
+        mit den Bytes geschrieben, aus denen er gelesen wurde – so
+        bleiben ein Tag über zwei Zeilen und eine Referenz darin
+        erhalten. Das gilt nur, wenn diese Bytes ein zusammenhängendes
+        Stück einer einzigen Datei sind (<methodname>Source.single</methodname>:
+        erstes und letztes Fragment in derselben Datei, und kein
+        Eintritt dazwischen). Ein Element, das über eine Referenz auf
+        eine Datei hinweg gelesen wurde, hat seinen Inhalt in einer
+        anderen Datei; als Bytes kopiert, brächte es die Referenz mit
+        und ließe den Inhalt zurück. Ein solches Element wird
+        geschrieben, wie der Baum es schreibt, und nichts von dem, was
+        darin ist, steht dort, wo es gelesen wurde. Die Ausnahme ist die
+        Datei, die als Ganzes ein Element ist; sie wird gar nicht kopiert,
+        sondern geht mit ihrem Element
+        (<xref linkend="dev-source-modules"/>).</para>
+    </section>
+
+    <section xml:id="dev-source-again-read">
+      <title>Eine Datei mehr oder eine Datei weniger heißt: Die Dateien werden geschrieben und noch einmal gelesen, nie wird eine Quelle an Ort und Stelle geändert</title>
+      <para><indexterm><primary><constant>FS_FAILED</constant></primary></indexterm><indexterm><primary>Dateien, neben dem Baum erhaltene</primary><secondary>noch einmal gelesen nach einer Datei mehr oder weniger</secondary></indexterm>Der Baum ist vorher und nachher derselbe, und der Leser
+        entscheidet, ob die Dateien, wie sie für den neuen Zustand
+        geschrieben wurden, dieser Baum sind. Das macht aus jedem Fehler
+        des Schreibers in diesen Befehlen eine Ablehnung: Eine Änderung
+        an <methodname>Source.node_out</methodname>, deren Ergebnis der
+        Leser nicht als den Baum zurückliest, führt zu
+        <constant>FS_FAILED</constant> und lässt die Quelle, wie sie war;
+        sie führt nicht zu einer falschen Datei auf der Platte. Lassen
+        Sie es dabei: Eine Abkürzung, die <property>m_root</property> oder die
+        Fragmente direkt bearbeitet, hat keinen solchen Richter.</para>
+      <para>Drei Dinge folgen daraus und werden leicht vergessen.</para>
+      <itemizedlist>
+        <listitem>
+          <para><emphasis>Was der Leser annimmt und ein Parser nicht
+            annähme, wird NICHT abgefangen.</emphasis> Der Leser ist
+            nachsichtig bei Dingen, die nicht seine Aufgabe sind. Eine
+            Datei darf mit einer Bytereihenfolge-Markierung und einer
+            Textdeklaration beginnen; gelangt eine Textdeklaration in die
+            umgebende Datei und steht damit mitten in einem Dokument,
+            überliest dieser Leser sie als eine weitere
+            Verarbeitungsanweisung, und jeder Parser lehnt sie ab.
+            Deshalb sucht <methodname>Source.again</methodname>
+            <property>join_body</property>, das erste Fragment der
+            Datei, das in die andere geschrieben wird, hinter dem,
+            womit die Datei als Datei beginnt. Was immer eine Datei
+            sonst nur als Datei haben darf, braucht dieselbe
+            Sorgfalt.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>Das Zeilenende, mit dem eine Datei endet,
+            gehört der Datei.</emphasis> Die neue Datei eines Elements
+            endet mit einem (<methodname>Source.node_out</methodname>
+            schreibt es hinter das Element, das herausgeschnitten wird),
+            und eine Datei, die aufhört, eine zu sein, lässt ihr letztes
+            Zeilenende zurück (<property>join_last</property>). Aus
+            demselben Grund wird ein Element in etwas, das Text
+            aufnimmt, keine Datei: Das Zeilenende, mit dem seine
+            Datei endet, wäre Text des Dokuments.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>Die neue Quelle erhält, was im Dokument
+            steht.</emphasis> <methodname>Source.hold</methodname>
+            vermerkt die Knoten als erhalten, die im Dokument sind, wenn
+            die Dateien noch einmal gelesen werden. Ein Kapitel, das vor
+            der Aufteilung gelöscht wurde und durch einen
+            zurückgenommenen Schritt wiederkommt, wird von da an
+            geschrieben, wie der Baum es schreibt.</para>
+        </listitem>
+      </itemizedlist>
+      <para><function>test_source_modules</function> macht einen
+        Abschnitt zu einer Datei, legt eine zweite unter einem Namen
+        an, der vergeben ist, hebt beide wieder auf, benennt eine Datei
+        um und wieder zurück und legt eine Datei, die mit einer
+        Textdeklaration beginnt, mit der umgebenden zusammen; nach jedem
+        Befehl werden die Dateien an dem geprüft, was sie sein müssen,
+        und das Dokument an dem, was es war.
+        <filename>tests/web/files.mjs</filename> führt die Aufteilung
+        und die Zusammenlegung über die Bibliothek aus, die eine Seite
+        hat.</para>
+    </section>
+
+    <section xml:id="dev-source-not-steps">
+      <title>Eine Datei, die kommt oder geht, ist kein Schritt des Dokuments</title>
+      <para>Aufteilen, Zusammenlegen und Umbenennen lassen den Baum
+        unangetastet, deshalb steht nichts davon im Verlauf: Ein Schritt
+        zurück nimmt sie nicht zurück, das tut der entgegengesetzte
+        Befehl. Zwei Dinge müssen trotzdem mitgeteilt werden, weil kein
+        Schritt sie mitteilt. <methodname>Session.sourced</methodname>
+        ruft <methodname>Session.touch_any</methodname> auf: Jede Datei
+        kann sich jetzt geändert haben. Und die Dateien haben andere
+        Nummern – eine Datei, die hinzukam, wird dort nummeriert, wo das
+        Dokument sie betritt, nicht hinter der letzten –, deshalb zählt
+        eine Seite ihre Dateien nach jedem dieser Befehle neu
+        (<xref linkend="dev-app-page"/>).
+        <function>test_source_modules</function> sichert die
+        Reihenfolge: Ein neues Kapitel, das zu einer Datei gemacht
+        wurde, steht vor der Datei des Kapitels hinter ihm.</para>
+    </section>
+
+    <section xml:id="dev-source-names">
+      <title>Ob ein Pfad eine Datei des Dokuments ist, wird anhand des Namens gefragt, den sie von dort aus hat, wo das Dokument liegt</title>
+      <para><indexterm><primary><methodname>Session.file_named</methodname></primary></indexterm><indexterm><primary><methodname>Source.has_file</methodname></primary></indexterm>Der Pfad einer Datei wird auf zwei Arten angegeben. Die Quelle
+        hat ihn so, wie der Parser die Entität aufgelöst hat
+        (<property>paths</property>): mit oder ohne das Verzeichnis, aus
+        dem das Dokument geöffnet wurde, mit einem Punkt und einem
+        Schrägstrich davor oder ohne, je nachdem, wie der Parser den
+        Systembezeichner gelesen hat. Eine Seite nennt eine Datei von
+        dort aus, wo das Dokument liegt, und ein Befehl fügt diesen
+        Namen an <methodname>Session.directory</methodname> an.
+        <methodname>Source.has_file</methodname> vergleicht einen so
+        zusammengefügten Pfad mit denen der ersten Art und hat nur
+        recht, wenn die beiden zufällig gleich geschrieben sind. Wer also
+        wissen will: „Ist das schon eine Datei des Dokuments?“, fragt
+        <methodname>Session.file_named</methodname>, das
+        <methodname>Session.file_name</methodname> jeder Datei
+        vergleicht – ihren Pfad ohne das Verzeichnis des Dokuments
+        (<methodname>Session.from_here</methodname>). Die Befehle fragen
+        beide. Die Tests unter node sehen den Unterschied nicht: Dort
+        sind die beiden gleich geschrieben. In einer Seite müssen sie es
+        nicht sein, und <methodname>Source.has_file</methodname> allein
+        sagt dann von einer Datei des Dokuments, sie sei keine.</para>
+    </section>
+
+    <section xml:id="dev-source-file-names">
+      <title>Der Name einer Datei wird an names_file geprüft, bevor irgendetwas aus ihm gemacht wird</title>
+      <para><indexterm><primary><function>names_file</function></primary></indexterm>Der Name einer neuen Datei kommt von einer Seite, und er geht
+        zwei Wege: zwischen die Anführungszeichen einer Deklaration in
+        der eigenen Datei des Dokuments und zu dem, der die Datei ins
+        Verzeichnis schreibt. Deshalb fragen
+        <methodname>Session.file_split</methodname>,
+        <methodname>Session.file_rename</methodname> und
+        <methodname>Session.file_include</methodname> zuerst
+        <function>names_file</function>: Der Name besteht aus Teilen
+        zwischen Schrägstrichen, keiner von ihnen ist leer, und keiner
+        besteht nur aus Punkten – kein Pfad, der an der Wurzel des
+        Dateisystems beginnt, keiner, der das Verzeichnis des Dokuments
+        verlässt –, und in den Teilen steht kein Steuerzeichen, kein
+        doppeltes Anführungszeichen, kein Et-Zeichen, keine
+        spitze Klammer, kein umgekehrter Schrägstrich und kein
+        Prozentzeichen: nichts, was eine Deklaration oder der Pfad einer
+        Anfrage als etwas anderes läse als einen Buchstaben eines
+        Namens. Ein neuer Befehl, der den Namen einer Datei nimmt,
+        fragt dasselbe, bevor er irgendetwas tut.
+        <function>test_source_modules</function> prüft fünf Namen, die
+        abgelehnt werden, jeder mit
+        <constant>FS_NAME</constant>.</para>
+    </section>
+
+    <section xml:id="dev-source-live">
+      <title>Eine Datei, deren Element mit der Referenz auf sie gegangen ist, wird nicht geschrieben</title>
+      <para>Das Löschen eines Kapitels, das eine Datei ist, darf die
+        Datei auf der Platte nicht leeren: Der Schritt kann
+        zurückgenommen werden, und bis dahin ist die Datei einfach kein
+        Teil des Dokuments. Deshalb lässt
+        <methodname>Source.passed</methodname> die Referenz mit dem
+        Element gehen, und wer die Dateien schreibt, fragt
+        <methodname>Session.file_live</methodname> (oder, gleich nach
+        <methodname>Session.file_text</methodname> derselben Datei,
+        <methodname>Session.file_was_live</methodname>) und lässt
+        unangetastet, was nicht lebendig ist. Bei einer Datei, die mehr
+        als ein Element enthält, ist es anders: Auf sie wird immer
+        verwiesen, und ein Absatz, der aus ihr gelöscht wird, wird in
+        ihr gelöscht. <function>test_source_modules</function> prüft
+        beide Zustände eines Kapitels, das gelöscht und zurückgebracht
+        wurde.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-source-tests">
+    <title>Die Tests, die es sichern</title>
+    <para>Im Paket
+      (<filename>packages/dazy/0.1.0/dazy/Check.scaly</filename>,
+      ausgeführt von <filename>tests/run.sh</filename>):</para>
+    <variablelist>
+      <varlistentry>
+        <term><function>test_source</function><indexterm><primary><function>test_source</function></primary></indexterm></term>
+        <listitem>
+          <para>eine Datei mit allem, was ein Baum nicht hat:
+            geschrieben wie gelesen; ein Zeichen getippt, ein Wort neben
+            einer Referenz, zwei Wörter in einem Text, ein Zeichen in
+            einem markierten Abschnitt, Markup-Zeichen getippt, ein
+            Attribut in einem Tag mit Leerzeichen um sein
+            Gleichheitszeichen, ein Element mit seiner Zeile
+            herausgenommen, ein Absatz geteilt, die Sitzung auf frischen
+            Speicher umgezogen – jedes Mal entsteht die Datei, die es
+            sein muss, und nach dem Zurücknehmen wieder die gelesene
+            Datei.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_source_files</function><indexterm><primary><function>test_source_files</function></primary></indexterm></term>
+        <listitem>
+          <para>ein Dokument aus drei Dateien: Eine Änderung steht in
+            der Datei, in der sie gemacht wurde, und der geänderte Text
+            einer Entität steht als Text anstelle der Referenz.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_source_modules</function><indexterm><primary><function>test_source_modules</function></primary></indexterm></term>
+        <listitem>
+          <para>ein Buch aus Kapiteln, die Dateien sind: was eine Datei
+            ist und was die Zeilen der Struktur über sie sagen; Kapitel
+            verschoben, angelegt und gelöscht; eine Datei eingebunden;
+            ein Element zu einer Datei gemacht und wieder zu keiner; eine
+            Datei umbenannt; jede Ablehnung mit ihrer Nummer.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><function>test_line_ends</function><indexterm><primary><function>test_line_ends</function></primary></indexterm></term>
+        <listitem>
+          <para>der Anteil des Baums an einem Zeilenende: zwei Zeichen
+            gelesen, ein Zeilenende geschrieben, eines der beiden allein
+            eine Referenz – worauf sich
+            <methodname>Source.fresh</methodname> verlässt.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Diese Tests schreiben die Dokumente, die sie lesen, in das
+      Verzeichnis für temporäre Dateien und öffnen sie mit der Sitzung,
+      sodass sie durch den Parser gehen wie ein wirkliches
+      Dokument.</para>
+    <para><indexterm><primary><filename>tests/web/files.mjs</filename></primary></indexterm>Über die Bibliothek, die eine Seite hat, prüft
+      <filename>tests/web/files.mjs</filename> (ausgeführt von
+      <filename>tests/web.sh</filename> mit
+      <filename>tests/data/</filename>) Folgendes: Der Brief und das Buch
+      der Testvorlagen und ein Brief aus drei Dateien werden geschrieben
+      wie gelesen; ein Zeichen, in Texte quer durch jedes dieser
+      Dokumente getippt, macht eine einzige Zeile einer einzigen Datei um
+      ein Byte länger, und nach dem Zurücknehmen ist jede Datei wieder
+      wie gelesen; elf Änderungen stehen jeweils so in den Dateien, wie
+      sie dort stehen müssen; ein Element wird zu einer Datei und ist
+      wieder keine. Bekommt dieser Test ein Verzeichnis und ein eigenes
+      Dokument, sagt er, ob dieses Dokument erhalten ist – mit
+      dem Grund, der Datei und der Zeile, wenn es das nicht ist – und
+      was das Öffnen und das Schreiben gekostet haben:</para>
+    <programlisting language="sh">node tests/web/files.mjs &lt;core-dir&gt; &lt;root-dir&gt; &lt;document&gt; [declaration]</programlisting>
+    <para>Das ist das Erste, was nach einer Änderung am Leser
+      auszuführen ist, mit den größten Dokumenten, die zur Hand sind:
+      Die Testvorlagen sind klein, und ein Leser irrt zuerst bei dem,
+      was sie nicht haben.</para>
+  </section>
+</chapter>

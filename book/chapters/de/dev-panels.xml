@@ -1,0 +1,863 @@
+<chapter xml:id="dev-panels">
+  <title>Die Bedienfelder</title>
+  <para><indexterm><primary>Bedienfelder</primary><secondary>wie sie gebaut sind</secondary></indexterm>Rund um die Seiten zeigt eine Webseite, was die Seiten nicht
+    zeigen: die Schaltflächen einer Leiste, die Elemente, in denen die
+    Schreibmarke steht, die Struktur des Dokuments, das Menü eines falsch
+    geschriebenen Wortes, die Leiste, mit der ein Text gesucht wird. Jedes
+    davon ist ein eigenes Modul unter <filename>web/</filename>, eine
+    einzige Funktion, die ein Element der Seite bekommt und es füllt.
+    <xref linkend="view-bars"/>, <xref linkend="view-path"/> und <xref
+    linkend="view-tree"/> beschreiben, wie eine Seite sie aufruft; dieses
+    Kapitel beschreibt, wie sie gebaut sind und was gelten muss, wenn
+    eines von ihnen geändert oder ein neues geschrieben wird.</para>
+  <para>Keines der Bedienfelder bewahrt etwas vom Dokument auf. Was ein
+    Bedienfeld zeigt, erfragt es nach jedem Befehl beim Editor, und was
+    eine Hand darin tut, ist ein Befehl des Editors, der über die Ansicht
+    gegeben wird. Das macht die Bedienfelder klein, und leicht kaputt
+    gehen sie nur auf eine Art: wenn sie im falschen Augenblick
+    fragen.</para>
+
+  <section xml:id="dev-panels-shape">
+    <title>Was jedes Bedienfeld ist</title>
+    <para><indexterm><primary><code>told</code> (die Funktionen, die eine Seite nach einem Befehl aufruft)</primary></indexterm>Ein Bedienfeld ist eine Funktion <code>panel(element, editor, view, told,
+      options)</code>. Sie baut ihre Elemente in
+      <code>element</code> hinein, fügt Listener hinzu und hängt eine
+      Funktion an das Array <code>told</code> an. Die Seite ruft jede
+      Funktion dieses Arrays aus dem <property>on_change</property> der
+      Ansicht auf, eine nach der anderen, und wartet jede ab:</para>
+    <programlisting language="javascript">const told = [];
+view.on_change = async () => { for (const tell of told) await tell(); };
+path_bar(document.getElementById('path'), editor, view, told, { asked });</programlisting>
+    <para>Ein Bedienfeld hat also zwei Arten von Code, und um den
+      Unterschied zwischen ihnen geht es im größten Teil dessen, was
+      folgt. Was es an <code>told</code> angehängt hat, läuft
+      <emphasis>innerhalb</emphasis> des Zugs der Ansicht, hinter dem
+      Befehl und dem Zeichnen der Seiten (<xref
+      linkend="dev-view-told"/>). Was seine Listener tun (ein Klick auf
+      eine Schaltfläche, eine Taste in einem Feld), läuft
+      <emphasis>außerhalb</emphasis> jedes Zugs, wann immer der Browser
+      es veranlasst.</para>
+    <informaltable>
+      <tgroup cols="3">
+        <colspec colwidth="3*"/>
+        <colspec colwidth="3*"/>
+        <colspec colwidth="6*"/>
+        <thead>
+          <row>
+            <entry>Modul</entry>
+            <entry>Funktion</entry>
+            <entry>Was es ist, und woran es hängt</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><filename>web/bar.mjs</filename></entry>
+            <entry><function>bar</function></entry>
+            <entry>Schaltflächen aus den Griffen, so benannt, wie eine Hand sie nennt. Diese Leiste hat die Seite eines Hosts.</entry>
+          </row>
+          <row>
+            <entry><filename>web/elements.mjs</filename></entry>
+            <entry><function>element_bar</function></entry>
+            <entry>Schaltflächen aus dem Dokumenttyp, benannt nach den Elementen. Die Leiste der Anwendung. Kann bekommen, was <function>path_bar</function> zurückgegeben hat, dazu Tipps und Symbole.</entry>
+          </row>
+          <row>
+            <entry><filename>web/path.mjs</filename></entry>
+            <entry><function>path_bar</function></entry>
+            <entry>Die Reihe der Elemente, in denen die Schreibmarke steht, die Karten von Elementen, der Katalog einer Stelle. Belegt das <property>on_between</property> der Ansicht; benutzt <methodname>View.point_at</methodname> und das <property>gap</property> der Ansicht.</entry>
+          </row>
+          <row>
+            <entry><filename>web/tree.mjs</filename></entry>
+            <entry><function>tree_panel</function></entry>
+            <entry>Die Struktur, Ebene für Ebene, mit den Stellen zwischen Elementen. Fragt den Kern selbst (<methodname>Core.children</methodname>).</entry>
+          </row>
+          <row>
+            <entry><filename>web/words.mjs</filename></entry>
+            <entry><function>words</function></entry>
+            <entry>Das Menü eines falsch geschriebenen Wortes. Belegt das <property>on_misspelled</property> der Ansicht; hängt nichts an <code>told</code> an.</entry>
+          </row>
+          <row>
+            <entry><filename>web/find.mjs</filename></entry>
+            <entry><function>finder</function></entry>
+            <entry>Die Leiste, mit der ein Text gesucht und ersetzt wird. Belegt das <property>on_find</property> der Ansicht; hängt nichts an <code>told</code> an.</entry>
+          </row>
+          <row>
+            <entry><filename>web/icons.mjs</filename></entry>
+            <entry><function>icons_of</function></entry>
+            <entry>Kein Bedienfeld: die Bilder der Rollen aus <xref linkend="dev-hints"/>, als SVG-Text für eine Schaltfläche.</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Drei Dinge tun sie alle gleich. Ein Bedienfeld, das ein eigenes
+      Aussehen hat, bringt es mit: eine Konstante
+      <constant>STYLE</constant> mit seinen Regeln, die einmal in den Kopf
+      der Seite gelegt wird, unter einer ID
+      (<literal>dazy-path-style</literal>, <literal>dazy-tree-style</literal>,
+      <literal>dazy-elements-style</literal>), an der ein zweites
+      Bedienfeld derselben Art sie dort findet. Ein Befehl wird als
+      <code>view.run(() => editor.command())</code> gegeben und nie dem
+      Editor direkt. Und die Tasten bleiben im Text: Das Textfeld der
+      Ansicht (<property>input</property>) hat den Fokus vor einem Klick
+      auf ein Bedienfeld und hat ihn auch danach (<xref
+      linkend="dev-panels-keys"/>).</para>
+    <para>Kein Bedienfeld importiert ein anderes. Arbeiten zwei
+      zusammen, reicht die Seite das eine an das andere weiter:
+      <function>element_bar</function> bekommt das Objekt, das
+      <function>path_bar</function> zurückgegeben hat
+      (<literal>path</literal>), und das Menü des Baums ruft das
+      <property>on_between</property> der Ansicht auf, das der Pfad
+      belegt hat. Der einzige Import aus dem Editor ist
+      <constant>FILE_WHY</constant>: die Gründe, aus denen eine Datei des
+      Dokuments nicht angelegt, umbenannt oder zurückgenommen wird. Diese
+      Gründe nennt die Karte des Pfads ebenso wie das Menü des
+      Baums.</para>
+  </section>
+
+  <section xml:id="dev-panels-bars">
+    <title>Die beiden Leisten</title>
+    <para><indexterm><primary><filename>web/bar.mjs</filename></primary></indexterm><indexterm><primary><filename>web/elements.mjs</filename></primary></indexterm>Es gibt zwei, weil es zwei Arten von Seiten gibt. Ein Host
+      hält den Dokumenttyp verborgen: Seine Autoren drücken „bold“
+      (fett) und wissen nicht, dass das ein <tag>emphasis</tag> mit einem
+      <tag class="attribute">role</tag> ist. Die Anwendung verbirgt
+      nichts: Eine Schaltfläche nennt das Element, das
+      hereinkommt.</para>
+    <para><function>bar</function> geht die Griffe durch, die ihm
+      übergeben werden (<xref linkend="handles-bar"/>), und erzeugt eine
+      Schaltfläche für jede Auszeichnung und jede Liste, eine
+      Auswahlliste für die Auszeichnungen aus <literal>inline</literal>
+      und eine für Verweise, dazu die Schaltflächen für Abschnitte,
+      Begriffe, Listenpunkte, Attribute und Tabellen, wenn die Griffe
+      solche Dinge nennen. Jede Schaltfläche, die einen Zustand zeigen
+      kann, hängt eine Funktion an ein lokales Array <code>shown</code>
+      an; die eine Funktion, die die Leiste an <code>told</code> anhängt,
+      geht <code>shown</code> durch, setzt
+      <tag class="attribute">aria-pressed</tag> und verbirgt die
+      Werkzeuge einer Stelle, wenn die Schreibmarke in keiner solchen
+      steht (<methodname>Editor.in_table</methodname>,
+      <methodname>Editor.in_item</methodname>,
+      <methodname>Editor.in_section</methodname>,
+      <methodname>Editor.in_entry</methodname>).</para>
+    <para><function>element_bar</function> hat zwei Reihen: was in einer
+      Textzeile steht, und darunter das, was mit Absätzen und um sie
+      herum geschieht. Die zweite Reihe wiederholt die der ersten Leiste,
+      nur mit anderen Beschriftungen (<literal>itemizedlist</literal>, wo
+      jene Leiste „bullets“ sagt). Wegen der ersten Reihe gibt es das
+      Modul, und sie entsteht aus vier Dingen, die der Editor nach jedem
+      Befehl gefragt wird:</para>
+    <variablelist>
+      <varlistentry>
+        <term><methodname>Editor.used</methodname></term>
+        <listitem>
+          <para>Die Elemente, die das Dokument im Text verwendet, jedes
+            mit seiner Häufigkeit. Eine Schaltfläche bekommen diejenigen,
+            die Text aufnehmen, kein eigener Absatz sind
+            (<literal>paragraph</literal>, <literal>blocks</literal>,
+            <literal>verbatim</literal> der Griffe) und kein Symbol
+            haben. Die Zuordnung <code>buttons</code> hält eine Schaltfläche
+            unter dem Namen ihres Elements, solange das Dokument dieses
+            Element verwendet; <code>order</code> wird beim ersten Mal
+            festgelegt, das am häufigsten verwendete Element zuerst, und
+            ein Element, das erst später verwendet wird, steht hinter
+            den anderen (<xref linkend="dev-panels-stay"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Editor.catalogue</methodname> an der Schreibmarke</term>
+        <listitem>
+          <para>Was das Dokument dort an Elementen mit Text zulässt: die
+            Menge <code>taken</code>. Zwischen Elementen ist sie leer. Eine
+            Schaltfläche, deren Element nicht in der Menge ist und die
+            nicht gedrückt ist, kann nicht gedrückt werden, und das Feld
+            bietet die Namen aus <code>taken</code> an, die keine
+            Schaltfläche haben.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Editor.marks_named</methodname></term>
+        <listitem>
+          <para>In welchen der gezeigten Elemente alles Ausgewählte
+            liegt; deren Schaltflächen sind gedrückt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><methodname>Editor.marks_now</methodname></term>
+        <listitem>
+          <para>Dasselbe für die Rollen, aber nur, wenn
+            <literal>icons</literal> angegeben wurden: Eine Rolle in der
+            Zeile ist eine Auszeichnung der Griffe unter dem Namen der
+            Rolle, und ihre Schaltfläche ist
+            <code>editor.toggle(role)</code>.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Ein Element kommt über die lokale Funktion
+      <code>lay(anchor, name)</code> herein. Sie ruft
+      <methodname>Editor.mark_element</methodname> auf: Das Element wird
+      allein unter seinem Namen über das Ausgewählte gelegt oder von ihm
+      genommen, oder es wird zum Platz für das, was als Nächstes getippt
+      wird (<xref linkend="dev-editor-hollow"/>). Anders ist es, wenn die
+      Seite bei diesem Element nach Attributen fragt: Dann ist
+      <code>path.asks(name)</code> wahr, und
+      <code>path.take(anchor, name)</code> öffnet die Karte des Pfads
+      unter der Schaltfläche und legt das Element mit dem, was dort
+      eingegeben wurde, in einem einzigen Schritt an (<xref
+      linkend="dev-editor-unset"/> sagt, warum es ein einziger sein
+      muss). Eine Rolle, bei der das Element allein schon die
+      Auszeichnung ist
+      (<literal>plain</literal> aus <function>icons_of</function>), geht
+      denselben Weg; ihr Element ist in der Menge <code>with_icon</code>
+      und hat keine zweite Schaltfläche unter seinem Namen.</para>
+  </section>
+
+  <section xml:id="dev-panels-path">
+    <title>Der Pfad, seine Karten und der Katalog</title>
+    <para><indexterm><primary><filename>web/path.mjs</filename></primary></indexterm><indexterm><primary><code>path_bar()</code></primary></indexterm><filename>web/path.mjs</filename> ist das größte der Bedienfelder,
+      weil es aus drei Dingen besteht, die sich einen Zustand teilen: der
+      Reihe, der Karte eines Elements und dem Katalog einer
+      Stelle.</para>
+    <para>Der gemeinsame Zustand ist die Variable <code>open</code>:
+      Höchstens eines ist zur selben Zeit offen.</para>
+    <programlisting language="javascript">open = { card, anchor, node, offered: '', narrow: null, show: null };</programlisting>
+    <para><literal>card</literal> ist das gezeigte Element
+      (<literal>div.dazy-card</literal>, ein Kind des Rumpfs der Seite
+      mit fester Position), <literal>anchor</literal> das, worunter es
+      steht, <literal>node</literal> das Element des Dokuments, dessen
+      Karte es ist (null bei einem Katalog). <literal>offered</literal>
+      ist nicht leer, wenn die Karte von selbst für eine Stelle zwischen
+      Elementen gezeigt wurde, und nennt dann diese Stelle;
+      <literal>narrow</literal> und <literal>show</literal> sind das
+      Feld, das einen Katalog darin einengt, und die Funktion, die die
+      Liste neu füllt. <function>card_under</function> schließt, was
+      offen war, und erzeugt eine neue Karte, <function>put</function>
+      platziert sie (unter ihrem Anker, oder über ihm, wenn das Fenster
+      keinen Platz hat), und <function>close</function> nimmt sie weg
+      und gibt die Tasten an den Text zurück.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Die Reihe</term>
+        <listitem>
+          <para>Was das Modul an <code>told</code> angehängt hat, fragt
+            <methodname>Editor.path</methodname> und
+            <methodname>Editor.between</methodname> und baut aus den
+            Antworten eine Zeichenkette, <code>key</code>. Nur wenn sich
+            diese Zeichenkette seit dem letzten Mal geändert hat, werden
+            die Schaltflächen der Reihe neu erzeugt. Zwischen Elementen
+            endet die Reihe mit den beiden Tags, zwischen denen die
+            Schreibmarke steht.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Karte eines Elements</term>
+        <listitem>
+          <para><indexterm><primary>Karte eines Elements</primary></indexterm><function>card_of</function> fragt
+            <methodname>Editor.attributes_of</methodname> und erzeugt
+            für jedes Attribut ein Feld, so wie seine Deklaration es
+            zulässt (die lokale Funktion <code>field</code>: eine Liste
+            für eine Gruppe von Token und für das, was auf eine ID
+            verweist, sonst ein Feld für Text). Eine Änderung in einem
+            Feld ruft <methodname>Editor.set_attribute_of</methodname>
+            auf; lehnt das Dokument den Wert ab, bekommt das Feld den
+            Wert, den das Dokument hat. Unter den Attributen stehen die
+            Schaltflächen für das, was vor und hinter dem Element
+            hereinkommt, für das, was um das Element gelegt werden kann,
+            für das Entfernen seiner Tags und für die Datei, die es ist oder wird.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Der Katalog</term>
+        <listitem>
+          <para><indexterm><primary>Katalog</primary><secondary>in der Karte des Pfads</secondary></indexterm>Ein Katalog in einer Karte ist eine Liste von Stellen, jede
+            mit den Einträgen, die
+            <methodname>Editor.catalogue</methodname> für sie geliefert
+            hat (<literal>{ name, text, made, required }</literal>), oder
+            mit denen von <methodname>Editor.wrappers</methodname>
+            (dasselbe mit <literal>before</literal> und
+            <literal>behind</literal>: was mit einem Element
+            hereinkommt, das um andere gelegt wird).
+            <function>fill</function> schreibt sie in die Karte, mit
+            einem Feld, das sie einengt, markiert den Namen, den die
+            Eingabetaste übernimmt, und verschiebt diese Markierung mit
+            den Pfeiltasten. <function>choose</function> übernimmt einen
+            Eintrag: mit den Attributen, die er haben muss und nach
+            denen zuerst in derselben Karte gefragt wird, dann als
+            Auszeichnung, als Element, das über das Ausgewählte gelegt
+            wird, als Element, das um Elemente gelegt wird, oder als
+            Element, das an der Stelle erzeugt wird – je nachdem, was
+            die Stelle und der Eintrag sagen.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Ein Katalog wird auf zwei Wegen geöffnet, und sie
+      unterscheiden sich darin, wer den Editor fragt. Auf dem einen Weg
+      öffnet eine Schaltfläche den Katalog, über
+      <function>offer</function> oder als eine der eigenen Schaltflächen
+      der Karte; aufgerufen wird dabei
+      <function>list</function>, und diese Funktion fragt über
+      <code>view.run</code>. Zwischen Elementen dagegen wird der Katalog
+      der Stelle sofort unter der Schreibmarke gezeigt, solange die
+      Schreibmarke dort steht; diesen Katalog erfragt und füllt die
+      Funktion, die an <code>told</code> angehängt wurde, und zwar direkt (<xref
+      linkend="dev-panels-told"/>). Er steht unter dem
+      <property>gap</property> der Ansicht, dem Element, mit dem die
+      Ansicht eine Schreibmarke zwischen Elementen zeigt, und hat die
+      Klasse <literal>dazy-offer</literal>.</para>
+    <para>Was die Funktion des Moduls zurückgibt, ist für die Seite und
+      für die andere Leiste bestimmt: <code>asks(name)</code> und <code>take(anchor,
+      name)</code> wie oben, <code>here()</code> (das Element an der
+      Schreibmarke: das eine Element, aus dem die ganze Auswahl besteht,
+      sonst das innerste, in dem die Schreibmarke steht) und
+      <code>card_at({ x, y })</code>, die Karte dieses Elements an einem
+      Punkt des Fensters (<xref
+      linkend="dev-panels-point"/>).</para>
+  </section>
+
+  <section xml:id="dev-panels-tree">
+    <title>Die Struktur</title>
+    <para><indexterm><primary><filename>web/tree.mjs</filename></primary></indexterm><indexterm><primary><code>tree_panel()</code></primary></indexterm><function>tree_panel</function> zeigt ein Dokument jeder Größe,
+      weil es nie nach mehr fragt, als zu sehen ist. Eine Zeile ist ein
+      Objekt: was <methodname>Core.children</methodname> über ihr
+      Element gesagt hat (<literal>node</literal>, <literal>name</literal>,
+      <literal>holds</literal>, <literal>text</literal>,
+      <literal>whole</literal>, <literal>begins</literal>, die Datei,
+      die es ist) und dazu <literal>open</literal>,
+      <literal>by_hand</literal>, <literal>children</literal>,
+      <literal>gaps</literal>, <literal>parent</literal> und ihre
+      Elemente in der Seite. Die Zuordnung <code>items</code> findet eine Zeile
+      über den Knoten ihres Elements; <code>top</code> steht für das
+      Dokument selbst, den Knoten 0, dessen einziges Kind das
+      Dokumentelement ist.</para>
+    <para>Nach jedem Befehl geht <function>sync</function> die offenen
+      Zeilen von oben nach unten durch und fragt die Kinder jeder Zeile
+      erneut ab (<function>load</function>); eine geschlossene Zeile
+      kostet nichts. Dann fragt das Bedienfeld, wo die Schreibmarke
+      steht, geht von ihrem Behälter hinauf bis zum Dokument, öffnet die
+      Zeilen auf diesem Weg, soweit sie Elemente enthalten, und markiert
+      die Zeile, in der die Schreibmarke steht (zwischen Elementen die
+      Stelle, ein Element <literal>dazy-tree-gap</literal> zwischen zwei
+      Zeilen). Zeilen, die es zuvor geöffnet hatte, um der Schreibmarke
+      zu folgen, schließt es, wenn die Schreibmarke sie verlassen hat.
+      Was eine Hand geöffnet hat (<literal>by_hand</literal>), bleibt
+      offen.</para>
+    <para>Das Menü einer Zeile (<function>menu_of</function>) ist der
+      einzige Teil mit Befehlen aus mehreren Schritten. „wrap in“
+      (umschließen mit) wählt das Element aus und ruft dann das
+      <property>on_between</property> der Ansicht auf. Was um das Element
+      gelegt werden kann, wird so dort angeboten, wo die Seite solche
+      Dinge anbietet: in der Karte des Pfads unter der Schreibmarke. Die
+      Einträge zu Dateien fragen im Menü selbst nach einem Namen
+      (<function>ask</function>) und nennen den Grund, wenn der Editor
+      etwas anderes als 0 antwortet. Eines kann der Editor für eine
+      Datei nicht tun: eine hereinholen, die im Verzeichnis liegt. Das
+      tut die Seite und übergibt es als
+      <literal>hands</literal>.</para>
+  </section>
+
+  <section xml:id="dev-panels-small">
+    <title>Das Menü eines Wortes, Suchen und Ersetzen, die Symbole</title>
+    <para><indexterm><primary><filename>web/words.mjs</filename></primary></indexterm><indexterm><primary><filename>web/find.mjs</filename></primary></indexterm><indexterm><primary><filename>web/icons.mjs</filename></primary></indexterm><function>words</function> und <function>finder</function> lauschen
+      gar nicht auf Änderungen. Beide belegen je eine Eigenschaft der
+      Ansicht und warten darauf, aufgerufen zu werden:
+      <property>on_misspelled</property> mit dem Wort, seinen
+      Vorschlägen und der Stelle, an der danach gefragt wurde,
+      <property>on_find</property> mit dem ausgewählten Text. Wann das
+      geschieht, entscheidet die Ansicht (die andere Taste oder die Menütaste an
+      einem Wort, das als falsch geschrieben gezeichnet ist; Strg+F),
+      und sie hat den Editor schon nach dem gefragt, was sie
+      übergibt.</para>
+    <para>Die Einträge des Menüs sind <methodname>Editor.correct</methodname>
+      und <methodname>Editor.learn</methodname>. Wurde das Menü mit einer
+      Taste verlangt (<literal>keyboard</literal>), nimmt es die Tasten
+      entgegen; wurde es mit dem Zeiger verlangt, lässt es die Tasten
+      im Text. Die Suchleiste besteht aus drei Befehlen,
+      <methodname>Editor.find</methodname> (vorwärts und zurück),
+      <methodname>Editor.replace</methodname> und
+      <methodname>Editor.replace_all</methodname>, jeder über
+      <code>view.run</code>, und aus einer Zeile, die sagt, was
+      <methodname>Editor.find</methodname> geantwortet hat: 0 nicht
+      gefunden, 2 vom anderen Ende her gefunden. Worauf ein gesuchter
+      Text passt (ein Leerzeichen darin ist eine Leerraumfolge des
+      Dokuments), wird im Paket entschieden (<xref
+      linkend="dev-session"/>); die Leiste weiß nichts davon. Das
+      Stylesheet neben den Seiten hat eine eigene Suchleiste (<xref
+      linkend="dev-sheet"/>).</para>
+    <para><filename>web/icons.mjs</filename> enthält
+      <constant>ICONS</constant>, ein Bild von 16 mal 16 für jede Rolle
+      aus dem Vokabular der Hinweise, gezeichnet in der Farbe des
+      Textes, in dem es steht. <function>icons_of</function> macht aus
+      den Hinweisen und den Griffen, was
+      <function>element_bar</function> entgegennimmt:
+      <literal>marks</literal>, die Rollen in der Zeile, die der Editor
+      als Auszeichnungen hat, in der Reihenfolge des Vokabulars, jede
+      mit dem Griff, den <methodname>Editor.toggle</methodname>
+      entgegennimmt; und <code>element(name)</code>, das Symbol der
+      Rolle, die ein Element allein durch seinen Namen hat. Eine neue
+      Rolle braucht hier ihr Bild:
+      <filename>tests/web/hints.mjs</filename> sichert, dass jede Rolle
+      aus <constant>ROLES</constant> eines hat.</para>
+  </section>
+
+  <section xml:id="dev-panels-hold">
+    <title>Was gelten muss</title>
+
+    <section xml:id="dev-panels-told">
+      <title>Was von einer Änderung erfährt, fragt den Editor direkt; ein Listener fragt über die Ansicht</title>
+      <para><indexterm><primary>Bedienfelder</primary><secondary>Fragen innerhalb des Zugs der Ansicht</secondary></indexterm>Eine Funktion, die an <code>told</code> angehängt wurde, läuft
+        innerhalb des Zugs der Ansicht. Sie ruft die Methoden des
+        Editors auf und wartet sie ab; sie ruft nie
+        <code>view.run</code> auf und wartet nie auf etwas, das dies tut.
+        Ein Listener, ob für einen Klick oder für eine Taste, steht
+        außerhalb jedes Zugs und tut das Gegenteil: Was immer er fragt
+        oder ändert, geht über <code>view.run</code>.</para>
+      <para>Der Grund für die erste Hälfte: Ein Aufruf von
+        <methodname>View.run</methodname> stellt sich hinter dem
+        laufenden Zug an, und der laufende Zug wartet auf die Funktion,
+        von der dieser Aufruf kam – die Seite bleibt stehen. Der Grund für
+        die zweite Hälfte: Ein Befehl des Editors besteht aus mehreren
+        Fragen an den Kern, und ein zweiter Befehl, der zwischen ihnen
+        beginnt, findet die Schreibmarke noch nicht dort vor, wohin der
+        erste sie bringt (<xref
+        linkend="dev-view-turn"/>).</para>
+      <para>Der Pfad zeigt beides in einer Datei. Zwischen Elementen
+        ruft das, was an <code>told</code> angehängt wurde,
+        <code>editor.catalogue()</code> oder
+        <code>editor.wrappers()</code> auf und übergibt die Antwort an
+        <function>fill</function>. Die Schaltfläche <guibutton>insert
+        &#8230;</guibutton> (einfügen …) und die Schaltflächen einer
+        Karte rufen <function>list</function> auf, das dieselbe Frage
+        in <code>view.run</code> einpackt. Ein neues Stück eines
+        Bedienfelds wird als das eine oder das andere geschrieben, je
+        nachdem, von wo es aufgerufen wird, und eine Funktion, die von
+        beiden aus aufgerufen wird, muss bekommen, was sie braucht,
+        statt danach zu fragen: <function>fill</function> nimmt die
+        Einträge aus genau diesem Grund als Argument entgegen.</para>
+      <para>Kein Test unter node sieht hier einen Fehler, weil ein Test
+        jeden Aufruf abwartet. In einem Browser zeigt sich der
+        Fehler als eine Seite, die keine Taste mehr annimmt, und in der
+        Konsole steht nichts.</para>
+    </section>
+
+    <section xml:id="dev-panels-made">
+      <title>Ein Bedienfeld fragt nichts, während es erzeugt wird</title>
+      <para>Die Funktion eines Bedienfelds baut Elemente und kehrt
+        zurück. Sie fragt den Editor nicht nach dem Zustand, den sie
+        zeigen wird; bis die erste Änderung mitgeteilt wird, sind die
+        Werkzeuge einer Stelle (einer Tabelle, eines Listenpunkts,
+        eines Abschnitts, eines Eintrags) verborgen, und das Feld von
+        <function>element_bar</function> ist deaktiviert.</para>
+      <para>Ein Bedienfeld wird erzeugt, während die Seite sich öffnet,
+        und die Seite stellt dem Kern währenddessen eigene Fragen, eine
+        hinter der anderen. Fragt ein Bedienfeld zwischen zwei von
+        ihnen, so ist das genau der zweite Befehl aus <xref
+        linkend="dev-core-turn"/>: Weil eine Leiste nach ihrem Zustand
+        fragte, während die Seite das Dokument las, bewahrte die Seite
+        einen falschen Text als das auf, was in der Datei liegt, und
+        danach wurde jedes Speichern abgelehnt. Die erste
+        Änderung teilt die Seite selbst mit, sobald sie bereit ist. Das
+        Einzige, was eine Leiste liest, wenn sie erzeugt wird,
+        <methodname>Editor.targets</methodname>, fragt keinen Kern: Es
+        liest den Text, den der Editor der Satzmaschine zuletzt
+        übergeben hat.</para>
+    </section>
+
+    <section xml:id="dev-panels-host">
+      <title>Was ein Host hat, wird nicht geändert; etwas für die Anwendung ist eine Option oder ein Modul</title>
+      <para><indexterm><primary>Bedienfelder</primary><secondary>eines Hosts</secondary></indexterm>Auf <function>bar</function> mit seinen Griffen,
+        auf <function>path_bar</function> mit <literal>asked</literal>
+        allein und auf <function>tree_panel</function> kann eine andere
+        Seite als die Anwendung aufgebaut sein, und diese Funktionen
+        verhalten sich so wie damals, als diese Seite geschrieben
+        wurde. Was die Anwendung darüber hinaus braucht, kam als etwas
+        hinzu, das eine Seite verlangen muss: das Modul
+        <filename>web/elements.mjs</filename> neben der alten Leiste;
+        die Optionen <literal>used</literal>, <literal>selected</literal>,
+        <literal>over</literal>, <literal>tips</literal> und
+        <literal>cards</literal> von <function>path_bar</function>,
+        alle ohne Angabe ausgeschaltet; <literal>hands</literal> von
+        <function>tree_panel</function>; <literal>more</literal> von
+        <function>words</function>; <literal>history</literal> beider
+        Leisten, das eingeschaltet ist, solange eine Seite nicht sagt,
+        dass sie diese beiden Schaltflächen anderswo hat.</para>
+      <para>Die Regel ist die des Editors (<xref
+        linkend="dev-editor-host"/>) und reicht über die Griffe in die
+        Bedienfelder hinein: Ein Element allein unter seinem Namen ist
+        ein Griff, der mit <literal>=</literal> beginnt, und kommt nie
+        in die <property>marks</property> des Editors; so sagt
+        <methodname>Editor.marks_now</methodname> der alten Leiste, was
+        es immer gesagt hat. <filename>tests/web/names.mjs</filename>
+        sichert das: Ein <tag>emphasis</tag>, das unter seinem Namen
+        gelegt wurde, ist für die Griffe wie zuvor „bold“ oder
+        „italic“, und kein Griff, der mit <literal>=</literal> beginnt,
+        ist unter dem, was <methodname>Editor.marks_now</methodname>
+        antwortet.</para>
+    </section>
+
+    <section xml:id="dev-panels-keys">
+      <title>Eine Schaltfläche nimmt keinen Fokus, und was die Tasten entgegennimmt, gibt sie zurück</title>
+      <para><indexterm><primary>Fokus</primary><secondary>von einem Bedienfeld im Text gehalten</secondary></indexterm>Die Tasten des Dokuments sind die Tasten eines einzigen
+        Textfelds, des <property>input</property> der Ansicht. Jede
+        Schaltfläche eines Bedienfelds unterbindet das Standardverhalten
+        von <literal>mousedown</literal>, damit ein Klick auf sie den
+        Fokus nicht verschiebt, und ruft nach ihrem Befehl trotzdem
+        <code>view.input.focus({ preventScroll: true })</code> auf. Was
+        die Tasten entgegennehmen muss (ein Feld, eine Liste, eine
+        Karte, ein Menü, nach dem mit einer Taste gefragt wurde), gibt
+        sie zurück, wenn es fertig ist und wenn die Esc-Taste es
+        wegschickt. Das tun <function>close</function> des Pfads und
+        <code>back</code> der Leiste aus dem Dokumenttyp, des Baums und
+        des Menüs eines Wortes.</para>
+      <para>Ohne das Erste lässt ein Klick auf „bold“ die Tasten auf
+        der Schaltfläche, und das nächste getippte Zeichen geht
+        nirgendwohin. Ohne das Zweite geschieht dasselbe einen Schritt
+        später. Aus diesem Grund nehmen die Zeilen des Baums überhaupt
+        keine Taste entgegen; auch sie unterbinden das Standardverhalten
+        von <literal>mousedown</literal>.</para>
+      <para>Das Menü eines Wortes zeigt eine Feinheit. Wurde es mit dem
+        Zeiger verlangt, muss es den Fokus sofort in den Text
+        zurücklegen: Die andere Taste auf einer Seite nimmt ihn dort
+        weg, und was nach der Esc-Taste getippt wird, die das Menü
+        schließt, ginge sonst verloren. Das Beispiel aus
+        <filename>book/examples/20-pieces/</filename>, das eine Seite
+        mit einer Leiste in einem Browser laufen lässt, gibt nach einem
+        Klick auf eine Schaltfläche aus, ob das aktive Element das
+        Textfeld der Ansicht ist.</para>
+    </section>
+
+    <section xml:id="dev-panels-disabled">
+      <title>Eine Schaltfläche, die nicht gedrückt werden kann, ist nicht deaktiviert</title>
+      <para><indexterm><primary>Fokus</primary><secondary>an eine deaktivierte Schaltfläche verloren</secondary></indexterm><indexterm><primary>deaktivierte Schaltflächen</primary></indexterm>Ein Browser meldet niemandem einen Klick auf eine Schaltfläche,
+        die das Attribut <tag class="attribute">disabled</tag> hat: kein
+        <literal>mousedown</literal>, kein <literal>click</literal>. Der
+        Listener, der den Fokus im Text gehalten hätte, wird also nicht
+        aufgerufen, der Fokus geht an den Rumpf der Seite, und was als
+        Nächstes getippt wird, ist verloren. Die Schaltflächen von
+        <function>element_bar</function> tragen deshalb
+        <tag class="attribute">aria-disabled</tag>, sehen durch eine
+        Regel aus <constant>STYLE</constant> grau aus, und ihr Listener
+        tut nichts, als die Tasten zurückzugeben, wenn dieses Attribut
+        <literal>true</literal> ist.</para>
+      <para>Ist ein Element eines Formulars wirklich deaktiviert (das
+        Feld von <function>element_bar</function>, solange das Dokument
+        an der Schreibmarke kein Element mit Text zulässt), muss die
+        Seite auffangen, was der Browser nicht meldet. Die Anwendung tut
+        das selbst: Sie lauscht auf <literal>blur</literal> des Textfelds
+        und holt den Fokus zurück, wenn nichts ihn bekommen hat und der
+        Zeiger über ihrer Leiste steht (<xref linkend="dev-app-page"/>).
+        Eine Seite anderer Art, die <function>element_bar</function>
+        benutzt, braucht dasselbe, und eine neue Schaltfläche in einer
+        Leiste bekommt <tag
+        class="attribute">aria-disabled</tag>, nie
+        <tag class="attribute">disabled</tag>. Nur ein gesteuerter
+        Browser zeigt den Unterschied.</para>
+    </section>
+
+    <section xml:id="dev-panels-key-stops">
+      <title>Eine Taste, die etwas öffnet, hält dort an</title>
+      <para><indexterm><primary>Listener einer Taste, und was der erste von ihnen anstößt</primary></indexterm>Der Kern antwortet in Mikrotasks (<xref
+        linkend="dev-core-microtasks"/>). Was immer der Listener einer
+        Taste anstößt (eine Frage an den Editor, die Karte, die aus der
+        Antwort gebaut wird, der Fokus, der in ihr erstes Feld gelegt
+        wird), ist deshalb beendet, bevor der Browser dieselbe Taste dem
+        nächsten Listener übergibt. Ein Listener, dessen Taste etwas
+        öffnet, baut oder schließt, ruft am Ereignis
+        <methodname>preventDefault</methodname> und
+        <methodname>stopPropagation</methodname> auf, bevor er es
+        tut.</para>
+      <para>Ohne das bekommt eine Karte, die die Eingabetaste gebaut
+        hat, eben diese Eingabetaste: Die Taste im Feld eines Katalogs
+        übernimmt das markierte Element, die Karte wird neu gefüllt mit
+        dem, wonach bei diesem Element gefragt wird, und die Taste, die
+        noch unterwegs ist, gilt dem, was gerade gebaut wurde. Diese
+        Stellen halten die Regel ein: das Feld eines
+        Katalogs (<function>fill</function>: die Eingabetaste und die beiden
+        Pfeile), der Name einer Datei in einer Karte und im Menü des
+        Baums (dort wird jede Taste außer Esc angehalten, damit keine
+        Taste des Formulars eine Taste des Dokuments wird) und das Menü eines
+        Wortes, das die Eingabetaste selbst entgegennimmt, damit nicht
+        auch der Text sie bekommt, der einen Augenblick später die
+        Tasten wieder hat.</para>
+      <para>Zwei Listener außerhalb der Bedienfelder gehören zur selben
+        Regel: Der eigene Listener der Ansicht für die Eingabetaste
+        zwischen Elementen unterbindet das Standardverhalten, bevor er
+        <property>on_between</property> aufruft, und der Listener des
+        Pfads für die Esc-Taste wird in
+        der Capture-Phase hinzugefügt, damit er die Karte schließt,
+        bevor irgendetwas darunter die Taste sieht.</para>
+    </section>
+
+    <section xml:id="dev-panels-offered">
+      <title>Was von selbst gezeigt wird, nimmt keine Taste entgegen und verschwindet mit seiner Stelle</title>
+      <para><indexterm><primary>Katalog</primary><secondary>zwischen Elementen von selbst gezeigt</secondary></indexterm>Der Katalog unter einer Schreibmarke zwischen Elementen wird mit
+        <literal>focus: false</literal> gefüllt. Die Pfeiltasten müssen
+        die Schreibmarke weiter bewegen, und das tun sie nur, solange
+        das Textfeld die Tasten hat; die Karte folgt der Schreibmarke.
+        Die Karte nimmt die Tasten entgegen, wenn es von ihr verlangt
+        wird (die Eingabetaste oder Text, der dort getippt wird; beides übergibt
+        die Ansicht an <property>on_between</property>), und von da an
+        übernimmt die Eingabetaste den markierten Namen.</para>
+      <para>Drei kleine Teile des Zustands sorgen dafür, dass die Karte
+        nicht lästig wird. <literal>offered</literal> der offenen Karte ist
+        die Stelle, für die sie gezeigt wurde (Behälter, Offset, die
+        beiden Namen und, wenn Elemente ausgewählt sind, deren Bereich);
+        wenn das, was von einer Änderung erfährt, eine andere Stelle
+        nennt, schließt sich die Karte. <code>dismissed</code> ist die Stelle,
+        an der eine Hand die Karte mit der Esc-Taste weggeschickt hat;
+        dort wird sie nicht wieder gezeigt, bis die Schreibmarke
+        anderswo gestanden hat. Und sind Elemente als Ganzes ausgewählt,
+        um die nichts gelegt werden kann, wird nichts von selbst
+        gezeigt: Dann fragt die Eingabetaste danach und bekommt eben das
+        zur Antwort. Die Karte wird nur erzeugt, solange das
+        <property>gap</property> der Ansicht in der Seite ist
+        (<property>isConnected</property>): Es ist der Anker der
+        Karte.</para>
+      <para>Etwas Neues, das ein Bedienfeld ungefragt zeigt, hält sich
+        an dieselben drei Dinge: Es nimmt keinen Fokus, es ist an das
+        gebunden, wofür es gezeigt wurde, und eine Hand kann es
+        wegschicken.</para>
+    </section>
+
+    <section xml:id="dev-panels-point">
+      <title>Ein Anker kann ein Punkt sein, und er hat vier Dinge</title>
+      <para><indexterm><primary><function>card_at</function></primary></indexterm><indexterm><primary>Karte eines Elements</primary></indexterm>Eine Karte steht gewöhnlich unter einer Schaltfläche. Die Karte,
+        nach der am Element selbst gefragt wird (die andere Taste des
+        Zeigers auf einer Seite, die Menütaste), steht dort, wo der
+        Zeiger ist, und <function>card_at</function> erzeugt für sie
+        einen Anker, der kein Element ist:</para>
+      <programlisting language="javascript">const anchor = {
+  pointer: true,
+  getBoundingClientRect: () =>
+    ({ left: x, right: x, top: y, bottom: y, width: 0, height: 0 }),
+  setAttribute() {},
+  contains: () => false,
+};</programlisting>
+      <para>Diese vier sind alles, was das Modul heute von einem Anker
+        verlangt: <function>put</function> liest das Rechteck und
+        <literal>pointer</literal> (eine Karte an einem Punkt steht
+        unter ihm oder über ihm, nie auf dem, worauf gezeigt wurde),
+        <function>card_under</function> und <function>close</function>
+        setzen <tag class="attribute">aria-expanded</tag>, und der
+        Listener, der eine Karte bei einem Klick anderswo schließt,
+        fragt <methodname>contains</methodname>. Neuer Code, der von einem
+        Anker noch etwas anderes verlangt, fügt es auch diesem Objekt
+        hinzu, sonst wirft die Karte an einem Punkt einen Fehler, während
+        die Karte unter einer Schaltfläche funktioniert. Die Reihe
+        lässt einen solchen Anker auch unangetastet, wenn sie neu
+        erzeugt wird: Eine Karte, nach der dort gefragt wurde, wo der
+        Zeiger war, bleibt dort.</para>
+      <para><function>card_at</function> und <code>here()</code> fragen
+        über <code>view.run</code>. Sie sind für Listener gedacht: Die
+        Anwendung ruft sie aus dem <property>on_context</property> der
+        Ansicht und aus dem Menü eines Wortes auf, und diese beiden
+        werden von der Ansicht außerhalb ihres Zugs aufgerufen. Riefe
+        eine Funktion aus <code>told</code> die beiden Funktionen auf,
+        würden sie auf den Zug warten, in dem sie sich befinden (<xref
+        linkend="dev-panels-told"/>).</para>
+    </section>
+
+    <section xml:id="dev-panels-stay">
+      <title>Was unter dem Zeiger liegt, bleibt das Element, das es war</title>
+      <para><indexterm><primary>ruhender Zeiger, und das Element unter ihm</primary></indexterm>Jedes Bedienfeld wird nach jedem Befehl benachrichtigt, und
+        keines erzeugt deshalb seine Elemente neu. Das
+        <function>load</function> des Baums vergleicht, was der Kern
+        über die Kinder einer Zeile gesagt hat, mit dem, was er zuletzt
+        gesagt hat (<literal>said</literal>, die Antwort als JSON), und
+        tut nichts, wenn es dasselbe ist; andernfalls behält ein Kind,
+        das noch da ist, sein Zeilenobjekt, mit allem, was darunter
+        offen ist (<code>were</code>). <function>element_bar</function>
+        hält eine Schaltfläche in <code>buttons</code>, solange ihr
+        Element verwendet wird, und verschiebt sie nur, wenn sich ihre
+        Stelle geändert hat. Der Pfad erzeugt seine Reihe nur neu, wenn
+        sich <code>key</code> geändert hat.</para>
+      <para>Eine Zeile, die unter einem ruhenden Zeiger ersetzt wird,
+        ist für den Browser ein neues Element. Was dem alten über den
+        Zeiger gemeldet wurde (dass er darüber kam, dass eine Taste auf
+        ihm gedrückt wurde), wurde dem neuen nicht gemeldet: Der Rahmen,
+        den die Ansicht um das Element zeichnet, auf das gezeigt wird,
+        bleibt stehen oder geht verloren, und ein Klick, dessen zwei
+        Hälften zwei verschiedene Elemente treffen, ist ein Klick auf
+        keines von beiden. Dieselbe Sorgfalt ist der Grund, warum die
+        Reihenfolge der Schaltflächen von
+        <function>element_bar</function> beim ersten Mal festgelegt
+        und nicht neu sortiert wird: Sonst würde eine Schaltfläche unter
+        dem Zeiger wegwandern, der sie gerade drücken will.</para>
+    </section>
+
+    <section xml:id="dev-panels-cheap">
+      <title>Was nach jedem Befehl gefragt wird, bleibt bei einigen zehn Millisekunden</title>
+      <para><indexterm><primary>Bedienfelder</primary><secondary>was ein Befehl in ihnen kostet</secondary></indexterm>Alles in <code>told</code> wird bei jedem Tastendruck bezahlt. Ein
+        Bedienfeld fragt dort nur, was in einem langen Buch billig ist,
+        und fragt nichts, solange niemand es sieht.</para>
+      <itemizedlist>
+        <listitem>
+          <para>Der Baum kehrt sofort zurück, solange sein Element kein
+            Rechteck hat
+            (<code>getClientRects().length === 0</code>), und stellt
+            sonst eine Frage für jede offene Zeile, nicht für jedes
+            Element.</para>
+        </listitem>
+        <listitem>
+          <para>Der Pfad fragt nach jedem Befehl, was um Elemente gelegt
+            werden kann (<methodname>Editor.wrappers</methodname>),
+            solange Elemente als Ganzes ausgewählt sind. Diese Frage
+            ist eine Suche im Automaten des Parsers, und sie ist im
+            Paket für diesen Aufrufer begrenzt (<xref
+            linkend="dev-document"/>): Unbegrenzt kostete sie in einem
+            Buch 25 bis 60 Millisekunden und bot an, was niemand meint:
+            eine Liste um einen Absatz.</para>
+        </listitem>
+        <listitem>
+          <para><function>element_bar</function> fragt
+            <methodname>Editor.used</methodname> und den Katalog der
+            Schreibmarke ab, mit je einem Aufruf des Kerns. Der erste
+            geht jeden Knoten des Dokuments durch, innerhalb des Kerns,
+            und dauert bei einem Dokument mit dreißigtausend Elementen
+            weniger als eine Millisekunde. Der zweite sieht sich eine
+            einzige Stelle an.</para>
+        </listitem>
+      </itemizedlist>
+      <para>Eine Frage, die bei jedem Tastendruck das Dokument
+        durchgeht, gehört nicht in <code>told</code>. Sie wird gestellt,
+        wenn eine Hand danach fragt (die Werte, die ein Attribut im
+        Dokument hat, <methodname>Editor.values_used</methodname>,
+        werden erfragt, wenn sich eine Karte öffnet), oder hinter den
+        Befehlen über einen Timer, wie es die größeren Bedienfelder der
+        Anwendung tun (<xref linkend="dev-index"/>,
+        <xref linkend="dev-sheet"/>). <filename>tests/web/work.mjs</filename>
+        zählt, was die Ansicht für einen Tastendruck tut (<xref
+        linkend="dev-view"/>); was die Bedienfelder hinzufügen, wird
+        dort nicht gezählt und wird in einem Browser gemessen.</para>
+    </section>
+
+    <section xml:id="dev-panels-browser">
+      <title>Ein Bedienfeld wird in einem Browser angesehen</title>
+      <para><indexterm><primary>Bedienfelder</primary><secondary>in einem Browser angesehen</secondary></indexterm>Kein Test unter node führt <filename>web/path.mjs</filename>,
+        <filename>web/tree.mjs</filename>,
+        <filename>web/bar.mjs</filename>,
+        <filename>web/elements.mjs</filename>,
+        <filename>web/words.mjs</filename> oder
+        <filename>web/find.mjs</filename> aus. Die Tests sichern, was
+        die Bedienfelder aufrufen (<xref linkend="dev-panels-tests"/>),
+        und das ist die kleinere Hälfte: Ein Bedienfeld kann in jedem
+        seiner Aufrufe richtig und auf einem Bildschirm falsch sein. Was
+        node nicht hat, sind der Fokus, eine Taste auf ihrem Weg durch
+        mehrere Listener und ein Zeiger, der sich nicht bewegt,
+        während sich das Element unter ihm ändert: die Themen der fünf
+        Abschnitte vor diesem.</para>
+      <para>Eine Änderung an einem Bedienfeld wird deshalb mit einer
+        Kopie des Quellbaums und mit echten Klicks und Tasten in einem
+        Browser ausprobiert, der ohne Fenster gesteuert wird (<xref
+        linkend="dev-testing"/> sagt, wie ein solcher Browser gestartet
+        und gesteuert wird). Drei Dinge sind jedes Mal anzusehen: wo
+        der Fokus nach dem Schritt ist
+        (<code>document.activeElement === view.input</code>), ob die
+        Seite danach noch eine Taste annimmt, und die Konsole.</para>
+    </section>
+
+    <section xml:id="dev-panels-stand-in">
+      <title><filename>tests/web/elements.mjs</filename> ist der Stellvertreter für die Elemente eines Browsers, kein Test</title>
+      <para><indexterm><primary><filename>tests/web/elements.mjs</filename></primary></indexterm><indexterm><primary>Stellvertreter-Elemente der Tests</primary></indexterm>Die Dateien der Tests sind nach den Modulen benannt, die sie
+        sichern, mit einer Ausnahme, die schon einmal eine Datei
+        gekostet hat. <filename>tests/web/elements.mjs</filename> ist
+        nicht der Test von <filename>web/elements.mjs</filename>: Die
+        Datei enthält die Klasse <classname>Element</classname> und das
+        <code>document</code>, mit denen die Tests der Ansicht laufen
+        (<filename>tests/web/reading.mjs</filename>,
+        <filename>tests/web/blocks.mjs</filename>,
+        <filename>tests/web/hosted.mjs</filename>,
+        <filename>tests/web/work.mjs</filename>,
+        <filename>tests/web/code.mjs</filename>). Der Test dessen,
+        woraus die Leiste aus dem Dokumenttyp besteht, ist
+        <filename>tests/web/names.mjs</filename>. Bevor eine neue
+        Testdatei geschrieben wird, wird nachgesehen, ob es unter ihrem
+        Namen schon eine Datei gibt.</para>
+      <para>Der Stellvertreter hat, was die Ansicht benutzt, und nicht
+        mehr (<xref linkend="dev-view-stand-in"/>): Ein Element hat dort
+        <methodname>appendChild</methodname> und
+        <methodname>replaceChildren</methodname> und kein
+        <methodname>append</methodname>, kein
+        <methodname>querySelector</methodname>, und seine
+        <property>classList</property> tut nichts. Die Bedienfelder
+        benutzen all das – ein Grund mehr, warum sie unter node nicht
+        laufen, wie sie sind; ein Test, der eines von ihnen ausführen
+        soll, bringt eigene Elemente mit, wie es
+        <filename>tests/web/index.mjs</filename> für das Bedienfeld des
+        Stichwortverzeichnisses tut.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-panels-tests">
+    <title>Die Tests, die die Bedienfelder sichern</title>
+    <para><indexterm><primary>Bedienfelder</primary><secondary>Tests</secondary></indexterm>Unter node wird das, was die Bedienfelder fragen und tun, über
+      den Editor gesichert:</para>
+    <variablelist>
+      <varlistentry>
+        <term><filename>tests/web/names.mjs</filename></term>
+        <listitem>
+          <para><indexterm><primary><filename>tests/web/names.mjs</filename></primary></indexterm>Woraus <function>element_bar</function> besteht: die
+            Elemente, die ein Dokument im Text verwendet, und wie oft,
+            die Werte, die ein Attribut darin hat, was das Dokument an
+            der Schreibmarke zulässt, ein Element, das unter seinem
+            Namen über Text gelegt und von ihm genommen wird, gleich
+            mit welchen Attributen, was als Nächstes in einem solchen
+            Element getippt wird, und dass die Griffe ihre zwei
+            Auszeichnungen sehen wie zuvor.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tests/web/docbook.mjs</filename></term>
+        <listitem>
+          <para>Jeder Befehl, den eine Karte oder das Menü des Baums
+            gibt (<methodname>Editor.make</methodname> an jeder Art von
+            Stelle, <methodname>Editor.wrappers</methodname> und
+            <methodname>Editor.wrap_in</methodname>,
+            <methodname>Editor.unwrap_element</methodname>,
+            <methodname>Editor.set_attribute_of</methodname>, die
+            Schreibmarke zwischen Elementen), und was
+            <methodname>Core.children</methodname> über eine Ebene
+            sagt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>tests/web/hints.mjs</filename></term>
+        <listitem>
+          <para><function>icons_of</function> und
+            <constant>ICONS</constant>: ein Bild für jede Rolle, die
+            Auszeichnungen in der Reihenfolge des Vokabulars, ein
+            Hinweis, der ein anderes Symbol nennt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Tests des Pakets</term>
+        <listitem>
+          <para>Der Katalog selbst: jedes Element an jeder Stelle
+            versucht und am Parser geprüft (<xref
+            linkend="dev-document"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Ein einzelner dieser Tests wird mit Bausteinen ausgeführt, die
+      einmal gebaut wurden. <filename>web/build.sh</filename> schreibt
+      den Kern und die Module in ein Verzeichnis
+      (<filename role="made">~/core</filename> steht unten für ein
+      beliebiges eigenes Verzeichnis); das Verzeichnis der
+      Satzmaschine ist das, das <envar>DAZZLE_WEB</envar> für die ganze
+      Suite nennt (<xref
+      linkend="dev-building"/>):</para>
+    <programlisting language="sh">web/build.sh ~/core
+node --no-warnings tests/web/names.mjs ~/core "$DAZZLE_WEB" tests/data \
+  app/handles/docbook.json</programlisting>
+    <para>Der Test meldet <computeroutput>dazy-names: PASS</computeroutput>
+      mit 22 Prüfungen und nennt sie, oder <computeroutput>FAIL</computeroutput>
+      mit den ersten zwölf, die nicht bestanden wurden.</para>
+    <para>In einem Browser sind die Beispiele des Benutzerhandbuchs die
+      Tests: <filename>book/examples/20-pieces/</filename> öffnet eine
+      Seite mit der Leiste aus den Griffen und dem Pfad, drückt eine
+      Schaltfläche, tippt, folgt einem Link und gibt nach jedem Schritt
+      die Reihe des Pfads aus; die Beispiele, die die Anwendung steuern
+      (<xref linkend="dev-books"/>), öffnen eine Seite mit allen
+      Bedienfeldern darin. Auf einem Rechner ohne Browser werden sie
+      namentlich übersprungen, und sie sehen sich an, was das Buch
+      zeigt – einen kleinen Teil dessen, was eine Karte oder der Baum
+      kann. Der Rest wird von Hand angesehen, wie <xref
+      linkend="dev-panels-browser"/> es beschreibt.</para>
+  </section>
+</chapter>

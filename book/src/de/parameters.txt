@@ -1,0 +1,1854 @@
+What book/tools/build.py takes from param.dsl and html-param.dsl
+of docbook/dsssl/ for a chapter (the directive @@parameters ...@@), in the
+language "de": the chapters of book/src/de/ get these texts
+and no English ones.
+
+A unit is one element of prose -- a paragraph of a comment, the title of a group --
+and stands here twice: under "----- en -----" the English text as the
+stylesheets have it, under "----- de -----" its translation. Both are in the
+notation of the source, so that the translation goes the way the English
+goes: %names%, #t, a 'symbol and (define ...) are code, " -- " is a dash.
+Lines are broken as one likes. A unit's kind, and where the English stands
+or what it is said of, follow the first mark.
+
+"???" is a unit nobody translated yet: a chapter that needs it is not made.
+Where the English text changed a little, the translation of the text it was
+stands behind a line that begins with "???", to be made right: that line is
+taken away then.
+"=" alone says that the text is the same in this language. A translation
+names the code its English names, no more and no less.
+
+Only the translations are written by hand. The English texts, their order,
+the units that are new and, at the end, the list of those no longer used
+are written by
+
+    python3 book/tools/build.py --units de
+
+which keeps every translation. It is run after the stylesheets changed;
+`python3 book/tools/build.py --check` says when that is owed, and which
+units have no translation. This head is the script's too.
+
+----- en ----- title param.dsl
+Pages
+----- de -----
+Seiten
+
+----- en ----- text param.dsl: %paper-type%
+The paper, by its name: "A3" "A4" "A5" "A6" "B5" "USletter" "USlegal"
+"USlandscape" "A4landscape".
+----- de -----
+Das Papier, angegeben mit seinem Namen: "A3" "A4" "A5" "A6" "B5" "USletter"
+"USlegal" "USlandscape" "A4landscape".
+
+----- en ----- text param.dsl: %page-width%
+The width of the paper; it follows from the paper's name.
+----- de -----
+Die Breite des Papiers; sie ergibt sich aus dem Namen des Papiers.
+
+----- en ----- text param.dsl: %page-height%
+The height of the paper; it follows from the paper's name.
+----- de -----
+Die Höhe des Papiers; sie ergibt sich aus dem Namen des Papiers.
+
+----- en ----- text param.dsl: %left-margin%
+The margin at the left of a page.
+----- de -----
+Der linke Rand einer Seite.
+
+----- en ----- text param.dsl: %right-margin%
+The margin at the right of a page.
+----- de -----
+Der rechte Rand einer Seite.
+
+----- en ----- text param.dsl: %top-margin%
+The margin over the text.
+----- de -----
+Der Rand über dem Text.
+
+----- en ----- text param.dsl: %bottom-margin%
+The margin under the text.
+----- de -----
+Der Rand unter dem Text.
+
+----- en ----- text param.dsl: %header-margin%
+How far the head of a page stands from the paper's upper edge.
+----- de -----
+Wie weit die Kopfzeile einer Seite von der Oberkante des Papiers entfernt
+steht.
+
+----- en ----- text param.dsl: %footer-margin%
+How far the foot of a page stands from the paper's lower edge.
+----- de -----
+Wie weit die Fußzeile einer Seite von der Unterkante des Papiers entfernt
+steht.
+
+----- en ----- text param.dsl: %text-width%
+How wide the text is: the paper less the two margins.
+----- de -----
+Wie breit der Text ist: das Papier abzüglich der beiden Ränder.
+
+----- en ----- text param.dsl: %two-side%
+Is the book printed on both sides of the paper? Then the head and the number
+of a page stand at its outer edge. (The margins are the same on both sides.)
+----- de -----
+Wird das Buch auf beide Seiten des Papiers gedruckt? Dann stehen die
+Kopfzeile und die Seitenzahl an der Außenkante der Seite. (Die Ränder sind auf
+beiden Seiten gleich.)
+
+----- en ----- text param.dsl: %component-pages%
+Has every chapter, appendix, preface its own pages? #f: the body of a book is
+one flow, a chapter beginning where the one before it ends, and the head of a
+page is the book's title.
+----- de -----
+Hat jedes Kapitel, jeder Anhang, jedes Vorwort eigene Seiten? #f: Der
+Hauptteil eines Buchs ist ein einziger Fluss, ein Kapitel beginnt, wo das
+vorige endet, und in der Kopfzeile einer Seite steht der Titel des Buchs.
+
+----- en ----- text param.dsl: %page-numbers-begin-with-text%
+Do the pages of the text begin at 1, behind the pages before it that are
+numbered i, ii, iii, and go on from chapter to chapter? #f: every page has the
+number of its place in the book (5 behind iv) -- for an engine that does not
+go on counting behind a sequence that began anew.
+----- de -----
+Beginnen die Seiten des Textes bei 1, während die Seiten vor dem Text mit i,
+ii, iii nummeriert sind, und wird von Kapitel zu Kapitel weitergezählt? #f:
+Jede Seite hat die Nummer ihrer Stelle im Buch (5 hinter iv) -- für eine
+Satzmaschine, die nach einer Seitenfolge mit neu begonnener Zählung nicht
+weiterzählt.
+
+----- en ----- text param.dsl: %page-number-restart%
+Do the pages of every chapter begin at 1 again? (Of what is numbered 1, 2, 3:
+a preface goes on behind the pages before it.)
+----- de -----
+Beginnen die Seiten jedes Kapitels wieder bei 1? (Das gilt für das, was mit
+1, 2, 3 nummeriert wird: Ein Vorwort setzt die Zählung der Seiten davor fort.)
+
+----- en ----- text param.dsl: %article-page-number-restart%
+Do the pages of every article of a book begin at 1 again?
+----- de -----
+Beginnen die Seiten jedes Artikels eines Buchs wieder bei 1?
+
+----- en ----- text param.dsl: %page-n-columns%
+How many columns the text of a page has.
+----- de -----
+Wie viele Spalten der Text einer Seite hat.
+
+----- en ----- text param.dsl: %titlepage-n-columns%
+How many columns a title page has.
+----- de -----
+Wie viele Spalten eine Titelseite hat.
+
+----- en ----- text param.dsl: %page-column-sep%
+The room between two columns.
+----- de -----
+Der Abstand zwischen zwei Spalten.
+
+----- en ----- text param.dsl: %page-balance-columns?%
+Are the columns of the last page of a chapter of one height? (An index has its
+own: %index-balance-columns%.)
+----- de -----
+Sind die Spalten der letzten Seite eines Kapitels gleich hoch? (Ein
+Stichwortverzeichnis hat dafür einen eigenen Parameter:
+%index-balance-columns%.)
+
+----- en ----- text param.dsl: %chap-app-running-heads%
+Is the title of the chapter at the head of its pages, from the second on?
+----- de -----
+Steht der Titel des Kapitels in der Kopfzeile seiner Seiten, von der zweiten
+an?
+
+----- en ----- text param.dsl: %chap-app-running-head-autolabel%
+Does that head say the chapter's number before its title ("Chapter 3. Tides")?
+----- de -----
+Nennt diese Kopfzeile die Nummer des Kapitels vor seinem Titel („Kapitel 3.
+Tides“)?
+
+----- en ----- title param.dsl
+Type
+----- de -----
+Schrift
+
+----- en ----- text param.dsl: %body-font-family%
+The family of the text.
+----- de -----
+Die Schriftfamilie des Textes.
+
+----- en ----- text param.dsl: %title-font-family%
+The family of headings and titles.
+----- de -----
+Die Schriftfamilie der Überschriften und Titel.
+
+----- en ----- text param.dsl: %mono-font-family%
+The family of listings and of everything a computer says or is told.
+----- de -----
+Die Schriftfamilie der Listings und all dessen, was ein Computer ausgibt oder
+was ihm eingegeben wird.
+
+----- en ----- text param.dsl: %admon-font-family%
+The family of the word over an admonition and of its title.
+----- de -----
+Die Schriftfamilie des Wortes über einem Merkkasten und seines Titels.
+
+----- en ----- text param.dsl: %guilabel-font-family%
+The family of what stands on a screen: labels, buttons, menus.
+----- de -----
+Die Schriftfamilie dessen, was auf einem Bildschirm steht: Beschriftungen,
+Schaltflächen, Menüs.
+
+----- en ----- text param.dsl: %refentry-name-font-family%
+The family of the names of a reference page.
+----- de -----
+Die Schriftfamilie der Namen einer Referenzseite.
+
+----- en ----- text param.dsl: %math-font-family%
+The family of mathematics set from MathML.
+----- de -----
+Die Schriftfamilie der Mathematik, die aus MathML gesetzt wird.
+
+----- en ----- text param.dsl: %visual-acuity%
+How good the reader's eyes are: "tiny" "normal" "presbyopic" "large-type". The
+size of the text follows from it.
+----- de -----
+Wie gut die Augen des Lesers sind: "tiny" "normal" "presbyopic" "large-type".
+Daraus ergibt sich die Schriftgröße des Textes.
+
+----- en ----- text param.dsl: %bf-size%
+The size of the text.
+----- de -----
+Die Schriftgröße des Textes.
+
+----- en ----- text param.dsl: %line-spacing-factor%
+The distance from line to line, as a factor of the size.
+----- de -----
+Der Abstand von Zeile zu Zeile, als Faktor der Schriftgröße.
+
+----- en ----- text param.dsl: %min-leading%
+The least room between two lines; #f for none asked.
+----- de -----
+Der kleinste Abstand zwischen zwei Zeilen; #f, wenn keiner verlangt wird.
+
+----- en ----- text param.dsl: %hsize-bump-factor%
+Each level of heading is this much larger than the one under it.
+----- de -----
+Um diesen Faktor ist jede Überschriftenebene größer als die Ebene darunter.
+
+----- en ----- text param.dsl: %smaller-size-factor%
+The size of what is set smaller -- an admonition, a legal notice -- as a
+factor of the text's.
+----- de -----
+Die Schriftgröße dessen, was kleiner gesetzt wird -- ein Merkkasten, ein
+rechtlicher Hinweis -- als Faktor der Schriftgröße des Textes.
+
+----- en ----- text param.dsl: %footnote-size-factor%
+The size of a footnote, as a factor of the text's.
+----- de -----
+Die Schriftgröße einer Fußnote, als Faktor der Schriftgröße des Textes.
+
+----- en ----- text param.dsl: %verbatim-size-factor%
+The size of a listing and of monospaced text in a line, as a factor of the
+text around it. #f: a listing is as large as its columns allow
+(%verbatim-default-width%).
+----- de -----
+Die Schriftgröße eines Listings und von Schreibmaschinenschrift in einer
+Zeile, als Faktor der Schriftgröße des Textes ringsum. #f: Ein Listing ist so
+groß, wie seine Spalten es erlauben (%verbatim-default-width%).
+
+----- en ----- text param.dsl: %ss-size-factor%
+The size of a subscript or superscript, as a factor of its line's.
+----- de -----
+Die Schriftgröße eines tief- oder hochgestellten Zeichens, als Faktor der
+Schriftgröße seiner Zeile.
+
+----- en ----- text param.dsl: %ss-shift-factor%
+How far a subscript or superscript is moved from the line, as a factor of its
+size.
+----- de -----
+Wie weit ein tief- oder hochgestelltes Zeichen von der Zeile weg verschoben
+wird, als Faktor seiner Schriftgröße.
+
+----- en ----- text param.dsl: %default-quadding%
+How the lines of a paragraph are set: 'start (ragged at the right) 'justify
+'center 'end.
+----- de -----
+Wie die Zeilen eines Absatzes gesetzt werden: 'start (linksbündiger
+Flattersatz) 'justify 'center 'end.
+
+----- en ----- text param.dsl: %hyphenation%
+Are words divided at the end of a line? By the patterns of the language an
+element says (xml:lang), which the engine reads from the directories named in
+DAZZLE_HYPHENATION; a language it finds no patterns for is left whole.
+----- de -----
+Werden Wörter am Ende einer Zeile getrennt? Getrennt wird nach den Trennmustern
+der Sprache, die ein Element nennt (xml:lang); die Satzmaschine liest sie aus
+den Verzeichnissen, die in DAZZLE_HYPHENATION genannt sind. Die Wörter einer
+Sprache, für die sie keine Trennmuster findet, bleiben ganz.
+
+----- en ----- text param.dsl: %name-wrap%
+Is a long name in a line of text -- what the typewriter face sets: a file, an
+option, a function, a parameter; a command; an address written out -- broken
+at its own places with nothing put in, and marked where a line ends in it
+without one? #f: a name is a word like another -- it goes to the next line
+whole, and one wider than its line is parted where the line ends, with nothing
+said. (A listing has its own switch, %verbatim-wrap%.)
+----- de -----
+Wird ein langer Name in einer Textzeile -- was in Schreibmaschinenschrift
+gesetzt wird: eine Datei, eine Option, eine Funktion, ein Parameter; ein
+Befehl; eine ausgeschriebene Adresse -- an seinen eigenen Stellen umbrochen,
+ohne dass etwas eingeschoben wird, und wird es gekennzeichnet, wenn eine Zeile
+an einer anderen Stelle in ihm endet? #f: Ein Name ist ein Wort wie jedes
+andere -- er geht als Ganzes in die nächste Zeile, und einer, der breiter ist
+als seine Zeile, wird stillschweigend dort umbrochen, wo die Zeile endet. (Ein
+Listing hat seinen eigenen Schalter, %verbatim-wrap%.)
+
+----- en ----- text param.dsl: %name-wrap-after%
+The characters of a name a line may end behind. Nothing is put in: a hyphen
+put into a name would be read as one of its characters. "": none.
+----- de -----
+Die Zeichen eines Namens, hinter denen eine Zeile enden darf. Es wird nichts
+eingeschoben: Ein Trennstrich, der in einen Namen eingeschoben wird, würde als
+eines seiner Zeichen gelesen. "": keine.
+
+----- en ----- text param.dsl: %name-wrap-before%
+The characters of a name a line may end before: a point at the end of a line
+would be read as the end of a sentence. "": none.
+----- de -----
+Die Zeichen eines Namens, vor denen eine Zeile enden darf: Ein Punkt am Ende
+einer Zeile würde als Satzende gelesen. "": keine.
+
+----- en ----- text param.dsl: %name-wrap-min%
+So many letters or digits of a name stand at least before such a place, and so
+many behind it: a short name ("book.xml", "dazy.dsl", "-t") is never parted
+and goes to the next line whole.
+----- de -----
+So viele Buchstaben oder Ziffern eines Namens stehen mindestens vor einer
+solchen Stelle und so viele dahinter: Ein kurzer Name ("book.xml", "dazy.dsl",
+"-t") wird nie umbrochen und geht als Ganzes in die nächste Zeile.
+
+----- en ----- text param.dsl: %name-keep-blanks%
+Does an option with its argument written in it ("-t pdf") stay in one line,
+and a command with a blank in it: is no line ended at a blank of an option or
+a command, unless the thing is wider than its line? The pages of HTML do it.
+The printed page asks the engine for it (inhibit-line-breaks?:): a dazzle of
+2026-12-25 that lays out one page sequence for a key does it, an older one
+takes the characteristic and does nothing -- there a line may still end at
+such a blank.
+----- de -----
+Bleibt eine Option, die mit ihrem Argument geschrieben ist ("-t pdf"), in einer
+Zeile, und ebenso ein Befehl, der ein Leerzeichen enthält? Dann endet keine
+Zeile an einem Leerzeichen einer Option oder eines Befehls, außer wenn das
+Ganze breiter ist als seine Zeile. Die HTML-Seiten tun das. Die gedruckte Seite
+verlangt es von der Satzmaschine (inhibit-line-breaks?:): Ein dazzle vom
+2026-12-25, das für einen Tastendruck eine einzelne Seitenfolge umbricht, tut
+es; ein älteres nimmt das Merkmal an und tut nichts -- dort kann eine Zeile
+weiterhin an einem solchen Leerzeichen enden.
+
+----- en ----- text param.dsl: %name-wrap-char%
+The sign at the end of a line that ends in a name by force -- the name is
+wider than its line, and has no place a line may end at there --: it says that
+the name goes on in the next line. The not sign, as in a listing
+(%verbatim-wrap-char%). #f: no sign.
+----- de -----
+Das Zeichen am Ende einer Zeile, die zwangsweise in einem Namen endet -- der
+Name ist breiter als seine Zeile und hat dort keine Stelle, an der eine Zeile
+enden darf –: Es zeigt an, dass der Name in der nächsten Zeile weitergeht. Das
+Nicht-Zeichen, wie in einem Listing (%verbatim-wrap-char%). #f: kein Zeichen.
+
+----- en ----- title param.dsl
+Spacing and Indents
+----- de -----
+Abstände und Einzüge
+
+----- en ----- text param.dsl: %para-sep%
+The room between two paragraphs.
+----- de -----
+Der Abstand zwischen zwei Absätzen.
+
+----- en ----- text param.dsl: %block-sep%
+The room around a block: a list, a table, a figure, a listing.
+----- de -----
+Der Abstand um einen Block: eine Liste, eine Tabelle, eine Abbildung, ein
+Listing.
+
+----- en ----- text param.dsl: %para-indent%
+How far the first line of a paragraph is moved in.
+----- de -----
+Wie weit die erste Zeile eines Absatzes eingezogen wird.
+
+----- en ----- text param.dsl: %para-indent-firstpara%
+The same for a paragraph that is the first of what it stands in.
+----- de -----
+Dasselbe für einen Absatz, der am Anfang dessen steht, was ihn enthält.
+
+----- en ----- text param.dsl: %body-start-indent%
+How far the text stands in from the left margin (headings begin at the
+margin).
+----- de -----
+Wie weit der Text gegenüber dem linken Rand eingezogen ist (Überschriften
+beginnen am Rand).
+
+----- en ----- text param.dsl: %blockquote-start-indent%
+How far a quotation stands in at the left.
+----- de -----
+Wie weit ein Zitat links eingezogen ist.
+
+----- en ----- text param.dsl: %blockquote-end-indent%
+How far a quotation stands in at the right.
+----- de -----
+Wie weit ein Zitat rechts eingezogen ist.
+
+----- en ----- text param.dsl: %epigraph-start-indent%
+How far an epigraph stands in at the left.
+----- de -----
+Wie weit ein Motto links eingezogen ist.
+
+----- en ----- text param.dsl: %epigraph-end-indent%
+How far an epigraph stands in at the right.
+----- de -----
+Wie weit ein Motto rechts eingezogen ist.
+
+----- en ----- text param.dsl: %list-indent%
+How far the text of a list item stands in from its mark.
+----- de -----
+Wie weit der Text eines Listenpunkts gegenüber seinem Zeichen eingezogen ist.
+
+----- en ----- text param.dsl: %term-indent%
+How far what a term means stands in under the term.
+----- de -----
+Wie weit die Erklärung eines Begriffs unter dem Begriff eingezogen ist.
+
+----- en ----- text param.dsl: %admon-indent%
+How far an admonition and an annotation stand in.
+----- de -----
+Wie weit ein Merkkasten und eine Annotation eingezogen sind.
+
+----- en ----- title param.dsl
+Headings and Titles
+----- de -----
+Überschriften und Titel
+
+----- en ----- text param.dsl: %head-before-factor%
+The room over a heading, as a factor of its size.
+----- de -----
+Der Abstand über einer Überschrift, als Faktor ihrer Schriftgröße.
+
+----- en ----- text param.dsl: %head-after-factor%
+The room under a heading, as a factor of its size.
+----- de -----
+Der Abstand unter einer Überschrift, als Faktor ihrer Schriftgröße.
+
+----- en ----- text param.dsl: %division-title-quadding%
+Where the title of a set, a book, a part stands on its title page: 'start
+'center 'end.
+----- de -----
+Wo der Titel einer Reihe, eines Buchs, eines Teils auf seiner Titelseite
+steht: 'start 'center 'end.
+
+----- en ----- text param.dsl: %division-subtitle-quadding%
+Where their subtitle stands.
+----- de -----
+Wo ihr Untertitel steht.
+
+----- en ----- text param.dsl: %component-title-quadding%
+Where the title of a chapter, an appendix, a preface stands.
+----- de -----
+Wo der Titel eines Kapitels, eines Anhangs, eines Vorworts steht.
+
+----- en ----- text param.dsl: %article-title-quadding%
+Where the title of an article stands.
+----- de -----
+Wo der Titel eines Artikels steht.
+
+----- en ----- text param.dsl: %article-subtitle-quadding%
+Where its subtitle stands.
+----- de -----
+Wo sein Untertitel steht.
+
+----- en ----- text param.dsl: %section-title-quadding%
+Where the heading of a section stands.
+----- de -----
+Wo die Überschrift eines Abschnitts steht.
+
+----- en ----- text param.dsl: %formal-object-title-font-weight%
+The weight of the title of a figure, an example, an equation: 'bold 'medium.
+----- de -----
+Die Schriftstärke des Titels einer Abbildung, eines Beispiels, einer
+Gleichung: 'bold 'medium.
+
+----- en ----- text param.dsl: %table-title-font-weight%
+The weight of the title of a table.
+----- de -----
+Die Schriftstärke des Titels einer Tabelle.
+
+----- en ----- text param.dsl: %default-title-end-punct%
+What stands behind a title that runs into its paragraph (a formalpara) where
+the title does not end in a punctuation mark itself.
+----- de -----
+Was hinter einem Titel steht, der in seinen Absatz übergeht (ein formalpara),
+wenn der Titel nicht selbst mit einem Satzzeichen endet.
+
+----- en ----- text param.dsl: %content-title-end-punct%
+The characters such a title may end in so that nothing is put behind it.
+----- de -----
+Die Zeichen, mit denen ein solcher Titel enden kann, ohne dass etwas hinter
+ihn gestellt wird.
+
+----- en ----- title param.dsl
+Labels and Numbers
+----- de -----
+Beschriftungen und Nummern
+
+----- en ----- text param.dsl: %chapter-autolabel%
+Have chapters and appendices their number ("Chapter 3", "Appendix B")?
+----- de -----
+Haben Kapitel und Anhänge ihre Nummer („Kapitel 3“, „Anhang B“)?
+
+----- en ----- text param.dsl: %section-autolabel%
+Have sections their number ("3.2")?
+----- de -----
+Haben Abschnitte ihre Nummer („3.2“)?
+
+----- en ----- text param.dsl: %label-preface-sections%
+Are the sections of a preface numbered?
+----- de -----
+Sind die Abschnitte eines Vorworts nummeriert?
+
+----- en ----- text param.dsl: %component-label-with-name%
+Is the name of the thing in the label of a chapter and an appendix ("Chapter
+3")? #f: the number alone ("3").
+----- de -----
+Steht in der Beschriftung eines Kapitels und eines Anhangs auch, worum es sich
+handelt („Kapitel 3“)? #f: nur die Nummer („3“).
+
+----- en ----- text param.dsl: %label-title-sep%
+What stands between a label and its title.
+----- de -----
+Was zwischen einer Beschriftung und ihrem Titel steht.
+
+----- en ----- text param.dsl: %formal-number-by-component%
+Are figures, tables, examples and equations numbered in their chapter ("3.2")?
+#f: through the document ("17").
+----- de -----
+Werden Abbildungen, Tabellen, Beispiele und Gleichungen innerhalb ihres
+Kapitels nummeriert („3.2“)? #f: durch das ganze Dokument („17“).
+
+----- en ----- text param.dsl: %formal-number-sep%
+What stands between the chapter's number and the figure's.
+----- de -----
+Was zwischen der Nummer des Kapitels und der Nummer der Abbildung steht.
+
+----- en ----- text param.dsl: %equation-autolabel%
+Has an equation without a title its number at the right?
+----- de -----
+Hat eine Gleichung ohne Titel ihre Nummer rechts?
+
+----- en ----- text param.dsl: %footnote-number-restarts%
+Do footnotes begin at 1 in every chapter?
+----- de -----
+Beginnen die Fußnoten in jedem Kapitel bei 1?
+
+----- en ----- text param.dsl: bop-footnotes
+Does a footnote stand at the foot of the page it is called on? #f: behind its
+chapter, among the notes.
+----- de -----
+Steht eine Fußnote am Fuß der Seite, auf der sie aufgerufen wird? #f: hinter
+ihrem Kapitel, bei den Anmerkungen.
+
+----- en ----- text param.dsl: %footnote-ulinks%
+Is the address of a link said in a footnote, where the link has a text that is
+not the address? (Only with footnotes at the foot of the page.)
+----- de -----
+Wird die Adresse eines Links in einer Fußnote genannt, wenn der Link einen
+Text hat, der nicht die Adresse ist? (Nur mit Fußnoten am Fuß der Seite.)
+
+----- en ----- text param.dsl: %qanda-inherit-numeration%
+Has a numbered question the number of its section before its own ("3.2.1")?
+----- de -----
+Hat eine nummerierte Frage die Nummer ihres Abschnitts vor ihrer eigenen
+(„3.2.1“)?
+
+----- en ----- text param.dsl: %default-simplesect-level%
+The level of heading a simplesect has where it stands in no section.
+----- de -----
+Die Überschriftenebene, die ein simplesect hat, wenn es in keinem Abschnitt
+steht.
+
+----- en ----- title param.dsl
+A Set of Books
+----- de -----
+Eine Reihe von Büchern
+
+----- en ----- text param.dsl: %set-book%
+Of a set of books: the book that is set, by its xml:id -- its title page, its
+contents, its pages, and nothing of the set or of its other books. So one
+document gives a file for each of its books, each by a run of its own (-V
+'(define %set-book% "guide")'), numbered as they are in the set. A reference
+that leads into another book is then text and no link, and what it says names
+the book (%xref-other-book%). An ID no book has stops the engine. For the
+printed pages alone: the pages of HTML are those of the whole set. #f: the
+set, book behind book.
+----- de -----
+Das Buch einer Reihe, das gesetzt wird, angegeben mit seiner xml:id --
+seine Titelseite, sein Inhaltsverzeichnis, seine Seiten und nichts von der
+Reihe oder von ihren anderen Büchern. So ergibt ein Dokument eine Datei für
+jedes seiner Bücher, jede in einem eigenen Lauf
+(-V '(define %set-book% "guide")'), nummeriert wie in der Reihe. Ein Verweis,
+der in ein anderes Buch führt, ist dann Text und kein Link, und er nennt das
+Buch (%xref-other-book%). Bei einer ID, die kein Buch hat, hält die
+Satzmaschine an. Nur für die gedruckten Seiten: Die HTML-Seiten sind die der
+ganzen Reihe. #f: die Reihe, Buch hinter Buch.
+
+----- en ----- text param.dsl: %xref-other-book%
+Does a reference that leads into ANOTHER book of a set say the book, and
+behind a number the title too -- "Chapter 2, "Tides", in The Coast" where it
+says "Chapter 2" in its own book? Every book of a set has its Chapter 1, and a
+reader of one has the other as another file or another volume. The words are
+those of the language ("xref-other-book"). #f: a reference says what it says
+in its own book.
+----- de -----
+Nennt ein Verweis, der in ein ANDERES Buch einer Reihe führt, das Buch und
+hinter einer Nummer auch den Titel -- „Kapitel 2, ‚Tides‘, im Buch The Coast“,
+während er im eigenen Buch „Kapitel 2“ sagt? Jedes Buch einer Reihe hat sein
+Kapitel 1, und wer eines liest, hat das andere als andere Datei oder als
+anderen Band vor sich. Die Wörter sind die der Sprache ("xref-other-book").
+#f: Ein Verweis sagt, was er im eigenen Buch sagt.
+
+----- en ----- title param.dsl
+Title Pages
+----- de -----
+Titelseiten
+
+----- en ----- text param.dsl: %generate-set-titlepage%
+Has a set a title page?
+----- de -----
+Hat eine Reihe eine Titelseite?
+
+----- en ----- text param.dsl: %generate-book-titlepage%
+Has a book a title page?
+----- de -----
+Hat ein Buch eine Titelseite?
+
+----- en ----- text param.dsl: %generate-part-titlepage%
+Has a part a title page?
+----- de -----
+Hat ein Teil eine Titelseite?
+
+----- en ----- text param.dsl: %generate-reference-titlepage%
+Has a reference a title page?
+----- de -----
+Hat eine Referenz eine Titelseite?
+
+----- en ----- text param.dsl: %generate-article-titlepage%
+Has an article its title, its authors and its abstract at its head?
+----- de -----
+Hat ein Artikel seinen Titel, seine Autoren und seine Zusammenfassung an
+seinem Anfang?
+
+----- en ----- text param.dsl: %generate-article-titlepage-on-separate-page%
+Are they on a page of their own?
+----- de -----
+Stehen sie auf einer eigenen Seite?
+
+----- en ----- text param.dsl: %generate-partintro-on-titlepage%
+Is the introduction of a part (partintro) on its title page? #f: on the page
+behind it.
+----- de -----
+Steht die Einleitung eines Teils (partintro) auf seiner Titelseite? #f: auf
+der Seite dahinter.
+
+----- en ----- text param.dsl: %titlepage-in-info-order%
+Is a title page set in the order of the document? #f: in the order of the
+lists of what stands on it (titlepage.dsl).
+----- de -----
+Wird eine Titelseite in der Reihenfolge des Dokuments gesetzt? #f: in der
+Reihenfolge der Listen, die nennen, was auf ihr steht (titlepage.dsl).
+
+----- en ----- text param.dsl: %titlepage-shows-rest%
+Is what an info holds and no list of a title page names set on the back of the
+title page? #f: only what the lists name is on a page.
+----- de -----
+Wird das, was ein info enthält und keine Liste einer Titelseite nennt, auf die
+Rückseite der Titelseite gesetzt? #f: Nur was die Listen nennen, steht auf
+einer Seite.
+
+----- en ----- text param.dsl: %author-othername-in-middle%
+Has the middle name of a person its place between the first name and the
+surname? #f: behind the surname.
+----- de -----
+Steht der mittlere Name einer Person zwischen dem Vornamen und dem
+Nachnamen? #f: hinter dem Nachnamen.
+
+----- en ----- text param.dsl: %honorific-punctuation%
+What stands behind an honorific ("Dr") where it has no point itself.
+----- de -----
+Was hinter einem Namenszusatz („Dr“) steht, wenn er selbst keinen Punkt hat.
+
+----- en ----- title param.dsl
+Contents and Lists of Titles
+----- de -----
+Inhaltsverzeichnis und Verzeichnisse der Titel
+
+----- en ----- text param.dsl: %generate-set-toc%
+Has a set a table of contents?
+----- de -----
+Hat eine Reihe ein Inhaltsverzeichnis?
+
+----- en ----- text param.dsl: %generate-book-toc%
+Has a book a table of contents?
+----- de -----
+Hat ein Buch ein Inhaltsverzeichnis?
+
+----- en ----- text param.dsl: %generate-part-toc%
+Has a part a table of contents?
+----- de -----
+Hat ein Teil ein Inhaltsverzeichnis?
+
+----- en ----- text param.dsl: %generate-part-toc-on-titlepage%
+Is it on the part's title page? #f: on the page behind it.
+----- de -----
+Steht es auf der Titelseite des Teils? #f: auf der Seite dahinter.
+
+----- en ----- text param.dsl: %generate-reference-toc%
+Has a reference a table of contents?
+----- de -----
+Hat eine Referenz ein Inhaltsverzeichnis?
+
+----- en ----- text param.dsl: %generate-reference-toc-on-titlepage%
+Is it on the reference's title page?
+----- de -----
+Steht es auf der Titelseite der Referenz?
+
+----- en ----- text param.dsl: %generate-article-toc%
+Has an article a table of contents?
+----- de -----
+Hat ein Artikel ein Inhaltsverzeichnis?
+
+----- en ----- text param.dsl: %generate-article-toc-on-titlepage%
+Is it under the article's title? #f: on a page of its own.
+----- de -----
+Steht es unter dem Titel des Artikels? #f: auf einer eigenen Seite.
+
+----- en ----- text param.dsl: %toc-section-depth%
+How deep the sections go that have a line in the contents.
+----- de -----
+Bis zu welcher Tiefe Abschnitte eine Zeile im Inhaltsverzeichnis haben.
+
+----- en ----- text param.dsl: %generate-book-lot-list%
+The lists of titles a book has behind its contents: names out of "figure"
+"table" "example" "equation", in this order.
+----- de -----
+Die Verzeichnisse der Titel, die ein Buch hinter seinem Inhaltsverzeichnis
+hat: Namen aus "figure" "table" "example" "equation", in dieser Reihenfolge.
+
+----- en ----- text param.dsl: %generate-heading-level%
+Are headings told to the engine with their level, for the outline of the PDF?
+----- de -----
+Werden der Satzmaschine die Überschriften mit ihrer Ebene mitgeteilt, für die
+Gliederung des PDF?
+
+----- en ----- title param.dsl
+Formal Objects
+----- de -----
+Formale Objekte
+
+----- en ----- text param.dsl: %figure-title-after%
+Has a figure its title under it? #f: over it, where the document has it.
+----- de -----
+Steht der Titel einer Abbildung unter ihr? #f: über ihr, wo das Dokument ihn
+hat.
+
+----- en ----- text param.dsl: %table-title-after%
+Has a table its title under it?
+----- de -----
+Steht der Titel einer Tabelle unter ihr?
+
+----- en ----- text param.dsl: %example-title-after%
+Has an example its title under it?
+----- de -----
+Steht der Titel eines Beispiels unter ihm?
+
+----- en ----- text param.dsl: %figure-rules%
+Is there a line over and under a figure?
+----- de -----
+Steht eine Linie über und unter einer Abbildung?
+
+----- en ----- text param.dsl: %table-rules%
+Is there a line over and under a table?
+----- de -----
+Steht eine Linie über und unter einer Tabelle?
+
+----- en ----- text param.dsl: %example-rules%
+Is there a line over and under an example?
+----- de -----
+Steht eine Linie über und unter einem Beispiel?
+
+----- en ----- text param.dsl: %equation-rules%
+Is there a line over and under an equation?
+----- de -----
+Steht eine Linie über und unter einer Gleichung?
+
+----- en ----- text param.dsl: %informalfigure-rules%
+Is there a line over and under a figure without a title?
+----- de -----
+Steht eine Linie über und unter einer Abbildung ohne Titel?
+
+----- en ----- text param.dsl: %informaltable-rules%
+Is there a line over and under a table without a title?
+----- de -----
+Steht eine Linie über und unter einer Tabelle ohne Titel?
+
+----- en ----- text param.dsl: %informalexample-rules%
+Is there a line over and under an example without a title?
+----- de -----
+Steht eine Linie über und unter einem Beispiel ohne Titel?
+
+----- en ----- text param.dsl: %informalequation-rules%
+Is there a line over and under an equation without a title?
+----- de -----
+Steht eine Linie über und unter einer Gleichung ohne Titel?
+
+----- en ----- text param.dsl: %object-rule-thickness%
+How thick those lines are.
+----- de -----
+Wie dick diese Linien sind.
+
+----- en ----- title param.dsl
+Lists
+----- de -----
+Listen
+
+----- en ----- text param.dsl: %simplelist-column-width%
+How wide the columns of a simple list set as a table are; #f: they share the
+width of the text.
+----- de -----
+Wie breit die Spalten einer einfachen Liste sind, die als Tabelle gesetzt
+wird; #f: Sie teilen sich die Breite des Textes.
+
+----- en ----- text param.dsl: %may-format-variablelist-as-table%
+May a list of terms be set as a table, the terms in the first column? Then one
+that says how long its terms are (termlength) is.
+----- de -----
+Darf eine Liste von Begriffen als Tabelle gesetzt werden, die Begriffe in der
+ersten Spalte? Dann wird diejenige Liste so gesetzt, die angibt, wie lang ihre
+Begriffe sind (termlength).
+
+----- en ----- text param.dsl: %always-format-variablelist-as-table%
+Is every list of terms set as a table?
+----- de -----
+Wird jede Liste von Begriffen als Tabelle gesetzt?
+
+----- en ----- text param.dsl: %default-variablelist-termlength%
+How wide the column of the terms is where the list does not say: in
+characters.
+----- de -----
+Wie breit die Spalte der Begriffe ist, wenn die Liste es nicht angibt: in
+Zeichen.
+
+----- en ----- title param.dsl
+Listings
+----- de -----
+Listings
+
+----- en ----- text param.dsl: %verbatim-default-width%
+The number of characters a line of a listing has room for where the listing
+says its width, or where %verbatim-size-factor% is #f: the size is chosen so
+that they fit.
+----- de -----
+Die Zahl der Zeichen, für die eine Zeile eines Listings Raum hat, wenn das
+Listing seine Breite angibt oder wenn %verbatim-size-factor% #f ist: Die
+Schriftgröße wird so gewählt, dass sie hineinpassen.
+
+----- en ----- text param.dsl: %verbatim-wrap%
+Is a line of a listing that is longer than the text is wide broken where the
+text ends, and goes on in the next line? #f: it runs over the margin, and the
+listing is made to fit by its size (%verbatim-size-factor%) or its width
+(%verbatim-default-width%).
+----- de -----
+Wird eine Zeile eines Listings, die länger ist, als der Text breit ist, dort
+umbrochen, wo der Text endet, und geht sie in der nächsten Zeile weiter? #f:
+Sie läuft über den Rand hinaus, und das Listing wird über seine Schriftgröße
+(%verbatim-size-factor%) oder seine Breite (%verbatim-default-width%) passend
+gemacht.
+
+----- en ----- text param.dsl: %verbatim-wrap-char%
+The sign at the end of a line of a listing that was broken there: it says that
+the next line is the same line going on. A not sign, which every font has and
+no language of a listing writes; #\\ is what a shell takes for it, #\U-21A9 an
+arrow that turns back (the engine looks for a font that has it). #f: no sign.
+----- de -----
+Das Zeichen am Ende einer Zeile eines Listings, die dort umbrochen wurde: Es
+zeigt an, dass die nächste Zeile dieselbe Zeile fortsetzt. Ein Nicht-Zeichen,
+das jede Schrift hat und das keine Sprache eines Listings schreibt; #\\ ist das
+Zeichen, das eine Shell dafür nimmt, #\U-21A9 ein Pfeil, der umkehrt (die
+Satzmaschine sucht eine Schrift, die ihn hat). #f: kein Zeichen.
+
+----- en ----- text param.dsl: %verbatim-wrap-indent%
+What is left of a line that was broken stands in by the width of so many
+characters of the listing. #f: it begins where the lines begin.
+----- de -----
+Der Rest einer umbrochenen Zeile ist um die Breite von so vielen Zeichen des
+Listings eingezogen. #f: Er beginnt, wo die Zeilen beginnen.
+
+----- en ----- text param.dsl: %verbatim-keep-lines%
+A listing of no more lines than this stands on ONE page -- where the rest of a
+page does not hold it, it begins the next --, however a longer one is divided.
+#f: none is kept for its length; %verbatim-min-lines% says how a listing is
+divided, and keeps the shortest whole. (The larger the number, the more room
+is left at the feet of pages.)
+----- de -----
+Ein Listing mit höchstens so vielen Zeilen steht auf EINER Seite -- fasst der
+Rest einer Seite es nicht, beginnt es auf der nächsten –, wie auch immer ein
+längeres geteilt wird. #f: Keines wird wegen seiner Länge zusammengehalten;
+%verbatim-min-lines% bestimmt, wie ein Listing geteilt wird, und hält die
+kürzesten zusammen. (Je größer die Zahl, desto mehr Raum bleibt am Fuß der
+Seiten frei.)
+
+----- en ----- text param.dsl: %number-programlisting-lines%
+Have the lines of every program listing their numbers? (One listing asks for
+its own with linenumbering="numbered".)
+----- de -----
+Haben die Zeilen jedes Programmlistings ihre Nummern? (Ein einzelnes Listing
+verlangt seine eigenen mit linenumbering="numbered".)
+
+----- en ----- text param.dsl: %number-screen-lines%
+Have the lines of every screen their numbers?
+----- de -----
+Haben die Zeilen jedes screen-Elements ihre Nummern?
+
+----- en ----- text param.dsl: %number-synopsis-lines%
+Have the lines of every synopsis their numbers?
+----- de -----
+Haben die Zeilen jeder Synopse ihre Nummern?
+
+----- en ----- text param.dsl: %number-funcsynopsisinfo-lines%
+Have the lines of every funcsynopsisinfo their numbers?
+----- de -----
+Haben die Zeilen jedes funcsynopsisinfo-Elements ihre Nummern?
+
+----- en ----- text param.dsl: %number-literallayout-lines%
+Have the lines of every literallayout their numbers?
+----- de -----
+Haben die Zeilen jedes literallayout-Elements ihre Nummern?
+
+----- en ----- text param.dsl: %number-address-lines%
+Have the lines of every address their numbers?
+----- de -----
+Haben die Zeilen jeder Adresse ihre Nummern?
+
+----- en ----- text param.dsl: %linenumber-mod%
+Every how many lines a number stands (the first line has one always).
+----- de -----
+Jede wievielte Zeile eine Nummer hat (die erste Zeile hat immer eine).
+
+----- en ----- text param.dsl: %linenumber-length%
+How many characters wide the numbers are.
+----- de -----
+Wie viele Zeichen breit die Nummern sind.
+
+----- en ----- text param.dsl: %linenumber-padchar%
+What a number is filled up with at its left.
+----- de -----
+Womit eine Nummer links aufgefüllt wird.
+
+----- en ----- text param.dsl: $linenumber-space$
+What stands between a line's number and the line.
+----- de -----
+Was zwischen der Nummer einer Zeile und der Zeile steht.
+
+----- en ----- text param.dsl: %verbatim-min-lines%
+Where a listing is divided, no fewer lines than this stand at the foot of the
+page and at the head of the next -- so one of fewer than twice as many is not
+divided at all. #f: it is divided at any line. (Of a listing that is one
+paragraph: one with numbers or marks beside it is the row of a table, divided
+where the page ends.)
+----- de -----
+Wird ein Listing geteilt, stehen mindestens so viele Zeilen am Fuß der
+Seite und am Kopf der nächsten -- eines mit weniger als doppelt so vielen
+Zeilen wird also gar nicht geteilt. #f: Es wird an jeder beliebigen Zeile
+geteilt. (Das gilt für ein Listing, das aus einem einzigen Absatz besteht:
+Eines mit Nummern oder Marken daneben ist eine Tabellenzeile und wird geteilt,
+wo die Seite endet.)
+
+----- en ----- text param.dsl: %linenumber-max-lines%
+A listing of more lines than this is not numbered; #f: every one is. (The
+numbers are a column beside the listing, a table of one row: a number here is
+for an engine that does not divide a row no page holds.)
+----- de -----
+Ein Listing mit mehr als so vielen Zeilen wird nicht nummeriert; #f: Jedes
+wird nummeriert. (Die Nummern sind eine Spalte neben dem Listing, eine Tabelle
+mit einer einzigen Tabellenzeile: Eine Zahl hier ist für eine Satzmaschine
+gedacht, die eine Tabellenzeile nicht teilt, wenn sie auf keine Seite passt.)
+
+----- en ----- text param.dsl: %indent-programlisting-lines%
+Are the lines of every program listing moved in? #f, or a string: they are
+moved in by as many characters as it has.
+----- de -----
+Werden die Zeilen jedes Programmlistings eingezogen? #f oder eine
+Zeichenkette: Die Zeilen werden um so viele Zeichen eingezogen, wie die
+Zeichenkette hat.
+
+----- en ----- text param.dsl: %indent-screen-lines%
+Are the lines of every screen moved in? #f, or a string.
+----- de -----
+Werden die Zeilen jedes screen-Elements eingezogen? #f oder eine Zeichenkette.
+
+----- en ----- text param.dsl: %indent-synopsis-lines%
+Are the lines of every synopsis moved in? #f, or a string.
+----- de -----
+Werden die Zeilen jeder Synopse eingezogen? #f oder eine Zeichenkette.
+
+----- en ----- text param.dsl: %indent-funcsynopsisinfo-lines%
+Are the lines of every funcsynopsisinfo moved in? #f, or a string.
+----- de -----
+Werden die Zeilen jedes funcsynopsisinfo-Elements eingezogen? #f oder eine
+Zeichenkette.
+
+----- en ----- text param.dsl: %indent-literallayout-lines%
+Are the lines of every literallayout moved in? #f, or a string.
+----- de -----
+Werden die Zeilen jedes literallayout-Elements eingezogen? #f oder eine
+Zeichenkette.
+
+----- en ----- text param.dsl: %indent-address-lines%
+Are the lines of every address moved in? #f, or a string.
+----- de -----
+Werden die Zeilen jeder Adresse eingezogen? #f oder eine Zeichenkette.
+
+----- en ----- text param.dsl: %callout-fancy-bug%
+Is the mark of a callout a number in a filled circle? #f: the number in
+parentheses. (The circles are characters few fonts have. The marks of the
+areas of a listing stand in a column of their own at its right, each at its
+line.)
+----- de -----
+Ist die Marke eines Callouts eine Zahl in einem gefüllten Kreis? #f: die Zahl
+in Klammern. (Die Kreise sind Zeichen, die nur wenige Schriften haben. Die
+Marken der Bereiche eines Listings stehen in einer eigenen Spalte rechts
+daneben, jede auf der Höhe ihrer Zeile.)
+
+----- en ----- title param.dsl
+Synopses and Reference Pages
+----- de -----
+Synopsen und Referenzseiten
+
+----- en ----- text param.dsl: %funcsynopsis-style%
+How the synopsis of a function is written: 'ansi (the parameters with their
+types between the parentheses) or 'kr (their names there, and their
+declarations under the line).
+----- de -----
+Wie die Synopse einer Funktion geschrieben wird: 'ansi (die Parameter mit
+ihren Typen zwischen den Klammern) oder 'kr (zwischen den Klammern ihre Namen,
+unter der Zeile ihre Deklarationen).
+
+----- en ----- text param.dsl: %kr-funcsynopsis-indent%
+How far those declarations are moved in.
+----- de -----
+Wie weit diese Deklarationen eingezogen werden.
+
+----- en ----- text param.dsl: %funcsynopsis-decoration%
+Is the name of the function bold and are the names of its parameters italic?
+----- de -----
+Ist der Name der Funktion fett, und sind die Namen ihrer Parameter kursiv?
+
+----- en ----- text param.dsl: %refentry-generate-name%
+Has the line of a reference page's names the heading "Name" over it?
+----- de -----
+Steht über der Zeile mit den Namen einer Referenzseite die Überschrift
+„Name“?
+
+----- en ----- text param.dsl: %refentry-new-page%
+Does a reference page begin a new page where the chapter around it goes on?
+----- de -----
+Beginnt eine Referenzseite auf einer neuen Seite, wenn das Kapitel um sie
+herum weiterläuft?
+
+----- en ----- text param.dsl: %refentry-keep%
+Does a reference page stay on one page, where it is no longer than one?
+----- de -----
+Bleibt eine Referenzseite auf einer Seite, wenn sie nicht länger als eine
+Seite ist?
+
+----- en ----- text param.dsl: %refentry-xref-italic%
+Is a cross-reference to a reference page set in italics?
+----- de -----
+Wird ein Querverweis auf eine Referenzseite kursiv gesetzt?
+
+----- en ----- text param.dsl: %refentry-xref-manvolnum%
+Has a cross-reference to a reference page its section of the manual behind it
+("ls(1)")?
+----- de -----
+Steht hinter einem Querverweis auf eine Referenzseite ihr Abschnitt des
+Handbuchs („ls(1)“)?
+
+----- en ----- title param.dsl
+Bibliographies and Glossaries
+----- de -----
+Literaturverzeichnisse und Glossare
+
+----- en ----- text param.dsl: %index-columns%
+How many columns an index has, under its heading.
+----- de -----
+Wie viele Spalten ein Stichwortverzeichnis unter seiner Überschrift hat.
+
+----- en ----- text param.dsl: %index-column-sep%
+The room between the columns of an index.
+----- de -----
+Der Abstand zwischen den Spalten eines Stichwortverzeichnisses.
+
+----- en ----- text param.dsl: %index-balance-columns%
+Are the columns of an index of one height on its last page?
+----- de -----
+Sind die Spalten eines Stichwortverzeichnisses auf seiner letzten Seite
+gleich hoch?
+
+----- en ----- text param.dsl: %index-new-page%
+Does an index that stands in a flow of pages -- in a book set as one flow
+(%component-pages% #f), in an article -- begin a page? An engine before the
+one of 2026-12-25 that keeps a heading with the columns behind it kept it only
+with a block: without the new page the heading of an index may stand alone
+there at the foot of a page, its columns on the next. With the newer engine #f
+lets the index run on in its flow. (An index with pages of its own begins one
+in any case.)
+----- de -----
+Beginnt ein Stichwortverzeichnis, das in einem Fluss von Seiten steht -- in
+einem Buch, das als ein einziger Fluss gesetzt wird (%component-pages% #f), in
+einem Artikel –, auf einer neuen Seite? Erst die Satzmaschine vom 2026-12-25
+hält eine Überschrift mit den Spalten dahinter zusammen, eine ältere nur mit
+einem Block: Ohne die neue Seite kann bei ihr die Überschrift eines
+Stichwortverzeichnisses allein am Fuß einer Seite stehen und seine Spalten
+auf der nächsten. Mit der neueren Satzmaschine lässt #f das
+Stichwortverzeichnis in seinem Fluss weiterlaufen. (Ein Stichwortverzeichnis
+mit eigenen Seiten beginnt in jedem Fall auf einer neuen.)
+
+----- en ----- text param.dsl: %index-repeat-primary%
+Is the word of an entry of the index said again where its lines go on, on the
+next page? Only in an index of one column (%index-columns% 1): the entry is a
+table then, and the engine does not take a table from one column to the next.
+----- de -----
+Wird das Wort eines Eintrags im Stichwortverzeichnis wiederholt, wo seine
+Zeilen auf der nächsten Seite weitergehen? Nur in einem einspaltigen
+Stichwortverzeichnis (%index-columns% 1): Der Eintrag ist dann eine Tabelle,
+und die Satzmaschine führt eine Tabelle nicht von einer Spalte in die nächste
+weiter.
+
+----- en ----- text param.dsl: %index-file-by-letters%
+Is a term of an index made of the index terms filed by its letters and digits,
+whatever signs stand before them ("-a" under A, "%bf-size%" under B), and
+under "Symbols" only what has neither? #f: a term that begins with a sign is
+filed among the signs, before the digits and the letters.
+----- de -----
+Wird ein Eintrag eines Stichwortverzeichnisses, das aus den Stichwörtern
+erzeugt wird, nach seinen Buchstaben und Ziffern eingeordnet, welche
+Sonderzeichen auch davorstehen ("-a" unter A, "%bf-size%" unter B), und steht
+unter „Symbole“ nur, was weder Buchstaben noch Ziffern hat? #f: Ein Eintrag,
+der mit einem Sonderzeichen beginnt, wird bei den Sonderzeichen eingeordnet,
+vor den Ziffern und den Buchstaben.
+
+----- en ----- text param.dsl: biblio-filter-used
+Are only those entries of a bibliography set that the document refers to?
+----- de -----
+Werden von einem Literaturverzeichnis nur die Einträge gesetzt, auf die das
+Dokument verweist?
+
+----- en ----- text param.dsl: biblio-number
+Have the entries of a bibliography numbers ("[3]")?
+----- de -----
+Haben die Einträge eines Literaturverzeichnisses Nummern („[3]“)?
+
+----- en ----- text param.dsl: biblio-xref-title
+Does a cross-reference to an entry of a bibliography say its title? #f: its
+abbreviation, its number, or its ID.
+----- de -----
+Nennt ein Querverweis auf einen Eintrag eines Literaturverzeichnisses dessen
+Titel? #f: dessen Abkürzung, dessen Nummer oder dessen ID.
+
+----- en ----- text param.dsl: firstterm-bold
+Is a term that is used for the first time (firstterm) bold? #f: italic.
+----- de -----
+Ist ein Begriff, der zum ersten Mal verwendet wird (firstterm), fett? #f:
+kursiv.
+
+----- en ----- title param.dsl
+Links
+----- de -----
+Links
+
+----- en ----- text param.dsl: %link-color-rgb%
+The colour of a link, as three numbers from 0 to 1 for red, green and blue; #f
+for the colour of the text.
+----- de -----
+Die Farbe eines Links, als drei Zahlen von 0 bis 1 für Rot, Grün und Blau; #f
+für die Farbe des Textes.
+
+----- en ----- text param.dsl: %show-ulinks%
+Does the address of a link stand behind its text ("text (address)") where the
+two differ?
+----- de -----
+Steht die Adresse eines Links hinter seinem Text („Text (Adresse)“), wenn die
+beiden sich unterscheiden?
+
+----- en ----- title param.dsl
+Language
+----- de -----
+Sprache
+
+----- en ----- text param.dsl: %default-language%
+The language of the words the stylesheets write where the document says none,
+and where it says one they have no words for.
+----- de -----
+Die Sprache der Wörter, die die Stylesheets schreiben, wenn das Dokument keine
+nennt und wenn es eine nennt, für die sie keine Wörter haben.
+
+----- en ----- text param.dsl: %gentext-language%
+A language for those words whatever the document says; #f: what the document
+says.
+----- de -----
+Eine Sprache für diese Wörter, was auch immer das Dokument nennt; #f: die
+Sprache, die das Dokument nennt.
+
+----- en ----- title param.dsl
+Pictures
+----- de -----
+Bilder
+
+----- en ----- text param.dsl: %graphic-default-extension%
+What is put behind the name of a picture's file that does not end in one of
+%graphic-extensions%; #f: nothing.
+----- de -----
+Was an den Namen der Datei eines Bildes angehängt wird, wenn er nicht auf
+eine der Endungen in %graphic-extensions% endet; #f: nichts.
+
+----- en ----- text param.dsl: %graphic-extensions%
+The extensions a file's name is known as a picture's by.
+----- de -----
+Die Endungen, an denen der Name einer Datei als der eines Bildes erkannt wird.
+
+----- en ----- text param.dsl: %graphic-max-height%
+A picture is never higher than this.
+----- de -----
+Höher als dies ist ein Bild nie.
+
+----- en ----- title param.dsl
+What Stays Together
+----- de -----
+Was zusammenbleibt
+
+----- en ----- text param.dsl: %lead-in-colon%
+Does a paragraph that ends with a colon stay on the page with the listing, the
+list, the figure, the table or the example that follows it?
+----- de -----
+Bleibt ein Absatz, der mit einem Doppelpunkt endet, auf derselben Seite wie
+das Listing, die Liste, die Abbildung, die Tabelle oder das Beispiel hinter
+ihm?
+
+----- en ----- text param.dsl: %lead-in-max-length%
+A paragraph of no more characters than this stays with such a thing behind it
+too, whatever it ends with; #f: none does.
+----- de -----
+Auch ein Absatz mit höchstens so vielen Zeichen bleibt bei einem solchen Block
+hinter ihm, womit auch immer er endet; #f: keiner.
+
+----- en ----- title param.dsl
+Frames and Shades
+----- de -----
+Rahmen und Unterlegungen
+
+----- en ----- text param.dsl: %shade-verbatim%
+Has a listing a shade behind it? (1.79 has the name for HTML.)
+----- de -----
+Ist ein Listing unterlegt? (Die Stylesheets 1.79 haben diesen Namen für HTML.)
+
+----- en ----- text param.dsl: %shade-verbatim-color-rgb%
+The colour of that shade, as three numbers from 0 to 1 for red, green and
+blue.
+----- de -----
+Die Farbe dieser Unterlegung, als drei Zahlen von 0 bis 1 für Rot, Grün und
+Blau.
+
+----- en ----- text param.dsl: %sidebar-frame%
+Has a sidebar a frame around it? #f: a fine line over it and one under it.
+----- de -----
+Hat ein Kastentext einen Rahmen um sich? #f: eine feine Linie darüber und eine
+darunter.
+
+----- en ----- text param.dsl: %admon-frame%
+Has an admonition -- a note, a tip, a warning -- a frame around it?
+----- de -----
+Hat ein Merkkasten -- eine Anmerkung, ein Tipp, eine Warnung -- einen Rahmen
+um sich?
+
+----- en ----- text param.dsl: %frame-thickness%
+How thick those frames are.
+----- de -----
+Wie dick diese Rahmen sind.
+
+----- en ----- text param.dsl: %frame-margin%
+The room between a frame or the edge of a shade and what is in it.
+----- de -----
+Der Abstand zwischen einem Rahmen oder der Kante einer Unterlegung und dem, was
+darin steht.
+
+----- en ----- title param.dsl
+Tables
+----- de -----
+Tabellen
+
+----- en ----- text param.dsl: %table-frame-default%
+Which sides of a table have a line where the table does not say (frame): "all"
+"sides" "top" "bottom" "topbot" "none".
+----- de -----
+Welche Seiten einer Tabelle eine Linie haben, wenn die Tabelle es nicht angibt
+(frame): "all" "sides" "top" "bottom" "topbot" "none".
+
+----- en ----- text param.dsl: %table-rule-thickness%
+How thick the lines of a table are.
+----- de -----
+Wie dick die Linien einer Tabelle sind.
+
+----- en ----- text param.dsl: %table-cell-margin%
+The room between a cell's edge and what is in it.
+----- de -----
+Der Abstand zwischen der Kante einer Zelle und dem, was darin steht.
+
+----- en ----- title param.dsl
+Admonitions
+----- de -----
+Merkkästen
+
+----- en ----- text param.dsl: %admon-graphics%
+Has an admonition a picture at its head -- of a note, a tip, a warning?
+----- de -----
+Hat ein Merkkasten an seinem Kopf ein Bild -- für eine Anmerkung, einen Tipp,
+eine Warnung?
+
+----- en ----- text param.dsl: %admon-graphics-path%
+Where those pictures are, seen from the document.
+----- de -----
+Wo diese Bilder liegen, vom Dokument aus gesehen.
+
+----- en ----- text param.dsl: %admon-graphics-extension%
+What their files' names end in.
+----- de -----
+Worauf die Namen ihrer Dateien enden.
+
+----- en ----- text param.dsl: $admon-graphic$
+The file of the picture for an admonition: the path, its name, the extension.
+----- de -----
+Die Datei des Bildes für einen Merkkasten: der Pfad, der Name des
+Merkkastens, die Endung.
+
+----- en ----- text param.dsl: $admon-graphic-width$
+How wide the picture of an admonition is.
+----- de -----
+Wie breit das Bild eines Merkkastens ist.
+
+----- en ----- title param.dsl
+What Is in a Document for Whoever Writes It
+----- de -----
+Was ein Dokument für die enthält, die es schreiben
+
+----- en ----- text param.dsl: %show-comments%
+Is a remark -- an editor's comment on the text -- set, in italics? #f for a
+document that goes out.
+----- de -----
+Wird eine Bemerkung -- der Kommentar eines Bearbeiters zum Text -- gesetzt,
+und zwar kursiv? #f für ein Dokument, das hinausgeht.
+
+----- en ----- text param.dsl: %show-annotations%
+Is an annotation -- a note on something else in the document -- set where it
+stands, smaller and in italics? What a page does not show cannot be edited on
+it; #f for a document that goes out.
+----- de -----
+Wird eine Annotation -- eine Notiz zu etwas anderem im Dokument -- gesetzt, wo
+sie steht, kleiner und kursiv? Was eine Seite nicht zeigt, lässt sich auf ihr
+nicht bearbeiten; #f für ein Dokument, das hinausgeht.
+
+----- en ----- text param.dsl: %show-indexterms%
+Is an index term set where it stands, small and between angle marks? #f: an
+index term is nothing on the page.
+----- de -----
+Wird ein Stichwort gesetzt, wo es steht, klein und zwischen Winkelzeichen?
+#f: Von einem Stichwort steht nichts auf der Seite.
+
+----- en ----- text param.dsl: %indexterm-color-rgb%
+The colour of an index term that is shown, as %link-color-rgb%.
+----- de -----
+Die Farbe eines Stichworts, das gezeigt wird, angegeben wie
+%link-color-rgb%.
+
+----- en ----- text html-param.dsl: %html-one-page%
+Is the whole document ONE page? #f: a set or a book is divided into pages by
+its parts (%html-page-elements%, %html-section-page-depth%).
+----- de -----
+Ist das ganze Dokument EINE Seite? #f: Eine Reihe oder ein Buch wird nach
+seinen Bestandteilen in Seiten geteilt (%html-page-elements%,
+%html-section-page-depth%).
+
+----- en ----- text html-param.dsl: %html-page-elements%
+The elements that have a page of their own where they stand in a set, a book,
+a part or a reference that has one. (An article that is the document is one
+page with all that is in it.)
+----- de -----
+Die Elemente, die eine eigene Seite haben, wenn sie in einer Reihe, einem
+Buch, einem Teil oder einer Referenz mit eigener Seite stehen. (Ein Artikel,
+der selbst das Dokument ist, bildet mit allem, was darin steht, eine einzige
+Seite.)
+
+----- en ----- text html-param.dsl: %html-section-page-depth%
+How deep the sections go that have a page of their own, in what has one: 0 for
+none, 1 for the sections of a chapter or an article, 2 for theirs too.
+----- de -----
+Bis zu welcher Tiefe Abschnitte eine eigene Seite haben, wenn das, worin sie
+stehen, selbst eine hat: 0 für keine, 1 für die Abschnitte eines Kapitels oder
+eines Artikels, 2 auch für deren Abschnitte.
+
+----- en ----- text html-param.dsl: %html-book-dirs%
+Has each book of a set a directory of its own, named after the book (its
+xml:id, else its place: "book-2"), with the book's first page as the first
+page there? The pages of the set itself, the style sheet, the scripts and the
+pictures lie above them, and every address goes the way between. #f: all pages
+of a set in one directory.
+----- de -----
+Hat jedes Buch einer Reihe ein eigenes Verzeichnis, benannt nach dem Buch
+(nach seiner xml:id, sonst nach seiner Stelle: "book-2"), mit der ersten Seite
+des Buchs als erster Seite dort? Die Seiten der Reihe selbst, die
+Stilvorlage, die Skripte und die Bilder liegen darüber, und jede Adresse
+enthält den Weg dazwischen. #f: alle Seiten einer Reihe in einem Verzeichnis.
+
+----- en ----- text html-param.dsl: %html-first-section-stays%
+Where sections have pages of their own: does the FIRST section of a chapter
+stay on the chapter's page -- so that the page of a chapter is not its heading
+and a list of its sections alone, and a reader begins to read where the
+chapter begins? #f: every section down to the depth has its page.
+----- de -----
+Wenn Abschnitte eigene Seiten haben: Bleibt der ERSTE Abschnitt eines Kapitels
+auf der Seite des Kapitels -- damit die Seite eines Kapitels nicht nur aus
+seiner Überschrift und einer Liste seiner Abschnitte besteht und ein Leser
+dort zu lesen beginnt, wo das Kapitel beginnt? #f: Jeder Abschnitt bis zu
+dieser Tiefe hat seine Seite.
+
+----- en ----- text html-param.dsl: %html-small-names%
+Are the names of the files, and of the directories of the books of a set, in
+small letters, whatever the IDs they are made of are written in ("Tides" ->
+tides.html)? Some servers tell capitals apart and some file systems do not;
+small letters are the same everywhere. The names of the places IN a page stay
+the IDs they are. #f: as the IDs are written.
+----- de -----
+Stehen die Namen der Dateien und der Verzeichnisse der Bücher einer Reihe in
+Kleinbuchstaben, wie auch immer die IDs geschrieben sind, aus denen sie
+gebildet werden ("Tides" -> tides.html)? Manche Server unterscheiden Groß-
+und Kleinbuchstaben, manche Dateisysteme nicht; Kleinbuchstaben sind überall
+dieselben. Die Namen der Stellen IN einer Seite bleiben unverändert die IDs.
+#f: so, wie die IDs geschrieben sind.
+
+----- en ----- text html-param.dsl: %html-root-name%
+The name of the first page, without what its file's name ends in. (Every other
+page is named after the xml:id of its element, or after its place under the
+nearest element that has one.)
+----- de -----
+Der Name der ersten Seite, ohne die Endung ihres Dateinamens. (Jede andere
+Seite ist nach der xml:id ihres Elements benannt oder nach ihrer Stelle unter
+dem nächstgelegenen Element, das eine xml:id hat.)
+
+----- en ----- text html-param.dsl: %html-ext%
+What the name of a page's file ends in.
+----- de -----
+Worauf der Name der Datei einer Seite endet.
+
+----- en ----- text html-param.dsl: %html-root-ext%
+What the name of the FIRST page's file ends in, where that is another (".html"
+for index.html beside pages that end in ".htm"). #f: as %html-ext%.
+----- de -----
+Worauf der Name der Datei der ERSTEN Seite endet, wenn er eine andere Endung
+hat (".html" für index.html neben Seiten, die auf ".htm" enden). #f: wie
+%html-ext%.
+
+----- en ----- text html-param.dsl: %html-name-suffix%
+What stands before the ending in the name of every page, of the index page
+that is made and of the file of the search (".de": why.de.html, index.de.html,
+dazy-index.de.js) -- so that two books, the same book in two languages, lie in
+ONE directory, each with its pages, its index and its search, and share the
+style sheet and the script. "": nothing.
+----- de -----
+Was im Namen jeder Seite, der erzeugten Seite mit dem Stichwortverzeichnis und
+der Datei der Suche vor der Endung steht (".de": why.de.html, index.de.html,
+dazy-index.de.js) -- damit zwei Bücher, dasselbe Buch in zwei Sprachen, in
+EINEM Verzeichnis liegen, jedes mit seinen Seiten, seinem Stichwortverzeichnis
+und seiner Suche, und sich die Stilvorlage und das Skript teilen. "": nichts.
+
+----- en ----- text html-param.dsl: %html-dir%
+The directory the pages are written into, made where the engine is started:
+"site", "out/html". With the engine started beside the document, the pictures
+the document names from where it lies are found from the pages. A path that
+begins with a slash is one from the top of the file system and is taken as it
+is ("/srv/www/book"): the pages then say %html-media-base%. #f: where the
+engine is started.
+----- de -----
+Das Verzeichnis, in das die Seiten geschrieben werden; es wird dort angelegt,
+wo die Satzmaschine gestartet wird: "site", "out/html". Wird die Satzmaschine
+neben dem Dokument gestartet, werden die Bilder, die das Dokument von seinem
+Ort aus nennt, von den Seiten aus gefunden. Ein Pfad, der mit einem
+Schrägstrich beginnt, geht von der Wurzel des Dateisystems aus und wird
+genommen, wie er dasteht ("/srv/www/book"): Die Seiten nennen dann
+%html-media-base%. #f: dort, wo die Satzmaschine gestartet wird.
+
+----- en ----- text html-param.dsl: %html-copy-media%
+Are the pictures, films and sounds the document names from where it lies
+copied beside the pages, each under the path the document says ("fig/plan.svg"
+in the directory of the pages), so that the directory can be moved or sent as
+it is? The engine reads them from where it is started -- beside the document
+-- and says one that is not there. It needs an engine that can lay a file
+beside what it writes (a dazzle of 2026-12-25 or newer; the stylesheets ask):
+with another, and with #f, nothing is copied and a picture is addressed where
+it lies (%html-media-base%).
+----- de -----
+Werden die Bilder, Filme und Töne, die das Dokument von seinem Ort aus nennt,
+neben die Seiten kopiert, jedes unter dem Pfad, den das Dokument nennt
+("fig/plan.svg" im Verzeichnis der Seiten), sodass das Verzeichnis verschoben
+oder verschickt werden kann, wie es ist? Die Satzmaschine liest sie von dort,
+wo sie gestartet wird -- neben dem Dokument -- und meldet eines, das nicht da
+ist. Dazu braucht es eine Satzmaschine, die eine Datei neben das legen kann,
+was sie schreibt (ein dazzle vom 2026-12-25 oder neuer; die Stylesheets fragen
+danach): Mit einer anderen, und mit #f, wird nichts kopiert, und ein Bild wird
+dort adressiert, wo es liegt (%html-media-base%).
+
+----- en ----- text html-param.dsl: %html-media-dir%
+A directory under that of the pages for everything that is copied ("media":
+"media/fig/plan.svg"). #f: none -- a picture lies under the pages as it lies
+under the document. A picture the document names from outside its directory
+("../shared/logo.png") is copied by its path without the steps up
+("shared/logo.png").
+----- de -----
+Ein Verzeichnis unter dem der Seiten für alles, was kopiert wird ("media":
+"media/fig/plan.svg"). #f: keines -- ein Bild liegt unter den Seiten, wie es
+unter dem Dokument liegt. Ein Bild, das das Dokument von außerhalb seines
+Verzeichnisses nennt ("../shared/logo.png"), wird unter seinem Pfad ohne die
+Schritte nach oben kopiert ("shared/logo.png").
+
+----- en ----- text html-param.dsl: %html-media-base%
+For pictures that are NOT copied: what is put before the address of one that
+is said from where the document lies ("fig/plan.svg"), the way from the pages
+to the document's directory, ending in a slash ("../",
+"https://a.example/b/"). Said, nothing is copied. #f: where pictures are
+copied, nothing; else the way back up from %html-dir% -- right where the
+engine is started beside the document. Started elsewhere (in the directory of
+the pages, with the document one above) the stylesheets cannot know the way,
+and nothing can be copied: say it.
+----- de -----
+Für Bilder, die NICHT kopiert werden: was der Adresse eines Bildes
+vorangestellt wird, wenn sie vom Ort des Dokuments aus angegeben ist
+("fig/plan.svg"), nämlich der Weg von den Seiten zum Verzeichnis des
+Dokuments, mit einem Schrägstrich am Ende ("../", "https://a.example/b/").
+Ist dieser Weg angegeben, wird nichts kopiert. #f: wenn Bilder kopiert werden,
+nichts; sonst der Weg von %html-dir% zurück nach oben -- richtig, wenn die
+Satzmaschine neben dem Dokument gestartet wird. Wird sie woanders gestartet
+(im Verzeichnis der Seiten, das Dokument eine Ebene darüber), können die
+Stylesheets den Weg nicht kennen, und es kann nichts kopiert werden: Geben Sie
+ihn an.
+
+----- en ----- title html-param.dsl
+What a Page Has Around Its Text
+----- de -----
+Was eine Seite um ihren Text herum hat
+
+----- en ----- text html-param.dsl: %html-page-toc-depth%
+How deep the sections go that the contents of a page name: those of the page's
+own element, counted from it.
+----- de -----
+Bis zu welcher Tiefe das Inhaltsverzeichnis einer Seite Abschnitte nennt: die
+Abschnitte des Elements, dem die Seite gehört, von diesem aus gezählt.
+
+----- en ----- text html-param.dsl: %html-trail%
+Has a page the line of the pages it stands in at its head, from the first page
+down to itself?
+----- de -----
+Hat eine Seite an ihrem Kopf eine Zeile mit den Seiten, in denen sie steht,
+von der ersten Seite bis hinunter zu ihr selbst?
+
+----- en ----- text html-param.dsl: %html-foot-steps%
+Has a page the links to the page before it and behind it at its foot, with
+their titles? (Those at its head it has always.)
+----- de -----
+Hat eine Seite an ihrem Fuß die Links zur Seite vor ihr und zur Seite hinter
+ihr, mit deren Titeln? (Die an ihrem Kopf hat sie immer.)
+
+----- en ----- text html-param.dsl: %html-foot-text%
+A line at the foot of every page, as text; #f for none.
+----- de -----
+Eine Zeile am Fuß jeder Seite, als Text; #f für keine.
+
+----- en ----- title html-param.dsl
+The Same Pages in Other Languages
+----- de -----
+Dieselben Seiten in anderen Sprachen
+
+----- en ----- text html-param.dsl: %html-alternates%
+The same document in other languages, for the switch from every page to the
+same page in each of them: a list with an entry for each such language, which
+says three things --
+----- de -----
+Dasselbe Dokument in anderen Sprachen, für den Sprachwechsel von jeder Seite
+zur selben Seite in jeder dieser Sprachen: eine Liste mit einem Eintrag für
+jede solche Sprache, der drei Dinge angibt –
+
+----- en ----- text html-param.dsl: %html-alternates%
+(define %html-alternates% (list (list "de" "de/" #t)))
+----- de -----
+=
+
+----- en ----- text html-param.dsl: %html-alternates%
+-- the language, as a page says one ("de", "pt-BR"); what stands before the
+file of a page there, said from the directory of THESE pages and ending in a
+slash ("de/", "../", an address on a server); and the pages that are there: #t
+where every page of this document is there too, else a list of the files of
+those that are, each as it is named from the directory of the pages
+("index.html", "moon.html", "tides/moon.html" for a page in the directory of a
+book). The two documents have the same IDs, so a page has the same name in
+both; a page the other language has not has no switch to it, and a document
+says which pages it has with %html-pages-list%. A fourth thing where the pages
+there have another %html-name-suffix% than these -- the same book in two
+languages in ONE directory: (list "de" "" #t ".de"). The switch stands at the
+head of the page, behind the way to the pages around it, and says the name the
+language has in itself ("Deutsch": the word "language-name" of its words, the
+language as it is written here where the stylesheets have none); the head of
+the page names the same address as a link of the kind alternate. '(): no page
+has a switch, and no page says anything of another language.
+----- de -----
+– die Sprache, wie eine Seite sie nennt ("de", "pt-BR"); was dort vor der
+Datei einer Seite steht, vom Verzeichnis DIESER Seiten aus angegeben und mit
+einem Schrägstrich am Ende ("de/", "../", eine Adresse auf einem Server); und
+die Seiten, die es dort gibt: #t, wenn es jede Seite dieses Dokuments auch dort
+gibt, sonst eine Liste der Dateien der Seiten, die es dort gibt, jede so, wie
+sie vom Verzeichnis der Seiten aus heißt ("index.html", "moon.html",
+"tides/moon.html" für eine Seite im Verzeichnis eines Buchs). Die beiden
+Dokumente haben dieselben IDs, also hat eine Seite in beiden denselben Namen;
+zu einer Seite, die die andere Sprache nicht hat, gibt es keinen
+Sprachwechsel, und ein Dokument gibt mit %html-pages-list% an, welche Seiten
+es hat. Ein Viertes kommt hinzu, wenn die Seiten dort ein anderes
+%html-name-suffix% haben als diese -- dasselbe Buch in zwei Sprachen in EINEM
+Verzeichnis: (list "de" "" #t ".de"). Der Sprachwechsel steht am Kopf
+der Seite, hinter dem Weg zu den Seiten um sie herum, und nennt die Sprache
+bei ihrem eigenen Namen („Deutsch“: das Wort "language-name" unter ihren
+Wörtern; fehlt es den Stylesheets, steht dort die Sprache, wie sie hier
+geschrieben ist); der HTML-Kopf der Seite nennt dieselbe Adresse als Link der
+Art alternate. '(): Keine Seite hat einen Sprachwechsel, und keine Seite sagt
+etwas von einer anderen Sprache.
+
+----- en ----- text html-param.dsl: %html-pages-list%
+Is nothing written but the list of the pages the document has -- the name of
+the file it is written into, in %html-dir%: the file of every page as it is
+named from the directory of the pages, a line each, in the order a reader goes
+through them? It is what %html-alternates% of the same document in another
+language names, made by a run before that of the pages. #f: the pages are
+written.
+----- de -----
+Wird nur die Liste der Seiten geschrieben, die das Dokument hat? Der Wert ist
+der Name der Datei in %html-dir%, in die sie geschrieben wird. Die Liste nennt
+die Datei jeder Seite, wie sie vom Verzeichnis der Seiten aus heißt, je eine
+Zeile, in der Reihenfolge, in der ein Leser die Seiten durchgeht. Sie ist das,
+was %html-alternates% desselben Dokuments in einer anderen Sprache nennt, und
+wird von einem Lauf vor dem der Seiten erzeugt. #f: Die Seiten werden
+geschrieben.
+
+----- en ----- title html-param.dsl
+Places for What Is One's Own
+----- de -----
+Stellen für Eigenes
+
+----- en ----- text html-param.dsl: $html-under-title$
+What stands under the title matter of a set, a book or an article on its first
+page, above its contents: a procedure of the element that gives what is
+written there -- a line that leads to the PDF of the book, say:
+----- de -----
+Was auf der ersten Seite einer Reihe, eines Buchs oder eines Artikels unter
+den Titelangaben steht, über dem Inhaltsverzeichnis: eine Prozedur des
+Elements, die liefert, was dort geschrieben wird -- zum Beispiel eine Zeile,
+die zum PDF des Buchs führt:
+
+----- en ----- text html-param.dsl: $html-under-title$
+(define ($html-under-title$ nd) (h "p" '(("class" "also")) (h "a" (list (list
+"href" (shared-address "tides.pdf" nd))) (literal "This book as a PDF"))))
+----- de -----
+=
+
+----- en ----- text html-param.dsl: $html-under-title$
+(h writes an element of HTML, shared-address the address of a file in the
+directory of the pages from the page of an element: html-lib.dsl.) As it
+comes: nothing.
+----- de -----
+(h schreibt ein HTML-Element, shared-address die Adresse einer Datei im
+Verzeichnis der Seiten, von der Seite eines Elements aus: html-lib.dsl.) Von
+Haus aus: nichts.
+
+----- en ----- text html-param.dsl: $html-page-top$
+What stands at the head of EVERY page, behind the way to the pages around it:
+a procedure of the page's element -- a link, a button, a switch of one's own
+script. The style sheet lays the head out as a row. As it comes: nothing.
+----- de -----
+Was am Kopf JEDER Seite steht, hinter dem Weg zu den Seiten um sie herum: eine
+Prozedur des Elements der Seite -- ein Link, eine Schaltfläche, ein Schalter
+eines eigenen Skripts. Die Stilvorlage ordnet den Kopf als Reihe an. Von Haus
+aus: nichts.
+
+----- en ----- text html-param.dsl: $html-picture$
+A picture as a page has it: a procedure of the imagedata, the address of its
+file from the page, the text that stands for it, and the width and height the
+document says, as the value of a style attribute (#f for none). As it comes:
+an img. Defined again it writes another element -- an object for a drawing
+that loads a font of its own:
+----- de -----
+Ein Bild, wie eine Seite es hat: eine Prozedur des imagedata, der Adresse
+seiner Datei von der Seite aus, des Textes, der für das Bild steht, und der
+Breite und Höhe, die das Dokument angibt, als Wert eines style-Attributs (#f
+für keinen). Von Haus aus: ein img. Neu definiert schreibt sie ein anderes
+Element -- ein object für eine Zeichnung, die eine eigene Schrift lädt:
+
+----- en ----- text html-param.dsl: $html-picture$
+(define ($html-picture$ nd address alt sizes) (h "object" (list (list "data"
+address) (list "type" "image/svg+xml") (list "style" sizes)) (literal alt)))
+----- de -----
+=
+
+----- en ----- title html-param.dsl
+The Look
+----- de -----
+Das Aussehen
+
+----- en ----- text html-param.dsl: %html-css-file%
+The name of the style sheet the stylesheets write beside the pages and every
+page names. #f: none is written and none is named.
+----- de -----
+Der Name der Stilvorlage, die die Stylesheets neben die Seiten schreiben und
+die jede Seite nennt. #f: Es wird keine geschrieben und keine genannt.
+
+----- en ----- text html-param.dsl: %html-css-more%
+Style sheets of one's own, by their addresses, a list of strings: an address
+with a scheme or from the top of a host as it is, any other from the directory
+of the pages (a page in the directory of a book says the way up before it).
+Each is named by every page behind the one above, so what it says counts; with
+%html-css-file% #f they are the only ones.
+----- de -----
+Die Adressen eigener Stilvorlagen, eine Liste von Zeichenketten: Eine Adresse
+mit einem Schema oder von der Wurzel eines Servers aus bleibt, wie sie
+dasteht, jede andere gilt vom Verzeichnis der Seiten aus (eine Seite im
+Verzeichnis eines Buchs stellt den Weg nach oben davor). Jede Seite nennt die
+eigenen Stilvorlagen hinter der, die die Stylesheets schreiben, sodass gilt,
+was die eigenen sagen; mit %html-css-file% #f sind sie die einzigen.
+
+----- en ----- text html-param.dsl: %html-script-more%
+Scripts of one's own, by their addresses as those of the style sheets, a list
+of strings: named by every page, run when it has been read.
+----- de -----
+Die Adressen eigener Skripte, angegeben wie die der Stilvorlagen, eine Liste
+von Zeichenketten: Jede Seite nennt die Skripte, und sie werden ausgeführt,
+wenn die Seite gelesen ist.
+
+----- en ----- text html-param.dsl: %html-code-colors%
+Are the words of a listing in colours -- comments, strings, keywords, numbers,
+the tags and attributes of markup --, where the listing says its language
+(language="dsssl") and the stylesheets know how that is read
+(%html-code-languages%, html-code.dsl)? Each is a span with a class, and the
+style sheet says the colours, light and dark. #f: a listing is its text, with
+the class language-... on its code for a script of one's own.
+----- de -----
+Sind die Wörter eines Listings farbig -- Kommentare, Zeichenketten,
+Schlüsselwörter, Zahlen, die Tags und Attribute von Markup –, wenn das Listing
+seine Sprache nennt (language="dsssl") und die Stylesheets wissen, wie sie
+gelesen wird (%html-code-languages%, html-code.dsl)? Jedes dieser Wörter ist
+ein span mit einer Klasse, und die Stilvorlage legt die Farben fest, hell und
+dunkel. #f: Ein Listing ist sein Text, mit der Klasse language-... an seinem
+code für ein eigenes Skript.
+
+----- en ----- title html-param.dsl
+The Index and the Search
+----- de -----
+Das Stichwortverzeichnis und die Suche
+
+----- en ----- text html-param.dsl: %html-search%
+Has every page a box to search the index with -- what is typed is looked for
+among the index terms, and the entries are shown at once? #f: no box, no
+script, no data. (Without scripts in the browser the box is a link to the
+index.)
+----- de -----
+Hat jede Seite ein Feld, mit dem das Stichwortverzeichnis durchsucht wird
+-- was getippt wird, wird unter den Stichwörtern gesucht, und die Einträge
+werden sofort gezeigt? #f: kein Feld, kein Skript, keine Daten. (Ohne
+Skripte im Browser ist das Feld ein Link zum Stichwortverzeichnis.)
+
+----- en ----- text html-param.dsl: %html-search-titles%
+Are the titles of chapters and sections searched too, and shown under the
+entries of the index? In a document without index terms they are all the box
+finds.
+----- de -----
+Werden auch die Titel von Kapiteln und Abschnitten durchsucht und unter den
+Einträgen des Stichwortverzeichnisses gezeigt? In einem Dokument ohne
+Stichwörter sind sie alles, was das Feld findet.
+
+----- en ----- text html-param.dsl: %html-search-script%
+The name of the script the stylesheets write beside the pages for the box.
+----- de -----
+Der Name des Skripts, das die Stylesheets für das Feld neben die Seiten
+schreiben.
+
+----- en ----- text html-param.dsl: %html-search-data%
+The name of the file the stylesheets write the entries of the index and the
+titles into, for that script: a script itself, read when the box is first
+used.
+----- de -----
+Der Name der Datei, in die die Stylesheets für dieses Skript die Einträge des
+Stichwortverzeichnisses und die Titel schreiben. Die Datei ist selbst ein
+Skript und wird gelesen, wenn das Feld zum ersten Mal benutzt wird.
+
+----- en ----- text html-param.dsl: %html-generated-index%
+The name of an index page that is MADE for a document that has index terms and
+no index (or setindex) of its own -- without what a file's name ends in:
+"genindex". Every term of the document is filed on it, as on the page of an
+index element; it is the last page, and in a document of one page its last
+section. #f: no such page -- as the printed pages have no index where the
+document has none; the box searches the terms all the same.
+----- de -----
+Der Name einer Seite mit einem Stichwortverzeichnis, die für ein Dokument
+ERZEUGT wird, das Stichwörter und kein eigenes index (oder setindex) hat --
+ohne die Endung eines Dateinamens: "genindex". Jedes Stichwort des Dokuments
+wird auf ihr eingeordnet wie auf der Seite eines index-Elements; sie ist die
+letzte Seite, in einem Dokument aus einer einzigen Seite der letzte Abschnitt.
+#f: keine solche Seite -- so wie die gedruckten Seiten kein
+Stichwortverzeichnis haben, wenn das Dokument keines hat; das Feld
+durchsucht die Stichwörter trotzdem.
+
+----- en ----- text html-param.dsl: %html-search-entries%
+How many entries of the index the box shows at most.
+----- de -----
+Wie viele Einträge des Stichwortverzeichnisses das Feld höchstens zeigt.
+
+----- en ----- text html-param.dsl: %html-search-titles-shown%
+How many titles the box shows at most.
+----- de -----
+Wie viele Titel das Feld höchstens zeigt.
+
+----- en ----- text html-param.dsl: %html-search-other-books%
+In a set of books the box shows what it found in the book that is read first,
+and what it found in each other book under that book's title: so many entries
+and so many titles of each at most.
+----- de -----
+In einer Reihe von Büchern zeigt das Feld zuerst, was es in dem Buch
+gefunden hat, das gerade gelesen wird, und dann unter dem Titel jedes anderen
+Buchs, was es dort gefunden hat: von jedem höchstens so viele Einträge und so
+viele Titel.
+
+----- en ----- text html-param.dsl: %html-index-places%
+The elements whose titles a place in the index is named by: the nearest of
+them an index term stands in.
+----- de -----
+Die Elemente, nach deren Titeln eine Stelle im Stichwortverzeichnis benannt
+wird: Es gilt das nächstgelegene von ihnen, in dem das Stichwort steht.
+
+----- en ----- title html-param.dsl
+Mathematics
+----- de -----
+Mathematik
+
+----- en ----- text html-param.dsl: %html-mathml%
+Is MathML written into the page as MathML, for the browser to set? #f: only
+the text of a formula is.
+----- de -----
+Wird MathML als MathML in die Seite geschrieben, damit der Browser es setzt?
+#f: nur der Text einer Formel.

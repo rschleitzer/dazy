@@ -1,0 +1,548 @@
+<chapter xml:id="dev-core">
+  <title>Der Kern in einer Seite</title>
+  <para><indexterm><primary>Kern (die Bibliothek, die das Dokument hält)</primary></indexterm>Eine Seite linkt das Paket nicht: Sie lädt ein WebAssembly-Modul und
+    ruft es auf. <filename>web/core.scaly</filename> ist der Quelltext
+    dieses Moduls, eine Sitzung des Pakets, die in Zahlen befragt wird, und
+    <filename>web/core.mjs</filename> ist die Klasse
+    <classname>Core</classname>, mit der eine Seite das Modul hält. Dieses
+    Kapitel beschreibt, wie die beiden aufgebaut sind, was zwischen ihnen hin-
+    und hergeht und wie, und die Regeln, auf die sich jedes Modul über
+    ihnen verlässt. Was ein Host aufruft, ist in
+    <xref linkend="editor-api"/> und <xref linkend="host"/> aufgeführt;
+    was die Sitzung hinter den Aufrufen tut, steht in
+    <xref linkend="dev-session"/>.</para>
+
+  <section xml:id="dev-core-library">
+    <title>Eine Bibliothek, kein Programm</title>
+    <para><indexterm><primary><filename>web/core.scaly</filename></primary></indexterm><indexterm><primary><filename>web/build.sh</filename></primary></indexterm><filename>web/build.sh</filename> baut
+      <filename>web/core.scaly</filename> mit <command>scaly build --target
+      wasm32-wasip1 --library --release</command> zu
+      <filename role="made">core.wasm</filename> und kopiert daneben
+      <filename>web/core.mjs</filename>, die Module, die keinen Bildschirm
+      brauchen, und zwei Dateien aus der Standardbibliothek der
+      Scaly-Installation: <filename role="made">library.mjs</filename> und
+      <filename role="made">wasi.mjs</filename>. Eine Bibliothek hat kein
+      <function>main</function>: Die Seite erzeugt eine Instanz von ihr
+      (<classname>Library</classname> aus
+      <filename role="made">library.mjs</filename>), und jede Prozedur des
+      Quelltexts, die als <literal>extern</literal> gekennzeichnet ist und
+      einen Rumpf hat, ist ein Export, den die Seite unter seinem Namen
+      aufruft. Was das Modul in seinen globalen Variablen hält, hält es
+      beim nächsten Aufruf immer noch; mehr steckt nicht dahinter, dass
+      ein Dokument offen bleibt.</para>
+    <para>Der Quelltext hat vier globale Variablen, auf die es ankommt:
+      die Sitzung (<varname>session</varname>) mit der Speicherseite, auf
+      der sie lebt (<varname>home</varname>), den Text, den die Bibliothek
+      zuletzt gesagt hat (<varname>said</varname>, auf einer eigenen
+      Speicherseite), und das Regal der Wörterbücher für die
+      Rechtschreibung, das bleibt, wenn ein Dokument geschlossen wird.
+      Darunter folgen etwa 190 Routinen, jede ein paar Zeilen lang: Sie
+      antwortet mit -2 oder einem leeren Text, wenn kein Dokument offen
+      ist, und reicht sonst ihre Argumente an eine einzige Methode von
+      <classname>Session</classname> weiter. In dieser Datei wird nichts
+      entschieden. Ein Verhalten, das hierher zu gehören scheint, gehört
+      in das Paket, wo <filename>tests/run.sh</filename> es ohne eine
+      Seite sichern kann.</para>
+    <para>Drei Konventionen regeln alles, was hinübergeht:</para>
+    <variablelist>
+      <varlistentry>
+        <term>Zahlen</term>
+        <listitem>
+          <para>Ein Knoten ist eine Zahl, -1 heißt „keiner“, -2 „kein
+            Dokument ist offen“. Ein Schritt antwortet mit 1, wenn er
+            ausgeführt wurde, und mit 0, wenn er abgelehnt wurde; warum,
+            sagen danach die Routinen
+            <function>dazy_refused_reason</function>,
+            <function>dazy_refused_detail</function>,
+            <function>dazy_refused_node</function> und
+            <function>dazy_refused_said</function>. Das erste Argument
+            eines Schritts sagt, wer fragt: 0 ist der Benutzer, der von
+            dem ferngehalten wird, was die Regeln schützen, alles andere
+            der Host.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Text von der Seite</term>
+        <listitem>
+          <para>Ein Name, ein Text oder ein Pfad wird für einen einzigen
+            Aufruf in den Speicher des Moduls gelegt
+            (<methodname>Library.put</methodname>) und geht als Adresse
+            und Länge hinüber; die Routine macht daraus einen
+            <classname>String</classname>
+            (<function>given</function>) und liest ihn während des
+            Aufrufs.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Text von der Bibliothek</term>
+        <listitem>
+          <para>Eine Routine, die mit Text antwortet, antwortet mit der
+            Adresse dessen, was <function>say</function> auf die
+            Speicherseite <varname>out</varname> gelegt hat; die Länge
+            wird mit <function>dazy_length</function> erfragt. Der Text
+            bleibt stehen, bis die nächste Routine aufgerufen wird, die
+            mit Text antwortet: Sie gibt die Speicherseite frei und nimmt
+            eine neue.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Eine Liste geht als Zeilen hinüber: ein Datensatz je Zeile,
+      seine Felder durch Tabulatoren oder Leerzeichen getrennt, und
+      <filename>web/core.mjs</filename> zerlegt sie wieder
+      (<methodname>Core.children</methodname>,
+      <methodname>Core.catalogue</methodname>,
+      <methodname>Core.spell_wrong</methodname>). An dieser Grenze gibt es
+      kein JSON und keine Struktur im Speicher, die beide Seiten
+      kennen.</para>
+  </section>
+
+  <section xml:id="dev-core-class">
+    <title>Die Klasse <classname>Core</classname></title>
+    <para><indexterm significance="preferred"><primary><filename>web/core.mjs</filename></primary></indexterm><indexterm><primary><classname>Core</classname></primary></indexterm>Jede öffentliche Methode von <classname>Core</classname> hat eine
+      von drei Formen, und die drei privaten Hilfsmethoden zeigen,
+      welche:</para>
+    <programlisting language="javascript">#ask(routine, numbers, texts)   // one call, answers a number
+#said(routine, numbers, texts)  // one call and dazy_length: answers a text
+#one(async () => { ... })       // several #call()s that are one answer</programlisting>
+    <para><methodname>Core.#call</methodname> ist der Aufruf selbst: Die
+      Methode wartet auf die Instanz, legt die Texte in den Speicher, ruft
+      die Routine auf und wirft einen Fehler, wenn der Aufruf die
+      Bibliothek beendet hat. <methodname>Core.#ask</methodname> und
+      <methodname>Core.#said</methodname> rufen sie innerhalb von
+      <methodname>Core.#one</methodname> auf, und diese Methode reiht, was
+      ihr übergeben wird, hinter allem ein, was vorher gefragt wurde
+      (<xref linkend="dev-core-turn"/>).</para>
+    <para>Die Methoden stehen in den Gruppen, die die Kommentare des
+      Quelltexts nennen. Auf die folgenden Methoden stützen sich die
+      Module darüber am meisten:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Gruppe</entry>
+            <entry>Wozu sie dient</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>das Dokument, gelesen (<methodname>Core.kind</methodname>, <methodname>Core.parent</methodname>, <methodname>Core.first</methodname>, <methodname>Core.next</methodname>, <methodname>Core.units</methodname>, <methodname>Core.xml</methodname>)</entry>
+            <entry>den Baum Knoten für Knoten durchgehen; das Dokument als Text für die Satzmaschine</entry>
+          </row>
+          <row>
+            <entry>Stellen (<methodname>Core.keep</methodname>, <methodname>Core.kept</methodname>, <methodname>Core.forget</methodname>)</entry>
+            <entry>acht Fächer, jedes eine Stelle, die der Kern durch jeden Schritt mitführt, ob er ausgeführt, zurückgenommen oder wiederhergestellt wird</entry>
+          </row>
+          <row>
+            <entry>Herkunftsangaben (<methodname>Core.element_node</methodname>, <methodname>Core.element_index</methodname>, <methodname>Core.own_place</methodname>, <methodname>Core.own_before</methodname>, <methodname>Core.edge</methodname>)</entry>
+            <entry>vermitteln zwischen dem, was die Satzmaschine über eine Seite sagt (ein Element nach seinem Index, ein Zeichen unter den eigenen des Elements), und einer Stelle des Baums</entry>
+          </row>
+          <row>
+            <entry>Bewegen (<methodname>Core.move</methodname>, <methodname>Core.move_resting</methodname>, <methodname>Core.move_block</methodname>, <methodname>Core.step_between</methodname>, <methodname>Core.leave</methodname>)</entry>
+            <entry>eine Stelle einen Schritt weiter, und was der Schritt überquert hat</entry>
+          </row>
+          <row>
+            <entry>Befehle (<methodname>Core.type</methodname>, <methodname>Core.erase</methodname>, <methodname>Core.break_paragraph</methodname>, <methodname>Core.paste</methodname>, <methodname>Core.mark</methodname>, <methodname>Core.make</methodname> und die Befehle für Listen, Abschnitte, Tabellen)</entry>
+            <entry>was eine Hand tut, jeder Befehl als Ganzes ausgeführt oder als Ganzes abgelehnt, über die Auswahl in den Fächern 0 und 1</entry>
+          </row>
+          <row>
+            <entry>was sich geändert hat (<methodname>Core.typed</methodname>, <methodname>Core.typed_begin</methodname>, <methodname>Core.changed</methodname>, <methodname>Core.touched</methodname>)</entry>
+            <entry>was einer Satzmaschine mitgeteilt wird, die ihre Seiten aufbewahrt, und in welche Datei ein Schritt geschrieben wurde</entry>
+          </row>
+          <row>
+            <entry>zurück und wieder vor (<methodname>Core.group</methodname>, <methodname>Core.undo</methodname>, <methodname>Core.redo</methodname>, <methodname>Core.revoke</methodname>)</entry>
+            <entry>der Verlauf in Gruppen von Schritten</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para><indexterm><primary>Index eines Elements</primary></indexterm>Ein Element hat zwei Nummern, und die meisten Fehler an dieser
+      Grenze verwechseln sie. Sein <emphasis>Knoten</emphasis> ist seine
+      Nummer im Baum: Sie bleibt dieselbe, solange das Dokument offen ist,
+      durch jeden Schritt hindurch, und sie ist das, was jede Methode von
+      <classname>Core</classname> entgegennimmt, wenn sie nichts anderes
+      sagt. Sein <emphasis>Index</emphasis> ist seine Stelle in der
+      Dokumentreihenfolge, von 0 an über die Start-Tags gezählt: Ihn kennt
+      die Satzmaschine, weil sie das Dokument als Text liest, und er
+      ändert sich, sobald vor dem Element ein anderes hereinkommt oder
+      verschwindet. <methodname>Core.element_node</methodname> und
+      <methodname>Core.element_index</methodname> machen aus dem einen das
+      andere. Alles, was von einer Seite gelesen wird, ist ein Index und
+      gilt für die Seiten, von denen es gelesen wurde; alles, was von
+      einem Befehl zum nächsten aufbewahrt wird, ist ein Knoten oder eine
+      Stelle in einem Fach.</para>
+    <para>Eine Stelle ist ein Behälter (ein Knoten: das Dokument oder ein
+      Element) und ein Offset in den Einheiten seines Inhalts, wobei ein
+      Zeichen der eigenen Texte des Behälters als eins zählt und ein
+      Kindelement als eins. Daneben zählen die Herkunftsangaben die
+      <emphasis>eigenen Zeichen</emphasis> eines Elements: allein die
+      Zeichen seiner Texte, wobei seine Kindelemente übergangen werden. So
+      benennt die Satzmaschine ein Zeichen
+      (<xref linkend="dev-engine-description"/>).
+      <methodname>Core.own_place</methodname> macht aus einer solchen Zahl
+      eine Stelle und <methodname>Core.own_before</methodname> aus einer
+      Stelle die Zahl.</para>
+    <para>Ein neuer Aufruf entsteht so: Die Methode wird im Paket
+      geschrieben und dort getestet; <filename>web/core.scaly</filename>
+      bekommt eine Routine, die ohne Sitzung mit -2 oder einem leeren Text
+      antwortet und sonst die Methode aufruft;
+      <classname>Core</classname> bekommt eine Methode über
+      <methodname>Core.#ask</methodname> oder
+      <methodname>Core.#said</methodname>, mit einem Kommentar, der sagt,
+      womit sie antwortet, denn die Module darüber lesen diese Datei.
+      Eine Antwort, die zwei Routinen braucht, wird mit
+      <methodname>Core.#one</methodname> und
+      <methodname>Core.#call</methodname> geschrieben, nie mit zwei
+      öffentlichen Methoden.</para>
+  </section>
+
+  <section xml:id="dev-core-hold">
+    <title>Was gelten muss</title>
+
+    <section xml:id="dev-core-turn">
+      <title>Eine Antwort, die mehrere Aufrufe braucht, ist ein Zug</title>
+      <para><indexterm><primary><methodname>Core.#one</methodname></primary></indexterm>Viele Antworten bestehen aus mehr als einem Aufruf der Bibliothek:
+        ein Text aus seiner Adresse und dann seiner Länge; ein Schritt aus
+        dem Schritt und dann dem, was er überquert hat
+        (<methodname>Core.move</methodname>); eine Datei aus ihrem Text,
+        dessen Länge und der Auskunft, ob sie noch zum Dokument gehört
+        (<methodname>Core.file_written</methodname>);
+        <methodname>Core.typed</methodname> aus sechs Aufrufen. Jede
+        dieser Antworten läuft innerhalb von
+        <methodname>Core.#one</methodname>; diese Methode kettet, was ihr
+        übergeben wird, an ein einziges Promise, sodass zwischen dem
+        ersten und dem letzten Aufruf nichts anderes von der Bibliothek
+        verlangt wird.</para>
+      <para>Der Grund: Auf jeden Aufruf wird gewartet, und in einer Seite
+        fragt mehr als einer. Eine Leiste fragt nach ihrem Zustand,
+        während ein Dokument gespeichert wird, ein Bedienfeld liest die
+        Struktur, während getippt wird. Ohne den Zug würde eine zweite
+        Frage zwischen „Wo liegt der Text?“ und „Wie lang ist er?“ den
+        Text ersetzen, und wer zuerst gefragt hat, läse die Länge einer
+        anderen Antwort. Das ist geschehen: Die Leiste fragte nach ihrem
+        Zustand, während die Seite die Dateien las, die sie gerade
+        geöffnet hatte; die Seite hielt daraufhin einen falschen Text für
+        das, „was auf der Platte liegt“, und jedes Speichern wurde
+        abgelehnt.</para>
+      <para>Eine neue Methode, die mehr als einen Aufruf macht, wird
+        deshalb als eine einzige Funktion geschrieben, die
+        <methodname>Core.#one</methodname> übergeben wird, und verwendet
+        darin <methodname>Core.#call</methodname>. Ein Aufruf von
+        <methodname>Core.#ask</methodname> oder einer öffentlichen Methode
+        aus einer solchen Funktion heraus wartet auf den Zug, in dem er
+        selbst steht, und kehrt nie zurück. Kein Test unter node bemerkt
+        einen fehlenden Zug, weil ein Test auf jeden Aufruf wartet, bevor
+        er den nächsten macht; der Fehler zeigt sich in einer Seite, unter
+        Last.</para>
+      <para>Nicht jede Antwort aus mehreren Aufrufen ist ein Zug.
+        <methodname>Core.kept</methodname> (der Behälter, dann der
+        Offset), <methodname>Core.unit</methodname> und
+        <methodname>Core.edge</methodname> (eine Zahl, dann das, was die
+        Routine in einer globalen Variablen der Bibliothek hinterlassen
+        hat), <methodname>Core.refusal</methodname> und
+        <methodname>Core.source</methodname> fragen in eigenen Zügen,
+        einer hinter dem anderen. Ein Ganzes sind sie nur, weil die Regel
+        des nächsten Abschnitts jeden, der sie aufruft, in eine
+        Reihenfolge bringt. Wer eine von ihnen von außerhalb dieser
+        Reihenfolge aufruft oder eine Methode ihrer Art hinzufügt, legt
+        sie zuerst in einen einzigen Zug.</para>
+    </section>
+
+    <section xml:id="dev-core-order">
+      <title>Ein Befehl sind viele Züge, und nur der Aufrufer ordnet sie</title>
+      <para>Der Zug aus <xref linkend="dev-core-turn"/> macht eine Antwort
+        zu einem Ganzen. Einen Befehl macht er nicht zu einem Ganzen. Ein
+        Befehl des Editors will vom Kern Dutzende von Dingen (wo die
+        Schreibmarke steht, was vor ihr steht, ein Schritt, wieder die
+        Schreibmarke), und ein zweiter Befehl, der dazwischen beginnt,
+        findet die Schreibmarke noch nicht dort vor, wohin der erste sie
+        bringt. <classname>Core</classname> weiß nicht, was ein Befehl
+        ist, und kann das nicht verhindern.</para>
+      <para>Die Reihenfolge wird deshalb eine Ebene höher hergestellt:
+        Alles, was eine Seite von einem Editor verlangt, geht durch
+        <methodname>View.run</methodname>
+        (<xref linkend="dev-view-turn"/>), und ein Programm ohne Ansicht
+        wartet auf jeden Befehl, bevor es den nächsten gibt
+        (<xref linkend="editor-api-order"/>). Ein Modul, das
+        <classname>Core</classname> an der Ansicht vorbei direkt aus einem
+        Listener aufruft, ist in jedem Test richtig und in einer Seite
+        falsch.</para>
+    </section>
+
+    <section xml:id="dev-core-microtasks">
+      <title>Der Kern antwortet in Mikrotasks, nicht in Tasks</title>
+      <para><indexterm><primary>Mikrotasks</primary></indexterm>Die Bibliothek läuft im Thread der Seite selbst, und ein Aufruf
+        kehrt sofort zurück; asynchron wird eine Methode von
+        <classname>Core</classname> allein durch das Promise um sie herum.
+        Ihre Antworten kommen deshalb als Mikrotasks an, und Mikrotasks
+        laufen, bevor der Browser mit dem Ereignis fortfährt, das er
+        gerade zustellt. Alles, was der erste Listener eines Tastendrucks
+        anstößt, über wie viele awaits es auch geht, ist fertig, bevor
+        derselbe Tastendruck den nächsten Listener erreicht.</para>
+      <para>Was schiefgeht: Ein Listener für <literal>keydown</literal>
+        fragt den Kern, baut aus der Antwort eine Karte oder ein Menü und
+        legt den Fokus darauf; der Tastendruck, der danach verlangt hat,
+        ist noch unterwegs und wird dann auch der Karte oder dem Menü
+        zugestellt. Eine Karte, die mit der Eingabetaste geöffnet worden
+        war, erhielt eben diesen Tastendruck und übernahm ihre erste
+        Zeile. Ein Tastendruck, der etwas öffnet, muss dort enden
+        (<literal>preventDefault</literal>, und
+        <literal>stopPropagation</literal>, wenn ein anderer Listener auf
+        ihn reagieren würde) oder es aus einem Task heraus öffnen
+        (<function>setTimeout</function>).</para>
+      <para>Unter node stellt nichts einen Tastendruck über Listener zu,
+        also sichert das kein Test. Das ist einer der Gründe, warum eine
+        Änderung an einem Bedienfeld in einem Browser ausprobiert wird
+        (<xref linkend="dev-view-browser"/>).</para>
+    </section>
+
+    <section xml:id="dev-core-said">
+      <title>Der Text der Bibliothek wird vor dem nächsten Aufruf gelesen</title>
+      <para>Die nächste Routine, die mit Text antwortet, gibt frei, was
+        <function>say</function> auf seine Speicherseite gelegt hat. In der
+        Seite kopiert <methodname>Core.#said</methodname> den Text im
+        selben Zug heraus (<methodname>Library.text</methodname>), und
+        <methodname>Core.file_bytes</methodname> kopiert die Bytes
+        (<literal>.slice()</literal>), denn
+        <methodname>Library.bytes</methodname> ist eine Sicht auf den
+        Speicher des Moduls: Nach dem nächsten Aufruf enthält sie etwas
+        anderes, und wenn der Speicher wächst, ist sie abgetrennt.</para>
+      <para>Zwei Routinen verwenden, was der Aufruf davor gesagt hat, und
+        werden über <methodname>Core.#text</methodname> aufgerufen:
+        <function>dazy_attribute</function> und
+        <function>dazy_mark_value</function> antworten mit einer Zahl, und
+        der Wert ist das, „was dieser Aufruf gesagt hat“. Sie sind das
+        Muster für eine Antwort, die „nichts“ oder ein Text ist; eine neue
+        wird genauso geschrieben, innerhalb eines einzigen Zugs.</para>
+    </section>
+
+    <section xml:id="dev-core-trap">
+      <title>Ein Aufruf, der die Bibliothek beendet, wirft einen Fehler, und das Dokument ist verloren</title>
+      <para>Ein Trap oder eine Panik des Scaly-Programms lässt die Instanz
+        dort stehen, wo sie angehalten hat. <classname>Library</classname>
+        verwirft sie und antwortet mit einem Status, der nicht 0 ist;
+        <methodname>Core.#call</methodname> wirft
+        „<replaceable>Routine</replaceable> ended the library“ (die
+        Routine hat die Bibliothek beendet). Der nächste Aufruf bekäme
+        eine frische Instanz, deren globale Variablen so sind, wie der
+        Quelltext sie schreibt: keine Sitzung, keine Wörterbücher. Nichts
+        in <filename>web/</filename> fängt das auf, und das mit Absicht:
+        Das Dokument, das offen war, ist nicht zurückzubekommen, und ein
+        Editor, der weitermachte, würde Seiten eines Dokuments zeigen, das
+        der Kern nicht mehr hält.</para>
+      <para>Für den Entwickler heißt das: Eine Panik im Paket ist nie ein
+        abgelehnter Schritt. Eine Routine, die scheitern kann, sagt das
+        mit einer Zahl; eine Bereichsüberschreitung im Paket beendet die
+        Sitzung jedes Benutzers, der auf sie trifft. Aus diesem Grund
+        zieht <classname>Check</classname> seine Schritte zufällig
+        (<xref linkend="dev-testing"/>).</para>
+    </section>
+
+    <section xml:id="dev-core-slots">
+      <title>Die acht Fächer sind vergeben</title>
+      <para><indexterm><primary>Fächer (vom Kern aufbewahrte Stellen)</primary></indexterm>Eine Stelle, die mit <methodname>Core.keep</methodname> aufbewahrt
+        wird, führt der Kern bei jedem Schritt mit; nur so lässt sich eine
+        Stelle über eine Änderung hinweg halten. Es gibt acht Fächer, und
+        im Kern ist kein Besitzer vermerkt, also teilen sich die Module
+        die Fächer nach Absprache:</para>
+      <informaltable>
+        <tgroup cols="3">
+          <thead>
+            <row>
+              <entry>Fach</entry>
+              <entry>Name</entry>
+              <entry>Wem es gehört</entry>
+            </row>
+          </thead>
+          <tbody>
+            <row>
+              <entry>0, 1</entry>
+              <entry><constant>ANCHOR</constant>, <constant>FOCUS</constant></entry>
+              <entry>der Auswahl: Die eigenen Befehle des Kerns lesen die beiden Fächer, der Editor belegt sie</entry>
+            </row>
+            <row>
+              <entry>2</entry>
+              <entry><constant>SCOUT</constant></entry>
+              <entry><filename>web/editor.mjs</filename>: eine Stelle, mit der man sich umsieht und die vergessen wird, bevor die Methode zurückkehrt</entry>
+            </row>
+            <row>
+              <entry>3</entry>
+              <entry><constant>LINK</constant></entry>
+              <entry><filename>web/editor.mjs</filename>: wo der Text eines Links begann, während er eingesetzt wird (<xref linkend="dev-editor-carries"/>)</entry>
+            </row>
+            <row>
+              <entry>4</entry>
+              <entry></entry>
+              <entry>frei</entry>
+            </row>
+            <row>
+              <entry>5</entry>
+              <entry></entry>
+              <entry>der Sitzung, während einer ihrer Befehle über die Auswahl läuft: ein Cursor (<xref linkend="dev-session-slots"/>)</entry>
+            </row>
+            <row>
+              <entry>6, 7</entry>
+              <entry><constant>FROM</constant>, <constant>TO</constant></entry>
+              <entry><filename>web/terms.mjs</filename>: die Enden eines Bereichs, während seine Stichwörter hereinkommen (<xref linkend="dev-index"/>) – und der Sitzung, während einer ihrer Befehle über die Auswahl läuft: die beiden Enden der Auswahl in ihrer Reihenfolge</entry>
+            </row>
+          </tbody>
+        </tgroup>
+      </informaltable>
+      <para>Allein Fach 4 ist frei. Die Fächer 5, 6 und 7 wirken von einer
+        Seite aus frei, weil nur ein einziges Modul in
+        <filename>web/</filename> sie nennt, sind es aber nicht: Während
+        ein Befehl der Sitzung über die Auswahl läuft – das Legen oder
+        Wegnehmen einer Auszeichnung, ein Attribut von Absätzen, eine
+        Liste, das Suchen, die Auswahl als Tokens –, bewahrt der Kern in
+        5 einen Cursor und in 6 und 7 die beiden Enden der Auswahl auf und
+        leert alle drei, wenn er fertig ist (<xref
+        linkend="dev-session-slots"/>).
+        <filename>web/terms.mjs</filename> bewahrt trotzdem eine Stelle
+        in 7 auf, und das geht nur gut, weil zwischen seinem
+        <methodname>Core.keep</methodname> und seinem
+        <methodname>Core.kept</methodname> nichts einen dieser Befehle
+        vom Kern verlangt. Ein Modul, das so viel nicht versprechen kann,
+        nimmt Fach 4, benennt es an seinem Kopf als Konstante, vergisst es,
+        wenn es fertig ist, und wird in diese Tabelle eingetragen. Zwei
+        Nutzer eines Fachs scheitern erst, wenn beide in demselben Befehl
+        am Werk sind, und das zeigt kein Test des einen oder des
+        anderen.</para>
+      <para>Das letzte Argument von <methodname>Core.keep</methodname>,
+        <parameter>behind</parameter>, sagt, was aus der Stelle wird, wenn
+        genau dort Inhalt hereinkommt: Sie bleibt vor dem, was
+        hereinkam, oder geht dahinter. Die Schreibmarke wird mit dem
+        Argument aufbewahrt (was getippt wird, steht vor der
+        Schreibmarke); der Anfang eines Bereichs wird ohne das Argument
+        aufbewahrt.</para>
+    </section>
+
+    <section xml:id="dev-core-typed">
+      <title><methodname>Core.typed</methodname> und <methodname>Core.changed</methodname> zählen, wie der Parser zählt</title>
+      <para><indexterm><primary><methodname>Core.typed</methodname></primary></indexterm><indexterm><primary><methodname>Core.changed</methodname></primary></indexterm>Von einem Setzen der Seiten zum nächsten zeichnet die Sitzung auf,
+        was die Schritte getan haben (<xref linkend="dev-session"/>).
+        <methodname>Core.typed_begin</methodname> beginnt die
+        Aufzeichnung; <methodname>Core.typed</methodname> antwortet mit
+        <literal>null</literal> (nichts), mit einem Objekt
+        <literal>{ element, from, count, text }</literal>, wenn sich der
+        Text EINES zusammenhängenden Stücks der eigenen Zeichen eines
+        Elements geändert hat und sonst nichts, oder mit
+        <literal>'more'</literal>.
+        <methodname>Core.changed</methodname> antwortet auf dieselben drei
+        Weisen eine Ebene höher: <literal>{ parent, at, was, now }</literal>,
+        wenn sich der Inhalt eines einzigen Elements geändert hat; ab dem
+        Index <property>at</property> stehen dann <property>now</property>
+        Elemente, wo zuvor <property>was</property> standen.</para>
+      <para>Alle vier Zahlen der ersten Antwort und alle der zweiten sind
+        Indizes und Anzahlen, wie der Parser der Satzmaschine sie hat,
+        nicht wie JavaScript sie hat: ein Element nach seinem Index,
+        Zeichen, wie der Parser sie liefert. Das Ende einer Zeile in einer
+        Datei sind für den Parser zwei Zeichen (ein Datensatzende und ein
+        Datensatzanfang, 0x0D 0x0A im Baum); ein Absatz,
+        der über drei Zeilen geschrieben ist, hat deshalb vier eigene
+        Zeichen mehr, als sein Text auf der Seite hat. Der Editor reicht
+        die Antwort an die Satzmaschine weiter, wie sie ist
+        (<xref linkend="dev-editor-paths"/>), und darf sie nicht aus einer
+        JavaScript-Zeichenkette neu auszählen.</para>
+      <para>Beide Methoden fallen auf <literal>'more'</literal> zurück,
+        wenn die Bibliothek mit etwas antwortet, das nicht stimmen kann
+        (ein Element -1, ein Bereich, der vor seinem Elternelement
+        beginnt). Kann die Sitzung eine Änderung nicht genau angeben,
+        lautet die Antwort immer „more“, nie ist sie eine Vermutung: Der
+        Preis ist ein Gesamtsatz, eine falsche Antwort dagegen ergibt eine
+        Seite, die einen Text zeigt, den das Dokument nicht hat.
+        <filename>tests/web/keys.mjs</filename> prüft die Seiten eines
+        Editors, der diese Antworten verwendet, an denen eines Editors,
+        der es nie tut.</para>
+    </section>
+
+    <section xml:id="dev-core-xml">
+      <title>In dem, was <methodname>Core.xml</methodname> schreibt, zählen andere</title>
+      <para><indexterm><primary><methodname>Core.xml</methodname></primary></indexterm><methodname>Core.xml</methodname> schreibt das Dokumentelement (oder
+        einen beliebigen Knoten), wie der Baum es hat: nur das
+        Dokumentelement, ohne das, was in der Datei davor steht und was
+        der Editor als seinen <property>prolog</property> aufbewahrt. Es
+        ist nicht der Text einer Datei (das ist
+        <methodname>Core.file</methodname>: die Bytes, die gelesen wurden,
+        geändert, wo sich das Dokument geändert hat); es ist das, was die
+        Satzmaschine zum Setzen bekommt.</para>
+      <para>Sein Schreiber (<function>write_text</function> in
+        <filename>packages/dazy/0.1.0/dazy/Tree.scaly</filename>) macht
+        aus den zwei Zeichen eines Zeilenendes ein
+        <literal>\n</literal>, schreibt einen Wagenrücklauf, der allein
+        steht, als <literal>&amp;#13;</literal> und einen Zeilenvorschub,
+        der allein steht, als <literal>&amp;#10;</literal>, und die drei
+        Markup-Zeichen als Referenzen. Ein Offset im geschriebenen Text
+        ist also kein Offset in Einheiten: Ein Zeilenende ist ein
+        geschriebenes Zeichen und zwei Einheiten.</para>
+      <para>Zwei Leser zählen in diesem Text und versagen unbemerkt,
+        wenn sich der Schreiber ändert.
+        <methodname>Editor.source</methodname> macht aus
+        <methodname>Core.source_from</methodname> (Bytes in UTF-8) einen
+        Offset in der Zeichenkette. Und der Gang durch die Stellen, an
+        denen die Wörter eines Eintrags des Stichwortverzeichnisses
+        stehen, liest <methodname>Core.xml</methodname> mit einem eigenen
+        Scanner und zählt Einheiten, wie dieser Schreiber sie schreibt
+        (<xref linkend="dev-index"/>); seine Stellen werden am Dokument
+        geprüft, bevor an ihnen etwas getan wird, und
+        <filename>tests/web/terms.mjs</filename> tippt an ihnen.
+        Ändert sich, wie Text oder ein Element geschrieben wird, so wird
+        das in beiden nachgezogen, ebenso in
+        <methodname>Editor.targets</methodname>; diese Methode findet die
+        IDs des Dokuments mit einem regulären Ausdruck im zuletzt
+        gesetzten Text.</para>
+    </section>
+
+    <section xml:id="dev-core-one">
+      <title>Ein Dokument ist offen, und Öffnen schließt</title>
+      <para><function>dazy_open</function> schließt noch vor dem Parsen,
+        was offen war, ganz gleich, ob sich das neue Dokument öffnen
+        lässt: Ein misslungenes Öffnen lässt den Kern ohne Dokument zurück, und jede
+        Routine antwortet von da an mit -2 oder einem leeren Text. Die
+        Speicherseite der Sitzung wird als Ganzes freigegeben, also
+        überlebt kein Knoten, kein Fach und keine Regel; nur die
+        Wörterbücher bleiben. Deshalb teilt der Editor dem Kern bei jedem
+        Öffnen alles von Neuem mit
+        (<methodname>Editor.open</methodname>: die Zelle der Tabelle, den
+        bevorzugten Absatz, <methodname>Core.exact</methodname>, die
+        Sprachen, die Inseln, die Blöcke, die Namen, die ihre Zeilen
+        behalten), und ein Modul, das dem Kern eine Regel mitgeteilt hat
+        (<methodname>Core.protect</methodname>,
+        <methodname>Core.spell_apart</methodname>), teilt sie ihm erneut
+        mit, nachdem ein Dokument neu geöffnet wurde. Wird das vergessen,
+        zeigt es sich erst, wenn ein Dokument zum ersten Mal neu geladen
+        wird, zum Beispiel weil sich seine Dateien unter dem Editor
+        geändert haben.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-core-tests">
+    <title>Die Tests</title>
+    <para><indexterm><primary><filename>tests/web/probe.mjs</filename></primary></indexterm><indexterm><primary><filename>tests/web/files.mjs</filename></primary></indexterm>Jeder Test unter <filename>tests/web/</filename> geht durch
+      <classname>Core</classname>, eine fehlerhafte Methode lässt also viele
+      von ihnen fehlschlagen. Zwei sind dieser Schicht am nächsten.
+      <filename>tests/web/probe.mjs</filename> öffnet den Brief aus
+      <filename>tests/data/</filename>, lässt ihn von der Satzmaschine
+      setzen und prüft jeden Textlauf jeder Seite über die
+      Herkunftsangaben am Dokument: das Element eines Index, die Stelle
+      eines eigenen Zeichens, die Kante, die eine Stelle zeigt; dann tippt
+      er dort, wo die Seite „angeklickt“ wurde, und nimmt das Getippte
+      zurück. <filename>tests/web/files.mjs</filename> verwendet den Kern
+      allein, ohne Satzmaschine: Dokumente werden als die Dateien
+      geschrieben, aus denen sie gelesen wurden.</para>
+    <para>Beide nehmen das Verzeichnis entgegen, das
+      <filename>web/build.sh</filename> geschrieben hat; der erste
+      außerdem das Verzeichnis einer Satzmaschine
+      (<xref linkend="dev-engine"/>):</para>
+    <programlisting language="sh">web/build.sh ~/core
+node --no-warnings tests/web/probe.mjs ~/core "$DAZZLE_WEB" tests/data
+node --no-warnings tests/web/files.mjs ~/core tests/data</programlisting>
+    <para>Der erste Test endet mit einer Zeile, die sagt, was er
+      geprüft hat und was ein Tastendruck im Kern und mit seiner Seite
+      kostet:</para>
+    <screen>dazy-web: PASS (the page held against the document 5 times: 548 runs, 1348 characters at their place, 2696 edges that are their places; 217 steps of the caret through the document and back; 300 keystrokes, each 0.03 ms in the core and 4.59 ms with its page; the core's memory 12386304 bytes, the engine's 25755648)</screen>
+    <para>Was für das Paket selbst gelten muss, testet
+      <filename>tests/run.sh</filename> ohne eine Seite; eine Methode, die
+      nur über <filename>web/core.scaly</filename> erreichbar ist, hat
+      dort keinen Test – das ist das Argument dafür, diese Datei schlank
+      zu halten.</para>
+  </section>
+</chapter>

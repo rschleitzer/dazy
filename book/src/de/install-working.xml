@@ -1,0 +1,338 @@
+<chapter xml:id="install-working">
+  <title>Ein erstes Verzeichnis, und was dazy auf Ihrem Rechner vorfindet</title>
+  <para>Was das Skript installiert hat, ist vollständig: das Programm, die
+    Seite, die Satzmaschine, die Ausstattung für DocBook. Dieses Kapitel
+    führt von dort zu einem ersten Buch und sagt dann, was die Anwendung
+    auf Ihrem Rechner sucht und nicht mitbringt: Ihre eigenen
+    Einstellungen, Wörterbücher, Trennmuster und Schriften. Für ein erstes
+    Buch wird nichts davon gebraucht. Jedes wird hier einmal genannt,
+    zusammen mit dem Ort, an dem es gesucht wird; das
+    <citetitle>Benutzerhandbuch</citetitle> sagt, was der Editor damit
+    tut.</para>
+
+  <section xml:id="install-first">
+    <title>Der Befehl, und ein erstes Buch</title>
+    <para><indexterm><primary><code>PATH</code></primary></indexterm><indexterm><primary>Starten des Programms</primary></indexterm>Das Skript hat den Befehl <command>dazy</command> in
+      <filename>.dazy/bin</filename> Ihres Benutzerverzeichnisses
+      geschrieben und keine Ihrer Dateien geändert. Damit die Shell ihn
+      findet, kommt dieses Verzeichnis in den <code>PATH</code>. Unter
+      macOS und Linux geschieht das mit einer Zeile im Profil Ihrer
+      Shell; das Skript nennt sie mit ausgeschriebenem Pfad:</para>
+    <programlisting language="sh">export PATH="$HOME/.dazy/bin:$PATH"</programlisting>
+    <para>Unter Windows nennt das Skript eine Zeile für die PowerShell,
+      die <filename>%USERPROFILE%\.dazy\bin</filename> in den
+      <code>Path</code> Ihres Benutzerkontos aufnimmt; wirksam wird das
+      in neuen Terminals. Fehlt der Eintrag, wird der Befehl mit seinem
+      Pfad aufgerufen, <filename>~/.dazy/bin/dazy</filename> oder
+      <filename>%USERPROFILE%\.dazy\bin\dazy.cmd</filename>. In diesen
+      Büchern steht dafür <command>dazy</command>.</para>
+    <para><indexterm><primary>Buch, in einem leeren Verzeichnis begonnen</primary></indexterm>Von dort bis zum ersten Satz eines Buchs sind es zwei Zeilen
+      und ein Klick:</para>
+    <screen>$ <userinput>mkdir mybook</userinput>
+$ <userinput>dazy mybook</userinput>
+<computeroutput>dazy: http://127.0.0.1:52117/</computeroutput></screen>
+    <para>Das Programm gibt eine Adresse dieses Rechners aus und läuft
+      weiter; die Zahl hinter dem Doppelpunkt ist ein freier Port, den das
+      System gewählt hat. Öffnen Sie die Adresse in einem Browser. Die
+      Seite findet das Verzeichnis leer vor und bietet
+      <guibutton>begin a book here</guibutton> (hier ein Buch beginnen)
+      an. Die Schaltfläche legt eine Kopie der Ausstattung für DocBook als
+      <filename>docbook/</filename> in das Verzeichnis und erzeugt daneben
+      <filename>book.xml</filename>: ein Buch aus einem Kapitel mit
+      einem Absatz, gesetzt und zum Hineintippen bereit.
+      <keycap>Strg</keycap>+<keycap>S</keycap> speichert es (auf einem Mac
+      <keycap>Befehl</keycap>+<keycap>S</keycap>), und die Schaltfläche
+      <guibutton>PDF</guibutton> schreibt <filename>book.pdf</filename>
+      daneben. <xref linkend="outfit-copy-application"/> zeigt ein solches
+      erstes Buch Tastendruck für Tastendruck, und <xref
+      linkend="start"/> geht alles durch, was das Fenster zeigt.</para>
+    <para><indexterm><primary>Hilfe</primary></indexterm><indexterm><primary><keycap>F1</keycap></primary></indexterm>Diese Bücher sind mit installiert. Die Taste
+      <keycap>F1</keycap> oder <guibutton>help</guibutton> (Hilfe) in der
+      ersten Reihe der Seite öffnet sie in einem eigenen Tab; ausgeliefert
+      werden sie vom Programm auf Ihrem Rechner, ohne Netz (<xref
+      linkend="start-help"/>).
+      Die erste Seite der Bücher führt zu den PDFs des Release, das
+      installiert ist.</para>
+    <para>Das Programm bleibt im Terminal, bis es dort beendet wird
+      (<keycap>Strg</keycap>+<keycap>C</keycap>), und die Seite
+      funktioniert nur, solange es läuft. Es lauscht nur auf diesem
+      Rechner und antwortet keinem anderen; <xref
+      linkend="program-safety"/> sagt, was es beantwortet und worauf es
+      zugreift. Ohne Verzeichnis gestartet,
+      zeigt <command>dazy</command> die zuletzt geöffneten Verzeichnisse
+      (<xref linkend="start-switch-none"/>), und die Argumente und
+      Optionen des Befehls sind in <xref linkend="program-arguments"/>
+      aufgeführt.</para>
+    <para>In ein Verzeichnis, das schon ein Dokument enthält, muss nichts
+      installiert werden als das, was das Dokument selbst nennt: sein
+      Dokumenttyp und, falls es eines hat, ein Stylesheet. <xref
+      linkend="start-directory"/> sagt, was in einem Verzeichnis liegen
+      muss, und <xref linkend="outfit-copy"/>, wie ein Verzeichnis mit
+      einem DocBook-Dokument zu seiner Kopie der Ausstattung kommt.</para>
+  </section>
+
+  <section xml:id="install-kept">
+    <title>Was das Programm für Sie aufbewahrt</title>
+    <para><indexterm significance="preferred"><primary>Konfigurationsverzeichnis</primary></indexterm><indexterm><primary><envar>XDG_CONFIG_HOME</envar></primary></indexterm>Außerhalb der Verzeichnisse, die Sie öffnen, schreibt das
+      Programm an eine einzige Stelle: in Ihr Konfigurationsverzeichnis.
+      Das ist <filename>dazy</filename> unter
+      <envar>XDG_CONFIG_HOME</envar>, wenn diese Variable gesetzt ist;
+      sonst, unter Windows, <filename>%APPDATA%\dazy</filename>; sonst,
+      unter macOS und Linux, <filename>~/.config/dazy</filename>. Es wird
+      angelegt, sobald das Programm zum ersten Mal etwas aufzubewahren
+      hat. Hier wird das Programm einmal mit einem neuen Verzeichnis
+      gestartet und wieder beendet. Das Benutzerverzeichnis ist dabei ein
+      eigenes des Beispiels (<filename>home</filename>), und
+      <filename>/somewhere</filename> steht anstelle des Verzeichnisses,
+      in dem das Beispiel lief:</para>
+    <screen>@@wexp 27-working/1-kept.out@@</screen>
+    <variablelist>
+      <varlistentry>
+        <term><filename>directories</filename></term>
+        <listitem>
+          <para><indexterm><primary>zuletzt geöffnete Verzeichnisse</primary></indexterm>Die zuletzt geöffneten Verzeichnisse, ein Pfad je Zeile,
+            das zuletzt geöffnete zuerst, höchstens zwanzig. Die Seite
+            bietet sie an, wenn Sie zu einem anderen Verzeichnis
+            wechseln (<xref
+            linkend="start-switch"/>).</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>instance</filename></term>
+        <listitem>
+          <para>Wo das laufende Programm lauscht, und ein Geheimnis, an
+            dem es ein später von Ihnen gestartetes
+            <command>dazy</command> erkennt: So übergibt ein
+            zweiter Start sein Verzeichnis dem Programm, das schon läuft (<xref
+            linkend="program-running"/>). Nur Sie können die Datei
+            lesen.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>settings.json</filename></term>
+        <listitem>
+          <para>Ihre eigenen Einstellungen. Das Programm liest die Datei
+            und schreibt sie nie; es gibt sie nur, wenn Sie sie
+            geschrieben haben (<xref
+            linkend="install-settings"/>).</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Was ein Verzeichnis über sich selbst sagt, liegt in ihm
+      selbst, nicht im Konfigurationsverzeichnis: mit welchem
+      Dokument und welchem Stylesheet es geöffnet wird
+      (<filename>.dazy/settings.json</filename> darin) und die Wörter,
+      die Sie für richtig erklärt haben (<filename>dazy.words</filename>).
+      <xref linkend="program-files"/> führt jede Datei auf, die das
+      Programm liest und aufbewahrt. Und was sich die Seite von einem
+      Verzeichnis merkt – das zuletzt geöffnete Dokument und welche
+      Bedienfelder gezeigt werden –, merkt sich der Browser unter der
+      Adresse der Seite.</para>
+  </section>
+
+  <section xml:id="install-settings">
+    <title>Ihre eigenen Einstellungen</title>
+    <para><indexterm><primary>eigene Einstellungen</primary></indexterm><indexterm significance="preferred"><primary><filename>settings.json</filename></primary></indexterm>Wörterbücher und Trennmuster gehören zum Rechner, nicht zu
+      einem Verzeichnis, das Sie öffnen. Sie lassen sich bei jedem Start
+      nennen, mit einer Option, oder einmal, in der Datei
+      <filename>settings.json</filename> Ihres
+      Konfigurationsverzeichnisses:</para>
+    <variablelist>
+      <varlistentry>
+        <term><literal>"dictionaries"</literal></term>
+        <listitem>
+          <para>Eine Sprache und dazu der Pfad eines Wörterbuchs ohne
+            seine beiden Endungen.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>"hyphenation"</literal></term>
+        <listitem>
+          <para>Die Verzeichnisse mit Trennmustern, als Liste; oder ein
+            einzelner Pfad.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+    <para>Was eine Option beim Start nennt, geht dem vor, was die
+      Einstellungen nennen. Hier schreibt das Beispiel ein Wörterbuch mit
+      drei Wörtern und eine Datei mit einem Trennmuster, nennt beide in
+      den Einstellungen und fragt das Programm, was es dann für die Seite
+      bereithält; danach startet das Beispiel das Programm noch einmal,
+      mit einem zweiten Wörterbuch, das mit einer Option genannt
+      wird:</para>
+    <screen>@@wexp 27-working/2-settings.out@@</screen>
+    <para>Die Datei wird gelesen, wenn das Programm startet. Nach einer
+      Änderung an ihr beenden Sie das Programm und starten es neu.</para>
+  </section>
+
+  <section xml:id="install-dictionaries">
+    <title>Wörterbücher</title>
+    <para><indexterm significance="preferred"><primary>Wörterbücher</primary></indexterm><indexterm><primary>Rechtschreibung</primary></indexterm>dazy bringt kein Wörterbuch mit: Die freien Wörterbücher
+      haben eigene Lizenzen, und Sie verwenden die, die Sie haben oder
+      für Ihren Rechner holen. Der Editor liest die Wörterbücher von
+      Hunspell, je Sprache zwei Dateien gleichen Namens:
+      <filename>en_US.aff</filename>, die Regeln, und
+      <filename>en_US.dic</filename>, die Wörter. Viele Systeme haben sie
+      schon oder haben ein Paket dafür, oft unter
+      <filename>/usr/share/hunspell</filename>; die freien Büropakete
+      verwenden dieselben Dateien, und ihre Projekte stellen sie
+      bereit.</para>
+    <para>Nennen Sie ein Wörterbuch mit seiner Sprache und seinem Pfad
+      ohne die Endungen, für einen einzelnen Start</para>
+    <screen><userinput>dazy --dictionary en=/usr/share/hunspell/en_US --dictionary de=/usr/share/hunspell/de_DE mybook</userinput></screen>
+    <para>oder für jeden Start, in Ihren Einstellungen (<xref
+      linkend="install-settings"/>). Das zuerst genannte ist das
+      Wörterbuch für Text, der keine Sprache angibt. Die Dateien werden
+      dort gelesen, wo sie liegen, und nie geschrieben. Die Zeile
+      unter der Leiste der Seite sagt, welche gelesen wurden und wie
+      viele Wörter jedes hat. Ohne Wörterbuch wird nichts geprüft und
+      nichts markiert. In <xref linkend="spell"/> geht es um die
+      Rechtschreibung selbst.</para>
+  </section>
+
+  <section xml:id="install-hyphenation">
+    <title>Trennmuster</title>
+    <para><indexterm significance="preferred"><primary>Silbentrennung</primary></indexterm><indexterm><primary>Trennmusterdateien</primary><see>Silbentrennung</see></indexterm>Ein Wort, das nicht in seine Zeile passt, wird nur getrennt,
+      wenn das Stylesheet es verlangt und die Trennmuster der Sprache des
+      Wortes es erlauben. Auch Trennmuster bringt dazy nicht mit, aus
+      demselben Grund. Die Satzmaschine liest die Textdateien der
+      TeX-Sammlung hyph-utf8:
+      <filename>hyph-<replaceable>Sprache</replaceable>.pat.txt</filename>
+      oder, wenn der Text ein Land angibt,
+      <filename>hyph-<replaceable>Sprache</replaceable>-<replaceable>Land</replaceable>.pat.txt</filename>.
+      Die Namen stehen in Kleinbuchstaben. Neben jeder dieser Dateien
+      liest die Satzmaschine eine weitere, die auf
+      <filename>.hyp.txt</filename> endet und die Wörter enthält, die anders
+      getrennt werden. Legen Sie die Dateien der Sprachen, in denen Sie
+      schreiben, in ein Verzeichnis und nennen Sie dem Programm dieses Verzeichnis, für einen einzelnen
+      Start</para>
+    <screen><userinput>dazy --hyphenation ~/patterns mybook</userinput></screen>
+    <para>oder für jeden Start, in Ihren Einstellungen. Liegen zwei
+      Dateien gleichen Namens in zwei Verzeichnissen, gilt die des
+      zuerst genannten Verzeichnisses. Das Programm liefert der Seite die
+      Dateien mit diesen Namen aus und sonst nichts aus dem Verzeichnis.
+      <xref linkend="parameters-hyphenation"/> sagt, wie ein Stylesheet
+      verlangt, dass Wörter getrennt werden, und was die Satzmaschine mit
+      den Trennmustern tut; und mit dem Parameter
+      <literal>hyphenation=none</literal> in der Adresse der Seite wird
+      ein Dokument ohne sie gesetzt (<xref
+      linkend="program-address"/>).</para>
+  </section>
+
+  <section xml:id="install-fonts">
+    <title>Schriften</title>
+    <para><indexterm significance="preferred"><primary>Schriften</primary></indexterm>Die Seiten werden mit den Schriften Ihres Rechners gesetzt, und
+      das PDF bettet sie ein. Das Programm liest die Schriftdateien – es
+      schreibt nie eine – dort, wo das jeweilige System sie
+      aufbewahrt:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>System</entry>
+            <entry>Wo Schriftdateien gesucht werden</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>macOS</entry>
+            <entry><filename>/System/Library/Fonts</filename>,
+              <filename>/Library/Fonts</filename>,
+              <filename>~/Library/Fonts</filename></entry>
+          </row>
+          <row>
+            <entry>Linux</entry>
+            <entry><filename>/usr/share/fonts</filename>,
+              <filename>/usr/local/share/fonts</filename>,
+              <filename>~/.fonts</filename>,
+              <filename>~/.local/share/fonts</filename></entry>
+          </row>
+          <row>
+            <entry>Windows</entry>
+            <entry><filename>Fonts</filename> unter
+              <code>%WINDIR%</code> und
+              <filename>Microsoft\Windows\Fonts</filename> unter
+              <code>%LOCALAPPDATA%</code>, wo Schriften liegen, die für
+              ein einzelnes Benutzerkonto installiert sind</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Die Stylesheets der Ausstattung verlangen Times New Roman, Arial
+      und Courier New. Hat ein Rechner diese nicht, nimmt die
+      Satzmaschine die Liberation-Schriften, die dieselben Breiten haben,
+      und DejaVu für ein Zeichen, das den Liberation-Schriften fehlt. Ein
+      Rechner, der weder die einen noch die anderen hat, setzt mit den
+      Standardschriften eines PDF, die keine Datei haben: Die Seiten sind
+      dann andere als auf einem Rechner, der die Schriften hat, und die
+      Zeilen eines Buchs werden an anderen Stellen umbrochen.
+      Installieren Sie deshalb auf einem
+      Linux-Rechner ohne die ersten drei die Liberation-Schriften aus den
+      Paketen des Systems; so werden die Bücher eines Release gesetzt.
+      Die Zeile unter der Leiste der Seite nennt die Schriftfamilien, die
+      genommen wurden.</para>
+    <para>Zwei Optionen ändern, wo das Programm sucht:
+      <option>--fonts</option> mit einem Verzeichnis nimmt die
+      Schriftdateien dieses Verzeichnisses anstelle der des Systems, und
+      <option>--no-fonts</option> liefert keine aus:</para>
+    <screen>@@wexp 27-working/3-fonts.out@@</screen>
+    <para>Eine Schrift, die installiert wird, während die Seite offen
+      ist, wird bemerkt, wenn die Seite neu geladen wird. <xref
+      linkend="files-fonts"/> sagt, wie die Seite unter den Dateien wählt
+      und was sie nicht findet.</para>
+  </section>
+
+  <section xml:id="install-systems">
+    <title>Worin sich die Systeme unterscheiden</title>
+    <para><indexterm><primary>Systeme, worin sie sich unterscheiden</primary></indexterm>Das Programm ist unter macOS, Linux und Windows dasselbe, aus
+      einem einzigen Quelltext gebaut. Vier Dinge unterscheiden
+      sich.</para>
+    <variablelist>
+      <varlistentry>
+        <term>Nach einem Verzeichnis fragen</term>
+        <listitem>
+          <para><indexterm><primary>Dialog für ein Verzeichnis</primary></indexterm>Wenn die Seite nach einem anderen Verzeichnis fragt,
+            öffnet das Programm den systemeigenen Dialog. macOS und
+            Windows haben immer einen. Unter Linux ist es der Dialog von
+            <command>zenity</command> oder von
+            <command>kdialog</command>, wenn eines von beiden installiert
+            ist und es einen Bildschirm gibt; ohne einen solchen Dialog
+            meldet die Seite, dass dieses System keinen hat, und ein
+            Verzeichnis wird geöffnet, indem man es beim Start von
+            <command>dazy</command> nennt.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Die Namen</term>
+        <listitem>
+          <para>Unter Windows heißt das Programm
+            <filename>dazy-serve.exe</filename> und der Befehl
+            <filename>dazy.cmd</filename>, installiert unter
+            <filename>%USERPROFILE%\.dazy</filename>; das
+            Konfigurationsverzeichnis ist
+            <filename>%APPDATA%\dazy</filename>.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Pfade</term>
+        <listitem>
+          <para>Unter Windows lehnt das Programm eine Anfrage ab, deren
+            Pfad dieses System anders lesen würde, als er geschrieben
+            ist (<xref linkend="program-safety"/>). Ein Dokument ist
+            davon nicht betroffen, sondern nur, was eine Seite anfragen
+            darf.</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term>Wie lange es schon im täglichen Gebrauch ist</term>
+        <listitem>
+          <para>Unter Windows und Linux ist das Programm neu: Jedes
+            Release wird dort vom Workflow des Repositorys gebaut,
+            installiert und erprobt (<xref
+            linkend="program-install-run"/>), aber im täglichen Gebrauch
+            wie unter macOS war das Programm dort noch nicht.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </section>
+</chapter>

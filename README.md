@@ -102,7 +102,9 @@ it listens on this machine alone.
 A release also holds the editor for a web page of your own
 (`dazy-<day>-<commit>-web.zip`: the core, the modules, the engine they
 were built against, the language server for DSSSL) and The dazy Book, its
-three books as a PDF each: `-install.pdf`, `-user.pdf`, `-developer.pdf`.
+three books as a PDF each: `-install.pdf`, `-user.pdf`, `-developer.pdf`
+-- and the same three in German, Das dazy-Buch: `-install.de.pdf`,
+`-user.de.pdf`, `-developer.de.pdf`.
 
 All of this, and what follows it -- what the program keeps and reads for
 you, dictionaries, hyphenation patterns, fonts, a newer release, taking
@@ -977,13 +979,19 @@ another ID fails a test, not a click. The program hands the pages out as
 it hands out its page; no route was added, and a file `help/index.html`
 of a directory that is open is that directory's as ever. The pages of a
 set in another language lie under `page/help/<language>/` under the same
-names, `page/help/help.json` says which languages there are, and the page
-opens the handbooks in the first language the browser asks for that is
-there, in English else. THE PDFs are not in an archive: the first page of
-the handbooks of a release, and the first page of each book, lead to the
-three files that hang on that very release (`DAZY_HELP_PDFS` of the build;
-`tools/release.sh` names its own and looks for the three addresses in what
-it built), and a build that is no release names none. The engine that
+names -- the German ones under `page/help/de/` --, `page/help/help.json`
+says which languages there are, and the page opens the handbooks in the
+first language the browser asks for that is there, in English else. A
+build has them in every language the tree has the books in, or it has
+none; a set in another language may hold fewer books than the English
+one, and a place whose page that language has not opens the English
+page. THE PDFs are not in an archive: the first page of the handbooks of
+a release, and the first page of each book, lead to the files that hang
+on that very release, the pages of each language to the files of that
+language -- `-user.pdf`, and `-user.de.pdf` from the German pages
+(`DAZY_HELP_PDFS` of the build; `tools/release.sh` names its own and
+looks for the address of every book of every language in what it built),
+and a build that is no release names none. The engine that
 sets the pages is the program `DAZZLE` names, else the engine the build
 has anyway, run under node (`dazzle.wasm` with dazzle's `run.mjs`): the
 same pages, byte for byte, in 3.5 s and in 5 s for the 77 pages of today.
@@ -996,11 +1004,12 @@ index and in the stylesheet, with the pointer on the structure, from the
 bar to find with and from the page of what there is to open; the search
 of the handbooks in their tab; a browser that asks for German at a page
 that has the pages twice; a build without them. Not here: help for the
-element the caret is in, for a button or for a message of the bar; the
-handbooks in German (there is no German set yet, and where the PDFs of a
-second language hang no release says); the PDFs of a build that is no
-release; the handbooks on the pages to try dazy on (their page is the
-application's without a program, and its entry stays hidden).
+element the caret is in, for a button or for a message of the bar; a
+choice of the language in the page itself (the browser's languages
+decide, and every page of the handbooks leads to the same page in the
+other language); the PDFs of a build that is no release; the handbooks
+on the pages to try dazy on (their page is the application's without a
+program, and its entry stays hidden).
 
 A file that changes in the directory while its document is open -- another
 hand wrote it, a program did -- is noticed and taken in: when the window
@@ -1962,7 +1971,15 @@ against what was unpacked (`DAZY_APP=<directory> tests/app.sh` does that
 for any unpacked or built application, with nothing built); and, where
 `DAZZLE` names the program, the three books of The dazy Book as a PDF
 each (`book/tools/set.sh pdf`, after `book/tools/build.py --check`) -- set
-in the fonts of the machine, which the script says. Every archive carries
+in the fonts of the machine, which the script says -- and the same books
+once more for every other language the tree has a set in
+(`book/dazy-book.de.xml`: `dazy-<day>-<commit>-user.de.pdf` and its two
+fellows; the books are named in the script one by one, the languages are
+found, and a tree without a second set gives the release it gave before).
+The words of such a language are parted at the ends of lines only where
+`RELEASE_BOOK_PATTERNS` names a directory with its patterns
+(`hyph-de.pat.txt`); without it a line says that they are set with every
+word whole, as the English books always are. Every archive carries
 `VERSION` -- the commits of dazy, dazzle and pdf, the Scaly and the
 wasi-sdk it was built with -- and the licences of the four. The workflow
 `release` (`.github/workflows/release.yml`, started by hand) runs that
@@ -1972,11 +1989,14 @@ build the program for their system (Linux in a container of
 AlmaLinux 9, for its glibc); and six more, which have built nothing,
 install what was built with `install.sh` or `install.ps1` and run
 `tests/fresh.mjs` -- from the installed command to a sentence saved in a
-book, under node, with the handbooks asked for on the way: a page for
-every place the application's page leads to, and PDFs that are this
-release's. With `publish` it lays out as the release
-`<day>-<commit>` what was built AND proved so. `tools/pins` is raised by
-hand, with the tests green at the new commits.
+book, under node, with the handbooks asked for on the way, in every
+language the archive has them in: a page for every place the
+application's page leads to, and PDFs that are this release's and that
+language's. With `publish` it lays out as the release
+`<day>-<commit>` what was built AND proved so, the German books beside
+the English ones. The machine that sets the books has no patterns to part
+words by: the German PDFs of a release have every word whole.
+`tools/pins` is raised by hand, with the tests green at the new commits.
 
 A machine for one system may not be to be had (macOS runs only where it
 must: the two programs for macOS and their proofs). Such a leg fails alone
@@ -1997,8 +2017,13 @@ it has the page the others have.
 application's page without the program (`site/book/book.mjs` in the place
 of its module: no directory, nothing saved, the engine in a worker, the
 PDF handed to the browser). Every address in them is relative -- they are
-served under `/dazy/` --, and nothing answers but files. The workflow
-`pages` builds and deploys them, by hand and after a release.
+served under `/dazy/` --, and nothing answers but files. The books of a
+release are laid beside the start page where `SITE_BOOKS` names the
+directory they lie in (`dazy-user.pdf`), those in another language too
+where the release has them (`dazy-user.de.pdf`: the languages are found
+by the names of the files), and the start page says a line for each
+language. The workflow `pages` builds and deploys them, by hand and
+after a release, with the books of the newest release.
 
 ## The stylesheet beside its pages
 
@@ -3136,7 +3161,9 @@ moved to one yet.
 
 `book/` is The dazy Book, a first draft: ONE DocBook document, a set of
 three books (`dazy-book.xml`), read, set and edited with the outfit for
-DocBook it describes.
+DocBook it describes -- and beside it the same set in German, Das
+dazy-Buch (`dazy-book.de.xml`: Installation, Benutzerhandbuch,
+Entwicklerhandbuch).
 
 - **Installation** (`book-install`, chapters `install-*.xml`): what there
   is to install and where it hangs; the line that installs the
@@ -3195,9 +3222,32 @@ begins with in the place of `dazy-`, as a release's files are named
 after it. The script works at a copy -- the
 document, the chapters, the stylesheets, and the outfit laid beside them
 as a book's copy of it lies -- and writes nothing into the tree; an error
-of the engine fails it. A third argument names a language
-(`book/tools/set.sh html <out-dir> de` writes into `<out-dir>/de/`):
-there is no set but the English one yet, and the script says so.
+of the engine fails it.
+
+**In German too.** The German set is a second document at the top of
+`book/`, `dazy-book.de.xml`, with its chapters under `chapters/de/` and
+its templates under `src/de/`: the same three books, the same chapters,
+the same IDs. A third argument names the language --
+`book/tools/set.sh html <out-dir> de` writes the German pages into
+`<out-dir>/de/`, `pdf` the three German books into the same directory,
+all under the names the English files have --, and asked for a language
+there is no set in the script says so. EVERY PAGE LEADS TO THE SAME PAGE
+IN THE OTHER LANGUAGE: the names of the pages are the same, since the IDs
+are, and at the head of a page stands a link by the name the other
+language has in itself, only where that language has the page
+(`SET_ALTERNATES=no` sets pages without, byte for byte those of a tree
+with one language). Where the pages lead to PDFs, those of the German
+pages say the language before their ending (`SET_PDF_SUFFIX`:
+`dazy-user.de.pdf`), which is how a release names them. The words the
+stylesheets write -- "Kapitel", "Inhaltsverzeichnis", the quotation marks
+-- are the outfit's, by the language the set says; the listings and what a
+command printed are the English set's, taken from the same examples; and
+what a chapter takes from the stylesheets' own comments and README it
+takes in German from a file of translations beside the templates
+(`src/de/parameters.txt`, `src/de/readme.txt`), a text without one
+failing the check. `book/tools/languages.py` holds the two sets in step
+(below). What it cannot hold is the prose: a change to an English chapter
+is made in the German chapter of the same name in the same commit.
 
 The copy of the outfit the document names lies in `book/docbook/` and is
 not in the repository, since the outfit itself is:
@@ -3246,7 +3296,8 @@ needs it), or the installation script with a shell and tar, or curl, is
 skipped by name where that is not there (two commands are held against
 DocBook 5.0 and 1.79: what also works). Among them: the set itself
 opened by the editor's core and set by the engine, its three books, their
-title pages and an index for each; every hint read against a document
+title pages and an index for each, and the German set opened, set and
+counted the same way; every hint read against a document
 type; the handles and the commands through an editor under node; two
 pages in a browser; a stylesheet for DocBook with the language server and
 the document it sets; a first book made in the application itself by
@@ -3259,9 +3310,15 @@ the books of a set one by one (`--book book-user` for one): an example
 asks it about the User's Guide whenever the examples are run, and what it
 may say is lines that differ only in a sign or an ending.
 
-Not here: an author and a licence on the title pages; a German set (the
-tools take a language, and `languages.py` is written for the day its
-chapters come); the stylesheet's panel, the line about a made stylesheet
+Not here: an author and a licence on the title pages; words parted at
+the ends of lines in the German books of a release (no patterns are in a
+repository, and the machine of a release has none); the index of a German
+book measured whenever the examples are run (by hand: `python3
+tools/index.py --wrong --book book-user book/dazy-book.de.xml`), and
+what the examples ask about the text of the books -- a title page, a
+footnote, entries of an index -- asked of the German set; the pages to
+try dazy on in German (their start page is English and leads to the
+German books); the stylesheet's panel, the line about a made stylesheet
 with its button and the application's part of the outfit driven in a
 browser as examples that are run again (they were looked at by hand).
 

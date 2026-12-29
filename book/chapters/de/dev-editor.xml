@@ -1,0 +1,1387 @@
+<chapter xml:id="dev-editor">
+  <title>Der Editor ohne Bildschirm</title>
+  <para><indexterm significance="preferred"><primary><filename>web/editor.mjs</filename></primary></indexterm><indexterm><primary><classname>Editor</classname></primary></indexterm><filename>web/editor.mjs</filename> steht zwischen den beiden Bibliotheken.
+    Es hält das Dokument im Kern und die Seiten aus der Satzmaschine,
+    führt eine Schreibmarke und bietet alles, was eine Hand mit einem Text
+    tut, als Methode unter ihrem Namen an. Es zeichnet nichts und lauscht
+    auf nichts, läuft also unter node, und so wird fast alles davon
+    getestet. <xref linkend="editor-api"/> führt seine Optionen und
+    Befehle für alle auf, die es aufrufen. Dieses Kapitel ist für alle,
+    die es ändern: was es zwischen zwei Befehlen aufbewahrt, der Weg
+    eines Befehls vom Kern zu neuen Seiten, wie aus einer Stelle des
+    Dokuments eine Schreibmarke auf einer Seite wird, und die Regeln, von
+    denen die meisten aus einem Fehler gelernt wurden, den kein Test
+    unter node zeigte.</para>
+
+  <section xml:id="dev-editor-state">
+    <title>Was ein Editor aufbewahrt</title>
+    <para>Das Dokument gehört dem Kern, die Seiten gehören der
+      Satzmaschine; dem Editor gehört nur, was beide verbindet.</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Feld</entry>
+            <entry>Was es ist</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>die Fächer <constant>ANCHOR</constant> und <constant>FOCUS</constant> des Kerns</entry>
+            <entry>die Auswahl: zwei Stellen, die der Kern durch jeden Schritt mitführt (<xref linkend="dev-core-slots"/>). Der Editor hat keine Kopie davon.</entry>
+          </row>
+          <row>
+            <entry><property>bound</property></entry>
+            <entry><literal>'before'</literal> oder <literal>'after'</literal>: an welchem der beiden Zeichen neben ihrer Stelle die Schreibmarke gezeichnet wird</entry>
+          </row>
+          <row>
+            <entry><property>typing</property>, <property>column</property></entry>
+            <entry>eine Folge getippter Zeichen wird als eines zurückgenommen; das x, an das sich eine Folge von Schritten nach oben und unten hält</entry>
+          </row>
+          <row>
+            <entry><property>pending</property>, <property>waiting</property>, <property>made</property></entry>
+            <entry>Auszeichnungen, die ohne Auswahl umgeschaltet wurden, für das, was als Nächstes getippt wird (<xref linkend="dev-editor-hollow"/>)</entry>
+          </row>
+          <row>
+            <entry><property>description</property>, <property>geometry</property>, <property>text</property></entry>
+            <entry>die Seiten, wie sie zuletzt gesetzt wurden, die daraus erzeugte Geometrie und das Dokument als Text, wie es zuletzt als Ganzes gesetzt wurde</entry>
+          </row>
+          <row>
+            <entry><property>stale</property>, <property>synced</property>, <property>loose</property>, <property>changed</property></entry>
+            <entry>wie weit die Seiten hinter dem Dokument zurück sind (<xref linkend="dev-editor-paths"/>, <xref linkend="dev-editor-stale"/>)</entry>
+          </row>
+          <row>
+            <entry><property>blocks_told</property></entry>
+            <entry>was der Kern über die Elemente gesagt hat, die die Seiten als Absätze markieren (<xref linkend="dev-editor-take"/>)</entry>
+          </row>
+          <row>
+            <entry><property>settings</property>, <property>keys</property>, <property>changes</property>, <property>looked</property>, <property>whole_ms</property></entry>
+            <entry>Zähler, die Tests und die Anwendung lesen: wie oft das Dokument als Ganzes gesetzt wurde, wie oft ein Tastendruck aus den aufbewahrten Seiten, wie oft eine Änderung mit dem, was die Satzmaschine aufbewahrt hat; wie oft alle Seiten durchgesehen wurden; was der letzte Gesamtsatz gekostet hat</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Drei Felder werden von außen belegt und vom Editor aufgerufen:
+      <property>on_set</property> nach jedem Setzen (die Ansicht
+      vermerkt, dass Seiten gesetzt wurden), <property>hurry</property>
+      (die Ansicht sagt, dass ein weiterer Befehl wartet) und
+      <property>on_files</property>, wenn das Dokument eine Datei mehr
+      oder eine weniger hat
+      (<methodname>Editor.file_split</methodname>,
+      <methodname>Editor.file_join</methodname>,
+      <methodname>Editor.file_rename</methodname>, die keine Schritte des
+      Dokuments sind: Nichts nimmt sie zurück außer dem jeweils anderen
+      Befehl, und keine Seite wird gesetzt). Wer etwas unter der Nummer einer
+      Datei aufbewahrt, zählt dort neu.</para>
+    <para>Alles andere im Konstruktor sind die Griffe: was in diesen
+      Dokumenten ein Absatz, eine Auszeichnung, eine Liste, eine Tabelle,
+      ein Abschnitt heißt (<xref linkend="editor-api-make"/>). Der Editor
+      kennt kein Element beim Namen. Ein Verhalten, das eines braucht,
+      bekommt den Namen als Option.</para>
+  </section>
+
+  <section xml:id="dev-editor-command">
+    <title>Ein Befehl, vom Kern zu neuen Seiten</title>
+    <para>Jeder Befehl, der das Dokument ändert, hat dasselbe Gerüst.
+      <methodname>Editor.enter</methodname> ohne seine
+      Sonderfälle:</para>
+    <programlisting language="javascript">this.column = null;
+this.typing = false;
+await this.core.group();                           // what follows is one thing to take back
+if (!await this.core.break_paragraph()) return false;   // refused: nothing changed
+return this.#changed();                            // caret collapsed, bound 'before', pages renewed</programlisting>
+    <para><methodname>Editor.#changed</methodname> vergisst, was für das
+      nächste Zeichen umgeschaltet war, legt den Anker dorthin, wo die
+      Schreibmarke ist, und ruft <methodname>Editor.#renew</methodname>
+      auf. Diese Methode setzt die Seiten; sagt aber eine Ansicht, dass
+      ein weiterer Befehl wartet (<property>hurry</property>), vermerkt
+      sie die Seiten nur als <property>stale</property>. Ein
+      Befehl, der die Auswahl behält (eine Auszeichnung über dem
+      Ausgewählten, ein Attribut von Absätzen), ruft
+      <methodname>Editor.set</methodname> selbst auf. Eine Bewegung
+      ändert kein Dokument und setzt nichts: Sie bewegt das Fach und
+      endet in <methodname>Editor.#moved</methodname>.</para>
+    <para><indexterm><primary><methodname>Editor.set</methodname></primary></indexterm><methodname>Editor.set</methodname> hat drei Wege zu neuen Seiten;
+      mit einer Satzmaschine, die aufbewahrt
+      (<xref linkend="dev-engine-keeps"/>), werden sie in dieser
+      Reihenfolge versucht:</para>
+    <orderedlist>
+      <listitem>
+        <para><emphasis>Ein Tastendruck.</emphasis>
+          <methodname>Core.typed</methodname> meldet, dass sich ein
+          zusammenhängendes Stück Text geändert hat;
+          <methodname>Session.type</methodname> setzt es aus den
+          aufbewahrten Seiten. <property>loose</property> wird
+          wahr.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Eine Änderung.</emphasis>
+          <methodname>Core.changed</methodname> meldet, dass sich der
+          Inhalt eines Elements geändert hat; das Dokument wird in die
+          Dateien der Satzmaschine geschrieben, und
+          <methodname>Session.change</methodname> setzt es mit dem, was
+          die Satzmaschine aufbewahrt hat.</para>
+      </listitem>
+      <listitem>
+        <para><emphasis>Das ganze Dokument.</emphasis> Alles andere, und
+          alles, worauf die Satzmaschine nicht mit dem Status 0
+          geantwortet hat: <literal>'whole'</literal> oder was immer
+          sonst am Ende ihres Laufs stand
+          (<xref linkend="dev-engine-not-zero"/>).</para>
+      </listitem>
+    </orderedlist>
+    <para><indexterm><primary><methodname>Editor.#take</methodname></primary></indexterm><indexterm><primary><methodname>Editor.#placed</methodname></primary></indexterm>Mit einer solchen Satzmaschine geht die Antwort an
+      <methodname>Editor.#take</methodname>. Sind Elemente hinzugekommen
+      oder weggefallen, verschiebt diese Methode die Seiten, die die
+      Antwort nicht genannt hat. Die genannten Seiten parst sie nach
+      <property>description.pages</property>, vermerkt deren Nummern
+      in <property>changed</property> und ruft
+      <methodname>Editor.#placed</methodname> auf. Diese zweite Methode tut das
+      eine, was die Seiten nicht können: Für jedes Element, das die
+      Seiten als Absatz markieren, fragt sie den Kern, ob das Element
+      Inhalt hat (<methodname>Core.block_told</methodname>), und sagt dem
+      Kern damit zugleich, dass dieses Element einen Absatz erzeugt. Dann
+      erzeugt sie die <classname>Geometry</classname> und ruft
+      <property>on_set</property> auf. Mit einer einfachen Satzmaschine
+      wird die Beschreibung als Ganzes gelesen, und
+      <methodname>Editor.#placed</methodname> bekommt jede Seite.</para>
+    <para>Was einen Absatz erzeugt, entscheidet damit das Stylesheet; es
+      wird aus den Seiten gelernt, nicht deklariert. Die Option
+      <property>blocks</property> gibt es nur für Elemente, die ein
+      Stylesheet in einem Modus setzt und sonst nirgends; solche kann
+      die Satzmaschine nicht markieren
+      (<xref linkend="dev-geometry-lone"/>).</para>
+  </section>
+
+  <section xml:id="dev-editor-caret">
+    <title>Von einer Stelle zur Schreibmarke</title>
+    <para><indexterm><primary>Stelle, als Schreibmarke gezeigt</primary></indexterm><indexterm><primary><methodname>Editor.#shown</methodname></primary></indexterm>Die Schreibmarke ist eine Stelle des Dokuments. Wo sie gezeichnet
+      wird, liest <methodname>Editor.#shown</methodname> jedes Mal aus
+      den Seiten, wenn danach gefragt wird: Der Kern nennt das Zeichen
+      vor der Stelle und das dahinter
+      (<methodname>Core.edge</methodname>), und die Geometrie sagt, wo
+      die Kante dieses Zeichens liegt. Eine Stelle zwischen zwei Zeichen
+      hat zwei Kanten, die meist ein Punkt sind – aber nicht, wenn
+      zwischen ihnen eine Zeile umbrochen wurde, und nicht, wenn eines
+      von ihnen in keinem Textlauf gesetzt ist.
+      <property>bound</property> sagt, welche zuerst versucht wird:
+      <literal>'before'</literal> nach dem Tippen (die Schreibmarke
+      bleibt am Ende der Zeile), <literal>'after'</literal> nach einem
+      Klick auf die linke Hälfte eines Zeichens.</para>
+    <para>Ist keines der beiden Zeichen gesetzt (Leerraum, den der
+      Umbruch am Anfang eines Absatzes oder an einem Zeilenumbruch
+      weggelassen hat), geht eine Stelle als Kundschafter nach außen,
+      höchstens 64 Zeichen in jede Richtung innerhalb des Absatzes, bis
+      sie auf ein
+      Zeichen trifft, das eine Kante hat. Liegt die Stelle in einem
+      Element ohne Inhalt, ist die Antwort die Kante einer erzeugten
+      Zeile (<methodname>Geometry.empty</methodname>) oder, ohne eine
+      solche, die Marke des Elements, zurückgegeben mit
+      <literal>mark: true</literal>.</para>
+    <para><methodname>Editor.caret</methodname> macht aus dieser Kante
+      ein Rechteck. Für eine Stelle zwischen Elementen fragt die Methode
+      den Kern, was um die Stelle herum steht
+      (<methodname>Core.place_between</methodname>), und die Geometrie,
+      wo eine solche Stelle Raum hat
+      (<methodname>Geometry.gap</methodname>). Für eine erzeugte Zeile
+      einer Satzmaschine, die mit der Marke keine Höhe nennt, sucht die
+      Methode eine Zeile des nächstgelegenen
+      <emphasis>gleichartigen</emphasis> Absatzes
+      (<methodname>Editor.#like_height</methodname>: für ein Element
+      desselben Namens erzeugt, in einem Element desselben Namens, im
+      selben Fluss; höchstens 400 Zeilen und 48 Elemente werden
+      gefragt), denn die Zeile daneben kann die einer Überschrift sein.
+      Mit <property>exact</property> fügt sie <property>ink</property>
+      hinzu, die Form des Textes dort: seine Oberkante und Höhe, ob er
+      geneigt ist, ob er fett ist. Die Form hat drei Quellen, je
+      nachdem, wodurch die Stelle gezeigt wird. Zeigt ein Zeichen die
+      Stelle, ist der Textlauf dieses Zeichens die Quelle
+      (<methodname>Editor.#ink</methodname>). Liegt die Stelle in
+      einem Absatz ohne Inhalt, ist es die
+      <property>shape</property> der erzeugten Zeile, die die
+      Satzmaschine mit der Marke des Absatzes genannt hat
+      (<xref linkend="dev-geometry-made"/>). Und liegt sie in einem
+      Element, das leer in eine Zeile gelegt wurde und allein von der
+      Marke des Elements gezeigt wird, sind es die drei Zahlen, die die
+      Satzmaschine hinter einer solchen Marke nennt: die Größe, die
+      Grundlinie und <literal>how</literal>, dessen erstes Bit
+      „geneigt“ und dessen zweites „fett“ bedeutet
+      (<xref linkend="dev-engine-description"/>). Ein vierter Weg, auf
+      dem eine Stelle gezeigt werden kann, muss ebenfalls den Strich
+      der Schreibmarke nennen, sonst ist die Schreibmarke dort ein
+      Balken, so hoch wie ihre Zeile, ganz gleich, was als Nächstes
+      getippt wird; <filename>tests/web/exact.mjs</filename> fragt die
+      Schreibmarke in jedem der drei Fälle nach ihrem Strich.</para>
+    <para>Die Auswahl wird aus zwei solchen Kanten gezeichnet
+      (<methodname>Editor.#ends</methodname>,
+      <methodname>Editor.selection_boxes</methodname>). Beide Enden
+      werden mit <property>bound</property>
+      <literal>'after'</literal> gezeigt, ganz gleich, welcher Wert für
+      die Schreibmarke gilt, damit ein Ende, an dem eine Zeile umbrochen
+      wurde, am Anfang der nächsten Zeile erscheint und kein Rechteck
+      ohne Breite hinzukommt.</para>
+  </section>
+
+  <section xml:id="dev-editor-switches">
+    <title>Die Schalter der Anwendung</title>
+    <para><indexterm><primary>Schalter des Editors</primary></indexterm>Sieben Optionen des Konstruktors sind ohne Angabe ausgeschaltet
+      und kamen für die Anwendung hinzu. Jede ändert ein Verhalten und
+      lässt einen Editor ohne sie genau so, wie er war
+      (<xref linkend="dev-editor-host"/>).</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Option</entry>
+            <entry>Mit ihr</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry><property>stops</property></entry>
+            <entry>ein Schritt aus einem Absatz hinaus ruht zuerst an der Stelle zwischen den Elementen</entry>
+          </row>
+          <row>
+            <entry><property>exact</property></entry>
+            <entry>jede Stelle ist eine eigene (<xref linkend="dev-editor-exact"/>)</entry>
+          </row>
+          <row>
+            <entry><property>written</property></entry>
+            <entry>ein Klick auf das, was ein Stylesheet für ein Element ohne Zeichen geschrieben hat, wählt dieses Element aus (<xref linkend="dev-editor-written"/>)</entry>
+          </row>
+          <row>
+            <entry><property>flowed</property></entry>
+            <entry>was kopiert wird, ist so, wie die Seite es setzt: Aus einer Leerraumfolge wird ein Leerzeichen, an den Enden eines Absatzes steht keines, und aus einem Verweis wird der Text, den die Seite für ihn zeigt</entry>
+          </row>
+          <row>
+            <entry><property>carries</property>, <property>address</property></entry>
+            <entry>die Zwischenablage transportiert Code, tief- und hochgestellten Text und Links (<xref linkend="dev-editor-carries"/>)</entry>
+          </row>
+          <row>
+            <entry><property>onward</property></entry>
+            <entry>die Eingabetaste in einer Überschrift, hinter der kein Absatz stehen darf, geht weiter zur nächsten Stelle für Text</entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Zwei Dinge derselben Art sind Methoden:
+      <methodname>Editor.whole_unless_shown</methodname>
+      (<xref linkend="dev-editor-shown"/>) und
+      <methodname>Editor.land</methodname>
+      (<xref linkend="dev-editor-land"/>).
+      <filename>tests/web/walked.mjs</filename> prüft
+      <property>flowed</property>, <property>carries</property> und
+      <property>onward</property> je an einem Editor ohne den Schalter;
+      <filename>tests/web/exact.mjs</filename> sichert
+      <property>exact</property>.</para>
+  </section>
+
+  <section xml:id="dev-editor-hold">
+    <title>Was gelten muss: Befehle und Seiten</title>
+
+    <section xml:id="dev-editor-host">
+      <title>Was ein Host verwendet, bleibt, wie es ist; etwas für die Anwendung ist neu</title>
+      <para><indexterm><primary>Host, was er verwendet</primary></indexterm>Der Editor wird von Seiten eingebettet, die nicht in diesem
+        Repository liegen und von hier aus nicht getestet werden können.
+        Sie wurden für den Editor geschrieben, wie er war, und nehmen
+        einen neueren, wann sie wollen. Eine Änderung an dem, was sie
+        aufrufen, macht sie in diesem Augenblick unbrauchbar, weit weg
+        von hier. Deshalb lautet die Regel für jede Änderung
+        in <filename>web/</filename>: Was ein Host hat, behält sein
+        Verhalten, und was die Anwendung braucht, kommt als neue Option
+        hinzu, die ohne Angabe ausgeschaltet ist, als Listener, den
+        niemand belegen muss, als neue Methode oder als neues
+        Modul.</para>
+      <para>Was „ein Host hat“, führt
+        <xref linkend="host-stable"/> auf: <classname>Core</classname>,
+        die einfache <classname>Engine</classname>, die Befehle des
+        Editors, <classname>View</classname> mit
+        <property>on_change</property>, <property>on_atom</property>,
+        <property>on_misspelled</property> und
+        <methodname>View.run</methodname> sowie die Leiste aus den
+        Griffen.
+        Zwei Dinge jenseits dieser Liste werden von einbettenden Seiten
+        gelesen, obwohl das Benutzerhandbuch keines von beiden eine
+        Schnittstelle nennt: <property>geometry</property> eines Editors
+        und <property>frames</property> einer Ansicht. Ihre Gestalt
+        wiegt so schwer wie die einer Methode.</para>
+      <para>In der Praxis entscheidet das über Kleinigkeiten. Die
+        Leiste aus dem Dokumenttyp hat an
+        <filename>web/bar.mjs</filename> nichts geändert; sie steht in
+        <filename>web/elements.mjs</filename>. Ein Element allein unter
+        seinem Namen zu legen, ist Aufgabe von
+        <methodname>Editor.mark_element</methodname> und keine neue
+        Bedeutung von <methodname>Editor.toggle</methodname>.
+        <methodname>Editor.click</methodname> und
+        <methodname>Editor.atom_at</methodname> antworten wie bisher,
+        solange <property>written</property> nicht belegt ist. Ein
+        Mangel der Anwendung, der sich beheben ließe, indem man ändert,
+        was ein Befehl tut, wird stattdessen mit einem Schalter behoben,
+        und <filename>tests/web/walked.mjs</filename> und
+        <filename>tests/web/hosted.mjs</filename> bekommen eine Runde,
+        die den Editor oder die Ansicht ohne den Schalter an dem
+        prüft, was sie bisher taten
+        (<xref linkend="dev-change"/>).</para>
+    </section>
+
+    <section xml:id="dev-editor-paths">
+      <title>Ein Tastendruck wird nur aus den aufbewahrten Seiten gesetzt, solange Kern und Satzmaschine beim selben Dokument stehen</title>
+      <para><indexterm><primary><property>synced</property></primary></indexterm>Die beiden billigen Wege durch
+        <methodname>Editor.set</methodname> beschreiben einen
+        Unterschied: „Dieses Stück jenes Elements ist jetzt dieser
+        Text“. Ein Unterschied stimmt nur gegenüber einem bekannten
+        Zustand, also müssen Kern und Satzmaschine beim selben Dokument
+        stehen, wenn er genannt wird. <property>synced</property> wird
+        wahr, sobald die Seiten eines Setzens gelesen sind
+        (<methodname>Editor.#take</methodname>), und bleibt es, bis etwas
+        die beiden auseinanderbringt.
+        <methodname>Core.typed_begin</methodname> wird genau in den
+        Augenblicken aufgerufen, in denen die Satzmaschine auf den Stand
+        des Kerns kommt: nachdem ein Tastendruck gesetzt
+        wurde, nachdem eine Änderung gesetzt wurde, bevor das ganze
+        Dokument geschrieben wird.</para>
+      <para>Daraus folgen die Regeln:</para>
+      <itemizedlist>
+        <listitem>
+          <para>Ein Tastendruck geht nur dann an
+            <methodname>Session.type</methodname>, wenn die Antwort von
+            <methodname>Core.typed</methodname> ein Objekt ist: ein
+            Stück, gezählt in den Zeichen des Parsers
+            (<xref linkend="dev-core-typed"/>). Der Editor reicht
+            <property>element</property>, <property>from</property>,
+            <property>count</property> und <property>text</property>
+            weiter, wie sie sind.</para>
+        </listitem>
+        <listitem>
+          <para>Schlägt etwas fehl, wird <property>synced</property> mit
+            falsch belegt, bevor der Fehler geworfen wird, und der Gesamtsatz
+            beginnt mit <literal>this.synced = false</literal>: Solange
+            keine Seiten des Dokuments, wie es jetzt ist, gelesen
+            wurden, wird kein Tastendruck aus dem gesetzt, was die
+            Satzmaschine aufbewahrt hat.</para>
+        </listitem>
+        <listitem>
+          <para>Auch <methodname>Editor.open</methodname> belegt diese
+            Eigenschaft mit falsch. Was sonst das Dokument unter dem
+            Editor austauscht (eine neu geladene Datei), geht durch
+            <methodname>Editor.open</methodname> oder tut
+            dasselbe.</para>
+        </listitem>
+        <listitem>
+          <para>Die Datei <filename role="made">dazy-document.xml</filename>
+            wird für eine Änderung und für einen Gesamtsatz geschrieben,
+            nicht für einen Tastendruck: Nach Tastendrücken enthält sie
+            das Dokument von vorher
+            (<xref linkend="dev-engine-document"/>).</para>
+        </listitem>
+      </itemizedlist>
+      <para>Sonst entsteht die schlimmste Art von Mangel, die ein Editor
+        haben kann: eine Seite, die einen Text zeigt, den das
+        Dokument nicht enthält, und nirgends ein Fehler.
+        <filename>tests/web/keys.mjs</filename> ist dazu da, ihn zu
+        finden. Der Test gibt dieselben zufällig gezogenen Befehle einem
+        Editor, dessen Satzmaschine aufbewahrt, und einem, dessen
+        Satzmaschine alles setzt, und vergleicht nach jedem Befehl die
+        Dokumente, die Seiten, sobald sie endgültig gesetzt sind, und
+        die Schreibmarken. Eine Änderung an einem der beiden billigen
+        Wege wird als Erstes mit diesem Test geprüft.</para>
+    </section>
+
+    <section xml:id="dev-editor-emptied">
+      <title>Ein Element, das leer wird oder seinen ersten Text bekommt, ist kein einfacher Tastendruck</title>
+      <para><indexterm><primary><methodname>Editor.#emptied</methodname></primary></indexterm>Ein Tastendruck, der aus den aufbewahrten Seiten gesetzt wird,
+        setzt voraus, dass das Stylesheet aus dem neuen Text macht, was
+        es aus dem alten gemacht hat. An einer Grenze ist das falsch:
+        Aus einem Element ohne Inhalt macht ein Stylesheet etwas anderes
+        als aus einem mit Text. Die Zelle einer Tabelle bekommt ihren
+        Absatz nur so lange von der Regel ihrer Tabellenzeile, wie sie
+        Text enthält; ein Absatz, der nichts enthält, setzt überhaupt
+        keine Zeile.</para>
+      <para><methodname>Editor.#emptied</methodname> sieht sich an, was
+        <methodname>Core.typed</methodname> gemeldet hat, und antwortet
+        mit <literal>null</literal>, wenn aus einem Text ein anderer Text
+        geworden ist, oder mit <literal>{ filled, how }</literal>:</para>
+      <itemizedlist>
+        <listitem>
+          <para>Ein Element, das <emphasis>keinen Inhalt
+            mehr</emphasis> hat (<property>filled</property> falsch),
+            wird nicht an <methodname>Session.type</methodname> gegeben.
+            Es wird als Änderung innerhalb dessen gemeldet, worin es
+            liegt: <property>how</property> ist
+            <literal>{ parent, at, was: 1, now: 1 }</literal>, das
+            Element also als eines, das weggefallen und hinzugekommen
+            ist, damit die Satzmaschine das Stylesheet neu darauf
+            anwendet.</para>
+        </listitem>
+        <listitem>
+          <para>Ein Element, das <emphasis>keinen Inhalt hatte und
+            seinen ersten Text hat</emphasis> (<property>filled</property>
+            wahr), wird zuerst an <methodname>Session.type</methodname>
+            gegeben, als <literal>type(element, 0, 0, text)</literal>.
+            Hat das Stylesheet für das leere Element einen Absatz
+            erzeugt, legt die Satzmaschine den Text in diesen Absatz; so
+            ist es beim ersten Tastendruck nach der Eingabetaste am Ende
+            eines Absatzes. Hat das Stylesheet keinen erzeugt (eine
+            Zelle, der erste Absatz eines Listenpunkts), antwortet die
+            Satzmaschine mit <literal>'whole'</literal>. Nur dann wird
+            dasselbe <property>how</property> als Änderung
+            gemeldet.</para>
+        </listitem>
+      </itemizedlist>
+      <para>Auf die Reihenfolge im zweiten Fall kommt es an. Würde das
+        erste Zeichen nach jeder Eingabetaste sofort als Änderung
+        gemeldet, würde das Stylesheet jedes Mal erneut auf das
+        Elternelement des Absatzes angewandt; das kostet in einem langen
+        Buch ein Mehrfaches eines Tastendrucks. Würde es nur als
+        Tastendruck gemeldet, behielte eine Zelle die Seiten einer leeren
+        Zelle. Ein dritter Fall braucht hier keinen Code: Das erste
+        Zeichen eines Stücks, das neben anderem Inhalt leer war (vor
+        einem Element in der Zeile, mit dem ein Absatz beginnt), wird vom
+        Kern als Inhalt seines Elements gemeldet, ohne dass ein Element
+        hinzugekommen oder weggefallen wäre, und geht den Weg einer
+        Änderung.</para>
+      <para><filename>tests/web/far.mjs</filename> zählt die Seiten, die
+        die Satzmaschine für „das erste Zeichen des neuen Absatzes“ und
+        „dieses Zeichen gelöscht“ nennt;
+        <filename>tests/web/work.mjs</filename> zählt das erste Zeichen
+        eines Stücks, das leer war; und
+        <filename>docbook/tests/editor.mjs</filename> tippt in jedes
+        Element von DocBook, das Text aufnimmt, leert es und entfernt
+        es, mit beiden Satzmaschinen.</para>
+    </section>
+
+    <section xml:id="dev-editor-take">
+      <title>Was der Editor unter dem Index eines Elements hält, wird in <methodname>Editor.#take</methodname> verschoben</title>
+      <para><indexterm><primary><property>blocks_told</property></primary></indexterm><property>blocks_told</property> besteht aus fünf Sammlungen von
+        Indizes von Elementen: <property>seen</property> (auf
+        irgendeiner Seite als Absatz markiert),
+        <property>bare</property> (von diesen die ohne Inhalt),
+        <property>stood</property> (ein Absatz, in dem ein leeres
+        Element zu sehen ist, und welches), <property>moded</property>
+        und <property>lone</property>
+        (<xref linkend="dev-geometry-lone"/>). Sie werden von Setzen
+        zu Setzen aufgebaut, denn für einen Tastendruck
+        bekommt <methodname>Editor.#placed</methodname> nur die Seiten,
+        die sich geändert haben. Sie überleben also eine Änderung, bei
+        der Elemente hinzugekommen oder weggefallen sind, und
+        <methodname>Editor.#take</methodname> verschiebt als Erstes
+        jeden Index in ihnen um das <property>shift</property> der
+        Antwort und verwirft, was weggefallen ist
+        (<xref linkend="dev-geometry-shift"/>). Eine neue Sammlung des
+        Editors, die von Setzen zu Setzen unter Indizes aufbewahrt
+        wird, wird dort ergänzt.</para>
+      <para>Die Sammlungen müssen auch verlieren, was keine Seite mehr
+        markiert: ein Element, dessen Inhalt verschwunden ist, wenn das
+        Stylesheet dann keinen Absatz dafür erzeugt. Das sicher zu
+        wissen heißt, die Marken aller Seiten durchzusehen, und das sind
+        in einem Buch fünfhundert Seiten für einen Tastendruck.
+        Bevor <methodname>Editor.#take</methodname> eine Seite ersetzt,
+        sammelt die Methode deshalb, was diese Seite als Absatz markiert
+        hat (<varname>marked</varname>, mit den jetzigen Indizes), und
+        <methodname>Editor.#placed</methodname> sieht nur dann alle
+        Seiten durch, wenn eines dieser Elemente auf keiner der
+        übergebenen Seiten markiert ist. <property>looked</property>
+        zählt, wie oft das geschah;
+        <filename>tests/web/work.mjs</filename> sichert, dass der Zähler
+        bei den Befehlen des Tests auf null bleibt. Etwas Neues, das je
+        Element aufbewahrt wird und von einer Seite weggenommen werden
+        kann, braucht sein eigenes „was die geänderten Seiten vorher
+        sagten“, sonst veraltet es, oder für jeden Tastendruck wird das
+        Buch durchgesehen.</para>
+    </section>
+
+    <section xml:id="dev-editor-changed">
+      <title>Eine Seite, die sich geändert hat, ist dreimal bekannt</title>
+      <para>Mit einer Satzmaschine, die aufbewahrt, steht dieselbe
+        Tatsache an drei Stellen: die Bytes, die die Sitzung für die Seite
+        hält (<property>pages</property> der
+        <classname>Session</classname> der Satzmaschine), die geparste
+        Seite in <property>description.pages</property> (dasselbe Array
+        von Setzen zu Setzen, seine Einträge ersetzt) und ihre Nummer in
+        <property>changed</property>, der Menge der Seiten, die sich
+        geändert haben, seit der Bildschirm zuletzt nachgesehen hat, oder
+        <literal>null</literal> für alle. Die Ansicht liest
+        <property>changed</property>, um nur deren Canvas zu zeichnen,
+        und belegt es mit einer leeren Menge, wenn sie das getan hat
+        (<xref linkend="dev-view-stale"/>).</para>
+      <para>Zwei Regeln sorgen dafür, dass die drei übereinstimmen. Die
+        Seitenobjekte, die sich nicht geändert haben, müssen dieselben
+        Objekte bleiben, weil die Geometrie ihre Teile unter ihnen
+        aufbewahrt (<xref linkend="dev-geometry-parts"/>): Eine gut
+        gemeinte Kopie von <property>description.pages</property> lässt
+        jeden Tastendruck das ganze Buch kosten. Und wer außer der
+        Ansicht <property>changed</property> liest, muss es als eine
+        Angabe behandeln, die verbraucht wird: Ein zweiter Leser findet
+        eine leere Menge. <methodname>Editor.#take</methodname> belegt
+        die Eigenschaft mit <literal>null</literal>, wenn sich die Zahl der Seiten
+        geändert hat.</para>
+    </section>
+
+    <section xml:id="dev-editor-stale">
+      <title>Wer die Seiten liest, ruft zuerst <methodname>Editor.fresh</methodname> auf</title>
+      <para><indexterm><primary><methodname>Editor.fresh</methodname></primary></indexterm>Eine Ansicht mit <property>patience</property> sagt dem Editor
+        über <property>hurry</property>, dass schon ein weiterer Befehl
+        wartet; ein Befehl, der das Dokument geändert hat, lässt die
+        Seiten dann, wie sie sind, und vermerkt sie als
+        <property>stale</property>. Was getippt wird, steht sofort im
+        Dokument und mit dem nächsten Setzen auf der Seite. Die Seiten
+        können also um beliebig viele Befehle hinter dem Dokument zurück
+        sein, und jede Methode, die <property>geometry</property> oder
+        <property>description</property> liest, beginnt mit
+        <literal>await this.fresh()</literal>: ein Klick, ein Schritt
+        nach oben oder unten, die Schreibmarke, die falsch geschriebenen
+        Wörter, ein Link, das PDF.</para>
+      <para>Eine neue Methode, die die Seiten liest und das vergisst,
+        ist in jedem Test richtig, der seine Befehle abwartet, und
+        falsch für eine Hand, die schnell tippt: Sie antwortet mit der
+        Geometrie eines Dokuments, das mehrere Tastendrücke alt ist, und
+        eine Kante daraus nennt Zeichen, die sich verschoben haben.
+        <methodname>Editor.pdf</methodname> zeigt die vollständige Form:
+        zuerst frische Seiten, dann das Dokument neu geschrieben, denn
+        nach Tastendrücken enthält die Datei der Satzmaschine das
+        Dokument von vorher.</para>
+    </section>
+
+    <section xml:id="dev-editor-group">
+      <title>Ein Befehl, der das Dokument ändert, beginnt mit <methodname>Core.group</methodname></title>
+      <para>Der Verlauf besteht aus Gruppen, und eine Gruppe ist das,
+        was ein Rückgängig zurücknimmt. Ein Befehl ruft
+        <methodname>Core.group</methodname> vor seinem ersten Schritt
+        auf und nie zwischen zwei Schritten, die zusammengehören. Ein
+        Befehl aus mehreren Schritten, den das Dokument auf halbem Weg
+        ablehnt, nimmt zurück, was er ausgeführt hat
+        (<methodname>Core.undo</methodname>, wie
+        <methodname>Editor.fill</methodname> und
+        <methodname>Editor.place</methodname> es tun), und antwortet
+        mit falsch, und das Dokument ist, wie es war: Auf „ein
+        abgelehnter Befehl hat nichts geändert“ verlässt sich jeder
+        Aufrufer.</para>
+      <para>Der Aufruf hat eine zweite Pflicht, seit Plätze für das
+        angelegt werden, was als Nächstes getippt wird: Er nimmt einen
+        solchen Platz weg (<xref linkend="dev-editor-hollow"/>). Ein
+        neuer Befehl, der das Dokument ändert, ohne eine Gruppe zu
+        beginnen, lässt ein leeres Element darin liegen.</para>
+    </section>
+
+    <section xml:id="dev-editor-unset">
+      <title>Ein Stylesheet kann ein Dokument ablehnen, das die DTD annimmt</title>
+      <para><indexterm><primary><methodname>Editor.revoke</methodname></primary></indexterm><indexterm><primary><code>on_unset()</code></primary></indexterm>Der Kern führt einen Schritt aus, wenn der Dokumenttyp ihn
+        erlaubt. Das Stylesheet ist ein eigenes Programm und kann beim
+        Ergebnis anhalten: ein Link ohne das, worauf er verweist, eine
+        Liste, deren Regel ein Attribut erwartet. Dann ist das Dokument
+        gültig und lässt sich nicht setzen, und
+        <methodname>Editor.set</methodname> wirft „the engine did not
+        set ...“ (die Satzmaschine hat … nicht gesetzt) mit den
+        Meldungen der Satzmaschine
+        (<xref linkend="dev-engine-refuses"/>).</para>
+      <para>Was daraus wird, entscheidet, wer den Befehl ausführt. Eine
+        Ansicht mit einem Listener <property>on_unset</property> fängt
+        den Fehler innerhalb ihres Zugs, nimmt den Befehl mit
+        <methodname>Editor.revoke</methodname> zurück und übergibt dem
+        Listener die Meldungen (<xref linkend="dev-view-turn"/>). Ohne
+        Listener geht der Fehler an die Konsole, und die Webseite behält
+        ihre alten Seiten, obwohl das Dokument geändert ist.</para>
+      <para>Daraus ergeben sich drei Regeln:</para>
+      <itemizedlist>
+        <listitem>
+          <para>Ein solcher Befehl wird mit
+            <methodname>Editor.revoke</methodname> zurückgenommen, nicht
+            mit <methodname>Editor.undo</methodname>: Nichts von ihm
+            bleibt zum Wiederherstellen übrig (ein Wiederherstellen
+            brächte ein Dokument zurück, das sich nicht setzen lässt),
+            und die Auswahl wird auf das zurückgestellt, was sie vor dem
+            Befehl war.</para>
+        </listitem>
+        <listitem>
+          <para>Was ein Element braucht, wird erfragt,
+            <emphasis>bevor</emphasis> es hereinkommt, und in
+            <emphasis>einem</emphasis> Schritt mit ihm gelegt:
+            <methodname>Editor.mark_element</methodname> nimmt dafür
+            Attribute entgegen. Das Dokument zwischen „das Element kam
+            herein“ und „sein Attribut wurde gesetzt“ ließe sich nicht
+            setzen.</para>
+        </listitem>
+        <listitem>
+          <para>Code, der die Seiten innerhalb des Zugs einer Ansicht
+            setzt und damit rechnet, dass das Stylesheet ablehnen kann
+            (ein Stylesheet, in das neben seinen Seiten getippt wird),
+            fängt den Fehler selbst. Würde der Fehler aus dem Zug
+            hinausgeworfen, nähme er den letzten Befehl des Benutzers
+            zurück, der damit nichts zu tun hatte
+            (<xref linkend="dev-sheet"/>).</para>
+        </listitem>
+      </itemizedlist>
+    </section>
+
+    <section xml:id="dev-editor-section">
+      <title>Eine Regel des Editors prüft der Editor selbst und überlässt sie nicht dem Dokumenttyp</title>
+      <para><methodname>Editor.section</methodname> macht den Absatz
+        der Schreibmarke zur Überschrift eines neuen Abschnitts neben
+        dem, in dem er steht – es sei denn, dem alten Abschnitt bliebe
+        dann allein seine Überschrift; in diesem Fall kommt der neue in
+        den alten hinein. Eine frühere Fassung versuchte das Erste und verließ
+        sich darauf, dass der Dokumenttyp einen Abschnitt ablehnt, der
+        nur aus einem Titel besteht. Ein weniger strenger Dokumenttyp
+        lässt einen solchen zu, und der Befehl ließ einen solchen
+        Abschnitt zurück. <methodname>Editor.#heads</methodname> sieht
+        jetzt selbst nach.</para>
+      <para>Die allgemeine Regel: Ein Befehl darf die Gültigkeit dem
+        Kern überlassen, der nie einen Schritt ausführt, der sie
+        verletzt. Er darf eine Ablehnung nicht als Prüfung einer Regel
+        benutzen, die die eigene Vorstellung des Editors von einem
+        guten Dokument ist, denn der nächste Dokumenttyp lehnt anders
+        ab. Aus diesem Grund führt
+        <filename>tests/web/docbook.mjs</filename> jeden Befehl der
+        Griffe von DocBook einmal mit dem kleinen Dokumenttyp der
+        Testvorlage aus und einmal mit
+        <filename>docbook/dazy.dtd</filename>, die weit mehr
+        zulässt.</para>
+    </section>
+
+    <section xml:id="dev-editor-declined">
+      <title>Ein Befehl sagt nur dann, welcher er war, wenn der Grund des Kerns es nicht kann</title>
+      <para><property>declined</property> wird von den vier Befehlen
+        belegt, deren Ablehnung im Kern gleich lautet
+        (<literal>'item deeper'</literal>, <literal>'item out'</literal>,
+        <literal>'section deeper'</literal>,
+        <literal>'section out'</literal>), und von
+        <methodname>View.run</methodname> vor jedem Befehl geleert. Ein
+        Listener <property>on_refused</property> bekommt es als
+        <property>asked</property>. Es ist kein allgemeiner
+        Fehlerkanal: Ein Befehl, bei dem sich der Grund aus
+        <methodname>Core.refusal</methodname> des Kerns ablesen lässt,
+        lässt es unangetastet.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-editor-hold-caret">
+    <title>Was gelten muss: Stellen und die Schreibmarke</title>
+
+    <section xml:id="dev-editor-exact">
+      <title>Ein Punkt der Seite ist mehrere Stellen, und zwei Modi sagen, welche gemeint ist</title>
+      <para><indexterm><primary><property>exact</property></primary></indexterm>In „H<subscript>2</subscript>O“ steht der Punkt hinter der 2 für zwei
+        Stellen: das Ende des Tiefgestellten und die Stelle vor dem O
+        außerhalb davon. Die Seite kann sie nicht unterscheiden.</para>
+      <para>Ohne <property>exact</property> versucht der Editor es
+        nicht. Die aufbewahrte Stelle ist diejenige, an der ein Schritt
+        ankam, und der Kern tippt, „wie das Zeichen davor ist“: Bevor
+        sie tippt, legt die Sitzung die Stelle auf das Element fest,
+        das dort endet. Die Schreibmarke eines Hosts verhält
+        sich wie die einer Textverarbeitung, und fetter Text geht fett
+        weiter.</para>
+      <para>Mit dem Schalter (<methodname>Core.exact</methodname>, bei
+        jedem <methodname>Editor.open</methodname> mitgeteilt)
+        <emphasis>ist</emphasis> die aufbewahrte Stelle die gemeinte. Ein
+        Schritt, der die Auswahl nicht erweitert, ruht an jedem der Tags
+        in einer Zeile (<methodname>Core.move_resting</methodname> nennt
+        dann als das Überquerte 0xFFFA, etwas Drittes neben
+        einem Zeichen und dem 0x0A einer Grenze zwischen zwei Absätzen),
+        und <methodname>Editor.caret</methodname> nennt in
+        <property>ink</property> die Form des Textes dort, weil der
+        Punkt allein nicht mehr sagt, wo die Schreibmarke ist.</para>
+      <para>Was gelten muss: Jede Frage der Form „wäre das, was hier
+        getippt wird, in X“ (ist dieser Text fett, läge er in einem
+        Link) wird dem Kern gestellt, der die Stelle dabei genauso
+        festlegt, wie es das Tippen tun wird
+        (<methodname>Core.marked</methodname>,
+        <methodname>Core.marked_as</methodname>,
+        <methodname>Core.mark_value</methodname>). Code, der vom
+        Behälter der Schreibmarke aus nach oben geht, um sie zu
+        beantworten, ist mit <property>exact</property> richtig und ohne
+        falsch. <filename>tests/web/exact.mjs</filename> geht durch die
+        Tags einer solchen Zeile, eines nach dem anderen, prüft an jeder
+        Stelle die Form der Schreibmarke und tippt dort.</para>
+    </section>
+
+    <section xml:id="dev-editor-hollow">
+      <title>Der Platz für das, was als Nächstes getippt wird, wird im Dokument angelegt</title>
+      <para><indexterm><primary>Platz für das, was als Nächstes getippt wird</primary></indexterm><indexterm><primary><methodname>Editor.#turn</methodname></primary></indexterm>Eine Auszeichnung, die ohne Auswahl umgeschaltet wird, sagt
+        etwas über ein Zeichen, das es noch nicht gibt. Ohne
+        <property>exact</property> merkt sich der Editor die
+        Auszeichnung (<property>pending</property>) und legt sie über
+        das nächste Zeichen, sobald es getippt ist
+        (<methodname>Editor.#mark_typed</methodname>). Mit
+        <property>exact</property> genügt das nicht, weil die
+        Schreibmarke sofort zeigen soll, wie der Text gesetzt werden
+        wird. Also wird der Platz wirklich angelegt
+        (<methodname>Editor.#turn</methodname>,
+        <methodname>Editor.#make_place</methodname>): Eine
+        eingeschaltete Auszeichnung legt ihr Element leer an die Stelle
+        der Schreibmarke, die dann darin steht, oder geht in eines, das
+        genau dort beginnt oder endet; eine ausgeschaltete Auszeichnung
+        teilt ihr Element dort, wo die Schreibmarke steht. Der Kern
+        fasst alles zwischen
+        <methodname>Core.place_begin</methodname> und
+        <methodname>Core.place_end</methodname> als eines zusammen und
+        nimmt es wieder weg, als wäre es nie angelegt worden, solange nichts
+        hineingetippt wurde.</para>
+      <para>Das Dokument enthält deshalb eine Zeit lang etwas, das
+        niemand getippt hat. Fünf Regeln verhindern, dass das nach außen
+        dringt:</para>
+      <orderedlist>
+        <listitem>
+          <para><methodname>Core.group</methodname> nimmt den Platz
+            weg. Deshalb fragt <methodname>Editor.insert</methodname>
+            <methodname>Core.placed</methodname> und beginnt
+            <emphasis>keine</emphasis> Gruppe, wenn ein Platz besteht:
+            Was dort getippt wird, gehört mit dem Anlegen des Platzes
+            zusammen. Ein neuer Befehl, der den Platz behalten muss,
+            fragt dasselbe. <methodname>Core.hollow</methodname>
+            antwortet nur für ein leer gelegtes Element; ob
+            <emphasis>überhaupt</emphasis> ein Platz besteht, sagt
+            <methodname>Core.placed</methodname>.</para>
+        </listitem>
+        <listitem>
+          <para>Gleich nachdem etwas hineingetippt wurde, verbindet
+            <methodname>Core.place_typed</methodname>, was nur geteilt
+            wurde, um der Schreibmarke ihre Form zu geben, und
+            <property>made</property> wird geleert.</para>
+        </listitem>
+        <listitem>
+          <para>Geht die Schreibmarke ohne eine Änderung weg, geht auch
+            der Platz: <methodname>Editor.#away</methodname> verwirft
+            ihn und setzt die Seiten ohne ihn
+            (<xref linkend="dev-editor-away"/>).</para>
+        </listitem>
+        <listitem>
+          <para>Wer das Dokument <emphasis>schreibt</emphasis>, ruft
+            zuerst <methodname>Editor.rest</methodname> auf, damit
+            keine Datei ein leeres Element enthält
+            (<xref linkend="host-stable"/>).</para>
+        </listitem>
+        <listitem>
+          <para>Solange ein Platz besteht, ist das Zurücknehmen in der
+            Sitzung kein einfaches Rückgängig: Es verwirft den Platz
+            und vergisst, was wiederhergestellt werden könnte
+            (<xref linkend="dev-session"/>).
+            <methodname>Editor.undo</methodname> des Editors braucht
+            dafür keinen Code, aber ein Test, der tippt, eine
+            Auszeichnung umschaltet und zurücknimmt, muss damit
+            rechnen.</para>
+        </listitem>
+      </orderedlist>
+      <para><filename>tests/web/exact.mjs</filename> schaltet
+        Auszeichnungen ohne Auswahl ein und aus, tippt in den Platz,
+        verlässt ihn und nimmt alles zurück;
+        <filename>tests/web/keys.mjs</filename> hat eine Auszeichnung
+        unter seinen Befehlen.</para>
+    </section>
+
+    <section xml:id="dev-editor-made">
+      <title>Der Platz wird für jedes Umschalten neu angelegt, und seine Aufzeichnung ist <property>made</property></title>
+      <para>Mehrere Auszeichnungen, die an einer Schreibmarke
+        umgeschaltet werden, ergeben einen einzigen Platz.
+        <property>made</property> zeichnet auf, was aus- und
+        eingeschaltet wurde, seit die Schreibmarke dorthin kam
+        (<literal>{ off: [...], on: [{ id, given }] }</literal>), und
+        <methodname>Editor.#make_place</methodname> verwirft zuerst den
+        Platz, der besteht, und legt ihn dann als Ganzes neu an, von
+        dort aus, wo die Schreibmarke stand. Die Methode fügt einem
+        bestehenden Platz nichts hinzu: Ein zweites
+        <methodname>Core.place_part</methodname> auf einem solchen wird
+        abgelehnt. Dem Neuanlegen ist es auch zu verdanken, dass eine
+        zweimal umgeschaltete Auszeichnung das Dokument genau so
+        hinterlässt, wie es war. Lässt das Dokument den neuen Platz nicht zu,
+        wird der alte wieder angelegt, und die Auszeichnung fällt auf
+        <property>pending</property> zurück.</para>
+      <para>Die Aufzeichnung heißt nicht <literal>place</literal>, weil
+        <methodname>Editor.place</methodname> eine Methode ist, die
+        Hosts aufrufen (ein Element, das unter seinem Namen gelegt
+        wird). Ein Feld dieses Namens ersetzte die Methode an jeder
+        Instanz, und die Klasse war genau für die Seiten unbrauchbar,
+        die sich hier nicht testen lassen. Bevor
+        <classname>Editor</classname> oder <classname>View</classname>
+        ein Feld bekommt, wird sein Name unter den Methoden
+        gesucht.</para>
+    </section>
+
+    <section xml:id="dev-editor-away">
+      <title>Ein neuer Weg, auf dem sich die Schreibmarke bewegt, ruft <methodname>Editor.#away</methodname> auf</title>
+      <para><indexterm><primary><methodname>Editor.#away</methodname></primary></indexterm>Jede Bewegung endet in <methodname>Editor.#go</methodname>,
+        <methodname>Editor.#moved</methodname> oder einem direkten
+        Aufruf von <methodname>Editor.#away</methodname>, das
+        <property>pending</property>, <property>waiting</property> und
+        <property>made</property> leert und einen bestehenden Platz
+        verwirft. Eine Methode, die die Fächer selbst belegt
+        (<methodname>Editor.go_to</methodname>,
+        <methodname>Editor.land</methodname>,
+        <methodname>Editor.select_between</methodname>,
+        <methodname>Editor.find</methodname>), ruft es von Hand auf.
+        Eine, die das nicht tut, hinterlässt ein leeres Element im
+        Dokument an der Stelle, die die Schreibmarke verlassen hat, und
+        eine Auszeichnung, die darauf wartet, über Text gelegt zu
+        werden, der anderswo getippt wird. Befehle, die das Dokument
+        ändern, leeren <property>pending</property> und
+        <property>waiting</property> in
+        <methodname>Editor.#changed</methodname> und verlassen sich
+        darauf, dass ihr <methodname>Core.group</methodname> den Platz
+        wegnimmt.</para>
+    </section>
+
+    <section xml:id="dev-editor-kinds">
+      <title>Zwei Auszeichnungen können ein Element sein, und dann ist eine Auszeichnung eine Art davon</title>
+      <para><indexterm><primary>Auszeichnungen, die ein Element sind</primary></indexterm>In DocBook ist kursiv ein <tag>emphasis</tag> und fett ein
+        <tag>emphasis</tag> mit einem
+        <tag class="attribute">role</tag>. Die Griffe sagen das
+        (<literal>{ element, attribute, values }</literal>), und der
+        Konstruktor sortiert sie: <property>told</property> enthält die
+        Auszeichnungen, die an einem Attribut festgemacht werden,
+        <property>apart</property> die Elemente, die solche
+        Auszeichnungen haben, und <property>marks</property> stellt die
+        einfache Auszeichnung eines Elements hinter die, die an einem
+        Attribut festgemacht werden.
+        <methodname>Editor.#kind</methodname> antwortet mit dem, was
+        einen Griff von den anderen seines Elements unterscheidet: ein
+        Attribut mit den Werten, die es zu dieser Auszeichnung machen,
+        ein Attribut ohne Werte für die Auszeichnung, für die das Element
+        <emphasis>ohne</emphasis> dieses Attribut steht, oder
+        <literal>null</literal> für eine Auszeichnung, die ihr Element
+        für sich allein hat.</para>
+      <para>Alles, was nach einer Auszeichnung fragt oder eine legt,
+        geht durch <methodname>Editor.#has</methodname> und
+        <methodname>Editor.#put</methodname>, die die Methoden des
+        Kerns für Arten aufrufen
+        (<methodname>Core.marked_as</methodname>,
+        <methodname>Core.mark_as</methodname>), wenn es eine Art gibt.
+        Code, der allein den Namen des Elements vergleicht, hält fett
+        für kursiv; dieselbe Regel bindet alles, was in der Sitzung
+        Auszeichnungen durchläuft (<xref linkend="dev-session"/>). Drei
+        Einzelheiten gehören dem Editor:</para>
+      <itemizedlist>
+        <listitem>
+          <para>Wenn beide Auszeichnungen denselben Text überdecken,
+            liegt das Element ohne das Attribut außen.
+            <methodname>Editor.#make_place</methodname> ordnet, was es
+            legt, genauso wie
+            <methodname>Core.mark_as</methodname> des Kerns; eine
+            dritte Stelle im Code, die Auszeichnungen legt, hält die
+            Reihenfolge ein, sonst unterscheiden sich Dateien
+            grundlos.</para>
+        </listitem>
+        <listitem>
+          <para>Zwei <emphasis>Griffe</emphasis> können dieselbe
+            Auszeichnung sein (<literal>sub</literal> aus den Hinweisen
+            und <literal>subscript</literal> aus einer Liste zur
+            Auswahl). <methodname>Editor.#marks_typed</methodname>
+            fragt jedes Element und jede Art einmal; als noch zweimal
+            gefragt wurde, nahm der zweite Griff wieder weg, was der
+            erste gelegt hatte.
+            <methodname>Editor.#mark_of</methodname> nennt den letzten solchen Griff und mit
+            <property>carries</property> den ersten, und das ist der,
+            für den die Zwischenablage einen Namen hat.</para>
+        </listitem>
+        <listitem>
+          <para>Ein Element allein unter seinem Namen ist ein Griff,
+            der mit <literal>=</literal> beginnt, und kommt nie in
+            <property>marks</property>. Die Zwischenablage dreht diese
+            Zuordnung um, um zu sagen, wie ein Element heißt
+            (<methodname>Editor.copy_rich</methodname>), und ein Name
+            darin würde als Auszeichnung hinausgetragen.</para>
+        </listitem>
+      </itemizedlist>
+      <para><filename>tests/web/docbook.mjs</filename> legt
+        Auszeichnungen in Auszeichnungen und Auszeichnungen, die an
+        einem Attribut festgemacht werden;
+        <filename>tests/web/names.mjs</filename> legt unter seinem Namen
+        ein Element, in dem die Griffe zwei Auszeichnungen sehen.</para>
+    </section>
+
+    <section xml:id="dev-editor-between">
+      <title>Die Schreibmarke kann zwischen Elementen stehen, und „der Absatz der Schreibmarke“ fragt das zuerst</title>
+      <para><indexterm><primary>Schreibmarke zwischen Elementen</primary></indexterm>Eine Stelle in einem Element, das keinen Text aufnimmt (vor dem
+        ersten Absatz eines Abschnitts, zwischen zwei Listenpunkten),
+        ist eine Stelle für die Schreibmarke:
+        <methodname>Editor.leave</methodname> und
+        <methodname>Editor.go_between</methodname> bringen sie dorthin,
+        <methodname>Core.step_between</methodname> bewegt sie über ein
+        Tag oder ein Element, und
+        <methodname>Editor.between</methodname> sagt, wo sie
+        ist.</para>
+      <para>Die Falle ist <methodname>Core.block_of</methodname>. Ein
+        Stylesheet kann in der Regel eines Abschnitts einen Absatz
+        erzeugen (für seine Nummer), und die Satzmaschine nennt den
+        Abschnitt dann als ein Element, für das ein Absatz erzeugt
+        wurde. „Der Absatz, in dem der Behälter der Schreibmarke liegt“
+        kann also der ganze Abschnitt sein, oder das Kapitel, oder das
+        Buch. Eine Methode, die „den Absatz der Schreibmarke“ las, ohne
+        zuerst zu fragen, ob die Schreibmarke zwischen Elementen steht,
+        las für jeden Schritt das ganze Buch in das Textfeld der
+        Ansicht, 90 Millisekunden jedes Mal.
+        <methodname>Editor.reading</methodname>,
+        <methodname>Editor.select</methodname> und
+        <methodname>Editor.standing</methodname> beginnen mit</para>
+      <programlisting language="javascript">const block = await this.core.between(focus.holder) ? -1 : await this.core.block_of(focus.holder);</programlisting>
+      <para>und eine neue Methode, die den Absatz der Schreibmarke
+        braucht, tut das auch. Ein neuer Befehl, der die Schreibmarke
+        bewegt oder das Dokument ändert, wird außerdem gefragt, was er
+        an einer solchen Stelle tut:
+        <filename>tests/web/docbook.mjs</filename> geht dort jeden
+        Befehl durch, und <filename>tests/web/keys.mjs</filename> zieht
+        unter seinen Tastendrücken auch solche Stellen („out of an element or
+        over one“, aus einem Element hinaus oder über eines
+        hinweg).</para>
+      <para>Die Stellen, die sich einen Weißraum auf der Seite teilen,
+        werden nur deshalb in der Dokumentreihenfolge gezeigt, weil die
+        Anzahlen der Tags (<property>tags_before</property>,
+        <property>tags_behind</property> von
+        <methodname>Core.place_between</methodname>) bis zum Nächsten
+        reichen, das die Seite <emphasis>zeigt</emphasis>; die Sitzung
+        zählt sie, ohne zu durchlaufen, was der Behälter enthält
+        (<xref linkend="dev-session"/>).</para>
+    </section>
+
+    <section xml:id="dev-editor-white">
+      <title>Eine Leerraumfolge ist ein Schritt, und 0x0A ist zweierlei</title>
+      <para>Ein von Hand geschriebener Absatz ist in seiner Datei in
+        Zeilen umbrochen und eingerückt. Im Baum sind das ein
+        Zeilenende, zwei Einheiten (0x0D 0x0A), und Leerzeichen; auf
+        der Seite ist es ein Leerzeichen.
+        <methodname>Editor.#step_on</methodname> überquert deshalb eine
+        ganze Leerraumfolge in einem Schritt der Schreibmarke und
+        löscht sie als eines;
+        <methodname>Editor.#out_of_white</methodname> bringt eine
+        Schreibmarke, die ein Klick in eine solche Folge gestellt hat,
+        an deren Ende. In Text, der seine Zeilen behält
+        (<property>verbatim</property>), gelten nur die zwei Einheiten
+        eines Zeilenendes als eines.</para>
+      <para><methodname>Core.move</methodname> antwortet mit dem, was
+        der Schritt überquert hat, und 0x0A ist seine Antwort für zwei
+        verschiedene Dinge: die Grenze zwischen zwei Absätzen, an der
+        kein Zeichen überquert wurde, und das zweite Zeichen eines
+        Zeilenendes innerhalb eines Absatzes. Unterschieden werden sie
+        am Absatz: <methodname>Core.block_of</methodname> nennt für den
+        Behälter vor dem Schritt und für den danach bei einem Zeilenende
+        dasselbe Element, bei einer Grenze ein anderes. Genau das fragt
+        <methodname>Editor.#step_on</methodname>, bevor es durch eine
+        Folge weitergeht. Code, der <property>crossed</property> liest
+        und für den es darauf ankommt, welches von beiden es war, muss
+        dasselbe fragen; Code, der nur wissen will, ob der Schritt den
+        Absatz verlassen hat, vergleicht die Blöcke und sieht
+        <property>crossed</property> gar nicht an.</para>
+      <para><indexterm><primary><methodname>Editor.#left</methodname></primary></indexterm><indexterm><primary>Zeilenenden</primary><secondary>und die Rücktaste hinter einem</secondary></indexterm><methodname>Editor.erase</methodname> ist ein solcher Leser. Die
+        Rücktaste am Anfang eines Listenpunkts nimmt den Listenpunkt
+        aus seiner Liste, am Anfang einer Überschrift verschwindet ihr
+        Abschnitt, am Anfang eines Begriffs sein Eintrag; und „der
+        Anfang“ wird an einem Schritt zurück erkannt, der 0x0A
+        überquert hat. Ein Schritt zurück über ein Zeilenende, hinter
+        dem nichts steht – die letzte Zeile eines Absatzes in einer
+        Datei, die nicht eingerückt ist, oder ein Zeilenende
+        unmittelbar vor einem Element in der Zeile –, meldet dieselbe
+        Zahl. Als nur sie gelesen wurde, nahm die Rücktaste den
+        Listenpunkt aus seiner Liste, obwohl ein Zeilenende
+        verschwinden sollte. Deshalb fragt der Editor zuerst
+        <methodname>Editor.#left</methodname>: Der Schritt hat den
+        Absatz nur dann verlassen, wenn der Absatz der Stelle, von der
+        er kam, nicht zu dem gehört, worin die Schreibmarke jetzt
+        steht. Der Editor geht dafür nach oben, statt zwei Blöcke zu
+        vergleichen, weil es den Schritt gibt, der
+        <emphasis>in</emphasis> einen Absatz innerhalb des Absatzes
+        hineingeht, den einer Fußnote: Dort unterscheiden sich die
+        beiden Blöcke, und nichts wurde verlassen. Das sichert
+        <filename>tests/web/docbook.mjs</filename>, das ein Zeilenende
+        in den ersten Absatz eines Listenpunkts, in eine Überschrift
+        und in einen Begriff einsetzt, es mit der Rücktaste wegnimmt
+        und dann die Taste am Anfang drückt.</para>
+      <para>Das Suchen von Text hat dasselbe Problem von der anderen
+        Seite: Ein Leerzeichen des gesuchten Textes steht für eine
+        Leerraumfolge des Dokuments. Das ist Sache des Kerns
+        (<methodname>Core.find</methodname>,
+        <methodname>Core.found_is</methodname>,
+        <xref linkend="dev-session"/>), und
+        <methodname>Editor.replace</methodname> fragt den Kern, ob das
+        Ausgewählte der gesuchte Text ist. Früher verglich die Methode
+        zwei Zeichenketten und fand über ein Zeilenende hinweg nie eine
+        Fundstelle.</para>
+    </section>
+
+    <section xml:id="dev-editor-flow">
+      <title>Über Flüsse hinweg sagt das Dokument, welche von zwei Stellen zuerst kommt</title>
+      <para>Wenn Fußnoten am Fuß ihrer Seiten stehen, ist die
+        Reihenfolge der Zeilen nicht die des Dokuments
+        (<xref linkend="dev-geometry-flows"/>). Der Anteil des Editors
+        daran:</para>
+      <itemizedlist>
+        <listitem>
+          <para><methodname>Editor.#flow</methodname> nennt den Fluss
+            eines Knotens. Die Methode geht dafür im
+            <emphasis>Dokument</emphasis> die Elternknoten hinauf und
+            richtet sich nicht nach einer Zeile: Auch ein Element ohne
+            Zeile ist in einem Fluss.</para>
+        </listitem>
+        <listitem>
+          <para><methodname>Editor.#shown</methodname> zeigt eine Stelle
+            durch ein Zeichen ihres eigenen Flusses. Eine Kante eines
+            anderen Flusses ist nur der letzte Ausweg: Ohne diese Regel
+            wurde die Stelle hinter einer Fußnote hinter dem letzten Zeichen
+            der Fußnote gezeigt, am Fuß der Seite.</para>
+        </listitem>
+        <listitem>
+          <para><methodname>Editor.#ends</methodname> ordnet die beiden
+            Enden einer Auswahl nur innerhalb eines Flusses nach Zeile
+            und x; über Flüsse hinweg fragt es
+            <methodname>Editor.#behind_note</methodname> (für eine Stelle
+            des Textes und eine Fußnote) oder vergleicht die Elemente
+            der beiden Fußnoten. <methodname>Editor.#boxes</methodname>
+            ist für zwei Kanten eines Flusses da und geht mit
+            <methodname>Geometry.line_on</methodname> weiter;
+            <methodname>Editor.selection_boxes</methodname> fügt die
+            Stücke zusammen.</para>
+        </listitem>
+        <listitem>
+          <para>„Das Ende des Dokuments“
+            (<methodname>Editor.#edge</methodname>) ist das Ende seines
+            Textes, nicht die letzte Zeile der letzten Seite, denn diese
+            kann zu einer Fußnote gehören.</para>
+        </listitem>
+      </itemizedlist>
+      <para>Nicht erledigt, aber bekannt:
+        <methodname>Editor.reading</methodname> eines Absatzes, der
+        eine Fußnote aufruft, enthält den Text der Fußnote an der
+        Stelle, an der sie aufgerufen wird. Und wird ein Befehl, der
+        eine Fußnote hereingeholt hat, zurückgenommen und
+        wiederhergestellt, bleibt die Schreibmarke in der Zeile, die die
+        Fußnote aufruft, während der Text am Fuß zurückkommt.
+        <filename>tests/web/notes.mjs</filename> klickt in jede
+        Fußnote, geht Schritt für Schritt durch das Dokument und zurück
+        und wählt über eine Fußnote hinweg, in eine hinein und aus
+        einer heraus aus, einmal so, wie ein Host den Editor hat, und
+        einmal mit <property>exact</property>.</para>
+    </section>
+
+    <section xml:id="dev-editor-shown">
+      <title>Was nur so lange ein Ganzes ist, wie die Seiten nichts davon zeigen</title>
+      <para><indexterm><primary><methodname>Editor.whole_unless_shown</methodname></primary></indexterm><indexterm><primary><methodname>Editor.shows</methodname></primary></indexterm>Das Stylesheet lässt ein Stichwort dort aus, wo es steht, und
+        dann muss das Stichwort als Ganzes kommen und gehen: Keine
+        Stelle darin ist auf der Seite. Mit einem Schalter des Stylesheets zeigt
+        sich dasselbe Stichwort in seiner Zeile, und dann will eine
+        Hand hineinklicken.
+        <methodname>Editor.whole_unless_shown</methodname> nimmt Namen
+        entgegen, fragt <methodname>Editor.shows</methodname> für jeden
+        und teilt es dem Kern mit
+        (<methodname>Core.protect_as</methodname>: atomar oder keine
+        Regel). Die Anwendung ruft die Methode jedes Mal auf, wenn die Seiten
+        gesetzt wurden (<xref linkend="dev-app-page"/>).</para>
+      <para>Was darin gelten muss:</para>
+      <orderedlist>
+        <listitem>
+          <para><emphasis>„Gezeigt“ wird an den Marken dessen erfragt,
+            was im Element liegt, nie an Textläufen allein.</emphasis>
+            Ein Stichwortverzeichnis hinten im Buch setzt die Teile
+            jedes Stichworts in einem Modus, was ihnen Textläufe gibt,
+            aber keine Marke. Als noch nach Textläufen gefragt wurde,
+            waren in jedem Buch mit einem Stichwortverzeichnis die
+            Stichwörter offen, und ein Schritt durch einen Absatz führte
+            ans Ende des Buchs. Ein Element ohne Kindelemente wird durch einen Textlauf
+            seines eigenen Textes gezeigt, der in keinem Modus steht
+            und in keiner Zeile, die noch einmal gesetzt wurde; eines
+            ohne Inhalt durch Text des Stylesheets dort, wo es beginnt
+            (<methodname>Geometry.made</methodname>), es sei denn, am
+            selben x beginnt dahinter ein Element, für das der Text
+            stehen könnte.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>Eine Schutzregel wird geändert, nicht
+            hinzugefügt.</emphasis> <methodname>Core.protect</methodname>
+            hängt eine Regel an, und die erste, auf die ein Element
+            trifft, ist seine Regel; eine einmal gelegte Regel ließ
+            sich also nicht wegnehmen.
+            <methodname>Core.protect_as</methodname> ändert die Regel
+            genau dieses Namens.
+            <methodname>Core.protect</methodname> eines Hosts ist, wie
+            es war.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>Es gilt je Name und wird neu erfragt, wenn
+            sich die Seiten geändert haben.</emphasis> Das erste Stichwort
+            eines Buchs ist ein Ganzes, bis die Seiten mit ihm gesetzt
+            wurden.</para>
+        </listitem>
+        <listitem>
+          <para><emphasis>Die Namen werden in
+            <property>parting</property> vermerkt</emphasis> und der
+            Rechtschreibung als Elemente genannt, die Wörter teilen
+            (<methodname>Core.spell_apart</methodname>, erneut bei
+            jedem <methodname>Editor.open</methodname>): Wird ein
+            Stichwort gezeigt, steht es in seiner Zeile ohne Leerraum
+            davor, und das Wort davor und das erste Wort des Stichworts
+            wären ein Wort.
+            <methodname>Editor.go_to</methodname> zu einem solchen
+            Element stellt die Schreibmarke dahinter, solange es ein
+            Ganzes ist, weil nichts es als ausgewählt zeigen
+            würde.</para>
+        </listitem>
+      </orderedlist>
+      <para>Mit Absicht gilt das nicht allgemein für alles Atomare:
+        Eine Gleichung zeigt den Text dessen, was sie enthält, und
+        bleibt ein Ganzes.
+        <filename>tests/web/shown.mjs</filename> prüft ein
+        ausgelassenes Stichwort (ein Ganzes, obwohl ein
+        Stichwortverzeichnis seine Teile setzt), dasselbe Stichwort
+        gezeigt (ein Klick stellt die Schreibmarke hinein), eines ohne
+        Inhalt und einen Verweis, der ein Ganzes bleibt.</para>
+    </section>
+
+    <section xml:id="dev-editor-land">
+      <title>Eine Stelle hinter dem, was die Seiten auslassen, wird durch das gezeigt, was dort steht</title>
+      <para><indexterm><primary><methodname>Editor.land</methodname></primary></indexterm>Die Stelle unmittelbar hinter einem Stichwort hat als „das
+        Zeichen davor“ das letzte Zeichen des Stichworts, und der
+        einzige Ort, den die Seiten für dieses Zeichen haben, ist das
+        Stichwortverzeichnis hinten im Buch. Eine Schreibmarke, die
+        hinter ein Stichwort gestellt wurde, wurde also im
+        Stichwortverzeichnis gezeichnet.</para>
+      <para>Zweierlei verhindert das, beides nur, wenn
+        <methodname>Editor.whole_unless_shown</methodname> Namen
+        genannt wurden; der Editor eines Hosts ist also, wie er war.
+        <methodname>Editor.#shown</methodname> übergeht eine Kante,
+        deren Element in einem solchen Ganzen liegt
+        (<methodname>Editor.#unseen</methodname>), und nimmt das
+        Zeichen auf der anderen Seite.
+        Und mit <methodname>Editor.land</methodname> wird die
+        Schreibmarke <emphasis>zu</emphasis> einem solchen Element
+        gebracht, durch einen Link oder durch eine Liste, die es nennt:
+        hinter das Stichwort und die gleichartigen, die unmittelbar
+        folgen; davor, wenn es seinen Absatz beendet; an den Anfang
+        des nächsten Absatzes, wenn es zwischen zweien steht. Was sonst
+        die Schreibmarke zu einem Element bringt, das ausgelassen sein
+        kann, geht durch <methodname>Editor.land</methodname>, nicht
+        durch <methodname>Editor.go_to</methodname>; das Bedienfeld des
+        Stichwortverzeichnisses findet ein Stichwort von dort aus
+        wieder, wohin diese Methode die Schreibmarke gestellt hat
+        (<xref linkend="dev-index"/>).</para>
+      <para><filename>tests/web/links.mjs</filename> folgt einem Link in
+        einer Zeile eines Stichwortverzeichnisses dorthin, wo sein
+        Stichwort steht: hinter ein Stichwort, das die Seiten
+        auslassen, und in eines hinein, das sie zeigen.</para>
+    </section>
+
+    <section xml:id="dev-editor-written">
+      <title>Ein Klick auf das, was ein Stylesheet geschrieben hat, hängt an einem Schalter</title>
+      <para>Ein Verweis hat kein eigenes Zeichen; die Seite zeigt eine
+        Nummer oder einen Titel, den das Stylesheet geschrieben hat.
+        Mit <property>written</property> sehen
+        <methodname>Editor.click</methodname> und
+        <methodname>Editor.atom_at</methodname> zuerst nach, ob der
+        Punkt in solchem Text eines Elements liegt, das als Ganzes geht
+        (<methodname>Geometry.made_at</methodname>), und wählen das
+        Element aus. Das hängt an einem Schalter, weil beide Methoden zu
+        dem gehören, was ein Host aufruft, und ein Klick dort bei einem
+        Host schon immer eine Stelle neben dem Element ergab.</para>
+    </section>
+
+    <section xml:id="dev-editor-links">
+      <title>Ein Link wird an den Typen des Dokumenttyps und am Namensraum von XLink erkannt, nie an einem Namen</title>
+      <para><indexterm><primary><methodname>Editor.leads_at</methodname></primary></indexterm><methodname>Editor.leads_at</methodname> sagt, wohin ein Punkt
+        einer Seite führt: über einen Link, den das Stylesheet dort
+        erzeugt hat, und wenn es keinen erzeugt hat, über das Dokument.
+        Der Anteil des Dokuments nennt kein Element und kein Attribut.
+        Er liest den deklarierten Typ eines Attributs (IDREF und
+        IDREFS: <property>refers</property> von
+        <methodname>Core.declared</methodname>), ein Attribut
+        <literal>href</literal>, dessen Präfix für den Namensraum von
+        XLink steht (im Dokument oder vom Dokumenttyp fest vorgegeben:
+        <methodname>Core.declared_value</methodname>), und eine Adresse
+        an ihrem Muster im Text. Ist etwas nur durch die Bedeutung in
+        einem einzelnen Dokumenttyp ein Link, haben das die Griffe
+        dieses Dokumenttyps zu sagen, nicht der Editor. Ein Name, der hier
+        geschrieben steht, funktioniert für DocBook und bricht das
+        Versprechen, dass der Editor jedem Dokumenttyp dient.</para>
+      <para>Führt ein Link zu einem Element, geht die Schreibmarke an
+        die erste Stelle für Text darin
+        (<methodname>Editor.follow</methodname> fragt die Geometrie
+        nach dem Link an einem Punkt und ruft
+        <methodname>Editor.go_into</methodname> auf, das sich nach
+        <methodname>Core.first_for_text</methodname> richtet: was laut
+        Deklaration des Dokumenttyps Text aufnimmt, wieder kein Name).
+        <methodname>Editor.go_to</methodname> selbst blieb, wie es
+        ist, und geht an den eigenen Anfang des Elements: Die Methode
+        wird von den Zeilen eines Bedienfelds für die Struktur und von
+        Hosts aufgerufen.</para>
+    </section>
+
+    <section xml:id="dev-editor-carries">
+      <title>Die Stücke einer Adresse kommen als ein Element herein</title>
+      <para>Mit <property>carries</property> wird der Text eines Links,
+        der aus der Zwischenablage eingefügt wird, zu dem Element, das
+        der Dokumenttyp für eine Adresse hat. Seine Stücke kommen eines
+        nach dem anderen an, jedes mit eigenen Auszeichnungen, und das
+        Element über jedes Stück zu legen, würde aus einem Link drei
+        machen. Deshalb wird die Stelle vor dem ersten Stück im Fach
+        <constant>LINK</constant> aufbewahrt, die Stücke werden getippt
+        und ausgezeichnet, und wenn das letzte hereingekommen ist, wird
+        das Element von dieser Stelle bis zur Schreibmarke gelegt
+        (<methodname>Editor.#linked</methodname>), nachdem beide Enden
+        zuerst aus den Auszeichnungen herausgenommen wurden, in denen
+        sie gelandet waren.</para>
+      <para>Auf das Fach kommt es an: „die Schreibmarke minus die Zahl
+        der getippten Zeichen“ ist keine Stelle mehr, sobald eine
+        Auszeichnung über das Getippte gelegt wurde, und ein Link mit
+        Fettem darin begann einige Zeichen zu früh. Das geschieht nur
+        mit <property>exact</property>, weil ohne den Schalter das, was
+        hinter einem Link getippt wird, in ihn hineingetippt wird.
+        <filename>tests/web/walked.mjs</filename> fügt den Text eines
+        Links mit einer Auszeichnung, mit zweien und neben einem anderen
+        Link ein.</para>
+    </section>
+    <section xml:id="dev-editor-flowed-twice">
+      <title>Was so kopiert wird, wie die Seite es setzt, steht an zwei Stellen, einmal für den Text und einmal für das HTML</title>
+      <para><indexterm><primary><methodname>Editor.copy_rich</methodname></primary></indexterm><indexterm><primary>Kopieren, wie die Seite es setzt</primary></indexterm>Mit
+        <property>flowed</property> wird ein Absatz so kopiert, wie die
+        Seite ihn setzt: Aus einer Leerraumfolge der Datei wird ein
+        Leerzeichen, an den Enden eines Absatzes steht keines, und
+        Text, der seine Zeilen behält, behält sie. Diese Regel steht an
+        zwei Stellen, die einander nicht aufrufen. Der Text einer Kopie
+        ist Sache des Kerns: <methodname>Session.selected</methodname>
+        zieht die Folgen zusammen, sobald das mit
+        <methodname>Session.be_flowed</methodname> mitgeteilt wurde
+        (<xref linkend="dev-session-flowed"/>). Das HTML ist Sache des
+        Editors: <methodname>Editor.copy_rich</methodname> baut seine
+        Absätze aus <methodname>Core.selected_tokens</methodname>,
+        deren Texte so sind, wie die Datei sie hat, und zieht sie
+        selbst zusammen, Stück für Stück, wobei es die Absätze eines
+        Elements in <property>verbatim</property> übergeht. Ein
+        Element, das als Ganzes geht und keinen Text hat, steht auf
+        dieselbe Weise an zwei Stellen: Im Text ist es ein Zeichen, das
+        <methodname>Editor.copy</methodname> mit dem füllt, was die
+        Seite dafür zeigt (<methodname>Geometry.written</methodname>),
+        in den Tokens ein Element, das endet, wo es begann, und dort
+        legt <methodname>Editor.copy_rich</methodname> denselben Text
+        hinein.</para>
+      <para>Eine Änderung an dem, was „wie die Seite es setzt“
+        bedeutet – ein weiteres Zeichen, das als Leerraum zählt, eine
+        andere Regel für eine Zeile, die von Hand umbrochen wurde, eine
+        weitere Art von Element, das seine Zeilen behält –, wird
+        deshalb an beiden Stellen gemacht. Wird sie nur an einer
+        gemacht, unterscheidet sich ein Absatz, der in eine
+        Textverarbeitung eingefügt wird,
+        von demselben Absatz, der in ein Feld für reinen Text eingefügt
+        wird, und jeder der beiden sieht für sich richtig aus.
+        <filename>tests/web/walked.mjs</filename> prüft beide für einen
+        Absatz aneinander: Sein Text und sein HTML enthalten denselben
+        Satz, mit einem Leerzeichen, wo die Datei das Ende einer Zeile
+        und eine Einrückung hat, und mit dem Text, den die Seite für
+        einen Verweis zeigt.</para>
+    </section>
+
+    <section xml:id="dev-editor-lists">
+      <title>Es gibt zwei Arten von Listen, und ein Befehl über Listen fragt, welche</title>
+      <para>In einem kleinen Dokumenttyp ist ein Listenpunkt ein
+        Absatz. In DocBook <emphasis>enthält</emphasis> ein Listenpunkt
+        Absätze (<property>holds</property> in den Griffen;
+        <property>held</property> des Editors). Der Kern hat zwei
+        Familien von Befehlen (<methodname>Core.list_on</methodname>
+        und <methodname>Core.held_on</methodname> und so weiter), und
+        der Editor wählt in drei kleinen Methoden:
+        <methodname>Editor.#listed</methodname>,
+        <methodname>Editor.#list_on</methodname>,
+        <methodname>Editor.#list_off</methodname>. Ein neuer Befehl
+        über Listen geht durch sie oder fragt
+        <property>held</property> selbst, wie
+        <methodname>Editor.toggle_list</methodname>,
+        <methodname>Editor.enter</methodname> und
+        <methodname>Editor.paste_rich</methodname> es tun. Ein Befehl,
+        der nur für eine Art geschrieben ist, ist mit dem Dokumenttyp
+        richtig, mit dem er ausprobiert wurde, und tut mit dem anderen
+        nichts oder das Falsche.</para>
+    </section>
+
+    <section xml:id="dev-editor-units">
+      <title>Das Ende eines Absatzes ist <methodname>Core.units</methodname>, nicht die Länge seines Textes</title>
+      <para>Ein Offset in einem Behälter zählt ein Kindelement als eine
+        Einheit und ein eigenes Zeichen als eine.
+        <methodname>Core.own_text</methodname> eines Absatzes, der
+        Elemente enthält, ist kürzer als seine Einheiten, und seine
+        Länge in JavaScript zählt ein Zeichen jenseits der Basisebene
+        doppelt. Ein Treiber oder ein Befehl, der „das Ende dieses
+        Absatzes“ will, hält sich an
+        <literal>await core.units(node)</literal>; einer, der die
+        Stelle vor einem eigenen Zeichen will, fragt
+        <methodname>Core.own_place</methodname>. Beides zu mischen ist
+        in einem Absatz aus reinem Text richtig, und den verwendet ein
+        erster Test.</para>
+    </section>
+  </section>
+
+  <section xml:id="dev-editor-clipboard">
+    <title>Die Zwischenablage</title>
+    <para><indexterm><primary><filename>web/clipboard.mjs</filename></primary></indexterm>Was kopiert wird, wird zweimal ausgegeben, als Text und als HTML,
+      weil die Zwischenablage eines Desktops nichts anderes zwischen
+      Programmen transportiert. Zwischen dem Dokument und HTML steht eine kleine
+      Form, die keinen Dokumenttyp kennt, ein Array von Absätzen:</para>
+    <programlisting language="javascript">[{ list: null | 'bullets' | 'numbers',
+   runs: [{ text, marks: ['bold', 'italic'], href } | { br: true }] }]</programlisting>
+    <para><methodname>Editor.copy_rich</methodname> erzeugt sie aus
+      <methodname>Core.selected_tokens</methodname> (ein Absatz beginnt,
+      ein Element wird geöffnet und geschlossen, Text) und benennt
+      jedes offene Element nach dem Griff, der ihm entspricht
+      (<methodname>Editor.#mark_of</methodname>);
+      <methodname>Editor.paste_rich</methodname> tippt sie Stück für
+      Stück und legt die Auszeichnungen, die jedes Stück mitbringt.
+      <filename>web/clipboard.mjs</filename> hat die andere Hälfte:
+      <function>to_html</function> und <function>from_html</function>,
+      das liest, was Programme in eine Zwischenablage legen (Tags und
+      ihr Attribut style, die Absätze, die eine Textverarbeitung als
+      Listenpunkte kennzeichnet), ohne Baum und ohne Stilvorlage. Beide
+      nehmen <literal>{ more }</literal> für einen Editor mit
+      <property>carries</property> entgegen.</para>
+    <para>Bevor man daran etwas ändert, sind zwei Dinge wissenswert.
+      Ein Absatz kann Absätze enthalten (eine Fußnote steht in einer
+      Zeile und enthält welche), deshalb zählt
+      <methodname>Editor.copy_rich</methodname>, wie viele Elemente
+      offen waren, als verschachtelte Absätze begannen, und beginnt
+      einen eigenen Absatz für das, was ihnen in der Zeile folgt. Und
+      <methodname>Editor.copy</methodname> eines Hosts gibt eine
+      Leerraumfolge immer noch so wieder, wie die Datei sie hat, mit
+      Zeilenende und Einrückung: Nur <property>flowed</property> ändert
+      das, denn es zu ändern, würde ändern, was ein Host kopiert.</para>
+  </section>
+
+  <section xml:id="dev-editor-tests">
+    <title>Die Tests</title>
+    <para><indexterm><primary><filename>tests/web/docbook.mjs</filename></primary></indexterm><indexterm><primary><filename>tests/web/walked.mjs</filename></primary></indexterm>Der Editor hat keinen Test, der seinen Namen trägt; der größte
+      Teil von <filename>tests/web/</filename> steuert ihn.
+      Geordnet nach dem, was eine Änderung berührt:</para>
+    <informaltable>
+      <tgroup cols="2">
+        <thead>
+          <row>
+            <entry>Eine Änderung an</entry>
+            <entry>wird geprüft mit</entry>
+          </row>
+        </thead>
+        <tbody>
+          <row>
+            <entry>einem Befehl</entry>
+            <entry><filename>tests/web/docbook.mjs</filename>, viermal: mit dem Dokumenttyp der Testvorlage und mit <filename>docbook/dazy.dtd</filename>, jeweils mit einer einfachen Satzmaschine und mit <literal>kept</literal></entry>
+          </row>
+          <row>
+            <entry><methodname>Editor.set</methodname>, <methodname>Editor.#take</methodname>, <methodname>Editor.#placed</methodname></entry>
+            <entry><filename>tests/web/keys.mjs</filename>, <filename>tests/web/far.mjs</filename>, <filename>tests/web/work.mjs</filename>, <filename>tests/web/changes.mjs</filename></entry>
+          </row>
+          <row>
+            <entry>der Schreibmarke, Schritten, dem Platz für das, was als Nächstes getippt wird</entry>
+            <entry><filename>tests/web/exact.mjs</filename>, <filename>tests/web/notes.mjs</filename></entry>
+          </row>
+          <row>
+            <entry>einem Schalter der Anwendung</entry>
+            <entry><filename>tests/web/walked.mjs</filename>, <filename>tests/web/shown.mjs</filename>, <filename>tests/web/links.mjs</filename>, <filename>tests/web/names.mjs</filename></entry>
+          </row>
+          <row>
+            <entry><methodname>Editor.reading</methodname>, <methodname>Editor.retype</methodname>, <methodname>Editor.select</methodname></entry>
+            <entry><filename>tests/web/reading.mjs</filename></entry>
+          </row>
+        </tbody>
+      </tgroup>
+    </informaltable>
+    <para>Die Befehle der Griffe von DocBook für sich allein:</para>
+    <programlisting language="sh">node --no-warnings tests/web/docbook.mjs ~/core "$DAZZLE_WEB" tests/data app/handles/docbook.json
+node --no-warnings tests/web/docbook.mjs ~/core "$DAZZLE_WEB" tests/data app/handles/docbook.json kept docbook/dazy.dtd
+node --no-warnings tests/web/walked.mjs ~/core "$DAZZLE_WEB" tests/data app/handles/docbook.json</programlisting>
+    <para>Nach jedem Befehl prüft
+      <filename>tests/web/docbook.mjs</filename>, dass das Dokument
+      gültig ist, schreibt es, liest es mit einem zweiten Kern als
+      dasselbe Dokument wieder und setzt die geschriebene Datei, deren
+      Seiten den gezeigten gleichen müssen. Ein neuer Befehl bekommt dort seine
+      Zeilen, an einer Schreibmarke im Text und an einer Schreibmarke
+      zwischen Elementen.</para>
+  </section>
+</chapter>

@@ -57,7 +57,10 @@
 #      file and an id that are there; it asks the pages of sheets/core.xml
 #      and sheets/more.xml what they must say, with the parameters that
 #      divide and name the pages defined otherwise, and holds the index
-#      page to the order sheets/more.py holds the printed index to; with
+#      page to the order sheets/more.py holds the printed index to, and
+#      holds the switch between languages on a book in two of them -- a
+#      page leads to the same page of the other language, to none that is
+#      not there, and is the same bytes without the parameter; with
 #      node, sheets/search.mjs runs the script of the search against the
 #      file written for it, and sheets/narrow.mjs opens the pages of a
 #      document full of long names in a browser as wide as a phone (390
@@ -407,6 +410,7 @@ else
     html_says documents "$ENGINE" "$HTML" "$OUTFIT_DCL" "$WORK/html-every" "$WORK"/every/*.xml
   fi
   html_says core "$ENGINE" "$HTML" "$OUTFIT_DCL" "$HERE/sheets/core.xml" "$HERE/sheets/more.xml" "$WORK/html-core"
+  html_says alternates "$ENGINE" "$HTML" "$OUTFIT_DCL" "$WORK/html-alternates"
   if [ -z "$NODE" ]; then
     echo "SKIPPED  the script of the search under node: no node (NODE)"
     skipped="$skipped search"

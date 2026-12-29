@@ -1015,7 +1015,10 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
             <function>language_of</function><indexterm><primary><function>language_of</function></primary></indexterm>: the first of those the
             browser asks for that the build has. English is taken
             where it is asked for before another, and where none of
-            those asked for is there.</para>
+            those asked for is there. For another language than
+            English it then asks once for each page the table names,
+            and keeps those that language has not
+            (<varname>lacking</varname>).</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -1043,7 +1046,8 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
         <term><methodname>Help.address</methodname></term>
         <listitem>
           <para>The address of the page for a place, in the language
-            chosen; the first page for a place the table has
+            chosen, and in English where that language has no such
+            page; the first page for a place the table has
             not.</para>
         </listitem>
       </varlistentry>
@@ -1689,11 +1693,14 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
       <para>So the table is held twice by
         <filename>tests/help.mjs</filename>, which
         <filename>tests/app.sh</filename> runs. Against the books as
-        they lie in the tree: the ID before the <literal>#</literal> is
+        they lie in the tree, the English set and every set in
+        another language: the ID before the <literal>#</literal> is
         that of a book, a part, a chapter or an appendix, the elements
         the stylesheets write a page for, and the ID behind it is in
         that chapter's file. And against the pages the build laid:
-        the page is there in every language, and the section is on it.
+        the page is there in every language whose set names the
+        chapter (<xref linkend="dev-app-page-help-language"/>), and
+        the section is on it.
         The first needs no build and no engine, so it fails on every
         machine that runs the suite; the second holds what a user
         gets.</para>
@@ -1705,6 +1712,62 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
         table first. The table holds IDs and nothing else -- no title,
         no file name, no address --, so that a second language needs
         no second table (<xref linkend="dev-books-languages-step"/>).</para>
+    </section>
+
+    <section xml:id="dev-app-page-help-language">
+      <title>The handbooks open in the browser's language, and never at a page that is not there</title>
+      <para><indexterm><primary>handbooks in the application</primary><secondary>the language they open in</secondary></indexterm><indexterm><primary><function>language_of</function></primary></indexterm>Which language the handbooks open in is the browser's to
+        say, not a setting of the application.
+        <methodname>Help.begin</methodname> takes
+        <code>navigator.languages</code>, and
+        <function>language_of</function> chooses the first of them
+        the build has a set in; English where English comes before
+        it, and where none of them is there. The page has no switch
+        of its own and keeps nothing: the pages of the books lead
+        from each to the same page of the other language
+        (<xref linkend="dev-books-languages-switch"/>), and whoever changes
+        there stays there, since a page leads on by addresses said
+        from itself. A switch in the bar would be a second place that
+        says what the pages say already.</para>
+      <para>A set in another language may be laid with fewer books
+        than the English one: a book is in it whole or not at all.
+        Its directory then lacks the pages of a book, and a line of
+        <constant>PLACES</constant> would lead a reader of that
+        language to an address nobody answers. So
+        <methodname>Help.begin</methodname> asks for the head of each
+        page the table names in the language it chose, and
+        <methodname>Help.address</methodname> gives the English page
+        for a place whose page is not there. It is asked when the
+        page begins and not at the click, because the click cannot
+        wait: the address is written into the entry while the browser
+        follows it, and a tab that a key opens after an answer was
+        awaited is one a browser may hold back. A browser that reads
+        English asks nothing more than before, and a page that is not
+        there is a line in the browser's console, once, when the page
+        begins.
+        <filename role="made">help.json</filename> says the languages
+        and nothing else; which pages there are is asked of the pages,
+        so no list can say otherwise than they do.</para>
+      <para>Until it is clicked the entry leads to the first page in
+        the language chosen:
+        <filename>app/page/local.mjs</filename> writes that address
+        into it when it shows it. What a browser opens by its own
+        means -- from the menu of a link -- asks for no click, and
+        would open the English first page for a reader of German
+        otherwise.</para>
+      <para><filename>tests/help.mjs</filename> holds the choice of
+        the language case by case, and then two programs. One has a
+        page made up for the test, in two languages, the second laid
+        without one page the table names: asked for in the second
+        language every place leads into its directory, that one
+        place to the English page, and read in English again all
+        lead to the English pages. The other is the build itself:
+        for every language it has beside English, a browser that
+        asks for it first is led to that language's page under the
+        same name, and every such address is answered with that
+        page. That a browser's languages reach the module, and what
+        the key and the entry then open, is seen in a browser
+        (<xref linkend="dev-testing-node-not-page"/>).</para>
     </section>
 
     <section xml:id="dev-app-page-help-there">
