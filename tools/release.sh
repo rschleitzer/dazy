@@ -12,8 +12,8 @@
 # What it makes, each with its checksum beside it (<name>.sha256):
 #
 #   dazy-<day>-<commit>-<system>.tar.gz (.zip on Windows)
-#       THE APPLICATION for one system -- darwin-arm64, darwin-x86_64,
-#       linux-x86_64, linux-aarch64, windows-x86_64, windows-arm64 --:
+#       THE APPLICATION for one system -- darwin-arm64, linux-x86_64,
+#       linux-aarch64, windows-x86_64, windows-arm64 --:
 #       the program dazy-serve, its starter `dazy` (dazy.cmd), the page
 #       (page/: the core, the engine, the language server for DSSSL, the
 #       editor's modules, the handles, the outfit for DocBook, and under

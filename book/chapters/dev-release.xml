@@ -1,13 +1,13 @@
 <chapter xml:id="dev-release">
   <title>A Release</title>
   <para><indexterm significance="preferred"><primary><filename>tools/release.sh</filename></primary></indexterm>A release of dazy is a set of files that hang on a tag of the
-    repository: the application for six systems, the editor for a web
+    repository: the application for five systems, the editor for a web
     page as one archive, and The dazy Book as a PDF for each of its three
     books, in English and in German, each file with its checksum beside it. Whoever installs dazy gets one of them
     (<xref linkend="install-what"/>). This chapter says how they are
     made: the one script that builds every archive, the two commits a
     release is built with beside its own, the workflow that runs the
-    script on seven machines and proves its archives on six more, what
+    script on six machines and proves its archives on five more, what
     is proved before anything is laid out, what of a release is the same bytes wherever it is built and
     what is not, and the pages on which the editor is tried without
     installing it.</para>
@@ -32,7 +32,6 @@
             <xref linkend="dev-app-page-help"/>), four licences, and a
             file <filename role="made">VERSION</filename>. The systems
             are <literal>darwin-arm64</literal>,
-            <literal>darwin-x86_64</literal>,
             <literal>linux-x86_64</literal>,
             <literal>linux-aarch64</literal>,
             <literal>windows-x86_64</literal> and
@@ -83,7 +82,7 @@
       the page as the application has it, with the licences and a file
       <filename role="made">BUILT</filename>. The page is WebAssembly and
       JavaScript and the same for every system, so it is built once and
-      handed to the six machines that build programs.</para>
+      handed to the five machines that build programs.</para>
   </section>
 
   <section xml:id="dev-release-script">
@@ -272,7 +271,7 @@ pdf 46c0fd12cd9ec8007029e4984e60dec1b237f919</screen>
       <varlistentry>
         <term><literal>program</literal></term>
         <listitem>
-          <para>Six machines, one for each system, run
+          <para>Five machines, one for each system, run
             <command>tools/release.sh</command> with
             <envar>RELEASE_PAGE</envar>: the program built, the archive
             packed, unpacked, and <filename>tests/app.sh</filename> run
@@ -283,7 +282,7 @@ pdf 46c0fd12cd9ec8007029e4984e60dec1b237f919</screen>
       <varlistentry>
         <term><literal>fresh</literal></term>
         <listitem>
-          <para>Six machines that have built nothing, each with three
+          <para>Five machines that have built nothing, each with three
             files of the tree and the archive of its system: the
             installer installs, <filename>tests/fresh.mjs</filename> goes
             from the installed command to a sentence saved in a book, the
@@ -511,7 +510,7 @@ gh workflow run release -f publish=true     # ... and lay it out</programlisting
 
     <section xml:id="dev-release-one-source">
       <title>The Program Is One Source for Three Systems</title>
-      <para>The six programs are built from the same
+      <para>The five programs are built from the same
         <filename>app/serve.scaly</filename>, and nothing in it is
         decided when it is compiled: what differs between the systems is
         asked at run time, and what is not in every C library lies in the

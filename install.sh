@@ -8,8 +8,10 @@
 # page itself (the editor, the engine that sets the pages, the outfit for
 # DocBook), and a command `dazy`. It takes the archive of the newest release
 # for this system --
-#   macOS on Apple silicon (darwin-arm64) and on Intel (darwin-x86_64),
+#   macOS on Apple silicon (darwin-arm64),
 #   Linux on x86-64 (linux-x86_64) and on arm64 (linux-aarch64)
+# (for a Mac with an Intel processor the release 2026-12-29-e93ed2b is the
+# last; the script says so there, with the line that installs it)
 # -- holds it against the checksum published beside it, starts the program
 # once to see that it runs here, and only then puts it in the place of an
 # older one. Nothing is changed outside that directory: the line that puts
@@ -100,6 +102,13 @@ BASE="${DAZY_INSTALL_BASE:-}"
 VERSION="${DAZY_VERSION:-}"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/dazy-install.XXXXXX")"
 trap 'rm -rf "$WORK"; [ -z "${NEW:-}" ] || rm -rf "$NEW"' EXIT
+
+# ---- a Mac with an Intel processor: one release is the last for it. A
+# release that is named, or a place of one's own, is taken as it is said
+if [ "$SYSTEM" = darwin-x86_64 ] && [ -z "$VERSION" ] && [ -z "$BASE" ]; then
+  fail "there is no archive for Macs with an Intel processor any more; 2026-12-29-e93ed2b is the last release that has one:
+  curl -fsSL https://raw.githubusercontent.com/$REPOSITORY/main/install.sh | DAZY_VERSION=2026-12-29-e93ed2b sh"
+fi
 
 # ---- which release: the one named, else the newest
 if [ -z "$VERSION" ]; then

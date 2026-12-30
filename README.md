@@ -45,11 +45,12 @@ ready to be typed into. Ctrl+S (on a Mac Cmd+S) saves it, the button *PDF*
 writes `book.pdf` beside it. The program runs until it is stopped (Ctrl+C);
 it listens on this machine alone.
 
-- **What there is an archive for**: macOS on Apple silicon and on Intel
+- **What there is an archive for**: macOS on Apple silicon
   (the programs are built for macOS 13 and newer, and run by the release
-  workflow on macOS 26 and 15), Linux on x86-64 and on arm64 with glibc
+  workflow on macOS 26), Linux on x86-64 and on arm64 with glibc
   2.34 or newer (RHEL 9, Debian 12, Ubuntu 22.04 and what came after),
-  Windows 10 and newer on x64, Windows 11 on arm64. Elsewhere dazy is built
+  Windows 10 and newer on x64, Windows 11 on arm64. For a Mac with an Intel
+  processor `2026-12-29-e93ed2b` is the last release. Elsewhere dazy is built
   (see *Building*).
 - **What is installed, and where**: everything under `~/.dazy` (Windows:
   `%USERPROFILE%\.dazy`; `DAZY_PREFIX` names another place) -- `app/` is
@@ -1995,10 +1996,10 @@ word whole, as the English books always are. Every archive carries
 `VERSION` -- the commits of dazy, dazzle and pdf, the Scaly and the
 wasi-sdk it was built with -- and the licences of the four. The workflow
 `release` (`.github/workflows/release.yml`, started by hand) runs that
-script on seven machines: one builds the page, the web archive and the
-books -- on Linux, where they are set in the Liberation fonts --; six
+script on six machines: one builds the page, the web archive and the
+books -- on Linux, where they are set in the Liberation fonts --; five
 build the program for their system (Linux in a container of
-AlmaLinux 9, for its glibc); and six more, which have built nothing,
+AlmaLinux 9, for its glibc); and five more, which have built nothing,
 install what was built with `install.sh` or `install.ps1` and run
 `tests/fresh.mjs` -- from the installed command to a sentence saved in a
 book, under node, with the handbooks asked for on the way, in every

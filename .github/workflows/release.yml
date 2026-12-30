@@ -1,4 +1,4 @@
-# dazy, ready to use with nothing built: the application for six systems,
+# dazy, ready to use with nothing built: the application for five systems,
 # the editor for a web page, and the three books, in English and in every
 # other language the tree has them in. Dispatch by hand:
 #
@@ -7,7 +7,6 @@
 #
 # What it makes:
 #   dazy-<day>-<commit>-darwin-arm64.tar.gz      macOS on Apple silicon
-#   dazy-<day>-<commit>-darwin-x86_64.tar.gz     macOS on Intel
 #   dazy-<day>-<commit>-linux-x86_64.tar.gz      Linux, glibc 2.34 and newer
 #   dazy-<day>-<commit>-linux-aarch64.tar.gz     Linux on arm64, glibc 2.34 and newer
 #   dazy-<day>-<commit>-windows-x86_64.zip       Windows 10 and newer
@@ -42,11 +41,11 @@
 #            to part words by: the books of another language than English
 #            are set without (tools/release.sh says so in a line, and
 #            RELEASE_BOOK_PATTERNS is what would name some).
-#   program  six machines build the program for their system, lay that page
+#   program  five machines build the program for their system, lay that page
 #            beside it, pack the archive, unpack it and run tests/app.sh
 #            against what was unpacked. Linux builds in a container of the
 #            oldest system promised.
-#   fresh    six machines that have built nothing: the installer of this
+#   fresh    five machines that have built nothing: the installer of this
 #            repository takes the archive, and tests/fresh.mjs goes from
 #            the installed command to a sentence saved in a book, with the
 #            handbooks asked for in every language the archive has them in
@@ -116,7 +115,7 @@ env:
   WASI_SDK_ARCHIVE: wasi-sdk-34.0-x86_64-linux
   WASI_SDK_TAG: wasi-sdk-34
   WASI_SDK_SHA256: b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4
-  SYSTEMS: darwin-arm64 darwin-x86_64 linux-x86_64 linux-aarch64 windows-x86_64 windows-arm64
+  SYSTEMS: darwin-arm64 linux-x86_64 linux-aarch64 windows-x86_64 windows-arm64
 
 jobs:
   plan:
@@ -148,7 +147,6 @@ jobs:
             { "system": "linux-x86_64",   "runner": "ubuntu-24.04",     "installer": "" },
             { "system": "linux-aarch64",  "runner": "ubuntu-24.04-arm", "installer": "" },
             { "system": "darwin-arm64",   "runner": "macos-26",         "installer": "" },
-            { "system": "darwin-x86_64",  "runner": "macos-15-intel",   "installer": "" },
             { "system": "windows-x86_64", "runner": "windows-2025",     "installer": "LLVM-21.1.8-win64.exe" },
             { "system": "windows-arm64",  "runner": "windows-11-arm",   "installer": "LLVM-21.1.8-woa64.exe" }
           ]
