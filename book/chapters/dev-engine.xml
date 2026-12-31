@@ -248,12 +248,13 @@ JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
             nothing; where the run of the key ended the instance, the
             answer says so beside that status, in
             <property>failed</property> what the run ended with and in
-            <property>said</property> what it wrote. And one case
-            answers a number: for a document the engine runs twice
+            <property>said</property> what it wrote. For a
+            document the engine runs twice
             because a page says what only the pages decide (how many
             pages there are, in a footer) it keeps nothing to set a key
-            from, and the status of a key is -1
-            (<xref linkend="dev-engine-not-zero"/>). The answer of a key
+            from and answers every key with <literal>'whole'</literal>; an
+            older engine answers with a number there,
+            -1 (<xref linkend="dev-engine-not-zero"/>). The answer of a key
             has no <property>stdout</property>.</para>
         </listitem>
       </varlistentry>
@@ -287,7 +288,7 @@ JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
       change could be laid out there by itself, a multiple of the
       document's pages where the document was laid out. It is a measure
       for tests and profiles; the editor does not read it.</para>
-    <para>Between a key and the next whole setting the pages are
+    <para><indexterm><primary>provisional pages</primary></indexterm>Between a key and the next whole setting the pages are
       <emphasis>provisional</emphasis>: they are what the pages would be
       if every rule elsewhere made of the changed text what it made
       before (<xref linkend="stylesheet-keys"/>). The editor says so in
@@ -466,8 +467,9 @@ JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
         then, so a font or a pattern file laid into the
         <classname>MemoryFiles</classname> later is found by the next
         run -- as long as the directory it lies in was named when the
-        engine was made. With the variable empty, or not there, nothing
-        laid later is looked at. The application does not use this. It
+        engine was made. With the variable empty nothing
+        laid later is looked at; without <envar>DAZZLE_FONTS</envar> the
+        engine looks where the systems keep their fonts. The application does not use this. It
         asks the stylesheets which fonts and patterns they want, lays
         those among the files, and only then makes its engine, naming a
         directory only where something was fetched
@@ -529,11 +531,12 @@ JSON.parse(files.text(`${work}/dazy-document.json`));</programlisting>
         (<xref linkend="dev-engine-refuses"/>).</para>
       <para>The rule is the engine's, and reading the status as a list
         of known values breaks on the first one that is not in the
-        list. One is easy to meet. A stylesheet that says in a footer
+        list. One was easy to meet. A stylesheet that says in a footer
         how many pages the document has asks the engine for something
         only the pages decide; the engine runs such a document twice
         and keeps no tree of the second run, so it has nothing to set a
-        key from and answers every key with -1. An editor that threw
+        key from. It answers every key with <literal>'whole'</literal> now; an
+        older one answered with -1. An editor that threw
         for a status it did not know could not be typed into in any
         such document: every key was an error, and a page that takes a
         command back when the stylesheet did not set it took back every

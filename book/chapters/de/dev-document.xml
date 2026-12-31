@@ -7,7 +7,7 @@
     <filename>packages/dazy/0.1.0/dazy/Document.scaly</filename> ist ein
     <classname>Tree</classname> (<xref linkend="dev-tree"/>) zusammen
     mit der DTD, die der Parser gelesen hat. Es führt einen Schritt aus,
-    sieht nach, was der Schritt berührt hat, und nimmt ihn zurück, wenn
+    prüft, was der Schritt berührt hat, und nimmt ihn zurück, wenn
     das nicht mehr gültig ist. Dasselbe Modul beantwortet, was eine
     Stelle des Dokuments zuließe (der Katalog), hält den Benutzer aus
     den Teilen heraus, die ein Host verschließt (die Schutzregeln), und
@@ -70,7 +70,7 @@
       SGML, die XML nicht hat.</para>
     <para>Die Prozeduren sind klein und bauen aufeinander auf:
       <methodname>Document.content</methodname> und
-      <methodname>Document.attributes</methodname> sehen ein Element an,
+      <methodname>Document.attributes</methodname> prüfen ein Element,
       <methodname>Document.under</methodname> ein Element mit allem, was
       darin ist, <methodname>Document.holder</methodname> den eigenen
       Inhalt eines Behälters (bei Knoten 0: dass er das Dokumentelement
@@ -263,10 +263,10 @@
         etwas um die Folge gelegt wird.</para>
     </section>
     <section xml:id="dev-document-catalogue-least">
-      <title>Das Mindeste, das ein Element enthalten muss</title>
-      <para><indexterm significance="preferred"><primary><methodname>Document.cost_of</methodname></primary></indexterm><indexterm><primary><methodname>Document.least</methodname></primary></indexterm><indexterm><primary>Mindestes, das ein Element enthalten muss</primary></indexterm>Ein Kapitel, das leer hereinkäme, wäre nicht gültig: Es muss
+      <title>Das Mindeste, was ein Element enthalten muss</title>
+      <para><indexterm significance="preferred"><primary><methodname>Document.cost_of</methodname></primary></indexterm><indexterm><primary><methodname>Document.least</methodname></primary></indexterm><indexterm><primary>Mindestes, was ein Element enthalten muss</primary></indexterm>Ein Kapitel, das leer hereinkäme, wäre nicht gültig: Es muss
         einen Titel haben. Deshalb wird ein Element mit dem
-        <emphasis>Mindesten</emphasis> erzeugt, das es enthalten muss,
+        <emphasis>Mindesten</emphasis> erzeugt, was es enthalten muss,
         und das findet derselbe Automat: der billigste Weg durch das
         Modell des Elements zu einem Zustand, der fertig ist.
         <methodname>Document.cost_of</methodname> sucht ihn. Es merkt
@@ -316,7 +316,7 @@
           <tbody>
             <row>
               <entry><methodname>Document.catalogue</methodname> (Element, Einheit)</entry>
-              <entry>der Name eines Elements, das die Stelle zulässt; Buchstaben, <literal>t</literal>: es nimmt Text auf, <literal>m</literal>: es kann hier mit dem Mindesten erzeugt werden, das es enthalten muss; die Attribute, die es haben muss. In der Reihenfolge des Modells.</entry>
+              <entry>der Name eines Elements, das die Stelle zulässt; Buchstaben, <literal>t</literal>: es nimmt Text auf, <literal>m</literal>: es kann hier mit dem Mindesten erzeugt werden, was es enthalten muss; die Attribute, die es haben muss. In der Reihenfolge des Modells.</entry>
             </row>
             <row>
               <entry><methodname>Document.wrappers</methodname> (Element, von, bis)</entry>
@@ -404,8 +404,8 @@
       angesehen, und zwar das ganze. Die Schritte dazwischen bleiben
       ausgeführt; wer den Befehl begonnen hat, nimmt sie zurück, wenn
       der Befehl nicht bei einem Dokument angekommen ist.</para>
-    <para><indexterm><primary><methodname>Session.arrive</methodname></primary></indexterm><indexterm><primary><methodname>Session.give_up</methodname></primary></indexterm>Jeder Befehl der Sitzung, der diesen Weg geht, hat dasselbe
-      Gerüst:</para>
+    <para><indexterm><primary><methodname>Session.arrive</methodname></primary></indexterm><indexterm><primary><methodname>Session.give_up</methodname></primary></indexterm>Jeder Befehl der Sitzung, der diesen Weg geht
+      (<xref linkend="dev-session-commands"/>), hat dasselbe Gerüst:</para>
     <programlisting language="scaly">let mark document.done_count()
 document.loosen()
 var done wrap(false, holder, from, to, name)
@@ -622,8 +622,8 @@ var group: u32                  ; the group a step taken now gets</programlistin
         Umkehrung des Schritts ungeschehen gemacht, sodass „wie es war“ keinen
         eigenen Code braucht.</para>
       <para><function>test_valid</function><indexterm><primary><function>test_valid</function></primary></indexterm>
-        führt von jeder Art einen Schritt aus, den die DTD erlaubt, und
-        einen, den sie nicht erlaubt, mit dem Grund jeder Ablehnung.
+        führt Schritte jeder Art außer dem Verbinden aus, solche, die die DTD erlaubt,
+        und solche, die sie nicht erlaubt, mit dem Grund jeder Ablehnung.
         <function>test_random_valid</function><indexterm><primary><function>test_random_valid</function></primary></indexterm>
         zieht zufällig Schritte und prüft sie an einer DTD, zehn
         Startwerte mit je sechshundert Runden: Was ausgeführt wird, lässt
@@ -898,7 +898,7 @@ var group: u32                  ; the group a step taken now gets</programlistin
         <filename>app/page/local.mjs</filename>,
         <xref linkend="dev-app-page"/>). Ein Leser von
         <property>missed</property>, der das Feld zeigt, wie es ist,
-        bringt neunzig Namen von DocBook in einem Satz unter.</para>
+        packt neunzig Namen von DocBook in einen einzigen Satz.</para>
       <para>Das Feld wird bei <emphasis>jeder</emphasis> Ablehnung von
         Inhalt geschrieben, auch wenn kein Automat befragt wird: Inhalt,
         der nur als Zeichen deklariert ist (<literal>CDATA</literal>,
@@ -993,14 +993,14 @@ var group: u32                  ; the group a step taken now gets</programlistin
         <methodname>Session.compact</methodname> ein Element mit dem,
         was sein Modell gerade als Erstes nennt, und nichts meldet das:
         Die Seite hat ihren Absatz einmal genannt, als das Dokument
-        geöffnet wurde, und eine Sitzung zieht von selbst auf frischen
-        Speicher um. Für jedes Feld, das zu
+        geöffnet wurde, und wann eine Sitzung auf frischen Speicher
+        umzieht, bestimmt der Host. Für jedes Feld, das zu
         <classname>Document</classname> hinzukommt, stellt sich hier die
         Frage: Wird es wiedergefunden, wenn gefragt wird, oder wird es
         mitgetragen?
-        <methodname>Check.test_preferred_kept</methodname> erzeugt einen
-        Abschnitt vor und nach einem solchen Umzug und prüft, dass beide
-        den bevorzugten Absatz haben.</para>
+        <methodname>Check.test_preferred_kept</methodname> erzeugt eine
+        Liste vor und nach einem solchen Umzug und prüft, dass der Listenpunkt
+        beide Male den bevorzugten Block enthält.</para>
       <para>Was die Kopie nicht verlieren darf, ist das, was ein
         Rückgängigmachen brauchen wird: ein Knoten, den ein aufbewahrter
         Schritt nennt, mit dem Baum, in dem er hängt
@@ -1009,7 +1009,7 @@ var group: u32                  ; the group a step taken now gets</programlistin
         <property>loose</property> nicht mit, und wer einen eigenen
         Knoten hält, der in keinem Dokument und in keinem Schritt steht,
         hat danach eine Nummer, zu der kein Knoten gehört. <function>test_long_session</function><indexterm><primary><function>test_long_session</function></primary></indexterm>
-        prüft eine Kopie an ihrem Original (dasselbe XML, ein ganzer
+        prüft eine Kopie an ihrem Original (dasselbe XML, ein unversehrter
         Baum, dieselbe Anzahl zurückgenommener Schritte, dasselbe XML
         danach), sechzigmal in einer Sitzung mit zwölftausend
         Gruppen.</para>
@@ -1031,7 +1031,7 @@ var group: u32                  ; the group a step taken now gets</programlistin
         Zeilen hinzukommt, geht bei jedem Tastendruck eine Speicherseite
         verloren, in einer Bibliothek, deren Speicher von einer Webseite
         gezählt wird (<xref linkend="host-long"/>); und eine Antwort, die
-        in die Arbeitsseite zeigt – eine Zeichenkette oder ein Zustand,
+        in die temporäre Speicherseite zeigt – eine Zeichenkette oder ein Zustand,
         die herausgegeben werden, ohne in bleibendem Speicher neu erzeugt
         zu sein –, wird gelesen, nachdem die Speicherseite
         zurückgegangen ist.</para>

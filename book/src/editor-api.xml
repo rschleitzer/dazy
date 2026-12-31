@@ -72,8 +72,12 @@
       <code>lists</code>, <code>sections</code>, <code>entries</code>,
       <code>table</code>, <code>references</code>,
       <code>spelling</code>, <code>islands</code>,
-      <code>dissolving</code>, and the three switches <code>stops</code>,
-      <code>exact</code> and <code>written</code>. An editor made without
+      <code>dissolving</code>, and the switches: <code>stops</code>,
+      <code>exact</code> and <code>written</code> (below), <code>flowed</code> and
+      <code>carries</code> with its <code>address</code> (<xref
+      linkend="editor-api-text"/>), and <code>onward</code><indexterm><primary><code>onward</code> (switch of the editor)</primary></indexterm>,
+      with which <keycap>Enter</keycap> in a heading behind which no
+      paragraph may stand goes on to the next place for text. An editor made without
       any of them is the
       one of <xref linkend="setup-alone"/>.</para>
     <para>The entries <literal>locked</literal>, <literal>atomic</literal>,
@@ -716,7 +720,9 @@ if (!await editor.enter() &amp;&amp; await core.refusals() !== before) {
 let path = [];
 await view.run(async () => { path = await editor.path(); });</programlisting>
     <para><code>view.run</code> runs them one after the other, brings the
-      screen up to date after the last, and tells
+      screen up to date after each (with the view's
+      <code>patience</code>, after the last of a run: <xref
+      linkend="view-make"/>), and tells
       <code>on_change</code>. What it gives back is a promise for the end
       of that turn, not the command's answer; a question is asked into a
       variable, as in the second line. The one exception is what
@@ -731,7 +737,7 @@ await view.run(async () => { path = await editor.path(); });</programlisting>
     <para><indexterm><primary>chapter files</primary><secondary>in a page of your own</secondary></indexterm><code>file_split(node, name)</code>,
       <code>file_join(node)</code>, <code>file_rename(node, name)</code>
       and <code>file_proposed(node)</code> make an element a file of its
-      own, undo that, rename the file, and propose a name. They answer 0
+      own, undo that, rename the file, and propose a name. The first three answer 0
       or a number that <code>FILE_WHY</code> of
       <filename>editor.mjs</filename> puts into words, and tell
       <code>on_files</code>, where a page set it, that the files of the

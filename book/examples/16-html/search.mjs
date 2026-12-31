@@ -12,7 +12,7 @@ const scope = {}, holder = {};
 new Function('window', 'globalThis', files['site/dazy-search.js'])(undefined, scope);
 new Function('window', files['site/dazy-index.js'])(holder);
 const data = holder.dazyIndex, index = new scope.dazySearch.Index(data);
-console.log(`dazy-index.js: ${data.entries.length} entries of the index, ${data.titles.length} titles; the script: ${files['site/dazy-search.js'].split('\n').length > 400 ? 'some five hundred lines' : 'short'}, and it asks for no other file: ${!/\b(fetch|XMLHttpRequest|import)\s*\(/.test(files['site/dazy-search.js'])}`);
+console.log(`dazy-index.js: ${data.entries.length} entries of the index, ${data.titles.length} titles; the script: ${files['site/dazy-search.js'].split('\n').length > 700 ? 'some eight hundred lines' : 'short'}, and it asks for no other file: ${!/\b(fetch|XMLHttpRequest|import)\s*\(/.test(files['site/dazy-search.js'])}`);
 const WHY = ['begins with it', 'a word begins with it', 'holds it', 'in a line under it'];
 // an entry as the box shows it: its text, what it marks up between
 // backticks, the lines under it, its places

@@ -153,8 +153,8 @@
             (<keycap>Strg</keycap>+<keycap>I</keycap>) und
             <literal>underline</literal>
             (<keycap>Strg</keycap>+<keycap>U</keycap>); diese drei
-            sind es auch, die die Zwischenablage herein- und
-            hinausträgt.</para>
+            sind es auch, die die Zwischenablage in beide Richtungen
+            transportiert.</para>
           <para><indexterm><primary>fett und kursiv</primary></indexterm>Eine Auszeichnung kann an einem Wert eines Attributs festgemacht
             werden:</para>
           <programlisting language="json">"marks": {
@@ -209,8 +209,8 @@
           <para><indexterm><primary>Attribute</primary><secondary>eines Absatzes, von der Leiste aus gesetzt</secondary></indexterm>Attribute eines Absatzes, die ein Autor setzt, jedes unter
             dem Namen, den er ihm gibt. Mit <literal>values</literal> hat
             die Leiste eine Schaltfläche für jeden Wert; mit
-            <literal>steps</literal> hat sie zwei: eine weiter hinein und
-            eine weiter hinaus.</para>
+            <literal>steps</literal> hat sie zwei: eine für weiter hinein und
+            eine für weiter hinaus.</para>
           <programlisting language="json">"attributes": {
   "align": { "attribute": "align", "values": ["left", "center", "right"] },
   "indent": { "attribute": "indent", "steps": ["1", "2", "3"] }
@@ -271,8 +271,9 @@
             Abschnitt endet vor dem Absatz, und was auf den Absatz folgte,
             gehört zum neuen Abschnitt. Bliebe der Abschnitt, in dem die
             Schreibmarke steht, mit seiner Überschrift allein zurück, oder
-            steht die Schreibmarke in keinem, wird der neue Abschnitt in ihm
-            angelegt. Der Editor prüft das selbst und überlässt es nicht
+            steht die Schreibmarke in keinem, wird der neue Abschnitt in dem
+            Element angelegt, in dem der Absatz steht. Der Editor prüft
+            das selbst und überlässt es nicht
             dem Dokumenttyp: Die Abschnitte des Memos dürfen aus einem
             Titel allein bestehen, und dennoch wird der erste Absatz des
             Abschnitts <quote>Before the move</quote> zu einem Abschnitt
@@ -437,7 +438,8 @@
         <listitem>
           <para><indexterm><primary>Rechtschreibung</primary><secondary>Griffe</secondary></indexterm>Die Attribute, die sagen, in welcher Sprache ein Teil des
             Dokuments steht. Für ein Wort gilt das nächstgelegene Attribut
-            an den Elementen, die es umgeben.</para>
+            an den Elementen, die es umgeben (<xref
+            linkend="spell-languages"/>).</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -454,7 +456,8 @@
           <para>Was seiner Schreibung nach kein Wort ist:
             <literal>capitals</literal> für Wörter ganz in Großbuchstaben,
             <literal>mixed</literal> für Wörter mit einem Großbuchstaben
-            hinter einem Kleinbuchstaben.</para>
+            hinter einem Kleinbuchstaben, <literal>addresses</literal> für
+            ausgeschriebene Adressen, die die Anwendung nie prüft.</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -536,7 +539,9 @@
     <para>Zwei Einträge sind Optionen des Editors, die die Griffe der
       Anwendung für DocBook nicht verwenden. Erklärt werden sie zusammen
       mit der Seite, für die sie gedacht sind, in <xref
-      linkend="host"/>.</para>
+      linkend="host"/>. Ein dritter, <literal>address</literal>, nennt das
+      Element, zu dem ein Link wird, der über die Zwischenablage
+      hereinkommt (<xref linkend="editor-api-text"/>).</para>
     <variablelist>
       <varlistentry>
         <term><literal>"islands": ["list", "head"]</literal><indexterm><primary>Inseln</primary></indexterm></term>

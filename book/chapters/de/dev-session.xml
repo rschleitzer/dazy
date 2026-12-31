@@ -17,7 +17,7 @@
     <filename>web/core.scaly</filename>, von denen jeder seine Argumente
     an eine Methode hier weiterreicht (<xref linkend="dev-core"/>); die
     Tests des Pakets rufen sie direkt auf.</para>
-  <para>Die Datei ist lang, rund 360 Routinen, denn in der Sitzung sind
+  <para>Die Datei ist lang, rund 310 Routinen, denn in der Sitzung sind
     die Regeln des Editors über Text zu Hause: was ein Schritt der
     Schreibmarke überquert, wo ein getipptes Zeichen zu stehen kommt, wie
     eine Auszeichnung über eine Auswahl gelegt wird, die in drei Elemente
@@ -98,7 +98,8 @@
       einer Zeile; der Kommentar über jeder Routine nennt die
       Felder.</para>
     <para>Der Quelltext ist in der Reihenfolge der folgenden Tabelle
-      angeordnet. Die Überschriften sind die der Kommentare, die die Datei
+      angeordnet, bis auf den Teil über Tabellen, der hinter dem Teil „between
+      elements“ kommt. Die Überschriften sind die der Kommentare, die die Datei
       gliedern (<literal>; ---- places ----</literal>), sodass sich jede
       durch eine Suche finden lässt.</para>
     <informaltable>
@@ -156,7 +157,7 @@
           </row>
           <row>
             <entry>beside the page; the catalogue; around elements (neben der Seite; der Katalog; um Elemente herum)</entry>
-            <entry>Was der Dokumenttyp deklariert und an einer Stelle zulässt, beim <classname>Document</classname> erfragt; ein Element, erzeugt mit dem wenigsten, was es enthalten muss (<methodname>Session.make</methodname>, <methodname>Session.wrap_in</methodname>).</entry>
+            <entry>Was der Dokumenttyp deklariert und an einer Stelle zulässt, beim <classname>Document</classname> erfragt; ein Element, erzeugt mit dem Mindesten, was es enthalten muss (<methodname>Session.make</methodname>, <methodname>Session.wrap_in</methodname>).</entry>
           </row>
           <row>
             <entry>between elements (zwischen Elementen)</entry>
@@ -257,7 +258,7 @@
         </tbody>
       </tgroup>
     </informaltable>
-    <para><indexterm><primary><methodname>Session.span</methodname></primary></indexterm>Für die meisten Befehle hat die Auswahl keine Richtung, und zwei
+    <para><indexterm><primary><methodname>Session.span</methodname></primary></indexterm><indexterm><primary>Auswahl</primary><secondary>ihre beiden Enden in ihrer Reihenfolge</secondary></indexterm>Für die meisten Befehle hat die Auswahl keine Richtung, und zwei
       Stellen zu vergleichen kostet einen Gang den Baum hinauf
       (<methodname>Session.common</methodname>,
       <methodname>Session.rank</methodname>,
@@ -315,7 +316,7 @@
       oder, mit <varname>after</varname>, die des Zeichens dahinter. Steht
       ein Element neben der Stelle, ist die Kante die letzte in diesem
       Element (<methodname>Session.edge_in</methodname>); endet der
-      Behälter dort, geht der Gang neben dem Behälter weiter, und er hält
+      Behälter dort, geht der Durchlauf neben dem Behälter weiter, und er hält
       an, wo ein Absatz endet: Was neben einem Absatz steht, zeigt
       keine Stelle in ihm. Die Antwort ist 1 für eine Kante, die
       <methodname>Session.edge_element</methodname>,
@@ -400,12 +401,12 @@
     <para><indexterm><primary><methodname>Session.move_on</methodname></primary></indexterm><methodname>Session.move_on</methodname> bewegt die Stelle eines
       Fachs um einen solchen Schritt; <methodname>Session.move</methodname>
       tut dasselbe, ohne zu ruhen. Mit <varname>word</varname> geht die
-      Stelle weiter zum Anfang des nächsten Wortes oder zurück zu dem des
-      Wortes davor. Ein Wort besteht aus Buchstaben und Ziffern; eine
+      Stelle weiter zum Anfang des nächsten Worts oder zurück zu dem des
+      Worts davor. Ein Wort besteht aus Buchstaben und Ziffern; eine
       Folge anderer Zeichen ist ein eigenes Wort, und ebenso alles, was
       als Ganzes überquert wird
       (<methodname>Session.sort_of</methodname> ordnet ein Zeichen ein:
-      kein Teil eines Wortes, ein Buchstabe oder eine Ziffer, irgendein
+      kein Teil eines Worts, ein Buchstabe oder eine Ziffer, irgendein
       anderes Zeichen). <methodname>Session.move_block</methodname> geht
       zum Anfang des Absatzes, von dort zu dem des Absatzes davor, oder
       vorwärts zum nächsten.</para>
@@ -615,7 +616,7 @@
         Lockerung des Dokuments wieder auf
         (<methodname>Document.tighten</methodname>) und gibt auf, wenn ein
         Schritt abgelehnt wurde oder das Dokument, bei dem der Befehl
-        angekommen ist, nicht gültig ist. <xref linkend="dev-document"/>
+        angekommen ist, nicht gültig ist. <xref linkend="dev-document-loose"/>
         erklärt den Mechanismus. Die Befehle selbst lesen sich wie eine
         Beschreibung dessen, was sie mit dem Baum tun:
         <methodname>Session.list_on</methodname> und
@@ -922,7 +923,7 @@
   <section xml:id="dev-session-undo">
     <title>Gruppen, zurück und wieder vor</title>
     <para><indexterm significance="preferred"><primary>Rückgängig in der Sitzung</primary><secondary>die drei Routinen</secondary></indexterm><indexterm><primary><methodname>Session.group</methodname></primary></indexterm>Der Verlauf gehört dem Dokument
-      (<xref linkend="dev-tree"/>): Schritte in Gruppen, und eine Gruppe
+      (<xref linkend="dev-document-history"/>): Schritte in Gruppen, und eine Gruppe
       ist das, was ein Rückgängig zurücknimmt. Die Sitzung entscheidet
       nichts darüber, wo eine Gruppe endet. Ihr Aufrufer ruft
       <methodname>Session.group</methodname> vor einem Befehl auf, und
@@ -1269,7 +1270,7 @@
       eingerückt; im Baum stehen zwischen den beiden Wörtern vor und
       hinter einem Zeilenende ein Wagenrücklauf, ein Zeilenvorschub und
       sechs Leerzeichen, auf der Seite ein Leerzeichen. Ein Leerzeichen
-      des gesuchten Textes steht deshalb für eine ganze Leerraumfolge des
+      des gesuchten Texts steht deshalb für eine ganze Leerraumfolge des
       Dokuments (<methodname>Session.is_white</methodname>), die als
       Ganzes gefunden wird. In Text, der seine Zeilen behält, gilt das
       nicht: Die Namen solcher Elemente werden mit
@@ -1345,7 +1346,7 @@
       <title>Ein neues Feld kommt ans Ende der Definition und ans Ende des einen Aufrufs in open</title>
       <para><indexterm><primary>Felder einer Sitzung</primary></indexterm><indexterm><primary><methodname>Session.open</methodname></primary></indexterm>Ein Typ wird in Scaly erzeugt, indem seine Felder in der
         Reihenfolge seiner Definition angegeben werden.
-        <classname>Session</classname> hat etwa achtzig, und sie werden in
+        <classname>Session</classname> hat etwa siebzig, und sie werden in
         einer einzigen Zeile am Ende von
         <methodname>Session.open</methodname> angegeben:
         <literal>Session^home(page, d, t, 0, 0, NONE, ...)</literal>.
@@ -1508,7 +1509,7 @@ touch_any()</programlisting>
         der der nächste Tastendruck nicht tippt.
         <function>test_moves</function> sichert beide Antworten an
         derselben Stelle: Hinter einem fetten Element steht die
-        Schreibmarke ohne <property>exact</property> „im Fetten“ und mit
+        Schreibmarke ohne <property>exact</property> „in Fett“ und mit
         diesem Schalter nicht.</para>
     </section>
 
@@ -1551,7 +1552,7 @@ touch_any()</programlisting>
       <para><indexterm><primary><methodname>Session.advance</methodname></primary></indexterm><indexterm><primary>Zeilenenden</primary><secondary>und die Grenze zwischen zwei Absätzen</secondary></indexterm><methodname>Session.advance</methodname> antwortet mit
         <literal>0x0A</literal> für die Grenze zwischen zwei Absätzen, und
         die Routine antwortet mit derselben Zahl für einen Zeilenvorschub,
-        der ein Zeichen eines Textes ist, das zweite Zeichen eines
+        der ein Zeichen eines Texts ist, das zweite Zeichen eines
         Zeilenendes der Datei. Wer liest, was überquert wurde, und wissen
         muss, welches von beiden es war, fragt, ob der Schritt in seinem
         Absatz geblieben ist:
@@ -1569,7 +1570,7 @@ touch_any()</programlisting>
         beiden Zeichen des Zeilenendes davor, und wurde von dort aus das
         Wort gelöscht, blieb ein einzelner Wagenrücklauf in der Datei
         zurück. Jetzt fragt sie nach den Blöcken, bei dem Schritt, mit dem
-        der Gang beginnt, und bei jedem Schritt darin. Das sichert
+        der Durchlauf beginnt, und bei jedem Schritt darin. Das sichert
         <methodname>Check.test_word_over_a_line_end</methodname>: ein
         Absatz aus zwei Zeilen, ein Wortschritt zurück und vorwärts über
         das Zeilenende, und der Schritt an der Grenze zwischen zwei
@@ -1581,7 +1582,7 @@ touch_any()</programlisting>
 
     <section xml:id="dev-session-found-run">
       <title>Eine Fundstelle beginnt nie innerhalb einer Leerraumfolge</title>
-      <para><indexterm><primary>Leerraum in der Sitzung</primary><secondary>eine Fundstelle beginnt nicht innerhalb einer Folge</secondary></indexterm>Ein Leerzeichen des gesuchten Textes passt auf eine ganze Folge.
+      <para><indexterm><primary>Leerraum in der Sitzung</primary><secondary>eine Fundstelle beginnt nicht innerhalb einer Folge</secondary></indexterm>Ein Leerzeichen des gesuchten Texts passt auf eine ganze Folge.
         Könnte eine Fundstelle bei jedem beliebigen Leerzeichen der Folge
         beginnen, begänne eine Suche nach „ bar“ rückwärts vom Ende am
         letzten Leerzeichen der Folge, und beim Ersetzen blieben das
@@ -1644,7 +1645,7 @@ touch_any()</programlisting>
     </section>
 
     <section xml:id="dev-session-range-walk">
-      <title>Ein Gang über einen Bereich hält block_of nicht für „den Absatz, in dem der Bereich endet“</title>
+      <title>Ein Durchlauf über einen Bereich hält block_of nicht für „den Absatz, in dem der Bereich endet“</title>
       <para><indexterm><primary><methodname>Session.selected</methodname></primary></indexterm><indexterm><primary><methodname>Session.selected_tokens</methodname></primary></indexterm>An derselben Tatsache scheitert eine Routine, die einen Bereich
         durchläuft und mit <literal>block_of(x) = last_block</literal>
         fragt, um zu wissen, dass ein Schritt noch im letzten Absatz ist.
@@ -1851,8 +1852,8 @@ touch_any()</programlisting>
         „Ist das eine Datei des Dokuments?“, vergleicht Namen von dort aus,
         wo das Dokument liegt, mit
         <methodname>Session.file_named</methodname>; die drei Befehle, die
-        einen Namen entgegennehmen, tun das, neben dem Vergleich der
-        Pfade.</para>
+        einen Namen entgegennehmen, tun das, Aufteilung und
+        Umbenennung neben dem Vergleich der Pfade.</para>
     </section>
 
     <section xml:id="dev-session-rename">
@@ -1884,7 +1885,7 @@ touch_any()</programlisting>
         <methodname>Session.caret_cell</methodname> findet die Zelle der
         Schreibmarke nur in einer Tabellenzeile dieses Namens, und jeder
         Befehl für Tabellen beginnt damit. Der Gang von Zelle zu Zelle
-        aber geht nach den Zellen: Ein Dokumenttyp kann die Zellen eines
+        aber richtet sich nach den Zellen: Ein Dokumenttyp kann die Zellen eines
         Tabellenkopfs in ein Element mit einem anderen Namen legen, und
         Umschalt+Tab von der ersten Zelle der ersten Tabellenzeile führt
         dann in die letzte Zelle dieses Kopfs, wo die Tabulatortaste keine
@@ -1935,7 +1936,7 @@ touch_any()</programlisting>
           </row>
           <row>
             <entry><function>test_long_session</function></entry>
-            <entry>Tausende von Gruppen mit <methodname>Session.compact</methodname> dazwischen: Die Kopie ist das Dokument, Speicher und Knotennummern wachsen nicht weiter.</entry>
+            <entry>Tausende von Gruppen mit <methodname>Document.copy_to</methodname> dazwischen: Die Kopie ist das Dokument, Speicher und Knotennummern wachsen nicht weiter.</entry>
           </row>
           <row>
             <entry><function>test_moves</function><indexterm><primary><function>test_moves</function></primary></indexterm></entry>

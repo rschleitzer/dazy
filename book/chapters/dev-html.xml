@@ -89,7 +89,7 @@
       <filename>docbook/dsssl/filing.dsl</filename>. A chapter has the
       same number on paper and on a screen because one procedure counts
       it; a reference says the same words, an index is filed in the same
-      order.</para>
+      order (<xref linkend="dev-index-order"/>).</para>
     <para>Where the two sides differ in the middle of something shared,
       the shared file calls a procedure that each side defines for
       itself. There are few:</para>
@@ -250,7 +250,7 @@
 
   <section xml:id="dev-html-search">
     <title>The File of the Search</title>
-    <para><indexterm><primary><function>search-data</function></primary></indexterm><indexterm><primary>HTML stylesheets</primary><secondary>the file of the search</secondary></indexterm>The box searches a file the stylesheets write beside the
+    <para><indexterm><primary><function>search-data</function></primary></indexterm><indexterm><primary>HTML stylesheets</primary><secondary>the file of the search</secondary></indexterm>The box (<xref linkend="html-search"/>) searches a file the stylesheets write beside the
       pages (<code>%html-search-data%</code>,
       <filename role="made">dazy-index.js</filename>). It is written by
       <function>search-data</function> in
@@ -279,11 +279,19 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>index</literal>, <literal>books</literal></term>
+        <term><literal>index</literal>, <literal>title</literal>,
+          <literal>books</literal>, <literal>bookPages</literal></term>
         <listitem>
           <para>the address of the index page with the beginning of the
-            names of its entries, and the titles of the books of a
-            set;</para>
+            names of its entries, the title of the document, and the titles
+            of the books of a set with the addresses of their first pages;</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>most</literal>, <literal>wrap</literal></term>
+        <listitem>
+          <para>how much the box shows at once, and what the script needs to
+            break a long name (<xref linkend="dev-html-plan-thrice"/>);</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -314,8 +322,8 @@
       compared) and <classname>Index</classname> (the file read, what is
       found for a text, the pieces of an entry for the eye), and behind
       them the part that makes the box of the link a page has without
-      scripts. Where there is no <literal>document</literal> it makes no
-      box and sets <literal>dazySearch</literal> with the two classes:
+      scripts. It sets <literal>dazySearch</literal> with the two classes,
+      and where there is no <literal>document</literal> it makes no box:
       that is how the test runs it under node.</para>
   </section>
 
@@ -330,7 +338,8 @@
       keyword, <literal>n</literal> a number or a constant, and for
       markup <literal>t</literal>, <literal>a</literal>,
       <literal>e</literal> and <literal>d</literal>. The style sheet
-      gives each class a colour, light and dark.</para>
+      gives each class a colour, light and dark
+      (<xref linkend="html-colours"/>).</para>
     <para>Of markup, <literal>t</literal> is the name of a tag,
       <literal>a</literal> the name of an attribute,
       <literal>e</literal> a reference, and <literal>d</literal> what
@@ -346,7 +355,7 @@
       That is why a listing of hints and a listing of a DTD are not one
       flat colour; <filename>docbook/tests/sheets/htmlpages.py</filename>
       holds a listing of each kind piece by piece.</para>
-    <para>The reader knows no grammar. A language is one line of the
+    <para><indexterm><primary>language of a listing</primary></indexterm>The reader knows no grammar. A language is one line of the
       table <code>%html-code-languages%</code>: its names, what begins a
       comment that ends with its line, pairs that open and close a
       comment, the characters that quote a string, the characters that
@@ -784,7 +793,7 @@
         the text of a page with colours against the same page set with
         <code>%html-code-colors%</code> off. The pages of this book are
         the larger test, since every listing in it says its language
-        (<xref linkend="dev-books"/>); a listing without one has no
+        (<xref linkend="dev-books-listings"/>); a listing without one has no
         colours on the site, and nothing fails.</para>
     </section>
   </section>

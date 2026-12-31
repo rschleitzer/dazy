@@ -72,7 +72,7 @@
               Stichwort eingeordnet wird, die Ordnung zweier
               Stichwörter, und welche Stichwörter zusammen einen
               einzigen Eintrag bilden</entry>
-            <entry>die Satzmaschine (<xref linkend="dev-print"/>)</entry>
+            <entry>die Satzmaschine (<xref linkend="dev-print-index"/>)</entry>
           </row>
         </tbody>
       </tgroup>
@@ -134,8 +134,8 @@
       der Teil, wie er geschrieben ist, ohne die Attribute seines
       Markups; hat er kein Markup, ist es sein Text
       (<function>shape_of</function>);
-      <function>mark_of</function> nennt das eine Element, das um den
-      ganzen Teil liegt, wenn es eines gibt. Ein gelesener Teil hat
+      <function>mark_of</function> nennt das eine Element, mit dem der Name
+      in einem Teil ausgezeichnet ist, wenn es eines gibt. Ein gelesener Teil hat
       außerdem <property>wraps</property>, die Elemente um seinen Text,
       wenn er aus einem einzigen Stück besteht, und null, wenn er aus
       mehreren besteht: eine ältere Form, die noch gelesen wird, wenn ein Teil
@@ -154,7 +154,7 @@
   wrong,            // the kinds of what is wrong with it
   part, shapes }    // its own text as a term writes it; the ways its terms do</programlisting>
     <para>Ein Haupteintrag, der nur Untereinträge hat, ist eine Zeile
-      ohne eigene Stichwörter. <function>index_of</function> antwortet
+      ohne eigene Stichwörter. <function>index_of</function> antwortet mit
       <literal>{ lines, wrong, counts, terms, by_letters }</literal>;
       ein Eintrag von <property>wrong</property> ist
       <literal>{ kind, line, said }</literal>, mit
@@ -166,7 +166,7 @@
       für jeden Platz), den Platz eines jeden Buchstabens unter denen, die
       sich diesen Platz teilen (der einfache Buchstabe vor dem mit
       diakritischem Zeichen), ob er klein oder groß ist, die
-      Sonderzeichen des Textes und die Überschrift, unter der der Text
+      Sonderzeichen des Texts und die Überschrift, unter der der Text
       steht. Zwei Schlüssel werden in
       dieser Reihenfolge verglichen
       (<function>keys_compared</function>); die Sonderzeichen
@@ -263,7 +263,7 @@
       Anker dorthin, wo der Fokus ist, und setzt die Seiten oder lässt
       sie veraltet stehen, wenn schon ein anderer Befehl wartet
       (<property>hurry</property>). Die Regeln, die sie einhält, sind
-      <xref linkend="dev-index-one-step"/> und die drei Abschnitte, die
+      <xref linkend="dev-index-one-step"/> und die zwei Abschnitte, die
       darauf folgen.</para>
   </section>
 
@@ -282,11 +282,11 @@
       Namens) oder <emphasis>Wörter</emphasis> (ein Begriff: Gesucht
       werden ganze Wörter hintereinander, jedes in den Formen, die
       <function>forms_of</function> aus ihm bildet, und nicht dort, wo
-      der Text einen Namen auszeichnet). Die Funktion antwortet null,
+      der Text einen Namen auszeichnet). Die Funktion antwortet mit null,
       wenn der Haupteintrag nichts hat, wonach sich suchen ließe, also
       nur aus Sonderzeichen besteht. <function>stands</function> findet
       die Stellen im Text eines Absatzes und bekommt dazu eine Funktion, die sagt, ob
-      ein Offset dieses Textes in einem Element eines Namens liegt.
+      ein Offset dieses Texts in einem Element eines Namens liegt.
       Für eine Zeile unter einem Haupteintrag findet die Funktion eine
       Stelle je Satz: die, an der der Haupteintrag steht, wenn im selben
       Satz auch jedes aussagekräftige Wort aus dem eigenen Wortlaut der
@@ -312,7 +312,7 @@
       Stichwörter und
       <property>skip</property> für das, was kein Stichwort bekommt:
       eine Überschrift, Text, der seine Zeilen behält, und das, was im
-      <tag>info</tag> eines Textes über ihn gesagt wird. Ein
+      <tag>info</tag> eines Texts über ihn gesagt wird. Ein
       <emphasis>Rahmen</emphasis> ist ein Element, wie es gelesen
       wurde: seine Nummer in der Reihenfolge des Dokuments, sein Name,
       sein Elternelement, wie viele Einheiten es enthält, seine ID,
@@ -351,8 +351,8 @@
     <title>Das Bedienfeld und die Karte</title>
     <para><indexterm><primary><function>index_panel</function></primary></indexterm><function>index_panel</function> bekommt ein Element, den
       Editor, die Ansicht und das Array der Funktionen, die die Seite
-      nach jedem Befehl aufruft, und füllt das Element mit einem Feld, um
-      im Stichwortverzeichnis zu suchen, den Zahlen, der Liste, der Leiste
+      nach jedem Befehl aufruft, und füllt das Element mit einem
+      Suchfeld für das Stichwortverzeichnis, den Zahlen, der Liste, der Leiste
       und der Liste des Gangs und einer Zeile, die sagt, was getan
       wurde. Die Funktion antwortet mit einem Objekt, das enthält, was
       die Schaltflächen und Tasten der Seite aufrufen:
@@ -477,7 +477,7 @@
         eine Art einem Leser sagt, steht für das Bedienfeld in
         <constant>WRONG</constant> und für das Skript im Dictionary
         <literal>said</literal> seiner Funktion
-        <function>main</function>.</para>
+        <function>summary</function>.</para>
       <para>Der Test prüft <function>wrong_lines</function> eines Buchs
         mit jedem Fall an dem, was das Skript mit
         <option>--wrong</option> ausgibt (die Art, einen Tabulator und
@@ -528,7 +528,7 @@
         Autor in der Anwendung geht, eine andere als die, die das
         Skript für dasselbe Buch ausgibt.
         <filename>tests/web/filing.mjs</filename> prüft die Formen
-        eines Wortes, einen Begriff, einen Namen und eine Zeile unter
+        eines Worts, einen Begriff, einen Namen und eine Zeile unter
         einem Haupteintrag für sich, und dann ein Buch mit jedem Fall
         (ein Bereich, eine Zone, eine Fußnote, ein Listing, was über
         das Buch gesagt wird): Für fünf Einträge werden die Stellen, die
@@ -677,7 +677,7 @@
         der Anfang angelegt ist, und vergisst sie. Das Fach ist 7
         (<constant>TO</constant>); <constant>FROM</constant>, 6, ist
         daneben benannt. Der Editor hat die Fächer 0 bis 3 (<xref
-        linkend="dev-session"/>), und wer ein weiteres Fach braucht,
+        linkend="dev-session-places"/>), und wer ein weiteres Fach braucht,
         nimmt weder 6 noch 7.</para>
       <para>Der Name eines Bereichs wird aus dem Text gebildet, unter
         dem er eingeordnet ist (<literal>ix.second-items</literal>),
@@ -687,7 +687,7 @@
     </section>
 
     <section xml:id="dev-index-host">
-      <title>Was in einem Stichwort ist, wird als Host geschrieben; das Stichwort selbst kommt und geht als Autor</title>
+      <title>Was in einem Stichwort steht, wird als Host geschrieben; das Stichwort selbst wird als Autor angelegt und entfernt</title>
       <para><indexterm><primary>Befehle für Stichwörter</primary><secondary>als Host geschrieben</secondary></indexterm>Solange die Seiten nichts von einem Stichwort zeigen, ist
         es für den Autor ein Ganzes: Der Kern lehnt einen Schritt in
         das Stichwort hinein ab (<xref
@@ -791,7 +791,8 @@
         <filename>app/page/local.mjs</filename>. Das Argument wird in
         <property>more</property> des Editors gelegt und durch
         Vergleich mit diesen beiden Zeichenketten wieder
-        herausgenommen, und das Dokument wird als Ganzes gesetzt.
+        herausgenommen, und das Dokument wird als Ganzes gesetzt
+        (<xref linkend="dev-app-page-terms"/>).
         Keine Datei ändert sich. Vier Dinge in diesem Code gehen
         leicht verloren:</para>
       <itemizedlist>
@@ -834,7 +835,7 @@
         ausgeschaltet, ist es wieder ein Ganzes, und die Datei ist so,
         wie sie war. Die vier Punkte oben sind Sache der Seite und werden nur
         gesichert, wenn die Anwendung in einem Browser gesteuert wird
-        (<xref linkend="dev-testing"/>).</para>
+        (<xref linkend="dev-testing-browser"/>).</para>
     </section>
 
     <section xml:id="dev-index-same-object">
@@ -929,10 +930,10 @@
       <title>Die Stellen des Gangs werden gezählt, wie der Kern schreibt, und taugen nur für den Text, aus dem sie gelesen wurden</title>
       <para><indexterm><primary>Gang (wo es sonst noch steht)</primary><secondary>Einheiten zählen</secondary></indexterm><function>paragraphs_in</function> ist ein Scanner für den
         Text, mit dem <methodname>Core.xml</methodname> antwortet, und
-        macht aus Offsets dieses Textes Stellen des Dokuments. Er
+        macht aus Offsets dieses Texts Stellen des Dokuments. Er
         zählt also wie der Schreiber (<xref
         linkend="dev-core-xml"/>). Eine Einheit im Inhalt eines
-        Behälters ist ein Zeichen seines eigenen Textes oder ein
+        Behälters ist ein Zeichen seines eigenen Texts oder ein
         Element darin. Der Kern schreibt die beiden Zeichen eines
         Zeilenendes der Datei als einen Zeilenvorschub, der deshalb
         als zwei Einheiten zählt; ein Zeichen jenseits der ersten Ebene
@@ -1089,7 +1090,7 @@
         eine Seite sie meldet, Fokus und Verlust des Fokus und ein
         globales <literal>Option</literal>. Das ist nicht der
         Stellvertreter der anderen Tests (<xref
-        linkend="dev-testing"/>). Eine Methode des DOM, die das
+        linkend="dev-testing-standin"/>). Eine Methode des DOM, die das
         Bedienfeld neu verwendet, wird dieser Klasse hinzugefügt,
         sonst schlägt der Test an einer Stelle fehl, die mit der
         Änderung nichts zu tun hat. Und was nur ein Browser entscheidet
@@ -1110,7 +1111,7 @@
             geprüft an den Seiten, die die Stylesheets setzen, und am
             Skript; die
             neun Kennzahlen, und dass das Skript dasselbe sagt; was zu
-            etwas Getipptem passt; die Formen eines Wortes; die
+            etwas Getipptem passt; die Formen eines Worts; die
             Stellen eines Eintrags, und dass das Skript dasselbe sagt.
             Die Teile mit dem Skript werden ohne ein python3
             namentlich übersprungen.</para>

@@ -68,7 +68,8 @@
       geändert. Diese Datei gehört der Ausstattung, und eine geänderte
       Kopie der Ausstattung wird durch keine neuere ersetzt (<xref
       linkend="outfit-changed"/>). Geändert wird ein Parameter in einem
-      eigenen Stylesheet, das die dazy-Stylesheets verwendet und neu bestimmt,
+      eigenen Stylesheet (<xref linkend="adapting"/>), das die dazy-Stylesheets
+      verwendet und neu bestimmt,
       was es anders haben will. Ein solches Stylesheet kann sehr
       klein sein. Dies ist <filename>house.dsl</filename>, neben dem
       Hafenführer:</para>
@@ -76,7 +77,7 @@
     <para>Die ersten sechs Zeilen und die letzten vier sind immer
       dieselben. Sie nennen die Hauptdatei der dazy-Stylesheets, sagen,
       dass dieses Stylesheet deren Spezifikation verwendet, und sagen, wo
-      diese Spezifikation liegt. Dazwischen steht das Ihre: hier neun
+      diese Spezifikation liegt. Dazwischen steht das Ihre: hier acht
       Parameter, jeder mit
       <code>(define <replaceable>Name</replaceable> <replaceable>Wert</replaceable>)</code>
       neu definiert. Eine Zeile, die mit einem Semikolon beginnt, ist ein
@@ -93,16 +94,16 @@
       <listitem>
         <para>Ein Parameter, der aus einem anderen berechnet wird, folgt
           ihm. <filename>house.dsl</filename> nennt das Papier und zwei
-          Ränder; die Breite des Textes, die
+          Ränder; die Breite des Texts, die
           <filename>param.dsl</filename> aus dem Papier und den Rändern
           berechnet, beträgt 112 Millimeter, ohne dass sie erwähnt worden
-          wäre. Dasselbe gilt für die Größe des Textes: Die
+          wäre. Dasselbe gilt für die Größe des Texts: Die
           Überschriften, das Listing und der Abstand der Zeilen sind alle
-          in Schriftgrößen des Textes angegeben und sind mit ihr kleiner
+          in Schriftgrößen des Texts angegeben und sind mit ihr kleiner
           geworden.</para>
       </listitem>
       <listitem>
-        <para>Eine Länge wird mit ihrer Einheit und ohne Leerzeichen
+        <para><indexterm><primary>Längen, wie sie geschrieben werden</primary></indexterm>Eine Länge wird mit ihrer Einheit und ohne Leerzeichen
           geschrieben: <code>18mm</code>, <code>9.5pt</code>,
           <code>2em</code>, <code>8.5in</code>. Der Name einer Schrift
           oder eines Papiers ist eine Zeichenkette zwischen doppelten
@@ -145,7 +146,8 @@
       die Zeile, die ihn definiert, mit seiner Vorgabe. Um einen zu
       ändern, kopieren Sie seine Zeile in Ihr eigenes Stylesheet und
       geben ihm einen anderen Wert.</para>
-    <para>Die Liste ist vollständig. Ein Beispiel liest
+    <para>Die Liste ist vollständig; die Parameter, die nur HTML hat, stehen
+      in einer eigenen Liste (<xref linkend="html-param"/>). Ein Beispiel liest
       <filename>param.dsl</filename> dort, wo die Stylesheets liegen, und
       dieses Kapitel, wie es erzeugt wurde, und meldet, wie viele
       Parameter die Datei definiert und ob jeder hier seinen Eintrag
@@ -362,7 +364,7 @@
         umgekehrter Schrägstrich, den der dritte Fall des Beispiels
         definiert, ist für eine Shell das Zeichen, dass eine Zeile
         weitergeht, und überall außer in einer Shell würde er als Teil
-        des Textes gelesen. Einen Pfeil, der umkehrt
+        des Texts gelesen. Einen Pfeil, der umkehrt
         (<code>#\U-21A9</code>), haben nur wenige
         Schreibmaschinenschriften, und die Satzmaschine nimmt ihn aus
         irgendeiner anderen Schrift des Rechners, die ihn hat.
@@ -425,7 +427,7 @@
 
   <section xml:id="parameters-columns">
     <title>Text in Spalten</title>
-    <para><indexterm><primary>Spalten</primary><secondary>des Textes einer Seite</secondary></indexterm><indexterm significance="preferred"><primary><code>%page-n-columns%</code></primary></indexterm><code>%page-n-columns%</code> gibt an, wie viele Spalten der
+    <para><indexterm><primary>Spalten</primary><secondary>des Texts einer Seite</secondary></indexterm><indexterm significance="preferred"><primary><code>%page-n-columns%</code></primary></indexterm><code>%page-n-columns%</code> gibt an, wie viele Spalten der
       Text einer Seite hat, und <code>%page-column-sep%</code> den
       Abstand zwischen zweien. Die Satzmaschine füllt die Spalten einer
       Seite eine nach der anderen. Die Kopfzeile der Seite, ihre
@@ -443,7 +445,7 @@
     <para><indexterm><primary>Bilder</primary></indexterm>Ein Bild ist so breit, wie es angibt, und nicht breiter als
       seine Spalte. Das Bild der Abbildung des Hafenführers gibt keine
       Breite an: Über eine ganze Seite hinweg nimmt es die Breite des
-      Textes ein und bei zwei Spalten die seiner Spalte, wie die Zeile
+      Texts ein und bei zwei Spalten die seiner Spalte, wie die Zeile
       über das Bild zeigt. Eine Grenze: Eine Tabelle, die geteilt wird,
       geht auf der nächsten Seite weiter, nicht in der nächsten
       Spalte.</para>
@@ -486,7 +488,7 @@
         Beide Spalten beginnen auf gleicher Höhe darunter. Das
         Stichwortverzeichnis des Hafenführers oben hat fünf Zeilen, drei
         in seiner ersten Spalte und zwei in seiner zweiten; das nächste
-        Beispiel ordnet hundert Stichwörter mehr ein:</para>
+        Beispiel ordnet hundert weitere Stichwörter ein:</para>
       <screen>@@wexp 14-parameters/index-columns.out@@</screen>
       <para><code>%index-columns%</code> ist die Zahl der Spalten und
         <code>%index-column-sep%</code> der Abstand zwischen zweien. Ein
@@ -507,7 +509,7 @@
         sie verteilt (<code>%index-balance-columns%</code>). Mit
         <code>#f</code> wird die erste Spalte gefüllt, und die zweite ist
         so lang wie der Rest. Der Parameter gehört dem
-        Stichwortverzeichnis allein. Der für die Spalten des Textes einer
+        Stichwortverzeichnis allein. Der für die Spalten des Texts einer
         Seite, <code>%page-balance-columns?%</code>, ist von Haus aus
         ausgeschaltet und wirkt nicht auf ein
         Stichwortverzeichnis.</para>
@@ -612,7 +614,7 @@
       Kommandozeile oben sie mit demselben Verzeichnis setzt. Das Stylesheet
       muss <code>%hyphenation%</code> nach wie vor einschalten. Das
       Beispiel startet das Programm mit einem Verzeichnis, in dem ein
-      Buch, die Ausstattung und ein Stylesheet liegen, dessen eine Zeile
+      Buch, die Ausstattung und ein Stylesheet aus einer Zeile liegen, die
       dies tut, und mit den beiden Trennmusterdateien von
       oben:</para>
     <screen>@@wexp 14-parameters/parted-here.out@@</screen>

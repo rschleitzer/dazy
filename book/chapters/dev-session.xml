@@ -16,7 +16,7 @@
     of which hands its arguments to one method here
     (<xref linkend="dev-core"/>); the tests of the package call them
     directly.</para>
-  <para>The file is long, some 360 routines, because the session is where
+  <para>The file is long, some 310 routines, because the session is where
     the editor's rules about text live: what a step of the caret crosses,
     where a typed character comes to stand, how a mark is laid over a
     selection that reaches into three elements, what the Enter key makes
@@ -91,8 +91,9 @@
       tree's <constant>NONE</constant> into it). A text that says several
       things is lines, with tabs between the fields of a line; the comment
       over each routine says the fields.</para>
-    <para>The sources are in the order of the following table. The
-      headings are those of the comments that part the file
+    <para>The sources are in the order of the following table, but for
+      the part on tables, which comes behind the one between elements. The headings
+      are those of the comments that part the file
       (<literal>; ---- places ----</literal>), so a search for one finds
       it.</para>
     <informaltable>
@@ -245,7 +246,7 @@
         </tbody>
       </tgroup>
     </informaltable>
-    <para><indexterm><primary><methodname>Session.span</methodname></primary></indexterm>The selection has no direction for most commands, and comparing
+    <para><indexterm><primary><methodname>Session.span</methodname></primary></indexterm><indexterm><primary>selection</primary><secondary>its two ends in order</secondary></indexterm>The selection has no direction for most commands, and comparing
       two places costs a walk up the tree
       (<methodname>Session.common</methodname>,
       <methodname>Session.rank</methodname>,
@@ -568,7 +569,7 @@
         <methodname>Session.arrive</methodname>, which tightens the
         document again (<methodname>Document.tighten</methodname>) and
         gives up where a step was refused or what was arrived at is not
-        valid. <xref linkend="dev-document"/> explains the mechanism. The
+        valid. <xref linkend="dev-document-loose"/> explains the mechanism. The
         commands themselves read as what they do to the tree:
         <methodname>Session.list_on</methodname> and
         <methodname>Session.list_off</methodname> for lists whose items
@@ -834,7 +835,7 @@
   <section xml:id="dev-session-undo">
     <title>Groups, Back and Again</title>
     <para><indexterm significance="preferred"><primary>undo in the session</primary><secondary>the three routines</secondary></indexterm><indexterm><primary><methodname>Session.group</methodname></primary></indexterm>The history is the document's
-      (<xref linkend="dev-tree"/>): steps in groups, and a group is what
+      (<xref linkend="dev-document-history"/>): steps in groups, and a group is what
       one undo takes back. The session decides nothing about where a
       group ends. Its caller says <methodname>Session.group</methodname>
       before a command, and everything up to the next such call is one
@@ -1223,7 +1224,7 @@
     <section xml:id="dev-session-constructor">
       <title>A new field goes to the end of the definition, and to the end of the one call in open</title>
       <para><indexterm><primary>fields of a session</primary></indexterm><indexterm><primary><methodname>Session.open</methodname></primary></indexterm>A type of Scaly is made by giving its fields in the order of
-        its definition. <classname>Session</classname> has some eighty,
+        its definition. <classname>Session</classname> has some seventy,
         and they are given in one line at the end of
         <methodname>Session.open</methodname>:
         <literal>Session^home(page, d, t, 0, 0, NONE, ...)</literal>.
@@ -1667,7 +1668,8 @@ touch_any()</programlisting>
         file of the document is not known as one. Whatever asks "is this a file of the document" compares names
         from where the document lies, with
         <methodname>Session.file_named</methodname>; the three commands
-        that take a name do, beside the comparison of paths.</para>
+        that take a name do, a split and a renaming
+        beside the comparison of paths.</para>
     </section>
 
     <section xml:id="dev-session-rename">
@@ -1740,7 +1742,7 @@ touch_any()</programlisting>
           </row>
           <row>
             <entry><function>test_long_session</function></entry>
-            <entry>Thousands of groups with <methodname>Session.compact</methodname> between them: the copy is the document, memory and node numbers stop growing.</entry>
+            <entry>Thousands of groups with <methodname>Document.copy_to</methodname> between them: the copy is the document, memory and node numbers stop growing.</entry>
           </row>
           <row>
             <entry><function>test_moves</function><indexterm><primary><function>test_moves</function></primary></indexterm></entry>

@@ -544,7 +544,7 @@
           </row>
           <row>
             <entry><methodname>Session.file_include</methodname></entry>
-            <entry>the place is between elements (<constant>FS_NOT</constant>); the file is not a part of the document already (<constant>FS_IS</constant>); it lies there (<constant>FS_MISSING</constant>)</entry>
+            <entry>the place is between elements (<constant>FS_NOT</constant>); the name is one below the document's directory (<constant>FS_NAME</constant>); the file is not a part of the document already (<constant>FS_IS</constant>); it lies there (<constant>FS_MISSING</constant>)</entry>
           </row>
         </tbody>
       </tgroup>
@@ -574,8 +574,8 @@
       which files of a book are another than they lie in the directory,
       all of them would be written, for one character in one of them.
       So a step says which file it is written into
-      (<methodname>Session.touches</methodname>, explained with the
-      steps in <xref linkend="dev-session"/>), and the source answers
+      (<methodname>Session.touches</methodname>, explained under
+      <xref linkend="dev-session-touched"/>), and the source answers
       the three questions that needs:</para>
     <variablelist>
       <varlistentry>
@@ -893,7 +893,7 @@
         reason. <function>test_source_files</function> types a character
         into the third of three files and holds that the other two are
         not changed; <filename>tests/web/files.mjs</filename> does it for
-        a hundred texts ("one line of one file").</para>
+        every text of its three documents ("one line of one file").</para>
     </section>
 
     <section xml:id="dev-source-whole">
@@ -1018,8 +1018,8 @@
         document" asks <methodname>Session.file_named</methodname>,
         which compares <methodname>Session.file_name</methodname> of
         every file -- its path with the document's directory taken off
-        (<methodname>Session.from_here</methodname>). The commands ask
-        both. The tests under node do not see the difference: there the two are
+        (<methodname>Session.from_here</methodname>). A split and a
+        renaming ask both. The tests under node do not see the difference: there the two are
         written alike. In a page they need not be, and
         <methodname>Source.has_file</methodname> alone then says of a
         file of the document that it is none.</para>
@@ -1047,7 +1047,7 @@
 
     <section xml:id="dev-source-live">
       <title>A file whose element went with the reference to it is not written</title>
-      <para>Erasing a chapter that is a file must not empty the file on
+      <para><indexterm><primary>modules (files that are one element)</primary></indexterm>Erasing a chapter that is a file must not empty the file on
         the disk: the step may be taken back, and until then the file
         is simply not a part of the document. So
         <methodname>Source.passed</methodname> lets the reference go

@@ -70,7 +70,8 @@ await core.protect(ATOMIC, 'field');</programlisting>
           <para><indexterm><primary>gesperrte Elemente</primary></indexterm>Nichts in einem solchen Element ändert sich durch einen
             Befehl des Benutzers. Tippen im Kopf der Mitteilung wird
             mit false beantwortet, und der Grund ist
-            <literal>REFUSED.PROTECTED</literal>. Die Schreibmarke geht
+            <literal>REFUSED.PROTECTED</literal> (<xref
+            linkend="editor-api-refusals"/>). Die Schreibmarke geht
             dorthin, Text wird dort ausgewählt und kopiert; der Inhalt
             ist zum Lesen da.</para>
         </listitem>
@@ -326,7 +327,8 @@ if ((await core.source()).held) {
         <code>editor.file_join(node)</code> hebt das wieder auf;
         <code>editor.file_rename(node, name)</code> benennt die Datei
         um; <code>editor.file_proposed(node)</code> schlägt einen Namen
-        vor. Jeder dieser Befehle antwortet mit 0 oder mit einem Grund,
+        vor, <literal>{ folder, name }</literal>. Jeder der drei
+        anderen Befehle antwortet mit 0 oder mit einem Grund,
         den <code>FILE_WHY</code> in Worte fasst. Keiner von ihnen ist
         ein Schritt des Dokuments: Das Rückgängigmachen nimmt sie nicht
         zurück, das tut nur der entgegengesetzte Befehl. Nach jedem
@@ -345,7 +347,7 @@ if ((await core.source()).held) {
     </section>
     <section xml:id="host-files-changed">
       <title>Eine Datei, die von außen geändert wurde</title>
-      <para><indexterm><primary>Dateien</primary><secondary>unter dem Editor geändert</secondary></indexterm>Der Editor überwacht nichts. Ein Host, der erfährt, dass sich
+      <para><indexterm><primary>Dateien</primary><secondary>während der Bearbeitung geändert</secondary></indexterm>Der Editor überwacht nichts. Ein Host, der erfährt, dass sich
         eine Datei geändert hat, schreibt die neuen Bytes in die Dateien
         beider Bibliotheken (<code>core.files.write(path, bytes)</code>,
         <code>engine.files.write(path, bytes)</code>) und ruft dann
@@ -357,7 +359,8 @@ if ((await core.source()).held) {
         tun ist, wenn der Benutzer eigene Änderungen in einer Datei hat, die von außen
         geändert wurde, entscheidet der Host; die Anwendung führt die
         beiden Texte mit einem eigenen Modul Zeile für Zeile zusammen
-        und übernimmt, was nicht kollidiert.</para>
+        und übernimmt, was nicht kollidiert (<xref
+        linkend="files-outside"/>).</para>
     </section>
   </section>
 
@@ -414,8 +417,10 @@ if ((await core.source()).held) {
           <para>Was für die Anwendung hinzukam, ist eine Option, die
             ohne Angabe ausgeschaltet ist, ein Listener, den niemand
             belegen muss, eine neue Methode oder
-            ein neues Modul: <code>stops</code>, <code>exact</code> und
-            <code>written</code> des Editors; <code>links</code>,
+            ein neues Modul: <code>stops</code>, <code>exact</code>,
+            <code>written</code>, <code>flowed</code>, <code>carries</code> und
+            <code>onward</code> des Editors; <code>patience</code>,
+            <code>near</code>, <code>leaves</code>, <code>links</code>,
             <code>on_unset</code>, <code>on_context</code> und
             <code>on_address</code> der Ansicht; <code>used</code>,
             <code>selected</code>, <code>over</code> und

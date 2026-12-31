@@ -66,7 +66,8 @@ await core.protect(ATOMIC, 'field');</programlisting>
         <listitem>
           <para><indexterm><primary>locked elements</primary></indexterm>Nothing in such an element changes by a command of the
             user. Typing into the head of the notice answers false, and
-            the reason is <literal>REFUSED.PROTECTED</literal>. The
+            the reason is <literal>REFUSED.PROTECTED</literal>
+            (<xref linkend="editor-api-refusals"/>). The
             caret goes there, text is selected and copied there; it is
             there to be read.</para>
         </listitem>
@@ -305,7 +306,8 @@ if ((await core.source()).held) {
         file of its own, named from where the document lies;
         <code>editor.file_join(node)</code> ends that;
         <code>editor.file_rename(node, name)</code> names the file anew;
-        <code>editor.file_proposed(node)</code> proposes a name. Each
+        <code>editor.file_proposed(node)</code> proposes a name,
+        <literal>{ folder, name }</literal>. Each of the other three
         answers 0 or a reason that <code>FILE_WHY</code> puts into
         words. None of them is a step of the document: undo does not
         take them back, only the opposite command does. After each the
@@ -334,7 +336,8 @@ if ((await core.source()).held) {
         the caret. What to do when the user has changes of his own in a
         file that changed outside is the host's decision; the
         application merges the two texts line by line with a module of
-        its own and takes in what does not collide.</para>
+        its own and takes in what does not collide (<xref
+        linkend="files-outside"/>).</para>
     </section>
   </section>
 
@@ -385,7 +388,9 @@ if ((await core.source()).held) {
           <para>What was added for the application is an option that is
             off unless given, a listener that nobody has to set, a new
             method, or a new module: the editor's <code>stops</code>,
-            <code>exact</code> and <code>written</code>; the view's <code>links</code>,
+            <code>exact</code>, <code>written</code>, <code>flowed</code>,
+            <code>carries</code> and <code>onward</code>; the view's
+            <code>patience</code>, <code>near</code>, <code>leaves</code>, <code>links</code>,
             <code>on_unset</code>, <code>on_context</code> and
             <code>on_address</code>; the path's <code>used</code>,
             <code>selected</code>, <code>over</code> and

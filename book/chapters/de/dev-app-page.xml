@@ -5,7 +5,7 @@
     zusammen, die <xref linkend="part-dev-page"/> beschreibt, und ergänzt,
     was nur die Anwendung hat: ein Verzeichnis des Rechners hinter sich,
     ein Dokument, das in die Dateien gespeichert wird, aus denen es gelesen
-    wurde, Dateien, die sich unter ihr ändern, die Schriften des Rechners,
+    wurde, Dateien, die sich ändern, während sie geöffnet ist, die Schriften des Rechners,
     die Ausstattung für DocBook, ein Stylesheet, das erzeugt wird, wenn ein
     Verzeichnis keines hat, und diese Bücher als ihre Hilfe. Was ein Autor
     von all dem sieht, steht in <xref linkend="start"/> und
@@ -133,8 +133,9 @@
           Ausstattung durchsucht. Ist kein Stylesheet genannt und hat das
           Verzeichnis außerhalb einer Kopie keines, ist
           <filename role="made">dsssl/dazy.dsl</filename> der Kopie das
-          Stylesheet und ihr <filename role="made">xml.dcl</filename> die
-          Deklaration (<xref linkend="dev-app-page-outfit"/>).</para>
+          Stylesheet; ist keine Deklaration genannt, ist ihr
+          <filename role="made">xml.dcl</filename> die Deklaration
+          (<xref linkend="dev-app-page-outfit"/>).</para>
       </listitem>
       <listitem>
         <para>Immer noch kein Stylesheet, und keine Datei
@@ -158,7 +159,7 @@
           dieses Objekt.</para>
       </listitem>
       <listitem>
-        <para>Die SGML-Deklaration wird festgelegt: die genannte, sonst
+        <para>Die SGML-Deklaration wird festgelegt: die genannte, sonst für ein XML-Dokument
           <filename role="made">xml.dcl</filename> neben dem Dokument oder
           auf der obersten Ebene, sonst die eigene der Seite, die als
           <filename role="made">.dazy-xml.dcl</filename> zu den Dateien
@@ -218,7 +219,7 @@
   ...handles, spelling, arguments: terms_on ? [...TERMS_SHOWN] : [] });
 new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
   patience: 1500, bytes_of });</programlisting>
-    <para>Jeder der sechs Schalter und jede der vier Optionen der Ansicht
+    <para><indexterm><primary><literal>globalThis.dazy</literal></primary></indexterm>Jeder der sechs Schalter und jede der vier Optionen der Ansicht
       ist etwas, das ein Host nicht hat; was sie tun, steht in
       <xref linkend="dev-editor"/> und <xref linkend="dev-view"/>. Für
       einen Blick aus der Konsole eines Browsers und für einen gesteuerten
@@ -503,11 +504,12 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
   </section>
 
   <section xml:id="dev-app-page-watch">
-    <title>Eine Datei, die sich unter der Seite geändert hat</title>
-    <para><indexterm><primary>Dateien</primary><secondary>unter dem Editor geändert</secondary></indexterm><indexterm significance="preferred"><primary><methodname>Texts.take_in</methodname></primary></indexterm><function>look</function> läuft, wenn das Fenster die Tasten
+    <title>Eine Datei, die sich bei geöffneter Seite geändert hat</title>
+    <para><indexterm><primary>Dateien</primary><secondary>während der Bearbeitung geändert</secondary></indexterm><indexterm significance="preferred"><primary><methodname>Texts.take_in</methodname></primary></indexterm><function>look</function> läuft, wenn das Fenster die Tasten
       bekommt, wenn es wieder zu sehen ist, und alle zwei Sekunden,
       solange es zu sehen ist; nie, während gerade gespeichert wird, und
-      nie zweimal zugleich. Die Funktion fragt
+      nie zweimal zugleich (was ein Autor davon sieht, steht in
+      <xref linkend="files-outside"/>). Die Funktion fragt
       <classname>Watch</classname>, verwirft Pfade, die die Seite nicht
       gelesen hätte, und übergibt den Rest innerhalb des Zugs der
       Ansicht an <methodname>Texts.take_in</methodname>, damit kein
@@ -598,7 +600,8 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
     <para><indexterm><primary>Schriften</primary><secondary>von der Seite gebraucht</secondary></indexterm><indexterm significance="preferred"><primary><function>fonts_wanted</function></primary></indexterm><indexterm><primary><function>patterns_wanted</function></primary></indexterm><indexterm><primary>Silbentrennung</primary></indexterm>Die Satzmaschine hat kein Dateisystem außer den Dateien, die
       sie bekommt, also gibt die Seite ihr Schriften. Ein Rechner hat
       Hunderte; <function>fonts_wanted</function> trifft seine Wahl aus der
-      Liste des Programms allein nach dem Namen, ohne eine Datei zu lesen:
+      Liste des Programms (<xref linkend="dev-server-machine"/>)
+      allein nach dem Namen, ohne eine Datei zu lesen:
       Der Name ohne seine Endung und seinen Stil
       (<constant>STYLE</constant>) gilt als Name der Schriftfamilie,
       und eine Datei wird gebraucht, wenn ein Stylesheet des
@@ -692,10 +695,10 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
       Stelle zulassen würde, bis zu sechsundneunzig Namen. Das sind zu
       viele für eine Zeile der Leiste, und ihre Reihenfolge hilft nicht;
       deshalb ordnet <function>likely</function> sie nach Rang: zuerst
-      Text; dann, was die Griffe einen Absatz, einen Block, einen
-      Abschnitt, eine Liste nennen; dann, was einen Absatz enthält; dann,
-      was selbst Text aufnimmt; und innerhalb jeder Gruppe das, was das
-      Dokument schon verwendet, vor dem, was es nicht verwendet. Die
+      Text; dann das, was das Dokument schon verwendet, vor dem, was es
+      nicht verwendet; und innerhalb dieser beiden Gruppen zuerst, was die
+      Griffe einen Absatz, einen Block, einen Abschnitt, eine Liste nennen;
+      dann, was einen Absatz enthält; dann, was selbst Text aufnimmt. Die
       Zeile nennt acht davon und sagt, wie viele weitere es gibt, und die
       ganze Liste ist ihr Tooltip. Die Ansicht wartet diesen Listener ab,
       weil er den Kern nach den deklarierten Elementen fragt.</para>
@@ -730,8 +733,8 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
       <function>lacking</function> bei <function>unruled</function> nach,
       welche Elemente der Dokumenttyp jetzt deklariert, für die das
       Stylesheet keine Regel hat, und <function>lacks_shown</function>
-      nennt sie in derselben Zeile. Und wenn sich der Dokumenttyp unter
-      der Seite ändert, während das erzeugte Stylesheet noch keine Datei
+      nennt sie in derselben Zeile. Und wenn sich der Dokumenttyp bei
+      geöffneter Seite ändert, während das erzeugte Stylesheet noch keine Datei
       ist und im Bedienfeld nicht daran weitergeschrieben wurde, erzeugt
       <function>lay</function> es neu.</para>
   </section>
@@ -809,7 +812,7 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
     </variablelist>
     <para><indexterm significance="preferred"><primary><function>stamp_of</function></primary></indexterm><indexterm><primary>Ausstattung für DocBook</primary><secondary>Stempel</secondary></indexterm><function>stamp_of</function> liest einen Stempel: eine erste
       Zeile, die die Ausstattung nennt, eine Version, ein Datum und eine
-      Zeile für jede Datei mit dem SHA-256 ihres Textes.
+      Zeile für jede Datei mit dem SHA-256 ihres Texts.
       <function>digest_of</function> bildet diese Zahl aus den Bytes
       einer Datei, wobei ein Zeilenende aus zwei Zeichen als eines zählt,
       damit eine Datei nicht als geändert gilt, wenn eine Arbeitskopie
@@ -1256,7 +1259,7 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
         und den Dokumenttyp mit einem anderen Leser als dem Parser zu
         lesen, wäre eine zweite Meinung darüber, was er deklariert. Die
         Folge, die leicht vergessen wird: Ändert sich der Dokumenttyp
-        unter der geöffneten Seite, wird das Dokument mit ihm neu
+        bei geöffneter Seite, wird das Dokument mit ihm neu
         gelesen (<xref linkend="dev-app-page-typed"/>), aber die Griffe
         des Editors, die Leiste und die Tipps sind noch die vom Beginn
         der Seite, bis die Seite neu geladen wird.</para>
@@ -1381,9 +1384,11 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
         <methodname>Texts.changed</methodname> auch eine Datei nennen,
         die noch so ist, wie sie dort liegt. Das ist richtig für ein Wort in der
         Leiste, das berichtigt wird, wenn die Hand ruht, und falsch für
-        alles, was nach der Antwort handelt: <function>save</function>,
-        die Frage vor dem Verlassen und ein Test fragen ohne diese
-        Angabe. <filename>tests/web/work.mjs</filename> zählt die
+        alles, was nach der Antwort handelt: <function>save</function>
+        vergleicht die Bytes jeder Datei selbst, und ein Test fragt ohne
+        diese Angabe. Die Frage vor dem Verlassen richtet sich nach
+        dem, was zuletzt für die Leiste ermittelt wurde: Sie kann unnötig gestellt werden,
+        aber nie ausbleiben. <filename>tests/web/work.mjs</filename> zählt die
         Dateien, die der Kern für einen Tastendruck in einem Buch aus
         fünfzig Dateien schreiben soll: keine für einen Tastendruck in
         einem Kapitel, das schon geändert ist, eine, wenn eine sichere
@@ -1461,7 +1466,7 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
     </section>
 
     <section xml:id="dev-app-page-lay">
-      <title>Ein neuer Weg, auf dem sich eine Datei unter der Seite ändert, führt über lay</title>
+      <title>Ein neuer Weg, auf dem sich eine Datei bei geöffneter Seite ändert, führt über lay</title>
       <para><indexterm><primary><function>lay</function> (der Seite)</primary></indexterm>Vier Dinge halten eine Kopie einer Datei:
         <varname>files</varname>, der Kern, die Satzmaschine und, sobald
         sein Bedienfeld einmal gezeigt wurde, der Sprachserver mit den
@@ -1736,7 +1741,7 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
         Verzeichnis das Dokument auch liegt
         (<xref linkend="dev-editor"/>). Ein Dokument unterhalb der
         obersten Ebene, das seinen Dokumenttyp über einen Pfad von dort
-        nennt, wo es liegt, wird vom Kern gelesen und von der
+        nennt, wo es liegt, wird vom Kern gelesen, aber von der
         Satzmaschine nicht gesetzt.
         <methodname>Outfit.begin</methodname> berechnet diesen Pfad für
         jede Tiefe richtig, und <filename>tests/outfit.mjs</filename>
@@ -1814,8 +1819,8 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
         Leiste tut dasselbe bei einem Klick neben ihre Schaltflächen. Ein
         Fall bleibt: Ein Browser meldet einen Klick auf eine
         deaktivierte Schaltfläche niemandem, weder der Schaltfläche
-        noch der Leiste. Die Seite sieht ihn vom anderen Ende her
-        – das <literal>blur</literal> des Textfelds ohne Ziel, während
+        noch der Leiste. Die Seite erkennt ihn an seiner Folge
+        – dem <literal>blur</literal> des Textfelds ohne Ziel, während
         der Zeiger über der Leiste ist – und gibt die Tasten zurück.
         Eine neue Schaltfläche folgt der ersten Regel; ein neues
         Steuerelement, das die Tasten nehmen muss, ein Feld zum Tippen,
@@ -1977,7 +1982,7 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
         (<xref linkend="dev-app-page-said"/>).
         <varname>with_document</varname> ist falsch, bis ein Dokument
         genannt ist, und <function>place_of</function> antwortet dafür
-        mit der Startseite. Und so etwas sieht die Seite an, wie sie
+        mit der Startseite. Und es richtet sich nach der Seite, wie sie
         ist, wenn es gefragt wird, nicht wie sie war, als es
         eingerichtet wurde: <function>help_here</function> liest die Elemente beim
         Klick, und <function>help_at_start</function> wird von zwei
@@ -2040,7 +2045,7 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
         <term><filename>tests/outfit.mjs</filename><indexterm><primary><filename>tests/outfit.mjs</filename></primary></indexterm></term>
         <listitem>
           <para><classname>Outfit</classname>: ein Stempel, der gelesen
-            wird, und was keiner ist, die Prüfsumme eines Textes, die
+            wird, und was keiner ist, die Prüfsumme eines Texts, die
             nächste Kopie; die Ausstattung in ein leeres Verzeichnis
             gelegt, dort unverändert, noch einmal hineingelegt, ohne dass
             etwas geschrieben wird; eine geänderte Kopie, die genannt

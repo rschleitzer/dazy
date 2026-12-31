@@ -77,8 +77,13 @@
       <code>lists</code>, <code>sections</code>, <code>entries</code>,
       <code>table</code>, <code>references</code>,
       <code>spelling</code>, <code>islands</code>,
-      <code>dissolving</code> und die drei Schalter <code>stops</code>,
-      <code>exact</code> und <code>written</code>. Ein Editor, der ohne
+      <code>dissolving</code> und die Schalter: <code>stops</code>,
+      <code>exact</code> und <code>written</code> (siehe unten), <code>flowed</code> und
+      <code>carries</code> mit seinem <code>address</code> (<xref
+      linkend="editor-api-text"/>) und <code>onward</code><indexterm><primary><code>onward</code> (Schalter des Editors)</primary></indexterm>;
+      mit ihm geht <keycap>Eingabe</keycap> in einer Überschrift, hinter
+      der kein Absatz stehen darf, zur nächsten Stelle für Text weiter.
+      Ein Editor, der ohne
       einen einzigen von ihnen erzeugt wird, ist der aus
       <xref linkend="setup-alone"/>.</para>
     <para>Die Einträge <literal>locked</literal>, <literal>atomic</literal>,
@@ -263,7 +268,7 @@
     <para><indexterm><primary>Auswahl</primary><secondary>in einer eigenen Seite</secondary></indexterm>Die Auswahl besteht aus zwei Stellen, dem Anker und der Schreibmarke.
       Eine Stelle ist <literal>{ holder, at }</literal>: ein Knoten des
       Kerns und ein Offset in den Einheiten seines Inhalts, wobei jedes
-      Zeichen seines eigenen Textes und jedes Kindelement als eins
+      Zeichen seines eigenen Texts und jedes Kindelement als eins
       zählt. Jede Bewegung nimmt <code>extend</code> entgegen: Fehlt
       es, geht der Anker dorthin, wohin die Schreibmarke geht; ist es
       angegeben (die Taste <keycap>Umschalt</keycap>), bleibt der Anker
@@ -287,11 +292,11 @@
           </row>
           <row>
             <entry><code>step(direction, { word, extend })</code><indexterm><primary><code>step()</code></primary></indexterm></entry>
-            <entry>Ein Zeichen vor (1) oder zurück (−1), oder an den Anfang des nächsten Wortes oder des Wortes davor. Bei einer Auswahl geht die Schreibmarke ohne <code>extend</code> an das Ende der Auswahl, das in dieser Richtung liegt.</entry>
+            <entry>Ein Zeichen vor (1) oder zurück (−1), oder an den Anfang des nächsten Worts oder des Worts davor. Bei einer Auswahl geht die Schreibmarke ohne <code>extend</code> an das Ende der Auswahl, das in dieser Richtung liegt.</entry>
           </row>
           <row>
             <entry><code>line(direction, { extend, lines })</code><indexterm><primary><code>line()</code></primary></indexterm></entry>
-            <entry>Eine Zeile nach oben (−1) oder nach unten (1), wobei das x bleibt, bei dem die Folge solcher Schritte begann; <code>lines</code> Zeilen auf einmal, für den Schritt um eine Seite.</entry>
+            <entry>Eine Zeile nach oben (−1) oder nach unten (1), wobei die Schreibmarke das x behält, bei dem die Folge solcher Schritte begann; <code>lines</code> Zeilen auf einmal, für den Schritt um eine Seite.</entry>
           </row>
           <row>
             <entry><code>paragraph(direction, { extend })</code><indexterm><primary><code>paragraph()</code></primary></indexterm></entry>
@@ -409,8 +414,8 @@
     </informaltable>
     <para>Als HTML kopiert, lautet das <quote>nothing can be saved</quote>
       des Memos <literal>&lt;p&gt;&lt;b&gt;nothing can be saved&lt;/b&gt;&lt;/p&gt;</literal>:
-      Die Zwischenablage transportiert, was die Griffe fett, kursiv und
-      unterstrichen nennen, Aufzählungszeichen und Nummern; vom
+      Die Zwischenablage transportiert, was bei den Griffen fett, kursiv,
+      unterstrichen, Aufzählungszeichen und Nummern heißt; vom
       Dokumenttyp weiß sie nichts.</para>
     <para><indexterm><primary>Zwischenablage</primary><secondary>Schalter einer eigenen Seite</secondary></indexterm>Zwei Schalter des Editors ändern, was die Zwischenablage
       enthält, und die Anwendung schaltet beide ein. Mit <code>flowed</code><indexterm><primary><code>flowed</code> (Schalter des Editors)</primary></indexterm>
@@ -769,7 +774,9 @@ if (!await editor.enter() &amp;&amp; await core.refusals() !== before) {
 let path = [];
 await view.run(async () => { path = await editor.path(); });</programlisting>
     <para><code>view.run</code> führt die Befehle nacheinander aus,
-      bringt nach dem letzten den Bildschirm auf den neuesten Stand und
+      bringt nach jedem den Bildschirm auf den neuesten Stand (mit
+      <code>patience</code> der Ansicht nach dem letzten einer Folge:
+      <xref linkend="view-make"/>) und
       ruft <code>on_change</code> auf. Was es zurückgibt, ist ein
       Promise für das Ende dieses Zugs, nicht die Antwort des Befehls;
       eine Frage legt ihre Antwort in einer Variablen ab, wie in der
@@ -786,7 +793,7 @@ await view.run(async () => { path = await editor.path(); });</programlisting>
       <code>file_join(node)</code>, <code>file_rename(node, name)</code>
       und <code>file_proposed(node)</code> machen ein Element zu einer
       eigenen Datei, heben das wieder auf, benennen die Datei um und
-      schlagen einen Namen vor. Sie antworten mit 0 oder mit einer Zahl,
+      schlagen einen Namen vor. Die ersten drei antworten mit 0 oder mit einer Zahl,
       die <code>FILE_WHY</code> aus <filename>editor.mjs</filename> in
       Worte fasst, und rufen <code>on_files</code> auf, wenn eine Seite es
       belegt hat; so erfährt die Seite, dass das Dokument nun aus anderen

@@ -304,7 +304,7 @@
       So folgt der Schreiber dem Dokument in die Datei eines Kapitels
       hinein und wieder heraus, ohne einen Stack: Die Fragmente selbst
       sagen, wem sie gehören. Ein Buch aus fünfzig Dateien bedeutet
-      fünfzig solche Gänge; welcher von ihnen nach einem Tastendruck
+      fünfzig solche Durchläufe; welcher von ihnen nach einem Tastendruck
       nötig ist, ist das Thema von
       <xref linkend="dev-source-touched"/>.</para>
     <para><methodname>Source.node_out</methodname> muss neben dem Knoten
@@ -591,7 +591,7 @@
           </row>
           <row>
             <entry><methodname>Session.file_include</methodname></entry>
-            <entry>die Stelle liegt zwischen Elementen (<constant>FS_NOT</constant>); die Datei ist nicht schon ein Teil des Dokuments (<constant>FS_IS</constant>); sie liegt dort (<constant>FS_MISSING</constant>)</entry>
+            <entry>die Stelle liegt zwischen Elementen (<constant>FS_NOT</constant>); der Name liegt unterhalb des Verzeichnisses des Dokuments (<constant>FS_NAME</constant>); die Datei ist nicht schon ein Teil des Dokuments (<constant>FS_IS</constant>); sie liegt dort (<constant>FS_MISSING</constant>)</entry>
           </row>
         </tbody>
       </tgroup>
@@ -622,8 +622,8 @@
       sind, wie sie im Verzeichnis liegen, müssten alle geschrieben
       werden, wegen eines Zeichens in einer von ihnen. Deshalb sagt ein
       Schritt, in welche Datei er geschrieben wird
-      (<methodname>Session.touches</methodname>, erklärt bei den
-      Schritten in <xref linkend="dev-session"/>), und die Quelle
+      (<methodname>Session.touches</methodname>, erklärt unter
+      <xref linkend="dev-session-touched"/>), und die Quelle
       beantwortet die drei Fragen, die dafür nötig sind:</para>
     <variablelist>
       <varlistentry>
@@ -944,7 +944,7 @@
 
     <section xml:id="dev-source-target">
       <title>Nichts wird angehängt, bevor gefragt ist, welche Datei gerade geschrieben wird</title>
-      <para>Ein einziger Gang durch den Baum bedient jede Datei, deshalb
+      <para>Ein einziger Durchlauf durch den Baum bedient jede Datei, deshalb
         vergleicht jede Stelle, die an die Ausgabe anhängt, zuerst
         <property>target</property> mit <property>want</property>:
         <methodname>Source.put</methodname>,
@@ -960,14 +960,14 @@
         eine Kopie wird <methodname>Source.aim</methodname> nicht aufgerufen): Ein
         Absatz, der aus der Datei eines Kapitels in die des Buchs
         verschoben wurde, darf den Schreiber nicht in die Datei des
-        Kapitels ziehen. Aus demselben Grund stellt
+        Kapitels ziehen. Aus demselben Grund gibt
         <methodname>Source.module_out</methodname>
-        <property>target</property> zurück, wenn es fertig ist.
+        <property>target</property> den vorigen Wert zurück, wenn es fertig ist.
         <function>test_source_files</function> tippt ein Zeichen in die
         dritte von drei Dateien und sichert, dass die beiden anderen
         nicht geändert sind; <filename>tests/web/files.mjs</filename>
-        tut das für hundert Texte („one line of one file“: eine Zeile
-        einer Datei).</para>
+        tut das für jeden Text seiner drei Dokumente („one line of one file“:
+        eine Zeile einer Datei).</para>
     </section>
 
     <section xml:id="dev-source-whole">
@@ -1020,7 +1020,7 @@
         <constant>FS_FAILED</constant> und lässt die Quelle, wie sie war;
         sie führt nicht zu einer falschen Datei auf der Platte. Lassen
         Sie es dabei: Eine Abkürzung, die <property>m_root</property> oder die
-        Fragmente direkt bearbeitet, hat keinen solchen Richter.</para>
+        Fragmente direkt bearbeitet, prüft niemand auf diese Weise.</para>
       <para>Drei Dinge folgen daraus und werden leicht vergessen.</para>
       <itemizedlist>
         <listitem>
@@ -1107,8 +1107,8 @@
         <methodname>Session.file_named</methodname>, das
         <methodname>Session.file_name</methodname> jeder Datei
         vergleicht – ihren Pfad ohne das Verzeichnis des Dokuments
-        (<methodname>Session.from_here</methodname>). Die Befehle fragen
-        beide. Die Tests unter node sehen den Unterschied nicht: Dort
+        (<methodname>Session.from_here</methodname>). Aufteilung und Umbenennung
+        fragen beide. Die Tests unter node sehen den Unterschied nicht: Dort
         sind die beiden gleich geschrieben. In einer Seite müssen sie es
         nicht sein, und <methodname>Source.has_file</methodname> allein
         sagt dann von einer Datei des Dokuments, sie sei keine.</para>
@@ -1141,7 +1141,7 @@
 
     <section xml:id="dev-source-live">
       <title>Eine Datei, deren Element mit der Referenz auf sie gegangen ist, wird nicht geschrieben</title>
-      <para>Das Löschen eines Kapitels, das eine Datei ist, darf die
+      <para><indexterm><primary>Module (Dateien, die ein Element sind)</primary></indexterm>Das Löschen eines Kapitels, das eine Datei ist, darf die
         Datei auf der Platte nicht leeren: Der Schritt kann
         zurückgenommen werden, und bis dahin ist die Datei einfach kein
         Teil des Dokuments. Deshalb lässt

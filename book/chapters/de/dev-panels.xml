@@ -3,7 +3,7 @@
   <para><indexterm><primary>Bedienfelder</primary><secondary>wie sie gebaut sind</secondary></indexterm>Rund um die Seiten zeigt eine Webseite, was die Seiten nicht
     zeigen: die Schaltflächen einer Leiste, die Elemente, in denen die
     Schreibmarke steht, die Struktur des Dokuments, das Menü eines falsch
-    geschriebenen Wortes, die Leiste, mit der ein Text gesucht wird. Jedes
+    geschriebenen Worts, die Leiste, mit der ein Text gesucht wird. Jedes
     davon ist ein eigenes Modul unter <filename>web/</filename>, eine
     einzige Funktion, die ein Element der Seite bekommt und es füllt.
     <xref linkend="view-bars"/>, <xref linkend="view-path"/> und <xref
@@ -73,7 +73,7 @@ path_bar(document.getElementById('path'), editor, view, told, { asked });</progr
           <row>
             <entry><filename>web/words.mjs</filename></entry>
             <entry><function>words</function></entry>
-            <entry>Das Menü eines falsch geschriebenen Wortes. Belegt das <property>on_misspelled</property> der Ansicht; hängt nichts an <code>told</code> an.</entry>
+            <entry>Das Menü eines falsch geschriebenen Worts. Belegt das <property>on_misspelled</property> der Ansicht; hängt nichts an <code>told</code> an.</entry>
           </row>
           <row>
             <entry><filename>web/find.mjs</filename></entry>
@@ -353,7 +353,7 @@ path_bar(document.getElementById('path'), editor, view, told, { asked });</progr
   </section>
 
   <section xml:id="dev-panels-small">
-    <title>Das Menü eines Wortes, Suchen und Ersetzen, die Symbole</title>
+    <title>Das Menü eines Worts, Suchen und Ersetzen, die Symbole</title>
     <para><indexterm><primary><filename>web/words.mjs</filename></primary></indexterm><indexterm><primary><filename>web/find.mjs</filename></primary></indexterm><indexterm><primary><filename>web/icons.mjs</filename></primary></indexterm><function>words</function> und <function>finder</function> lauschen
       gar nicht auf Änderungen. Beide belegen je eine Eigenschaft der
       Ansicht und warten darauf, aufgerufen zu werden:
@@ -383,7 +383,7 @@ path_bar(document.getElementById('path'), editor, view, told, { asked });</progr
     <para><filename>web/icons.mjs</filename> enthält
       <constant>ICONS</constant>, ein Bild von 16 mal 16 für jede Rolle
       aus dem Vokabular der Hinweise, gezeichnet in der Farbe des
-      Textes, in dem es steht. <function>icons_of</function> macht aus
+      Texts, in dem es steht. <function>icons_of</function> macht aus
       den Hinweisen und den Griffen, was
       <function>element_bar</function> entgegennimmt:
       <literal>marks</literal>, die Rollen in der Zeile, die der Editor
@@ -447,7 +447,7 @@ path_bar(document.getElementById('path'), editor, view, told, { asked });</progr
       <para>Ein Bedienfeld wird erzeugt, während die Seite sich öffnet,
         und die Seite stellt dem Kern währenddessen eigene Fragen, eine
         hinter der anderen. Fragt ein Bedienfeld zwischen zwei von
-        ihnen, so ist das genau der zweite Befehl aus <xref
+        ihnen, so ist das genau die zweite Frage aus <xref
         linkend="dev-core-turn"/>: Weil eine Leiste nach ihrem Zustand
         fragte, während die Seite das Dokument las, bewahrte die Seite
         einen falschen Text als das auf, was in der Datei liegt, und
@@ -504,14 +504,14 @@ path_bar(document.getElementById('path'), editor, view, told, { asked });</progr
         sie zurück, wenn es fertig ist und wenn die Esc-Taste es
         wegschickt. Das tun <function>close</function> des Pfads und
         <code>back</code> der Leiste aus dem Dokumenttyp, des Baums und
-        des Menüs eines Wortes.</para>
+        des Menüs eines Worts.</para>
       <para>Ohne das Erste lässt ein Klick auf „bold“ die Tasten auf
         der Schaltfläche, und das nächste getippte Zeichen geht
         nirgendwohin. Ohne das Zweite geschieht dasselbe einen Schritt
         später. Aus diesem Grund nehmen die Zeilen des Baums überhaupt
         keine Taste entgegen; auch sie unterbinden das Standardverhalten
         von <literal>mousedown</literal>.</para>
-      <para>Das Menü eines Wortes zeigt eine Feinheit. Wurde es mit dem
+      <para>Das Menü eines Worts zeigt eine Feinheit. Wurde es mit dem
         Zeiger verlangt, muss es den Fokus sofort in den Text
         zurücklegen: Die andere Taste auf einer Seite nimmt ihn dort
         weg, und was nach der Esc-Taste getippt wird, die das Menü
@@ -572,7 +572,7 @@ path_bar(document.getElementById('path'), editor, view, told, { asked });</progr
         Pfeile), der Name einer Datei in einer Karte und im Menü des
         Baums (dort wird jede Taste außer Esc angehalten, damit keine
         Taste des Formulars eine Taste des Dokuments wird) und das Menü eines
-        Wortes, das die Eingabetaste selbst entgegennimmt, damit nicht
+        Worts, das die Eingabetaste selbst entgegennimmt, damit nicht
         auch der Text sie bekommt, der einen Augenblick später die
         Tasten wieder hat.</para>
       <para>Zwei Listener außerhalb der Bedienfelder gehören zur selben
@@ -646,7 +646,7 @@ path_bar(document.getElementById('path'), editor, view, told, { asked });</progr
       <para><function>card_at</function> und <code>here()</code> fragen
         über <code>view.run</code>. Sie sind für Listener gedacht: Die
         Anwendung ruft sie aus dem <property>on_context</property> der
-        Ansicht und aus dem Menü eines Wortes auf, und diese beiden
+        Ansicht und aus dem Menü eines Worts auf, und diese beiden
         werden von der Ansicht außerhalb ihres Zugs aufgerufen. Riefe
         eine Funktion aus <code>told</code> die beiden Funktionen auf,
         würden sie auf den Zug warten, in dem sie sich befinden (<xref
@@ -740,7 +740,7 @@ path_bar(document.getElementById('path'), editor, view, told, { asked });</progr
         seiner Aufrufe richtig und auf einem Bildschirm falsch sein. Was
         node nicht hat, sind der Fokus, eine Taste auf ihrem Weg durch
         mehrere Listener und ein Zeiger, der sich nicht bewegt,
-        während sich das Element unter ihm ändert: die Themen der fünf
+        während sich das Element unter ihm ändert: die Themen der
         Abschnitte vor diesem.</para>
       <para>Eine Änderung an einem Bedienfeld wird deshalb mit einer
         Kopie des Quellbaums und mit echten Klicks und Tasten in einem
@@ -847,7 +847,7 @@ node --no-warnings tests/web/names.mjs ~/core "$DAZZLE_WEB" tests/data \
   app/handles/docbook.json</programlisting>
     <para>Der Test meldet <computeroutput>dazy-names: PASS</computeroutput>
       mit 22 Prüfungen und nennt sie, oder <computeroutput>FAIL</computeroutput>
-      mit den ersten zwölf, die nicht bestanden wurden.</para>
+      mit den ersten zwölf, die fehlgeschlagen sind.</para>
     <para>In einem Browser sind die Beispiele des Benutzerhandbuchs die
       Tests: <filename>book/examples/20-pieces/</filename> öffnet eine
       Seite mit der Leiste aus den Griffen und dem Pfad, drückt eine

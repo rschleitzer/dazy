@@ -131,8 +131,9 @@
           copies of the outfit. Where no stylesheet is named and the
           directory has none outside a copy, the copy's
           <filename role="made">dsssl/dazy.dsl</filename> is the
-          stylesheet, and its <filename role="made">xml.dcl</filename>
-          the declaration (<xref linkend="dev-app-page-outfit"/>).</para>
+          stylesheet; where no declaration is named, its
+          <filename role="made">xml.dcl</filename> is the declaration
+          (<xref linkend="dev-app-page-outfit"/>).</para>
       </listitem>
       <listitem>
         <para>Still no stylesheet, and no file
@@ -155,7 +156,7 @@
           asks it.</para>
       </listitem>
       <listitem>
-        <para>The SGML declaration is settled: the one named, else
+        <para>The SGML declaration is settled: the one named, else, for an XML document,
           <filename role="made">xml.dcl</filename> beside the document
           or at the top, else the page's own, laid among the files as
           <filename role="made">.dazy-xml.dcl</filename>
@@ -213,7 +214,7 @@
   ...handles, spelling, arguments: terms_on ? [...TERMS_SHOWN] : [] });
 new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
   patience: 1500, bytes_of });</programlisting>
-    <para>Each of the six switches and of the four options of the view
+    <para><indexterm><primary><literal>globalThis.dazy</literal></primary></indexterm>Each of the six switches and of the four options of the view
       is something a host does not have; what they do is in
       <xref linkend="dev-editor"/> and <xref linkend="dev-view"/>. For a
       look from a browser's console, and for a browser that is driven
@@ -481,7 +482,8 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
     <title>A File That Changed Under the Page</title>
     <para><indexterm><primary>files</primary><secondary>changed under the editor</secondary></indexterm><indexterm significance="preferred"><primary><methodname>Texts.take_in</methodname></primary></indexterm><function>look</function> runs when the window gets the keys,
       when it is seen again, and every two seconds while it is seen;
-      never while a save is on its way, and never twice at once. It asks
+      never while a save is on its way, and never twice at once
+      (<xref linkend="files-outside"/> says what a writer sees of it). It asks
       the <classname>Watch</classname>, drops paths the page would not
       have read, and hands the rest to
       <methodname>Texts.take_in</methodname> inside the view's turn, so
@@ -564,6 +566,7 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
     <para><indexterm><primary>fonts</primary><secondary>wanted by the page</secondary></indexterm><indexterm significance="preferred"><primary><function>fonts_wanted</function></primary></indexterm><indexterm><primary><function>patterns_wanted</function></primary></indexterm><indexterm><primary>hyphenation</primary></indexterm>The engine has no file system but the files it is given, so
       the page gives it fonts. A machine has hundreds;
       <function>fonts_wanted</function> picks from the program's list
+      (<xref linkend="dev-server-machine"/>)
       by name alone, without reading a file: the name without its ending
       and its style (<constant>STYLE</constant>) is taken for the
       family, and a file is wanted if a stylesheet of the directory
@@ -651,10 +654,10 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
       take, the core also says what the declaration would take at that
       place, up to ninety-six names. That is too many for a line of the
       bar and in no helpful order, so <function>likely</function> ranks
-      them: text first; then what the handles call a paragraph, a
-      block, a section, a list; then what holds a paragraph; then what
-      takes text itself; and within each, what the document uses
-      already before what it does not. The line names eight of them and
+      them: text first; then what the document uses already, before
+      what it does not; and within each of these two, what the handles
+      call a paragraph, a block, a section, a list; then what holds a
+      paragraph; then what takes text itself. The line names eight of them and
       says how many more there are, and the whole list is its tooltip.
       The view awaits this listener, because it asks the core for the
       declared elements.</para>
@@ -901,7 +904,7 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
     <title>The Parts Beside the Pages, and How Shown Is Known</title>
     <para><indexterm><primary>panels of the application's page</primary></indexterm>Four elements of
       <filename>app/page/index.html</filename> are the parts of the
-      page that are not the bar and not the pages. Their ids are what
+      page that are not the bar and not the pages. Their IDs are what
       the rest of the page knows them by, the handbooks included
       (<xref linkend="dev-app-page-help"/>):</para>
     <informaltable>
@@ -965,7 +968,7 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
       <literal>index_root.hidden</literal>,
       <literal>sheet_root.hidden</literal>) and
       <function>help_here</function>, which asks the three elements
-      by their ids. No variable says it a second time, so none can
+      by their IDs. No variable says it a second time, so none can
       say another thing than the page shows.</para>
     <para>The three functions do more than write the attribute. Each
       sets a class of <literal>body</literal>
@@ -1287,8 +1290,10 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
         <methodname>Texts.changed</methodname> may name a file that is
         what it lies there as. That is right for a word in the bar that
         is corrected when the hand rests, and wrong for anything that
-        acts on the answer: <function>save</function>, the question
-        before leaving, and a test ask without it.
+        acts on the answer: <function>save</function> compares the bytes
+        of every file itself, and a test asks without it. The question
+        before leaving goes by what the bar last found; it may be asked
+        for nothing, and is never left out.
         <filename>tests/web/work.mjs</filename> counts the files the
         core is asked to write for a key in a book of fifty: none for a
         key in a chapter that is changed already, one when the answer

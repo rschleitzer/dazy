@@ -35,16 +35,17 @@
       <literal>dazy: http://127.0.0.1:</literal><replaceable>Port</replaceable><literal>/</literal>.
       Nach dieser Zeile beantwortet das Programm nur noch
       Anfragen.</para>
-    <para>Das Programm endet auf fünf Arten vorzeitig, jede mit einer
-      Zeile und einem Status: bei mehr als vier Namen, bei einem
+    <para>Außer bei <option>--version</option> endet das Programm auf fünf
+      Arten vorzeitig, jede mit einer Zeile und einem Status: bei mehr als vier Namen, bei einem
       Wörterbuch, das nicht als Sprache und Pfad angegeben ist, oder
-      wenn es keine Seite auszuliefern gibt, mit der Aufrufzeile und 2;
+      wenn es keine Seite auszuliefern gibt, mit der Aufrufübersicht und 2;
       bei einer Option, die es nicht kennt, oder einer, der fehlt, was
       sie nennt, mit einer Zeile, die sagt, welche es ist, der
-      Aufrufzeile und 2 (<xref linkend="dev-server-options"/>); bei
+      Aufrufübersicht und 2 (<xref linkend="dev-server-options"/>); bei
       einem ersten Argument, das kein Verzeichnis ist, mit 1; bei einem
-      Port, auf dem es nicht lauschen kann, mit 1; und mit 0, nachdem es
-      sein Verzeichnis einem laufenden Programm übergeben hat
+      Port, auf dem es nicht lauschen kann, mit 1; und mit 0, nachdem ein
+      schon laufendes Programm das Verzeichnis übernommen oder, wenn
+      keines genannt ist, geantwortet hat
       (<xref linkend="dev-server-kept"/>). Auf die Zeile mit der Adresse
       warten alle, die das Programm starten: wer das Startskript
       benutzt, <filename>tests/app.sh</filename> und die Tests, die das
@@ -326,7 +327,7 @@ procedure desk() returns ref[Desk]
       <xref linkend="dev-server-page-files"/>).</para>
     <para>Ein Handler eines Verzeichnisses beginnt wie dieser, der ein
       Stück eines PDF schreibt. Die Reihenfolge ist in allen dieselbe:
-      Darf die Anfrage etwas ändern; der Pfad, dekodiert; das
+      ob die Anfrage etwas ändern darf; der Pfad, dekodiert; das
       Verzeichnis, aus der Anfrage; und eine einzige Ablehnung für
       einen Pfad, auf den nicht zugegriffen werden darf, einen leeren
       oder einen Schlüssel, der keiner ist.</para>
@@ -442,7 +443,7 @@ procedure desk() returns ref[Desk]
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term>Was gelesen wurde, wird aufbewahrt und an der Platte geprüft</term>
+        <term>Was gelesen wurde, wird aufbewahrt und am Stand auf der Platte geprüft</term>
         <listitem>
           <para>Der Inhalt einer Datei wird für jeden Thread
             aufbewahrt, der Anfragen beantwortet. Jede Anfrage fragt das
@@ -470,7 +471,7 @@ procedure desk() returns ref[Desk]
         </listitem>
       </varlistentry>
     </variablelist>
-    <para>Der Zwilling ist der Teil, den man kennen muss, denn ein
+    <para><indexterm><primary>gepackter Zwilling einer Datei (<filename role="made">.gz</filename>, <filename role="made">.br</filename>)</primary></indexterm>Der Zwilling ist der Teil, den man kennen muss, denn ein
       Browser sagt bei jeder Anfrage, dass er gzip nimmt, und eine Seite
       kann ihn nicht dazu bringen, etwas anderes zu sagen. Für die
       eigenen Dateien der Seite ist das so, wie es sein soll: Ein Build
@@ -608,7 +609,8 @@ procedure desk() returns ref[Desk]
         <listitem>
           <para><indexterm><primary>Einstellungen</primary><secondary>eigene</secondary></indexterm>Beim Start gelesen, nie geschrieben: die Wörterbücher und
             die Verzeichnisse mit Trennmustern dieses Rechners, jeweils
-            hinter denen, die auf der Kommandozeile genannt wurden. Eine
+            hinter denen, die auf der Kommandozeile genannt wurden
+            (<xref linkend="program-files"/>). Eine
             Datei, die kein JSON ist, wird in einer Zeile gemeldet und
             übergangen.</para>
         </listitem>
@@ -638,7 +640,7 @@ procedure desk() returns ref[Desk]
       (<function>settings_read</function>,
       <function>settings_write</function>), und wird bei jedem
       <literal>GET /config</literal> neu gelesen. Was beim Start
-      genannt wurde, geht dem vor, allein für das beim Start genannte
+      genannt wurde, geht dem vor, aber nur für das beim Start genannte
       Verzeichnis.</para>
   </section>
 
@@ -853,7 +855,7 @@ procedure desk() returns ref[Desk]
             <entry><function>realpath</function>: jedem Link
               gefolgt</entry>
             <entry>der vollständige Pfad von etwas, das es gibt, ein
-              Kurzname zum langen gemacht, <literal>\</literal> zu
+              Kurzname durch den langen ersetzt, <literal>\</literal> durch
               <literal>/</literal>, kein Schrägstrich am Ende außer bei
               einem Laufwerk</entry>
           </row>
@@ -1068,7 +1070,7 @@ let all last_read()
 ; ... the list is written ...
 if mine
     rmdir(turn.to_c_string())</programlisting>
-      <para> Die neue Liste wird neben die alte geschrieben und an
+      <para>Die neue Liste wird neben die alte geschrieben und an
         deren Stelle gelegt (<function>dazy_host_replace</function>),
         sodass, wer sie liest, die eine oder die andere liest, als
         Ganzes; dann wird der Zug mit <function>rmdir</function>
@@ -1251,7 +1253,7 @@ if mine
       <title>Das Verzeichnis, mit dem ein Programm gestartet wurde, ist dort offen, was auch aus der Liste geworden ist</title>
       <para>Die Liste teilen sich alle Programme des Benutzers, und sie
         enthält zwanzig Pfade; ein Programm, das einen Tag lang läuft,
-        kann erleben, dass sein eigenes Verzeichnis von ihr verdrängt
+        kann erleben, dass sein eigenes Verzeichnis aus ihr verdrängt
         wurde.
         <function>root_of</function> beantwortet den Schlüssel des beim
         Start genannten Verzeichnisses deshalb aus dem Record, bevor
@@ -1290,7 +1292,7 @@ if mine
         Option allein, eine hinter einem Verzeichnis,
         <option>--port</option> hinter einem Verzeichnis, aber ohne
         Zahl, und <option>--dictionary</option> ohne Wert – jedes Mal
-        der Status 2, die Zeile, die Aufrufzeile, und nichts
+        der Status 2, die Zeile, die Aufrufübersicht, und nichts
         geöffnet.</para>
     </section>
 

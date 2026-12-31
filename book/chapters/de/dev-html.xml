@@ -94,7 +94,8 @@
       <filename>docbook/dsssl/filing.dsl</filename>. Ein Kapitel hat auf
       Papier und auf einem Bildschirm dieselbe Nummer, weil eine einzige
       Prozedur es zählt; ein Verweis hat denselben Wortlaut, ein
-      Stichwortverzeichnis dieselbe Ordnung.</para>
+      Stichwortverzeichnis dieselbe Ordnung
+      (<xref linkend="dev-index-order"/>).</para>
     <para>Wo sich Druck und HTML mitten in etwas Gemeinsamem
       unterscheiden, ruft die gemeinsame Datei eine Prozedur auf, die
       beide je für sich definieren. Es sind wenige:</para>
@@ -113,7 +114,7 @@
         <tbody>
           <row>
             <entry><function>reference-page</function></entry>
-            <entry>die Zahl der Seite, auf der ein Element beginnt,
+            <entry>die Nummer der Seite, auf der ein Element beginnt,
               hinter dem Wort dafür</entry>
             <entry>nichts: Ein Verweis nennt keine Seite</entry>
           </row>
@@ -264,7 +265,7 @@
 
   <section xml:id="dev-html-search">
     <title>Die Datei der Suche</title>
-    <para><indexterm><primary><function>search-data</function></primary></indexterm><indexterm><primary>Stylesheets für HTML</primary><secondary>die Datei der Suche</secondary></indexterm>Das Suchfeld durchsucht eine Datei, die die Stylesheets neben
+    <para><indexterm><primary><function>search-data</function></primary></indexterm><indexterm><primary>Stylesheets für HTML</primary><secondary>die Datei der Suche</secondary></indexterm>Das Suchfeld (<xref linkend="html-search"/>) durchsucht eine Datei, die die Stylesheets neben
       die Seiten schreiben (<code>%html-search-data%</code>,
       <filename role="made">dazy-index.js</filename>). Geschrieben wird
       sie von <function>search-data</function> in
@@ -295,11 +296,20 @@
         </listitem>
       </varlistentry>
       <varlistentry>
-        <term><literal>index</literal>, <literal>books</literal></term>
+        <term><literal>index</literal>, <literal>title</literal>,
+          <literal>books</literal>, <literal>bookPages</literal></term>
         <listitem>
           <para>der Adresse der Seite mit dem Stichwortverzeichnis samt
-            dem Anfang der Namen ihrer Einträge, und den Titeln der
-            Bücher einer Reihe;</para>
+            dem Anfang der Namen ihrer Einträge, dem Titel des Dokuments und
+            den Titeln der Bücher einer Reihe mit den Adressen ihrer ersten Seiten;</para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><literal>most</literal>, <literal>wrap</literal></term>
+        <listitem>
+          <para>den Grenzen dafür, wie viel das Suchfeld auf einmal zeigt, und
+            dem, was das Skript braucht, um einen langen Namen zu umbrechen
+            (<xref linkend="dev-html-plan-thrice"/>);</para>
         </listitem>
       </varlistentry>
       <varlistentry>
@@ -332,9 +342,9 @@
       verglichen wird) und <classname>Index</classname> (die gelesene
       Datei, was zu einem Text gefunden wird, die Stücke eines Eintrags
       für die Anzeige), und dahinter den Teil, der aus dem Link, den eine
-      Seite ohne Skripte hat, das Suchfeld macht. Wo es kein
-      <literal>document</literal> gibt, erzeugt es kein Feld und belegt
-      <literal>dazySearch</literal> mit den beiden Klassen: So führt der
+      Seite ohne Skripte hat, das Suchfeld macht. Es belegt
+      <literal>dazySearch</literal> mit den beiden Klassen, und wo es kein
+      <literal>document</literal> gibt, erzeugt es kein Feld: So führt der
       Test es unter node aus.</para>
   </section>
 
@@ -351,7 +361,7 @@
       Zahl oder eine Konstante, und für Markup <literal>t</literal>,
       <literal>a</literal>, <literal>e</literal> und
       <literal>d</literal>. Die Stilvorlage gibt jeder Klasse eine Farbe,
-      hell und dunkel.</para>
+      hell und dunkel (<xref linkend="html-colours"/>).</para>
     <para>Beim Markup ist <literal>t</literal> der Name eines Tags,
       <literal>a</literal> der Name eines Attributs,
       <literal>e</literal> eine Referenz und <literal>d</literal> das,
@@ -370,7 +380,7 @@
       Hinweisen und ein Listing einer DTD nicht einfarbig;
       <filename>docbook/tests/sheets/htmlpages.py</filename> prüft ein
       Listing jeder Art Stück für Stück.</para>
-    <para>Der Leser kennt keine Grammatik. Eine Sprache ist eine Zeile
+    <para><indexterm><primary>Sprache eines Listings</primary></indexterm>Der Leser kennt keine Grammatik. Eine Sprache ist eine Zeile
       der Tabelle <code>%html-code-languages%</code>: ihre Namen, was
       einen Kommentar beginnt, der mit seiner Zeile endet, Paare, die
       einen Kommentar öffnen und schließen, die Zeichen, die eine
@@ -861,7 +871,7 @@
         das den Text einer Seite mit Farben an derselben Seite prüft,
         gesetzt mit ausgeschaltetem <code>%html-code-colors%</code>. Die Seiten
         dieses Buchs sind der größere Test, denn jedes Listing darin
-        nennt seine Sprache (<xref linkend="dev-books"/>); ein Listing
+        nennt seine Sprache (<xref linkend="dev-books-listings"/>); ein Listing
         ohne eine hat auf der Website keine Farben, und nichts schlägt
         fehl.</para>
     </section>

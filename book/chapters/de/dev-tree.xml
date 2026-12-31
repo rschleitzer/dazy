@@ -136,7 +136,7 @@ define dazy
     <title>Eine Stelle ist ein Behälter und ein Offset in Einheiten</title>
     <para><indexterm significance="preferred"><primary>Einheiten (des Inhalts eines Behälters)</primary></indexterm><indexterm><primary>Stellen in einem Dokument</primary><secondary>als Behälter und Offset</secondary></indexterm>Eine Stelle in einem Dokument ist ein Behälter und ein Offset im
       Inhalt dieses Behälters, gezählt in
-      <firstterm>Einheiten</firstterm>: Jedes Zeichen eines Textes, der
+      <firstterm>Einheiten</firstterm>: Jedes Zeichen eines Texts, der
       dem Behälter selbst gehört, zählt als eine Einheit, jedes
       Kindelement ebenso. Offset 0 liegt vor dem ganzen Inhalt, der Offset
       <methodname>Tree.units</methodname> des Behälters dahinter, und
@@ -325,7 +325,7 @@ define dazy
       Text landen; der Anfang einer Auswahl will vor Text bleiben, der
       dort eingesetzt wird. Die Sitzung bewahrt diese Wahl mit jeder
       Stelle auf, die sie mitführt
-      (<xref linkend="dev-session"/>).</para>
+      (<xref linkend="dev-session-places"/>).</para>
     <para>Die Umkehrung wird gebraucht, weil ein Schritt nicht alles
       sagt, was geschah: Wie viele Einheiten mit einem Ersetzen
       hereinkamen, steht in der Antwort
@@ -418,7 +418,7 @@ define dazy
       <methodname>Load.fill</methodname> ausführt, und zwar nur am Baum:
       Vom Lesen steht nichts in irgendeinem Verlauf. Bei einem Parserlauf
       ohne Dokumentelement antwortet die Methode mit falsch.</para>
-    <para>Zweierlei am Gelesenen beruht auf einer Entscheidung. Nur die
+    <para><indexterm><primary>Attribute</primary><secondary>von der DTD vorgegebene, nicht im Baum</secondary></indexterm>Zweierlei am Gelesenen beruht auf einer Entscheidung. Nur die
       Attribute, die das Dokument <emphasis>angibt</emphasis>, werden zu
       Attributen des Baums, nicht die von der DTD vorgegebenen: Was wieder
       geschrieben wird, darf keine Attribute bekommen haben, die niemand
@@ -501,15 +501,15 @@ define dazy
         oder wiederhergestellt werden kann. Die Sitzung, die Seite und
         die Antworten der Satzmaschine nennen allesamt Elemente über
         Schritte hinweg und verlassen sich darauf. Die Nummer eines
-        <emphasis>Textes</emphasis> taugt über den Augenblick hinaus zu
-        nichts: Ein Schnitt macht aus dem hinteren Stück eines Textes
+        <emphasis>Texts</emphasis> taugt über den Augenblick hinaus zu
+        nichts: Ein Schnitt macht aus dem hinteren Stück eines Texts
         einen neuen Knoten, ein Vernähen lässt einen Knoten fallen, und
         ein Text, den eine Umkehrung zurückbringt, kann danach ein
         anderer Knoten sein als vorher. Deshalb ist eine Stelle ein
         Behälter und ein Offset in Einheiten und nie ein Textknoten und
         ein Index in dessen Text (<xref linkend="dev-tree-places"/>), und
         deshalb bewahrt nichts außerhalb der Quelldatei des Baums die
-        Nummer eines Textes auf.</para>
+        Nummer eines Texts auf.</para>
       <para>Ein Schritt, der Elemente neu aufbaute, statt sie zu
         verschieben, bräche die erste Hälfte der Regel, ohne dass ein
         Test des XML es bemerkte; an den Stellen und an den
@@ -569,14 +569,14 @@ define dazy
       <title>Kein Text ist leer, und keine zwei Texte stehen nebeneinander</title>
       <para><indexterm><primary>Inhalt, normalisiert</primary></indexterm>Nur wenn das gilt, gibt es in einem Behälter für jede Stelle
         genau einen Offset. Zwei Texte nebeneinander würden als dasselbe XML
-        geschrieben und wären doch zwei Kinder, und ein Gang von Kind zu
+        geschrieben und wären doch zwei Kinder, und ein Durchlauf von Kind zu
         Kind (so wird der Automat eines Inhaltsmodells durchlaufen, so
         werden Einheiten gezählt, so werden die Dateien geschrieben)
         träfe zweimal auf Text, während der Parser, der das Dokument erneut
         liest, einmal auf ihn trifft. Jeder Schritt, der zwei Texte
         zusammenbringen kann, vernäht beide Nahtstellen, die er erzeugt
         hat, und ein Schritt, der einen Text leert, lässt keinen Knoten
-        dieses Textes in der Kette.
+        dieses Texts in der Kette.
         <methodname>Tree.check</methodname> antwortet mit -2 für einen
         leeren Text, der gehalten wird, und mit -6 für zwei Texte, die
         sich berühren.</para>
@@ -587,7 +587,7 @@ define dazy
       <para><indexterm><primary>Zeilenenden</primary><secondary>zwei Einheiten, als eines geschrieben</secondary></indexterm>Ein Text, der aus einer Datei gelesen wurde, in der
         <literal>one</literal>, ein Zeilenende und <literal>two</literal>
         stehen, enthält <literal>0x0D 0x0A</literal> zwischen den beiden
-        Wörtern. Ein Offset zählt beide. Wer Zeichen eines Textes
+        Wörtern. Ein Offset zählt beide. Wer Zeichen eines Texts
         außerhalb des Baums zählt, im XML oder auf einer Seite, zählt
         eines, wo der Baum zwei zählt: Die Sitzung berücksichtigt das bei
         den Schritten der Schreibmarke, bei der Suche nach einem Text und

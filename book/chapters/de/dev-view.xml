@@ -44,6 +44,10 @@
             <entry><literal>dazy-live</literal></entry>
             <entry>was nur das Aussehen der Seite verrät, in Worten; es wird vorgelesen, wenn es sich ändert</entry>
           </row>
+          <row>
+            <entry><literal>dazy-tip</literal></entry>
+            <entry>mit <property>links</property>: eine Zeile am Zeiger, die sagt, wohin ein Klick mit der Befehlstaste führen würde; sie liegt im Rumpf der Seite, nicht im Container</entry>
+          </row>
         </tbody>
       </tgroup>
     </informaltable>
@@ -446,7 +450,7 @@
         werden, und alle Seiten bei einer Ansicht, von der nicht verlangt
         war, nur zu zeichnen, was nahe ist.
         <filename>tests/web/blocks.mjs</filename> prüft, was gelesen
-        wird: Zeilen, die an Leerraum, an weichen Trennstrichen und vom
+        wird: Zeilen, die an Leerraum, an weichen Trennzeichen und vom
         Dokument umbrochen sind, ein Kolumnentitel, Listen und eine
         Tabelle.</para>
     </section>
@@ -520,13 +524,14 @@
         Auswählen. Bei einer Taste, für die die Methode einen Befehl
         hat, wird das Standardverhalten unterbunden und der Befehl
         ausgeführt; eine Taste, für die sie keinen hat, bleibt dem
-        Browser überlassen, und so erreicht das Tippen das Textfeld. Zwei
+        Browser überlassen, und so erreicht das Tippen das Textfeld. Einige
         Tasten brauchen mehr Sorgfalt. Die Menütaste verlangt vom Browser
         ein Menü, <emphasis>nachdem</emphasis> die Taste behandelt wurde;
         deshalb merkt sich die Ansicht in
         <property>menu_key</property>, dass sie die Taste genommen hat,
         und unterbindet das Ereignis, das folgt. Und die Eingabetaste
-        zwischen Elementen, F2 und die Menütaste übergeben erst im
+        zwischen Elementen, F2 und die Menütaste an einem falsch geschriebenen
+        Wort übergeben erst im
         <literal>then</literal> ihres Zugs an einen Listener der Seite,
         wenn der Bildschirm auf dem neuesten Stand ist, denn was der
         Listener öffnet, richtet seine Lage nach der gezeichneten
