@@ -84,7 +84,9 @@ SYSTEM="$os-$arch"
 
 # ---- what fetches, and what counts
 if command -v curl > /dev/null 2>&1; then
-  fetch() { curl -fsSL --retry 3 -o "$2" "$1"; }
+  # (there are curls that say 0 of a file that is not there when they were
+  # told to try again: what came is asked too)
+  fetch() { curl -fsSL --retry 3 -o "$2" "$1" && [ -s "$2" ]; }
   redirected() { curl -fsSLI -o /dev/null -w '%{url_effective}' "$1"; }
 elif command -v wget > /dev/null 2>&1; then
   fetch() { wget -q -O "$2" "$1"; }
