@@ -336,8 +336,9 @@ if ((await core.source()).held) {
     <para><indexterm><primary>Speicher, in langen Sitzungen</primary></indexterm><indexterm><primary><code>compact()</code></primary></indexterm>Der Kern bewahrt jeden Schritt für das Rückgängigmachen auf, und
       was ein Schritt ersetzt hat, bleibt in seinem Speicher.
       <code>core.compact(keep)</code> zieht das Dokument auf frischen
-      Speicher um, mit den letzten <code>keep</code> Gruppen, die sich
-      zurücknehmen lassen (100 ohne Angabe), und
+      Speicher um, mit den letzten <code>keep</code> Schritten, die sich
+      zurücknehmen lassen (100 ohne Angabe; eine Gruppe bleibt ganz oder
+      gar nicht), und allem, was sich wiederherstellen lässt, und
       verwirft den Rest; <code>core.memory_bytes()</code> sagt, wie viel
       Speicher die Bibliothek belegt. Ein Host, dessen Benutzer ein
       Dokument einen Tag lang offen halten, stößt den Umzug hin und wieder
@@ -366,8 +367,8 @@ if ((await core.source()).held) {
             Editor einbettet: <code>Core</code> mit seinen Schritten, Regeln und
             Dateien, die einfache <code>Engine</code>,
             <code>Editor</code> mit den Griffen eines kleinen
-            Dokumenttyps, <code>View</code> mit <code>on_change</code>
-            und <code>on_atom</code>, <code>bar</code>,
+            Dokumenttyps, <code>View</code> mit <code>on_change</code>,
+            <code>on_atom</code> und <code>on_misspelled</code>, <code>bar</code>,
             <code>path_bar</code> mit <code>asked</code>,
             <code>tree_panel</code>, <code>finder</code> und
             <code>words</code>. Die Tests steuern Kern, Editor und
@@ -387,11 +388,12 @@ if ((await core.source()).held) {
             ein neues Modul: <code>stops</code>, <code>exact</code>,
             <code>written</code>, <code>flowed</code>, <code>carries</code> und
             <code>onward</code> des Editors; <code>patience</code>,
-            <code>near</code>, <code>leaves</code>, <code>links</code>,
+            <code>near</code>, <code>leaves</code>, <code>tab_stays</code>,
+            <code>links</code>, <code>lands</code>,
             <code>on_unset</code>, <code>on_context</code> und
             <code>on_address</code> der Ansicht; <code>used</code>,
-            <code>selected</code>, <code>over</code> und
-            <code>tips</code> des Pfads; <code>mark_element</code>,
+            <code>selected</code>, <code>over</code>, <code>tips</code> und
+            <code>cards</code> des Pfads; <code>mark_element</code>,
             <code>marks_named</code>, <code>used</code>,
             <code>values_used</code>, <code>revoke</code>;
             <filename>elements.mjs</filename>,

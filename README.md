@@ -2012,7 +2012,7 @@ words by: the German PDFs of a release have every word whole.
 `tools/pins` is raised by hand, with the tests green at the new commits.
 
 A machine for one system may not be to be had (macOS runs only where it
-must: the two programs for macOS and their proofs). Such a leg fails alone
+must: the program for macOS and its proofs). Such a leg fails alone
 -- the other archives are built and proved --, and a release still comes
 out: by *Re-run failed jobs* on the run when a machine is there again
 (what was built is kept three days); with `-f without=darwin-arm64`, which
@@ -3172,7 +3172,7 @@ moved to one yet.
 
 ## The book
 
-`book/` is The dazy Book, a first draft: ONE DocBook document, a set of
+`book/` is The dazy Book: ONE DocBook document, a set of
 three books (`dazy-book.xml`), read, set and edited with the outfit for
 DocBook it describes -- and beside it the same set in German, Das
 dazy-Buch (`dazy-book.de.xml`: Installation, Benutzerhandbuch,

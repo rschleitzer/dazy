@@ -892,7 +892,7 @@ export class Core {
   async break_paragraph_as(name) { return await this.#ask('dazy_break_as', [], [name]) === 1; }
 
   // ---- memory ----
-  // the document on a fresh page, with the last `keep` groups that can be
-  // taken back; what a long session left behind goes
+  // the document on a fresh page, with the last `keep` steps that can be
+  // taken back (whole groups only); what a long session left behind goes
   async compact(keep = 100) { await this.#ask('dazy_compact', [keep]); }
 }

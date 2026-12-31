@@ -62,6 +62,10 @@ await view.refresh();</programlisting>
             <entry><code>leaves</code></entry>
             <entry>Whether <keycap>Alt</keycap> with the arrow up or down (on a Mac <keycap>Option</keycap> and <keycap>Command</keycap>) takes the caret out of the element it is in, to the place between elements (<xref linkend="structure-there"/>). Unless said it does not, and the keys are the plain arrow keys: a page that shows no such place has no use for it.</entry>
           </row>
+          <row>
+            <entry><code>tab_stays</code></entry>
+            <entry>Whether <keycap>Tab</keycap> stays in the text where it is no command, outside of a table and an item: it does nothing there. Unless said it is the browser's and goes on to the next thing of the page that takes keys. For a page that is the document's own.</entry>
+          </row>
         </tbody>
       </tgroup>
     </informaltable>
@@ -101,8 +105,8 @@ await view.refresh();</programlisting>
             <entry>nothing</entry>
           </row>
           <row>
-            <entry><code>on_refused({ reason, detail, node, missed, name })</code><indexterm><primary><code>on_refused()</code></primary></indexterm></entry>
-            <entry>when a command was refused by the document; <code>name</code> is the element that was in the way</entry>
+            <entry><code>on_refused({ reason, detail, node, missed, name, asked })</code><indexterm><primary><code>on_refused()</code></primary></indexterm></entry>
+            <entry>when a command was refused by the document; <code>name</code> is the element that was in the way, <code>asked</code> the command where the reason does not tell it (<literal>item deeper</literal>, <literal>item out</literal>, <literal>section deeper</literal>, <literal>section out</literal>), else null</entry>
             <entry>a refusal is silent</entry>
           </row>
           <row>
@@ -166,6 +170,11 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
         document. The pointer becomes a hand where a click would follow,
         and while the command key is held a line at the pointer says
         where. Without <code>links</code> a click is a click.</para>
+      <para>With <code>view.lands = true</code> beside it a plain click
+        also follows a link on text the stylesheet wrote into a line of
+        the document, as a page number in a line of the index, and the
+        caret goes to where the element stands, not to where the pages
+        show it elsewhere: before the word an index term is for.</para>
     </section>
   </section>
 
@@ -238,7 +247,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
 
   <section xml:id="view-path">
     <title>The Path</title>
-    <programlisting language="javascript">const path = path_bar(element, editor, view, told, { asked, used, selected, over, tips });</programlisting>
+    <programlisting language="javascript">const path = path_bar(element, editor, view, told, { asked, used, selected, over, tips, cards });</programlisting>
     <para><indexterm><primary>path</primary></indexterm><indexterm><primary><code>path_bar()</code></primary></indexterm>The row that names the elements the caret is in, from the
       document element down, with <guibutton>insert …</guibutton> for
       the catalogue of the caret (<filename>path.mjs</filename>). The
@@ -277,12 +286,16 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
             <entry><code>tips</code></entry>
             <entry>The tips of the document type, from <code>tips_of</code>.</entry>
           </row>
+          <row>
+            <entry><code>cards</code></entry>
+            <entry>A function <code>(node, name)</code> that opens a card of your own for an element clicked in the row, and answers true where it did; else the row opens its card. The application has the card of an index term so.</entry>
+          </row>
         </tbody>
       </tgroup>
     </informaltable>
-    <para><code>used</code>, <code>selected</code>, <code>over</code>
-      and <code>tips</code> were added for the application and are off
-      unless given; the sample page gives <code>asked</code>
+    <para><code>used</code>, <code>selected</code>, <code>over</code>,
+      <code>tips</code> and <code>cards</code> were added for the
+      application and are off unless given; the sample page gives <code>asked</code>
       alone. <indexterm><primary>card of an element</primary></indexterm>What the function returns is
       for the page: <code>asks(name)</code>, <code>take(anchor, name)</code>,
       <code>here()</code> and <code>card_at({ x, y })</code>, which opens
@@ -305,7 +318,9 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
             book costs no more than a letter. <code>hands</code> is what
             the page does for files that the editor cannot,
             <literal>{ include(holder, at, name), candidates() }</literal>;
-            without it the menu has no such choice.</para>
+            without it the menu has no such choice. Its
+            <code>more({ node, name })</code> may add lines of your own to
+            the menu of a row, <literal>[{ label, run }]</literal>.</para>
         </listitem>
       </varlistentry>
       <varlistentry>

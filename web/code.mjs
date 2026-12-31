@@ -2,8 +2,9 @@
 // same text in its colours.
 //
 // THE TEXT AREA IS THE EDITOR. The caret, the selection, typing in any
-// input method, the clipboard, taking back and again, a screen reader: the
-// browser's, for a text of any length. Its letters are not seen -- they
+// input method, the clipboard, a screen reader: the browser's, for a text
+// of any length. (Taking back and again is the surface's own: `undo`,
+// `redo`.) Its letters are not seen -- they
 // have no colour --; what is seen is the layer under it, the same text in
 // the same font at the same places, in the colours a caller says (`paint`),
 // with what is wrong underlined and what is marked laid under it. Of the

@@ -65,6 +65,10 @@ await view.refresh();</programlisting>
             <entry><code>leaves</code></entry>
             <entry>Ob <keycap>Alt</keycap> mit dem Pfeil nach oben oder unten (auf einem Mac <keycap>Wahl</keycap> und <keycap>Befehl</keycap>) die Schreibmarke aus dem Element, in dem sie steht, an die Stelle zwischen Elementen führt (<xref linkend="structure-there"/>). Ohne Angabe nicht, und die Tasten sind die einfachen Pfeiltasten: Eine Seite, die keine solche Stelle zeigt, kann damit nichts anfangen.</entry>
           </row>
+          <row>
+            <entry><code>tab_stays</code></entry>
+            <entry>Ob <keycap>Tab</keycap> im Text bleibt, wo die Taste kein Befehl ist, also außerhalb einer Tabelle und eines Listenpunkts: Sie tut dort nichts. Ohne Angabe gehört sie dem Browser und führt weiter zum nächsten Teil der Seite, der Tasten entgegennimmt. Für eine Seite, die ganz dem Dokument gehört.</entry>
+          </row>
         </tbody>
       </tgroup>
     </informaltable>
@@ -105,8 +109,8 @@ await view.refresh();</programlisting>
             <entry>nichts</entry>
           </row>
           <row>
-            <entry><code>on_refused({ reason, detail, node, missed, name })</code><indexterm><primary><code>on_refused()</code></primary></indexterm></entry>
-            <entry>wenn das Dokument einen Befehl abgelehnt hat; <code>name</code> ist das Element, das im Weg war</entry>
+            <entry><code>on_refused({ reason, detail, node, missed, name, asked })</code><indexterm><primary><code>on_refused()</code></primary></indexterm></entry>
+            <entry>wenn das Dokument einen Befehl abgelehnt hat; <code>name</code> ist das Element, das im Weg war, <code>asked</code> der Befehl, wenn der Grund ihn nicht erkennen lässt (<literal>item deeper</literal>, <literal>item out</literal>, <literal>section deeper</literal>, <literal>section out</literal>), sonst null</entry>
             <entry>eine Ablehnung bleibt stumm</entry>
           </row>
           <row>
@@ -173,6 +177,12 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
         ein Klick einem Link folgen würde, und solange die Befehlstaste
         gedrückt gehalten wird, sagt eine Zeile am Zeiger, wohin. Ohne
         <code>links</code> ist ein Klick ein Klick.</para>
+      <para>Mit <code>view.lands = true</code> daneben folgt ein einfacher
+        Klick einem Link auch auf Text, den das Stylesheet in eine Zeile
+        des Dokuments geschrieben hat, etwa auf einer Seitenzahl in einer
+        Zeile des Stichwortverzeichnisses, und die Schreibmarke kommt dorthin, wo das
+        Element steht, nicht dorthin, wo die Seiten es sonst noch zeigen:
+        vor das Wort, für das ein Stichwort steht.</para>
     </section>
   </section>
 
@@ -254,7 +264,7 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
 
   <section xml:id="view-path">
     <title>Der Pfad</title>
-    <programlisting language="javascript">const path = path_bar(element, editor, view, told, { asked, used, selected, over, tips });</programlisting>
+    <programlisting language="javascript">const path = path_bar(element, editor, view, told, { asked, used, selected, over, tips, cards });</programlisting>
     <para><indexterm><primary>Pfad</primary></indexterm><indexterm><primary><code>path_bar()</code></primary></indexterm>Der Pfad ist die Reihe, die die Elemente nennt, in denen die
       Schreibmarke steht, vom Dokumentelement abwärts, mit
       <guibutton>insert …</guibutton> (einfügen …) für den Katalog der
@@ -296,12 +306,16 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
             <entry><code>tips</code></entry>
             <entry>Die Tipps des Dokumenttyps, aus <code>tips_of</code>.</entry>
           </row>
+          <row>
+            <entry><code>cards</code></entry>
+            <entry>Eine Funktion <code>(node, name)</code>, die für ein in der Reihe angeklicktes Element eine eigene Karte öffnet und dann mit true antwortet; sonst öffnet die Reihe ihre Karte. So kommt die Anwendung zur Karte eines Stichworts.</entry>
+          </row>
         </tbody>
       </tgroup>
     </informaltable>
-    <para><code>used</code>, <code>selected</code>, <code>over</code>
-      und <code>tips</code> kamen für die Anwendung hinzu und sind ohne
-      Angabe ausgeschaltet; die Beispielseite gibt allein
+    <para><code>used</code>, <code>selected</code>, <code>over</code>,
+      <code>tips</code> und <code>cards</code> kamen für die Anwendung
+      hinzu und sind ohne Angabe ausgeschaltet; die Beispielseite gibt allein
       <code>asked</code> an. <indexterm><primary>Karte eines Elements</primary></indexterm>Was die Funktion zurückgibt,
       ist für die Seite bestimmt: <code>asks(name)</code>,
       <code>take(anchor, name)</code>, <code>here()</code> und
@@ -326,7 +340,10 @@ view.on_address = ({ address }) => { window.open(address, '_blank', 'noopener');
             Brief. <code>hands</code> steht für das, was die Seite mit
             Dateien tun kann, der Editor aber nicht,
             <literal>{ include(holder, at, name), candidates() }</literal>;
-            fehlt es, bietet das Menü nichts dergleichen an.</para>
+            fehlt es, bietet das Menü nichts dergleichen an. Sein
+            <code>more({ node, name })</code> kann dem Menü einer Zeile
+            eigene Zeilen hinzufügen,
+            <literal>[{ label, run }]</literal>.</para>
         </listitem>
       </varlistentry>
       <varlistentry>

@@ -345,8 +345,9 @@ if ((await core.source()).held) {
     <title>Long Sessions</title>
     <para><indexterm><primary>memory, in long sessions</primary></indexterm><indexterm><primary><code>compact()</code></primary></indexterm>The core keeps every step for undo, and what a step replaced
       stays in its memory. <code>core.compact(keep)</code> moves the
-      document onto fresh memory with the last <code>keep</code> groups
-      that can be taken back (100 unless said) and drops the rest;
+      document onto fresh memory with the last <code>keep</code> steps
+      that can be taken back (100 unless said; a group is kept whole or
+      not at all) and all that can be taken again, and drops the rest;
       <code>core.memory_bytes()</code> says what the library holds. A
       host whose users keep a document open for a day calls it now and
       then, at a moment when nothing is asked of the editor.</para>
@@ -371,7 +372,8 @@ if ((await core.source()).held) {
             <code>Core</code> with its steps, rules and files, the plain
             <code>Engine</code>, <code>Editor</code> with the handles of
             a small document type, <code>View</code> with
-            <code>on_change</code> and <code>on_atom</code>,
+            <code>on_change</code>, <code>on_atom</code> and
+            <code>on_misspelled</code>,
             <code>bar</code>, <code>path_bar</code> with
             <code>asked</code>, <code>tree_panel</code>,
             <code>finder</code> and <code>words</code>. The tests drive
@@ -390,11 +392,12 @@ if ((await core.source()).held) {
             method, or a new module: the editor's <code>stops</code>,
             <code>exact</code>, <code>written</code>, <code>flowed</code>,
             <code>carries</code> and <code>onward</code>; the view's
-            <code>patience</code>, <code>near</code>, <code>leaves</code>, <code>links</code>,
+            <code>patience</code>, <code>near</code>, <code>leaves</code>,
+            <code>tab_stays</code>, <code>links</code>, <code>lands</code>,
             <code>on_unset</code>, <code>on_context</code> and
             <code>on_address</code>; the path's <code>used</code>,
-            <code>selected</code>, <code>over</code> and
-            <code>tips</code>; <code>mark_element</code>,
+            <code>selected</code>, <code>over</code>, <code>tips</code>
+            and <code>cards</code>; <code>mark_element</code>,
             <code>marks_named</code>, <code>used</code>,
             <code>values_used</code>, <code>revoke</code>;
             <filename>elements.mjs</filename>,

@@ -65,16 +65,14 @@ geschrieben wurde, liest sich also weitgehend wie zuvor.
 `%visual-acuity%` `%bf-size%` `%line-spacing-factor%` `%min-leading%`
 `%hsize-bump-factor%` `%smaller-size-factor%` `%footnote-size-factor%`
 `%verbatim-size-factor%` `%ss-size-factor%` `%ss-shift-factor%`
-`%default-quadding%` `%hyphenation%` `%name-wrap%` `%name-wrap-after%`
-`%name-wrap-before%` `%name-wrap-min%` `%name-wrap-char%` `%name-keep-blanks%`
+`%default-quadding%` `%hyphenation%`
 ----- de -----
 *Schrift:* `%body-font-family%` `%title-font-family%` `%mono-font-family%`
 `%admon-font-family%` `%guilabel-font-family%` `%refentry-name-font-family%`
 `%visual-acuity%` `%bf-size%` `%line-spacing-factor%` `%min-leading%`
 `%hsize-bump-factor%` `%smaller-size-factor%` `%footnote-size-factor%`
 `%verbatim-size-factor%` `%ss-size-factor%` `%ss-shift-factor%`
-`%default-quadding%` `%hyphenation%` `%name-wrap%` `%name-wrap-after%`
-`%name-wrap-before%` `%name-wrap-min%` `%name-wrap-char%` `%name-keep-blanks%`
+`%default-quadding%` `%hyphenation%`
 
 ----- en ----- text README.md: Parameters
 *spacing and indents:* `%para-sep%` `%block-sep%` `%para-indent%`
@@ -334,6 +332,20 @@ eine lange Zeile eines Listings läuft über den Rand hinaus
 ----- de -----
 `%verbatim-wrap%` (`#t`: sie wird umbrochen), `%verbatim-wrap-char%`,
 `%verbatim-wrap-indent%`
+
+----- en ----- cell README.md: Parameters
+a long name is a word like another
+----- de -----
+ein langer Name ist ein Wort wie jedes andere
+
+----- en ----- cell README.md: Parameters
+`%name-wrap%` (`#t`: it is broken at its own places), `%name-wrap-after%`,
+`%name-wrap-before%`, `%name-wrap-min%`, `%name-wrap-char%`;
+`%name-keep-blanks%`
+----- de -----
+`%name-wrap%` (`#t`: er wird an seinen eigenen Stellen umbrochen),
+`%name-wrap-after%`, `%name-wrap-before%`, `%name-wrap-min%`,
+`%name-wrap-char%`; `%name-keep-blanks%`
 
 ----- en ----- cell README.md: Parameters
 no index is made (a script makes one of the HTML)
@@ -629,7 +641,7 @@ the Latin alphabet with their marks are in their order; a term in another
 script is filed behind them, under its first letter, in the order of the
 document (the engine compares texts only by a language a stylesheet defines).
 And the word of an entry is not said again where its lines go on in the next
-COLUMN (in one column it is, see above).
+COLUMN (in one column it is, with `%index-repeat-primary%`).
 ----- de -----
 **Ein Stichwortverzeichnis nach einem anderen Alphabet als dem, welches das
 Stylesheet kennt.** Die Buchstaben des lateinischen Alphabets mit ihren
@@ -638,14 +650,14 @@ anderen Schriftsystem wird hinter ihnen eingeordnet, unter seinem ersten
 Buchstaben, in der Reihenfolge des Dokuments (die Satzmaschine vergleicht Texte
 nur nach einer Sprache, die ein Stylesheet definiert). Und das Wort eines
 Eintrags wird nicht wiederholt, wenn seine Zeilen in der nächsten SPALTE
-weitergehen (in einer einzigen Spalte schon, siehe oben).
+weitergehen (in einer einzigen Spalte schon, mit `%index-repeat-primary%`).
 
 ----- en ----- text README.md: What is not here
-**Patterns to part words by.** They are laid beside the engine by whoever sets
-(see above).
+**Patterns to part words by.** They are laid beside the engine by whoever
+sets, in a directory `DAZZLE_HYPHENATION` names.
 ----- de -----
 **Trennmuster, nach denen Wörter getrennt werden.** Wer setzt, legt sie neben
-die Satzmaschine (siehe oben).
+die Satzmaschine, in ein Verzeichnis, das `DAZZLE_HYPHENATION` nennt.
 
 ----- en ----- text README.md: What is not here
 **MathML edited on the page.** The signs of a formula are set one by one, each
