@@ -337,5 +337,39 @@ check(references.every(l => ['#lists', '#second', '#picture'].includes(l.to)), '
   }
 }
 
+{
+  // ---- there and back: where a jump went from is kept through what is typed ----
+  const core = new Core(await WebAssembly.compile(readFileSync(join(core_dir, 'core.wasm'))), { cwd: '/work', files: new core_wasi.MemoryFiles(files) });
+  const engine = new Engine(await WebAssembly.compile(readFileSync(join(engine_dir, 'engine.wasm'))), { env: { DAZZLE_FONTS: '', SP_CHARSET_FIXED: 'YES', SP_ENCODING: 'XML' }, cwd: '/work', files: new engine_wasi.MemoryFiles(files) });
+  const editor = new Editor({ core, engine, prolog: prolog_of(source), stylesheet: 'links.dsl', declaration: 'xml.dcl' });
+  await editor.open('docbook.xml');
+  const nodes = [];
+  for (let i = 0; i < await core.elements(); i++) { const node = await core.element_node(i); if (await core.name(node) === 'para' && (await core.own_text(node)).trim().length > 20) nodes.push(node); }
+  const at = async () => await core.kept(1), stands = async (node, offset) => { const now = await at(); return now.holder === node && now.at === offset; };
+  check(nodes.length > 4 && !editor.can_go_back && !await editor.go_back() && !await editor.go_forth(), 'before a jump there is no way back');
+  const [one, two, three] = [nodes[1], nodes[3], nodes[4]];
+  await editor.go_to(one);
+  const first = await core.first(one), text = await core.kind(first) !== 1 ? first : one;
+  await core.keep(0, text, 5, true); await core.keep(1, text, 5, true);
+  const from = await at();
+  check(await editor.jump(() => editor.go_to(two)) && editor.can_go_back && !editor.can_go_forth, 'a jump keeps where it went from');
+  const second = await at();
+  check(!await editor.jump(async () => false) && await editor.jump(() => editor.go_to(two)) && editor.places.been.length === 1, 'one that goes nowhere, or to where the caret is, keeps nothing');
+  check(await editor.jump(() => editor.go_to(three)), 'a second jump');
+  // (typed BEFORE the first place, in its paragraph: the place moves along)
+  await core.keep(0, from.holder, 0, true); await core.keep(1, from.holder, 0, true);
+  check(await editor.insert('abc'), 'typed before the place');
+  await editor.go_to(three);
+  check(await editor.go_back() && await stands(second.holder, second.at) && !await editor.selected(), 'back to where the second jump went from');
+  check(await editor.go_back() && await stands(from.holder, from.at + 3) && !editor.can_go_back, `and to where the first did, three characters on: ${JSON.stringify([from, await at()])}`);
+  check(await editor.go_forth() && await stands(second.holder, second.at) && editor.can_go_back, 'forth again');
+  check(await editor.jump(() => editor.go_to(nodes[2])) && !editor.can_go_forth, 'a new jump forgets what was ahead');
+  for (let n = 0; n < 40; n++) await editor.jump(() => editor.go_to(nodes[n % 2 ? 1 : 3]));
+  check(editor.places.been.length === 16 && editor.places.free.length === 0, `sixteen places are kept: ${editor.places.been.length}`);
+  let steps = 0;
+  while (steps < 50 && await editor.go_back()) steps++;
+  check(steps === 16 && editor.places.ahead.length === 16, `and all gone back to: ${steps}`);
+}
+
 if (failed) { console.log(`dazy-links: FAIL -- ${failed} of ${checks}\n${failures.join('\n')}`); process.exit(1); }
-console.log(`dazy-links: PASS (${checks} checks: the link at a point of a page; the line of a chapter in the contents followed to the chapter's title, a reference to the element of its ID, the caret at the first place for text in it; a click on a reference is a click as ever; a link goes where it went after elements came in before it; where the document says a text leads -- an attribute that refers to an ID, XLink's href, an address in the text; a link in a line of an index lands where its term stands, behind a term the pages leave out and before the word it is for, and in a term they show)`);
+console.log(`dazy-links: PASS (${checks} checks: the link at a point of a page; the line of a chapter in the contents followed to the chapter's title, a reference to the element of its ID, the caret at the first place for text in it; a click on a reference is a click as ever; a link goes where it went after elements came in before it; where the document says a text leads -- an attribute that refers to an ID, XLink's href, an address in the text; a link in a line of an index lands where its term stands, behind a term the pages leave out and before the word it is for, and in a term they show; where a jump went from, kept through what is typed, gone back to and forth again)`);

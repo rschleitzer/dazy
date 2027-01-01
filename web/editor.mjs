@@ -59,6 +59,8 @@ import { from_html, to_html } from './clipboard.mjs';
 // the places the editor keeps in the core: the two ends of the selection,
 // and one to look around with
 const ANCHOR = 0, FOCUS = 1, SCOUT = 2, LINK = 3;
+// (the slots of the places `jump` went from, sixteen of them)
+const BEEN = Array.from({ length: 16 }, (_, n) => 8 + n);
 // XLink's namespace, and an address as it is written in running text
 const XLINK = 'http://www.w3.org/1999/xlink';
 const ADDRESS = /\b(?:https?:\/\/|mailto:)[^\s<>"]+/g;
@@ -274,6 +276,8 @@ export class Editor {
     this.pending = new Set();
     // (the place made for what is typed next, where every place is its
     // own: see `#turn`)
+    // (the slots of the places a jump went from -- see `jump`)
+    this.places = { been: [], ahead: [], free: [...BEEN] };
     this.made = null;
     // marks with a value set with nothing selected (by what a hand calls
     // them; null: taken away): what is typed next has them so
@@ -2124,6 +2128,60 @@ export class Editor {
     return link && link.node >= 0 ? this.go_into(link.node) : false;
   }
 
+  // ---- there and back ----
+
+  // A JUMP: `go` takes the caret elsewhere (`go_to`, `land`) and answers
+  // whether it did, and the place it went from is kept, for `go_back`. The
+  // core carries the places through every step, so one is where it was
+  // whatever was typed since. Sixteen are kept; the oldest goes first. A
+  // new jump forgets what `go_forth` would have gone to.
+  async jump(go) {
+    const from = await this.core.kept(FOCUS);
+    if (!from) return go();
+    if (this.places.free.length === 0) this.places.free.push((this.places.been.length > 0 ? this.places.been : this.places.ahead).shift());
+    const slot = this.places.free.pop();
+    await this.core.keep(slot, from.holder, from.at, true);
+    let went = false;
+    try { went = await go(); } finally {
+      const was = went ? await this.core.kept(slot) : null, is = went ? await this.core.kept(FOCUS) : null;
+      if (was && is && (was.holder !== is.holder || was.at !== is.at)) {
+        this.places.been.push(slot);
+        for (const one of this.places.ahead.splice(0)) await this.#let_go(one);
+      } else await this.#let_go(slot);
+    }
+    return went;
+  }
+
+  // the caret back to where the last jump went from, and forth again to
+  // where it was then; false where there is no such place
+  async go_back() { return this.#to_kept(this.places.been, this.places.ahead); }
+  async go_forth() { return this.#to_kept(this.places.ahead, this.places.been); }
+  get can_go_back() { return this.places.been.length > 0; }
+  get can_go_forth() { return this.places.ahead.length > 0; }
+
+  async #let_go(slot) { await this.core.forget(slot); this.places.free.push(slot); }
+
+  async #to_kept(from, to) {
+    // (an element laid empty at the caret goes first: that is a step, and
+    // it moves the places)
+    if (from.length > 0) await this.#away();
+    while (from.length > 0) {
+      const slot = from.pop(), place = await this.core.kept(slot), here = await this.core.kept(FOCUS);
+      // (a place of a document that was opened anew is none; and one where
+      // the caret is already is passed over)
+      if (!place || !await this.core.in_document(place.holder) || (here && here.holder === place.holder && here.at === place.at)) { await this.#let_go(slot); continue; }
+      this.column = null;
+      this.typing = false;
+      await this.core.keep(ANCHOR, place.holder, place.at, true);
+      await this.core.keep(FOCUS, place.holder, place.at, true);
+      this.bound = 'after';
+      // (the slot keeps where the caret was)
+      if (here) { await this.core.keep(slot, here.holder, here.at, true); to.push(slot); } else await this.#let_go(slot);
+      return true;
+    }
+    return false;
+  }
+
   // the caret to the first place for text in an element, and to the
   // element where nothing in it takes text (see `go_to`)
   async go_into(node) {
@@ -2225,6 +2283,10 @@ export class Editor {
     }
     return null;
   }
+
+  // what an element refers to: { node, name } or { address }, null for
+  // nothing (as `leads_at` says it of a point of a page)
+  async refers(node) { return this.#refers(node); }
 
   // what an element refers to by its attributes (see `leads_at`), null
   // for one that refers to nothing

@@ -130,7 +130,7 @@
           </row>
           <row>
             <entry>Stellen (<methodname>Core.keep</methodname>, <methodname>Core.kept</methodname>, <methodname>Core.forget</methodname>)</entry>
-            <entry>acht Fächer, jedes eine Stelle, die der Kern durch jeden Schritt mitführt, ob er ausgeführt, zurückgenommen oder wiederhergestellt wird</entry>
+            <entry>vierundzwanzig Fächer, jedes eine Stelle, die der Kern durch jeden Schritt mitführt, ob er ausgeführt, zurückgenommen oder wiederhergestellt wird</entry>
           </row>
           <row>
             <entry>Herkunftsangaben (<methodname>Core.element_node</methodname>, <methodname>Core.element_index</methodname>, <methodname>Core.own_place</methodname>, <methodname>Core.own_before</methodname>, <methodname>Core.edge</methodname>)</entry>
@@ -338,10 +338,10 @@
     </section>
 
     <section xml:id="dev-core-slots">
-      <title>Die acht Fächer sind vergeben</title>
+      <title>Die Fächer sind vergeben</title>
       <para><indexterm><primary>Fächer (vom Kern aufbewahrte Stellen)</primary></indexterm>Eine Stelle, die mit <methodname>Core.keep</methodname> aufbewahrt
         wird, führt der Kern bei jedem Schritt mit; nur so lässt sich eine
-        Stelle über eine Änderung hinweg halten. Es gibt acht Fächer, und
+        Stelle über eine Änderung hinweg halten. Es gibt vierundzwanzig Fächer (<constant>PLACES</constant> in <filename>packages/dazy/0.1.0/dazy/Session.scaly</filename>), und
         im Kern ist kein Besitzer vermerkt, also teilen sich die Module
         die Fächer nach Absprache:</para>
       <informaltable>
@@ -383,6 +383,11 @@
               <entry>6, 7</entry>
               <entry><constant>FROM</constant>, <constant>TO</constant></entry>
               <entry><filename>web/terms.mjs</filename>: das Ende eines Bereichs, in 7, während seine Stichwörter hereinkommen; 6 wird dort benannt und nicht verwendet (<xref linkend="dev-index"/>) – und der Sitzung, während einer ihrer Befehle über die Auswahl läuft: die beiden Enden der Auswahl in ihrer Reihenfolge</entry>
+            </row>
+            <row>
+              <entry>8 bis 23</entry>
+              <entry><constant>BEEN</constant></entry>
+              <entry><filename>web/editor.mjs</filename>: die Stellen, von denen ein Sprung ausging (<methodname>Editor.jump</methodname>), aufbewahrt, bis der Sprung der älteste von sechzehn ist oder das Dokument geschlossen wird</entry>
             </row>
           </tbody>
         </tgroup>

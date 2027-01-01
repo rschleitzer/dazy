@@ -784,7 +784,7 @@ export class View {
               // (with the command key: where the document says it leads,
               // too; without it only a link of the page)
               const lead = command ? await this.editor.leads_at(page, x, y) : await this.editor.link_at(page, x, y);
-              if (lead && lead.node >= 0) followed = this.lands ? await this.editor.land(lead.node) : await this.editor.go_into(lead.node);
+              if (lead && lead.node >= 0) followed = await this.editor.jump(() => this.lands ? this.editor.land(lead.node) : this.editor.go_into(lead.node));
               else if (lead && lead.address && this.on_address) { address = lead.address; return; }
             }
             if (followed) return;

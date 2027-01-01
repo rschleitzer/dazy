@@ -284,7 +284,7 @@ try {
   const row = elements.slice(elements.indexOf('<div id="top">'), elements.indexOf('<span id="bar">'));
   const pictures = [...row.matchAll(/<(button|a) id="([^"]*)"([^>]*)><svg (?:(?!<\/svg>)[^])*<\/svg><\/\1>/g)];
   const unnamed = pictures.filter(([, , , said]) => { const name = /aria-label="([^"]+)"/.exec(said)?.[1]; return !name || !said.includes(`title="${name} — `); }).map(([, , id]) => id);
-  check(pictures.length === 11 && unnamed.length === 0,
+  check(pictures.length === 13 && unnamed.length === 0,
     `every picture of the bar has its name as its label and at the beginning of its tip (${pictures.length} pictures, without: ${unnamed.join(' ')})`);
 
   // ---- in a second language ----

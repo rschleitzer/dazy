@@ -116,7 +116,7 @@
           </row>
           <row>
             <entry>places (<methodname>Core.keep</methodname>, <methodname>Core.kept</methodname>, <methodname>Core.forget</methodname>)</entry>
-            <entry>eight slots, each a place the core carries through every step, taken, taken back or taken again</entry>
+            <entry>twenty-four slots, each a place the core carries through every step, taken, taken back or taken again</entry>
           </row>
           <row>
             <entry>origins (<methodname>Core.element_node</methodname>, <methodname>Core.element_index</methodname>, <methodname>Core.own_place</methodname>, <methodname>Core.own_before</methodname>, <methodname>Core.edge</methodname>)</entry>
@@ -306,10 +306,10 @@
     </section>
 
     <section xml:id="dev-core-slots">
-      <title>The Eight Slots Are Given Out</title>
+      <title>The Slots Are Given Out</title>
       <para><indexterm><primary>slots (places kept by the core)</primary></indexterm>A place kept with <methodname>Core.keep</methodname> is moved by
         the core with every step; it is the only way to hold a place
-        across a change. There are eight slots and no owner is written
+        across a change. There are twenty-four slots (<constant>PLACES</constant> in <filename>packages/dazy/0.1.0/dazy/Session.scaly</filename>) and no owner is written
         into the core, so the modules share them by agreement:</para>
       <informaltable>
         <tgroup cols="3">
@@ -350,6 +350,11 @@
               <entry>6, 7</entry>
               <entry><constant>FROM</constant>, <constant>TO</constant></entry>
               <entry><filename>web/terms.mjs</filename>: the end of a range, in 7, while its terms come in; 6 is named there and not used (<xref linkend="dev-index"/>) -- and the session's own while one of its commands over the selection runs: the two ends of the selection in their order</entry>
+            </row>
+            <row>
+              <entry>8 to 23</entry>
+              <entry><constant>BEEN</constant></entry>
+              <entry><filename>web/editor.mjs</filename>: the places a jump went from (<methodname>Editor.jump</methodname>), kept until the jump is the oldest of sixteen or the document is closed</entry>
             </row>
           </tbody>
         </tgroup>

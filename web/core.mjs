@@ -357,7 +357,7 @@ export class Core {
   revoke() { return this.#ask('dazy_revoke'); }
 
   // ---- places ----
-  // Keeps a place of the document in a slot (0 to 7) and carries it through
+  // Keeps a place of the document in a slot (0 to 23) and carries it through
   // every step, taken, taken back or taken again. Where content comes in
   // exactly at the place it stays before it, or goes behind it with `behind`.
   async keep(slot, holder, at, behind = false) { return await this.#ask('dazy_keep', [slot, holder, at, behind ? 1 : 0]) === 1; }

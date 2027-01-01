@@ -686,6 +686,29 @@ try {
     const last_change = { where: '', path: '' };
     let history_asked = null, settings_seen = editor.settings, sheet_setting = false, pages_seen = [...(editor.description?.pages ?? [])];
     const in_sheet = () => sheet !== null && sheet.focused();
+    // THERE AND BACK: to where the caret was before a link, a row of the
+    // structure, a line of the index was followed (Editor `jump`), and
+    // forth again -- two buttons, and Alt+Shift with B and F where the
+    // keys are not the stylesheet's
+    const back_button = document.getElementById('back'), forth_button = document.getElementById('forth');
+    const went = async forth => {
+      let done = false;
+      await view.run(async () => { done = forth ? await editor.go_forth() : await editor.go_back(); });
+      if (done) (view.caret.isConnected ? view.caret : view.gap).scrollIntoView?.({ block: 'center', inline: 'nearest' });
+      else tell(forth ? 'there is no place to go forward to' : 'there is no place to go back to');
+      view.input.focus({ preventScroll: true });
+    };
+    for (const [button, forth] of [[back_button, false], [forth_button, true]]) {
+      button.hidden = false;
+      button.addEventListener('mousedown', event => event.preventDefault());
+      button.addEventListener('click', () => went(forth));
+    }
+    window.addEventListener('keydown', event => {
+      if (!event.altKey || !event.shiftKey || event.metaKey || event.ctrlKey || (event.code !== 'KeyB' && event.code !== 'KeyF') || in_sheet()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      went(event.code === 'KeyF');
+    }, true);
     const UNDO_TITLE = undo_button.title, REDO_TITLE = redo_button.title;
     const show = async () => {
       const there = in_sheet();
@@ -694,6 +717,8 @@ try {
       undo_button.title = there ? `undo — Take back the last change of ${sheet.current}: the keys are in the stylesheet` : UNDO_TITLE;
       redo_button.title = there ? `redo — Take again what was taken back in ${sheet.current}: the keys are in the stylesheet` : REDO_TITLE;
       save_button.disabled = !held || !changed || saving;
+      back_button.disabled = !editor.can_go_back;
+      forth_button.disabled = !editor.can_go_forth;
     };
     // (the keys went from the pages to the stylesheet, or back: the buttons are the other's)
     document.addEventListener('focusin', () => { show(); });
@@ -742,6 +767,27 @@ try {
       }
       await show();
     };
+    // WHAT A REFERENCE LEADS TO is said while it is selected, with the
+    // click that goes there: a plain one selects it, and nothing on the
+    // page tells of the other.
+    const click_word = /Mac|iPhone|iPad/.test(navigator.platform ?? '') ? 'Cmd+click' : 'Ctrl+click';
+    let led = '';
+    const leads_told = async () => {
+      const chosen = await editor.element_selected(), lead = chosen ? await editor.refers(chosen.node) : null;
+      let text = '';
+      if (lead?.address) text = `\u2192 ${lead.address}: ${click_word} opens it`;
+      else if (lead) {
+        const place = await core.first_for_text(lead.node);
+        const title = place >= 0 ? (await core.own_text(place)).replace(/\s+/g, ' ').trim() : '';
+        text = `\u2192 ${lead.name}${title ? ` \u201c${title.length > 60 ? title.slice(0, 59) + '\u2026' : title}\u201d` : ''}: ${click_word} goes there`;
+      }
+      // (what was just said of something else stays)
+      if (text !== '' ? !said_now : led !== '' && state.textContent === led) {
+        tell(text || (changed ? 'changed' : ''), changed ? 'changed' : '');
+        said_now = false;
+      }
+      led = text;
+    };
     let settled_changes = editor.changes;
     view.on_change = async () => {
       if (held && !saving) {
@@ -772,6 +818,7 @@ try {
       }
       await as_shown();
       await history_told();
+      await leads_told();
       await show();
       for (const tell_one of told) await tell_one();
       // The pages of keys set from what the engine kept are what they are

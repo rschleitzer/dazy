@@ -250,7 +250,7 @@ export function tree_panel(element, editor, view, told, { most = 48, hands = nul
     });
     item.row.addEventListener('click', event => {
       if (event.detail > 1) return;
-      view.run(() => editor.go_to(item.node));
+      view.run(() => editor.jump(() => editor.go_to(item.node)));
       back();
     });
     item.row.addEventListener('dblclick', () => { view.run(() => editor.select_element(item.node)); back(); });

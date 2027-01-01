@@ -308,7 +308,7 @@ export function index_panel(root, editor, view, told, { tell = () => {}, by_lett
     stops_at.set(key, at);
     let landed = false, on = 0, end = null, end_on = 0;
     await view.run(async () => {
-      landed = await editor.land(term.node);
+      landed = await editor.jump(() => editor.land(term.node));
       if (!landed) return;
       on = ((await editor.caret())?.page ?? -1) + 1;
       if (term.kind === 'startofrange') { end = await terms.other_end(term); if (end) end_on = await page_of(end.node); }
@@ -316,7 +316,7 @@ export function index_panel(root, editor, view, told, { tell = () => {}, by_lett
     if (!landed) { say('that term is no longer in the document', 'wrong'); return; }
     shown_at_caret();
     const more = [];
-    if (end) more.push(button('its end', 'To where the range ends', async () => { await view.run(() => editor.land(end.node)); shown_at_caret(); keys_back(); }));
+    if (end) more.push(button('its end', 'To where the range ends', async () => { await view.run(() => editor.jump(() => editor.land(end.node))); shown_at_caret(); keys_back(); }));
     more.push(button('open', 'The term in its card: changed there, or taken away', () => term_card(term.node)));
     say(`${l.texts.join(', ')}: ${stops.length === 1 ? 'its place' : `place ${at + 1} of ${stops.length}`}${on ? `, on page ${on}` : ''}${term.see ? ` -- it refers to ${term.see}` : ''}${term.kind === 'startofrange' ? (end ? ` -- a range, to page ${end_on || '?'}` : ' -- a range that does not end') : ''}${term.preferred ? ' -- the place to read first' : ''}`, '', ...more);
     if (keys) keys_back();

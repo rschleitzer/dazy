@@ -1564,6 +1564,13 @@ by side, one at the end of its paragraph, one between two paragraphs,
 and shown) and clicked in a browser on the dazy book: three numbers of
 its index, each landing on the page that prints that number.
 
+**And there is a way back.** Where the caret was before a link, a row of
+the structure or a line of the index was followed is kept, sixteen such
+places, each carried along by what is typed in the meantime; two buttons,
+or Alt+Shift with B and F, go back and forward (`Editor.jump`, `go_back`,
+`go_forth`; held in `tests/web/links.mjs`). While a reference is selected
+the page says what it leads to and which click goes there.
+
 **And with the command key a click goes where the DOCUMENT says a text
 leads**, where the stylesheet made no link of it (`Editor.leads_at`) --
 by what a document type declares and by two things that belong to no
