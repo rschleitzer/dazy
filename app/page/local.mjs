@@ -53,7 +53,7 @@ import { Core, LOCKED, ATOMIC, REFUSED, INVALID } from './core.mjs';
 import { Session } from './engine.mjs';
 import { Editor, prolog_of, FILE_WHY } from './editor.mjs';
 import { View } from './view.mjs';
-import { Desk, Texts, Watch, is_read, fonts_wanted, patterns_wanted, rest_of } from './desk.mjs';
+import { Desk, Texts, Watch, is_read, fonts_wanted, patterns_wanted, rest_of, writes_files } from './desk.mjs';
 import { Outfit } from './outfit.mjs';
 import { Help, place_of } from './help.mjs';
 import { EngineBeside } from './beside.mjs';
@@ -234,6 +234,9 @@ try {
       if (near && !declaration) declaration = Outfit.file(near, 'xml.dcl');
     } catch (error) { console.error(error); }
   }
+  // (`?stylesheets` asks for the list to choose from though one is kept: a
+  // stylesheet named in the address is the one named)
+  if (directory && asked.has('stylesheets') && !asked.has('stylesheet')) stylesheet = '';
   // NO STYLESHEET -- none named, none kept in the directory's settings, no
   // copy of the outfit, and no file .dsl in the directory to choose from:
   // the document is set with one MADE from its document type (further
@@ -329,13 +332,34 @@ try {
       .sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b));
     said.textContent = sheets.length > 0 ? 'The stylesheet this directory is set with -- chosen once, and kept in its .dazy/settings.json:'
       : 'The directory has no stylesheet (a file .dsl): a document is edited as the page a stylesheet makes of it.';
-    for (const path of sheets) {
+    // (those that write files and make no pages stand behind the others,
+    // under a line that says so)
+    const texts = new Map(), text_of = path => {
+      if (!texts.has(path)) texts.set(path, desk.read(path).then(bytes => new TextDecoder().decode(bytes), () => null));
+      return texts.get(path);
+    };
+    const unpaged = new Set();
+    await Promise.all(sheets.map(async path => { if (await writes_files(path, text_of)) unpaged.add(path); }));
+    let parted = false;
+    for (const path of [...sheets.filter(path => !unpaged.has(path)), ...sheets.filter(path => unpaged.has(path))]) {
+      if (unpaged.has(path) && !parted) {
+        parted = true;
+        const line = document.createElement('div');
+        line.textContent = 'These write files, HTML or XML, and make no pages a document could be edited on:';
+        said.appendChild(line);
+      }
       const link = document.createElement('a');
       link.href = '#';
       link.textContent = path;
       link.addEventListener('click', async event => {
         event.preventDefault();
-        if (await desk.settle({ stylesheet: path })) location.reload();
+        if (await desk.settle({ stylesheet: path })) {
+          // (the page with what is kept now, no list asked for any more)
+          const to = new URLSearchParams(location.search);
+          to.delete('stylesheets');
+          if (to.toString() === new URLSearchParams(location.search).toString()) location.reload();
+          else location.search = to.toString();
+        }
         else said.textContent = `${path} was not kept as the directory's stylesheet`;
       });
       said.appendChild(link);
@@ -1016,6 +1040,10 @@ try {
       made.kept = true;
       files['/work/' + stylesheet] = bytes;
       const settled = await desk.settle({ stylesheet });
+      // (the address asks for no other than the one kept now)
+      const to = new URLSearchParams(location.search);
+      for (const word of ['made', 'stylesheets']) to.delete(word);
+      history.replaceState(null, '', to.size > 0 ? `?${to}` : location.pathname);
       if (made_line) made_line.hidden = true;
       under();
       tell(`the stylesheet is the file ${stylesheet} now${settled ? ' -- the stylesheet this directory is set with' : ', but NOT kept as the directory\'s: its settings were not written'}`, settled ? '' : 'wrong');
@@ -1041,6 +1069,26 @@ try {
       // (a DocBook document has stylesheets of its own: the outfit)
       if (made.docbook && copies.length === 0) await offer(made_line, own => `or lay the outfit for DocBook here (version ${own.version}, into docbook/), which has DocBook's own stylesheets`, () => outfit.lay('docbook'));
       made_line.hidden = false;
+      under();
+    }
+    // A stylesheet that writes files and makes no pages: said, with the way
+    // to the stylesheets of the directory.
+    const unpaged_line = document.getElementById('unpaged');
+    if (!made && unpaged_line && await writes_files(stylesheet, path => files['/work/' + path] ? new TextDecoder().decode(files['/work/' + path]) : null)) {
+      const text = document.createElement('span'), other = document.createElement('button');
+      text.textContent = `${stylesheet} writes files, HTML or XML, and makes no pages: what is seen here is not the document as it prints.`;
+      other.type = 'button';
+      other.textContent = 'choose another stylesheet';
+      other.title = 'The stylesheets of the directory to choose from: the one chosen is kept as the one this directory is set with';
+      other.addEventListener('mousedown', event => event.preventDefault());
+      other.addEventListener('click', () => {
+        const to = new URLSearchParams(location.search);
+        to.delete('stylesheet');
+        to.set('stylesheets', '');
+        leave(`?${to}`);
+      });
+      unpaged_line.replaceChildren(text, other);
+      unpaged_line.hidden = false;
       under();
     }
     // A stylesheet that was made, kept and written on, under a document
@@ -1427,9 +1475,12 @@ try {
       chooser.addEventListener('change', () => {
         const to = new URLSearchParams(location.search);
         to.set('document', chooser.value);
-        // (not one that was made and is no file: the next document has its own made)
-        if (!made || made.kept) to.set('stylesheet', stylesheet);
-        if (declaration && !own_declaration) to.set('declaration', declaration);
+        // (named only where the directory's settings do not say it: what
+        // an address names goes before them, also when they say another
+        // later. And not one that was made: kept, the settings say it; no
+        // file yet, the next document has its own made)
+        if (!made && stylesheet !== config.stylesheet) to.set('stylesheet', stylesheet);
+        if (declaration && !own_declaration && declaration !== config.declaration) to.set('declaration', declaration);
         // (if the user stays with what is not saved: the name of this one again)
         setTimeout(() => { chooser.value = name; }, 0);
         location.search = to.toString();

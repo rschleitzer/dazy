@@ -86,6 +86,40 @@ export const is_read = path => !NOT_READ.test(path);
 // on behind a change is the old number until then), ten seconds at most.
 export const rest_of = (whole, more) => Math.max(700, Math.min(10000, Math.round((whole ?? 0) * (more ? 2 : 4))));
 
+// Whether a stylesheet writes files -- HTML, XML -- and makes no pages:
+// it, or a file it names in an entity, declares the flow objects an engine
+// writes markup with (an element, a document type, a file), and none of
+// them makes a page sequence. Such a one is no stylesheet a document is
+// edited with: what is seen of it is the bare text of what it writes.
+// `text_of(path)` answers the text of a file of the directory, null where
+// there is none; what cannot be read is no sign of anything.
+export async function writes_files(path, text_of) {
+  const seen = new Set(), waiting = [path];
+  let writes = false;
+  while (waiting.length > 0) {
+    const at = waiting.pop();
+    if (seen.has(at)) continue;
+    seen.add(at);
+    const text = await text_of(at);
+    if (text === null) continue;
+    const said = text.replace(/<!--[^]*?-->/g, '').replace(/^[ \t]*;.*$/gm, '');
+    if (/\(\s*make\s+(simple-)?page-sequence(?![\w-])/.test(said)) return false;
+    writes ||= /\/\/Flow Object Class::(element|document-type|entity)"/.test(said);
+    for (const [, one, other] of said.matchAll(/<!ENTITY\s+(?:%\s+)?\S+\s+(?:SYSTEM|PUBLIC\s+(?:"[^"]*"|'[^']*'))\s+(?:"([^"]+)"|'([^']+)')/g)) {
+      const named = one ?? other;
+      if (/^(\/|[\w+.-]+:)/.test(named)) continue;
+      const way = at.split('/').slice(0, -1);
+      let inside = true;
+      for (const step of named.split('/')) {
+        if (step === '..') { if (way.length === 0) inside = false; way.pop(); }
+        else if (step !== '.' && step !== '') way.push(step);
+      }
+      if (inside) waiting.push(way.join('/'));
+    }
+  }
+  return writes;
+}
+
 export const same_bytes = (a, b) => {
   // (null: a file that is not there)
   if (a === null || b === null) return a === b;

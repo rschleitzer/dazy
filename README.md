@@ -926,7 +926,10 @@ save and go, go without, or stay. A DIRECTORY SAYS ITSELF WHAT IT NEEDS:
 its settings (`.dazy/settings.json` in it: `document`, `stylesheet`,
 `declaration`) are read with every opening, behind what is named when
 the program is started; where no stylesheet is known the page offers the
-stylesheets of the directory and the one chosen is written there, once
+stylesheets of the directory -- those that write HTML or XML and make no
+pages last, and said to; where one of them is what the directory is set
+with, a line of the bar says so and leads back to the list --, and the one
+chosen is written there, once
 (a directory whose only stylesheets are those of a copy of the outfit for
 DocBook is set with that copy's, and nothing is chosen or written; one
 that has no stylesheet at all is set with one made from the document

@@ -61,7 +61,7 @@ const { Core } = await load('core.mjs');
 const { Engine } = await load('engine.mjs');
 const wasi = await load('wasi.mjs');
 const { Editor, prolog_of } = await load('editor.mjs');
-const { Desk, Texts, Watch, fonts_wanted, patterns_wanted } = await load('desk.mjs');
+const { Desk, Texts, Watch, fonts_wanted, patterns_wanted, writes_files } = await load('desk.mjs');
 const { merge3, common } = await load('merge.mjs');
 const core_module = await WebAssembly.compile(readFileSync(join(page_dir, 'core.wasm')));
 const engine_module = await WebAssembly.compile(readFileSync(join(page_dir, 'engine.wasm')));
@@ -274,6 +274,19 @@ if (fonts_directory) {
   check(await status('/font/3') === 404 && await status('/font/x') === 404 && await status('/font/-1') === 404 && await status('/font/') === 404 && await status('/font/0%2F..%2Fnotes.txt') === 404 && await status('/font/00000000') === 404,
     'no other place, and nothing that is no number');
   check(await status('/font/0', { method: 'PUT', headers: { 'X-Dazy': '1' }, body: 'x' }) !== 204 && readFileSync(join(fonts_directory, fonts[0][0] === 'Tiny Bold.ttf' ? 'more' : '', fonts[0][0])).length === fonts[0][1], 'a font is not written');
+  // which stylesheets write files and make no pages
+  const element = '(declare-flow-object-class element "UNREGISTERED::James Clark//Flow Object Class::element")';
+  const lying_sheets = {
+    'print.dsl': '(root (make simple-page-sequence (process-children)))', 'html.dsl': element,
+    'over/print.dsl': '<!ENTITY p SYSTEM "../print.dsl" CDATA DSSSL>', 'over/html.dsl': "<!ENTITY h PUBLIC '-//x//y' '../html.dsl' CDATA DSSSL>",
+    'both.dsl': `${element}\n(root (make page-sequence))`, 'told.dsl': `<!-- ${element} -->\n;; ${element}\n(element p (make paragraph))`,
+    'round.dsl': '<!ENTITY r SYSTEM "round.dsl"> <!ENTITY up SYSTEM "../../html.dsl"> <!ENTITY none SYSTEM "none.dsl">',
+  };
+  const writing = [];
+  for (const path of Object.keys(lying_sheets)) if (await writes_files(path, at => lying_sheets[at] ?? null)) writing.push(path);
+  check(writing.join() === 'html.dsl,over/html.dsl', `a stylesheet that writes markup, itself or by a file it names, makes no pages; one that makes a page sequence does, and what a comment says is nothing: ${writing}`);
+  const outfit_of = path => { const file = join(resolve(page_dir), 'outfit', 'docbook', path); return existsSync(file) ? readFileSync(file, 'utf8') : null; };
+  if (outfit_of('dsssl/dazy.dsl') !== null) check(!await writes_files('dsssl/dazy.dsl', outfit_of) && await writes_files('dsssl/html.dsl', outfit_of), 'of the outfit for DocBook dazy.dsl makes pages and html.dsl writes files');
   // which of them a document is set with
   const sheet = '(define %body-font-family% "Tiny") (make paragraph font-family-name: "Nonesuch Sans")';
   const wanted = fonts_wanted(fonts, [sheet]);
