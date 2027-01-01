@@ -21,7 +21,7 @@ if (!root) {
   process.exit(2);
 }
 const load = (dir, name) => import(pathToFileURL(join(dir, name)).href);
-const { Core } = await load(core_dir, 'core.mjs');
+const { Core, ATOMIC } = await load(core_dir, 'core.mjs');
 const core_wasi = await load(core_dir, 'wasi.mjs');
 const { Engine } = await load(engine_dir, 'engine.mjs');
 const engine_wasi = await load(engine_dir, 'wasi.mjs');
@@ -349,8 +349,7 @@ check(references.every(l => ['#lists', '#second', '#picture'].includes(l.to)), '
   check(nodes.length > 4 && !editor.can_go_back && !await editor.go_back() && !await editor.go_forth(), 'before a jump there is no way back');
   const [one, two, three] = [nodes[1], nodes[3], nodes[4]];
   await editor.go_to(one);
-  const first = await core.first(one), text = await core.kind(first) !== 1 ? first : one;
-  await core.keep(0, text, 5, true); await core.keep(1, text, 5, true);
+  check(await core.keep(0, one, 5, true) && await core.keep(1, one, 5, true) && await stands(one, 5), 'the caret five characters into a paragraph');
   const from = await at();
   check(await editor.jump(() => editor.go_to(two)) && editor.can_go_back && !editor.can_go_forth, 'a jump keeps where it went from');
   const second = await at();
@@ -366,6 +365,16 @@ check(references.every(l => ['#lists', '#second', '#picture'].includes(l.to)), '
   check(await editor.jump(() => editor.go_to(nodes[2])) && !editor.can_go_forth, 'a new jump forgets what was ahead');
   for (let n = 0; n < 40; n++) await editor.jump(() => editor.go_to(nodes[n % 2 ? 1 : 3]));
   check(editor.places.been.length === 16 && editor.places.free.length === 0, `sixteen places are kept: ${editor.places.been.length}`);
+  // the reference right beside the caret, without a word of it selected
+  let reference = -1;
+  for (let i = 0; i < await core.elements() && reference < 0; i++) { const node = await core.element_node(i); if (await core.name(node) === 'xref' && await core.offset(node) > 0) reference = node; }
+  const holder = await core.parent(reference), offset = await core.offset(reference);
+  const beside = async place => { await core.keep(0, holder, place, true); await core.keep(1, holder, place, true); return (await editor.atom_beside())?.node ?? -1; };
+  check(reference >= 0 && await beside(offset) === -1 && await core.protect_as(ATOMIC, 'xref'), 'an element that is no whole is not named beside the caret');
+  check(await beside(offset) === reference && await beside(offset + 1) === reference && !await editor.selected(), 'a reference right behind the caret, and right before it');
+  check(offset > 3 && await beside(offset - 2) === -1 && await beside(offset + 2) === -1, 'and none a character further off, on either side');
+  await core.keep(0, holder, offset, true); await core.keep(1, holder, offset + 1, true);
+  check(await editor.atom_beside() === null && (await editor.element_selected()).node === reference, 'nor where it is selected: then it is that');
   let steps = 0;
   while (steps < 50 && await editor.go_back()) steps++;
   check(steps === 16 && editor.places.ahead.length === 16, `and all gone back to: ${steps}`);

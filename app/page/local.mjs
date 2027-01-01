@@ -618,7 +618,7 @@ try {
     const bar_told = [];
     // (an index term in the row has the index's card, where the document type has an index: `index` below)
     const term_card = async (node, name) => { if (!index || name !== index.terms.element) return false; await index.card(node); return true; };
-    const path = path_bar(document.getElementById('path'), editor, view, told, { asked: asked_for, used: !pretended, selected: !pretended, over: !pretended, tips, cards: term_card });
+    const path = path_bar(document.getElementById('path'), editor, view, told, { asked: asked_for, used: !pretended, selected: !pretended, beside: !pretended, over: !pretended, tips, cards: term_card });
     if (pretended) bar(document.getElementById('bar'), editor, view, handles, bar_told, { history: false });
     else element_bar(document.getElementById('bar'), editor, view, bar_told, { handles, history: false, path, tips, icons });
     told.push(...bar_told);

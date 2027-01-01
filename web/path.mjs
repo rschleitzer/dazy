@@ -24,6 +24,10 @@
 // just laid over a word -- the row names it behind those it is in (Editor
 // `element_selected`), and its card is a click away.
 //
+// `beside`: an element that comes and goes as a whole and stands right
+// beside the caret (Editor `atom_beside`) is named behind them, apart: the
+// keys of the caret go over it and never into it.
+//
 //  - The pointer over a name: that element's EXTENT is drawn over the
 //    pages (View `point_at`), a frame around what it takes there.
 //  - A click on a name opens the element's card: its attributes, each as
@@ -76,6 +80,7 @@ const STYLE = `
 .dazy-path button:hover, .dazy-path button[aria-expanded="true"] { border-color: #b5b5bd; background: #fff; }
 .dazy-path .dazy-insert { border-color: #b5b5bd; background: #fff; margin-left: 8px; font-family: system-ui, sans-serif; }
 .dazy-path span { color: #999; }
+.dazy-path button.dazy-beside { color: #666; border-style: dashed !important; margin-left: 4px; }
 .dazy-path .dazy-place { margin-left: 6px; padding: 0 4px; color: #8a2414; background: #fff; border: 1px solid #e2b5ad; border-radius: 3px; }
 .dazy-card { position: fixed; z-index: 20; min-width: 15em; max-width: 26em; max-height: 70vh; overflow: auto; padding: 8px; background: #fff; border: 1px solid #bbb; border-radius: 6px; box-shadow: 0 2px 12px rgba(0, 0, 0, .22); font: 13px system-ui, sans-serif; color: #222; }
 .dazy-card h4 { margin: 6px 0 3px; font: 600 12px system-ui, sans-serif; color: #666; }
@@ -109,7 +114,7 @@ const STYLE = `
 
 let offers = 0;
 
-export function path_bar(element, editor, view, told, { asked = {}, used = false, selected = false, over = false, tips = null, cards = null } = {}) {
+export function path_bar(element, editor, view, told, { asked = {}, used = false, selected = false, beside = false, over = false, tips = null, cards = null } = {}) {
   if (!document.getElementById('dazy-path-style')) {
     const style = document.createElement('style');
     style.id = 'dazy-path-style';
@@ -589,7 +594,12 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
     const whole = selected ? await editor.element_selected() : null;
     if (whole && !path.some(p => p.node === whole.node)) path.push(whole);
     const tags = between ? `${between.before ? `</${between.before}>` : `<${between.within}>`}\u2038${between.behind ? `<${between.behind}>` : `</${between.within}>`}` : '';
-    const key = path.map(p => `${p.node}:${p.name}`).join('/') + (between ? ` ${between.at} ${tags}` : '');
+    // (the element that comes and goes as a whole right beside the caret:
+    // the caret is not in it, and never will be -- its text is the
+    // stylesheet's --, so its name stands apart, and its card is a click away)
+    const near = beside && !whole && !between ? await editor.atom_beside() : null;
+    if (near && !path.some(p => p.node === near.node)) path.push({ ...near, beside: true });
+    const key = path.map(p => `${p.node}:${p.name}${p.beside ? '+' : ''}`).join('/') + (between ? ` ${between.at} ${tags}` : '');
     insert.hidden = path.length === 0;
     // BETWEEN ELEMENTS what the document takes there is shown at once,
     // under the caret; it goes when the caret does.
@@ -616,13 +626,14 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
     if (open && open.node !== null && !path.some(p => p.node === open.node)) close(false);
     if (!open) view.point_at(null);
     crumbs.replaceChildren();
-    path.forEach(({ node, name }, i) => {
-      if (i > 0) { const between = document.createElement('span'); between.textContent = '›'; crumbs.appendChild(between); }
+    path.forEach(({ node, name, beside: apart = false }, i) => {
+      if (i > 0 && !apart) { const between = document.createElement('span'); between.textContent = '›'; crumbs.appendChild(between); }
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = name;
       const tip = tips?.element(name, i > 0 ? path[i - 1].name : null) ?? null;
-      if (tip) b.title = tip;
+      if (apart) b.classList.add('dazy-beside');
+      if (tip || apart) b.title = [apart ? 'right beside the caret' : '', tip ?? ''].filter(t => t).join(': ');
       b.setAttribute('aria-expanded', String(!!open && open.node === node));
       // (a card asked for where the pointer was stays there)
       if (open && open.node === node && !open.anchor.pointer) open.anchor = b;

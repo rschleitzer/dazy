@@ -3164,6 +3164,17 @@ export class Editor {
     return unit.kind === 1 && await this.core.atom(unit.node) === unit.node ? unit.node : -1;
   }
 
+  // The element that comes and goes as a whole right behind the caret,
+  // else the one right before it: { node, name }, null where none is and
+  // where anything is selected. Nothing is selected by asking.
+  async atom_beside() {
+    const focus = await this.core.kept(FOCUS);
+    if (!focus || await this.selected()) return null;
+    let node = await this.#atom_beside(focus, true);
+    if (node < 0) node = await this.#atom_beside(focus, false);
+    return node >= 0 ? { node, name: await this.core.name(node) } : null;
+  }
+
   // The element that comes and goes as a whole where the caret is: the
   // one that is selected, else the one right behind the caret, else the
   // one right before it. It is selected then, as a click selects it (a
@@ -3173,10 +3184,7 @@ export class Editor {
     const focus = await this.core.kept(FOCUS);
     if (!focus) return -1;
     let node = await this.#atom_selected();
-    if (node < 0 && !await this.selected()) {
-      node = await this.#atom_beside(focus, true);
-      if (node < 0) node = await this.#atom_beside(focus, false);
-    }
+    if (node < 0) node = (await this.atom_beside())?.node ?? -1;
     return node >= 0 && await this.go_to(node) ? node : -1;
   }
 
