@@ -2716,11 +2716,16 @@ export class Editor {
   // it. False where the document does not take it (a value its
   // declaration has not, a required attribute taken away), where the
   // element is closed to the user, and where nothing would change.
-  async set_attribute_of(node, name, value) {
+  // An element that comes and goes as a whole is closed, its attributes
+  // too: a host fills it. `wholes` opens the attributes of such a one --
+  // not of what is in it, and not in what is locked --, for a page whose
+  // user says with them what it is: what a reference refers to.
+  async set_attribute_of(node, name, value, { wholes = false } = {}) {
     if (await this.core.kind(node) !== 1 || await this.core.attribute(node, name) === value) return false;
+    const host = wholes && await this.core.atom(node) === node && !await this.core.locked(await this.core.parent(node));
     this.typing = false;
     await this.core.group();
-    if (!await (value === null ? this.core.remove_attribute(node, name) : this.core.set_attribute(node, name, value))) return false;
+    if (!await (value === null ? this.core.remove_attribute(node, name, host) : this.core.set_attribute(node, name, value, host))) return false;
     await this.set();
     return true;
   }

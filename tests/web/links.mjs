@@ -21,7 +21,7 @@ if (!root) {
   process.exit(2);
 }
 const load = (dir, name) => import(pathToFileURL(join(dir, name)).href);
-const { Core, ATOMIC } = await load(core_dir, 'core.mjs');
+const { Core, LOCKED, ATOMIC, FREE } = await load(core_dir, 'core.mjs');
 const core_wasi = await load(core_dir, 'wasi.mjs');
 const { Engine } = await load(engine_dir, 'engine.mjs');
 const engine_wasi = await load(engine_dir, 'wasi.mjs');
@@ -375,6 +375,13 @@ check(references.every(l => ['#lists', '#second', '#picture'].includes(l.to)), '
   check(offset > 3 && await beside(offset - 2) === -1 && await beside(offset + 2) === -1, 'and none a character further off, on either side');
   await core.keep(0, holder, offset, true); await core.keep(1, holder, offset + 1, true);
   check(await editor.atom_beside() === null && (await editor.element_selected()).node === reference, 'nor where it is selected: then it is that');
+  // ... and what it refers to, changed: for a page that says so, and for no other
+  const to = async () => await core.attribute(reference, 'linkend'), before = await to(), other = before === 'second' ? 'lists' : 'second';
+  check(!await editor.set_attribute_of(reference, 'linkend', other) && await to() === before, 'what a whole refers to is closed to the user of a host');
+  check(await editor.set_attribute_of(reference, 'linkend', other, { wholes: true }) && await to() === other, `and open where the page says so: ${await to()}`);
+  check(!await editor.set_attribute_of(reference, 'linkend', null, { wholes: true }) && await to() === other, 'what the document type asks for is not taken away');
+  check(await editor.undo() && await to() === before, 'and one step takes it back');
+  check(await core.protect(LOCKED, await core.name(holder)) && !await editor.set_attribute_of(reference, 'linkend', other, { wholes: true }) && await to() === before && await core.protect_as(FREE, await core.name(holder)), 'nor in what is locked');
   let steps = 0;
   while (steps < 50 && await editor.go_back()) steps++;
   check(steps === 16 && editor.places.ahead.length === 16, `and all gone back to: ${steps}`);

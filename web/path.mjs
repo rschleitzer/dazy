@@ -24,6 +24,10 @@
 // just laid over a word -- the row names it behind those it is in (Editor
 // `element_selected`), and its card is a click away.
 //
+// `wholes`: the card of an element that comes and goes as a whole changes
+// its attributes, too -- what a reference refers to. Without it they are
+// shown and refused: a field that a host fills.
+//
 // `beside`: an element that comes and goes as a whole and stands right
 // beside the caret (Editor `atom_beside`) is named behind them, apart: the
 // keys of the caret go over it and never into it.
@@ -114,7 +118,7 @@ const STYLE = `
 
 let offers = 0;
 
-export function path_bar(element, editor, view, told, { asked = {}, used = false, selected = false, beside = false, over = false, tips = null, cards = null } = {}) {
+export function path_bar(element, editor, view, told, { asked = {}, used = false, selected = false, beside = false, wholes = false, over = false, tips = null, cards = null } = {}) {
   if (!document.getElementById('dazy-path-style')) {
     const style = document.createElement('style');
     style.id = 'dazy-path-style';
@@ -440,7 +444,7 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
       input.addEventListener('change', async () => {
         const value = input.value === '' ? null : input.value;
         let done = false;
-        await view.run(async () => { done = await editor.set_attribute_of(node, declared.name, value); });
+        await view.run(async () => { done = await editor.set_attribute_of(node, declared.name, value, { wholes }); });
         if (!done) {
           // (what the document does not take: the field shows what it has)
           let now = null;

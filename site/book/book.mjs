@@ -98,7 +98,7 @@ try {
   // ---- the bar out of the document type, the path, the structure
   const told = [], bar_told = [];
   const asked_for = { ...(handles.asked ?? {}), ...(handles.references ? { [handles.references.element]: [handles.references.attribute] } : {}) };
-  const path = path_bar(document.getElementById('path'), editor, view, told, { asked: asked_for, used: true, selected: true, beside: true, over: true, tips });
+  const path = path_bar(document.getElementById('path'), editor, view, told, { asked: asked_for, used: true, selected: true, beside: true, wholes: true, over: true, tips });
   element_bar(document.getElementById('bar'), editor, view, bar_told, { handles, history: false, path, tips, icons });
   told.push(...bar_told);
   const structure = document.getElementById('structure'), structure_button = document.getElementById('structure-button');
