@@ -198,7 +198,7 @@ try {
   // ---- the book as a PDF: handed to the browser, which keeps it where
   // its downloads go
   const pdf_button = document.getElementById('pdf');
-  pdf_button.title = 'The book as a PDF, set as these pages are: handed to the browser as a download';
+  pdf_button.title = 'PDF — The book as a PDF, set as these pages are: handed to the browser as a download';
   pdf_button.disabled = false;
   pdf_button.addEventListener('mousedown', event => event.preventDefault());
   pdf_button.addEventListener('click', () => {

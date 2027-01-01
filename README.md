@@ -1832,7 +1832,8 @@ elements the caret is in are named, each with its frame, its attributes and
 what may come in beside it, and with them the catalogue of the caret: any
 of DocBook's elements comes in where the document takes it. Beside the
 pages stands the structure as a tree (the button "structure" shows and
-hides it), with the places between the elements in it. For the
+hides it -- the buttons of the page's first row are icons, each with its
+name in its tip), with the places between the elements in it. For the
 spelling the handles say that `xml:lang` and `lang` name the language of a
 part, that fifty elements hold what is no text of a language (`code`,
 `literal`, `programlisting`, `filename`, the productions of a grammar, an

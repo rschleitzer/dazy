@@ -191,7 +191,7 @@ try {
   // the button with the directory's name, and what it opens
   if (directory) {
     const button = document.getElementById('directory'), panel = document.getElementById('directories');
-    button.textContent = name_of(directory.path);
+    button.querySelector('span').textContent = name_of(directory.path);
     button.title = directory.path;
     button.hidden = false;
     const close = () => { panel.hidden = true; button.setAttribute('aria-expanded', 'false'); };
@@ -206,7 +206,7 @@ try {
       button.setAttribute('aria-expanded', 'true');
       return undefined;
     });
-    document.addEventListener('mousedown', event => { if (!panel.hidden && !panel.contains(event.target) && event.target !== button) close(); });
+    document.addEventListener('mousedown', event => { if (!panel.hidden && !panel.contains(event.target) && !button.contains(event.target)) close(); });
     document.addEventListener('keydown', event => { if (event.key === 'Escape' && !panel.hidden) close(); });
   }
   let name = asked.get('document') ?? config.document;
@@ -667,8 +667,8 @@ try {
       const there = in_sheet();
       undo_button.disabled = there ? !sheet.can_undo() : !await core.can_undo();
       redo_button.disabled = there ? !sheet.can_redo() : !await core.can_redo();
-      undo_button.title = there ? `Take back the last change of ${sheet.current}: the keys are in the stylesheet` : UNDO_TITLE;
-      redo_button.title = there ? `Take again what was taken back in ${sheet.current}: the keys are in the stylesheet` : REDO_TITLE;
+      undo_button.title = there ? `undo — Take back the last change of ${sheet.current}: the keys are in the stylesheet` : UNDO_TITLE;
+      redo_button.title = there ? `redo — Take again what was taken back in ${sheet.current}: the keys are in the stylesheet` : REDO_TITLE;
       save_button.disabled = !held || !changed || saving;
     };
     // (the keys went from the pages to the stylesheet, or back: the buttons are the other's)

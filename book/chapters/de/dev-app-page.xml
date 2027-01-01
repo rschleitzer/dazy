@@ -1828,6 +1828,26 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
         (<literal>view.input.focus</literal>).</para>
     </section>
 
+    <section xml:id="dev-app-page-pictures">
+      <title>Ein Bild in der Leiste sagt seinen Namen, und ein Klick darauf ist ein Klick auf seine Schaltfläche</title>
+      <para>Die Schaltflächen der ersten Reihe sind Bilder, die in
+        <filename>app/page/index.html</filename> stehen. Der Name einer
+        jeden ist ihr <literal>aria-label</literal> und der Anfang ihres
+        <literal>title</literal>: Die Handbücher nennen die Schaltflächen
+        bei diesen Namen, und ein Leser findet sie sonst nirgends. Code,
+        der einen <literal>title</literal> neu schreibt, wie die Seite es
+        bei <guibutton>undo</guibutton> tut, solange die Tasten im
+        Stylesheet sind, beginnt ihn ebenfalls mit dem Namen und schreibt
+        nie <literal>textContent</literal>, denn das nähme das Bild weg.
+        Das Ziel eines Klicks ist das Bild, nicht die Schaltfläche: Ein
+        Listener des Dokuments fragt
+        <literal>button.contains(event.target)</literal>. Vergliche er mit
+        der Schaltfläche selbst, so schlösse der Druck die Liste der
+        Verzeichnisse, und der Klick, der sie schließen sollte, öffnete
+        sie wieder. Die Namen hält <filename>tests/help.mjs</filename>;
+        den Klick kann nur ein Browser zeigen.</para>
+    </section>
+
     <section xml:id="dev-app-page-places">
       <title>Eine Zeile der Tabelle der Stellen nennt eine Seite, die die Bücher haben</title>
       <para><indexterm><primary><constant>PLACES</constant></primary></indexterm><constant>PLACES</constant> in

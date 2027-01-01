@@ -280,6 +280,13 @@ try {
   check(/<a id="help" hidden [^>]*target="_blank"/.test(elements) && asks >= 0 && shows > asks,
     'the entry of the bar is hidden as the page is written, and shown only where the module found the handbooks');
 
+  // ---- the first row of the bar is pictures: each says its name ----
+  const row = elements.slice(elements.indexOf('<div id="top">'), elements.indexOf('<span id="bar">'));
+  const pictures = [...row.matchAll(/<(button|a) id="([^"]*)"([^>]*)><svg (?:(?!<\/svg>)[^])*<\/svg><\/\1>/g)];
+  const unnamed = pictures.filter(([, , , said]) => { const name = /aria-label="([^"]+)"/.exec(said)?.[1]; return !name || !said.includes(`title="${name} — `); }).map(([, , id]) => id);
+  check(pictures.length === 11 && unnamed.length === 0,
+    `every picture of the bar has its name as its label and at the beginning of its tip (${pictures.length} pictures, without: ${unnamed.join(' ')})`);
+
   // ---- in a second language ----
   const both = new Help(address_two);
   check(await both.begin(['de-CH', 'en']) && both.language === 'de' && both.address('index') === `${address_two}/help/de/${parted('index').name}.html` && (await asked(address_two, '/help/de/index.html')).text === '<p>de document</p>\n',

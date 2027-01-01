@@ -1687,6 +1687,25 @@ new View(editor, pages, { roles, tab_stays: true, near: true, leaves: true,
         (<literal>view.input.focus</literal>).</para>
     </section>
 
+    <section xml:id="dev-app-page-pictures">
+      <title>A picture in the bar says its name, and a click on it is a click on its button</title>
+      <para>The buttons of the first row are pictures, written into
+        <filename>app/page/index.html</filename>. The name of each is its
+        <literal>aria-label</literal> and the beginning of its
+        <literal>title</literal>: the handbooks call the buttons by these
+        names, and a reader has nowhere else to find them. Code that
+        writes a <literal>title</literal> anew, as the page does for
+        <guibutton>undo</guibutton> while the keys are in the stylesheet,
+        begins it with the name too, and never writes
+        <literal>textContent</literal>, which would take the picture
+        away. The target of a click is the picture, not the button: a
+        listener of the document asks <literal>button.contains(event.target)</literal>.
+        Compared with the button itself, the list of directories would be
+        closed by the press and opened again by the click that was to
+        close it. The names are held by <filename>tests/help.mjs</filename>;
+        the click is a browser's to show.</para>
+    </section>
+
     <section xml:id="dev-app-page-places">
       <title>A line of the table of places names a page the books have</title>
       <para><indexterm><primary><constant>PLACES</constant></primary></indexterm><constant>PLACES</constant> in
