@@ -65,6 +65,7 @@ import { words } from './words.mjs';
 import { finder } from './find.mjs';
 import { hints_of, tips_of, lines_of } from './hints.mjs';
 import { icons_of } from './icons.mjs';
+import { target_picker } from './targets.mjs';
 
 const said = document.getElementById('said');
 const state = document.getElementById('state');
@@ -618,9 +619,11 @@ try {
     const bar_told = [];
     // (an index term in the row has the index's card, where the document type has an index: `index` below)
     const term_card = async (node, name) => { if (!index || name !== index.terms.element) return false; await index.card(node); return true; };
-    const path = path_bar(document.getElementById('path'), editor, view, told, { asked: asked_for, used: !pretended, selected: !pretended, beside: !pretended, wholes: !pretended, over: !pretended, tips, cards: term_card });
+    // (what a reference may refer to is found by its title)
+    const targets = target_picker(editor, { headings: [...new Set(['title', ...(handles.sections?.title ? [handles.sections.title] : []), ...Object.entries(handles.roles ?? {}).filter(([, role]) => role?.heading).map(([name]) => name)])], leave_out: [...(handles.unless_shown ?? []), 'footnote'] });
+    const path = path_bar(document.getElementById('path'), editor, view, told, { asked: asked_for, used: !pretended, selected: !pretended, beside: !pretended, wholes: !pretended, targets: pretended ? null : targets, over: !pretended, tips, cards: term_card });
     if (pretended) bar(document.getElementById('bar'), editor, view, handles, bar_told, { history: false });
-    else element_bar(document.getElementById('bar'), editor, view, bar_told, { handles, history: false, path, tips, icons });
+    else element_bar(document.getElementById('bar'), editor, view, bar_told, { handles, history: false, path, tips, icons, targets });
     told.push(...bar_told);
 
     // THE STRUCTURE beside the pages (the button shows and hides it; a

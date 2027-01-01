@@ -1564,6 +1564,12 @@ by side, one at the end of its paragraph, one between two paragraphs,
 and shown) and clicked in a browser on the dazy book: three numbers of
 its index, each landing on the page that prints that number.
 
+**What a reference refers to is found by its title** (`web/targets.mjs`,
+the application's): the button of the bar and the field of a card show
+everything that has an ID with its heading, its element and the ID, and
+find it by words of either; without the module both have a list of the
+IDs, as before. Held in `tests/web/targets.mjs`.
+
 **And there is a way back.** Where the caret was before a link, a row of
 the structure or a line of the index was followed is kept, sixteen such
 places, each carried along by what is typed in the meantime; two buttons,

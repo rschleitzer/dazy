@@ -28,6 +28,9 @@
 // its attributes, too -- what a reference refers to. Without it they are
 // shown and refused: a field that a host fills.
 //
+// `targets`: a field for an attribute that refers to an element finds it by
+// its title (web/targets.mjs); without it, a list of the IDs.
+//
 // `beside`: an element that comes and goes as a whole and stands right
 // beside the caret (Editor `atom_beside`) is named behind them, apart: the
 // keys of the caret go over it and never into it.
@@ -118,7 +121,7 @@ const STYLE = `
 
 let offers = 0;
 
-export function path_bar(element, editor, view, told, { asked = {}, used = false, selected = false, beside = false, wholes = false, over = false, tips = null, cards = null } = {}) {
+export function path_bar(element, editor, view, told, { asked = {}, used = false, selected = false, beside = false, wholes = false, targets: picker = null, over = false, tips = null, cards = null } = {}) {
   if (!document.getElementById('dazy-path-style')) {
     const style = document.createElement('style');
     style.id = 'dazy-path-style';
@@ -202,6 +205,8 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
     if (open && !open.card.contains(event.target) && !open.anchor.contains(event.target)) close(false);
   });
   document.addEventListener('keydown', event => {
+    // (a list open in a field of the card is sent away first: the field's own key)
+    if (event.key === 'Escape' && event.target?.getAttribute?.('role') === 'combobox' && event.target.getAttribute('aria-expanded') === 'true') return;
     if (open && event.key === 'Escape') { event.preventDefault(); dismissed = open.offered; close(); }
   }, true);
   window.addEventListener('scroll', () => { if (open && open.anchor === view.gap) put(); }, true);
@@ -223,6 +228,7 @@ export function path_bar(element, editor, view, told, { asked = {}, used = false
   // has a tip for says it beside its name)
   const field = (declared, value, targets, of = null) => {
     let input;
+    if (picker && declared.refers && !declared.tokens) return picker.field(value);
     if (declared.tokens || declared.refers) {
       input = document.createElement('select');
       input.appendChild(new Option('', ''));

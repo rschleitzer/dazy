@@ -53,6 +53,8 @@
 # in text, one laid over text by its name and taken from it.
 # tests/web/links.mjs: the links a stylesheet makes are followed -- the
 # line of a chapter in the contents, a reference.
+# tests/web/targets.mjs: what a reference may refer to, by its title --
+# read out of the text of a document, found by what is typed.
 # tests/web/notes.mjs: footnotes that stand at the foot of their pages are
 # edited there -- a click in one, what is typed, a walk through the
 # document step by step, what is selected over one, one that comes in and
@@ -219,6 +221,9 @@ names=$?
 # the links of the pages followed
 "$NODE" --no-warnings tests/web/links.mjs "$WORK/core" "$engine" tests/data
 links=$?
+# what a reference may refer to, found by its title
+"$NODE" --no-warnings tests/web/targets.mjs tests/data
+targets=$?
 # footnotes at the foot of their pages
 "$NODE" --no-warnings tests/web/notes.mjs "$WORK/core" "$engine" tests/data
 notes=$?
@@ -279,4 +284,4 @@ else
   "$NODE" --no-warnings tests/web/plain.mjs "$WORK/core" "$engine" tests/data "$memo" "$memo_hints" app/handles/docbook.ed app/handles/docbook.json docbook/dazy.dtd $every
   plain=$?
 fi
-[ "$plain" -eq 0 ] && [ "$hosted" -eq 0 ] && [ "$filing" -eq 0 ] && [ "$terms" -eq 0 ] && [ "$docsheets" -eq 0 ] && [ "$shown" -eq 0 ] && [ "$walked" -eq 0 ] && [ "$notes" -eq 0 ] && [ "$code" -eq 0 ] && [ "$sheets" -eq 0 ] && [ "$rules" -eq 0 ] && [ "$changes" -eq 0 ] && [ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$declared" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ] && [ "$work" -eq 0 ]
+[ "$plain" -eq 0 ] && [ "$hosted" -eq 0 ] && [ "$filing" -eq 0 ] && [ "$terms" -eq 0 ] && [ "$docsheets" -eq 0 ] && [ "$shown" -eq 0 ] && [ "$walked" -eq 0 ] && [ "$notes" -eq 0 ] && [ "$code" -eq 0 ] && [ "$sheets" -eq 0 ] && [ "$rules" -eq 0 ] && [ "$changes" -eq 0 ] && [ "$hints" -eq 0 ] && [ "$exact" -eq 0 ] && [ "$links" -eq 0 ] && [ "$targets" -eq 0 ] && [ "$names" -eq 0 ] && [ "$probe" -eq 0 ] && [ "$reading" -eq 0 ] && [ "$blocks" -eq 0 ] && [ "$book" -eq 0 ] && [ "$files" -eq 0 ] && [ "$docbook" -eq 0 ] && [ "$declared" -eq 0 ] && [ "$kept" -eq 0 ] && [ "$keys" -eq 0 ] && [ "$far" -eq 0 ] && [ "$work" -eq 0 ]

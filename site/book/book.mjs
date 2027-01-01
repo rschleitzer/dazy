@@ -22,6 +22,7 @@ import { tree_panel } from './tree.mjs';
 import { finder } from './find.mjs';
 import { hints_of, tips_of, lines_of } from './hints.mjs';
 import { icons_of } from './icons.mjs';
+import { target_picker } from './targets.mjs';
 
 const said = document.getElementById('said'), state = document.getElementById('state');
 const asked = new URLSearchParams(location.search);
@@ -98,8 +99,9 @@ try {
   // ---- the bar out of the document type, the path, the structure
   const told = [], bar_told = [];
   const asked_for = { ...(handles.asked ?? {}), ...(handles.references ? { [handles.references.element]: [handles.references.attribute] } : {}) };
-  const path = path_bar(document.getElementById('path'), editor, view, told, { asked: asked_for, used: true, selected: true, beside: true, wholes: true, over: true, tips });
-  element_bar(document.getElementById('bar'), editor, view, bar_told, { handles, history: false, path, tips, icons });
+  const targets = target_picker(editor, { headings: [...new Set(['title', ...(handles.sections?.title ? [handles.sections.title] : []), ...Object.entries(handles.roles ?? {}).filter(([, role]) => role?.heading).map(([name]) => name)])], leave_out: [...(handles.unless_shown ?? []), 'footnote'] });
+  const path = path_bar(document.getElementById('path'), editor, view, told, { asked: asked_for, used: true, selected: true, beside: true, wholes: true, targets, over: true, tips });
+  element_bar(document.getElementById('bar'), editor, view, bar_told, { handles, history: false, path, tips, icons, targets });
   told.push(...bar_told);
   const structure = document.getElementById('structure'), structure_button = document.getElementById('structure-button');
   tree_panel(document.getElementById('tree'), editor, view, told, {});

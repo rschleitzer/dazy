@@ -74,7 +74,7 @@ const STYLE = `
 
 let lists = 0;
 
-export function element_bar(element, editor, view, told, { handles = {}, history = true, path = null, tips = null, icons = null } = {}) {
+export function element_bar(element, editor, view, told, { handles = {}, history = true, path = null, tips = null, icons = null, targets = null } = {}) {
   if (!document.getElementById('dazy-elements-style')) {
     const style = document.createElement('style');
     style.id = 'dazy-elements-style';
@@ -219,7 +219,15 @@ export function element_bar(element, editor, view, told, { handles = {}, history
 
   // ---- what the editor was given elements for ----
   // a reference to an element that has an ID
-  if (handles.references) {
+  // (`targets`: found by its title, in a card under the button --
+  // web/targets.mjs; without it a list of the IDs)
+  if (handles.references && targets) {
+    apart();
+    const b = button(`${handles.references.element} \u2192`, () => {}, null, in_line);
+    b.title = `a reference (${handles.references.element}) to an element that has an ID, found by its title and placed at the caret`;
+    b.setAttribute('aria-haspopup', 'listbox');
+    b.addEventListener('click', () => targets.pick(b, id => { view.run(() => editor.refer(id)); }, back));
+  } else if (handles.references) {
     apart();
     const select = document.createElement('select');
     select.className = 'element';
